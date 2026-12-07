@@ -1,4 +1,3 @@
-using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Threading;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;

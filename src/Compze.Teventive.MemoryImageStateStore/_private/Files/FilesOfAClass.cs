@@ -1,6 +1,5 @@
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.Teventive.MemoryImageStateStore._internal;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;

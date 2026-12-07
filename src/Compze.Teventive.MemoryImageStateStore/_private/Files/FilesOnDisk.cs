@@ -1,4 +1,3 @@
-using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Threading;
 using Compze.Threading.Interprocess;
 

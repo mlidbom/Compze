@@ -1,4 +1,4 @@
-namespace Compze.Teventive.MemoryImageStateStore._internal;
+namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
 ///<summary>A file of a class, as listing the class's folder gives it, without opening it: where it is, its length and its last<br/>
 /// write time, which together tell whether it has changed since a cache held its snapshot.</summary>

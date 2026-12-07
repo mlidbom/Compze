@@ -2,6 +2,7 @@ using System.Reflection;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Teventive.MemoryImageStateStore._private;
 using Compze.Teventive.MemoryImageStateStore._private.Files;
@@ -32,8 +33,12 @@ public sealed class MemoryImageStateStoreBuilder
    TaggregateFilesBuilder? _files;
    TaggregateRowsBuilder? _rows;
    WaitTimeout? _waitForAnotherMemoryImageToReleaseTheStorage;
+   LoadingThreads? _loadingThreads;
 
    WaitTimeout WaitForAnotherMemoryImageToReleaseTheStorage => _waitForAnotherMemoryImageToReleaseTheStorage ?? WaitTimeout.Zero;
+
+   ///<summary>The threads each load runs on: as <see cref="LoadingOnThreads"/> declares, or as many as the machine has physical cores.</summary>
+   LoadingThreads LoadingThreads => _loadingThreads ?? new LoadingThreads(Environment.PhysicalCoreCount);
 
    internal MemoryImageStateStoreBuilder(IComponentRegistrar registrar) => _registrar = registrar;
 
@@ -41,6 +46,9 @@ public sealed class MemoryImageStateStoreBuilder
    /// for the store to restore from snapshots. The class and its snapshot type are inferred from the instances it builds.</summary>
    ///<remarks>A factory, not a parameterless constructor, so that the taggregates can be handed what they need. To hand them services<br/>
    /// of the container, use <see cref="Taggregate{TTaggregate}(ComponentRegistration{TTaggregate})"/>.</remarks>
+   ///<remarks><b>A load restores many taggregates at once,</b> on several threads (<see cref="LoadingOnThreads"/>): <paramref name="createEmpty"/>,<br/>
+   /// and the class's constructor and <see cref="ISnapshotable{TSelf,TSnapshot}.RestoreFrom"/>, run for different taggregates at the same time.<br/>
+   /// So a restore must not share mutable state with another's, such as a cache or a table in a static field, unless that state is thread safe.</remarks>
    public MemoryImageStateStoreBuilder Taggregate<TTaggregate, TSnapshot>(Func<ISnapshotable<TTaggregate, TSnapshot>> createEmpty)
       where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot> =>
       Declare<TTaggregate, TSnapshot>(_ => SnapshotableTaggregateClass.For(createEmpty));
@@ -59,6 +67,9 @@ public sealed class MemoryImageStateStoreBuilder
    /// <b>A taggregate's state must be its own.</b> Its services are for what it does with its own state. Reaching other taggregates<br/>
    /// through a service is what Compze doesn't recommend: a unit of work changes a private copy, so what a taggregate computes from<br/>
    /// other taggregates goes stale.</remarks>
+   ///<remarks><b>A load restores many taggregates at once,</b> on several threads (<see cref="LoadingOnThreads"/>): the registration, and the class's<br/>
+   /// constructor and <see cref="ISnapshotable{TSelf,TSnapshot}.RestoreFrom"/>, run for different taggregates at the same time. So a restore<br/>
+   /// must not share mutable state with another's, such as a cache in a service, unless that state is thread safe.</remarks>
    public MemoryImageStateStoreBuilder Taggregate<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class, ITaggregate
    {
       AssertBuildsInstancesTheStoreCanKeep(registration);
@@ -176,7 +187,8 @@ public sealed class MemoryImageStateStoreBuilder
                                                                 files.LoadCache,
                                                                 files.IsOnAFileSystemInMemory ? resolver.Resolve<FileSystemInMemory>() : FilesOnDisk.Instance,
                                                                 files.IsAcceptingNonAtomicCommitsWithADatabase,
-                                                                WaitForAnotherMemoryImageToReleaseTheStorage));
+                                                                WaitForAnotherMemoryImageToReleaseTheStorage,
+                                                                LoadingThreads));
       _registrar.Register(Singleton.For<ITaggregateJsonFiles, TaggregateJsonFiles>()
                                    .ResolvingFromTheRoot(servicesTheFolderIsFoundWith)
                                    .CreatedBy((IRootResolver resolver, ITaggregateSnapshotSerializer serializer) =>
@@ -210,7 +222,7 @@ public sealed class MemoryImageStateStoreBuilder
       var rows = new TaggregateRowsBuilder();
       declare(rows);
       _rows = rows;
-      return DeclareStorage((resolver, classes) => new TaggregateTableStorage(resolver.Resolve<IMemoryImageStateStoreSqlLayer>(), new SnapshotJson(resolver.Resolve<ITaggregateSnapshotSerializer>(), classes), new TaggregateClassNames(rows.NamesByClass, classes), WaitForAnotherMemoryImageToReleaseTheStorage));
+      return DeclareStorage((resolver, classes) => new TaggregateTableStorage(resolver.Resolve<IMemoryImageStateStoreSqlLayer>(), new SnapshotJson(resolver.Resolve<ITaggregateSnapshotSerializer>(), classes), new TaggregateClassNames(rows.NamesByClass, classes), WaitForAnotherMemoryImageToReleaseTheStorage, LoadingThreads));
    }
 
    ///<summary>Has the store's first load wait at most <paramref name="atMost"/> for another memory image to release the storage, its files or<br/>
@@ -227,6 +239,23 @@ public sealed class MemoryImageStateStoreBuilder
       //review-naming: WaitingForAnotherMemoryImageToReleaseTheStorage, and its parameter atMost.
       State.Assert(_waitForAnotherMemoryImageToReleaseTheStorage == null, () => "How long the store waits for another memory image to release the storage is declared twice.");
       _waitForAnotherMemoryImageToReleaseTheStorage = atMost;
+      return this;
+   }
+
+   ///<summary>Has each load run on at most <paramref name="atMost"/> threads, the thread that loads included: the threads that read what the storage<br/>
+   /// holds, deserialize each snapshot and restore each taggregate from it. Without it, a load runs on as many threads as the machine has<br/>
+   /// physical cores (<see cref="EnvironmentCE.extension(Environment).PhysicalCoreCount"/>), not hardware threads<br/>
+   /// (<see cref="Environment.ProcessorCount"/>): the second hardware thread of a core adds little to such work, while it takes what slack the<br/>
+   /// machine has from everything else running on it. Fewer than one is refused.</summary>
+   ///<remarks>For an application that shares its machine with work that a burst of load at its start would slow, fewer threads, down to one,<br/>
+   /// which loads on the thread that loads alone. More threads where a measurement on the machine shows that they shorten the load.</remarks>
+   ///<remarks>A load of fewer taggregates than one thread takes at a time runs on the thread that loads alone, whatever is declared, and<br/>
+   /// building the indexes runs on it too. The threads are started for each load, and end with it.</remarks>
+   public MemoryImageStateStoreBuilder LoadingOnThreads(int atMost)
+   {
+      //review-naming: LoadingOnThreads, and its parameter atMost.
+      State.Assert(_loadingThreads == null, () => "How many threads the store loads on is declared twice.");
+      _loadingThreads = new LoadingThreads(atMost);
       return this;
    }
 

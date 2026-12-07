@@ -12,6 +12,6 @@ public static class TaggregateFilesBuilderMemoryPackCE
       ///<remarks>Each class's snapshot type must be one MemoryPack serializes, such as a <c>[MemoryPackable]</c> class: asserted where<br/>
       /// the store is composed. A change to a snapshot type's fields makes the store read every file of the class once, and write<br/>
       /// the cache anew.</remarks>
-      public TaggregateFilesBuilder StartingFromAMemoryPackCache() => @this.StartFrom(new MemoryPackLoadCache());
+      public TaggregateFilesBuilder StartingFromAMemoryPackCache() => @this.StartFrom(new MemoryPackLoadCacheFormat());
    }
 }

@@ -1,15 +1,22 @@
 using Compze.Contracts;
-using Compze.Teventive.MemoryImageStateStore._internal;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
 ///<summary>Which file holds each taggregate of a memory image state store kept in files, with the file's length and last write time when the store<br/>
 /// last read or wrote it, as it was loaded and committed since: so that a commit knows which file a deletion deletes, and a reload<br/>
-/// which files no other program has changed since. Not thread safe: the storage shares it between its loads and writes under a lock.</summary>
+/// which files no other program has changed since. Not thread safe: the storage shares it between its loads and writes under a lock, and the<br/>
+/// threads of a load read a copy of it.</summary>
 sealed class StoredFiles
 {
-   readonly Dictionary<Guid, StoredFile> _byId = new();
+   readonly Dictionary<Guid, StoredFile> _byId;
+
+   internal StoredFiles() => _byId = new Dictionary<Guid, StoredFile>();
+
+   StoredFiles(Dictionary<Guid, StoredFile> byId) => _byId = byId;
+
+   ///<summary>A copy, as these files are now, for the threads of a load to read at once: nothing writes it.</summary>
+   internal StoredFiles Copy() => new(new Dictionary<Guid, StoredFile>(_byId));
 
    internal string? FileOf(Guid id) => _byId.GetValueOrDefault(id)?.Path;
 

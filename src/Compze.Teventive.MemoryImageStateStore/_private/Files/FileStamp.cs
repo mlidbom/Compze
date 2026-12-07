@@ -1,3 +1,5 @@
+
+using System.Buffers.Binary;
 using Compze.Teventive.MemoryImageStateStore._internal;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
@@ -16,6 +18,16 @@ sealed class FileStamp : IEquatable<FileStamp>
    }
 
    internal static FileStamp Of(ListedFile file) => new(file.Length, file.LastWriteTimeUtc);
+
+   ///<summary>The stamp a load cache keeps of the file (<see cref="CachedSnapshot.Stamp"/>): its length, then the ticks of its last write<br/>
+   /// time, in eight bytes each.</summary>
+   internal byte[] AsALoadCacheStamp()
+   {
+      var stamp = new byte[2 * sizeof(long)];
+      BinaryPrimitives.WriteInt64LittleEndian(stamp, _length);
+      BinaryPrimitives.WriteInt64LittleEndian(stamp.AsSpan(sizeof(long)), _lastWriteTimeUtc.Ticks);
+      return stamp;
+   }
 
    public bool Equals(FileStamp? other) => other != null && other._length == _length && other._lastWriteTimeUtc == _lastWriteTimeUtc;
 

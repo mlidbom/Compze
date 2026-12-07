@@ -30,6 +30,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    readonly SnapshotJson _snapshotJson;
    readonly TaggregateClassNames _classNames;
    readonly WaitTimeout _waitForTheTables;
+   readonly LoadingThreads _loadingThreads;
    readonly StorageLock _theTablesLock;
 
    long _ownershipGeneration;
@@ -38,18 +39,20 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    volatile Exception? _theTablesLockWasLostBecause;
 
    ///<summary>The storage in the tables <paramref name="sqlLayer"/> reads and writes, whose first load waits at most <paramref name="waitForTheTables"/><br/>
-   /// for another memory image to release them.</summary>
-   internal TaggregateTableStorage(IMemoryImageStateStoreSqlLayer sqlLayer, SnapshotJson snapshotJson, TaggregateClassNames classNames, WaitTimeout waitForTheTables)
+   /// for another memory image to release them. Each load deserializes and restores on <paramref name="loadingThreads"/>.</summary>
+   internal TaggregateTableStorage(IMemoryImageStateStoreSqlLayer sqlLayer, SnapshotJson snapshotJson, TaggregateClassNames classNames, WaitTimeout waitForTheTables, LoadingThreads loadingThreads)
    {
       _sqlLayer = sqlLayer;
       _snapshotJson = snapshotJson;
       _classNames = classNames;
       _waitForTheTables = waitForTheTables;
+      _loadingThreads = loadingThreads;
       _theTablesLock = new StorageLock(WhereItIsKept, take: TakeTheTablesLock);
    }
 
-   ///<summary>Takes the tables' lock, at the first load, then reads every row of the declared classes, in a read-committed transaction of its own. Each snapshot<br/>
-   /// keeps the text it was read from, for a reload to compare with what the store would write for the taggregate it held.</summary>
+   ///<summary>Takes the tables' lock, at the first load, then reads every row of the declared classes, in a read-committed transaction of its own,<br/>
+   /// and deserializes and restores each on the loading threads. Each snapshot keeps the text it was read from, for a reload to compare with<br/>
+   /// what the store would write for the taggregate it held.</summary>
    ///<remarks>Why a transaction of its own, never the caller's: the read locks the table against writes, to wait for those still committing,<br/>
    /// and must hold that lock only while it reads. In the caller's unit of work, which a first load may run in, the lock would last until<br/>
    /// that unit of work completed, so every other unit of work's write would wait for it as it prepared, while the caller might wait for<br/>
@@ -62,7 +65,8 @@ sealed class TaggregateTableStorage : ITaggregateStorage
       //   with every connection held, the load gets none, and all wait until the pool times out. Those waiting at the loading monitor
       //   may hold theirs too. Found 2026-11-27 while fixing the tevent stores' second connections, the same deadlock: see
       //   Given_a_tevent_store_holding_a_user. No specification reproduces it yet.
-      return [..TransactionScopeCe.Execute(() => _sqlLayer.ReadAll(_classNames.Names), TransactionScopeOption.RequiresNew).Select(SnapshotIn)];
+      var rows = TransactionScopeCe.Execute(() => _sqlLayer.ReadAll(_classNames.Names), TransactionScopeOption.RequiresNew);
+      return _loadingThreads.Each(rows, LoadingThreads.TaggregatesPerBatch, SnapshotIn);
    });
 
    ///<summary>Takes the domain database's process lock on the tables, for the first load, waiting at most as long as declared for another<br/>
@@ -119,7 +123,8 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    TaggregateRowToSave RowToSave(TaggregateSnapshot snapshot) =>
       new(snapshot.Id, _classNames.NameOf(snapshot.TaggregateClass), _snapshotJson.Of(snapshot.TaggregateClass, snapshot.Snapshot));
 
-   ///<summary>The snapshot <paramref name="row"/> holds, and the taggregate restored from it: whatever fails is rethrown naming the row.</summary>
+   ///<summary>The snapshot <paramref name="row"/> holds, and the taggregate restored from it: whatever fails is rethrown naming the row. Called on<br/>
+   /// the loading threads.</summary>
    TaggregateSnapshot SnapshotIn(TaggregateRow row)
    {
       var taggregateClass = _classNames.ClassNamed(row.ClassName);

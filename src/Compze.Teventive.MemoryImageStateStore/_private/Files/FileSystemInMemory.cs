@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Text;
-using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore.Testing;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;

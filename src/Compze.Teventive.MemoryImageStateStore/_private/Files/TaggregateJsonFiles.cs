@@ -12,7 +12,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 sealed class TaggregateJsonFiles : ITaggregateJsonFiles
 {
    ///<summary>The store's own folder under its folder, for the journals of its commits, its temporary files and the caches of a<br/>
-   /// <see cref="ITaggregateFilesLoadCache"/>: no class's folder can be in it.</summary>
+   /// <see cref="ILoadCacheFormat"/>: no class's folder can be in it.</summary>
    internal const string OwnFolderName = ".state-store";
 
    readonly IReadOnlyDictionary<Type, FilesOfAClass> _classes;

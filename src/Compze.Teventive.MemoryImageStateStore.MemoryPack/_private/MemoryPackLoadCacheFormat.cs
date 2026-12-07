@@ -1,0 +1,98 @@
+using System.Buffers.Binary;
+using System.Collections;
+using System.Reflection;
+using Compze.Contracts;
+using Compze.Teventive.MemoryImageStateStore._internal;
+using MemoryPack;
+using static Compze.Contracts.Contract;
+
+namespace Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
+
+///<summary>The load cache format <see cref="TaggregateFilesBuilderMemoryPackCE.StartingFromAMemoryPackCache"/> plugs in: each class's snapshots,<br/>
+/// kept with MemoryPack, which reads them back far faster than the JSON they come from.</summary>
+///<remarks>A cache's content is <see cref="FormatMark"/>, the length of a <see cref="LoadCacheHeader"/> in four bytes, the header, then the parts<br/>
+/// one after the other. A part is the length of its listings in four bytes, the listings, a <see cref="CachedListing"/> for each snapshot, then<br/>
+/// the snapshots as one MemoryPack list, in the same order. The header comes first, apart, so that a cache written for another shape of the<br/>
+/// snapshot type is known by its fingerprint before any snapshot is read: MemoryPack reads by position, and could read such snapshots back<br/>
+/// wrong without failing.</remarks>
+sealed class MemoryPackLoadCacheFormat : ILoadCacheFormat
+{
+   static readonly MethodInfo IsRegistered = typeof(MemoryPackFormatterProvider).GetMethod(nameof(MemoryPackFormatterProvider.IsRegistered))!;
+
+   ///<summary>What a cache of this format begins with, and one of an earlier format doesn't: such a cache is read as holding nothing, and<br/>
+   /// written anew, as one for another shape of the snapshot type is.</summary>
+   static ReadOnlySpan<byte> FormatMark => "CzMemImgLoadCache2"u8;
+
+   public void AssertCanHold(Type snapshotType) =>
+      State.Assert(MemoryPackSerializes(snapshotType),
+                   () => $"The memory image state store's MemoryPack cache can't hold snapshots of {snapshotType.FullName}: MemoryPack has no formatter for the type. Make it [MemoryPackable], or register a formatter for it.");
+
+   public IReadOnlyList<ReadOnlyMemory<byte>> PartsIn(byte[] content, Type snapshotType)
+   {
+      if(!content.AsSpan().StartsWith(FormatMark)) return [];
+      var headerStart = FormatMark.Length + sizeof(int);
+      var headerLength = BinaryPrimitives.ReadInt32LittleEndian(content.AsSpan(FormatMark.Length));
+      var header = MemoryPackSerializer.Deserialize<LoadCacheHeader>(content.AsSpan(headerStart, headerLength))._assert().NotNull();
+      if(header.Fingerprint != SnapshotTypeShape.FingerprintOf(snapshotType)) return [];
+
+      var parts = new List<ReadOnlyMemory<byte>>(header.PartLengths.Count);
+      var partStart = headerStart + headerLength;
+      foreach(var partLength in header.PartLengths)
+      {
+         parts.Add(content.AsMemory(partStart, partLength));
+         partStart += partLength;
+      }
+
+      State.Assert(partStart == content.Length, () => $"The cache's header gives parts of {partStart} bytes in all, and the cache holds {content.Length}.");
+      return parts;
+   }
+
+   public IReadOnlyList<CachedSnapshot> SnapshotsIn(ReadOnlyMemory<byte> part, Type snapshotType)
+   {
+      var listingsLength = BinaryPrimitives.ReadInt32LittleEndian(part.Span);
+      var listings = MemoryPackSerializer.Deserialize<List<CachedListing>>(part.Span.Slice(sizeof(int), listingsLength))._assert().NotNull();
+      var snapshots = (IList)MemoryPackSerializer.Deserialize(ListOf(snapshotType), part.Span[(sizeof(int) + listingsLength)..])._assert().NotNull();
+      State.Assert(snapshots.Count == listings.Count, () => $"A part of the cache lists {listings.Count} snapshots and holds {snapshots.Count}.");
+      return [..listings.Select((listing, index) => new CachedSnapshot(listing.Key, listing.Stamp, snapshots[index]._assert().NotNull()))];
+   }
+
+   public byte[] PartHolding(IReadOnlyList<CachedSnapshot> snapshots, Type snapshotType)
+   {
+      var listOfSnapshots = ListOf(snapshotType);
+      var snapshotList = (IList)Activator.CreateInstance(listOfSnapshots, snapshots.Count)!;
+      foreach(var it in snapshots) snapshotList.Add(it.Snapshot);
+
+      var listingsBytes = MemoryPackSerializer.Serialize(new List<CachedListing>(snapshots.Select(it => new CachedListing { Key = it.Key, Stamp = it.Stamp })));
+      var snapshotsBytes = MemoryPackSerializer.Serialize(listOfSnapshots, snapshotList);
+      var part = new byte[sizeof(int) + listingsBytes.Length + snapshotsBytes.Length];
+      BinaryPrimitives.WriteInt32LittleEndian(part, listingsBytes.Length);
+      listingsBytes.CopyTo(part, sizeof(int));
+      snapshotsBytes.CopyTo(part, sizeof(int) + listingsBytes.Length);
+      return part;
+   }
+
+   public byte[] ContentOf(IReadOnlyList<byte[]> parts, Type snapshotType)
+   {
+      var headerBytes = MemoryPackSerializer.Serialize(new LoadCacheHeader { Fingerprint = SnapshotTypeShape.FingerprintOf(snapshotType), PartLengths = [..parts.Select(it => it.Length)] });
+      var content = new byte[FormatMark.Length + sizeof(int) + headerBytes.Length + parts.Sum(it => it.Length)];
+      FormatMark.CopyTo(content);
+      BinaryPrimitives.WriteInt32LittleEndian(content.AsSpan(FormatMark.Length), headerBytes.Length);
+      var position = FormatMark.Length + sizeof(int);
+      headerBytes.CopyTo(content, position);
+      position += headerBytes.Length;
+      foreach(var part in parts)
+      {
+         part.CopyTo(content, position);
+         position += part.Length;
+      }
+
+      return content;
+   }
+
+   static Type ListOf(Type snapshotType) => typeof(List<>).MakeGenericType(snapshotType);
+
+   ///<summary>Whether MemoryPack serializes <paramref name="type"/>: a <c>[MemoryPackable]</c> type registers its own formatter, and<br/>
+   /// any other type needs one registered.</summary>
+   static bool MemoryPackSerializes(Type type) =>
+      typeof(IMemoryPackFormatterRegister).IsAssignableFrom(type) || (bool)IsRegistered.MakeGenericMethod(type).Invoke(null, null)!;
+}

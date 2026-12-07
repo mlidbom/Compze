@@ -15,7 +15,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 /// none: see <see cref="CommitJournal"/>.</summary>
 ///<remarks>Composed with <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.<br/>
 /// Where each file is, is <see cref="TaggregateJsonFiles"/>. The store's own files, the journals, the temporary files and the caches<br/>
-/// of a <see cref="ITaggregateFilesLoadCache"/>, are in <see cref="TaggregateJsonFiles.OwnFolderName"/> under the store's folder, on<br/>
+/// of a load cache (<see cref="ILoadCacheFormat"/>), are in <see cref="TaggregateJsonFiles.OwnFolderName"/> under the store's folder, on<br/>
 /// the same volume as the taggregates' files, so renaming a temporary file moves no data.</remarks>
 ///<remarks>One memory image at a time uses a store's files: the first load takes the store's lock in its own folder<br/>
 /// (<see cref="IFileSystem.TryTakeTheStoresLock"/>), and the storage holds it until disposed, with a <see cref="StorageLock"/>. So no other<br/>
@@ -26,8 +26,9 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    const string LoadCacheExtension = ".load-cache";
 
    readonly TaggregateJsonFiles _jsonFiles;
-   readonly ITaggregateFilesLoadCache? _loadCache;
+   readonly ILoadCacheFormat? _loadCache;
    readonly IFileSystem _files;
+   readonly LoadingThreads _loadingThreads;
    readonly bool _isAcceptingNonAtomicCommitsWithADatabase;
    readonly WaitTimeout _waitForTheFiles;
    readonly IThreadShared<StoredFiles> _storedFiles = IThreadShared.New(new StoredFiles());
@@ -36,11 +37,13 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    ///<summary>The storage of the files <paramref name="jsonFiles"/> describes, on <paramref name="files"/>:<br/>
    /// the disk, or a file system in memory for specifications. <paramref name="isAcceptingNonAtomicCommitsWithADatabase"/>: as<br/>
    /// <see cref="TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase"/> declares. The first load waits at most<br/>
-   /// <paramref name="waitForTheFiles"/> for another memory image to release them.</summary>
-   internal TaggregateFileStorage(TaggregateJsonFiles jsonFiles, ITaggregateFilesLoadCache? loadCache, IFileSystem files, bool isAcceptingNonAtomicCommitsWithADatabase, WaitTimeout waitForTheFiles)
+   /// <paramref name="waitForTheFiles"/> for another memory image to release them. Each load reads, deserializes and restores on<br/>
+   /// <paramref name="loadingThreads"/>.</summary>
+   internal TaggregateFileStorage(TaggregateJsonFiles jsonFiles, ILoadCacheFormat? loadCache, IFileSystem files, bool isAcceptingNonAtomicCommitsWithADatabase, WaitTimeout waitForTheFiles, LoadingThreads loadingThreads)
    {
       _jsonFiles = jsonFiles;
       _files = files;
+      _loadingThreads = loadingThreads;
       _isAcceptingNonAtomicCommitsWithADatabase = isAcceptingNonAtomicCommitsWithADatabase;
       _waitForTheFiles = waitForTheFiles;
       _loadCache = loadCache;
@@ -48,13 +51,15 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    }
 
    ///<summary>Takes the store's lock, at the first load, then finishes any commit a crash interrupted, and loads every file of every class:<br/>
-   /// from the load cache where it holds the file unchanged, by reading the file otherwise.</summary>
+   /// from the load cache where it holds the file unchanged, by reading the file otherwise. Each class's files are loaded, and restored, on<br/>
+   /// the loading threads.</summary>
    ///<remarks>The lock comes first: it is what makes every journal and temporary file in the store's own folder a crash's leftovers, since no<br/>
    /// other memory image can be preparing or carrying out a commit there.</remarks>
    public IReadOnlyList<TaggregateSnapshot> LoadAll() => _theStoresLock.WhileLoading<IReadOnlyList<TaggregateSnapshot>>(() =>
    {
       CommitJournal.FinishInterruptedCommits(_files, _jsonFiles.Folder, _jsonFiles.OwnFolder);
-      var loaded = _jsonFiles.Classes.SelectMany(LoadTheFilesOf).ToList();
+      var storedBefore = _storedFiles.Locked(it => it.Copy());
+      var loaded = _jsonFiles.Classes.SelectMany(files => LoadTheFilesOf(files, storedBefore)).ToList();
       _storedFiles.Locked(it => it.ReplaceWith(loaded.Select(load => (load.Taggregate!.Id.Value, load.File))));
       return [..loaded.Select(it => it.Snapshot)];
    });
@@ -69,23 +74,29 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    /// <see cref="SnapshotJson.HoldTheSameState"/>.</summary>
    public bool HoldTheSameState(TaggregateSnapshot loaded, object heldSnapshot) => _jsonFiles.Snapshots.HoldTheSameState(loaded, heldSnapshot);
 
-   IReadOnlyList<LoadedFile> LoadTheFilesOf(FilesOfAClass files)
+   ///<summary>Loads every file of <paramref name="files"/>' class, on the loading threads: those the load cache holds unchanged from it, and<br/>
+   /// every other by reading it. <paramref name="storedBefore"/> is what the store last read or wrote of each. Then writes the cache anew if it<br/>
+   /// no longer holds.</summary>
+   IReadOnlyList<LoadedFile> LoadTheFilesOf(FilesOfAClass files, StoredFiles storedBefore)
    {
       var taggregateClass = _jsonFiles.Snapshots.DeclaredClass(files.TaggregateClass);
-      if(_loadCache == null) return [..files.Files(_files).Select(file => Load(taggregateClass, file, cachedSnapshot: null))];
+      var listed = files.Files(_files);
+      if(_loadCache == null) return _loadingThreads.Each(listed, LoadingThreads.TaggregatesPerBatch, file => Load(taggregateClass, file, cachedSnapshot: null, storedBefore));
 
       var cacheFile = LoadCacheFileOf(files);
       var cached = OpenTheLoadCache(cacheFile, taggregateClass);
-      var loaded = files.Files(_files).Select(file => Load(taggregateClass, file, cached.SnapshotOf(file))).ToList();
-      if(cached.ContentAfter([..loaded.Select(it => new LoadedSnapshot(it.File, it.Snapshot.Snapshot))]) is {} content) WriteWhole(cacheFile, content);
+      var loaded = _loadingThreads.Each(listed, LoadingThreads.TaggregatesPerBatch, file => Load(taggregateClass, file, cached.SnapshotOf(file.RelativePath, FileStamp.Of(file).AsALoadCacheStamp()), storedBefore));
+      if(cached.ContentAfter([..loaded.Select(it => it.AsCached)]) is {} content) WriteWhole(cacheFile, content);
       return loaded;
    }
 
-   ICachedFilesOfAClass OpenTheLoadCache(string cacheFile, SnapshotableTaggregateClass taggregateClass)
+   ///<summary>What the load cache holds of <paramref name="taggregateClass"/>, its parts read on the loading threads. Whatever fails is<br/>
+   /// rethrown naming <paramref name="cacheFile"/>, and saying to delete it.</summary>
+   CachedSnapshotsOfAClass OpenTheLoadCache(string cacheFile, SnapshotableTaggregateClass taggregateClass)
    {
       try
       {
-         return _loadCache!.Open(_files.FileExists(cacheFile) ? _files.ReadAllBytes(cacheFile) : null, taggregateClass.SnapshotType);
+         return CachedSnapshotsOfAClass.In(_files.FileExists(cacheFile) ? _files.ReadAllBytes(cacheFile) : null, _loadCache!, taggregateClass.SnapshotType, _loadingThreads);
       }
       catch(Exception exception)
       {
@@ -163,17 +174,19 @@ sealed class TaggregateFileStorage : ITaggregateStorage
 
    ///<summary><paramref name="file"/>'s snapshot, <paramref name="cachedSnapshot"/> where the load cache held it unchanged, else read<br/>
    /// from the file as a snapshot of <paramref name="taggregateClass"/>, whose folder it is in, and the taggregate restored from it,<br/>
-   /// which tells its id. Whatever fails is rethrown naming the file.</summary>
-   ///<remarks>The snapshot tells whether the file is as the store last read or wrote it, and, where it isn't and the store held the<br/>
-   /// taggregate, the text read from it, for a reload to compare. It keeps no other text, so a load holds no file's text it needn't.</remarks>
-   LoadedFile Load(SnapshotableTaggregateClass taggregateClass, ListedFile file, object? cachedSnapshot)
+   /// which tells its id. Whatever fails is rethrown naming the file. Called on the loading threads.</summary>
+   ///<remarks>The snapshot tells whether the file is as the store last read or wrote it, by <paramref name="storedBefore"/>, and, where it<br/>
+   /// isn't and the store held the taggregate, the text read from it, for a reload to compare. It keeps no other text, so a load holds no<br/>
+   /// file's text it needn't.</remarks>
+   LoadedFile Load(SnapshotableTaggregateClass taggregateClass, ListedFile file, object? cachedSnapshot, StoredFiles storedBefore)
    {
       try
       {
          var content = cachedSnapshot == null ? _files.ReadAllBytes(file.FullPath) : null;
          var snapshot = cachedSnapshot ?? _jsonFiles.Snapshots.SnapshotInFile(content!, taggregateClass);
          var taggregate = taggregateClass.Restore(snapshot);
-         var (isAsLastReadOrWritten, theStoreHeldIt) = _storedFiles.Locked(it => (it.IsAsLastReadOrWritten(taggregate.Id.Value, file), it.Holds(taggregate.Id.Value)));
+         var isAsLastReadOrWritten = storedBefore.IsAsLastReadOrWritten(taggregate.Id.Value, file);
+         var theStoreHeldIt = storedBefore.Holds(taggregate.Id.Value);
          return new LoadedFile(file,
                                new TaggregateSnapshot(taggregateClass.Class, taggregate.Id, snapshot)
                                {
@@ -192,10 +205,23 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    /// this one can still land: see <see cref="StorageLock"/>.</summary>
    public void Dispose() => _theStoresLock.Dispose();
 
-   sealed class LoadedFile(ListedFile file, TaggregateSnapshot snapshot)
+   ///<summary>A file a load found, the snapshot it holds, and the taggregate restored from it.</summary>
+   sealed class LoadedFile
    {
-      internal ListedFile File { get; } = file;
-      internal TaggregateSnapshot Snapshot { get; } = snapshot;
+      internal LoadedFile(ListedFile file, TaggregateSnapshot snapshot)
+      {
+         File = file;
+         Snapshot = snapshot;
+      }
+
+      internal ListedFile File { get; }
+
+      internal TaggregateSnapshot Snapshot { get; }
+
       internal ITaggregate? Taggregate => Snapshot.RestoredTaggregate;
+
+      ///<summary>The snapshot as the load cache is to hold it: by the file's path relative to its class's folder, stamped with the file's<br/>
+      /// length and last write time.</summary>
+      internal CachedSnapshot AsCached => new(File.RelativePath, FileStamp.Of(File).AsALoadCacheStamp(), Snapshot.Snapshot);
    }
 }
