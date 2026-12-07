@@ -1,5 +1,4 @@
 using System.Data.Common;
-using System.Diagnostics;
 using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
@@ -85,26 +84,13 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
       InUnitOfWorkOf(TheMemoryImage, updater => updater.Add(StoredVocab.Create(VocabId, "original")));
    }
 
-   ///<summary>MySqlConnector ends its Commit activity after MySQL commits, just before its Commit method returns to Compze.
-   /// Failing that return makes the transaction manager deliver a real in-doubt notification. Only this call's activity is interrupted.</summary>
-   void LoseTheAcknowledgementOfTheChange(Action whileHoldingTheVocab)
-   {
-      using var thisWrite = new Activity("Write the vocab whose commit acknowledgement is lost");
-      thisWrite.Start();
-      using var listener = new ActivityListener();
-      listener.ShouldListenTo = source => source.Name == "MySqlConnector";
-      listener.Sample = (ref options) => options.Name == "Commit" && options.Parent.SpanId == thisWrite.SpanId ? ActivitySamplingResult.AllData : ActivitySamplingResult.None;
-      listener.ActivityStopped = activity =>
-      {
-         if(activity.OperationName == "Commit" && activity.ParentSpanId == thisWrite.SpanId) throw new IOException("The commit acknowledgement was lost.");
-      };
-      ActivitySource.AddActivityListener(listener);
-      Invoking(() => InUnitOfWorkOf(TheMemoryImage, updater =>
+   ///<summary>Changes the vocab's question in a unit of work whose commit's acknowledgement is lost: see <see cref="LostCommitAcknowledgement"/>.</summary>
+   void LoseTheAcknowledgementOfTheChange(Action whileHoldingTheVocab) =>
+      LostCommitAcknowledgement.Of(() => InUnitOfWorkOf(TheMemoryImage, updater =>
       {
          updater.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion(CommittedQuestion);
          whileHoldingTheVocab();
-      })).Must().Throw<TransactionInDoubtException>();
-   }
+      }));
 
    string QuestionInTheDatabase()
    {

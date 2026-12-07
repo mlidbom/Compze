@@ -4,6 +4,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.LinqCE;
+using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._private;
 using Compze.Teventive.MemoryImageStateStore._private.Files;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
@@ -228,12 +229,23 @@ public sealed class MemoryImageStateStoreBuilder
    ///<remarks>If the outcome of a unit of work that wrote rows is in doubt, the memory image stops serving its state before releasing the<br/>
    /// taggregates' locks. Once open units of work finish, the next use reloads the committed rows and rebuilds the indexes. A use that<br/>
    /// cannot yet recover the image throws. A failed reload leaves the image stopped until a subsequent use recovers it.</remarks>
+   ///<remarks><b>A load deserializes the rows as they arrive,</b> on the loading threads (<see cref="LoadingOnThreads"/>), while the rest are<br/>
+   /// still being read. <b>A cache</b> that a package of its own plugs in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's<br/>
+   /// <c>StartingFromAMemoryPackCache(folder)</c>, has a load read only each row's id and the hash of its snapshot, which the database computes<br/>
+   /// whenever the row is written, take each snapshot the cache holds with the row's hash from the cache, and read only the other rows.<br/>
+   /// Whatever changed a row, the store, a restored backup or a change by hand, changed its hash, so the cache can't hold it stale.<br/>
+   /// The tables of an earlier version of the store get the hash's column at the first start, which computes the hash of every row.</remarks>
    public MemoryImageStateStoreBuilder StoredInTheDomainDatabase(Action<TaggregateRowsBuilder> declare)
    {
       var rows = new TaggregateRowsBuilder();
       declare(rows);
       _rows = rows;
-      return DeclareStorage((resolver, classes) => new TaggregateTableStorage(resolver.Resolve<IMemoryImageStateStoreSqlLayer>(), new SnapshotJson(resolver.Resolve<ITaggregateSnapshotSerializer>(), classes), new TaggregateClassNames(rows.NamesByClass, classes), WaitForAnotherMemoryImageToReleaseTheStorage, LoadingThreads));
+      return DeclareStorage((resolver, classes) => new TaggregateTableStorage(resolver.Resolve<IMemoryImageStateStoreSqlLayer>(),
+                                                                              new SnapshotJson(resolver.Resolve<ITaggregateSnapshotSerializer>(), classes),
+                                                                              new TaggregateClassNames(rows.NamesByClass, classes),
+                                                                              WaitForAnotherMemoryImageToReleaseTheStorage,
+                                                                              LoadingThreads,
+                                                                              rows.LoadCache));
    }
 
    ///<summary>Has the store's first load wait at most <paramref name="atMost"/> for another memory image to release the storage, its files or<br/>
@@ -278,11 +290,12 @@ public sealed class MemoryImageStateStoreBuilder
    }
 
    ///<summary>Asserts, once everything is declared, that the declarations fit together: that a store kept in files declares the files<br/>
-   /// of each class it keeps, and of no other, that no two classes share a folder, and that the cache it starts from, if any, can<br/>
-   /// hold each class's snapshots.</summary>
+   /// of each class it keeps, and of no other, that no two classes share a folder, that a store kept in tables names each class it keeps,<br/>
+   /// and no other, and that the cache it starts from, if any, can hold each class's snapshots.</summary>
    internal void AssertDeclarationsFitTogether()
    {
       AssertEveryClassKeptInTablesIsNamed();
+      AssertTheCacheCanHoldEachClass(_files?.LoadCache ?? _rows?.LoadCache?.Format);
       if(_files == null) return;
       var filesDeclared = _files.Declarations.ToList();
       var keptWithoutFiles = _taggregateClasses.Keys.Where(kept => filesDeclared.None(it => it.TaggregateClass == kept)).Select(it => it.FullName).ToList();
@@ -292,8 +305,12 @@ public sealed class MemoryImageStateStoreBuilder
       var sharingAFolder = filesDeclared.SelectMany(one => filesDeclared.Where(other => other != one && one.SharesFilesWith(other)).Select(other => new[] { one, other })).FirstOrDefault();
       State.Assert(sharingAFolder == null,
                    () => $"The files of {sharingAFolder![0].TaggregateClass.FullName}, in \"{sharingAFolder[0].Folder}\", and of {sharingAFolder[1].TaggregateClass.FullName}, in \"{sharingAFolder[1].Folder}\", share a folder. Each class's files need a folder of their own.");
-      if(_files.LoadCache is {} cache)
-         foreach(var snapshotType in _snapshotTypes.Values) cache.AssertCanHold(snapshotType);
+   }
+
+   void AssertTheCacheCanHoldEachClass(ILoadCacheFormat? cache)
+   {
+      if(cache == null) return;
+      foreach(var snapshotType in _snapshotTypes.Values) cache.AssertCanHold(snapshotType);
    }
 
    ///<summary>Asserts, for a store kept in tables, that each class it keeps is named, and no class it doesn't keep.</summary>
