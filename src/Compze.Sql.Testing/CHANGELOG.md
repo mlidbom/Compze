@@ -4,6 +4,11 @@ All notable changes to Compze.Sql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.10.0-alpha
+
+- **Uses DbPool 0.26.0-alpha.** The client identifies the process that opens each pool. With the 0.26.0-alpha service, a database reservation that times out names the three processes holding the most databases and shows how many each holds. [DbPool release notes](https://github.com/mlidbom/Compze.DbPool/releases/tag/v0.26.0-alpha).
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.26.0-alpha (was 0.24.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.9.0-alpha
 
 - **Internal: a database a test database pool lends has the driver throw away a session that may still hold a lock,** by clearing the driver's pool of its connection string, as Compze's session-held locks need. Nothing a consumer of this package sees changed.
