@@ -56,9 +56,11 @@ public abstract class SimulatedEndpointOfALaterProtocolVersion : IAsyncDisposabl
          try
          {
             await _pipe.WaitForConnectionAsync(_disposing.Token).caf();
-            NoteThatAClientConnected();
          }
-         catch(OperationCanceledException) when(_disposing.IsCancellationRequested) {} //Disposed before any client connected.
+#pragma warning disable CA1031 // Disposal ends the wait, whatever the pipe throws as it stops waiting.
+         catch(Exception) when(_disposing.IsCancellationRequested) { return; }
+#pragma warning restore CA1031
+         NoteThatAClientConnected();
       }
 
       public override async ValueTask DisposeAsync()
@@ -91,18 +93,23 @@ public abstract class SimulatedEndpointOfALaterProtocolVersion : IAsyncDisposabl
 
       async Task AnswerEachClientThatConnectsAsync()
       {
-         try
+         while(true)
          {
-            while(true)
+            Socket client;
+            try { client = await _listener.AcceptSocketAsync(_disposing.Token).caf(); }
+#pragma warning disable CA1031 // Disposal ends the accept, whatever the socket throws as it stops accepting.
+            catch(Exception) when(_disposing.IsCancellationRequested) { return; }
+#pragma warning restore CA1031
+
+            using var connection = new NetworkStream(client, ownsSocket: true);
+            NoteThatAClientConnected();
+            try
             {
-               using var connection = new NetworkStream(await _listener.AcceptSocketAsync(_disposing.Token).caf(), ownsSocket: true);
-               NoteThatAClientConnected();
                await AnswerAsync(connection, _disposing.Token).caf();
                await ReadUntilTheClientClosesTheConnectionAsync(connection, _disposing.Token).caf();
             }
+            catch(OperationCanceledException) when(_disposing.IsCancellationRequested) { return; }
          }
-         catch(OperationCanceledException) when(_disposing.IsCancellationRequested) {} //Disposed: the wait for the next client was cancelled.
-         catch(SocketException) when(_disposing.IsCancellationRequested) {} //Disposed, as above: Windows fails an accept that is cancelled as it starts with a socket error.
       }
 
       ///<summary>Closing the connection before the client has would reset it, which can discard what the client has not<br/>

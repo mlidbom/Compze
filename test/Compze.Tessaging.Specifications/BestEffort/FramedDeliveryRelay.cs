@@ -38,19 +38,31 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       {
          while(!Stopping.IsCancellationRequested)
          {
-            var client = await AcceptAsync(Stopping);
+            var client = await AcceptConnectionOrNullWhenStoppingAsync(Stopping);
+            if(client == null) return;
             connections.Add(ForwardAsync(client, Stopping));
          }
       }
-      catch(OperationCanceledException) when(Stopping.IsCancellationRequested) {}
       finally { await Task.WhenAll(connections); }
    }
 
-   async Task<Stream> AcceptAsync(CancellationToken stopping)
+   async Task<Stream?> AcceptConnectionOrNullWhenStoppingAsync(CancellationToken stopping)
    {
-      if(_tcp != null) return new NetworkStream(await _tcp.AcceptSocketAsync(stopping), ownsSocket: true);
+      if(_tcp != null)
+      {
+         Socket socket;
+         try { socket = await _tcp.AcceptSocketAsync(stopping); }
+#pragma warning disable CA1031 // Disposal ends the accept, whatever the socket throws as it stops accepting.
+         catch(Exception) when(stopping.IsCancellationRequested) { return null; }
+#pragma warning restore CA1031
+         return new NetworkStream(socket, ownsSocket: true);
+      }
+
       var pipe = new NamedPipeServerStream(_pipe!, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
       try { await pipe.WaitForConnectionAsync(stopping); return pipe; }
+#pragma warning disable CA1031 // Disposal ends the wait, whatever the pipe throws as it stops waiting.
+      catch(Exception) when(stopping.IsCancellationRequested) { await pipe.DisposeAsync(); return null; }
+#pragma warning restore CA1031
       catch { await pipe.DisposeAsync(); throw; }
    }
 
@@ -63,13 +75,19 @@ sealed class FramedDeliveryRelay : DeliveryRelay
          if(_tcp != null)
          {
             using var tcp = new TcpClient();
-            await tcp.ConnectAsync(IPAddress.Loopback, destination.Port, stopping);
+            try { await tcp.ConnectAsync(IPAddress.Loopback, destination.Port, stopping); }
+#pragma warning disable CA1031 // Disposal ends the relay's pending connect, regardless of the socket exception.
+            catch(Exception) when(stopping.IsCancellationRequested) { return; }
+#pragma warning restore CA1031
             await ForwardExchangesAsync(tcp.GetStream());
          }
          else
          {
             await using var pipe = new NamedPipeClientStream(".", destination.AbsolutePath.Trim('/'), PipeDirection.InOut, PipeOptions.Asynchronous);
-            await pipe.ConnectAsync(stopping);
+            try { await pipe.ConnectAsync(stopping); }
+#pragma warning disable CA1031 // Disposal ends the relay's pending connect, regardless of the pipe exception.
+            catch(Exception) when(stopping.IsCancellationRequested) { return; }
+#pragma warning restore CA1031
             await ForwardExchangesAsync(pipe);
          }
       }
