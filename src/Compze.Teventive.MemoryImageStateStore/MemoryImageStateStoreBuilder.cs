@@ -150,8 +150,16 @@ public sealed class MemoryImageStateStoreBuilder
    /// The files commit as their transaction's one durable participant, in a single phase, so they never commit as part of a<br/>
    /// distributed transaction. A failure while writing a commit's journal rolls the unit of work back. <b>A failure after the journal<br/>
    /// is written stops the process</b> (<see cref="Environment.FailFast(string)"/>), such as a file another program holds for more<br/>
-   /// than about two seconds: the commit has happened, and the next start finishes it from its journal. The files are written, not<br/>
-   /// flushed to the disk: a commit outlives the process, not the machine losing its power.</remarks>
+   /// than about two seconds: the commit has happened, and the next start finishes it from its journal.</remarks>
+   ///<remarks><b>What a commit survives:</b> a crash of the process, yes: the next start finishes it from its journal, or discards it whole if the<br/>
+   /// crash came before its journal was written. A power loss or a system crash, not necessarily: the store writes its journals and files<br/>
+   /// without flushing them to the disk, so such a loss can lose the commits shortly before it, or tear their journals and files. A torn journal<br/>
+   /// or file fails the next start loudly rather than be loaded: a journal naming it and saying what to do, a file naming it.<br/>
+   /// A load cache, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's, compares only each file's length and last write time, which a<br/>
+   /// torn file usually keeps. So while the store is open it keeps a marker in its own folder, and a start that finds the marker left by a store<br/>
+   /// that never closed, from before the machine last started, reads every file once, rather than trust the cache. After a crash of the process<br/>
+   /// alone the cache is trusted, as that tears nothing. A power loss or a system crash in the seconds after the store closed isn't noticed that<br/>
+   /// way: a file it tore is found when the store next reads the file, which a load cache can put off.</remarks>
    public MemoryImageStateStoreBuilder StoredInJsonFiles(DirectoryInfo folder, Action<TaggregateFilesBuilder> declare) =>
       DeclareFiles(_ => folder, servicesTheFolderIsFoundWith: [], declare);
 

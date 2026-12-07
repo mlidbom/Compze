@@ -11,7 +11,9 @@ public static class TaggregateFilesBuilderMemoryPackCE
       /// store's own folder, so that it reads only the files that are new, or whose length or last write time changed since.</summary>
       ///<remarks>Each class's snapshot type must be one MemoryPack serializes, such as a <c>[MemoryPackable]</c> class: asserted where<br/>
       /// the store is composed. A change to a snapshot type's fields makes the store read every file of the class once, and write<br/>
-      /// the cache anew.</remarks>
+      /// the cache anew. So does a power loss or a system crash while a store was open on the files, for every class, since it can tear a<br/>
+      /// file and leave its length and last write time as they were: see<br/>
+      /// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.</remarks>
       public TaggregateFilesBuilder StartingFromAMemoryPackCache() => @this.StartFrom(new MemoryPackLoadCache());
    }
 }
