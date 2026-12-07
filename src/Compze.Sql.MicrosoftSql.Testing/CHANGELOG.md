@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.0-alpha
 
+- **Internal: gives Compze.Sql.Testing the driver's clearing of a pool,** which Compze's session-held locks use to throw away a session that may still hold a lock. Nothing a consumer of this package sees changed.
 - **Built against DbPool 0.24.1-alpha.** Disposing a pool no longer fails after the driver's timeout when a session of a driver pool limited by `Max Pool Size` was discarded, as one whose command was cancelled. Its reservations name the databases this process keeps connections to, which a DbPool service of 0.24.0-alpha or later lends first. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
 - **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.24.1-alpha (was 0.23.0-alpha), Compze.DbPool.MicrosoftSql 0.24.1-alpha (was 0.23.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Testing 0.8.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
