@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.PostgreSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.1-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.11.0-alpha
 
 - **Its process locks, the type-id interner's write lock and the schema-creation lock take their sessions from a driver pool of their own,** released with a command before a session goes back, and thrown away when it may still hold its lock: see Compze.Sql.Common's changelog. In Compze's suite, the PostgreSQL sessions a run starts fell from about 2,790 to 570, and the server's processor time by about 45%. The schema-creation lock's key no longer holds the database's name: PostgreSQL scopes an advisory lock to its database already.

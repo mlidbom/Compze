@@ -4,10 +4,13 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.16.1-alpha
+
+- **Internal, for Compze.Teventive.MemoryImageStateStore's SQL packages: taking a process lock can run a step on the session that holds it, before the hold is handed out.** Nothing a consumer of this package sees changed.
+
 ## 0.16.0-alpha
 
 - **Compze's locks that a database session holds take their sessions from a driver pool of their own,** rather than opening a new session for each lock: the process locks, the type-id interner's write lock and the schema-creation lock. A lock is released with a command before its session goes back to the pool, and a session that may still hold it, as one whose release failed, is thrown away, which ends it: no lock is left held by a pooled session that another user of the pool then gets. A process that dies still releases its locks. Each pool's sessions name an application of their own, such as `Compze process locks`, keep no idle session for good, and number up to 100 at once, whatever the database's own connections are configured with. In Compze's suite, the sessions a run starts fell from about 2,790 to 570 on PostgreSQL, where each is a server process on Windows, and the logins from about 2,670 to 520 on SQL Server. Reading who holds a process lock uses the database's own pool.
-- **Internal, for Compze.Teventive.MemoryImageStateStore's SQL packages: taking a process lock can run a step on the session that holds it, before the hold is handed out.** Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
 ## 0.15.0-alpha
