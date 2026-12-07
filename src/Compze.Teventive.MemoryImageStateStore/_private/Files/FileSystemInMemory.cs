@@ -86,10 +86,10 @@ sealed class FileSystemInMemory : IFileSystem, IFileSystemInMemory
 
    public void RestartTheMachine() => _files.Locked(it => it.RestartTheMachine());
 
-   public IDisposable? TryTakeTheStoresLock(string ownFolder, string purpose, WaitTimeout waitTimeout) => NoLockToRelease.Instance;
+   public IDisposable TryTakeTheStoresLock(string ownFolder, string purpose, WaitTimeout waitTimeout) => NoLockToRelease.Instance;
 
    ///<summary>Never asked: the store's lock is always free.</summary>
-   public string? HolderOfTheStoresLock(string ownFolder) => throw new UnreachableException("The lock of a store whose files are on a file system in memory is always free.");
+   public string HolderOfTheStoresLock(string ownFolder) => throw new UnreachableException("The lock of a store whose files are on a file system in memory is always free.");
 
    static string Full(string path) => Path.GetFullPath(path);
 
