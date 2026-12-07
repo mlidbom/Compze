@@ -86,7 +86,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          //its recorded holder are one fact.
          using(var record = RecordTheHolderCommand(session, lockName, holder)) record.ExecuteNonQuery();
          isHandedOut = true; //The hold owns the session now: it holds the lock by holding the session.
-         return new DatabaseProcessLockSession(session, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, onLostWhileHeld);
+         return TheHoldOfTheLockOn(session, lockName, onLostWhileHeld);
       }
       finally
       {
@@ -130,7 +130,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          var record = RecordTheHolderCommand(session, lockName, holder);
          await using(record.caf()) await record.ExecuteNonQueryAsync().caf();
          isHandedOut = true; //The hold owns the session now: it holds the lock by holding the session.
-         return new DatabaseProcessLockSession(session, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, onLostWhileHeld);
+         return TheHoldOfTheLockOn(session, lockName, onLostWhileHeld);
       }
       finally
       {
@@ -154,6 +154,10 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          }
       }
    }
+
+   ///<summary>The hold of the lock named <paramref name="lockName"/>, which <paramref name="session"/> has taken.</summary>
+   DatabaseProcessLockSession TheHoldOfTheLockOn(TConnection session, string lockName, Action<Exception> onLostWhileHeld) =>
+      new(session, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, onLostWhileHeld);
 
    ///<remarks>On a connection of the database's own pool, outside any ambient transaction: reading the record holds no lock.</remarks>
    public string? HolderOf(string lockName)

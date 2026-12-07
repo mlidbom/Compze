@@ -1,11 +1,9 @@
 using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.Testing;
-using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure;
@@ -99,16 +97,34 @@ public class Given_an_exactly_once_endpoints_database_shared_with_another_proces
 
    public class after_releasing_the_endpoints_process_lock_failed_as_it_stopped : Given_an_exactly_once_endpoints_database_shared_with_another_process
    {
+      readonly TestingEndpointHost _host;
       Exception _stopFailure = null!;
+
+      public after_releasing_the_endpoints_process_lock_failed_as_it_stopped()
+      {
+         _host = CurrentTestsEndpointHost.Create(_rootContainer);
+         _host.RegisterEndpoint(new TheEndpointInThisProcess());
+      }
 
       ///<summary>Disposes the host running the endpoint, which stops it, with the release of its process lock failing.</summary>
       protected override async Task InitializeAsyncInternal()
       {
-         var host = CurrentTestsEndpointHost.Create(_rootContainer);
-         host.RegisterEndpoint(new TheEndpointInThisProcess());
-         await host.StartAsync();
+         await _host.StartAsync();
          using var failedRelease = InjectedDatabaseCommandFailure.OfTheNextCommand(TheEndpointsDatabase, ReleasesAProcessLock);
-         _stopFailure = (await InvokingAsync(async () => await host.DisposeAsync()).Must().ThrowAsync<Exception>()).Which;
+         _stopFailure = (await InvokingAsync(async () => await _host.DisposeAsync()).Must().ThrowAsync<Exception>()).Which;
+      }
+
+      ///<summary>Disposing the host again, once its disposal failed, does nothing: this disposes it when starting it failed.</summary>
+      protected override async Task DisposeAsyncInternal()
+      {
+         try
+         {
+            await _host.DisposeAsync();
+         }
+         finally
+         {
+            await base.DisposeAsyncInternal();
+         }
       }
 
       ///<summary>Whether <paramref name="sql"/> is the release of a process lock, on any of the servers.</summary>
