@@ -60,7 +60,8 @@ A load reads, deserializes and restores the taggregates on as many threads as th
 whichever storage keeps them. A core's second hardware thread, as with hyperthreading, adds little to that work, and
 takes what slack the machine has from everything else running on it. `LoadingOnThreads(4)`, declared where the store is
 composed, has a load run on at most four threads, and `LoadingOnThreads(1)` on the thread that loads alone. The indexes
-are built on the thread that loads.
+are built on the thread that loads. A store kept in tables deserializes and restores each row as it arrives, while the
+rest are still being read.
 
 ## Reading taggregates and indexes from one committed state
 
@@ -95,7 +96,18 @@ tables reloads the committed state from storage. A read or reload that times out
   not the machine losing its power.
 - **A user's `Version` counts its changes since the store loaded it.** Each load restores it at version 1.
 
-Compze.Teventive.MemoryImageStateStore.MemoryPack adds a cache that a store kept in files starts from, so that a start
-reads only the files changed since: `files => files.StartingFromAMemoryPackCache().FolderOf<User>("users")`. Each class's
-cache is in parts of at most 1,000 snapshots, which a start reads on several threads.
+## Starting from a cache
+
+Compze.Teventive.MemoryImageStateStore.MemoryPack adds a cache that a store starts from: the snapshots of an earlier start,
+kept with MemoryPack, which a start reads far faster than their JSON. Each class's snapshot type must be one MemoryPack
+serializes, such as a `[MemoryPackable]` class. Each class's cache is in parts of at most 1,000 snapshots, which a start
+reads on several threads, and the store writes it anew whenever a start finds it out of date.
+
+- **Kept in files:** `files => files.StartingFromAMemoryPackCache().FolderOf<User>("users")` keeps the cache in the
+  store's own folder. A start reads only the files that are new, or whose length or last write time changed since.
+- **Kept in tables:** `rows => rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder)).ClassNamed<User>("user")`
+  keeps the cache in a folder of the store's own on the application's machine. A start reads each row's id and the hash
+  of its snapshot, takes from the cache each snapshot it holds with that hash, and reads only the other rows. The
+  database computes the hash whenever a row is written, so a row that changed by any means, such as a restored backup or
+  a change by hand, is read, never taken from the cache as it was.
 
