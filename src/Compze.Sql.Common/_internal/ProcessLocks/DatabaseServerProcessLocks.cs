@@ -11,7 +11,7 @@ namespace Compze.Sql.Common._internal.ProcessLocks;
 
 ///<summary>The <see cref="IDatabaseProcessLocks"/> of a database on a server, SQL Server, PostgreSQL or MySQL: each lock is a session-scoped lock<br/>
 /// of the server's own, held by a database session that the hold keeps (<see cref="DatabaseProcessLockSession"/>). What each engine does<br/>
-/// its own way, its subclass says: the settings of the sessions that hold locks, and the commands that try to take a lock, release it and<br/>
+/// its own way, its subclass says: the pool of the sessions that hold locks, and the commands that try to take a lock, release it and<br/>
 /// record its holder.</summary>
 ///<remarks>The sessions that hold locks come from a driver pool of their own, which the server shows as <see cref="ApplicationNameOfTheSessionsThatHoldLocks"/>'s.<br/>
 /// A pooled session outlives its connection's disposal, with whatever locks it holds, until the driver hands it out again. So a session goes<br/>
@@ -37,13 +37,13 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    ///<summary>The source of the sessions that hold the locks: a driver pool of their own.</summary>
    readonly ConnectionSource<TConnection, TSettings> _sessionsThatHoldLocks;
 
-   ///<summary>The locks of the database of <paramref name="databasesConnections"/>, each held by a session from a driver pool of their own,<br/>
-   /// which the driver's settings <paramref name="ofTheSessionsThatHoldLocks"/> make: named <see cref="ApplicationNameOfTheSessionsThatHoldLocks"/>,<br/>
-   /// and enlisting in no transaction, since the lock is its own act.</summary>
-   protected DatabaseServerProcessLocks(ConnectionSource<TConnection, TSettings> databasesConnections, Action<TSettings> ofTheSessionsThatHoldLocks)
+   ///<summary>The locks of the database of <paramref name="databasesConnections"/>, each held by a session of <paramref name="sessionsThatHoldLocks"/>,<br/>
+   /// a driver pool of their own, named <see cref="ApplicationNameOfTheSessionsThatHoldLocks"/>, whose sessions enlist in no transaction, since<br/>
+   /// a lock is its own act.</summary>
+   protected DatabaseServerProcessLocks(ConnectionSource<TConnection, TSettings> databasesConnections, ConnectionSource<TConnection, TSettings> sessionsThatHoldLocks)
    {
       _databasesConnections = databasesConnections;
-      _sessionsThatHoldLocks = databasesConnections.WithConnectionSettings(ofTheSessionsThatHoldLocks);
+      _sessionsThatHoldLocks = sessionsThatHoldLocks;
    }
 
    ///<summary>Whether the driver reported an interrupted keepalive as a database error during release.</summary>

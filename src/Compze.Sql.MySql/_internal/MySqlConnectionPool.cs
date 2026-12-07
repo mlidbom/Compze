@@ -29,12 +29,24 @@ interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySql
          it.MaximumPoolSize = (uint)maxPoolSize;
       }));
 
+   ///<summary>The source of sessions from a driver pool of their own on this pool's database, for sessions that hold a lock of the server's<br/>
+   /// that a session holds until it releases it or ends, which the server shows as <paramref name="applicationName"/>'s. Whatever the<br/>
+   /// database's own connections are configured with, the pool keeps no idle session for good, and has up to<br/>
+   /// <see cref="PoolsOfSessionsThatHoldLocks.MostSessionsAtOnce"/> at once.</summary>
+   ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> SessionsThatHoldLocks(string applicationName) =>
+      ConnectionSource.WithConnectionSettings(it =>
+      {
+         it.ApplicationName = applicationName;
+         it.MinimumPoolSize = 0;
+         it.MaximumPoolSize = PoolsOfSessionsThatHoldLocks.MostSessionsAtOnce;
+      });
+
    ///<summary>A lock that a session on this pool's database holds, which <paramref name="takeTheLock"/> takes and <paramref name="releaseTheLock"/><br/>
    /// releases, on sessions from a driver pool of their own, which the server shows as <paramref name="applicationName"/>'s: see<br/>
    /// <see cref="SessionScopedLock{TConnection}"/>.</summary>
    SessionScopedLock<ICompzeMySqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeMySqlConnection> takeTheLock, Action<ICompzeMySqlConnection> releaseTheLock)
    {
-      var sessionsOfTheLock = ConnectionSource.WithConnectionSettings(it => it.ApplicationName = applicationName);
+      var sessionsOfTheLock = SessionsThatHoldLocks(applicationName);
       return new(() => ICompzeMySqlConnection.Create(sessionsOfTheLock), takeTheLock, releaseTheLock);
    }
 

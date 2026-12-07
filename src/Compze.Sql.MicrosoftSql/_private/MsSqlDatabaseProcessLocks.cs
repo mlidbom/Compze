@@ -16,11 +16,8 @@ sealed class MsSqlDatabaseProcessLocks : DatabaseServerProcessLocks<SqlConnectio
 
    readonly MsSqlSqlLayerSchemaManager _schemaManager;
 
-   internal MsSqlDatabaseProcessLocks(IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager) : base(connectionPool.ConnectionSource, it =>
-   {
-      it.ApplicationName = ApplicationNameOfTheSessionsThatHoldLocks;
-      it.Enlist = false;
-   }) => _schemaManager = schemaManager;
+   internal MsSqlDatabaseProcessLocks(IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager)
+      : base(connectionPool.ConnectionSource, connectionPool.SessionsThatHoldLocks(ApplicationNameOfTheSessionsThatHoldLocks)) => _schemaManager = schemaManager;
 
    internal static readonly string SchemaCreationSql =
       $"""
