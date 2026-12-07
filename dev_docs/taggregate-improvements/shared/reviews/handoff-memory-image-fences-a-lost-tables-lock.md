@@ -2,8 +2,8 @@
 
 The implementation and specifications are pushed on `memory-image-fences-a-lost-tables-lock`. The whole suite passed
 on threadripper at `d4f664d9a` with all six combinations, 10,796 passed and 167 skipped. Two later commits document
-the upgrade and address build warnings. The tip carrying code is `3ad2ba03d`. Its build and the after-measurements
-are still due. No freeze has been requested and no release has been prepared.
+the upgrade and address build warnings. The tip carrying code is `3ad2ba03d`. Its build has zero warnings, and the
+after-measurements are below. No freeze has been requested and no release has been prepared.
 
 The brief and the place for the numbers are on topic `26a4da2b5bc3470382af9171dfe6e864`. The starting review is
 [SQL storage after lock loss or an uncertain commit](sql-storage-after-lock-loss-or-an-uncertain-commit.md).
@@ -50,13 +50,17 @@ pre-fence writer requires an orderly shutdown of that writer. The package README
 
 ## Measurements and release
 
-| Single-row commits per second | SQL Server | MySQL | PostgreSQL |
+| Single-row commits per second, median of 3 runs | SQL Server | MySQL | PostgreSQL |
 |---|---:|---:|---:|
-| Before, at `24b5fa893` | 763 | 226 | 1,110 |
-| After | Pending | Pending | Pending |
+| Before, at `24b5fa893` | 871 (806, 871, 911) | 246 (226, 246, 246) | 1,177 (1,177, 1,185, 1,148) |
+| After, at `e75a3d1dd` | 723 (701, 723, 741) | 240 (191, 240, 243) | 1,006 (1,006, 1,022, 991) |
+| Change | −17%, +0.24 ms per commit | within noise | −15%, +0.15 ms per commit |
 
-The baseline was one short Debug run per engine on threadripper with `-Alone`, Microsoft DI and NamedPipes.
-Each run warmed up with 100 commits, then timed 1,000 sequential units of work changing one taggregate.
+Each side ran three Debug rounds per engine on threadripper with `-Alone`, Microsoft DI and NamedPipes, about three
+minutes apart, the databases on the same machine. Each run warmed up with 100 commits, then timed 1,000 sequential
+units of work changing one taggregate. An earlier single run of the baseline gave 763, 226 and 1,110. The cost was
+posted on the topic, and the freeze waits for Magnus's answer to it. Logs: suffixes `193300.log` (after, and the two
+specifications passing on all six combinations at `e75a3d1dd`) and `193554.log` (before).
 For comparable after-numbers, pass `-Alone` to `run-on-threadripper.ps1` and give it the following command.
 
 ```powershell
