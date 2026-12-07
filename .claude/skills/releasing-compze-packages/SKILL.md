@@ -65,7 +65,8 @@ release notes on nuget.org.
 2. Push the branch, then run `C-Run-FullCI -Branch <branch>` from its DevScripts module. A Codex haigent asks its
    Claude peer to run the command. It starts full CI, waits for its run on the pushed SHA, and ends with
    `Assert-CiPassedForCommit.ps1`'s verdict. The gate checks that the covering run ran the full test matrix,
-   including Release on Linux, and every job passed. Investigate failures with the diagnosing-ci-flakiness skill.
+   including Release on Linux, and every job passed. Investigate failures with the diagnosing-ci-flakiness skill. If the
+   wait itself is interrupted, `C-Run-FullCI -RunId <id>` waits for that run again rather than starting another.
 3. Send `compze-owner-rep` the SHA, packages and verification results. On its go, fast-forward main in `C:\Dev\Compze`
    to that SHA and push main from there. Record the UTC time of the successful push. If main has advanced away from the
    branch, integrate it, review the preparation against the new release tags, verify and get the go for the new commit.

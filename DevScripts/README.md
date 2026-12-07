@@ -95,7 +95,7 @@ What the other machine needs, as threadripper was set up on 2026-11-16 (mostly f
 
 ### Packing & Releasing
 
-- `C-Run-FullCI [-Branch <branch>]` starts full CI on the pushed branch, waits for that run and reports the release gate's verdict on the pushed SHA.
+- `C-Run-FullCI [-Branch <branch>]` starts full CI on the pushed branch, waits for that run and reports the release gate's verdict on the pushed SHA. `C-Run-FullCI -RunId <id>` waits for a run already started, such as after an interrupted wait.
 - `C-Wait-ForReleaseToFinishPublishing [-RunId <id>]` waits for Create Releases to publish to the shared feed and create the GitHub releases. The default is the latest run on main.
 
 C-Prepare-Release, C-SimulateRelease, C-Acknowledge-UnreleasedChanges and the release checks
