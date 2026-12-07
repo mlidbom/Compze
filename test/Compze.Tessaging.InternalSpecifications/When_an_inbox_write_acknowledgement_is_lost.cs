@@ -44,7 +44,8 @@ public class When_an_inbox_write_acknowledgement_is_lost
       var head = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
       var tail = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
       var declaration = new Receiver(head.Id, lost == LostAcknowledgement.Handling);
-      var resolver = host.RegisterEndpoint(declaration).ServiceLocator;
+      var endpoint = host.RegisterEndpoint(declaration);
+      var resolver = endpoint.ServiceLocator;
       var storage = new StorageWithAcknowledgements(resolver.Resolve<Inbox.ITessageStorage>(), lost);
       var runner = resolver.Resolve<ITaskRunner>();
       var administration = resolver.Resolve<AdministrationTeventDispatcher>();
@@ -106,9 +107,10 @@ public class When_an_inbox_write_acknowledgement_is_lost
       await inbox.DisposeAsync();
       if(lost != LostAcknowledgement.Handling)
       {
-         var disposal = (await InvokingAsync(() => host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>()).Which;
-         disposal.Flatten().InnerExceptions.Single().InnerException!.Message.Must().Contain("acknowledgement lost");
+         var stopped = (await InvokingAsync(() => endpoint.Stopped).Must().ThrowAsync<AggregateException>()).Which;
+         stopped.Flatten().InnerExceptions.Single().InnerException!.Message.Must().Contain("acknowledgement lost");
       }
+      await host.DisposeAsync(); //Throws nothing: the endpoint's Stopped task reported the fatal failure it stopped on.
 
       Task ReceiveAsync(MyExactlyOnceTommandWhoseHandlerKeepsFailing tommand, long sequence) =>
          inbox.ReceiveAsync(new TransportTessage.InComing(serializer.SerializeTessage(tommand), map.GetId(tommand.GetType()).CanonicalString,

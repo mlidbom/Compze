@@ -12,7 +12,6 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
 using Xunit;
-using static Compze.Must.MustActions;
 
 // ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -63,10 +62,7 @@ public class When_an_endpoint_may_open_no_more_listening_instances_of_its_pipe :
    protected override async Task DisposeAsyncInternal()
    {
       if(_client != null) await _client.DisposeAsync();
-      if(ThePipeHasAccessControl)
-         await InvokingAsync(async () => await _host.DisposeAsync()).Must().ThrowAsync<AggregateException>(); //What stopped the endpoint is what disposing it throws.
-      else
-         await _host.DisposeAsync();
+      await _host.DisposeAsync();
       await base.DisposeAsyncInternal();
    }
 

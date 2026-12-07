@@ -161,6 +161,9 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   phase still running, and whether the endpoint still holds its process lock. Other hosted endpoints begin stopping.
   Active work keeps its scopes. An exactly-once endpoint retains any process lock it still owns until its writers finish. If disposal times out,
   retry it after the outstanding work ends. A failed writer join retains the process lock until exit.
+- **A failed stop is reported once.** `IEndpoint.Stopped` faults with what the stop failed on, and `StopAsync` throws it.
+  Disposal throws it only when disposal stopped the endpoint: a failure `StopAsync` already threw, or a fatal failure the
+  endpoint stopped on by itself, isn't thrown again. A host's disposal does the same for each of its endpoints.
 - **One process at a time.** An exactly-once endpoint runs in one process at a time: starting it in a second process
   fails with `EndpointAlreadyRunningInAnotherProcessException`. The lock that ensures it dies with its process, so after
   a crash the endpoint can start again at once.

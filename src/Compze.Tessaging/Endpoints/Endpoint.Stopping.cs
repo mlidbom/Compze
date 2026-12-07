@@ -15,12 +15,15 @@ public abstract partial class Endpoint
    ///<summary>Owns one stop through actual quiescence. Its caller can learn that the bounded join expired while<br/>
    /// the stopping phases still own the endpoint's resources and process lock.</summary>
 #pragma warning disable CA1001 // FinishAsync disposes the stop source only after its work and cancellation callbacks finish.
-   sealed class Stopping(Endpoint endpoint)
+   sealed class Stopping(Endpoint endpoint, bool startedByDisposal)
    {
 #pragma warning restore CA1001
       static readonly TimeSpan Grace = TimeSpan.FromSeconds(30);
       static readonly TimeSpan FinalJoin = TimeSpan.FromSeconds(5);
       readonly Endpoint _endpoint = endpoint;
+      ///<summary>True when the endpoint's disposal, its own or its host's, started this stop: no other call then reports what<br/>
+      /// the stop fails on, so disposal throws it.</summary>
+      internal bool StartedByDisposal { get; } = startedByDisposal;
       readonly IMonitor _signals = IMonitor.New();
       readonly CancellationTokenSource _abortDrain = new();
       readonly TaskCompletionSource _forced = new(TaskCreationOptions.RunContinuationsAsynchronously);

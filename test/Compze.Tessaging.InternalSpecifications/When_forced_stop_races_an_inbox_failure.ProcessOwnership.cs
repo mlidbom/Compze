@@ -29,8 +29,8 @@ public partial class When_forced_stop_races_an_inbox_failure
       {
          //Force the real durable-sending phase to fail its state assertion on its second stop.
          await endpoint.ServiceLocator.Resolve<IOutbox>().StopAsync();
-         var failure = (await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StateAssertionFailedException>()).Which;
-         (await InvokingAsync(() => endpoint.DisposeAsync().AsTask()).Must().ThrowAsync<StateAssertionFailedException>()).Which.Must().Be(failure);
+         await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StateAssertionFailedException>();
+         await endpoint.DisposeAsync(); //Throws nothing: the stop threw what it failed on.
          await using var successor = CurrentTestsEndpointHost.Create(root);
          var contender = successor.RegisterEndpoint(new Receiver());
          await InvokingAsync(() => contender.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();

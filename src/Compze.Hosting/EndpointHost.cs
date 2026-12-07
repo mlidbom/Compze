@@ -166,7 +166,9 @@ public class EndpointHost : IEndpointHost
 
          async Task DisposeEndpointAsync(Endpoint endpoint)
          {
-            var stop = endpoint.StopAsync();
+            //A stop this starts is the host's disposal's, so the endpoint's disposal below throws what it fails on. A stop
+            //started before, by the endpoint's own StopAsync or by a fatal failure, was reported there or by its Stopped task.
+            var stop = endpoint.StopForDisposalAsync();
             await stop.caf(ConfigureAwaitOptions.SuppressThrowing);
             if(!endpoint.StoppingFinished.IsCompleted)
             {

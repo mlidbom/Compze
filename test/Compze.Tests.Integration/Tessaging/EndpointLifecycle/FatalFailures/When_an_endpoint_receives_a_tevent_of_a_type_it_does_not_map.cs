@@ -13,7 +13,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
 using Compze.Tests.Integration.Tessaging.TypeMappings;
-using static Compze.Must.MustActions;
 using Compze.Tests.Infrastructure.Hosting;
 
 // ReSharper disable InconsistentNaming for testing
@@ -76,12 +75,13 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
             unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new BestEffortTeventOfTheIntegrationTests()));
          await Task.Delay(TimeSpan.FromMilliseconds(100));
       }
+      _whatDisposingTheEndpointThrew = await _endpoint.DisposeReturningWhatItThrowsAsync();
    }
+
+   Exception? _whatDisposingTheEndpointThrew;
 
    protected override async Task DisposeAsyncInternal()
    {
-      //What stopped the endpoint is what disposing it throws.
-      await InvokingAsync(async () => await _endpoint.DisposeAsync()).Must().ThrowAsync<AggregateException>();
       await _host.DisposeAsync();
       _registry.Dispose();
    }
@@ -89,6 +89,8 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
    [PCT] public void the_endpoint_is_no_longer_running() => _endpoint.IsRunning.Must().BeFalse();
 
    [PCT] public void its_Stopped_task_has_faulted() => _endpoint.Stopped.Status.Must().Be(TaskStatus.Faulted);
+
+   [PCT] public void disposing_the_endpoint_does_not_throw_the_failure_its_Stopped_task_reported() => (_whatDisposingTheEndpointThrew?.ToString()).Must().BeNull();
 
    [PCT] public void the_fault_says_it_has_no_type_mapping_for_the_tevents_type() =>
       _endpoint.Stopped.Exception!.Flatten().InnerExceptions.Select(it => it.Message)

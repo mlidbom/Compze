@@ -13,6 +13,13 @@ namespace Compze.Tessaging.Endpoints;
 /// listening. An <see cref="IEndpointHost"/> is an optional convenience owning several endpoints' lifecycles in one process;
 /// it adds nothing an endpoint cannot do alone.
 ///</summary>
+///<remarks>Each failure is thrown by the call that reports it, and not again. Disposal throws what the stop failed on only<br/>
+/// when disposal itself stopped the endpoint. A failure that <see cref="StopAsync"/> threw, or that <see cref="Stopped"/><br/>
+/// reported of a fatal failure the endpoint stopped on by itself, isn't thrown again when the endpoint is disposed. Disposal<br/>
+/// always throws what nothing else reports: a failure releasing the endpoint's resources, failures on background threads, a<br/>
+/// fatal failure reported after the endpoint stopped, and what the stop failed on after <see cref="Stopped"/> reported a fatal<br/>
+/// failure while work was still running. A disposal that finds the stop's work still running after the stop timed out throws<br/>
+/// that <see cref="TimeoutException"/>, having disposed nothing, and can be retried once the work ends.</remarks>
 public interface IEndpoint : IAsyncDisposable
 {
    ///<summary>Resolves services from the endpoint's container — the way application code outside a message handler reaches the endpoint's services.</summary>
@@ -50,6 +57,8 @@ public interface IEndpoint : IAsyncDisposable
    ///<remarks>The exception describes process ownership at the time of the report. An exactly-once endpoint with live<br/>
    /// writers retains its process lock and their scopes while they finish. Loss of the database connection holding<br/>
    /// the lock is itself a possible fatal failure. Unhandled tessages stay in storage for the next start.</remarks>
+   ///<remarks>A fatal failure the endpoint stopped on by itself is reported here alone: disposing the endpoint doesn't throw<br/>
+   /// it again.</remarks>
    Task Stopped { get; }
 
    ///<summary>Stops the endpoint for good, driving its lifecycle phases in the reverse order of <see cref="StartAsync"/>: retract<br/>
@@ -57,7 +66,8 @@ public interface IEndpoint : IAsyncDisposable
    /// already received finishes handling and every queued tevent observation runs, and an exactly-once endpoint releases its<br/>
    /// process lock, so the endpoint's next process can claim it. The container keeps serving until the endpoint is disposed.<br/>
    /// A stopped endpoint never starts again. Calling <see cref="StopAsync"/> again, even after <see cref="IAsyncDisposable.DisposeAsync"/>,<br/>
-   /// joins the same stop. After cleanup the call reports its final outcome, including any later failures.</summary>
+   /// joins the same stop. After cleanup the call reports its final outcome, including any later failures. What the stop<br/>
+   /// failed on, the call throws, and disposing the endpoint once the stop has ended doesn't throw it again.</summary>
    ///<remarks>Disposal stops an endpoint that has not stopped yet, so most callers never call this.<br/>
    /// It exists for a caller whose components are bound to one thread — a UI thread owning windows, say. Stopping awaits work<br/>
    /// that resumes on thread-pool threads, so a disposal that has to stop first disposes the container on whichever thread<br/>

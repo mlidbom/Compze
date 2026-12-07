@@ -300,13 +300,21 @@ public abstract partial class Endpoint : IEndpoint
    /// is. The best-effort endpoint has no inbox, so the base registers nothing.</summary>
    private protected virtual CancellationTokenRegistration StopHandlingInTheInboxWhenCancelled(CancellationToken cancellationToken) => default;
 
-   public async Task StopAsync(CancellationToken cancellationToken = default)
+   public Task StopAsync(CancellationToken cancellationToken = default) => StartOrJoinTheStopAsync(startedByDisposal: false, cancellationToken);
+
+   ///<summary>Stops the endpoint as disposal does, the endpoint's own or its host's: a stop this starts is disposal's, so<br/>
+   /// disposal throws what that stop fails on (<see cref="ThrowWhatDisposalFailedOn"/>).</summary>
+   internal Task StopForDisposalAsync() => StartOrJoinTheStopAsync(startedByDisposal: true, CancellationToken.None);
+
+   ///<summary>Starts the endpoint's one stop, recording whether disposal started it, unless it was already started, then awaits<br/>
+   /// it. Cancelling <paramref name="cancellationToken"/> forces the stop.</summary>
+   async Task StartOrJoinTheStopAsync(bool startedByDisposal, CancellationToken cancellationToken)
    {
       var stopping = _stopRequests.Locked(() =>
       {
          if(_stopping != null) return _stopping;
          _requestHandlers.CloseRemoteAdmission();
-         _stopping = new Stopping(this);
+         _stopping = new Stopping(this, startedByDisposal);
          _stopping.Start();
          return _stopping;
       });
@@ -361,7 +369,7 @@ public abstract partial class Endpoint : IEndpoint
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) disposing");
       //Completes synchronously when the caller stopped the endpoint first, so the container's disposal below begins on the
       //calling thread - what a caller whose components are bound to one thread stops first for (see IEndpoint.StopAsync).
-      var stopping = StopAsync();
+      var stopping = StopForDisposalAsync();
       await stopping.caf(ConfigureAwaitOptions.SuppressThrowing);
       if(!_stoppingFinished.Task.IsCompleted)
       {
@@ -406,18 +414,32 @@ public abstract partial class Endpoint : IEndpoint
          throw new ObjectDisposedException(_configuration.Name, $"Endpoint '{_configuration.Name}' ({Id}) has been disposed.");
    }
 
-   ///<summary>Throws every failure the endpoint's disposal met, so that none hides another: the failure its stop ended on<br/>
-   /// (<see cref="StoppingFinished"/>), then the failure releasing its resources, <paramref name="releasing"/>'s, then the failures<br/>
-   /// only disposal surfaces (<see cref="WhatOnlyDisposalSurfaces"/>). One failure is thrown as it is.</summary>
+   ///<summary>Throws every failure the endpoint's disposal met that no other call reports, so that none hides another: what its<br/>
+   /// stop failed on (<see cref="WhatOnlyDisposalReportsOfTheStop"/>), then the failure releasing its resources,<br/>
+   /// <paramref name="releasing"/>'s, then the failures only disposal surfaces (<see cref="WhatOnlyDisposalSurfaces"/>). One failure<br/>
+   /// is thrown as it is.</summary>
    void ThrowWhatDisposalFailedOn(Task releasing)
    {
-      List<Exception> failures = [.._stoppingFinished.Task.Exception?.InnerExceptions ?? [], ..FailuresOf(releasing)];
+      List<Exception> failures = [..WhatOnlyDisposalReportsOfTheStop(), ..FailuresOf(releasing)];
       if(WhatOnlyDisposalSurfaces() is {} onlyDisposalSurfaces) failures.Add(onlyDisposalSurfaces);
       if(failures.Count == 1) ExceptionDispatchInfo.Throw(failures[0]);
       if(failures.Count > 1)
-         throw new AggregateException($"Endpoint '{_configuration.Name}' ({Id}) was disposed with several failures. Of the failure its stop ended on, the failure releasing its resources and the failures on background threads, these are the ones that occurred, in that order.", failures);
+         throw new AggregateException($"Endpoint '{_configuration.Name}' ({Id}) was disposed with several failures. Of what its stop failed on that no other call reported, the failure releasing its resources and the failures on background threads, these are the ones that occurred, in that order.", failures);
 
       static IEnumerable<Exception> FailuresOf(Task task) => task.IsCanceled ? [new TaskCanceledException(task)] : task.Exception?.InnerExceptions ?? [];
+   }
+
+   ///<summary>What disposal throws of the failure the stop ended on (<see cref="StoppingFinished"/>). All of it when disposal started<br/>
+   /// the stop. Otherwise the call that started it reported it, or <see cref="Stopped"/> did, for a fatal failure the endpoint stopped<br/>
+   /// on by itself: disposal then throws only what the stop failed on after <see cref="Stopped"/> reported a fatal failure while<br/>
+   /// work was still running, which nothing else reports.</summary>
+   IEnumerable<Exception> WhatOnlyDisposalReportsOfTheStop()
+   {
+      if(_stopping._assert().NotNull().StartedByDisposal) return _stoppingFinished.Task.Exception?.InnerExceptions ?? [];
+      if(!ReportedFatalFailureWithWorkStillRunning) return [];
+      return FailuresIn(_stoppingFinished.Task).Except(FailuresIn(_stopped.Task)).ToList();
+
+      static IEnumerable<Exception> FailuresIn(Task task) => task.Exception?.Flatten().InnerExceptions ?? [];
    }
 
    ///<summary>The failures that <see cref="StoppingFinished"/> does not carry: the background failures of the application's own<br/>

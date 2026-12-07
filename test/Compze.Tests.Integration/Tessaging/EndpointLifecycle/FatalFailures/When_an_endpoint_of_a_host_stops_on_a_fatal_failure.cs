@@ -13,7 +13,6 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
 using Compze.Tests.Integration.Tessaging.TypeMappings;
-using static Compze.Must.MustActions;
 using Compze.Tests.Infrastructure.Hosting;
 
 // ReSharper disable InconsistentNaming for testing
@@ -87,12 +86,14 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
             unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new BestEffortTeventOfTheIntegrationTests()));
          await Task.Delay(TimeSpan.FromMilliseconds(100));
       }
+      await _host.Stopped.AwaitCompletionWithinAsync(StoppingPatience);
+      _whatDisposingTheHostThrew = await _host.DisposeReturningWhatItThrowsAsync();
    }
+
+   Exception? _whatDisposingTheHostThrew;
 
    protected override async Task DisposeAsyncInternal()
    {
-      //What stopped the endpoint is what disposing it throws.
-      await InvokingAsync(async () => await _host.DisposeAsync()).Must().ThrowAsync<AggregateException>();
       await _publishersHost.DisposeAsync();
       _registry.Dispose();
    }
@@ -104,4 +105,6 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
    [PCT] public void the_fault_holds_the_endpoints_fatal_failure() =>
       _host.Stopped.Exception!.Flatten().InnerExceptions.Select(it => it.Message)
            .Must().Satisfy(messages => messages.Any(message => message.Contains("which it has no type mapping for, so it stops", StringComparison.Ordinal)));
+
+   [PCT] public void disposing_the_host_does_not_throw_the_failure_its_Stopped_task_reported() => (_whatDisposingTheHostThrew?.ToString()).Must().BeNull();
 }

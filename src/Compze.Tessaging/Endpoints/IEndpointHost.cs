@@ -15,6 +15,10 @@ namespace Compze.Tessaging.Endpoints;
 /// Production code creates a host via <c>EndpointHost.Production.Create</c> (in Compze.Hosting); tests use
 /// the testing host in Compze.Tessaging.Hosting.Testing.
 ///</summary>
+///<remarks>Disposing the host disposes every endpoint, stopping those not yet stopped, and throws what their disposals throw<br/>
+/// (see <see cref="IEndpoint"/>). What an endpoint's stop failed on is thrown only when the host's disposal stopped it. What an<br/>
+/// endpoint's <see cref="IEndpoint.StopAsync"/> threw isn't thrown again, nor a fatal failure an endpoint stopped on by itself,<br/>
+/// which <see cref="Stopped"/> reports.</remarks>
 public interface IEndpointHost : IAsyncDisposable
 {
     ///<summary>Registers the endpoint an <see cref="IExactlyOnceEndpointDeclaration"/> declares, built in this host's<br/>
