@@ -42,7 +42,7 @@ partial class MsSqlPeerRegistrySqlLayer(IMsSqlConnectionPool connectionFactory, 
 
                                                 """).AddNVarcharMaxParameter($"{Types.HandledTessageType}_{index}", handledTessageType));
 
-            return await command.ExecuteCancellableNonQueryAsync(cancellationToken).caf();
+            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
          }, cancellationToken).caf();
    }
 
@@ -62,15 +62,14 @@ partial class MsSqlPeerRegistrySqlLayer(IMsSqlConnectionPool connectionFactory, 
 
                 """);
 
-            return await command.UseCancellableReaderAsync(async reader =>
+            var reader = await command.ExecuteReaderAsync(cancellationToken).caf();
+            await using var _ = reader.caf();
+            while(await reader.ReadAsync(cancellationToken).caf())
             {
-               while(await reader.ReadAsync(cancellationToken).caf())
-               {
-                  raw.Add((reader.GetGuid(0), await reader.IsDBNullAsync(1, cancellationToken).caf() ? null : reader.GetString(1)));
-               }
+               raw.Add((reader.GetGuid(0), await reader.IsDBNullAsync(1, cancellationToken).caf() ? null : reader.GetString(1)));
+            }
 
-               return raw;
-            }, cancellationToken).caf();
+            return raw;
          }, cancellationToken).caf();
 
       return [..rows.GroupBy(row => row.EndpointId)

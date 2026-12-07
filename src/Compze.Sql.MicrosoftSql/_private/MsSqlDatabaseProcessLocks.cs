@@ -14,9 +14,6 @@ sealed class MsSqlDatabaseProcessLocks : DatabaseServerProcessLocks<SqlConnectio
    protected override bool IsCommandCancellation(DbException failure) =>
       failure is SqlException sql && SqlExceptions.MsSql.IsCommandCancellation(sql);
 
-   protected override Task ExecuteKeepalivePingAsync(DbCommand ping, CancellationToken cancellationToken) =>
-      ((SqlCommand)ping).ExecuteCancellableScalarAsync(cancellationToken);
-
    readonly MsSqlSqlLayerSchemaManager _schemaManager;
 
    internal MsSqlDatabaseProcessLocks(IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager)

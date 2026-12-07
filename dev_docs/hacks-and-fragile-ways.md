@@ -63,22 +63,18 @@ still waiting on the counter's `UPDATE` with `LCK_M_X` on both SQL Server combin
 immediately after the async call returns can also be too early. In a separate held-row experiment, the driver
 traced sending attention and the update still waited until SQL Server's lock timeout.
 
-For a cancellable SQL text batch, `SqlCommandCE.UseCancellableReaderAsync` starts the batch with
-`SELECT 0; RAISERROR(N'', 0, 1) WITH NOWAIT;`. The severity-zero message flushes the first result before
-the original statements can block. After SqlClient receives it, registering `SqlCommand.Cancel` also
-acts on a token cancelled during startup. The registration covers advancing to the original result, reading
-it and closing the reader. The original command, parameters and transaction perform all the work.
-The non-query reads through the final result for the affected-row count and output parameters.
-The helper restores the command text before returning it to its owner.
+Only the outbox delivery stream counter uses `SqlCommandCE.ExecuteCancellableScalarAsync`. For a cancellable
+advance, it prefixes the counter batch with `SELECT 0; RAISERROR(N'', 0, 1) WITH NOWAIT;`. The severity-zero
+message flushes a result before the counter tries to take the row lock. After receiving it, the helper registers
+`SqlCommand.Cancel`. This also interrupts the batch when cancellation was requested during startup. The
+registration remains active while the reader advances to the counter's result, reads it and closes. SQL Server
+executes the original statements on the same connection in the publication's transaction.
 
-This costs an extra response on each cancellable execution. A token that cannot be cancelled uses the
-native command. The first read deliberately uses `CancellationToken.None`. Giving SqlClient the token during
-startup too timed out again in the blocked-publication specification. Its [Cancel implementation](https://github.com/dotnet/SqlClient/blob/v6.1.3/src/Microsoft.Data.SqlClient/netcore/src/Microsoft/Data/SqlClient/SqlCommand.cs#L963-L978)
-skips a second cancel while one is pending, so a replay cannot be relied on after an early attention.
-Cancellation after the command starts takes effect only after the first result arrives. A wait before
-then, such as compilation behind a schema modification, can last until the command timeout. The prefix also changes the batch's initial `@@ROWCOUNT` and sends a severity-zero information
-message. The covered commands do not depend on either. Schema scripts and statements required to come
-first in their batch cannot use this prefix.
+The first read deliberately uses `CancellationToken.None`. Giving SqlClient the token during startup too
+reproduced the timeout in the blocked-publication specification. Its [Cancel implementation](https://github.com/dotnet/SqlClient/blob/v6.1.3/src/Microsoft.Data.SqlClient/netcore/src/Microsoft/Data/SqlClient/SqlCommand.cs#L963-L978)
+skips a second cancel while one is pending. A wait before the first result, such as compilation behind a
+schema modification, can last until the command timeout. A token that cannot be cancelled uses the native
+scalar command. [Measurements and decision on wider use](Misc-Exploration/cost-of-cancelling-sql-server-commands.md)
 
 `CancelBeforeSqlClientClearsPendingCancellation` interrupts the public publication in the .NET task trace's
 `TraceOperationBegin` for `TaskFactory.FromAsync: <InternalExecuteReaderAsync>`. SqlClient's own

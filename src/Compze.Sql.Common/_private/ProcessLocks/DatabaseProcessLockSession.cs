@@ -26,7 +26,6 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
    readonly Action<DbCommand> _setUpTheRelease;
    readonly Action _throwTheSessionAway;
    readonly Action<Exception> _onLostWhileHeld;
-   readonly Func<DbCommand, CancellationToken, Task> _executeKeepalivePingAsync;
    readonly Func<DbException, bool> _isCommandCancellation;
    readonly CancellationTokenSource _release = new();
    readonly Task _keepaliveLoop;
@@ -35,14 +34,13 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
 
    ///<summary>The hold of a lock that <paramref name="session"/> holds: <paramref name="setUpTheRelease"/> sets up the command that releases it,<br/>
    /// and <paramref name="throwTheSessionAway"/> ends the session, rather than giving it back to its driver pool, when it may still hold it.</summary>
-   internal DatabaseProcessLockSession(DbConnection session, Action<DbCommand> setUpTheRelease, Action throwTheSessionAway, Func<DbException, bool> isCommandCancellation, Func<DbCommand, CancellationToken, Task> executeKeepalivePingAsync, Action<Exception> onLostWhileHeld)
+   internal DatabaseProcessLockSession(DbConnection session, Action<DbCommand> setUpTheRelease, Action throwTheSessionAway, Func<DbException, bool> isCommandCancellation, Action<Exception> onLostWhileHeld)
    {
       _session = session;
       _setUpTheRelease = setUpTheRelease;
       _throwTheSessionAway = throwTheSessionAway;
       _onLostWhileHeld = onLostWhileHeld;
       _isCommandCancellation = isCommandCancellation;
-      _executeKeepalivePingAsync = executeKeepalivePingAsync;
       _keepaliveLoop = TaskCE.RunAsync(KeepTheSessionAliveUntilReleasedAsync);
    }
 
@@ -59,7 +57,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
             var ping = _session.CreateCommand();
             await using var _ = ping.caf();
             ping.SetCommandText("SELECT 1");
-            await _executeKeepalivePingAsync(ping, _release.Token).caf();
+            await ping.ExecuteScalarAsync(_release.Token).caf();
          }
          catch(OperationCanceledException) when(_release.IsCancellationRequested) { return; }
          catch(DbException failure) when(_release.IsCancellationRequested && _isCommandCancellation(failure)) { return; }

@@ -1,5 +1,10 @@
 # What the SQL Server cancellation workaround costs
 
+**Decision, 2026-12-07.** Magnus kept the extracted scalar helper for the outbox delivery stream counter alone.
+Wider use had a measured cost on every cancellable execution. We had observed no lost cancellation at the
+other sites. When a cancellation is lost on a blocked command, it can wait until the lock is released or
+the command times out. The abandoned experiment and its runnable benchmarks are preserved at `811e8ae12`.
+
 On 2026-12-07, applying the outbox counter's cancellation workaround to all 25 cancellable SQL Server command
 sites cost 1.70–2.65 KiB of managed allocations per cheap command. Median exactly-once throughput fell from
 141.66 to 126.84 publications/s. The five-round throughput ranges overlap.
@@ -40,7 +45,7 @@ was `811e8ae12`. The baseline ran first. Both measurements had threadripper's ex
 workloads were paused. The machine recorder showed comparable CPU use during the timed workloads. With five
 rounds in each of two successive runs, the 10.5% median difference is a rough estimate for this workload.
 
-## Which commands changed
+## Which commands changed in the experiment
 
 * The 24 cancellable Tessaging command sites cover the inbox, outbox, delivery stream counter, tommand execution
   state and peer registry. The 25th site is the SQL Server database process-lock keepalive. Together these use

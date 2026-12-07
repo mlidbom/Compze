@@ -63,8 +63,6 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    /// changing it.</summary>
    protected abstract string RecordTheHolderSql { get; }
 
-   protected virtual Task ExecuteKeepalivePingAsync(DbCommand ping, CancellationToken cancellationToken) => ping.ExecuteScalarAsync(cancellationToken);
-
    static string ReadTheHolderSql => $"SELECT {Holders.Holder} FROM {Holders.TableName} WHERE {Holders.LockName} = @{Holders.LockName}";
 
    public IDatabaseProcessLockHold? TryTake(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld)
@@ -159,7 +157,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
 
    ///<summary>The hold of the lock named <paramref name="lockName"/>, which <paramref name="session"/> has taken.</summary>
    DatabaseProcessLockSession TheHoldOfTheLockOn(TConnection session, string lockName, Action<Exception> onLostWhileHeld) =>
-      new(session, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, ExecuteKeepalivePingAsync, onLostWhileHeld);
+      new(session, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, onLostWhileHeld);
 
    ///<remarks>On a connection of the database's own pool, outside any ambient transaction: reading the record holds no lock.</remarks>
    public string? HolderOf(string lockName)

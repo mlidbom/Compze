@@ -6,32 +6,15 @@ using Microsoft.Data.SqlClient;
 
 namespace Compze.Sql.MicrosoftSql._internal;
 
-///<summary>Executes SQL text batches that can start with an extra result set, so a cancellation during SqlClient startup
-/// reaches the running batch. Schema batches that require their first statement to come first use SqlClient directly.</summary>
 static class SqlCommandCE
 {
    extension(SqlCommand @this)
    {
-      public Task<object?> ExecuteCancellableScalarAsync(CancellationToken cancellationToken) =>
-         cancellationToken.CanBeCanceled
-            ? @this.UseCancellableReaderAsync(ReadScalarAsync, cancellationToken)
-            : @this.ExecuteScalarAsync(cancellationToken);
-
-      public Task<int> ExecuteCancellableNonQueryAsync(CancellationToken cancellationToken) =>
-         cancellationToken.CanBeCanceled
-            ? @this.UseCancellableReaderAsync(ReadAffectedRowCountAsync, cancellationToken)
-            : @this.ExecuteNonQueryAsync(cancellationToken);
-
-      ///<summary>Passes the reader at the original batch's first result to <paramref name="read"/>. Cancellation stays
-      /// registered until the reader closes, including while it consumes subsequent results and output parameters.</summary>
-      public async Task<TResult> UseCancellableReaderAsync<TResult>(Func<SqlDataReader, Task<TResult>> read, CancellationToken cancellationToken)
+      ///<summary>Reads the first column of the first row of a SQL text batch. A cancellation during SqlClient startup
+      /// is applied once SQL Server sends a first result, before the original batch can wait on a row lock.</summary>
+      public async Task<object?> ExecuteCancellableScalarAsync(CancellationToken cancellationToken)
       {
-         if(!cancellationToken.CanBeCanceled)
-         {
-            var nativeReader = await @this.ExecuteReaderAsync(cancellationToken).caf();
-            await using var _ = nativeReader.caf();
-            return await read(nativeReader).caf();
-         }
+         if(!cancellationToken.CanBeCanceled) return await @this.ExecuteScalarAsync(cancellationToken).caf();
 
          cancellationToken.ThrowIfCancellationRequested();
          var batch = @this.CommandText;
@@ -45,22 +28,13 @@ static class SqlCommandCE
             var reader = await @this.ExecuteReaderAsync(CancellationToken.None).caf();
             using var interruptRunningBatch = cancellationToken.Register(@this.Cancel);
             await using var _ = reader.caf();
-            await reader.NextResultAsync(CancellationToken.None).caf();
-            return await read(reader).caf();
+            if(!await reader.NextResultAsync(CancellationToken.None).caf()) return null;
+            return await reader.ReadAsync(CancellationToken.None).caf() ? reader.GetValue(0) : null;
          }
          finally
          {
             @this.CommandText = batch;
          }
       }
-   }
-
-   static async Task<object?> ReadScalarAsync(SqlDataReader reader) =>
-      await reader.ReadAsync(CancellationToken.None).caf() ? reader.GetValue(0) : null;
-
-   static async Task<int> ReadAffectedRowCountAsync(SqlDataReader reader)
-   {
-      while(await reader.NextResultAsync(CancellationToken.None).caf()) { }
-      return reader.RecordsAffected;
    }
 }

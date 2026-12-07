@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.8.41-alpha
 
+- The outbox delivery stream counter uses the scalar command from Compze.Sql.MicrosoftSql to preserve cancellation while waiting for an earlier publication to commit.
 - Cancelling an exactly-once outbox save interrupts its wait for an earlier transaction to release the receiver's delivery stream counter, even when cancellation arrives as SqlClient starts the command.
 
 ## 0.8.40-alpha
