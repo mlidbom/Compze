@@ -4,9 +4,12 @@ All notable changes to Compze.Sql.MicrosoftSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.12.0-alpha
+## 0.12.1-alpha
 
 - Internal: a SQL Server scalar command that stays cancellable while SqlClient starts it, for Compze's other SQL Server packages. Nothing changes for consumers.
+
+## 0.12.0-alpha
+
 - **Its process locks, the type-id interner's write lock and the schema-creation lock take their sessions from a driver pool of their own,** released with a command before a session goes back, and thrown away when it may still hold its lock: see Compze.Sql.Common's changelog. In Compze's suite, SQL Server's logins a run fell from about 2,670 to 520, and its processor time by about 70%: a password login costs SQL Server 2025 about 200 ms of it.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

@@ -4,9 +4,13 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.8.41-alpha
+## 0.8.42-alpha
 
 - Internal: the outbox delivery stream counter's cancellation workaround moved into Compze.Sql.MicrosoftSql. Behavior is unchanged.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.12.1-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.41-alpha
+
 - Cancelling an exactly-once outbox save interrupts its wait for an earlier transaction to release the receiver's delivery stream counter, even when cancellation arrives as SqlClient starts the command.
 
 ## 0.8.40-alpha

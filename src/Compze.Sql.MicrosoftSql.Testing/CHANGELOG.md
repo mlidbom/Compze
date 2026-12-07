@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.MicrosoftSql.Testing will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.10.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.12.1-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.10.0-alpha
 
 - **Internal: gives Compze.Sql.Testing the driver's clearing of a pool,** which Compze's session-held locks use to throw away a session that may still hold a lock. Nothing a consumer of this package sees changed.

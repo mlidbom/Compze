@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.TeventStore.MicrosoftSql will be documen
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.17-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.12.1-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.16-alpha
 
 - **Requires newer minor versions of other Compze packages:** Compze.TypeIdentifiers.Interning.MicrosoftSql 0.5.0-alpha (was 0.4.19-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
