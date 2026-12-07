@@ -18,7 +18,7 @@ function C-Wait-ForReleaseToFinishPublishing {
     . "$script:CompzeRoot/.github/scripts/lib/ReleaseRunsStillPublishing.ps1"
     $repository = 'mlidbom/Compze'
     if (!$RunId) {
-        $latest = gh run list --repo $repository --workflow publish-nuget.yml --branch main --limit 1 --json databaseId | ConvertFrom-Json
+        $latest = InvokeGitHubRead 'run', 'list', '--repo', $repository, '--workflow', 'publish-nuget.yml', '--branch', 'main', '--limit', '1', '--json', 'databaseId' | ConvertFrom-Json
         if (!$latest) { throw "No Create Releases run on main in $repository." }
         $RunId = $latest[0].databaseId
     }
