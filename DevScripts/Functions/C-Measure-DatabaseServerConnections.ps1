@@ -16,6 +16,10 @@ function C-Measure-DatabaseServerConnections {
     own, which is what makes a physical connection expensive there. The times of the servers' processes are read every
     few milliseconds from Windows' list of the processes in session 0, where services run, which keeps about a sixth of
     one processor busy. A server that doesn't run as a service on this machine gets no processor time.
+    The .summary.json beside the CSV gives the run time, workload exit code and unrounded per-server figures.
+    .PARAMETER WorkloadCheckout
+    The Compze checkout whose module the workload imports. Defaults to the checkout providing the measuring command.
+    Set it when comparing several checkouts with the same measuring command.
     .EXAMPLE
     C-Measure-DatabaseServerConnections -Command 'C-Test -All -Combinations PgSql:Microsoft:NamedPipes,MySql:Microsoft:NamedPipes,MsSql:Microsoft:NamedPipes'
     .EXAMPLE
@@ -28,12 +32,13 @@ function C-Measure-DatabaseServerConnections {
         [switch]$CountServerWork,
         [ValidateRange(1, 60000)]
         [int]$IntervalMilliseconds = 1000,
-        [string]$LogPath = (Join-Path $script:CompzeRoot "obj/database-server-connections-$(Get-Date -Format 'yyyyMMdd-HHmmss').csv")
+        [string]$LogPath = (Join-Path $script:CompzeRoot "obj/database-server-connections-$(Get-Date -Format 'yyyyMMdd-HHmmss').csv"),
+        [string]$WorkloadCheckout = $script:CompzeRoot
     )
 
     $log = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LogPath)
     [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($log)) | Out-Null
-    $module = [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent((Join-Path $script:CompzeRoot 'DevScripts/Compze.psm1'))
+    $module = [Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent((Join-Path $WorkloadCheckout 'DevScripts/Compze.psm1'))
     $workload = "`$ErrorActionPreference = 'Stop'; Import-Module '$module' -DisableNameChecking; $Command"
     $programArguments = @($log, $IntervalMilliseconds, $workload) + @(if ($CountServerWork) { '--count-server-work' })
     dotnet run --file (Join-Path $PSScriptRoot 'Internals/MeasureDatabaseServerConnections.cs') -- @programArguments
