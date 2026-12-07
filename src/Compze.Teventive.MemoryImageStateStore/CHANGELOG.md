@@ -4,11 +4,16 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.0-alpha
+
+- **A store kept in the domain database's tables no longer loses a commit whose outcome is in doubt,** as when the connection to the database breaks while the database acknowledges the commit. The store kept the state from before the unit of work, and its next commit of the same taggregate could overwrite the committed row, losing that commit unnoticed. Now the store stops serving its state before the unit of work releases its taggregates' locks. The first use once no unit of work is open in the store reloads the committed rows and rebuilds the indexes; a use before that throws. A reload that fails leaves the store stopped, and a later use tries again.
+- **Each load from the tables waits for writes the database is still committing:** it reads in a transaction of its own, under a shared lock on the table, so it can't miss a commit still completing on the database server. A unit of work's commit runs the same SQL as before.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.16.2-alpha (was 0.16.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.10.1-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.16.0-alpha (was 0.15.0-alpha), Compze.Teventive 0.16.1-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-- **A store kept in the domain database's tables no longer loses a commit whose outcome is in doubt,** as when the connection to the database breaks while the database acknowledges the commit. The store kept the state from before the unit of work, and its next commit of the same taggregate could overwrite the committed row, losing that commit unnoticed. Now the store stops serving its state before the unit of work releases its taggregates' locks. The first use once no unit of work is open in the store reloads the committed rows and rebuilds the indexes; a use before that throws. A reload that fails leaves the store stopped, and a later use tries again.
-- **Each load from the tables waits for writes the database is still committing:** it reads in a transaction of its own, under a shared lock on the table, so it can't miss a commit still completing on the database server. A unit of work's commit runs the same SQL as before.
 
 ## 0.10.0-alpha
 
