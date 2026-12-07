@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.15.0-alpha
 
+- Fixed a race in `EndpointRegistryServer.DisposeAsync`. Once disposal has requested the stop, neither `Stopped` nor `DisposeAsync` reports a concurrent failure to accept a connection.
 - **Disposing an `EndpointHost` throws what an endpoint's stop failed on only when the host's disposal stopped that endpoint.** What an endpoint's own `StopAsync` threw, or a fatal failure an endpoint stopped on by itself, which `IEndpointHost.Stopped` reports, is no longer thrown again: see Compze.Tessaging's changelog.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.33.0-alpha (was 0.32.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

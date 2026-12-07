@@ -46,9 +46,9 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
    ///<summary>Where the server listens: what a <see cref="NetworkEndpointRegistry"/> is opened with.</summary>
    public IPEndPoint ListensAt { get; }
 
-   ///<summary>Completes when the server has stopped: when it is disposed, or when it failed to accept a connection. Such a<br/>
-   /// failure stops the server at once, as disposal does, and this task then fails with it, so that the server's owner sees<br/>
-   /// it and can act, such as by starting a new server at the same address.</summary>
+   ///<summary>Completes when the server has stopped. If accepting a connection fails, the server stops and this task reports<br/>
+   /// the failure to its owner. Once <see cref="DisposeAsync"/> has requested the stop, any failure of the accept counts<br/>
+   /// as the stop and goes unreported.</summary>
    ///<remarks>A server that has stopped serves no one: every <see cref="NetworkEndpointRegistry"/> opened on it lists nothing<br/>
    /// from then on, and keeps trying to reach a server at the address. A connection that its client reset before the server<br/>
    /// accepted it is no failure of the server's: it skips that connection, logging a warning.</remarks>
@@ -59,6 +59,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
    ///<summary>Stops the server: every connection to it ends, so every <see cref="NetworkEndpointRegistry"/> opened on it<br/>
    /// lists nothing from then on, and keeps trying to reach a server at the address. Once it has stopped, throws what<br/>
    /// <see cref="Stopped"/> failed with, if it failed, also when the server had stopped on its own before.</summary>
+   ///<remarks>An accept that fails once disposal has requested the stop ends the accept loop without throwing from disposal.</remarks>
    public async ValueTask DisposeAsync()
    {
       if(Interlocked.Exchange(ref _disposalStarted, 1) != 0) return; //Disposed before.
@@ -95,20 +96,22 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
    ///<summary>Accepts connections, and has each one served as a participant, until the server stops or accepting fails.</summary>
    async Task AcceptParticipantsUntilStoppedAsync(List<Task> participantsBeingServed)
    {
-      try
+      while(true)
       {
-         while(true)
+         Socket connectedSocket;
+         try
          {
-            var connectedSocket = await TcpConnection.AcceptSkippingResetConnectionsAsync(_listener.Server, _stopping.Token).caf();
-            participantsBeingServed.RemoveAll(served => served.IsCompletedSuccessfully);
-            participantsBeingServed.Add(ServeParticipantOverAsync(connectedSocket));
+            connectedSocket = await TcpConnection.AcceptSkippingResetConnectionsAsync(_listener.Server, _stopping.Token).caf();
          }
-      }
-      catch(OperationCanceledException) when(_stopping.IsCancellationRequested) //The server stops: the cancelled accept is how the loop is told.
-      {
-      }
-      catch(SocketException aborted) when(_stopping.IsCancellationRequested && aborted.SocketErrorCode == SocketError.OperationAborted) //The server stops, as above. On Windows, .NET fails an accept so when it is cancelled while it is being started: only an accept that already waits ends in an OperationCanceledException.
-      {
+#pragma warning disable CA1031 // Once disposal has requested the stop, any exception from the accept ends the loop.
+         catch(Exception) when(_stopping.IsCancellationRequested)
+#pragma warning restore CA1031
+         {
+            return;
+         }
+
+         participantsBeingServed.RemoveAll(served => served.IsCompletedSuccessfully);
+         participantsBeingServed.Add(ServeParticipantOverAsync(connectedSocket));
       }
    }
 
