@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.8.40-alpha
 
+- Cancelling an exactly-once outbox save interrupts its wait for an earlier transaction to release the receiver's delivery stream counter, even when cancellation arrives as SqlClient starts the command.
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.33.0-alpha (was 0.32.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.8.39-alpha

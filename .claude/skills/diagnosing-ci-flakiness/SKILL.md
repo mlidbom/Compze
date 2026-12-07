@@ -130,6 +130,11 @@ runs on and commits. A test process, with its tests in parallel, does that now a
 were blamed for its first sighting, wrongly. `TransactionScopeCe.ExecuteAsync(action, timeout)` has a timer of its own
 since; the other units of work's 45-second backstop does not.
 
+**A cancelled SQL Server command still waiting on a lock:** sample `sys.dm_exec_requests` while the blocking
+transaction remains open. SqlClient 6.1.3 can clear a cancellation it has just registered as it starts a reader.
+The 2026-12-07 outbox case showed `LCK_M_X` on the second publication's delivery stream counter update.
+The reproduction and the server's acknowledgement before cancellation are in `dev_docs/hacks-and-fragile-ways.md`.
+
 **On SQL Server, "Incorrect syntax near" a stray character, or "The incoming tabular data stream (TDS) protocol stream
 is incorrect. The TDS headers contained errors.", for a statement that is fine, means the server received a garbled
 request.** Two causes are known, and what the server received tells them apart:

@@ -50,3 +50,29 @@ it. SqlClient 6.1.3 reads whether the EventSource is enabled twice as it writes 
 them and to write its trace header, so enabling or disabling it while another thread writes a command garbles
 that command. A listener created and disposed around each cancelled command did that to the specifications
 beside it until 2026-12-07.
+
+### Cancelling the SQL Server outbox delivery stream counter
+
+Two publications to one receiver advance the same counter. SQL Server holds its exclusive lock until the
+first publication's transaction ends. The second publication must be able to cancel while that transaction
+is still open.
+
+SqlClient 6.1.3 registers its token in `InternalExecuteReaderAsync`, then calls `BeginExecuteReaderInternal`,
+which clears `_pendingCancel`. Cancellation between the two disappears. SQL Server showed the second publication
+still waiting on the counter's `UPDATE` with `LCK_M_X` on both SQL Server combinations. Calling `SqlCommand.Cancel`
+immediately after the async call returns can also be too early. In a separate held-row experiment, the driver
+traced sending attention and the update still waited until SQL Server's lock timeout.
+
+For a cancellable counter advance, `MsSqlOutboxSqlLayer` starts the batch with a first result and
+`RAISERROR(N'', 0, 1) WITH NOWAIT`. The severity-zero message flushes the first result before the counter
+can block. Once the reader receives it, the batch is executing on the server. Registering `SqlCommand.Cancel`
+then also acts on a token cancelled during startup. The same batch returns the assigned sequence number.
+The command and reader stay in the publication's transaction until they finish. The extra response packet
+is needed only for a cancellable advance.
+
+`CancelBeforeSqlClientClearsPendingCancellation` interrupts the public publication in the .NET task trace's
+`TraceOperationBegin` for `TaskFactory.FromAsync: <InternalExecuteReaderAsync>`. SqlClient's own
+`BeginExecute` event comes after the reset. A runtime or driver change to this trace may require moving the
+specification's cancellation point. To retire the workaround, verify both cancellation during reader startup
+and cancellation of an already blocked update with the candidate driver. The held-row experiment still
+reached the server lock timeout with SqlClient 8.0.0 on 2026-12-07.
