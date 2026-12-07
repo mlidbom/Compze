@@ -180,9 +180,11 @@ really an optional feature to such a tool".
     immutable, since a generated column takes only immutable functions and `convert_to` is declared stable. SQL Server
     `HASHBYTES('SHA2_256', Snapshot)`, persisted, of the UTF-16 text. MySQL `UNHEX(SHA2(Snapshot, 256))`, stored.
     The hashes differ between engines; the cache only compares a row's hash with what the same database gave before.
-  - Adding the column to an older table: PostgreSQL `ADD COLUMN IF NOT EXISTS`, SQL Server `COL_LENGTH`, MySQL a procedure,
-    dropped once it has run, since MySQL has neither `IF NOT EXISTS` for columns nor, without a connection string option,
-    user variables for a prepared statement.
+  - Adding the column to an older table: PostgreSQL `ADD COLUMN IF NOT EXISTS`, SQL Server `COL_LENGTH`, both in the
+    schema's SQL. MySQL has no `IF NOT EXISTS` for columns, and a conditional in its SQL would need a procedure, so routine
+    privileges for every consumer's database user (compze-owner-rep's review, 2026-12-07), or user variables, which a
+    connection string may not allow. So its layer checks `information_schema.COLUMNS` itself, once per process, and runs
+    the `ALTER TABLE` outside any transaction, as MySQL commits the transaction an `ALTER TABLE` runs in.
 - **The load, in one read-committed transaction of its own, under the shared table lock of any load:** `ListAll` reads
   each row's id, class name and hash; the cache's hits go to the loading threads at once; `ReadRows` reads the rows it
   missed by id (`= ANY` on PostgreSQL, lists of 1,000 parameters on SQL Server and MySQL), or `ReadAll` reads them all

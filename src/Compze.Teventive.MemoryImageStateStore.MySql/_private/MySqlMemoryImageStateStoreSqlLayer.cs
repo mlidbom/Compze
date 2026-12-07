@@ -1,5 +1,7 @@
 using System.Data.Common;
+using System.Globalization;
 using Compze.Abstractions;
+using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Sql.MySql._internal;
@@ -16,6 +18,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    readonly IMySqlConnectionPool _connectionPool;
    readonly MySqlSqlLayerSchemaManager _schemaManager;
    readonly IDatabaseProcessLocks _processLocks;
+   readonly RunOnce _givingATableOfAnEarlierVersionItsSnapshotHash = new();
 
    internal MySqlMemoryImageStateStoreSqlLayer(IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks)
    {
@@ -45,7 +48,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
    public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)
    {
-      _schemaManager.EnsureSchemaInitialized();
+      EnsureTheSchemaIsInitialized();
       _connectionPool.UseCommand(command =>
       {
          command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)}) FOR SHARE;");
@@ -56,12 +59,28 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
    public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> classNames)
    {
-      _schemaManager.EnsureSchemaInitialized();
+      EnsureTheSchemaIsInitialized();
       return _connectionPool.UseCommand(command =>
       {
          command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)}) FOR SHARE;");
          return command.ExecuteReaderAndSelect(reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), new SnapshotHash(reader.GetFieldValue<byte[]>(2))));
       });
+   }
+
+   ///<summary>Creates the schema at the first use, and adds the hash's column to a table an earlier version created, which MySQL then<br/>
+   /// computes for every row the table holds.</summary>
+   ///<remarks>The column is checked for from here, rather than in the schema's SQL: MySQL has no <c>ADD COLUMN IF NOT EXISTS</c>, and a<br/>
+   /// conditional in SQL would need a procedure, which each consumer's database user would need privileges to create, or a user variable,<br/>
+   /// which a connection string may not allow. Outside any transaction, since MySQL commits the transaction an <c>ALTER TABLE</c> runs in.<br/>
+   /// Only one memory image at a time uses the tables, holding their lock as it loads, so no other adds the column meanwhile.</remarks>
+   void EnsureTheSchemaIsInitialized()
+   {
+      _schemaManager.EnsureSchemaInitialized();
+      _givingATableOfAnEarlierVersionItsSnapshotHash.RunIfFirstCall(() => TransactionScopeCe.SuppressAmbient(() =>
+      {
+         if(Convert.ToInt64(_connectionPool.ExecuteScalar(TheSnapshotHashColumnExists), CultureInfo.InvariantCulture) == 0)
+            _connectionPool.ExecuteNonQuery(AddTheSnapshotHashColumn);
+      }));
    }
 
    ///<remarks>In commands of at most <see cref="IdsPerCommand"/> ids each, so that no command's text grows with the store.</remarks>
