@@ -29,9 +29,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(55));
       var token = timeout.Token;
       var account = _workDirectory.Directory.CreateSubdirectory("account");
-      var previousApplication = $"step-{Guid.NewGuid():N}";
-      var nextApplication = $"step-{Guid.NewGuid():N}";
-      await using var previous = StartWorker(previousApplication);
+      await using var previous = StartWorker();
       await previous.AwaitOutsideWorkerStartupAsync(token);
       var step = new ExternalStepInTheHostProcess();
       using var original = OpenReceiptPipe();
@@ -42,13 +40,14 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var successorConnecting = successor.WaitForConnectionAsync(token);
 
       await using var control = (NpgsqlConnection)await database.OpenASessionOfItsOwnAsync();
-      //Both the selected backend and the termination belong to this unique test application in this reservation.
+      //The previous worker's are the only sessions in this reservation's database that hold a process lock yet.
+      int[] severed;
       await using(var sever = control.CreateCommand())
       {
-         sever.CommandText = $"SELECT pg_terminate_backend(pid) FROM ({LockHolders}) AS this_worker";
-         sever.Parameters.AddWithValue("application", previousApplication);
-         (await sever.ExecuteScalarAsync(token)).Must().Be(true);
+         sever.CommandText = $"SELECT COALESCE(array_agg(pid), '{{}}') FROM ({ProcessLockHolders}) AS the_previous_workers WHERE pg_terminate_backend(pid)";
+         severed = (int[])(await sever.ExecuteScalarAsync(token))!;
       }
+      severed.Must().NotBeEmpty();
 
       //The old endpoint has cancelled the invocation, which deliberately stays alive until its receipt arrives.
       using var cancellationWatch = new FileSystemWatcher(_workDirectory.Directory.FullName, $"{step.Id}.stopping");
@@ -58,11 +57,11 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       await previous.RequestOutsideWorkStopAsync();
       if(!File.Exists(Path.Combine(_workDirectory.Directory.FullName, $"{step.Id}.stopping")))
          await cancelled.Task.WaitAsync(token);
-      await using var next = StartWorker(nextApplication);
+      await using var next = StartWorker();
       await using(var owner = control.CreateCommand())
       {
-         owner.CommandText = $"SELECT EXISTS ({LockHolders})";
-         owner.Parameters.AddWithValue("application", nextApplication);
+         owner.CommandText = $"SELECT EXISTS (SELECT pid FROM ({ProcessLockHolders}) AS the_next_workers WHERE pid <> ALL(@severed))";
+         owner.Parameters.AddWithValue("severed", severed);
          using var checkAgain = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
          while(await owner.ExecuteScalarAsync(token) is not true)
          {
@@ -80,9 +79,9 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
       await next.StopOutsideWorkCleanlyAsync(token);
 
-      EndpointHostProcessHandle StartWorker(string application) =>
+      EndpointHostProcessHandle StartWorker() =>
          EndpointHostProcessHandle.Start(_workDirectory.Directory.Name, _workDirectory.Directory, HostProcess.OutsideWorkComposition, account, sharedDatabase,
-            connectionSettings: new NpgsqlConnectionStringBuilder { ApplicationName = application, MaxPoolSize = 1, MinPoolSize = 0 }.ConnectionString);
+            connectionSettings: new NpgsqlConnectionStringBuilder { MaxPoolSize = 1, MinPoolSize = 0 }.ConnectionString);
       NamedPipeServerStream OpenReceiptPipe() => new(step.ReceiptPipe, PipeDirection.InOut, 2, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
 
       async Task<(int Number, int Previous)> ReadTryAsync(NamedPipeServerStream pipe)
@@ -93,11 +92,13 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       }
    }
 
-   const string LockHolders = """
+   ///<summary>The sessions in the database that hold a process lock: the server shows them as the application Compze's process locks name, and<br/>
+   /// PostgreSQL's process locks are advisory locks.</summary>
+   const string ProcessLockHolders = """
       SELECT DISTINCT a.pid
       FROM pg_stat_activity a
       JOIN pg_locks l ON a.pid = l.pid
-      WHERE a.datname = current_database() AND a.application_name = @application
+      WHERE a.datname = current_database() AND a.application_name = 'Compze process locks'
         AND l.locktype = 'advisory' AND l.granted
       """;
 }
