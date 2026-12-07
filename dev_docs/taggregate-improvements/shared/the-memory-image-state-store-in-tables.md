@@ -80,7 +80,7 @@ storage holds it until disposed.** The lock is the one an exactly-once endpoint 
 | MySQL | `GET_LOCK`, named by such a hash, since its names are server-wide and at most 64 characters | the same |
 
 - **A live holder holds it, never a lease:** the lock lives exactly as long as its session, which the hold keeps open,
-  unpooled and never enlisted, and pings every 30 seconds. So no pause loses a live holder its lock, and a dead holder's
+  from a driver pool of its own, outside any unit of work, and pings every 30 seconds. So no pause loses a live holder its lock, and a dead holder's
   is free at once.
 - **A second memory image is refused at its first load,** in another process, on another machine, or in another container
   of the same process, since no lock is reentrant: a `TimeoutException` saying the tables are used by another memory image,
