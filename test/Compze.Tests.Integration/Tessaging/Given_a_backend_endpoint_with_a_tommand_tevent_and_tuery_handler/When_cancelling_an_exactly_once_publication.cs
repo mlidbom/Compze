@@ -36,7 +36,7 @@ public class When_cancelling_an_exactly_once_publication : EndpointHostTestBase
       await WithAnUncommittedPublication(async () =>
       {
          using var cancellation = new CancellationTokenSource();
-         using var timing = new CancelBeforeSqlClientClearsPendingCancellation(cancellation);
+         using var timing = new CancelBeforeSqlClientClearsPendingCancellation(cancellation.Cancel);
          var blocked = timing.Start(() => PublishIndependently(cancellation.Token));
          await AssertCancelledWith(blocked, cancellation.Token);
       });
@@ -51,7 +51,7 @@ public class When_cancelling_an_exactly_once_publication : EndpointHostTestBase
          await action();
       });
 
-   Task PublishIndependently(CancellationToken cancellationToken = default) =>
+   Task PublishIndependently(CancellationToken cancellationToken) =>
       BackendEndPoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyTaggregateTevent.Created(EntityId.New()), cancellationToken);
 
    static async Task AssertCancelledWith(Task publication, CancellationToken token)
@@ -62,7 +62,8 @@ public class When_cancelling_an_exactly_once_publication : EndpointHostTestBase
 
    async Task AssertOnlyTheTwoCommittedPublicationsWereDelivered()
    {
-      await PublishIndependently();
+      using var cancellation = new CancellationTokenSource();
+      await PublishIndependently(cancellation.Token);
       await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       await Host.DisposeAsync();
       MyTaggregateTeventBackendObserverThreadGate.Passed.Must().Be(2);

@@ -68,7 +68,9 @@ For a cancellable counter advance, `MsSqlOutboxSqlLayer` starts the batch with a
 can block. Once the reader receives it, the batch is executing on the server. Registering `SqlCommand.Cancel`
 then also acts on a token cancelled during startup. The same batch returns the assigned sequence number.
 The command and reader stay in the publication's transaction until they finish. The extra response packet
-is needed only for a cancellable advance.
+is needed only for a cancellable advance. Cancellation during startup takes effect when the first result
+arrives. A wait before SQL Server can send it, such as compilation behind a schema modification, is bounded
+by the command timeout.
 
 `CancelBeforeSqlClientClearsPendingCancellation` interrupts the public publication in the .NET task trace's
 `TraceOperationBegin` for `TaskFactory.FromAsync: <InternalExecuteReaderAsync>`. SqlClient's own

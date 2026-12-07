@@ -3,9 +3,11 @@ using System.Diagnostics.Tracing;
 namespace Compze.Tests.Integration.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
 ///<summary>Cancels a publication at the start of its SqlClient reader, just before the driver clears its pending cancellation.</summary>
-sealed class CancelBeforeSqlClientClearsPendingCancellation(CancellationTokenSource cancellation) : EventListener
+sealed class CancelBeforeSqlClientClearsPendingCancellation(Action cancel) : EventListener
 {
    static readonly AsyncLocal<CancelBeforeSqlClientClearsPendingCancellation?> Publication = new();
+
+   readonly Action _cancel = cancel;
 
    internal Task Start(Func<Task> publish)
    {
@@ -32,6 +34,6 @@ sealed class CancelBeforeSqlClientClearsPendingCancellation(CancellationTokenSou
       //   Its own BeginExecute event comes after the clear. See dev_docs/hacks-and-fragile-ways.md.
       if(Publication.Value == this && eventData.EventName == "TraceOperationBegin"
          && eventData.Payload?[1] is string operation && operation.StartsWith("TaskFactory.FromAsync: <InternalExecuteReaderAsync>", StringComparison.Ordinal))
-         cancellation.Cancel();
+         _cancel();
    }
 }
