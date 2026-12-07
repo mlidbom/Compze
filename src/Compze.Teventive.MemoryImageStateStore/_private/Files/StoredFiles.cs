@@ -29,6 +29,9 @@ sealed class StoredFiles
 
    internal void Forget(Guid id) => _byId.Remove(id);
 
+   ///<summary>Whether a file the store holds was last written at <paramref name="timeUtc"/> or later, as the store last read or wrote it.</summary>
+   internal bool HoldsAFileWrittenSince(DateTime timeUtc) => _byId.Values.Any(it => !it.Stamp.IsWrittenBefore(timeUtc));
+
    ///<summary>Forgets every file, and records <paramref name="loaded"/>, the files a load read. Asserts that no two hold one taggregate.</summary>
    internal void ReplaceWith(IEnumerable<(Guid Id, ListedFile File)> loaded)
    {

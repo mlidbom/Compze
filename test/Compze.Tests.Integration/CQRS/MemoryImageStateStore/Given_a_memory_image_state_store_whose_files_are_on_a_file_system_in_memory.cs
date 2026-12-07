@@ -48,8 +48,8 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    IFileSystemInMemory Files => _store.RootResolver.Resolve<IFileSystemInMemory>();
 
-   ///<summary>Every file but those the store keeps while it is open.</summary>
-   IReadOnlyList<string> PathsOfWhatTheStoreWrote => [..Files.Paths.Where(it => !FilesKeptWhileAStoreIsOpen.Include(it))];
+   ///<summary>Every file but the store's open marker.</summary>
+   IReadOnlyList<string> PathsOfWhatTheStoreWrote => [..Files.Paths.Where(it => !TheStoresLockAndOpenMarker.Include(it))];
 
    ITaggregateStoreReader Reader => _store.RootResolver.Resolve<ITaggregateStoreReader>();
 

@@ -12,7 +12,7 @@ namespace Compze.Teventive.MemoryImageStateStore.Testing;
 /// loss or a system crash.</remarks>
 public interface IFileSystemInMemory
 {
-   //review-naming: GetLastWriteTimeUtc and SetLastWriteTimeUtc, named as File's, and RestartTheMachine, for the machine the files are on.
+   //review-naming: GetLastWriteTimeUtc and SetLastWriteTimeUtc, named as File's, and RestartTheMachine and LetTimePass, for the machine the files are on.
    ///<summary>The full path of every file, the store's own files in its <c>.state-store</c> folder included, in no particular order.</summary>
    IReadOnlyCollection<string> Paths { get; }
 
@@ -40,4 +40,8 @@ public interface IFileSystemInMemory
    ///<summary>Restarts the machine the files are on, as a power loss or a system crash does: the next store started on them finds that the<br/>
    /// machine has started since every file was written. It changes no file: a specification tears the files it chooses itself.</summary>
    void RestartTheMachine();
+
+   ///<summary>Lets <paramref name="duration"/> pass on the machine the files are on: the files written after it get last write times that much<br/>
+   /// later, and a store on the files finds it that much later, such as to tell how long ago a file was written.</summary>
+   void LetTimePass(TimeSpan duration);
 }

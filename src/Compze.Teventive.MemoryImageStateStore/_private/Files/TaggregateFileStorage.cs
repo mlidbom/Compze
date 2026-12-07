@@ -67,7 +67,8 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    });
 
    ///<summary>Takes the store's lock in its own folder, for the first load, waiting at most as long as declared for another memory image to<br/>
-   /// release it, or throws that memory image's refusal. Releasing the lock first deletes the marker that this store is open.</summary>
+   /// release it, or throws that memory image's refusal. Releasing the lock first deletes the marker that this store is open, unless a file<br/>
+   /// it holds may not be on the disk yet.</summary>
    IDisposable TakeTheStoresLock()
    {
       var theLock = _files.TryTakeTheStoresLock(_jsonFiles.OwnFolder, StorageHeldByAnotherMemoryImage.PurposeOfTheLock(_jsonFiles.Folder), _waitForTheFiles)
@@ -76,7 +77,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       {
          try
          {
-            _openStoreMarker.DeleteAsTheStoreCloses();
+            _openStoreMarker.DeleteAsTheStoreClosesUnlessAFileMayNotYetBeOnTheDisk(_storedFiles);
          }
          finally
          {

@@ -31,8 +31,8 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
 
    string StoresOwnFolder => Path.Combine(_folder.FullName, ".state-store");
 
-   ///<summary>Every file in the store's own folder but those it keeps while it is open.</summary>
-   IReadOnlyList<string> FilesInTheStoresOwnFolder => Directory.Exists(StoresOwnFolder) ? [..new DirectoryInfo(StoresOwnFolder).EnumerateFiles().Select(it => it.Name).Where(it => !FilesKeptWhileAStoreIsOpen.Include(it))] : [];
+   ///<summary>Every file in the store's own folder but its lock's and its open marker's.</summary>
+   IReadOnlyList<string> FilesInTheStoresOwnFolder => Directory.Exists(StoresOwnFolder) ? [..new DirectoryInfo(StoresOwnFolder).EnumerateFiles().Select(it => it.Name).Where(it => !TheStoresLockAndOpenMarker.Include(it))] : [];
 
    ///<summary>The store last started.</summary>
    IDependencyInjectionContainer Store => _store!;

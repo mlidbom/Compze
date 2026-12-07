@@ -50,6 +50,9 @@ interface IFileSystem
    /// process, on which machine, and since when. Read when <see cref="TryTakeTheStoresLock"/> is refused.</summary>
    string? HolderOfTheStoresLock(string ownFolder);
 
+   ///<summary>Now, by the clock that gives the files their last write times.</summary>
+   DateTime UtcNow { get; }
+
    ///<summary>When the machine the files are on last started. A power loss or a system crash restarts it, and can tear what was written to<br/>
    /// the files before it and not yet flushed to the disk: see <see cref="OpenStoreMarker"/>.</summary>
    DateTime WhenTheMachineStartedUtc { get; }
