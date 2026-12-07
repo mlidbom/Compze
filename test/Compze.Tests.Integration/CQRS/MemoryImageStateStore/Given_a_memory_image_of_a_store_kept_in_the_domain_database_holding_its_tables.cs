@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Data.Common;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
@@ -14,8 +15,11 @@ using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Diagnostics;
+using Compze.Tests.Infrastructure.Sql;
+using System.Globalization;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
+using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -31,6 +35,9 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
    ///<summary>The container each memory image is a clone of: clones share its database of the test database pool. It never uses the store itself.</summary>
    readonly IDependencyInjectionContainer _composition;
 
+   const string DomainDatabase = "memory-images-holding-the-tables";
+
+   readonly DbConnection? _firstLockConnection;
    bool _theFirstIsDisposed;
 
    protected EntityId VocabId { get; } = new(Guid.NewGuid());
@@ -39,18 +46,23 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
 
    protected IDependencyInjectionContainer TheSecond { get; }
 
-   protected Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
+   protected Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage, bool captureTheFirstLockConnection = false)
    {
       _composition = BuildTheComposition(waitingForAnotherMemoryImageToReleaseTheStorage);
       TheFirst = _composition.CloneAndBuild();
-      InUnitOfWorkOf(TheFirst, taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
+      if(captureTheFirstLockConnection)
+         _firstLockConnection = ConnectionOfADatabaseCommand.During(AddTheVocab, command =>
+            command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, "Compze.Teventive.MemoryImageStateStore"));
+      else AddTheVocab();
       TheSecond = _composition.CloneAndBuild();
+
+      void AddTheVocab() => InUnitOfWorkOf(TheFirst, taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
    }
 
    static IDependencyInjectionContainer BuildTheComposition(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer("memory-images-holding-the-tables");
+      builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
       builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                            .WaitingForAnotherMemoryImageToReleaseTheStorage(waitingForAnotherMemoryImageToReleaseTheStorage)
                                                            .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")));
@@ -77,6 +89,99 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       await TheSecond.DisposeAsync();
       if(!_theFirstIsDisposed) await TheFirst.DisposeAsync();
       await _composition.DisposeAsync();
+   }
+
+   public class when_measuring_single_row_commits() : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout.Zero)
+   {
+      [PCT] public void commits_per_second()
+      {
+         var report = Environment.GetEnvironmentVariable("TAGGREGATE_STORE_MEASUREMENT_FILE");
+         if(report == null) return;
+
+         for(var iteration = 0; iteration < 100; iteration++) Commit(iteration);
+         const int measured = 1000;
+         var timer = Stopwatch.StartNew();
+         for(var iteration = 0; iteration < measured; iteration++) Commit(iteration);
+         timer.Stop();
+         File.AppendAllLines(report, [FormattableString.Invariant($"{TestEnv.SqlLayer} {measured / timer.Elapsed.TotalSeconds:F0} commits/s ({measured} commits, {timer.Elapsed.TotalSeconds:F3} s)")]);
+
+         void Commit(int iteration) => InUnitOfWorkOf(TheFirst, store => store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning(iteration.ToString(CultureInfo.InvariantCulture)));
+      }
+   }
+
+   public class when_the_database_session_holding_the_tables_ends() : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout.Seconds(10), captureTheFirstLockConnection: true)
+   {
+      void EndTheLockSession() =>
+         ServerDatabaseSessions.EndTheSessionOf(_composition.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase), _firstLockConnection!);
+
+      protected override async Task DisposeAsyncInternal()
+      {
+         //The server ended this connection. The driver can report that when disposal tries to release its session lock.
+         try { DisposeTheFirst(); }
+         catch(DbException failure) when(TheDriverReportedTheSessionEnded(failure))
+         {
+            _theFirstIsDisposed = true;
+         }
+         await base.DisposeAsyncInternal();
+      }
+
+      static bool TheDriverReportedTheSessionEnded(DbException failure) => failure switch
+      {
+         Microsoft.Data.SqlClient.SqlException sqlServer => sqlServer.Class >= 20,
+         Npgsql.PostgresException postgreSql => postgreSql.SqlState == Npgsql.PostgresErrorCodes.AdminShutdown,
+         _ => failure.InnerException is IOException
+      };
+
+      [PCT] public async Task handover_waits_for_an_admitted_write_and_loads_its_commit()
+      {
+         var prepared = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
+         var loadStarted = IThreadGate.NewOpen(WaitTimeout.Seconds(15));
+         var loaded = IThreadGate.NewOpen(WaitTimeout.Seconds(15));
+         var writer = TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWorkOf(TheFirst, store =>
+         {
+            store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat");
+            new VolatileLambdaTransactionParticipant(onPrepare: () => prepared.AwaitPassThrough()).EnsureEnlistedInAnyAmbientTransaction();
+         }));
+
+         string? meaning = null;
+         Task load = Task.CompletedTask;
+         try
+         {
+            await prepared.AwaitQueueLengthEqualToAsync(1);
+            EndTheLockSession();
+            load = TaskCE.RunOnDedicatedThreadAsync(() =>
+            {
+               loadStarted.AwaitPassThrough();
+               meaning = ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Meaning;
+               loaded.AwaitPassThrough();
+            });
+            await loadStarted.AwaitPassedThroughCountEqualToAsync(1);
+            (await loaded.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Milliseconds(300))).Must().BeFalse();
+         }
+         finally
+         {
+            prepared.Open();
+            await Task.WhenAll(writer, load);
+         }
+         meaning.Must().Be("to eat");
+      }
+
+      [PCT] public void after_handover_only_the_successor_can_commit()
+      {
+         EndTheLockSession();
+         InUnitOfWorkOf(TheSecond, store => store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
+         var otherId = new EntityId(Guid.NewGuid());
+         Invoking(() => InUnitOfWorkOf(TheFirst, store => store.Add(StoredVocab.Create(otherId, "nomu"))))
+           .Must().Throw<TransactionAbortedException>().Which.ToString().Must().Contain("lost its lock");
+         Invoking(() => InUnitOfWorkOf(TheFirst, store => store.GetForUpdate<StoredVocab>(VocabId).Delete()))
+           .Must().Throw<TransactionAbortedException>().Which.ToString().Must().Contain("lost its lock");
+         Invoking(() => TheFirst.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage())
+           .Must().Throw<Exception>().Which.ToString().Must().Contain("lost its lock");
+         TheSecond.Dispose();
+         using var fresh = _composition.CloneAndBuild();
+         ReaderOf(fresh).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
+         ReaderOf(fresh).TryGet<StoredVocab>(otherId, out _).Must().BeFalse();
+      }
    }
 
    public class and_the_second_is_declared_to_wait_for_nothing : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables

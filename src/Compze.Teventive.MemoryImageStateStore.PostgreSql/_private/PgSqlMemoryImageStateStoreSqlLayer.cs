@@ -1,3 +1,5 @@
+using System.Data.Common;
+using NpgsqlTypes;
 using Compze.Abstractions;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
@@ -27,8 +29,19 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _processLocks = processLocks;
    }
 
-   public IDisposable? TryTakeProcessLock(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld) =>
-      _processLocks.TryTake(lockName, purpose, waitTimeout, onLostWhileHeld);
+   public IDisposable? TryTakeTablesLock(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken) =>
+      _processLocks.TryTake(lockName, purpose, waitTimeout, onLostWhileHeld, session => onGenerationTaken(TakeOwnership(session)));
+
+   const string AdmissionLockKey = "hashtextextended('Compze.MemoryImageStateStore.Write', 0)";
+
+   ///<summary>The sequence is visible even to a transaction whose snapshot predates handover. The exclusive lock orders the advance
+   /// after every admitted write, and the same session holds the tables' process lock while it advances the generation.</summary>
+   static long TakeOwnership(DbConnection session)
+   {
+      using var command = session.CreateCommand();
+      command.CommandText = $"SELECT nextval('{Schema.Ownership}') FROM pg_advisory_xact_lock({AdmissionLockKey})";
+      return (long)command.ExecuteScalar()!;
+   }
 
    public string? ProcessLockHolder(string lockName) => _processLocks.HolderOf(lockName);
 
@@ -45,23 +58,23 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       });
    }
 
-   public void Write(IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted) =>
+   public void Write(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted) =>
       _connectionPool.UseConnection(connection =>
       {
-         foreach(var row in saved)
-            connection.UseCommand(command => command.SetCommandText($"""
-                                                                     INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.ClassName}, {Schema.Snapshot})
-                                                                     VALUES (@{Schema.Id}, @{Schema.ClassName}, @{Schema.Snapshot})
-                                                                     ON CONFLICT ({Schema.Id}) DO UPDATE SET {Schema.ClassName} = EXCLUDED.{Schema.ClassName},
-                                                                                                             {Schema.Snapshot} = EXCLUDED.{Schema.Snapshot};
-                                                                     """)
-                                                    .AddParameter(Schema.Id, row.Id.Value)
-                                                    .AddVarcharParameter(Schema.ClassName, Schema.ClassNameLength, row.ClassName)
-                                                    .AddMediumTextParameter(Schema.Snapshot, row.Snapshot)
+         long? generationToAdmit = ownershipGeneration;
+         foreach(var row in saved) WriteRow(row.Id, row);
+         foreach(var id in deleted) WriteRow(id, null);
+         if(generationToAdmit.HasValue) WriteRow(null, null);
+
+         void WriteRow(EntityId? id, TaggregateRowToSave? row)
+         {
+            connection.UseCommand(command => command.SetCommandText("SELECT WriteMemoryImageRow(@generation, @id, @class, @snapshot)")
+                                                    .AddNullableParameter("generation", NpgsqlDbType.Bigint, generationToAdmit)
+                                                    .AddNullableParameter("id", NpgsqlDbType.Uuid, id?.Value)
+                                                    .AddNullableParameter("class", NpgsqlDbType.Text, row?.ClassName)
+                                                    .AddNullableParameter("snapshot", NpgsqlDbType.Text, row?.Snapshot)
                                                     .ExecuteNonQuery());
-         foreach(var id in deleted)
-            connection.UseCommand(command => command.SetCommandText($"DELETE FROM {Schema.TaggregateTable} WHERE {Schema.Id} = @{Schema.Id};")
-                                                    .AddParameter(Schema.Id, id.Value)
-                                                    .ExecuteNonQuery());
+            generationToAdmit = null;
+         }
       });
 }

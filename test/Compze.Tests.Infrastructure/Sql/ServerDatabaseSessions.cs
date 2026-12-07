@@ -16,11 +16,29 @@ public static class ServerDatabaseSessions
 
    ///<summary>Ends every client session on <paramref name="database"/> but the one it ends them from, and returns once the server has ended<br/>
    /// each of them.</summary>
-   public static void EndEverySessionOn(IReservedDatabase database)
+   public static void EndEverySessionOn(IReservedDatabase database) => EndSessionsOn(database, fixtureConnection: null);
+
+   ///<summary>Ends only <paramref name="fixtureConnection"/>'s session on the reserved <paramref name="database"/>.</summary>
+   public static void EndTheSessionOf(IReservedDatabase database, DbConnection fixtureConnection) => EndSessionsOn(database, fixtureConnection);
+
+   static void EndSessionsOn(IReservedDatabase database, DbConnection? fixtureConnection)
    {
       using var control = database.OpenASessionOfItsOwn();
       var server = ServerSessions.Of(control);
       var ending = server.OtherSessionsOnTheDatabase(control);
+      if(fixtureConnection != null)
+      {
+         if(fixtureConnection.GetType() != control.GetType() || fixtureConnection.DataSource != control.DataSource || fixtureConnection.Database != control.Database)
+            throw new InvalidOperationException("The captured connection belongs to another database.");
+         var id = fixtureConnection switch
+         {
+            SqlConnection sqlServer => sqlServer.ServerProcessId,
+            NpgsqlConnection postgreSql => postgreSql.ProcessID,
+            MySqlConnection mySql => mySql.ServerThread,
+            _ => throw new InvalidOperationException($"Unknown database driver {fixtureConnection.GetType()}.")
+         };
+         ending = [ending.Single(session => session == id)];
+      }
       foreach(var session in ending) server.End(control, session);
 
       var waited = Stopwatch.StartNew();

@@ -4,6 +4,10 @@ All notable changes to Compze.TypeIdentifiers.Interning.MySql will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.1-alpha (was 0.16.0-alpha), Compze.Sql.MySql 0.12.1-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.0-alpha
 
 - **The write lock's sessions come from a driver pool of their own, which the server shows as `Compze type id interner write lock`,** rather than a new session for each write: the lock is released with a command before a session goes back, and a session that may still hold it is thrown away. They were most of the sessions the interner started.

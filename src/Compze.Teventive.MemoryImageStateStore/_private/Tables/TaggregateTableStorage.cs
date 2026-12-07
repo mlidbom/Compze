@@ -16,7 +16,8 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Tables;
 /// <see cref="IMemoryImageStateStoreSqlLayer"/>, which a package of its own registers, such as Compze.Teventive.MemoryImageStateStore.PostgreSql's.</remarks>
 ///<remarks>One memory image at a time uses a database's tables: the first load takes the domain database's process lock<br/>
 /// <see cref="TheTablesLockName"/>, and the storage holds it until disposed, with a <see cref="StorageLock"/>. Should the database session<br/>
-/// holding it die, as when the database becomes unreachable, another memory image may take the tables, so this one commits nothing more.</remarks>
+/// holding it die, another memory image may take the tables. Its first load waits for this one's admitted writes. From handover onward<br/>
+/// this one's generation is stale and the database refuses its writes, even before its keepalive reports the session lost.</remarks>
 sealed class TaggregateTableStorage : ITaggregateStorage
 {
    ///<summary>The name of the domain database's process lock that the memory image using its tables holds: one for the database, whichever<br/>
@@ -30,6 +31,8 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    readonly TaggregateClassNames _classNames;
    readonly WaitTimeout _waitForTheTables;
    readonly StorageLock _theTablesLock;
+
+   long _ownershipGeneration;
 
    //Set on the lock's keepalive task when the session holding it dies.
    volatile Exception? _theTablesLockWasLostBecause;
@@ -65,7 +68,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    ///<summary>Takes the domain database's process lock on the tables, for the first load, waiting at most as long as declared for another<br/>
    /// memory image to release it, or throws that memory image's refusal.</summary>
    IDisposable TakeTheTablesLock() =>
-      _sqlLayer.TryTakeProcessLock(TheTablesLockName, StorageHeldByAnotherMemoryImage.PurposeOfTheLock(WhereItIsKept), _waitForTheTables, RecordThatTheTablesLockWasLost)
+      _sqlLayer.TryTakeTablesLock(TheTablesLockName, StorageHeldByAnotherMemoryImage.PurposeOfTheLock(WhereItIsKept), _waitForTheTables, RecordThatTheTablesLockWasLost, generation => _ownershipGeneration = generation)
    ?? throw StorageHeldByAnotherMemoryImage.Refusal(WhereItIsKept, _sqlLayer.ProcessLockHolder(TheTablesLockName), _waitForTheTables);
 
    void RecordThatTheTablesLockWasLost(Exception sessionDeath)
@@ -100,7 +103,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
          AssertTheTablesLockIsNotLost();
          var rows = toSave.Select(RowToSave).ToList();
          Transaction.Current._assert().NotNull();
-         _sqlLayer.Write(rows, toDelete);
+         _sqlLayer.Write(_ownershipGeneration, rows, toDelete);
          return new WrittenInTheTransaction(underWay);
       });
    }
@@ -110,7 +113,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    {
       AssertTheTablesLockIsNotLost();
       var rows = everything.Select(RowToSave).ToList();
-      TransactionScopeCe.Execute(() => _sqlLayer.Write(rows, deleted: []), TransactionScopeOption.RequiresNew);
+      TransactionScopeCe.Execute(() => _sqlLayer.Write(_ownershipGeneration, rows, deleted: []), TransactionScopeOption.RequiresNew);
    });
 
    TaggregateRowToSave RowToSave(TaggregateSnapshot snapshot) =>

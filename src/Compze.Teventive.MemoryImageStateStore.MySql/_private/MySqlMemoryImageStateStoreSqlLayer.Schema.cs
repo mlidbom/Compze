@@ -18,5 +18,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer
        ENGINE = InnoDB
        DEFAULT CHARACTER SET = utf8mb4;
 
+       CREATE TABLE IF NOT EXISTS {Schema.Ownership} (Slot INT PRIMARY KEY CHECK (Slot = 1), {Schema.Generation} BIGINT NOT NULL) ENGINE = InnoDB;
+
        """;
 }
