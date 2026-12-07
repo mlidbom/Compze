@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Compze.Contracts;
 using Compze.Teventive.TaggregateStores;
-using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private;
 
@@ -13,7 +12,7 @@ partial class TaggregateIndex<TTaggregate, TKey>
       readonly TaggregateIndex<TTaggregate, TKey> _index;
       readonly IReadOnlyList<ITaggregate> _loaded;
       readonly FiledTaggregate?[] _filedByPosition; //Each position written by the one loading thread that takes its keys, read once every thread has stopped.
-      readonly ConcurrentDictionary<TKey, ITaggregateReference<TTaggregate>[]> _referencesByKey = new(); //Each share of the keys filed by one loading thread.
+      ConcurrentDictionary<TKey, ITaggregateReference<TTaggregate>[]>? _referencesByKey;
 
       internal Replacement(TaggregateIndex<TTaggregate, TKey> index, IReadOnlyList<ITaggregate> loaded)
       {
@@ -31,38 +30,26 @@ partial class TaggregateIndex<TTaggregate, TKey>
          if(keys.Length > 0) _filedByPosition[position] = new FiledTaggregate(_index._store.Reference<TTaggregate>(taggregate.Id), keys);
       }
 
-      public void FileUnderTheKeysIn(KeyShare share)
-      {
-         var referencesByKey = new Dictionary<TKey, List<ITaggregateReference<TTaggregate>>>();
-         foreach(var filed in _filedByPosition.OfType<FiledTaggregate>())
-            for(var key = 0; key < filed.Keys.Length; key++)
-               if(share.HoldsTheKeyHashedTo(filed.HashCodes[key])) ReferencesUnder(filed.Keys[key]).Add(filed.Reference);
+      public void FileEachTaggregateUnderItsKeys() =>
+         _referencesByKey = new ConcurrentDictionary<TKey, ITaggregateReference<TTaggregate>[]>(
+            _filedByPosition.OfType<FiledTaggregate>()
+                            .SelectMany(filed => filed.Keys.Select(key => (Key: key, filed.Reference)))
+                            .GroupBy(it => it.Key, it => it.Reference)
+                            .Select(group => KeyValuePair.Create(group.Key, group.ToArray())));
 
-         foreach(var (key, references) in referencesByKey)
-         {
-            var isTheFirstShareToFileUnderTheKey = _referencesByKey.TryAdd(key, [..references]);
-            Invariant.Assert(isTheFirstShareToFileUnderTheKey);
-         }
+      public void Install() => _index._committedReferencesByKey = _referencesByKey._assert().NotNull();
 
-         List<ITaggregateReference<TTaggregate>> ReferencesUnder(TKey key) => referencesByKey.TryGetValue(key, out var references) ? references : referencesByKey[key] = [];
-      }
-
-      public void Install() => _index._committedReferencesByKey = _referencesByKey;
-
-      ///<summary>A taggregate the replacement files, with the keys it files it under, and the hash code of each, which tells the share of the keys<br/>
-      /// it is in.</summary>
+      ///<summary>A taggregate the replacement files, with the keys it files it under.</summary>
       sealed class FiledTaggregate
       {
          internal FiledTaggregate(ITaggregateReference<TTaggregate> reference, TKey[] keys)
          {
             Reference = reference;
             Keys = keys;
-            HashCodes = [..keys.Select(EqualityComparer<TKey>.Default.GetHashCode)];
          }
 
          internal ITaggregateReference<TTaggregate> Reference { get; }
          internal TKey[] Keys { get; }
-         internal int[] HashCodes { get; }
       }
    }
 }

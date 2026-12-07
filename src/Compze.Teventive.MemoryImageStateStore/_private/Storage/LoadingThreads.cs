@@ -9,7 +9,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 ///<summary>The threads a memory image state store loads on: the thread that loads, and as many more as make at most <see cref="AtMost"/>,<br/>
 /// started for each piece of work a load hands them and ended with it. The storages hand them what turns what they read into restored<br/>
 /// taggregates, such as each file to read, deserialize and restore, each row as a query reads it, and the parts of a load cache to read and write.<br/>
-/// The store hands them the building of its indexes: the keys of each taggregate restored, and the filing of each share of each index's keys.</summary>
+/// The store hands them the building of its indexes: the keys of each taggregate restored, and the filing of each index.</summary>
 ///<remarks>The work is split into batches, which each thread takes one after another until none is left, so that a thread whose items happen<br/>
 /// to be quick takes more of them. Work of one batch runs on the thread that loads alone, starting no thread. The threads are started for the<br/>
 /// work, rather than taken from the thread pool, so that a pool that other work keeps busy doesn't slow a load, and they run with none of the<br/>
@@ -23,8 +23,8 @@ sealed class LoadingThreads
    ///<summary>How many parts of a load cache a thread takes at a time: one, since each holds many taggregates.</summary>
    internal const int LoadCachePartsPerBatch = 1;
 
-   ///<summary>How many shares of an index's keys a thread files at a time: one, since each may file many taggregates.</summary>
-   internal const int KeySharesPerBatch = 1;
+   ///<summary>How many indexes a thread files at a time: one, since each files many taggregates.</summary>
+   internal const int IndexesPerBatch = 1;
 
    ///<summary>Refuses fewer than one thread.</summary>
    internal LoadingThreads(int atMost)
