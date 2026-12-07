@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.5.2-alpha
 
+- **Each row holds the hash of its snapshot,** `SnapshotHash`, SHA-256 of the snapshot's text, which the database computes as it writes the row, whatever writes it. MySQL adds it to an earlier version's table through a procedure, `AddTheMemoryImageSnapshotHash`, which each start creates, calls and drops, so the database user needs the privileges to create and drop procedures (`CREATE ROUTINE`, `ALTER ROUTINE`). A table created by an earlier version gets the column at the first start of this version, which computes the hash of every row it holds: a one-time rewrite of the table.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.5.1-alpha
