@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.40-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.33.0-alpha (was 0.32.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.39-alpha
 
 - **Requires newer minor versions of other Compze packages:** Compze.TypeIdentifiers.Interning.MicrosoftSql 0.5.0-alpha (was 0.4.19-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

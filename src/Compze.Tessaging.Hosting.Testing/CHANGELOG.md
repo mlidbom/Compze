@@ -4,9 +4,13 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.16.0-alpha
+## 0.17.0-alpha
 
 - **Disposing a `TestingEndpointHost` no longer throws a fatal failure an endpoint stopped on by itself, nor what an endpoint's own `StopAsync` threw,** as Compze.Hosting's host no longer does: the endpoint's and the host's `Stopped` tasks report a fatal failure. A test that expects an endpoint to stop on a fatal failure awaits `Stopped` for it. Disposing the host still throws what an endpoint's stop failed on when the host's disposal stopped it.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.15.0-alpha (was 0.14.4-alpha), Compze.Tessaging 0.33.0-alpha (was 0.32.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.16.0-alpha
+
 - **`TestingEndpointHost.AwaitHandlingFailureOfAsync<TTessage>()` awaits the failure a test expects of a tessage's handling,** and returns it as a `HandlingFailure`: the endpoint that marked the tessage failed, and the `Exception` its handling failed with. Disposing the host then doesn't rethrow it: it rethrows only the failures nothing awaited. An interface matches each tessage type that implements it, and an exactly-once tevent matches by its own type, whichever publisher wrapper it travels in. With no such failure within its timeout, 30 seconds unless given, it throws a `TimeoutException` that lists the failures nothing awaited and the tessages still being tried again. See the README.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.14.4-alpha (was 0.14.3-alpha), Compze.Tessaging 0.32.4-alpha (was 0.32.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

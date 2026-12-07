@@ -4,9 +4,14 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.14.4-alpha
+## 0.15.0-alpha
 
 - **Disposing an `EndpointHost` throws what an endpoint's stop failed on only when the host's disposal stopped that endpoint.** What an endpoint's own `StopAsync` threw, or a fatal failure an endpoint stopped on by itself, which `IEndpointHost.Stopped` reports, is no longer thrown again: see Compze.Tessaging's changelog.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.33.0-alpha (was 0.32.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.14.4-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.32.4-alpha (was 0.32.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.14.3-alpha
