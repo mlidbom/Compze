@@ -4,7 +4,8 @@ function C-Run-FullCI {
     Starts full CI on a pushed Compze branch and waits for the release gate's verdict.
     .DESCRIPTION
     Uses the run URL returned by gh workflow run. Checks that GitHub started that run on the
-    branch's pushed commit, watches it finish, then calls Assert-CiPassedForCommit.ps1.
+    branch's pushed commit, waits quietly, then reports the run URL, any failed jobs,
+    and the verdict from Assert-CiPassedForCommit.ps1.
     .PARAMETER Branch
     The pushed branch to verify. Defaults to the branch in the checkout the module was imported from.
     .EXAMPLE
@@ -29,7 +30,12 @@ function C-Run-FullCI {
     $runCommit = WaitForDispatchedCiRun $repository $runId
     if ($runCommit -ne $commit) { throw "$url started on $runCommit. Expected $commit on $Branch." }
 
-    gh run watch $runId --repo $repository --compact --interval 15
+    gh run watch $runId --repo $repository --compact --interval 15 > $null
+    Write-Host "CI run: $url"
+    $finished = gh run view $runId --repo $repository --json jobs | ConvertFrom-Json
+    foreach ($job in $finished.jobs) {
+        if ($job.conclusion -notin 'success', 'skipped') { Write-Host "  $($job.name): $($job.conclusion)" }
+    }
     & "$script:CompzeRoot/.github/scripts/Assert-CiPassedForCommit.ps1" -Repository $repository -CommitSha $commit
     if ($LASTEXITCODE -ne 0) { throw "CI did not verify $commit. See the release gate's verdict above." }
 }
