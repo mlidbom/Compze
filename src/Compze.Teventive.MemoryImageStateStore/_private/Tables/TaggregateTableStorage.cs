@@ -47,9 +47,13 @@ sealed class TaggregateTableStorage : ITaggregateStorage
 
    ///<summary>Takes the tables' lock, at the first load, then reads every row of the declared classes, in a read-committed transaction of its own. Each snapshot<br/>
    /// keeps the text it was read from, for a reload to compare with what the store would write for the taggregate it held.</summary>
+   ///<remarks>Why a transaction of its own, never the caller's: the read locks the table against writes, to wait for those still committing,<br/>
+   /// and must hold that lock only while it reads. In the caller's unit of work, which a first load may run in, the lock would last until<br/>
+   /// that unit of work completed, so every other unit of work's write would wait for it as it prepared, while the caller might wait for<br/>
+   /// a taggregate's lock one of them held: a deadlock no database can see.</remarks>
    public IReadOnlyList<TaggregateSnapshot> LoadAll() => _theTablesLock.WhileLoading<IReadOnlyList<TaggregateSnapshot>>(() =>
    {
-      //bug: the read outside the caller's transaction takes a connection from the domain database's pool, the pool units of work hold their
+      //bug: the read's transaction of its own takes a second connection from the domain database's pool, the pool units of work hold their
       //   transactions' connections from. The first load runs at the store's first use, which may be in a unit of work that holds its
       //   transaction's connection, and a lock other units of work wait for holding theirs, such as a tevent-store taggregate's lock:
       //   with every connection held, the load gets none, and all wait until the pool times out. Those waiting at the loading monitor
