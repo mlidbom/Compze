@@ -22,11 +22,9 @@ class PgSqlSqlLayerSchemaManager
    //it: see SessionScopedLock.
    //PostgreSQL scopes an advisory lock to the database it is taken in: the same key taken in two databases of one cluster is
    //two locks. So this lock serializes only the endpoints that share one domain database, never unrelated databases in the
-   //cluster (verified on PostgreSQL 18, 2026-11-12).
-   //refactor: the database name (current_database()) in the key adds nothing, given that scoping; a constant key serializes
-   //   exactly the same endpoints. Drop it with the next change to this package that ships anyway.
-   const string AcquireSchemaCreationLockSql = "SELECT pg_advisory_lock(hashtext('Compze.SchemaCreation:' || current_database())::bigint);";
-   const string ReleaseSchemaCreationLockSql = "SELECT pg_advisory_unlock(hashtext('Compze.SchemaCreation:' || current_database())::bigint);";
+   //cluster (verified on PostgreSQL 18, 2026-11-12): a constant key is enough.
+   const string AcquireSchemaCreationLockSql = "SELECT pg_advisory_lock(hashtext('Compze.SchemaCreation')::bigint);";
+   const string ReleaseSchemaCreationLockSql = "SELECT pg_advisory_unlock(hashtext('Compze.SchemaCreation')::bigint);";
 
    ///<summary>The name the database server shows for the session that creates the schema.</summary>
    const string ApplicationNameOfItsSession = "Compze schema creation";
