@@ -10,10 +10,11 @@ namespace Compze.Teventive.MemoryImageStateStore;
 /// derived from it, by the same key type, are two indexes, each resolved by its own types.<br/>
 /// <b>Its key function gives keys from the taggregate's own state alone,</b> the same keys each time for the same state, and changes<br/>
 /// nothing: the store calls it when it loads, when a unit of work prepares to commit, and at lookups inside a unit of work, among<br/>
-/// them on committed instances, which other threads read at the same time. The index keeps no record of a taggregate's keys, so a<br/>
-/// commit takes the keys a taggregate leaves from its committed instance. A key function that reads anything else, such as another taggregate or a service,<br/>
-/// fails the unit of work that changes the taggregate when it gives the committed instance a key the instance isn't filed under, and<br/>
-/// that unit of work rolls back. A key it gives twice files the taggregate once.</remarks>
+/// them on committed instances, which other threads read at the same time. A load calls it for many taggregates at once, on the threads<br/>
+/// it loads on, so whatever it shares with its other calls, such as a cache of its own, must be thread safe. The index keeps no record of<br/>
+/// a taggregate's keys, so a commit takes the keys a taggregate leaves from its committed instance. A key function that reads anything<br/>
+/// else, such as another taggregate or a service, fails the unit of work that changes the taggregate when it gives the committed instance<br/>
+/// a key the instance isn't filed under, and that unit of work rolls back. A key it gives twice files the taggregate once.</remarks>
 ///<remarks><b>What a lookup costs.</b> Outside a unit of work, and inside one that holds no taggregate of the class, a lookup reads the<br/>
 /// committed index, without a lock, and allocates nothing: it returns the index's own collection, which a caller must not cast to change.<br/>
 /// Inside a unit of work that holds any taggregate of the class, got for update or added, changed or not, it reads the unit of work's<br/>

@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Teventive._internal;
+using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Threading;
 using Compze.Threading.Exceptions;
 using static Compze.Contracts.Contract;
@@ -14,6 +15,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private;
 sealed class CommittedTaggregates
 {
    readonly IReadOnlyList<ITaggregateIndexMaintenance> _indexes;
+   readonly LoadingThreads _loadingThreads;
    readonly IMonitor _installingMonitor = IMonitor.New();
    volatile Thread? _threadInAConsistentRead;
    bool _installingACommit;
@@ -21,7 +23,11 @@ sealed class CommittedTaggregates
    //Replaced whole by a load, so that a reader sees either what was committed before it or what it loaded.
    volatile ConcurrentDictionary<EntityId, ITaggregate> _instances = new();
 
-   internal CommittedTaggregates(IReadOnlyList<ITaggregateIndexMaintenance> indexes) => _indexes = indexes;
+   internal CommittedTaggregates(IReadOnlyList<ITaggregateIndexMaintenance> indexes, LoadingThreads loadingThreads)
+   {
+      _indexes = indexes;
+      _loadingThreads = loadingThreads;
+   }
 
    internal bool ThisThreadIsInAConsistentRead => _threadInAConsistentRead == Thread.CurrentThread;
 
@@ -57,12 +63,25 @@ sealed class CommittedTaggregates
    {
       var instances = new ConcurrentDictionary<EntityId, ITaggregate>(loaded.Select(it => KeyValuePair.Create(it.Id, it)));
       foreach(var taggregate in instances.Values) MakeReadOnly(taggregate);
-      var installIndexes = _indexes.Select(it => it.PrepareToFileExactly(loaded)).ToArray();
+      var indexReplacements = IndexReplacementsFiling(loaded);
       _installingMonitor.Locked(() =>
       {
-         foreach(var installIndex in installIndexes) installIndex();
+         foreach(var indexReplacement in indexReplacements) indexReplacement.Install();
          _instances = instances;
       });
+   }
+
+   ///<summary>A replacement of each index, filing exactly <paramref name="loaded"/>, built on the loading threads: they take the keys of many<br/>
+   /// taggregates at once, each one's for every index, then file the replacements, many at once.</summary>
+   IReadOnlyList<IIndexReplacement> IndexReplacementsFiling(IReadOnlyList<ITaggregate> loaded)
+   {
+      var replacements = _indexes.Select(it => it.BeginReplacement(loaded)).ToList();
+      _loadingThreads.Each([..Enumerable.Range(0, loaded.Count)], LoadingThreads.TaggregatesPerBatch, position =>
+      {
+         foreach(var replacement in replacements) replacement.TakeTheKeysOf(position);
+      });
+      _loadingThreads.Each(replacements, LoadingThreads.IndexesPerBatch, it => it.FileEachTaggregateUnderItsKeys());
+      return replacements;
    }
 
    ///<summary>Installs a unit of work's commit: each of <paramref name="changed"/> in its new state, or removed for a deleted one, and<br/>

@@ -59,8 +59,12 @@ store keeps its taggregates in memory only.
 A load reads, deserializes and restores the taggregates on as many threads as the machine has physical processor cores,
 whichever storage keeps them. A core's second hardware thread, as with hyperthreading, adds little to that work, and
 takes what slack the machine has from everything else running on it. `LoadingOnThreads(4)`, declared where the store is
-composed, has a load run on at most four threads, and `LoadingOnThreads(1)` on the thread that loads alone. The indexes
-are built on the thread that loads.
+composed, has a load run on at most four threads, and `LoadingOnThreads(1)` on the thread that loads alone.
+
+The indexes are built on the same threads: the key functions run for many taggregates at once, each taggregate's for every
+index of its class, and then each index files the taggregates under their keys, many indexes at once. So, like a restore,
+a key function shares no mutable state with another: whatever its runs share, such as a cache of its own, must be thread
+safe. A key function that only reads its taggregate's state needs nothing more.
 
 ## Reading taggregates and indexes from one committed state
 

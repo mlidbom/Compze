@@ -12,8 +12,10 @@ namespace Compze.Teventive.MemoryImageStateStore._private;
 /// apply that when the unit of work commits, which can't fail.</summary>
 interface ITaggregateIndexMaintenance
 {
-   ///<summary>Builds the replacement index for a reload. The returned action installs it once every index was successfully built.</summary>
-   Action PrepareToFileExactly(IEnumerable<ITaggregate> committedTaggregates);
+   ///<summary>Begins the replacement of this index that a load builds, to file exactly <paramref name="loaded"/>: every taggregate the load<br/>
+   /// restored.</summary>
+   IIndexReplacement BeginReplacement(IReadOnlyList<ITaggregate> loaded);
+
    IPreparedIndexChange Prepare(IReadOnlyList<(EntityId Id, ITaggregate? NewState)> changedTaggregates);
 }
 
@@ -23,7 +25,7 @@ interface IPreparedIndexChange
    void Apply();
 }
 
-sealed class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTaggregate, TKey>, ITaggregateIndexMaintenance
+sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTaggregate, TKey>, ITaggregateIndexMaintenance
    where TTaggregate : class, ITaggregate where TKey : notnull
 {
    readonly TaggregateMemoryImageStateStore _store;
@@ -60,15 +62,7 @@ sealed class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTaggregate, 
           ..session.HeldInstancesOf<TTaggregate>().Where(it => _keysOf(it).Contains(key)).Select(it => _store.Reference<TTaggregate>(it.Id))];
    }
 
-   public Action PrepareToFileExactly(IEnumerable<ITaggregate> committedTaggregates)
-   {
-      var referencesByKey = new ConcurrentDictionary<TKey, ITaggregateReference<TTaggregate>[]>(
-         committedTaggregates.OfType<TTaggregate>()
-                             .SelectMany(taggregate => KeysOf(taggregate).Select(key => (Key: key, taggregate.Id)))
-                             .GroupBy(it => it.Key, it => _store.Reference<TTaggregate>(it.Id))
-                             .Select(group => KeyValuePair.Create(group.Key, group.ToArray())));
-      return () => _committedReferencesByKey = referencesByKey;
-   }
+   public IIndexReplacement BeginReplacement(IReadOnlyList<ITaggregate> loaded) => new Replacement(this, loaded);
 
    ///<summary>The keys each changed taggregate leaves and gains. The index keeps no record of a taggregate's keys: those it leaves are<br/>
    /// the keys of its committed instance, which stays the old one until the commit, and which no other unit of work can commit<br/>
