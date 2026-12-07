@@ -16,6 +16,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using MySqlConnector;
 using Npgsql;
@@ -136,12 +137,14 @@ void WritePostgreSqlsProcessesByKind(TextWriter summary)
    summary.WriteLine();
    summary.WriteLine("| PostgreSQL's processes, by kind | Processes | Processor-s |");
    summary.WriteLine("|---|---:|---:|");
-   var byKind = processes.GroupBy(it => it.ExistedAtStart ? "running before the workload: the postmaster, its background processes, the measurement's own connections"
-                                                          : postgresProcessKinds!.KindOf(it.ProcessId, it.CreatedUtc));
+   var sampled = processes.Select(process => (process, backend: process.ExistedAtStart ? null : postgresProcessKinds!.BackendOf(process.ProcessId, process.CreatedUtc))).ToArray();
+   var byKind = sampled.GroupBy(it => it.process.ExistedAtStart ? "running before the workload: the postmaster, its background processes, the measurement's own connections"
+                                                               : it.backend?.Kind ?? "never in pg_stat_activity", it => it.process);
    foreach(var kind in byKind.OrderByDescending(it => it.Sum(process => process.ProcessorTime.Ticks)))
       summary.WriteLine(FormattableString.Invariant($"| {kind.Key} | {kind.Count()} | {TimeSpan.FromTicks(kind.Sum(it => it.ProcessorTime.Ticks)).TotalSeconds:0.0} |"));
    summary.WriteLine(FormattableString.Invariant(
-      $"A process's kind is its backend_type in pg_stat_activity, and for a client backend the application it named, or, naming none, whether a statement it was seen running took, recorded or released a process lock: read {postgresProcessKinds!.Reads} times, every {postgresProcessKinds.MeanMillisecondsBetweenReads:0.0} ms on average. One that never showed there lived too briefly, such as a cancel request's."));
+      $"PostgreSQL's pg_stat_activity was read {postgresProcessKinds!.Reads} times, every {postgresProcessKinds.MeanMillisecondsBetweenReads:0.0} ms on average. It gives each backend's type and application. A short-lived process can exit between reads."));
+   PostgreSqlBackend.WriteLockRelatedStatements(summary, sampled.Select(it => it.backend).OfType<PostgreSqlBackend>());
 }
 
 ///<summary>What a server's own counter says of the writes it made durable, the cost that bounds a server on a slow disk.</summary>
@@ -416,14 +419,11 @@ sealed class ServerProcessesProcessorTime : IDisposable
    static extern uint timeEndPeriod(uint milliseconds);
 }
 
-///<summary>What kind of process each of PostgreSQL's processes is, a client's connection, an autovacuum worker or another,<br/>
-/// as <c>pg_stat_activity</c> tells while it lives: read every few milliseconds on a connection and a thread of its own. A client's<br/>
-/// connection is told apart by the application it named, and one naming none by whether a statement it was seen running took, recorded<br/>
-/// or released a process lock: each of Compze's process locks holds a session of its own, which names no application.</summary>
+///<summary>Samples <c>pg_stat_activity</c> on a dedicated connection to identify the backends seen by the Windows process sampler.</summary>
 sealed class PostgreSqlProcessKinds : IDisposable
 {
    readonly NpgsqlConnection _connection;
-   readonly Dictionary<long, List<(DateTime StartedUtc, string Kind)>> _kindsByProcessId = [];
+   readonly Dictionary<long, List<PostgreSqlBackend>> _backendsByProcessId = [];
    readonly Thread _reader;
    readonly Stopwatch _readingFor = Stopwatch.StartNew();
    volatile bool _stopping;
@@ -441,37 +441,11 @@ sealed class PostgreSqlProcessKinds : IDisposable
       _reader.Start();
    }
 
-   ///<summary>The kind of the process <paramref name="processId"/> that Windows created at <paramref name="createdUtc"/>: that of the row<br/>
-   /// with its pid whose backend_start is within a second of that.</summary>
-   internal string KindOf(long processId, DateTime createdUtc) =>
-      _kindsByProcessId.TryGetValue(processId, out var kinds) && kinds.FirstOrDefault(it => Math.Abs((it.StartedUtc - createdUtc).TotalSeconds) < 1) is { Kind: { } kind }
-         ? kind
-         : "never in pg_stat_activity";
-
-   const string ClientBackend = "client backend";
-   const string ClientNamingNoApplication = "client backend naming no application";
-   const string ClientTakingAProcessLock = "client backend naming no application, taking a process lock";
-
-   ///<summary>The kind of a row of <c>pg_stat_activity</c>: its backend_type, and for a client's connection the application it named, or,<br/>
-   /// naming none, whether <paramref name="statement"/>, the one it runs or ran last, takes, records or releases a process lock.</summary>
-   static string KindOfTheRow(string backendType, string applicationName, string statement) =>
-      backendType != ClientBackend ? backendType
-      : applicationName.Length != 0 ? $"{ClientBackend}: {applicationName}"
-      : TakesAProcessLock(statement) ? ClientTakingAProcessLock
-      : ClientNamingNoApplication;
-
-   ///<summary>How much <paramref name="kind"/> tells of a process, for a later read of its row to replace what an earlier one told: a client<br/>
-   /// backend shows no application name while it starts, before its client has logged in, and the statement that takes a process lock<br/>
-   /// only once its session has run it.</summary>
-   static int HowMuchItTells(string kind) => kind switch
-   {
-      ClientNamingNoApplication => 0,
-      ClientTakingAProcessLock => 1,
-      _ => 2
-   };
-
-   static bool TakesAProcessLock(string statement) =>
-      statement.Contains("advisory", StringComparison.OrdinalIgnoreCase) || statement.Contains("DatabaseProcessLockHolder", StringComparison.OrdinalIgnoreCase);
+   ///<summary>Windows may reuse a pid. Match the closest backend start within one second of the process's creation.</summary>
+   internal PostgreSqlBackend? BackendOf(long processId, DateTime createdUtc) =>
+      _backendsByProcessId.TryGetValue(processId, out var backends)
+         ? backends.Where(it => Math.Abs((it.StartedUtc - createdUtc).TotalSeconds) < 1).MinBy(it => (it.StartedUtc - createdUtc).Duration())
+         : null;
 
    internal void Stop()
    {
@@ -493,11 +467,10 @@ sealed class PostgreSqlProcessKinds : IDisposable
             {
                var processId = (long)reader.GetInt32(0);
                var startedUtc = reader.GetFieldValue<DateTime>(2).ToUniversalTime();
-               var kind = KindOfTheRow(reader.GetString(1), reader.GetString(3), reader.GetString(4));
-               if(!_kindsByProcessId.TryGetValue(processId, out var kinds)) _kindsByProcessId[processId] = kinds = [];
-               var seenBefore = kinds.FindIndex(it => it.StartedUtc == startedUtc);
-               if(seenBefore < 0) kinds.Add((startedUtc, kind));
-               else if(HowMuchItTells(kind) > HowMuchItTells(kinds[seenBefore].Kind)) kinds[seenBefore] = (startedUtc, kind);
+               if(!_backendsByProcessId.TryGetValue(processId, out var backends)) _backendsByProcessId[processId] = backends = [];
+               var backend = backends.Find(it => it.StartedUtc == startedUtc);
+               if(backend == null) backends.Add(backend = new PostgreSqlBackend(startedUtc, reader.GetString(1)));
+               backend.Observe(reader.GetString(3), reader.GetString(4));
             }
          Reads++;
          Thread.Sleep(MillisecondsBetweenReads);
@@ -508,5 +481,63 @@ sealed class PostgreSqlProcessKinds : IDisposable
    {
       if(!_stopping) Stop();
       _connection.Dispose();
+   }
+}
+
+///<summary>A backend's identity across samples. PostgreSQL gives the current statement for an active client and the last one for an idle client.</summary>
+sealed class PostgreSqlBackend(DateTime startedUtc, string backendType)
+{
+   const string ClientBackend = "client backend";
+   readonly string _backendType = backendType;
+   string _application = "";
+   string _lastStatement = "";
+   readonly HashSet<string> _lockStatements = [];
+   readonly HashSet<string> _otherStatements = [];
+
+   internal DateTime StartedUtc { get; } = startedUtc;
+
+   bool IsUnnamedClient => _backendType == ClientBackend && _application.Length == 0;
+   internal string Kind => _backendType != ClientBackend ? _backendType
+                         : !IsUnnamedClient ? $"{ClientBackend}: {_application}"
+                         : _lockStatements.Count > 0 ? "unnamed client, sampled lock-related SQL"
+                         : "unnamed client, no lock-related SQL sampled";
+
+   internal void Observe(string application, string statement)
+   {
+      if(application.Length != 0 && _application.Length == 0) _application = application;
+      if(!IsUnnamedClient || statement == _lastStatement) return;
+      _lastStatement = statement;
+      if(string.IsNullOrWhiteSpace(statement)) return;
+      var statements = MentionsALock(statement) ? _lockStatements : _otherStatements;
+      statements.Add(AbbreviatedSql(statement));
+   }
+
+   static bool MentionsALock(string statement) =>
+      statement.Contains("advisory", StringComparison.OrdinalIgnoreCase)
+      || statement.Contains("DatabaseProcessLockHolder", StringComparison.OrdinalIgnoreCase)
+      || statement.Contains("pg_locks", StringComparison.OrdinalIgnoreCase);
+
+   static string AbbreviatedSql(string statement)
+   {
+      var withoutValues = Regex.Replace(statement, @"'(?:''|[^'])*(?:'|$)|(?<![\w$])-?\b\d+\b", "?");
+      return Regex.Replace(withoutValues, @"\s+", " ").Trim();
+   }
+
+   internal static void WriteLockRelatedStatements(TextWriter summary, IEnumerable<PostgreSqlBackend> backends)
+   {
+      var clients = backends.Where(it => it.IsUnnamedClient && it._lockStatements.Count > 0).ToArray();
+      if(clients.Length == 0) return;
+      summary.WriteLine();
+      summary.WriteLine($"SQL sampled on the {clients.Length} unnamed clients with lock-related SQL. Each row counts distinct clients. A client may appear on several rows.");
+      summary.WriteLine("| SQL | Most common statements (up to five per group, first 200 characters sampled) | Clients |");
+      summary.WriteLine("|---|---|---:|");
+      WriteMostCommon("Lock-related", clients.SelectMany(it => it._lockStatements));
+      WriteMostCommon("Other", clients.SelectMany(it => it._otherStatements));
+
+      void WriteMostCommon(string group, IEnumerable<string> statements)
+      {
+         foreach(var (sql, clientsSeen) in statements.CountBy(it => it).OrderByDescending(it => it.Value).ThenBy(it => it.Key, StringComparer.Ordinal).Take(5))
+            summary.WriteLine($"| {group} | `{sql.Replace("|", "\\|").Replace("`", "'")}` | {clientsSeen} |");
+      }
    }
 }
