@@ -67,7 +67,7 @@ Only the outbox delivery stream counter uses `SqlCommandCE.ExecuteCancellableSca
 advance, it prefixes the counter batch with `SELECT 0; RAISERROR(N'', 0, 1) WITH NOWAIT;`. The severity-zero
 message flushes a result before the counter tries to take the row lock. After receiving it, the helper registers
 `SqlCommand.Cancel`. This also interrupts the batch when cancellation was requested during startup. The
-registration remains active while the reader advances to the counter's result, reads it and closes. SQL Server
+registration remains active while the reader advances to the counter's result and reads it. SQL Server
 executes the original statements on the same connection in the publication's transaction.
 
 The first read deliberately uses `CancellationToken.None`. Giving SqlClient the token during startup too

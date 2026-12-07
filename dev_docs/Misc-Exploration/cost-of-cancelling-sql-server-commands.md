@@ -1,7 +1,7 @@
 # What the SQL Server cancellation workaround costs
 
 **Decision, 2026-12-07.** Magnus kept the extracted scalar helper for the outbox delivery stream counter alone.
-Wider use had a measured cost on every cancellable execution. We had observed no lost cancellation at the
+Wider use increased allocations in all three measured commands and reduced measured throughput. We had observed no lost cancellation at the
 other sites. When a cancellation is lost on a blocked command, it can wait until the lock is released or
 the command times out. The abandoned experiment and its runnable benchmarks are preserved at `811e8ae12`.
 

@@ -26,8 +26,8 @@ static class SqlCommandCE
             //   See dev_docs/hacks-and-fragile-ways.md.
             @this.CommandText = "SELECT 0; RAISERROR(N'', 0, 1) WITH NOWAIT;\n" + batch;
             var reader = await @this.ExecuteReaderAsync(CancellationToken.None).caf();
-            using var interruptRunningBatch = cancellationToken.Register(@this.Cancel);
             await using var _ = reader.caf();
+            using var interruptRunningBatch = cancellationToken.Register(@this.Cancel);
             if(!await reader.NextResultAsync(CancellationToken.None).caf()) return null;
             return await reader.ReadAsync(CancellationToken.None).caf() ? reader.GetValue(0) : null;
          }
