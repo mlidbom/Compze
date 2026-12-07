@@ -4,6 +4,10 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.21.0-internal
+
+- **`Environment.PhysicalCoreCount`,** with `using Compze.Internals.SystemCE;`: the number of physical processor cores the process can run on, counting each core once however many hardware threads it runs, as with hyperthreading, where .NET's `Environment.ProcessorCount` counts every hardware thread. Never more than `Environment.ProcessorCount`, which also counts a limit on the process's share of the processors, such as a container's. Read once from the operating system: on Windows, Linux and macOS. Elsewhere, or on a Linux without the processor topology under /sys, it is `Environment.ProcessorCount`.
+
 ## 0.20.1-internal
 
 - **`TimeSpanCE.FormatReadable` keeps the minutes, hours and days of a time of a minute or more,** showing it in the layout of .NET's constant format, `[d.]hh:mm:ss`, with the fraction of a second as before: 61 seconds shows as `00:01:01.000_000_0`, where it showed as `01.000_000_0`. A shorter time shows as before.

@@ -4,6 +4,13 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.14.0-alpha
+
+- **A load runs on as many threads as the machine has physical processor cores:** reading the files or rows, deserializing each snapshot and restoring each taggregate, whether the store is kept in files or in tables. In Compze's measurement on a machine of 16 cores, a store of JAStudio's 80,000 notes loaded from its files in 2.3 s instead of 4.4 s, and from its MemoryPack cache in 0.90 s instead of 1.16 s, and a store of 8,400 rows in PostgreSQL in 1.05 s instead of 1.34 s. More threads than physical cores, on the hyperthreads, made no load faster. The indexes are built on the thread that loads, as before.
+- **Breaking for a taggregate whose restore shares mutable state:** a load now restores many taggregates at the same time, so the function that builds an empty instance, the class's constructor and `RestoreFrom` run for different taggregates at once. Whatever they share with each other, such as a cache in a static field or in a service, must be thread safe. A restore that touches only its own taggregate's state needs no change.
+- **`MemoryImageStateStoreBuilder.LoadingOnThreads(int atMost)`** has each load run on at most that many threads, the thread that loads included: fewer for an application that shares its machine with work a burst of load at its start would slow, down to 1, which loads on the thread that loads alone. Fewer than 1, or a second declaration, is refused.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.21.0-internal (was 0.20.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.13.0-alpha
 
 - **A start after a power loss or a system crash no longer trusts the load cache, if a store was open on the files:** a store kept in files now keeps a marker in its own folder while it is open, `.state-store/memory-image-state-store.open`. A start that finds the marker left from before the machine last started reads every file once, rather than trust a load cache such as `StartingFromAMemoryPackCache()`'s, which compares only each file's length and last write time: a power loss can tear a file and keep both. A torn file then fails the start, naming the file, instead of hiding behind the cache, where version control could commit it. A store that holds a file written in the minute before it closes keeps the marker as it closes, since the file may not be on the disk yet. After a crash of the process alone, which tears nothing, the cache is trusted as before.

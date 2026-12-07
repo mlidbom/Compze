@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MemoryPack will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.3.0-alpha
+
+- **Each class's cache is in parts of at most 1,000 snapshots, which a start reads, and writes, on the store's loading threads,** so a large cache loads in parallel on any machine. The cache's format changed: the first start of this version reads every file once, rather than the cache an earlier version wrote, and writes the cache anew. An earlier version that finds a cache this version wrote fails its start, saying to delete the cache.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.2.4-alpha
 
 - **The documentation says that a start after a power loss or a system crash while a store was open on the files, or within a minute of its writing a file, reads every file once,** rather than trust the cache: such a loss can tear a file and keep its length and last write time.
