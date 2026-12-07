@@ -50,13 +50,14 @@ sealed class TaggregateTableStorage : ITaggregateStorage
       _theTablesLock = new StorageLock(WhereItIsKept, take: TakeTheTablesLock);
    }
 
-   ///<summary>Takes the tables' lock, at the first load, then reads every row of the declared classes, in a read-committed transaction of its own,<br/>
-   /// and deserializes and restores each on the loading threads. Each snapshot keeps the text it was read from, for a reload to compare with<br/>
-   /// what the store would write for the taggregate it held.</summary>
-   ///<remarks>Why a transaction of its own, never the caller's: the read locks the table against writes, to wait for those still committing,<br/>
-   /// and must hold that lock only while it reads. In the caller's unit of work, which a first load may run in, the lock would last until<br/>
-   /// that unit of work completed, so every other unit of work's write would wait for it as it prepared, while the caller might wait for<br/>
-   /// a taggregate's lock one of them held: a deadlock no database can see.</remarks>
+   ///<summary>Takes the tables' lock, at the first load, then reads every row of the declared classes. Each row's snapshot is deserialized, and<br/>
+   /// its taggregate restored, on the loading threads as the row arrives, while the rest are still being read. Each snapshot read from a row<br/>
+   /// keeps the text it was read from, for a reload to compare with what the store would write for the taggregate it held.</summary>
+   ///<remarks>The reads are in a read-committed transaction of their own, never the caller's: they lock the table against writes, to wait for<br/>
+   /// those still committing, and must hold that lock only for the load. In the caller's unit of work, which a first load may run in, the<br/>
+   /// lock would last until that unit of work completed, so every other unit of work's write would wait for it as it prepared, while the<br/>
+   /// caller might wait for a taggregate's lock one of them held: a deadlock no database can see. Only the reading thread is in the<br/>
+   /// transaction: the snapshots are deserialized, and the taggregates restored, outside it.</remarks>
    public IReadOnlyList<TaggregateSnapshot> LoadAll() => _theTablesLock.WhileLoading<IReadOnlyList<TaggregateSnapshot>>(() =>
    {
       //bug: the read's transaction of its own takes a second connection from the domain database's pool, the pool units of work hold their
@@ -65,9 +66,16 @@ sealed class TaggregateTableStorage : ITaggregateStorage
       //   with every connection held, the load gets none, and all wait until the pool times out. Those waiting at the loading monitor
       //   may hold theirs too. Found 2026-11-27 while fixing the tevent stores' second connections, the same deadlock: see
       //   Given_a_tevent_store_holding_a_user. No specification reproduces it yet.
-      var rows = TransactionScopeCe.Execute(() => _sqlLayer.ReadAll(_classNames.Names), TransactionScopeOption.RequiresNew);
-      return _loadingThreads.Each(rows, LoadingThreads.TaggregatesPerBatch, SnapshotIn);
+      return LoadEveryRow();
    });
+
+   ///<summary>Reads every row, and deserializes and restores each on the loading threads as it arrives.</summary>
+   IReadOnlyList<TaggregateSnapshot> LoadEveryRow() =>
+      _loadingThreads.EachAsItIsRead<TaggregateRow, TaggregateSnapshot>(eachRow => InATransactionOfItsOwn(() => _sqlLayer.ReadAll(_classNames.Names, eachRow)),
+                                                                        LoadingThreads.TaggregatesPerBatch,
+                                                                        SnapshotIn);
+
+   static void InATransactionOfItsOwn(Action read) => TransactionScopeCe.Execute(read, TransactionScopeOption.RequiresNew);
 
    ///<summary>Takes the domain database's process lock on the tables, for the first load, waiting at most as long as declared for another<br/>
    /// memory image to release it, or throws that memory image's refusal.</summary>

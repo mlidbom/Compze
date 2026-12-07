@@ -10,9 +10,19 @@ namespace Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 /// what runs inside one runs on the transaction's connection. The layer itself suppresses nothing.</remarks>
 interface IMemoryImageStateStoreSqlLayer
 {
-   ///<summary>Every committed row of the classes named <paramref name="classNames"/>, waiting for outstanding writes to settle first.<br/>
-   /// Called in a read-committed transaction of its own. A snapshot read could miss a commit still under way on the database server.</summary>
-   IReadOnlyList<TaggregateRow> ReadAll(IReadOnlyList<string> classNames);
+   ///<summary>Hands <paramref name="eachRow"/> every committed row of the classes named <paramref name="classNames"/>, each as it is read,<br/>
+   /// waiting for outstanding writes to settle first. Called in a read-committed transaction of its own, in which it keeps the rows from<br/>
+   /// changing until the transaction ends. A snapshot read could miss a commit still under way on the database server.</summary>
+   void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow);
+
+   ///<summary>Every committed row of the classes named <paramref name="classNames"/>, without its snapshot, waiting for outstanding writes to<br/>
+   /// settle first, as <see cref="ReadAll"/> does: for a load cache to tell which rows it holds. Called in a read-committed transaction of<br/>
+   /// its own, in which it keeps the rows from changing until the transaction ends, so that <see cref="ReadRows"/> reads them as listed.</summary>
+   IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> classNames);
+
+   ///<summary>Hands <paramref name="eachRow"/> the row of each of <paramref name="ids"/>, each as it is read, in the transaction in which<br/>
+   /// <see cref="ListAll"/> has just listed them.</summary>
+   void ReadRows(IReadOnlyCollection<EntityId> ids, Action<TaggregateRow> eachRow);
 
    ///<summary>Inside the ambient transaction: writes the row of each of <paramref name="saved"/>, adding it for a new taggregate, and deletes<br/>
    /// the row of each of <paramref name="deleted"/>. Admits the write only for the current <paramref name="ownershipGeneration"/>,<br/>
@@ -42,6 +52,10 @@ interface IMemoryImageStateStoreSqlLayer
       internal const string Id = nameof(Id);
       internal const string ClassName = nameof(ClassName);
       internal const string Snapshot = nameof(Snapshot);
+
+      ///<summary>The column of each row's <see cref="Compze.Teventive.MemoryImageStateStore._internal.SqlLayer.SnapshotHash"/>, which the database computes from <see cref="Snapshot"/> as<br/>
+      /// it writes the row: no write names it.</summary>
+      internal const string SnapshotHash = nameof(SnapshotHash);
 
       ///<summary>The longest class name, as the tables' column holds it.</summary>
       internal const int ClassNameLength = 400;
