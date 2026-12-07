@@ -5,7 +5,7 @@
 
 // Arguments: <log.csv> <interval ms> <workload> [--count-server-work]
 // Samples the clients on the three DbPool servers into the CSV while the workload runs. With --count-server-work it also
-// writes <log>.summary.md, and prints it: the physical connections each server started, the most clients it had at once,
+// writes <log>.summary.json and prints <log>.summary.md: the physical connections each server started, the most clients it had at once,
 // and the processor time its processes and the whole machine used, for a server on this machine: PostgreSQL's by the
 // kind of process, a client's connection, an autovacuum worker or another.
 
@@ -14,6 +14,8 @@ using System.Data.Common;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Data.SqlClient;
 using MySqlConnector;
 using Npgsql;
@@ -37,7 +39,7 @@ var observers = new[]
       FROM pg_stat_database
       """,
       //On Windows, PostgreSQL writes its WAL with each write durable (wal_sync_method = open_datasync), so its fsyncs tell nothing.
-      new DurableWrites("SELECT wal_bytes::bigint FROM pg_stat_wal", bytes => FormattableString.Invariant($"{bytes / 1048576.0:0} MB of WAL"))),
+      new DurableWrites("SELECT wal_bytes::bigint FROM pg_stat_wal", "MB of WAL", 1048576)),
    new ServerObserver("MySQL", "mysqld.exe", mysql, """
       SELECT PROCESSLIST_DB, CASE WHEN PROCESSLIST_COMMAND = 'Sleep' THEN 1 ELSE 0 END FROM performance_schema.threads
       WHERE TYPE = 'FOREGROUND' AND PROCESSLIST_ID IS NOT NULL AND PROCESSLIST_ID <> CONNECTION_ID()
@@ -49,7 +51,7 @@ var observers = new[]
       new DurableWrites("""
          SELECT CAST(SUM(COUNT_MISC) AS SIGNED) FROM performance_schema.file_summary_by_event_name
          WHERE EVENT_NAME IN ('wait/io/file/innodb/innodb_data_file', 'wait/io/file/innodb/innodb_log_file', 'wait/io/file/sql/binlog')
-         """, fsyncs => FormattableString.Invariant($"{fsyncs} fsyncs"))),
+         """, "fsyncs")),
    new ServerObserver("SQL Server", "sqlservr.exe", sqlServer, """
       SELECT DB_NAME(database_id), CASE WHEN status IN ('sleeping','dormant') THEN 1 ELSE 0 END
       FROM sys.dm_exec_sessions WHERE is_user_process = 1 AND session_id <> @@SPID
@@ -60,7 +62,7 @@ var observers = new[]
       WHERE counter_name = 'Logins/sec' AND object_name LIKE '%General Statistics%'
       """,
       new DurableWrites("SELECT cntr_value FROM sys.dm_os_performance_counters WHERE counter_name = 'Log Flushes/sec' AND instance_name = '_Total'",
-                        flushes => FormattableString.Invariant($"{flushes} log flushes")))
+                        "log flushes"))
 };
 var countServerWork = args.Contains("--count-server-work");
 using var log = new StreamWriter(args[0]) { AutoFlush = true };
@@ -105,17 +107,14 @@ void WriteTheSummary()
    var machineBusy = MachineProcessorTime.Busy() - machineBusyAtStart;
    processors!.Stop();
    postgresProcessKinds!.Stop();
+   var measurement = new DatabaseServerMeasurement((endedAt - startedAt).TotalSeconds, workload.ExitCode,
+      observers.Select(it => it.MeasureWork(processors)).ToArray());
    var summary = new StringWriter(CultureInfo.InvariantCulture);
-   summary.WriteLine(FormattableString.Invariant($"Measured {startedAt:yyyy-MM-dd HH:mm:ss} to {endedAt:HH:mm:ss} UTC, {(endedAt - startedAt).TotalSeconds:0} s; the workload exited with {workload.ExitCode}."));
+   summary.WriteLine(FormattableString.Invariant($"Measured {startedAt:yyyy-MM-dd HH:mm:ss} to {endedAt:HH:mm:ss} UTC, {measurement.RunSeconds:0} s; the workload exited with {measurement.ExitCode}."));
    summary.WriteLine();
    summary.WriteLine("| Server | Physical connections started | On DbPool databases | Most clients at once (idle + active) | Most on DbPool databases at once | Server processes started | Server processor-s | Durable writes |");
    summary.WriteLine("|---|---:|---:|---:|---:|---:|---:|---:|");
-   foreach(var observer in observers)
-   {
-      var serverProcesses = processors.Of(observer.ProgramName);
-      summary.WriteLine(FormattableString.Invariant(
-         $"| {observer.Server} | {observer.ConnectionsStarted()} | {observer.ConnectionsStartedOnDbPoolDatabases()?.ToString(CultureInfo.InvariantCulture) ?? "not counted"} | {observer.MostClients} ({observer.IdleAtMostClients} + {observer.ActiveAtMostClients}) | {observer.MostDbPoolClients} | {(serverProcesses.Seen ? serverProcesses.Started.ToString(CultureInfo.InvariantCulture) : "not on this machine")} | {(serverProcesses.Seen ? serverProcesses.ProcessorTime.TotalSeconds.ToString("0", CultureInfo.InvariantCulture) : "")} | {observer.DurableWritesMade()} |"));
-   }
+   foreach(var server in measurement.Servers) summary.WriteLine(server.TableRow());
    WritePostgreSqlsProcessesByKind(summary);
    summary.WriteLine();
    summary.WriteLine(FormattableString.Invariant($"The whole machine kept its processors busy for {machineBusy.TotalSeconds:0} processor-s, the workload's and the servers' included."));
@@ -126,6 +125,7 @@ void WriteTheSummary()
 
    var path = Path.ChangeExtension(args[0], ".summary.md");
    File.WriteAllText(path, summary.ToString());
+   File.WriteAllText(Path.ChangeExtension(args[0], ".summary.json"), JsonSerializer.Serialize(measurement, MeasurementJsonContext.Default.DatabaseServerMeasurement));
    Console.WriteLine(summary.ToString());
 }
 
@@ -145,7 +145,36 @@ void WritePostgreSqlsProcessesByKind(TextWriter summary)
 }
 
 ///<summary>What a server's own counter says of the writes it made durable, the cost that bounds a server on a slow disk.</summary>
-sealed record DurableWrites(string CounterQuery, Func<long, string> Described);
+sealed record DurableWrites(string CounterQuery, string Unit, long CounterUnitsPerReportedUnit = 1);
+
+sealed class DatabaseServerMeasurement(double runSeconds, int exitCode, ServerWork[] servers)
+{
+   public double RunSeconds { get; } = runSeconds;
+   public int ExitCode { get; } = exitCode;
+   public ServerWork[] Servers { get; } = servers;
+}
+
+[JsonSerializable(typeof(DatabaseServerMeasurement))]
+sealed partial class MeasurementJsonContext : JsonSerializerContext;
+
+///<summary>One server's counters and sampled peaks during a workload, before rounding them for display.</summary>
+sealed class ServerWork
+{
+   public required string Server { get; init; }
+   public long ConnectionsStarted { get; init; }
+   public long? ConnectionsStartedOnDbPoolDatabases { get; init; }
+   public int MostClients { get; init; }
+   public int IdleAtMostClients { get; init; }
+   public int ActiveAtMostClients { get; init; }
+   public int MostDbPoolClients { get; init; }
+   public int? ServerProcessesStarted { get; init; }
+   public double? ServerProcessorSeconds { get; init; }
+   public double DurableWrites { get; init; }
+   public required string DurableWriteUnit { get; init; }
+
+   internal string TableRow() => FormattableString.Invariant(
+      $"| {Server} | {ConnectionsStarted} | {ConnectionsStartedOnDbPoolDatabases?.ToString(CultureInfo.InvariantCulture) ?? "not counted"} | {MostClients} ({IdleAtMostClients} + {ActiveAtMostClients}) | {MostDbPoolClients} | {ServerProcessesStarted?.ToString(CultureInfo.InvariantCulture) ?? "not on this machine"} | {ServerProcessorSeconds:0} | {DurableWrites:0} {DurableWriteUnit} |");
+}
 
 ///<summary>One database server: samples its clients, and counts the physical connections it starts and the writes it makes durable.</summary>
 sealed class ServerObserver(string server, string programName, DbConnection connection, string clientsQuery, string connectionsStartedQuery, DurableWrites durableWrites)
@@ -172,8 +201,25 @@ sealed class ServerObserver(string server, string programName, DbConnection conn
       _durableWritesAtStart = ReadDurableWrites();
    }
 
-   ///<summary>The durable writes made since <see cref="ReadConnectionsStartedAtStart"/>, described in the server's own unit.</summary>
-   internal string DurableWritesMade() => durableWrites.Described(ReadDurableWrites() - _durableWritesAtStart);
+   internal ServerWork MeasureWork(ServerProcessesProcessorTime processors)
+   {
+      var connections = ReadConnectionsStarted();
+      var processes = processors.Of(ProgramName);
+      return new ServerWork
+      {
+         Server = Server,
+         ConnectionsStarted = connections.All - _connectionsStartedAtStart,
+         ConnectionsStartedOnDbPoolDatabases = connections.OnDbPoolDatabases - _connectionsStartedOnDbPoolDatabasesAtStart,
+         MostClients = MostClients,
+         IdleAtMostClients = IdleAtMostClients,
+         ActiveAtMostClients = ActiveAtMostClients,
+         MostDbPoolClients = MostDbPoolClients,
+         ServerProcessesStarted = processes.Seen ? processes.Started : null,
+         ServerProcessorSeconds = processes.Seen ? processes.ProcessorTime.TotalSeconds : null,
+         DurableWrites = (double)(ReadDurableWrites() - _durableWritesAtStart) / durableWrites.CounterUnitsPerReportedUnit,
+         DurableWriteUnit = durableWrites.Unit
+      };
+   }
 
    long ReadDurableWrites()
    {
@@ -181,10 +227,6 @@ sealed class ServerObserver(string server, string programName, DbConnection conn
       command.CommandText = durableWrites.CounterQuery;
       return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
    }
-
-   internal long ConnectionsStarted() => ReadConnectionsStarted().All - _connectionsStartedAtStart;
-
-   internal long? ConnectionsStartedOnDbPoolDatabases() => ReadConnectionsStarted().OnDbPoolDatabases - _connectionsStartedOnDbPoolDatabasesAtStart;
 
    (long All, long? OnDbPoolDatabases) ReadConnectionsStarted()
    {
