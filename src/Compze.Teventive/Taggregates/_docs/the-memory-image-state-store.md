@@ -13,6 +13,9 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
 - **The whole state in the snapshot.** The store copies a taggregate through its snapshot each time a unit of work gets
   it for update, so what the snapshot misses is lost at the next change.
 - **A function that builds an empty instance,** declared where the store is composed: `User.Empty`.
+- **A restore that shares no mutable state with another.** A load restores many taggregates at the same time, on several
+  threads: the function that builds an empty instance, the constructor and `RestoreFrom` run for different users at once.
+  Whatever they share, such as a cache in a static field or in a service, must be thread safe.
 - **A snapshot that Compze's serializer can hold,** when the store keeps it in files or tables. A snapshot is a type of
   the user's own, so it is serialized as Compze serializes every type of a consumer's it keeps, by the serializer of
   snapshots the container registers: `SystemTextJsonTaggregateSnapshotSerializer()`. A polymorphic value in it is written
@@ -51,6 +54,14 @@ and .MySql have the others. The rows are written in the unit of work's database 
 with whatever else the unit of work writes to the database. Declared with no storage, with only `Taggregate(...)`, the
 store keeps its taggregates in memory only.
 
+## Loading on several threads
+
+A load reads, deserializes and restores the taggregates on as many threads as the machine has physical processor cores,
+whichever storage keeps them. A core's second hardware thread, as with hyperthreading, adds little to that work, and
+takes what slack the machine has from everything else running on it. `LoadingOnThreads(4)`, declared where the store is
+composed, has a load run on at most four threads, and `LoadingOnThreads(1)` on the thread that loads alone. The indexes
+are built on the thread that loads.
+
 ## Reading taggregates and indexes from one committed state
 
 A commit can change several taggregates and move them between index keys. To read values that must agree,
@@ -85,5 +96,6 @@ tables reloads the committed state from storage. A read or reload that times out
 - **A user's `Version` counts its changes since the store loaded it.** Each load restores it at version 1.
 
 Compze.Teventive.MemoryImageStateStore.MemoryPack adds a cache that a store kept in files starts from, so that a start
-reads only the files changed since: `files => files.StartingFromAMemoryPackCache().FolderOf<User>("users")`.
+reads only the files changed since: `files => files.StartingFromAMemoryPackCache().FolderOf<User>("users")`. Each class's
+cache is in parts of at most 1,000 snapshots, which a start reads on several threads.
 

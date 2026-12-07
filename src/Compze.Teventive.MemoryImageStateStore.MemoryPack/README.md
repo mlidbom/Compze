@@ -9,7 +9,8 @@ Compze is a .NET framework for building expressive domains through **Teventive p
 ## What's in this package?
 
 - **`StartingFromAMemoryPackCache()`** — declared with a store's files, `files.StartingFromAMemoryPackCache().FolderOf<VocabNote>("vocab")`, it has the store start from a cache of the snapshots its files held at an earlier start. The store then reads only the files that are new, or whose length or last write time changed since, and drops those that are gone.
-- **A cache for each class**, kept in the store's own folder and written whole after a start that read any file or found one gone.
+- **A cache for each class**, kept in the store's own folder and written whole after a start that read any file or found one gone. It is in parts of at most 1,000 snapshots, which the store reads and writes on several threads.
+- **A cache of an earlier format is replaced:** the store reads every file once, and writes the cache anew.
 - **A changed snapshot type is caught:** the cache records a fingerprint of the snapshot type's fields, and a cache written for another shape of the type is not used.
 
 Each class's snapshot type must be one MemoryPack serializes, such as a `[MemoryPackable]` class.
