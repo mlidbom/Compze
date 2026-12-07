@@ -85,7 +85,9 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    }
 
    ///<summary>Hands <paramref name="eachRow"/> each row of <paramref name="command"/>'s result as it is read: its id, class name, snapshot and hash.</summary>
-   static void ReadEachRow(NpgsqlCommand command, Action<TaggregateRow> eachRow)
+   ///<remarks>Through <see cref="DbCommand.ExecuteReader()"/>, which Compze.Sql.PostgreSql's command overrides to refuse a command of more than<br/>
+   /// one statement, not <see cref="NpgsqlCommand.ExecuteReader(System.Data.CommandBehavior)"/>, which it can't override.</remarks>
+   static void ReadEachRow(DbCommand command, Action<TaggregateRow> eachRow)
    {
       using var reader = command.ExecuteReader();
       while(reader.Read()) eachRow(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2), new SnapshotHash(reader.GetFieldValue<byte[]>(3))));
