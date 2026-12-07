@@ -14,6 +14,8 @@ using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Diagnostics;
+using Compze.Tests.Infrastructure.Sql;
+using System.Globalization;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using static Compze.Must.MustActions;
@@ -30,6 +32,8 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
 
    ///<summary>The container each memory image is a clone of: clones share its database of the test database pool. It never uses the store itself.</summary>
    readonly IDependencyInjectionContainer _composition;
+
+   const string DomainDatabase = "memory-images-holding-the-tables";
 
    bool _theFirstIsDisposed;
 
@@ -50,7 +54,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
    static IDependencyInjectionContainer BuildTheComposition(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer("memory-images-holding-the-tables");
+      builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
       builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                            .WaitingForAnotherMemoryImageToReleaseTheStorage(waitingForAnotherMemoryImageToReleaseTheStorage)
                                                            .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")));
@@ -77,6 +81,40 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       await TheSecond.DisposeAsync();
       if(!_theFirstIsDisposed) await TheFirst.DisposeAsync();
       await _composition.DisposeAsync();
+   }
+
+   public class when_measuring_single_row_commits() : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout.Zero)
+   {
+      [PCT] public void commits_per_second()
+      {
+         var report = Environment.GetEnvironmentVariable("TAGGREGATE_STORE_MEASUREMENT_FILE");
+         if(report == null) return;
+
+         for(var iteration = 0; iteration < 100; iteration++) Commit(iteration);
+         const int measured = 1000;
+         var timer = Stopwatch.StartNew();
+         for(var iteration = 0; iteration < measured; iteration++) Commit(iteration);
+         timer.Stop();
+         File.AppendAllLines(report, [FormattableString.Invariant($"{TestEnv.SqlLayer} {measured / timer.Elapsed.TotalSeconds:F0} commits/s ({measured} commits, {timer.Elapsed.TotalSeconds:F3} s)")]);
+
+         void Commit(int iteration) => InUnitOfWorkOf(TheFirst, store => store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning(iteration.ToString(CultureInfo.InvariantCulture)));
+      }
+   }
+
+   public class when_the_database_session_holding_the_tables_ends() : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout.Seconds(10))
+   {
+      [PCT] public void after_handover_only_the_successor_can_commit()
+      {
+         ServerDatabaseSessions.EndEverySessionOn(_composition.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase));
+         InUnitOfWorkOf(TheSecond, store => store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
+         var otherId = new EntityId(Guid.NewGuid());
+         Invoking(() => InUnitOfWorkOf(TheFirst, store => store.Add(StoredVocab.Create(otherId, "nomu"))))
+           .Must().Throw<TransactionAbortedException>().Which.ToString().Must().Contain("lost its lock");
+         TheSecond.Dispose();
+         using var fresh = _composition.CloneAndBuild();
+         ReaderOf(fresh).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
+         ReaderOf(fresh).TryGet<StoredVocab>(otherId, out _).Must().BeFalse();
+      }
    }
 
    public class and_the_second_is_declared_to_wait_for_nothing : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables
