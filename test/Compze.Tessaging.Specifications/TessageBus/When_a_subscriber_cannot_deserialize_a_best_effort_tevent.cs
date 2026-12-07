@@ -31,8 +31,8 @@ public class When_a_subscriber_cannot_deserialize_a_best_effort_tevent
       }
       finally
       {
-         var disposal = (await InvokingAsync(() => host.DisposeAsync().AsTask()).Must().ThrowAsync<AggregateException>()).Which;
-         disposal.Flatten().InnerExceptions.OfType<TimeoutException>().Must().BeEmpty();
+         //Throws nothing: the subscriber's Stopped task reported the failure it stopped on, and its stop didn't time out.
+         await host.DisposeAsync();
       }
    }
 

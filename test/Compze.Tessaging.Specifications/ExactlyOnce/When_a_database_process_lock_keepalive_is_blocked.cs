@@ -21,6 +21,7 @@ public class When_a_database_process_lock_keepalive_is_blocked() : ExactlyOnceSe
       await losing.DisconnectBlockedSessionAsync();
       var lost = await InvokingAsync(() => Receiver.Stopped.WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<Exception>();
       lost.Which.ToString().Must().Contain("database session holding the process lock");
-      (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().NotBeNull();
+      //The receiver's Stopped task reported the lost session, so disposing the host doesn't throw it again.
+      ((await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync())?.ToString()).Must().BeNull();
    }
 }

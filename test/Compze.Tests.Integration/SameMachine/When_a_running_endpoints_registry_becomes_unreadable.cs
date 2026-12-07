@@ -40,7 +40,7 @@ public class When_a_running_endpoints_registry_becomes_unreadable : UniversalTes
 
    protected override async Task DisposeAsyncInternal()
    {
-      try { await InvokingAsync(async () => await _host.DisposeAsync()).Must().ThrowAsync<AggregateException>(); }
+      try { await _host.DisposeAsync(); } //Throws nothing: the endpoint's Stopped task reported the failure it stopped on.
       finally { _registry.Dispose(); }
    }
 

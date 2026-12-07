@@ -69,7 +69,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       stopped.Which.ToString().Must().Contain("Cannot construct the outside method's dependency.");
       var host = _host!;
       _host = null;
-      await MustActions.InvokingAsync(() => host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync()).Must().ThrowAsync<AggregateException>();
+      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); //Throws nothing: the worker's Stopped task reported the failure it stopped on.
       _domainCalls.ToArray().Must().BeEmpty();
       _failed.Task.IsCompleted.Must().BeFalse();
       _committed.Task.IsCompleted.Must().BeFalse();

@@ -55,8 +55,7 @@ public class When_a_tuery_handler_outlives_forced_stop
       await using var successor = CurrentTestsEndpointHost.Create(root);
       successor.RegisterEndpoint(new Receiver());
       await successor.StartAsync();
-      await InvokingAsync(() => host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync()).Must().ThrowAsync<AggregateException>();
-      await host.DisposeAsync();
+      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); //Throws nothing: the stop threw the timeout, and Stopped reported it.
    }
 
    sealed class Receiver : ExactlyOnceEndpointDeclaration<Receiver>, IEndpointIdentity

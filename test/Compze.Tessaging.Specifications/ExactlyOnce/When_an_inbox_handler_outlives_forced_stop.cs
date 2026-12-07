@@ -25,7 +25,8 @@ public class When_an_inbox_handler_outlives_forced_stop() : ExactlyOnceSenderAnd
 
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
       (await InvokingAsync(() => Receiver.Stopped.WaitAsync(TimeSpan.FromSeconds(15))).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(failure);
-      (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().NotBeNull();
+      //The stop threw the timeout, and the receiver's Stopped task reported it, so disposing the host doesn't throw it again.
+      ((await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync())?.ToString()).Must().BeNull();
       await StartHostAsync();
       await SendAsync(2);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));

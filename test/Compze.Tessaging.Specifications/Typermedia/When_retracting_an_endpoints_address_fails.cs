@@ -38,7 +38,7 @@ public class When_retracting_an_endpoints_address_fails
       }
       finally
       {
-         await InvokingAsync(async () => await endpoint.DisposeAsync()).Must().ThrowAsync<ObjectDisposedException>();
+         await endpoint.DisposeAsync(); //Throws nothing: the stop threw the retraction failure.
       }
    }
 
