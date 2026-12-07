@@ -103,9 +103,20 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
 
    public class when_the_database_session_holding_the_tables_ends() : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout.Seconds(10))
    {
+      void EndTheLockSession() =>
+         ServerDatabaseSessions.EndTheSessionOf(_composition.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase), "Compze process locks");
+
+      protected override async Task DisposeAsyncInternal()
+      {
+         //The server ended this connection. The driver can report that when disposal tries to release its session lock.
+         try { DisposeTheFirst(); }
+         catch(System.Data.Common.DbException) { _theFirstIsDisposed = true; }
+         await base.DisposeAsyncInternal();
+      }
+
       [PCT] public void after_handover_only_the_successor_can_commit()
       {
-         ServerDatabaseSessions.EndEverySessionOn(_composition.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase));
+         EndTheLockSession();
          InUnitOfWorkOf(TheSecond, store => store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
          var otherId = new EntityId(Guid.NewGuid());
          Invoking(() => InUnitOfWorkOf(TheFirst, store => store.Add(StoredVocab.Create(otherId, "nomu"))))
