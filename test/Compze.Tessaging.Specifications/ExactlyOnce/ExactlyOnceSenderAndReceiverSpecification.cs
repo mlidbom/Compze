@@ -257,6 +257,10 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    protected async Task<string> MessageOfTheFailureTheReceiverMarksATommandFailedWithAsync() =>
       (await _host!.AwaitHandlingFailureOfAsync<NumberedExactlyOnceTommand>()).Exception.Message;
 
+   ///<summary>Awaits the Receiver stopping on a fatal failure of its own, and answers what its <see cref="IEndpoint.Stopped"/> task<br/>
+   /// faulted with. Disposing the host then doesn't throw it.</summary>
+   protected Task<AggregateException> AwaitTheReceiversFatalStopAsync(TimeSpan patience) => _host!.AwaitFatalStopOfAsync(Receiver, patience);
+
    ///<summary>The numbers of the tommands whose handler's failures <paramref name="hostDisposalException"/> reports, in the<br/>
    /// order it reports them: none when the host's disposal threw nothing.</summary>
    protected static IReadOnlyList<int> NumbersOfTheTommandsWhoseFailuresAreReportedIn(AggregateException? hostDisposalException) =>

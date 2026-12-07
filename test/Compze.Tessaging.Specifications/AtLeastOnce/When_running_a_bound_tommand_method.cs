@@ -65,11 +65,11 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       _bindingFails = true;
       _bodyGate.Open();
       await _sender.SendAsync(new OutsideStep(5));
-      var stopped = await MustActions.InvokingAsync(() => _worker.Stopped.WaitAsync(Patience)).Must().ThrowAsync<Exception>();
-      stopped.Which.ToString().Must().Contain("Cannot construct the outside method's dependency.");
+      var stopped = await _host!.AwaitFatalStopOfAsync(_worker, Patience);
+      stopped.ToString().Must().Contain("Cannot construct the outside method's dependency.");
       var host = _host!;
       _host = null;
-      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); //Throws nothing: the worker's Stopped task reported the failure it stopped on.
+      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); //Throws nothing: the specification awaited the worker's fatal stop.
       _domainCalls.ToArray().Must().BeEmpty();
       _failed.Task.IsCompleted.Must().BeFalse();
       _committed.Task.IsCompleted.Must().BeFalse();

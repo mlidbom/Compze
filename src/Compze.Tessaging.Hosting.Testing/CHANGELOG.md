@@ -6,7 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.17.0-alpha
 
-- **Disposing a `TestingEndpointHost` no longer throws a fatal failure an endpoint stopped on by itself, nor what an endpoint's own `StopAsync` threw,** as Compze.Hosting's host no longer does: the endpoint's and the host's `Stopped` tasks report a fatal failure. A test that expects an endpoint to stop on a fatal failure awaits `Stopped` for it. Disposing the host still throws what an endpoint's stop failed on when the host's disposal stopped it.
+- **`TestingEndpointHost.AwaitFatalStopOfAsync(endpoint)` awaits the stop on a fatal failure that a test expects of an endpoint,** and returns what the endpoint's `Stopped` task faulted with. Disposing the host then doesn't throw it: it throws only the fatal stops no test awaited, so that a test still fails when one of its endpoints stops in a way it didn't expect. Only a stop the endpoint's own fatal failure started counts: for one that disposal or a call of `StopAsync` started, it throws an `InvalidOperationException` once the endpoint has stopped. When the endpoint hasn't stopped within its timeout, 30 seconds unless given, it throws a `TimeoutException`. See the README.
+- **Disposing a `TestingEndpointHost` no longer throws again what an endpoint's own `StopAsync` threw,** as Compze.Hosting's host no longer does.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.15.0-alpha (was 0.14.4-alpha), Compze.Tessaging 0.33.0-alpha (was 0.32.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.16.0-alpha

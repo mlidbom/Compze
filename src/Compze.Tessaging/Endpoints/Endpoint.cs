@@ -97,6 +97,9 @@ public abstract partial class Endpoint : IEndpoint
    ///<summary>The endpoint's stable identity: addresses are per-instance and change across restarts; the <see cref="EndpointId"/> never does.</summary>
    internal EndpointId Id => _configuration.Id;
 
+   ///<summary>The name the endpoint's declaration gives it, which its log lines and failures name it by.</summary>
+   internal string Name => _configuration.Name;
+
    public IRootResolver ServiceLocator { get; }
 
    ///<summary>The address where the endpoint's one transport server listens — serving every remotable capability the endpoint<br/>
@@ -300,21 +303,25 @@ public abstract partial class Endpoint : IEndpoint
    /// is. The best-effort endpoint has no inbox, so the base registers nothing.</summary>
    private protected virtual CancellationTokenRegistration StopHandlingInTheInboxWhenCancelled(CancellationToken cancellationToken) => default;
 
-   public Task StopAsync(CancellationToken cancellationToken = default) => StartOrJoinTheStopAsync(startedByDisposal: false, cancellationToken);
+   public Task StopAsync(CancellationToken cancellationToken = default) => StartOrJoinTheStopAsync(StopStarter.ACallOfStopAsync, cancellationToken);
 
    ///<summary>Stops the endpoint as disposal does, the endpoint's own or its host's: a stop this starts is disposal's, so<br/>
    /// disposal throws what that stop fails on (<see cref="ThrowWhatDisposalFailedOn"/>).</summary>
-   internal Task StopForDisposalAsync() => StartOrJoinTheStopAsync(startedByDisposal: true, CancellationToken.None);
+   internal Task StopForDisposalAsync() => StartOrJoinTheStopAsync(StopStarter.Disposal, CancellationToken.None);
 
-   ///<summary>Starts the endpoint's one stop, recording whether disposal started it, unless it was already started, then awaits<br/>
-   /// it. Cancelling <paramref name="cancellationToken"/> forces the stop.</summary>
-   async Task StartOrJoinTheStopAsync(bool startedByDisposal, CancellationToken cancellationToken)
+   ///<summary>True once the endpoint has stopped on a fatal failure of its own machinery, which started its stop: no call reports<br/>
+   /// what it stopped on, only <see cref="Stopped"/> does.</summary>
+   internal bool StoppedOnItsOwnFatalFailure => _stopping?.StartedBy == StopStarter.ItsOwnFatalFailure && _stopped.Task.IsFaulted;
+
+   ///<summary>Starts the endpoint's one stop, recording what started it, unless it was already started, then awaits it.<br/>
+   /// Cancelling <paramref name="cancellationToken"/> forces the stop.</summary>
+   async Task StartOrJoinTheStopAsync(StopStarter starter, CancellationToken cancellationToken)
    {
       var stopping = _stopRequests.Locked(() =>
       {
          if(_stopping != null) return _stopping;
          _requestHandlers.CloseRemoteAdmission();
-         _stopping = new Stopping(this, startedByDisposal);
+         _stopping = new Stopping(this, starter);
          _stopping.Start();
          return _stopping;
       });
@@ -327,7 +334,7 @@ public abstract partial class Endpoint : IEndpoint
    {
       if(await Task.WhenAny(_fatalFailures.FirstReported, _disposed.Task).caf() == _disposed.Task) return;
       this.Log().Critical($"Endpoint '{_configuration.Name}' ({Id}) stopping on a fatal failure");
-      await StopAsync(new CancellationToken(canceled: true)).caf(ConfigureAwaitOptions.SuppressThrowing);
+      await StartOrJoinTheStopAsync(StopStarter.ItsOwnFatalFailure, new CancellationToken(canceled: true)).caf(ConfigureAwaitOptions.SuppressThrowing);
    }
 
    private protected virtual string DescribeProcessLock(IReadOnlyList<Exception> reportedFailures) => "This endpoint has no process lock.";
@@ -435,7 +442,7 @@ public abstract partial class Endpoint : IEndpoint
    /// work was still running, which nothing else reports.</summary>
    IEnumerable<Exception> WhatOnlyDisposalReportsOfTheStop()
    {
-      if(_stopping._assert().NotNull().StartedByDisposal) return _stoppingFinished.Task.Exception?.InnerExceptions ?? [];
+      if(_stopping._assert().NotNull().StartedBy == StopStarter.Disposal) return _stoppingFinished.Task.Exception?.InnerExceptions ?? [];
       if(!ReportedFatalFailureWithWorkStillRunning) return [];
       return [..FailuresIn(_stoppingFinished.Task).Except(FailuresIn(_stopped.Task))];
 

@@ -1,3 +1,4 @@
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.Tessaging.Endpoints;
 using Compze.Hosting;
@@ -10,6 +11,7 @@ using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging.Hosting.Testing._private;
 using Compze.Threading;
+using Compze.Threading.ResourceAccess;
 using Compze.Underscore;
 
 namespace Compze.Tessaging.Hosting.Testing;
@@ -25,15 +27,19 @@ namespace Compze.Tessaging.Hosting.Testing;
 /// All endpoints are built from clones of one root container, so they share the root's pooled database reservations and serializer registrations. On
 /// dispose the host waits until no tessages are in flight and rethrows any background exceptions no assertion observed, so
 /// tests cannot silently drop in-flight work or background failures. A test that means a tessage's handling to fail awaits
-/// that failure with <see cref="AwaitHandlingFailureOfAsync{TTessage}"/>, and the host doesn't rethrow it.
+/// that failure with <see cref="AwaitHandlingFailureOfAsync{TTessage}"/>, and the host doesn't rethrow it. The same goes for an
+/// endpoint that stops on a fatal failure of its own: the host throws that failure as it is disposed, unless the test awaited the
+/// stop with <see cref="AwaitFatalStopOfAsync"/>.
 ///</summary>
 public class TestingEndpointHost : EndpointHost
 {
    static readonly WaitTimeout EndpointsAtRestTimeout = WaitTimeout.Seconds(10);
    static readonly TimeSpan EndpointsMeetingTimeout = TimeSpan.FromSeconds(30);
    static readonly TimeSpan HandlingFailureTimeout = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan FatalStopTimeout = TimeSpan.FromSeconds(30);
 
    readonly TessagesInFlightTracker _tessagesInFlightTracker = new();
+   readonly IThreadShared<HashSet<Endpoint>> _endpointsWhoseFatalStopsWereAwaited = IThreadShared.New(new HashSet<Endpoint>());
    readonly IDependencyInjectionContainer _rootContainer;
    readonly bool _ownsRootContainer;
    readonly DirectoryInfo _endpointRegistryDirectory;
@@ -157,6 +163,38 @@ public class TestingEndpointHost : EndpointHost
       return new HandlingFailure(failure.EndpointId, failure.Exception);
    }
 
+   ///<summary>Awaits <paramref name="endpoint"/>, an endpoint of this host, stopping on a fatal failure of its own machinery, and<br/>
+   /// returns what its <see cref="IEndpoint.Stopped"/> task faulted with. Disposing the host then doesn't throw it. For a test that<br/>
+   /// means an endpoint to stop on a fatal failure: awaiting the stop both specifies that the endpoint stops, and tells the host<br/>
+   /// that the stop was expected. Throws a <see cref="TimeoutException"/> when the endpoint hasn't stopped within<br/>
+   /// <paramref name="timeout"/>, 30 seconds unless given.</summary>
+   ///<remarks>A fatal stop no test awaited is thrown as the host is disposed, with its other background failures: an endpoint that<br/>
+   /// stops on a fatal failure a test didn't expect fails the test. A stop that disposal or a call of <see cref="IEndpoint.StopAsync"/><br/>
+   /// started is not the endpoint's own: the call that started it throws what it failed on.</remarks>
+   ///<exception cref="ArgumentException"><paramref name="endpoint"/> is not an endpoint of this host.</exception>
+   ///<exception cref="InvalidOperationException">The endpoint stopped, but not on a fatal failure of its own.</exception>
+   public async Task<AggregateException> AwaitFatalStopOfAsync(IEndpoint endpoint, TimeSpan? timeout = null)
+   {
+      //review-naming: AwaitFatalStopOfAsync, for awaiting the stop on a fatal failure that a test expects of an endpoint.
+      var hostedEndpoint = Endpoints.OfType<Endpoint>().SingleOrDefault(it => ReferenceEquals(it, endpoint));
+      Contract.Argument.Assert(hostedEndpoint != null, () => "Only the stop of an endpoint of this host can be awaited.");
+      var patience = timeout ?? FatalStopTimeout;
+      await endpoint.Stopped.WaitAsync(patience).caf(ConfigureAwaitOptions.SuppressThrowing);
+      if(!endpoint.Stopped.IsCompleted) throw new TimeoutException($"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) has not stopped within {patience}.");
+      Contract.State.Assert(hostedEndpoint.StoppedOnItsOwnFatalFailure,
+                            () => $"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) stopped, but not on a fatal failure of its own. Its Stopped task ended {endpoint.Stopped.Status}: {endpoint.Stopped.Exception}");
+      _endpointsWhoseFatalStopsWereAwaited.Locked(it => it.Add(hostedEndpoint));
+      return (AggregateException)endpoint.Stopped.Exception!.InnerExceptions.Single();
+   }
+
+   ///<summary>What each endpoint of this host that stopped on a fatal failure of its own, and whose stop no call of<br/>
+   /// <see cref="AwaitFatalStopOfAsync"/> awaited, stopped on.</summary>
+   IReadOnlyList<Exception> FailuresOfTheFatalStopsNoTestAwaited() =>
+      _endpointsWhoseFatalStopsWereAwaited.Locked(awaited => Endpoints.OfType<Endpoint>()
+                                                                     .Where(it => it.StoppedOnItsOwnFatalFailure && !awaited.Contains(it))
+                                                                     .Select(it => it.Stopped.Exception!.InnerExceptions.Single())
+                                                                     .ToList());
+
    bool _disposed;
 #pragma warning disable CA2213 // The late disposal after a timed-out attempt must still be able to enter this gate.
    readonly SemaphoreSlim _rootDisposalGate = new(1, 1);
@@ -211,6 +249,7 @@ public class TestingEndpointHost : EndpointHost
 
       //After the endpoints have stopped: a stopping endpoint's inbox drains, and a try still running then may mark its tessage failed.
       unobservedExceptions.AddRange(_tessagesInFlightTracker.ExceptionsOfTheHandlingFailuresNotAwaited());
+      unobservedExceptions.AddRange(FailuresOfTheFatalStopsNoTestAwaited());
 
       if(_ownsRootContainer)
       {

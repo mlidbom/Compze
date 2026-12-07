@@ -42,6 +42,18 @@ var failure = await host.AwaitHandlingFailureOfAsync<ShipOrderTommand>();
 - **Each failure is returned once, the earliest first,** and one that came before the call is returned at once. A test that expects several failures awaits each.
 - **With no such failure within the timeout,** 30 seconds unless given, it throws a `TimeoutException` that lists the failures nothing awaited, and the tessages still being tried again.
 
+## Await the fatal stop a test expects
+
+An endpoint stops at once on a fatal failure of its own machinery, such as a tevent it can't deserialize, and its `Stopped` task faults with it. Disposing the host throws each such failure, so that a test fails when one of its endpoints stops in a way it didn't expect. A test that means an endpoint to stop so awaits the stop, which returns what the endpoint stopped on and keeps the host from throwing it:
+
+```csharp
+var fatalStop = await host.AwaitFatalStopOfAsync(subscriber);
+//fatalStop is what the subscriber's Stopped task faulted with.
+```
+
+- **Only a stop the endpoint's own fatal failure started counts.** A stop that disposal or a call of `StopAsync` started is not one: the call that started it throws what it failed on, and awaiting it throws an `InvalidOperationException` once the endpoint has stopped.
+- **When the endpoint hasn't stopped within the timeout,** 30 seconds unless given, it throws a `TimeoutException`.
+
 ## Give an endpoint the discovery its production composition gives it
 
 Every endpoint registered in the host's `Environment` takes part in the host's private registry, and an endpoint discovers through exactly one registry. So an endpoint that should discover as it does in production, such as through another application's registry, runs in `EnvironmentWithoutItsEndpointRegistry` instead. It gives the endpoint everything `Environment` does but a place in the host's registry: the host's tracking of tessages in flight, the transport and the domain database. Decorate it with the endpoint's discovery, as the production composition decorates its production environment, and register the endpoint in the decorator:

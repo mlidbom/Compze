@@ -12,18 +12,31 @@ namespace Compze.Tessaging.Endpoints;
 
 public abstract partial class Endpoint
 {
+   ///<summary>What started an endpoint's one stop, which decides what reports the failure the stop ends on.</summary>
+   enum StopStarter
+   {
+      ///<summary>A call of <see cref="Endpoint.StopAsync"/>, which throws what the stop fails on: the owner's call, or one of the<br/>
+      /// endpoint's start or of its host's.</summary>
+      ACallOfStopAsync,
+
+      ///<summary>The endpoint's disposal, its own or its host's, which throws what the stop fails on.</summary>
+      Disposal,
+
+      ///<summary>A fatal failure of the endpoint's own machinery: no call reports what the stop fails on, only<br/>
+      /// <see cref="Endpoint.Stopped"/> does.</summary>
+      ItsOwnFatalFailure
+   }
+
    ///<summary>Owns one stop through actual quiescence. Its caller can learn that the bounded join expired while<br/>
    /// the stopping phases still own the endpoint's resources and process lock.</summary>
 #pragma warning disable CA1001 // FinishAsync disposes the stop source only after its work and cancellation callbacks finish.
-   sealed class Stopping(Endpoint endpoint, bool startedByDisposal)
+   sealed class Stopping(Endpoint endpoint, StopStarter startedBy)
    {
 #pragma warning restore CA1001
       static readonly TimeSpan Grace = TimeSpan.FromSeconds(30);
       static readonly TimeSpan FinalJoin = TimeSpan.FromSeconds(5);
       readonly Endpoint _endpoint = endpoint;
-      ///<summary>True when the endpoint's disposal, its own or its host's, started this stop: no other call then reports what<br/>
-      /// the stop fails on, so disposal throws it.</summary>
-      internal bool StartedByDisposal { get; } = startedByDisposal;
+      internal StopStarter StartedBy { get; } = startedBy;
       readonly IMonitor _signals = IMonitor.New();
       readonly CancellationTokenSource _abortDrain = new();
       readonly TaskCompletionSource _forced = new(TaskCreationOptions.RunContinuationsAsynchronously);
