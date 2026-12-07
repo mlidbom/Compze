@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.3.25-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.12.1-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **A load waits for writes the database is still committing:** it reads the taggregates' table under a shared table lock (`TABLOCK, HOLDLOCK`), in the load's own read-committed transaction, so it can't miss a commit still completing on the server. Part of recovering from a commit whose outcome is in doubt: see Compze.Teventive.MemoryImageStateStore's changelog.
 
 ## 0.3.24-alpha
 

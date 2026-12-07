@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.16.1-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **Internal, for Compze.Teventive.MemoryImageStateStore: a unit of work whose commit is in doubt tells the taggregate stores that wrote in it,** before it releases their taggregates' locks. Nothing a consumer of this package sees changed.
 
 ## 0.16.0-alpha
 
