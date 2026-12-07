@@ -5,7 +5,6 @@ using Compze.Must;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using Xunit;
 using static Compze.Must.MustActions;

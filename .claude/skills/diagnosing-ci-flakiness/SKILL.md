@@ -130,18 +130,48 @@ runs on and commits. A test process, with its tests in parallel, does that now a
 were blamed for its first sighting, wrongly. `TransactionScopeCe.ExecuteAsync(action, timeout)` has a timer of its own
 since; the other units of work's 45-second backstop does not.
 
-**On SQL Server, a reader that throws from `TrySetMetaData` read two responses.** SqlClient reads on past a response's
-final DONE token when more bytes are already in its buffer, so an error followed by another result set in one
-`ExecuteReader` means two requests reached the server on one session before the reader read: two users of one physical
-connection. The 2026-11-26 case, CI run 45886748771: "Incorrect syntax near '쑀'" for a single-statement SELECT on a
-fresh connection of its own, seen once in a few hundred SQL Server jobs. 320 runs of its project in a flake hunt didn't
-repeat it, and its cause wasn't found. Seen again on 2026-12-03, CI run 47132788206, branch `dbpool-service`: "Incorrect
-syntax near '0xd949'" from `TryConsumeMetaData`, for the single-statement SELECT of Compze.Sql.InternalSpecifications'
-`Inside_a_transaction_Compze_opens_on_a_connection_from_the_sql_layers_connection_pool`, on MsSql:Tcp, in a database the
-DbPool service had created half a second before, once in about 75 SQL Server jobs of that branch. Hunting it found and fixed two real defects: `AsyncLockCE` let work started under
-a hold enter after the hold had ended, and the sql layer's pool put a transaction's connection back in SqlClient's pool
-before SqlClient's own completion handler had run, which then doomed the connection in the next transaction that took
-it: "The requested operation cannot be completed because the connection has been broken".
+**On SQL Server, "Incorrect syntax near" a stray character, or "The incoming tabular data stream (TDS) protocol stream
+is incorrect. The TDS headers contained errors.", for a statement that is fine, means the server received a garbled
+request.** Two causes are known, and what the server received tells them apart:
+
+- **SqlClient's EventSource was enabled or disabled while the command was written.** SqlClient 6.1.3's
+  `TdsParser.WriteRPCBatchHeaders` reads `SqlClientEventSource.Log.IsEnabled()` twice: to size a request's headers, and
+  to decide whether to write the 26-byte trace header. When the two reads disagree, the server reads the trace header's
+  length and activity id as the statement's text, "Incorrect syntax near" a random character, the same one for every
+  command of a thread, whose activity id it is; or it reads the statement's text as headers, "The TDS headers contained
+  errors". An `EventListener` that enables SqlClient's EventSource, created or disposed while other threads run commands,
+  does it, as can a tracing tool that attaches. The 2026-12-03 case (CI run 47132788206) and the 2026-12-06 cases (CI run
+  47649648845, and a threadripper gate with three at the same instant) were this: `CancelSqlClientCommandAtBeginExecute`
+  created and disposed a listener around each command it cancelled, from 2026-12-02 until 2026-12-07, when it became one
+  listener for the life of the test process. 10 s of `SELECT 1` on four threads beside a listener created and disposed in
+  a loop failed 2,993 of 55,562 commands; beside a listener that stays, none.
+- **Two users of one physical connection.** SqlClient reads on past a response's final DONE token when more bytes are
+  already in its buffer, so a reader that throws from `TrySetMetaData` after an error followed by another result set in
+  one `ExecuteReader` means two requests reached the server on one session before the reader read.
+
+**Capture what the server received,** with an extended-events session on the server, which changes nothing in the test
+process. For the 2026-12-06 case it showed the batch as the single character U+001A, 26, the trace header's length.
+Drop the session afterwards (`DROP EVENT SESSION compze_garbled_statements ON SERVER`):
+
+```sql
+CREATE EVENT SESSION compze_garbled_statements ON SERVER
+ADD EVENT sqlserver.error_reported(
+    ACTION(sqlserver.sql_text, sqlserver.session_id, sqlserver.client_connection_id, sqlserver.database_name)
+    WHERE ([error_number] = 102 OR sqlserver.like_i_sql_unicode_string([message], N'%TDS%')))
+ADD TARGET package0.ring_buffer(SET max_events_limit = 500)
+WITH (MAX_DISPATCH_LATENCY = 1 SECONDS);
+ALTER EVENT SESSION compze_garbled_statements ON SERVER STATE = START;
+-- Read it, with QUOTED_IDENTIFIER ON: the events are in the XML of
+-- sys.dm_xe_session_targets.target_data, joined to sys.dm_xe_sessions on the session's name.
+```
+
+The 2026-11-26 case, CI run 45886748771: "Incorrect syntax near '쑀'" for a single-statement SELECT on a fresh connection
+of its own, seen once in a few hundred SQL Server jobs, came before that listener, and 320 runs of its project in a flake
+hunt didn't repeat it: its cause wasn't found. Hunting it and the 2026-12-03 case found and fixed two real defects:
+`AsyncLockCE` let work started under a hold enter after the hold had ended, and the sql layer's pool put a transaction's
+connection back in SqlClient's pool before SqlClient's own completion handler had run, which then doomed the connection
+in the next transaction that took it: "The requested operation cannot be completed because the connection has been
+broken".
 
 What that hunt left for the next one:
 
@@ -159,6 +189,11 @@ What that hunt left for the next one:
 - **SqlClient's diagnostic events also start work at an exact moment inside SqlClient,** for a deterministic
   specification of a race: `WhenSqlClientHasClosedTheConnectionThatRan` in Compze.Sql.InternalSpecifications runs an
   action once a connection is back in SqlClient's pool, before its close returns.
+- **The 2026-12-07 hunt's tools,** on the branch `experiment/sqlclient-eventsource-toggling`: a script that runs
+  Compze.Sql.InternalSpecifications in several processes at once on threadripper; a probe, opt-in, that keeps each
+  physical connection's history from SqlClient's diagnostic events and writes it when a command on it fails garbled; and
+  the experiment that toggles SqlClient's EventSource beside commands. Without them, the project's own loop on threadripper
+  (`C-Test -Filter 'FullyQualifiedName~Compze.Sql.InternalSpecifications' -Iterations 40`) showed the flake once in 40.
 
 **On Windows, the system's temp folder is on C:, the runner's operating-system disk, and its flushes stall for
 seconds.** The 2026-11-27 case, CI run 46021615668: two AccountManagement user stories on file SQLite held their
