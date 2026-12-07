@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Data.Common;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
@@ -36,6 +37,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
 
    const string DomainDatabase = "memory-images-holding-the-tables";
 
+   readonly DbConnection? _firstLockConnection;
    bool _theFirstIsDisposed;
 
    protected EntityId VocabId { get; } = new(Guid.NewGuid());
@@ -44,12 +46,17 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
 
    protected IDependencyInjectionContainer TheSecond { get; }
 
-   protected Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
+   protected Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage, bool captureTheFirstLockConnection = false)
    {
       _composition = BuildTheComposition(waitingForAnotherMemoryImageToReleaseTheStorage);
       TheFirst = _composition.CloneAndBuild();
-      InUnitOfWorkOf(TheFirst, taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
+      if(captureTheFirstLockConnection)
+         _firstLockConnection = ConnectionOfADatabaseCommand.During(AddTheVocab, command =>
+            command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, "Compze.Teventive.MemoryImageStateStore"));
+      else AddTheVocab();
       TheSecond = _composition.CloneAndBuild();
+
+      void AddTheVocab() => InUnitOfWorkOf(TheFirst, taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
    }
 
    static IDependencyInjectionContainer BuildTheComposition(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
@@ -102,10 +109,10 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       }
    }
 
-   public class when_the_database_session_holding_the_tables_ends() : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout.Seconds(10))
+   public class when_the_database_session_holding_the_tables_ends() : Given_a_memory_image_of_a_store_kept_in_the_domain_database_holding_its_tables(WaitTimeout.Seconds(10), captureTheFirstLockConnection: true)
    {
       void EndTheLockSession() =>
-         ServerDatabaseSessions.EndTheSessionOf(_composition.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase), "Compze process locks");
+         ServerDatabaseSessions.EndTheSessionOf(_composition.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase), _firstLockConnection!);
 
       protected override async Task DisposeAsyncInternal()
       {
@@ -139,7 +146,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
                loaded.AwaitPassThrough();
             });
             await loadStarted.AwaitPassedThroughCountEqualToAsync(1);
-            loaded.TryAwaitPassedThroughCountEqualTo(1, WaitTimeout.Milliseconds(300)).Must().BeFalse();
+            (await loaded.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Milliseconds(300))).Must().BeFalse();
          }
          finally
          {

@@ -200,10 +200,9 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    DbCommand RecordTheHolderCommand(DbConnection session, string lockName, string holder)
    {
       var command = session.CreateCommand();
-      command.CommandText = RecordTheHolderSql;
       AddParameter(command, Holders.LockName, lockName);
       AddParameter(command, Holders.Holder, holder);
-      return command;
+      return command.SetCommandText(RecordTheHolderSql);
    }
 
    ///<summary>Adds the parameter <paramref name="name"/> to <paramref name="command"/>, with the value <paramref name="value"/>.</summary>
