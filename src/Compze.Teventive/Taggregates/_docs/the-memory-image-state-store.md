@@ -62,9 +62,9 @@ takes what slack the machine has from everything else running on it. `LoadingOnT
 composed, has a load run on at most four threads, and `LoadingOnThreads(1)` on the thread that loads alone.
 
 The indexes are built on the same threads: the key functions run for many taggregates at once, each taggregate's for every
-index of its class, and then each index files the taggregates under their keys, many indexes at once. So, like a restore,
-a key function shares no mutable state with another: whatever its runs share, such as a cache of its own, must be thread
-safe. A key function that only reads its taggregate's state needs nothing more.
+index of its class, and then the threads file the taggregates under their keys, each thread a share of an index's keys at a
+time. So, like a restore, a key function shares no mutable state with another: whatever its runs share, such as a cache
+of its own, must be thread safe. A key function that only reads its taggregate's state needs nothing more.
 
 ## Reading taggregates and indexes from one committed state
 

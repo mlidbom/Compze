@@ -72,7 +72,8 @@ sealed class CommittedTaggregates
    }
 
    ///<summary>A replacement of each index, filing exactly <paramref name="loaded"/>, built on the loading threads: they take the keys of many<br/>
-   /// taggregates at once, each one's for every index, then file the replacements, many at once.</summary>
+   /// taggregates at once, each one's for every index, then file many shares of the replacements' keys at once, as many shares of each as<br/>
+   /// there are loading threads.</summary>
    IReadOnlyList<IIndexReplacement> IndexReplacementsFiling(IReadOnlyList<ITaggregate> loaded)
    {
       var replacements = _indexes.Select(it => it.BeginReplacement(loaded)).ToList();
@@ -80,7 +81,10 @@ sealed class CommittedTaggregates
       {
          foreach(var replacement in replacements) replacement.TakeTheKeysOf(position);
       });
-      _loadingThreads.Each(replacements, LoadingThreads.IndexesPerBatch, it => it.FileEachTaggregateUnderItsKeys());
+      var shares = KeyShare.Split(_loadingThreads.AtMost);
+      _loadingThreads.Each([..replacements.SelectMany(replacement => shares.Select(share => (Replacement: replacement, Share: share)))],
+                           LoadingThreads.KeySharesPerBatch,
+                           it => it.Replacement.FileUnderTheKeysIn(it.Share));
       return replacements;
    }
 
