@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.3.0-alpha</Version>
+    <Version>0.4.0-alpha</Version>
     <Description>A MemoryPack cache for Compze.Teventive.MemoryImageStateStore, kept in JSON files or a database's tables, so a memory image state store starts from the cache and reads only the files or rows changed since.</Description>
   </PropertyGroup>
   <ItemGroup>
