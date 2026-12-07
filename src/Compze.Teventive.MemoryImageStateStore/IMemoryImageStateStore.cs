@@ -43,7 +43,7 @@ public interface IMemoryImageStateStore
    /// such as a fast-forward of the checkout that holds the consumer's files, which no unit of work may write a taggregate over.</summary>
    ///<remarks>Waits for the units of work open in the store to complete, and keeps new ones from starting until it is done. Every<br/>
    /// <see cref="ITaggregateReference{TTaggregate}"/> is kept, and gives the reloaded state; the indexes file the reloaded state.<br/>
-   /// During a load again, readers don't wait: they read what was committed until the load replaces it.<br/>
+   /// During an ordinary reload, readers don't wait: they read what was committed until the load replaces it.<br/>
    /// Throws for a store composed with no storage, which keeps its taggregates in memory only.</remarks>
    ///<remarks>A reload has no transaction of its own to bound its wait. It waits at most 30 seconds for open units of work, another<br/>
    /// reload or a <see cref="WriteAllToStorage"/> to finish, then throws before changing anything. New units of work may enter while<br/>
@@ -53,7 +53,7 @@ public interface IMemoryImageStateStore
    ///<remarks>In a store kept in tables, a taggregate counts as changed when the state its row holds isn't the state the store held, as the<br/>
    /// store's serializer writes state, so snapshot types need no equality: the row's text is compared with what<br/>
    /// the store would write for the taggregate it held, and where the text differs, the snapshot loaded from it is serialized too. So a<br/>
-   /// reload costs one or two serializations for each taggregate the store held. It reads the rows outside any transaction.</remarks>
+   /// reload costs one or two serializations for each taggregate the store held. It reads the rows in a transaction of its own, waiting for outstanding writes.</remarks>
    ///<remarks>In a store kept in files, a taggregate counts as changed when the state its file holds now isn't the state the store held, as the store's<br/>
    /// serializer writes state, so snapshot types need no equality. A file unchanged since the store last read<br/>
    /// or wrote it, by its length and last write time, holds what the store holds, and is compared with nothing. A changed file is<br/>

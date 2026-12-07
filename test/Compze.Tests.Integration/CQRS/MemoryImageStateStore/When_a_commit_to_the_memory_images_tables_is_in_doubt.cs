@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Diagnostics;
 using System.Transactions;
 using Compze.DependencyInjection;
@@ -34,6 +35,16 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
       LoseTheAcknowledgementOfTheChange(() => {});
       TheStoreOf(TheMemoryImage).WriteAllToStorage();
       QuestionInTheDatabase().Must().Be(CommittedQuestion);
+   }
+
+   [PCT] public void a_failed_recovery_refuses_the_read_and_the_next_use_retries()
+   {
+      AddTheVocab();
+      LoseTheAcknowledgementOfTheChange(() => {});
+      using(var failure = InjectedDatabaseCommandFailure.OfTheNextCommand(ReservedDatabase, sql => sql.Contains("FROM MemoryImageStateStoreTaggregate", StringComparison.Ordinal)))
+         Invoking(() => ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId)).Must().Throw<DbException>().Which.Message.Must().Contain(InjectedDatabaseCommandFailure.MissingTable);
+
+      ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be(CommittedQuestion);
    }
 
    [PCT] public async Task a_writer_already_waiting_for_the_taggregate_is_refused_when_the_lock_is_released()
@@ -78,7 +89,8 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
    /// Failing that return makes the transaction manager deliver a real in-doubt notification. Only this call's activity is interrupted.</summary>
    void LoseTheAcknowledgementOfTheChange(Action whileHoldingTheVocab)
    {
-      using var thisWrite = new Activity("Write the vocab whose commit acknowledgement is lost").Start();
+      using var thisWrite = new Activity("Write the vocab whose commit acknowledgement is lost");
+      thisWrite.Start();
       using var listener = new ActivityListener
       {
          ShouldListenTo = source => source.Name == "MySqlConnector",

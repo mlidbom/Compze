@@ -28,15 +28,13 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    public string? ProcessLockHolder(string lockName) => _processLocks.HolderOf(lockName);
 
-   public void WaitForPendingWrites() => _connectionPool.ExecuteNonQuery($"SELECT COUNT_BIG(*) FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)");
-
    public IReadOnlyList<TaggregateRow> ReadAll(IReadOnlyList<string> classNames)
    {
       _schemaManager.EnsureSchemaInitialized();
       return _connectionPool.UseCommand(command =>
       {
          command.SetCommandText($"""
-                                 SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot} FROM {Schema.TaggregateTable}
+                                 SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
                                  WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)});
                                  """);
          using var reader = command.ExecuteReader();

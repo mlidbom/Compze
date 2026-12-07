@@ -138,7 +138,10 @@ What .NET's transactions do, verified on .NET 11 with Compze's participants:
 
 ## Loading, and writing everything anew
 
-- **The first load takes the tables' lock, then reads every row of the declared names,** outside any transaction.
+- **The first load takes the tables' lock.** Every load reads the declared classes in a read-committed transaction of
+  its own. It waits for outstanding writes even on a fresh start, when nothing in memory records a previous commit in
+  doubt. SQL Server takes a shared table lock, MySQL uses a locking read, and PostgreSQL takes a shared table lock
+  before the SELECT takes its snapshot.
 - **`LoadFromStorage`** reads every row again, and reports a taggregate changed when the state its row holds isn't the state
   the store held, as the store's serializer and the consumer's options write state: the row's text is compared with what
   the store would write for the taggregate it held, and where it differs, the snapshot loaded from it is serialized too, as

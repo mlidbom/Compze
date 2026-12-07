@@ -10,16 +10,13 @@ namespace Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 /// what runs inside one runs on the transaction's connection. The layer itself suppresses nothing.</remarks>
 interface IMemoryImageStateStoreSqlLayer
 {
-   ///<summary>Every row of the classes named <paramref name="classNames"/>.</summary>
+   ///<summary>Every committed row of the classes named <paramref name="classNames"/>, waiting for outstanding writes to settle first.<br/>
+   /// Called in a read-committed transaction of its own. A snapshot read could miss a commit still under way on the database server.</summary>
    IReadOnlyList<TaggregateRow> ReadAll(IReadOnlyList<string> classNames);
 
    ///<summary>Inside the ambient transaction: writes the row of each of <paramref name="saved"/>, adding it for a new taggregate, and deletes<br/>
    /// the row of each of <paramref name="deleted"/>.</summary>
    void Write(IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted);
-
-   ///<summary>Waits until transactions that have written rows finish on the server. Called in a transaction of its own before reloading<br/>
-   /// after a commit in doubt. A snapshot read alone could still see the state before that commit.</summary>
-   void WaitForPendingWrites();
 
    ///<summary>Takes the domain database's process lock named <paramref name="lockName"/> for <paramref name="purpose"/>, waiting at most<br/>
    /// <paramref name="waitTimeout"/> for another holder to release it, and returns the hold, whose disposal releases it: or null if another<br/>

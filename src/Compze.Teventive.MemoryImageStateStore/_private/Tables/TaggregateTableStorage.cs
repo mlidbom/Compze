@@ -45,17 +45,17 @@ sealed class TaggregateTableStorage : ITaggregateStorage
       _theTablesLock = new StorageLock(WhereItIsKept, take: TakeTheTablesLock);
    }
 
-   ///<summary>Takes the tables' lock, at the first load, then reads every row of the declared classes, outside any transaction. Each snapshot<br/>
+   ///<summary>Takes the tables' lock, at the first load, then reads every row of the declared classes, in a read-committed transaction of its own. Each snapshot<br/>
    /// keeps the text it was read from, for a reload to compare with what the store would write for the taggregate it held.</summary>
    public IReadOnlyList<TaggregateSnapshot> LoadAll() => _theTablesLock.WhileLoading<IReadOnlyList<TaggregateSnapshot>>(() =>
    {
-      //bug: the read outside the transaction takes a connection from the domain database's pool, the pool units of work hold their
+      //bug: the read outside the caller's transaction takes a connection from the domain database's pool, the pool units of work hold their
       //   transactions' connections from. The first load runs at the store's first use, which may be in a unit of work that holds its
       //   transaction's connection, and a lock other units of work wait for holding theirs, such as a tevent-store taggregate's lock:
       //   with every connection held, the load gets none, and all wait until the pool times out. Those waiting at the loading monitor
       //   may hold theirs too. Found 2026-11-27 while fixing the tevent stores' second connections, the same deadlock: see
       //   Given_a_tevent_store_holding_a_user. No specification reproduces it yet.
-      return [..TransactionScopeCe.Execute(() => _sqlLayer.ReadAll(_classNames.Names), TransactionScopeOption.Suppress).Select(SnapshotIn)];
+      return [..TransactionScopeCe.Execute(() => _sqlLayer.ReadAll(_classNames.Names), TransactionScopeOption.RequiresNew).Select(SnapshotIn)];
    });
 
    ///<summary>Takes the domain database's process lock on the tables, for the first load, waiting at most as long as declared for another<br/>
@@ -97,7 +97,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
          var rows = toSave.Select(RowToSave).ToList();
          Transaction.Current._assert().NotNull();
          _sqlLayer.Write(rows, toDelete);
-         return new WrittenInTheTransaction(underWay, _sqlLayer);
+         return new WrittenInTheTransaction(underWay);
       });
    }
 
@@ -141,17 +141,9 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    {
       readonly StorageLock.WriteUnderWay _underWay;
 
-      readonly IMemoryImageStateStoreSqlLayer _tables;
+      internal WrittenInTheTransaction(StorageLock.WriteUnderWay underWay) => _underWay = underWay;
 
-      internal WrittenInTheTransaction(StorageLock.WriteUnderWay underWay, IMemoryImageStateStoreSqlLayer tables)
-      {
-         _underWay = underWay;
-         _tables = tables;
-      }
-
-      public void InDoubt(TaggregateMemoryImageStateStore store) => store.StopUntilReloaded(WaitForWritesInDoubt);
-
-      void WaitForWritesInDoubt() => TransactionScopeCe.Execute(_tables.WaitForPendingWrites, TransactionScopeOption.RequiresNew);
+      public void InDoubt(TaggregateMemoryImageStateStore store) => store.StopUntilReloaded();
 
       public void Commit() {}
       public void Discard() {}
