@@ -35,12 +35,12 @@ sealed class LoadingThreads
    ///<summary>What <paramref name="work"/> gives for each of <paramref name="items"/>, in their order, done in batches of<br/>
    /// <paramref name="itemsPerBatch"/>: as <see cref="EachAsItIsRead{TItem,TResult}"/> does it for items read already.</summary>
    internal IReadOnlyList<TResult> Each<TItem, TResult>(IReadOnlyList<TItem> items, int itemsPerBatch, Func<TItem, TResult> work) =>
-      EachAsItIsRead<TItem, TResult>(handOver =>
-                                     {
-                                        foreach(var item in items) handOver(item);
-                                     },
-                                     itemsPerBatch,
-                                     work);
+      EachAsItIsRead(handOver =>
+                     {
+                        foreach(var item in items) handOver(item);
+                     },
+                     itemsPerBatch,
+                     work);
 
    ///<summary>What <paramref name="work"/> gives for each item that <paramref name="read"/> hands over as it reads it, in the order read, done in<br/>
    /// batches of <paramref name="itemsPerBatch"/>: such as each row a query returns, as it arrives. <paramref name="read"/> runs on the thread<br/>

@@ -6,7 +6,6 @@ using Compze.Must;
 using Compze.Sql.Testing;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.MemoryImageStateStore.MemoryPack;
-using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;

@@ -63,7 +63,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    /// lock would last until that unit of work completed, so every other unit of work's write would wait for it as it prepared, while the<br/>
    /// caller might wait for a taggregate's lock one of them held: a deadlock no database can see. Only the reading thread is in the<br/>
    /// transaction: the snapshots are deserialized, and the taggregates restored, outside it.</remarks>
-   public IReadOnlyList<TaggregateSnapshot> LoadAll() => _theTablesLock.WhileLoading<IReadOnlyList<TaggregateSnapshot>>(() =>
+   public IReadOnlyList<TaggregateSnapshot> LoadAll() => _theTablesLock.WhileLoading(() =>
    {
       //bug: the read's transaction of its own takes a second connection from the domain database's pool, the pool units of work hold their
       //   transactions' connections from. The first load runs at the store's first use, which may be in a unit of work that holds its
