@@ -31,7 +31,7 @@ public class When_cancelling_an_exactly_once_publication : EndpointHostTestBase
          await timing.Hit.Task.WaitAsync(TimeSpan.FromSeconds(4));
          if(await Task.WhenAny(blocked, Task.Delay(1500)) != blocked)
          {
-            var settings = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")) { Enlist = false };
+            var settings = new SqlConnectionStringBuilder { DataSource = "localhost", IntegratedSecurity = true, TrustServerCertificate = true, Enlist = false };
             await using var connection = new SqlConnection(settings.ConnectionString);
             await connection.OpenAsync();
             using var command = connection.CreateCommand();
