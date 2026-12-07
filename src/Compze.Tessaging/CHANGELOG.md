@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.32.4-alpha
 
+- **An endpoint's disposal throws what its stop failed on only when disposal stopped the endpoint.** A failure that `IEndpoint.StopAsync` threw, or a fatal failure the endpoint stopped on by itself, which `IEndpoint.Stopped` reports, is no longer thrown again when the endpoint is disposed. Disposal still throws what nothing else reports: a failure releasing the endpoint's resources, failures on background threads, a fatal failure reported after the endpoint stopped, and what the stop failed on after `Stopped` reported a fatal failure while work was still running. A disposal that finds the stop's work still running after the stop timed out throws that timeout, as before. An owner that never awaits `Stopped` no longer learns at disposal of a fatal failure the endpoint stopped on: the endpoint logs it as Critical.
 - **The tracker of tessages in flight keeps each failure of a tessage's handling with the tessage's type and the endpoint that marked it failed,** which Compze.Tessaging.Hosting.Testing's `AwaitHandlingFailureOfAsync` awaits. Nothing a consumer of this package sees changed.
 
 ## 0.32.3-alpha
