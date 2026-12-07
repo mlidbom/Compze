@@ -16,6 +16,8 @@ function C-Measure-DatabaseServerConnections {
     own, which is what makes a physical connection expensive there. The times of the servers' processes are read every
     few milliseconds from Windows' list of the processes in session 0, where services run, which keeps about a sixth of
     one processor busy. A server that doesn't run as a service on this machine gets no processor time.
+    For new client backends on a local PostgreSQL server that supplied no application name and showed lock-related SQL, the summary
+    shows their most common sampled statements and how many distinct clients ran each.
     The .summary.json beside the CSV gives the run time, workload exit code and unrounded per-server figures.
     .PARAMETER WorkloadCheckout
     The Compze checkout whose module the workload imports. Defaults to the checkout providing the measuring command.
