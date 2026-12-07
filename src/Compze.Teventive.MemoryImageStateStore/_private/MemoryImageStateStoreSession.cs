@@ -7,6 +7,7 @@ using Compze.Internals.SystemCE.ReactiveCE;
 using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Teventive._internal;
+using Compze.Teventive.MemoryImageStateStore._private.Indexes;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.Taggregates.Tevents;

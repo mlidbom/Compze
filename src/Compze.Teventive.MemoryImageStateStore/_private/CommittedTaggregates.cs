@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Teventive._internal;
+using Compze.Teventive.MemoryImageStateStore._private.Indexes;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Threading;
 using Compze.Threading.Exceptions;

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
 using Compze.Contracts;
+using Compze.Teventive.MemoryImageStateStore._private.Indexes;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.Taggregates._internal;

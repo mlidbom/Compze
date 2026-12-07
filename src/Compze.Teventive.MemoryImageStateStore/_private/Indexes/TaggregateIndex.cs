@@ -5,7 +5,7 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Threading;
 using static Compze.Contracts.Contract;
 
-namespace Compze.Teventive.MemoryImageStateStore._private;
+namespace Compze.Teventive.MemoryImageStateStore._private.Indexes;
 
 ///<summary>What the memory image state store needs of each of its indexes: to file what it loads, to compute, when a unit of work prepares, how<br/>
 /// the unit of work's taggregates are to be filed, which runs the consumer's function from state to keys and so may fail, and to<br/>
@@ -34,7 +34,7 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
    //Read without a lock: a key's array is replaced whole when a commit changes it, never changed in place, so a lookup outside a
    //unit of work returns it as it is, allocating nothing.
    volatile ConcurrentDictionary<TKey, ITaggregateReference<TTaggregate>[]> _committedReferencesByKey = new(); //Replaced whole when the store loads everything.
-   readonly IMonitor _filingMonitor = IMonitor.New(); //Serializes the commits' changes to the arrays, each of which reads a key's array and replaces it.
+   readonly IMonitor _filingMonitor = IMonitor.New();                                                          //Serializes the commits' changes to the arrays, each of which reads a key's array and replaces it.
 
    internal TaggregateIndex(TaggregateMemoryImageStateStore store, Func<TTaggregate, IEnumerable<TKey>> keysOf)
    {
@@ -59,7 +59,7 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
       //performance: Recomputes the keys of every copy the unit of work holds at each lookup, so a lookup costs in proportion
       //   to the copies held: 54 to 58 µs with 1,000. Keep each copy's keys, recomputed only when it publishes (the-taggregate-store.md).
       return [..committed.Where(it => !session.Holds(it.Id)),
-          ..session.HeldInstancesOf<TTaggregate>().Where(it => _keysOf(it).Contains(key)).Select(it => _store.Reference<TTaggregate>(it.Id))];
+                ..session.HeldInstancesOf<TTaggregate>().Where(it => _keysOf(it).Contains(key)).Select(it => _store.Reference<TTaggregate>(it.Id))];
    }
 
    public IIndexReplacement BeginReplacement(IReadOnlyList<ITaggregate> loaded) => new Replacement(this, loaded);

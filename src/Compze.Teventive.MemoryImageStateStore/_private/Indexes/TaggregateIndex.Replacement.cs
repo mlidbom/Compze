@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using Compze.Contracts;
 using Compze.Teventive.TaggregateStores;
 
-namespace Compze.Teventive.MemoryImageStateStore._private;
+namespace Compze.Teventive.MemoryImageStateStore._private.Indexes;
 
 partial class TaggregateIndex<TTaggregate, TKey>
 {

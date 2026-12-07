@@ -8,6 +8,7 @@ using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._private;
 using Compze.Teventive.MemoryImageStateStore._private.Files;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
+using Compze.Teventive.MemoryImageStateStore._private.Indexes;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Teventive.MemoryImageStateStore._private.Tables;
 using Compze.Teventive.MemoryImageStateStore.Testing;

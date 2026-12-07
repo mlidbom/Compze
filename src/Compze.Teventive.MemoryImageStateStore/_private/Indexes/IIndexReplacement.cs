@@ -1,4 +1,4 @@
-namespace Compze.Teventive.MemoryImageStateStore._private;
+namespace Compze.Teventive.MemoryImageStateStore._private.Indexes;
 
 ///<summary>The replacement of one index that a load builds, to file exactly the taggregates the load restored: first it takes the keys of<br/>
 /// each, then files each under its keys, and once every index of the load is built, it takes the index's place.</summary>
