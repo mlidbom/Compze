@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.4.0-alpha
 
 - **A load waits for writes the database is still committing:** it reads the taggregates' rows with a locking read (`FOR SHARE`), in the load's own read-committed transaction, so it can't miss a commit still completing on the server. Part of recovering from a commit whose outcome is in doubt: see Compze.Teventive.MemoryImageStateStore's changelog.
+- **Writes are admitted only for the memory image that owns the tables:** creating the schema adds the InnoDB table `MemoryImageStateStoreOwnership`, holding the ownership generation. A memory image taking the tables advances the generation, whose exclusive row lock waits for the writes already admitted. Each writing transaction's first row write reads the generation's row with a locking read (`FOR SHARE`) in the same statement, and fails when the generation has moved on. Part of stopping a memory image that lost its lock on the tables from committing: see Compze.Teventive.MemoryImageStateStore's changelog.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.11.0-alpha (was 0.10.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.3.25-alpha
