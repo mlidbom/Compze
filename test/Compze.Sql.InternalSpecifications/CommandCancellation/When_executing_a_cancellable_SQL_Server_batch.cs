@@ -14,6 +14,11 @@ namespace Compze.Sql.InternalSpecifications.CommandCancellation;
 
 public class When_executing_a_cancellable_SQL_Server_batch : UniversalTestBase
 {
+   public When_executing_a_cancellable_SQL_Server_batch()
+   {
+      if(TestEnv.SqlLayer != SqlLayer.MsSql) Assert.Skip("This specification exercises SqlClient.");
+   }
+
    [PCT] public Task a_scalar_can_be_cancelled_at_execution_start() =>
       AssertCancellationAtExecutionStart((command, token) => command.ExecuteCancellableScalarAsync(token));
 
@@ -26,13 +31,14 @@ public class When_executing_a_cancellable_SQL_Server_batch : UniversalTestBase
    static async Task AssertCancellationAtExecutionStart<TResult>(Func<SqlCommand, CancellationToken, Task<TResult>> execute)
    {
       using var cancellation = new CancellationTokenSource();
+      (await InvokingAsync(Run).Must().ThrowAsync<OperationCanceledException>()).Which.CancellationToken.Must().Be(cancellation.Token);
+
       async Task Run() => await WithCommand(command =>
       {
          command.CommandTimeout = 5;
          command.CommandText = "WAITFOR DELAY '00:00:15'; SELECT 42";
          return CancelSqlClientCommandAtBeginExecute.During(cancellation, token => execute(command, token));
       }, cancellation.Token);
-      (await InvokingAsync(Run).Must().ThrowAsync<OperationCanceledException>()).Which.CancellationToken.Must().Be(cancellation.Token);
    }
 
    [PCT] public async Task scalar_distinguishes_no_rows_from_SQL_NULL_and_the_command_can_be_reused()
@@ -88,7 +94,6 @@ public class When_executing_a_cancellable_SQL_Server_batch : UniversalTestBase
 
    static async Task<TResult> WithCommand<TResult>(Func<SqlCommand, Task<TResult>> execute, CancellationToken token)
    {
-      if(TestEnv.SqlLayer != SqlLayer.MsSql) Assert.Skip("This specification exercises SqlClient.");
       await using var database = DomainDatabaseOnTheCurrentSqlLayer.Named(nameof(When_executing_a_cancellable_SQL_Server_batch));
       return await database.Container.Resolve<IMsSqlConnectionPool>().UseCommandAsync(execute, token);
    }
