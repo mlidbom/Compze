@@ -29,8 +29,10 @@ public static class TestFixtureHelper
 
       if(!CompzeEnvironment.IsGithubAction)
       {
+         //Every line to standard error: dotnet test keeps nothing of a test process's standard output, and its standard error
+         //in the TRX file, which C-Test shows when the test process crashes.
          loggerConfig = loggerConfig.WriteTo.Seq("http://192.168.0.11:5341", formatProvider: CultureInfo.InvariantCulture)
-                                    .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture);
+                                    .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture, standardErrorFromLevel: LogEventLevel.Verbose);
       }
 
       if(testOutputSink != null)
