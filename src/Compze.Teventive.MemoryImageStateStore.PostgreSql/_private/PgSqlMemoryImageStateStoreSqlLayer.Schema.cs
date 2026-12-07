@@ -4,17 +4,29 @@ namespace Compze.Teventive.MemoryImageStateStore.PostgreSql._private;
 
 partial class PgSqlMemoryImageStateStoreSqlLayer
 {
+   ///<summary>The column of each row's <see cref="Compze.Teventive.MemoryImageStateStore._internal.SqlLayer.SnapshotHash"/>, which PostgreSQL<br/>
+   /// computes as it writes the row. Through a function of its own, declared immutable: a generated column takes only immutable functions,<br/>
+   /// and <c>convert_to</c>, which gives the text's UTF-8 bytes to hash, is declared stable, though it gives the same bytes every time.</summary>
+   const string SnapshotHashColumn = $"{Schema.SnapshotHash} BYTEA GENERATED ALWAYS AS (MemoryImageSnapshotHash({Schema.Snapshot})) STORED";
+
    ///<summary>The statements that create the store's tables, each run as a command of its own.</summary>
    internal static readonly IReadOnlyList<string> SchemaCreationStatements =
    [
+      """
+      CREATE OR REPLACE FUNCTION MemoryImageSnapshotHash(snapshot text) RETURNS bytea
+      LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $hash$ SELECT sha256(convert_to(snapshot, 'UTF8')) $hash$
+      """,
       $"""
        CREATE TABLE IF NOT EXISTS {Schema.TaggregateTable}
        (
            {Schema.Id}        UUID         NOT NULL PRIMARY KEY,
            {Schema.ClassName} VARCHAR({Schema.ClassNameLength}) NOT NULL,
-           {Schema.Snapshot}  TEXT         NOT NULL
+           {Schema.Snapshot}  TEXT         NOT NULL,
+           {SnapshotHashColumn}
        )
        """,
+      //A table created before the hash existed gets it here, and PostgreSQL computes it for every row it holds.
+      $"ALTER TABLE {Schema.TaggregateTable} ADD COLUMN IF NOT EXISTS {SnapshotHashColumn}",
       $"CREATE SEQUENCE IF NOT EXISTS {Schema.Ownership} AS bigint CACHE 1",
       $"""
        CREATE OR REPLACE FUNCTION WriteMemoryImageRow(expectedGeneration bigint, rowId uuid, rowClass text, rowSnapshot text)

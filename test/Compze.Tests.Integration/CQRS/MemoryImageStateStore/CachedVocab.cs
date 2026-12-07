@@ -1,3 +1,4 @@
+using System.Runtime.Serialization;
 using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
@@ -9,19 +10,20 @@ using MemoryPack;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 #pragma warning disable CA1812 //Uninstantiated class (used via reflection)
 
-///<summary>A vocab note, much reduced, whose snapshot MemoryPack serializes: for a memory image state store kept in files that starts from a<br/>
-/// MemoryPack cache.</summary>
+///<summary>A vocab note, much reduced, whose snapshot MemoryPack serializes: for a memory image state store that starts from a MemoryPack<br/>
+/// cache, kept in files or tables.</summary>
 class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTevent, ICachedVocabTevent<ICachedVocabTevent>, CachedVocabTevent<CachedVocabTevent>>,
                     ISnapshotable<CachedVocab, CachedVocabSnapshot>
 {
    static readonly TeventRouting<CachedVocab, ICachedVocabTevent> Appliers = DeclareAppliers(it => it
      .For<ICachedVocabCreated>(static (vocab, tevent) => vocab.Question = tevent.Question)
      .For<ICachedVocabMeaningChanged>(static (vocab, tevent) => vocab.Meaning = tevent.Meaning)
+     .For<ICachedVocabQuestionChanged>(static (vocab, tevent) => vocab.Question = tevent.Question)
      .For<ICachedVocabDeleted>(static (_, _) => {}));
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   string Question { get; set; } = "";
+   public string Question { get; private set; } = "";
    public string Meaning { get; private set; } = "";
 
    public static CachedVocab Create(EntityId id, string question, string meaning)
@@ -32,7 +34,9 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
       return vocab;
    }
 
-   void ChangeMeaning(string meaning) => Publish(new CachedVocabMeaningChanged(meaning));
+   public void ChangeMeaning(string meaning) => Publish(new CachedVocabMeaningChanged(meaning));
+
+   public void ChangeQuestion(string question) => Publish(new CachedVocabQuestionChanged(question));
 
    public void Delete() => Publish(new CachedVocabDeleted());
 
@@ -46,13 +50,17 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
    }
 }
 
-///<summary>A <see cref="CachedVocab"/>'s whole state, as its JSON file and the MemoryPack cache hold it.</summary>
+///<summary>A <see cref="CachedVocab"/>'s whole state, as its JSON file or row and the MemoryPack cache hold it.</summary>
 [MemoryPackable]
 partial class CachedVocabSnapshot
 {
    public Guid Id { get; init; }
    public string Question { get; init; } = "";
    public string Meaning { get; init; } = "";
+
+   ///<summary>Tells <see cref="VocabSnapshotsReadFromJson"/> that the store's serializer has read this snapshot from its JSON: MemoryPack, which<br/>
+   /// reads it from a load cache, calls no such method.</summary>
+   [OnDeserialized] void TellTheWatch(StreamingContext _) => VocabSnapshotsReadFromJson.Read(Id);
 }
 
 ///<summary>The same vocab note, as a later version of the program keeps it: its snapshot has one field more, so a cache written for<br/>
@@ -121,6 +129,16 @@ interface ICachedVocabMeaningChanged : ICachedVocabTevent
 class CachedVocabMeaningChanged(string meaning) : CachedVocabTevent, ICachedVocabMeaningChanged
 {
    public string Meaning { get; private set; } = meaning;
+}
+
+interface ICachedVocabQuestionChanged : ICachedVocabTevent
+{
+   string Question { get; }
+}
+
+class CachedVocabQuestionChanged(string question) : CachedVocabTevent, ICachedVocabQuestionChanged
+{
+   public string Question { get; private set; } = question;
 }
 
 interface ICachedVocabDeleted : ICachedVocabTevent, ITaggregateDeletedTevent;

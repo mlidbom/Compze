@@ -15,3 +15,4 @@
 # lines. .github/scripts/lib/UnreleasedChanges.ps1 reads the file.
 
 Compze.DependencyInjection.Autofac.Extensions.Hosting fd9e0996ea232097316e8ee83e0f6b3a9e526a79 A comment only: a bug: comment in CompzeAutofacServiceProviderFactory.CreateBuilder, on the populated services that Autofac still disposes.
+Compze.Tessaging.Hosting.Testing 581de65c2c9e236b954d497f6fdeae7b50eb6819 A comment names the retry helper by its new name, Retried.WhileAnotherProgramHoldsTheFile: no compiled change.

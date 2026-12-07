@@ -1,3 +1,4 @@
+using Compze.Tests.Benchmarks.MemoryImageStateStore;
 using Compze.Tests.Benchmarks.Serialization;
 using Compze.TypeIdentifiers;
 
@@ -20,5 +21,12 @@ class NoteTypeMappings : IAssemblyTypeMapper
       .Map<KeptInPrivateMembers.ContainsWord>("60874902-5a92-4387-869c-182b5fd2e9ae")
       .Map<KeptInPrivateMembers.StartsWith>("51773887-df1c-4e3a-abe4-05f8910c087c")
       .Map<Sentence>("6c146024-7895-4fb0-8b47-77fa8fc64edd")
-      .Map<KeptInPrivateMembers.Sentence>("7d5e5cca-d271-4910-abf0-c6c58d2da94f");
+      .Map<KeptInPrivateMembers.Sentence>("7d5e5cca-d271-4910-abf0-c6c58d2da94f")
+      .Map<ICachedNoteTevent>("3682ee4b-5233-48cb-9f37-115b69877941")
+      .Map<ICachedNoteTevent.ICreated>("aa154e81-5d97-4ff7-8425-f2be3ab5df19")
+      .Map<ICachedNoteTevent.IAnswerChanged>("43db0a37-342b-422d-9845-c1fe62c5d4fe")
+      .Map<CachedNoteTevent>("e7d836b7-0846-4c22-96d0-7711f27c2242")
+      .Map<CachedNoteTevent.Created>("3e6558ff-1334-4608-a1b0-c24cba90e7ca")
+      .Map<CachedNoteTevent.AnswerChanged>("023fbf17-175c-459d-8c9c-ada400afa275")
+      .MapOpenGeneric(typeof(CachedNoteTevent<>), "73ac7d47-a5b2-4cb8-ae7e-c5bf59b3fbb6");
 }

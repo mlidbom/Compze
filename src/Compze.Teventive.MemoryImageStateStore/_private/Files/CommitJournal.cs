@@ -16,8 +16,6 @@ sealed class CommitJournal
    const string JournalExtension = ".journal";
    const string JournalBeingWrittenExtension = ".journal-being-written";
    internal const string TemporaryFileExtension = ".being-written";
-   const int AttemptsAtAFileAnotherProgramHolds = 20;
-   static readonly TimeSpan PauseBetweenAttempts = TimeSpan.FromMilliseconds(100);
 
    readonly IFileSystem _files;
    readonly string _storesFolder;
@@ -110,40 +108,16 @@ sealed class CommitJournal
          if(!_files.FileExists(from)) continue;
          var to = Full(rename.To);
          _files.CreateFolder(Path.GetDirectoryName(to)!);
-         RetriedWhileAnotherProgramHoldsTheFile(() => _files.Move(from, to, overwrite: true));
+         Retried.WhileAnotherProgramHoldsTheFile(() => _files.Move(from, to, overwrite: true));
       }
 
       foreach(var deletion in _content.Deletions.Select(Full).Where(_files.FileExists))
-         RetriedWhileAnotherProgramHoldsTheFile(() => _files.Delete(deletion));
+         Retried.WhileAnotherProgramHoldsTheFile(() => _files.Delete(deletion));
    }
 
    string Full(string relative) => Path.GetFullPath(Path.Combine(_storesFolder, relative));
 
    static string Relative(string storesFolder, string file) => Path.GetRelativePath(storesFolder, file);
-
-   ///<summary>Runs <paramref name="fileOperation"/>, trying again for about two seconds while another program holds the file: on<br/>
-   /// Windows a virus scanner, an indexer or an editor can open a file just written.</summary>
-   internal static void RetriedWhileAnotherProgramHoldsTheFile(Action fileOperation)
-   {
-      for(var attempt = 1;; attempt++)
-      {
-         try
-         {
-            fileOperation();
-            return;
-         }
-         catch(Exception exception) when(attempt < AttemptsAtAFileAnotherProgramHolds && IsHeldByAnotherProgram(exception))
-         {
-            Thread.Sleep(PauseBetweenAttempts);
-         }
-      }
-
-      static bool IsHeldByAnotherProgram(Exception exception) =>
-         exception is UnauthorizedAccessException or IOException { HResult: SharingViolation or LockViolation };
-   }
-
-   const int SharingViolation = unchecked((int)0x80070020);
-   const int LockViolation = unchecked((int)0x80070021);
 
    ///<summary>What a journal file holds.</summary>
    sealed class Content

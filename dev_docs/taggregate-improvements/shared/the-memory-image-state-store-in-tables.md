@@ -35,11 +35,12 @@ registrar.MemoryImageStateStore(store => store
    .Taggregate(() => new VocabNote())
    .Taggregate(() => new KanjiNote())
    .WaitingForAnotherMemoryImageToReleaseTheStorage(WaitTimeout.Seconds(30))   //for a hand-over, if any
-   .StoredInTheDomainDatabase(NoteSerializer.JsonOptions, rows => rows.ClassNamed<VocabNote>("vocab")
-                                                                       .ClassNamed<KanjiNote>("kanji")));
+   .StoredInTheDomainDatabase(rows => rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder))   //if any
+                                          .ClassNamed<VocabNote>("vocab")
+                                          .ClassNamed<KanjiNote>("kanji")));
 ```
 
-- **`MemoryImageStateStoreBuilder.StoredInTheDomainDatabase(JsonSerializerOptions, Action<TaggregateRowsBuilder>)`,**
+- **`MemoryImageStateStoreBuilder.StoredInTheDomainDatabase(Action<TaggregateRowsBuilder>)`,**
   beside `StoredInJsonFiles`. "The domain database" is Compze's term: the database an endpoint joins, declared with
   `MsSqlDomainDatabase(...)` and its siblings, whose connection every SQL layer the endpoint registers uses.
 - **`TaggregateRowsBuilder.ClassNamed<TTaggregate>(string name)`:** each class's name in the rows, as `FolderOf` names a
@@ -51,14 +52,15 @@ registrar.MemoryImageStateStore(store => store
   `MySqlMemoryImageStateStoreSqlLayer()`, in `Compze.Teventive.MemoryImageStateStore.MicrosoftSql`, `.PostgreSql` and
   `.MySql`: each contributes its schema and registers the store's SQL layer, internal, on the domain
   database's connection pool, and registers the domain database's process locks.
-- **The JSON is the consumer's,** as in the files: a row holds exactly what `JsonSerializer.Serialize(snapshot, options)`
-  gives, readable through the database's own tools.
+- **The JSON is Compze's serializer's,** as in the files, readable through the database's own tools.
+- **`rows.StartingFromAMemoryPackCache(DirectoryInfo folder)`,** in Compze.Teventive.MemoryImageStateStore.MemoryPack: see
+  [The load cache](#the-load-cache-2026-12-07).
 
 ## The tables
 
 | Table | Columns |
 |---|---|
-| `MemoryImageStateStoreTaggregate` | `Id` (the taggregate's id, primary key), `ClassName` (the declared name), `Snapshot` (the JSON) |
+| `MemoryImageStateStoreTaggregate` | `Id` (the taggregate's id, primary key), `ClassName` (the declared name), `Snapshot` (the JSON), `SnapshotHash` (SHA-256 of the JSON, which the database computes) |
 | `DatabaseProcessLockHolder` | the database server's process locks' holders: `LockName` (primary key), `Holder` |
 
 - **A deleted taggregate's row is deleted.**
@@ -157,6 +159,48 @@ What .NET's transactions do, verified on .NET 11 with Compze's participants:
   for files (`SnapshotJson.HoldTheSameState`). For what another program changed, such as a restored backup.
 - **`WriteAllToStorage`** writes every row anew, as the consumer's options write the snapshot now, in one transaction of its
   own, while no unit of work of the store is open.
+
+## The load cache, 2026-12-07
+
+**A start reads each row's id and snapshot hash, takes from a local MemoryPack cache each snapshot it holds with that
+hash, and reads only the other rows.** Step 3 of the plan on topic 3c9f7b2e637046e1a632db4f258e84e7; the parallel load,
+step 2, made the cache's format partitioned and the load parallel. Magnus, 2026-12-07: "We are talking about an
+abstraction that by definition loads **everything** into memory on every start. Making that as fast as possible is not
+really an optional feature to such a tool".
+
+- **Keyed by a hash of the content, never a version number.** A database restored from a backup would hand out version
+  numbers again for different content (compze-owner-rep's design, Magnus's go). The same hash means the same JSON, so the
+  cached snapshot is right, whatever happened to the database.
+- **The database computes the hash, as a stored generated column**, not the store as it writes:
+  - Every write sets it, whatever writes the row: the store, a restored backup, a change by hand. A row edited by hand
+    can't keep its old hash, so the cache can't serve it stale.
+  - A table of an earlier version gets the column, and every row its hash, when the first start of this version adds it.
+    No row is ever without a hash, so nothing treats a missing one specially.
+  - The engines: PostgreSQL `sha256(convert_to(Snapshot, 'UTF8'))` through a function `MemoryImageSnapshotHash` declared
+    immutable, since a generated column takes only immutable functions and `convert_to` is declared stable. SQL Server
+    `HASHBYTES('SHA2_256', Snapshot)`, persisted, of the UTF-16 text. MySQL `UNHEX(SHA2(Snapshot, 256))`, stored.
+    The hashes differ between engines; the cache only compares a row's hash with what the same database gave before.
+  - Adding the column to an older table: PostgreSQL `ADD COLUMN IF NOT EXISTS`, SQL Server `COL_LENGTH`, both in the
+    schema's SQL. MySQL has no `IF NOT EXISTS` for columns, and a conditional in its SQL would need a procedure, so routine
+    privileges for every consumer's database user (compze-owner-rep's review, 2026-12-07), or user variables, which a
+    connection string may not allow. So its layer checks `information_schema.COLUMNS` itself, once per process, and runs
+    the `ALTER TABLE` outside any transaction, as MySQL commits the transaction an `ALTER TABLE` runs in.
+- **The load, in one read-committed transaction of its own, under the shared table lock of any load:** `ListAll` reads
+  each row's id, class name and hash; the cache's hits go to the loading threads at once; `ReadRows` reads the rows it
+  missed by id (`= ANY` on PostgreSQL, lists of 1,000 parameters on SQL Server and MySQL), or `ReadAll` reads them all
+  when it missed every row. Each row read keeps the hash it was read with, which the cache then stamps it with.
+- **A commit in doubt is safe by construction:** the recovery's reload compares each row's hash with the cache's, so a
+  row the doubtful commit changed is read. Specified on MySQL, whose acknowledgement a specification can lose.
+- **The cache itself:** a file per class in the declared folder, named by the class's name with each upper-case letter
+  after a `^`, so names that differ only in case keep files of their own on Windows. Written whole, flushed to the disk,
+  then renamed over the old one, so a power loss leaves the old or the new, never a torn one: the files storage instead
+  discards its cache after a power loss, through its open marker, which the tables have no need of. A cache of another
+  database's rows costs a full read, never a wrong snapshot. Two stores sharing a folder is unsupported: they would
+  overwrite each other's files.
+- **Rows are deserialized as they arrive,** on the loading threads, for every read, with or without a cache (Magnus's
+  go on the topic, 2026-12-07): `LoadingThreads.EachAsItIsRead`. Only the reading thread is in the read's transaction.
+- **Not done:** reading in slices on several connections, which only a start with a cold cache would gain from (the
+  topic, 2026-12-07).
 
 ## Crash windows
 

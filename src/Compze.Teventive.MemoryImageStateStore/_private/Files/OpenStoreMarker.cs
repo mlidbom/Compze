@@ -43,7 +43,7 @@ sealed class OpenStoreMarker
    internal void WriteOnceEveryFileIsLoaded()
    {
       if(_isWrittenByThisStore) return;
-      CommitJournal.RetriedWhileAnotherProgramHoldsTheFile(() => _files.WriteAllText(_file, Text));
+      Retried.WhileAnotherProgramHoldsTheFile(() => _files.WriteAllText(_file, Text));
       _isWrittenByThisStore = true;
    }
 
@@ -56,7 +56,7 @@ sealed class OpenStoreMarker
       if(!_isWrittenByThisStore) return;
       var mayNotBeOnTheDiskIfWrittenSince = _files.UtcNow - WhileAWrittenFileMayNotBeOnTheDisk;
       if(storedFiles.Locked(it => it.HoldsAFileWrittenSince(mayNotBeOnTheDiskIfWrittenSince))) return;
-      CommitJournal.RetriedWhileAnotherProgramHoldsTheFile(() => _files.Delete(_file));
+      Retried.WhileAnotherProgramHoldsTheFile(() => _files.Delete(_file));
    }
 
    static string Text => $"A memory image state store in process {Environment.ProcessId} on {Environment.MachineName} has its files open, and deletes this file as it closes, unless it wrote a file in the minute before. "

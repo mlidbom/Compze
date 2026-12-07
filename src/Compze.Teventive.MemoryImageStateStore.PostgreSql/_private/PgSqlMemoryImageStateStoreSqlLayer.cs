@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Npgsql;
 using NpgsqlTypes;
 using Compze.Abstractions;
 using Compze.Sql.Common._internal;
@@ -45,17 +46,51 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    public string? ProcessLockHolder(string lockName) => _processLocks.HolderOf(lockName);
 
-   public IReadOnlyList<TaggregateRow> ReadAll(IReadOnlyList<string> classNames)
+   public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)
    {
-      _schemaManager.EnsureSchemaInitialized();
-      //A SELECT in PostgreSQL can miss even an inserted row while its COMMIT is still resolving. Wait first, then take the SELECT's snapshot.
-      _connectionPool.ExecuteNonQuery($"LOCK TABLE {Schema.TaggregateTable} IN SHARE MODE");
+      WaitForOutstandingWritesAndKeepTheRowsFromChanging();
+      _connectionPool.UseCommand(command =>
+      {
+         command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} = ANY(@ClassNames);")
+                .Parameters.AddWithValue("ClassNames", classNames.ToArray()); //A string array, which Npgsql sends as text[].
+         ReadEachRow(command, eachRow);
+      });
+   }
+
+   public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> classNames)
+   {
+      WaitForOutstandingWritesAndKeepTheRowsFromChanging();
       return _connectionPool.UseCommand(command =>
       {
-         command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} = ANY(@ClassNames);")
-                .Parameters.AddWithValue("ClassNames", classNames.ToArray()); //A string array, which Npgsql sends as text[].
-         return command.ExecuteReaderAndSelect(reader => new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2)));
+         command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} = ANY(@ClassNames);")
+                .Parameters.AddWithValue("ClassNames", classNames.ToArray());
+         return command.ExecuteReaderAndSelect(reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), new SnapshotHash(reader.GetFieldValue<byte[]>(2))));
       });
+   }
+
+   public void ReadRows(IReadOnlyCollection<EntityId> ids, Action<TaggregateRow> eachRow) =>
+      _connectionPool.UseCommand(command =>
+      {
+         command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} = ANY(@Ids);")
+                .Parameters.AddWithValue("Ids", ids.Select(it => it.Value).ToArray()); //A Guid array, which Npgsql sends as uuid[].
+         ReadEachRow(command, eachRow);
+      });
+
+   ///<summary>Creates the schema at the first use, then locks the table against writes until the transaction ends.</summary>
+   ///<remarks>A SELECT in PostgreSQL can miss even an inserted row while its COMMIT is still resolving. Wait first, then take the SELECT's snapshot.</remarks>
+   void WaitForOutstandingWritesAndKeepTheRowsFromChanging()
+   {
+      _schemaManager.EnsureSchemaInitialized();
+      _connectionPool.ExecuteNonQuery($"LOCK TABLE {Schema.TaggregateTable} IN SHARE MODE");
+   }
+
+   ///<summary>Hands <paramref name="eachRow"/> each row of <paramref name="command"/>'s result as it is read: its id, class name, snapshot and hash.</summary>
+   ///<remarks>Through <see cref="DbCommand.ExecuteReader()"/>, which Compze.Sql.PostgreSql's command overrides to refuse a command of more than<br/>
+   /// one statement, not <see cref="NpgsqlCommand.ExecuteReader(System.Data.CommandBehavior)"/>, which it can't override.</remarks>
+   static void ReadEachRow(DbCommand command, Action<TaggregateRow> eachRow)
+   {
+      using var reader = command.ExecuteReader();
+      while(reader.Read()) eachRow(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2), new SnapshotHash(reader.GetFieldValue<byte[]>(3))));
    }
 
    public void Write(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted) =>
