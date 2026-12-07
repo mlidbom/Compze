@@ -86,7 +86,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       var cacheFile = LoadCacheFileOf(files);
       var cached = OpenTheLoadCache(cacheFile, taggregateClass);
       var loaded = _loadingThreads.Each(listed, LoadingThreads.TaggregatesPerBatch, file => Load(taggregateClass, file, cached.SnapshotOf(file.RelativePath, FileStamp.Of(file).AsALoadCacheStamp()), storedBefore));
-      if(cached.ContentAfter([..loaded.Select(it => it.AsCached)]) is {} content) WriteWhole(cacheFile, content);
+      if(cached.ContentAfter(loaded, it => it.AsCached) is {} content) WriteWhole(cacheFile, content);
       return loaded;
    }
 

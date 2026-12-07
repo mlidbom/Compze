@@ -45,12 +45,15 @@ sealed class CachedSnapshotsOfAClass
       return cached.Snapshot;
    }
 
-   ///<summary>What the store is to write as the cache, given every snapshot the load took, each with the key and stamp of what held it. Null if<br/>
-   /// the load took every snapshot the cache holds, and nothing else: then the cache as written still holds.</summary>
-   internal byte[]? ContentAfter(IReadOnlyList<CachedSnapshot> loaded) => TookEverySnapshotAndOnlyThem(loaded) ? null : ContentHolding(loaded);
+   ///<summary>What the store is to write as the cache, given every taggregate the load took, which <paramref name="asCached"/> gives as the cache<br/>
+   /// is to hold it, with the key and stamp of what held it. Null if the load took every snapshot the cache holds, and nothing else: then the<br/>
+   /// cache as written still holds, and <paramref name="asCached"/> is called for none.</summary>
+   internal byte[]? ContentAfter<TLoaded>(IReadOnlyList<TLoaded> loaded, Func<TLoaded, CachedSnapshot> asCached) =>
+      TookEverySnapshotAndOnlyThem(loaded.Count) ? null : ContentHolding(loaded, asCached);
 
-   bool TookEverySnapshotAndOnlyThem(IReadOnlyList<CachedSnapshot> loaded) => _snapshotsGiven == _byKey.Count && _snapshotsGiven == loaded.Count;
+   bool TookEverySnapshotAndOnlyThem(int loaded) => _snapshotsGiven == _byKey.Count && _snapshotsGiven == loaded;
 
-   byte[] ContentHolding(IReadOnlyList<CachedSnapshot> loaded) =>
-      _format.ContentOf(_threads.Each([..loaded.Chunk(SnapshotsPerPart)], LoadingThreads.LoadCachePartsPerBatch, part => _format.PartHolding(part, _snapshotType)), _snapshotType);
+   byte[] ContentHolding<TLoaded>(IReadOnlyList<TLoaded> loaded, Func<TLoaded, CachedSnapshot> asCached) =>
+      _format.ContentOf(_threads.Each([..loaded.Chunk(SnapshotsPerPart)], LoadingThreads.LoadCachePartsPerBatch, part => _format.PartHolding([..part.Select(asCached)], _snapshotType)),
+                        _snapshotType);
 }
