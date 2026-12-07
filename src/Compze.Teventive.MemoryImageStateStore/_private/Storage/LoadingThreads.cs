@@ -8,7 +8,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 
 ///<summary>The threads a memory image state store loads on: the thread that loads, and as many more as make at most <see cref="AtMost"/>,<br/>
 /// started for each piece of work a load hands them and ended with it. The storages hand them what turns what they read into restored<br/>
-/// taggregates, such as each file to read, deserialize and restore, and the parts of a load cache to read and write.</summary>
+/// taggregates, such as each file to read, deserialize and restore, each row as a query reads it, and the parts of a load cache to read and write.</summary>
 ///<remarks>The work is split into batches, which each thread takes one after another until none is left, so that a thread whose items happen<br/>
 /// to be quick takes more of them. Work of one batch runs on the thread that loads alone, starting no thread. The threads are started for the<br/>
 /// work, rather than taken from the thread pool, so that a pool that other work keeps busy doesn't slow a load, and they run with none of the<br/>
@@ -33,59 +33,119 @@ sealed class LoadingThreads
    internal int AtMost { get; }
 
    ///<summary>What <paramref name="work"/> gives for each of <paramref name="items"/>, in their order, done in batches of<br/>
-   /// <paramref name="itemsPerBatch"/>. If it throws for any item, rethrows, once every thread has stopped, what it threw for the first of the<br/>
-   /// items it threw for: no thread takes a batch after the first throw.</summary>
-   internal IReadOnlyList<TResult> Each<TItem, TResult>(IReadOnlyList<TItem> items, int itemsPerBatch, Func<TItem, TResult> work)
+   /// <paramref name="itemsPerBatch"/>: as <see cref="EachAsItIsRead{TItem,TResult}"/> does it for items read already.</summary>
+   internal IReadOnlyList<TResult> Each<TItem, TResult>(IReadOnlyList<TItem> items, int itemsPerBatch, Func<TItem, TResult> work) =>
+      EachAsItIsRead<TItem, TResult>(handOver =>
+                                     {
+                                        foreach(var item in items) handOver(item);
+                                     },
+                                     itemsPerBatch,
+                                     work);
+
+   ///<summary>What <paramref name="work"/> gives for each item that <paramref name="read"/> hands over as it reads it, in the order read, done in<br/>
+   /// batches of <paramref name="itemsPerBatch"/>: such as each row a query returns, as it arrives. <paramref name="read"/> runs on the thread<br/>
+   /// that loads, which hands each batch to the threads as it fills, starting a thread for each batch after the first, up to<br/>
+   /// <see cref="AtMost"/> in all, and once the read is over, works on what is left with them. So the work overlaps the read.</summary>
+   ///<remarks>If <paramref name="work"/> throws for any item, rethrows, once every thread has stopped, what it threw for the first of the items it<br/>
+   /// threw for: no thread takes a batch after the first throw. If <paramref name="read"/> throws, rethrows that, once every thread has<br/>
+   /// stopped.</remarks>
+   internal IReadOnlyList<TResult> EachAsItIsRead<TItem, TResult>(Action<Action<TItem>> read, int itemsPerBatch, Func<TItem, TResult> work)
    {
-      var batches = new Batches<TItem, TResult>(items, itemsPerBatch, work);
-      var threads = Math.Min(AtMost, batches.Count);
-      if(threads <= 1) return [..items.Select(work)];
-
-      var started = Enumerable.Range(1, threads - 1).Select(_ => new Thread(batches.TakeUntilNoneIsLeft) { IsBackground = true, Name = "Compze memory image state store load" }).ToList();
-      foreach(var thread in started) thread.UnsafeStart();
-      batches.TakeUntilNoneIsLeft();
-      foreach(var thread in started) thread.Join();
-      return batches.Results();
-   }
-
-   ///<summary>The batches of one piece of work, which the threads take one after another, and its results, in the items' order.</summary>
-   sealed class Batches<TItem, TResult>
-   {
-      readonly IReadOnlyList<TItem> _items;
-      readonly int _itemsPerBatch;
-      readonly Func<TItem, TResult> _work;
-      readonly TResult[] _results;
-      readonly IThreadShared<Progress> _progress;
-
-      internal Batches(IReadOnlyList<TItem> items, int itemsPerBatch, Func<TItem, TResult> work)
+      var batches = new Batches<TItem, TResult>(itemsPerBatch, work);
+      var threads = new List<Thread>();
+      try
       {
-         _items = items;
-         _itemsPerBatch = itemsPerBatch;
-         _work = work;
-         _results = new TResult[items.Count];
-         Count = (items.Count + itemsPerBatch - 1) / itemsPerBatch;
-         _progress = IThreadShared.New(new Progress(Count));
+         try
+         {
+            read(item =>
+            {
+               if(batches.Add(item)) StartAThreadIfFewerRun();
+            });
+            if(batches.HandOverWhatIsLeft()) StartAThreadIfFewerRun();
+         }
+         finally
+         {
+            batches.EndTheRead();
+         }
+
+         batches.TakeUntilNoneIsLeft();
+      }
+      finally
+      {
+         foreach(var thread in threads) thread.Join();
       }
 
-      internal int Count { get; }
+      return batches.Results();
 
-      ///<summary>Takes batch after batch and does the work of its items, until none is left, or the work has thrown for an item. A thread's entry<br/>
-      /// point: what the work throws is kept, for <see cref="Results"/> to rethrow on the thread that loads.</summary>
+      void StartAThreadIfFewerRun()
+      {
+         if(threads.Count >= AtMost - 1) return;
+         var thread = new Thread(batches.TakeUntilNoneIsLeft) { IsBackground = true, Name = "Compze memory image state store load" };
+         thread.UnsafeStart();
+         threads.Add(thread);
+      }
+   }
+
+   ///<summary>The batches of one piece of work: the batch the thread that loads is filling as it reads, those it has handed to the threads to<br/>
+   /// take one after another, and their results, in the items' order.</summary>
+   sealed class Batches<TItem, TResult>
+   {
+      readonly int _itemsPerBatch;
+      readonly Func<TItem, TResult> _work;
+      readonly IAwaitableThreadShared<Progress> _progress = IAwaitableThreadShared.New(new Progress());
+
+      //Only the thread that loads, and reads, uses these.
+      readonly List<TItem> _beingRead = [];
+      int _itemsHandedOver;
+      int _batchesHandedOver;
+
+      internal Batches(int itemsPerBatch, Func<TItem, TResult> work)
+      {
+         _itemsPerBatch = itemsPerBatch;
+         _work = work;
+      }
+
+      ///<summary>Adds <paramref name="item"/>, just read, to the batch being filled, and hands the batch to the threads once it is full. True when<br/>
+      /// it hands one over that isn't the first: work enough for another thread.</summary>
+      internal bool Add(TItem item)
+      {
+         _beingRead.Add(item);
+         return _beingRead.Count == _itemsPerBatch && HandOverTheBatchBeingRead();
+      }
+
+      ///<summary>Hands the last batch to the threads, if the read left one only partly filled. True when it isn't the first: work enough for<br/>
+      /// another thread.</summary>
+      internal bool HandOverWhatIsLeft() => _beingRead.Count > 0 && HandOverTheBatchBeingRead();
+
+      bool HandOverTheBatchBeingRead()
+      {
+         var batch = new Batch(_itemsHandedOver, [.._beingRead]);
+         _itemsHandedOver += _beingRead.Count;
+         _beingRead.Clear();
+         _progress.Update(it => it.HandOver(batch));
+         return ++_batchesHandedOver > 1;
+      }
+
+      ///<summary>Tells the threads that no batch is coming but those handed over, so that each ends once none is left.</summary>
+      internal void EndTheRead() => _progress.Update(it => it.EndTheRead());
+
+      ///<summary>Takes batch after batch and does the work of its items, until none is left and none is coming, or the work has thrown for an<br/>
+      /// item. A thread's entry point: what the work throws is kept, for <see cref="Results"/> to rethrow on the thread that loads.</summary>
       internal void TakeUntilNoneIsLeft()
       {
-         while(_progress.Locked(it => it.TakeABatch()) is {} batch)
+         while(_progress.UpdateWhen(it => it.MayHaveABatchToTake, it => it.TakeABatch(), timeout: WaitTimeout.Infinite) is {} batch)
          {
-            var item = batch * _itemsPerBatch;
+            var item = 0;
             try
             {
-               for(var end = Math.Min(item + _itemsPerBatch, _items.Count); item < end; item++) _results[item] = _work(_items[item]);
+               for(; item < batch.Items.Length; item++) batch.Results[item] = _work(batch.Items[item]);
             }
 #pragma warning disable CA1031 // A thread's entry point: what the work throws is rethrown on the thread that loads, once every thread has stopped.
             catch(Exception exception)
 #pragma warning restore CA1031
             {
-               var thrown = (item, ExceptionDispatchInfo.Capture(exception));
-               _progress.Locked(it => it.Record(thrown));
+               var thrown = (batch.FirstItem + item, ExceptionDispatchInfo.Capture(exception));
+               _progress.Update(it => it.Record(thrown));
                return;
             }
          }
@@ -94,27 +154,56 @@ sealed class LoadingThreads
       ///<summary>The results, once every thread has stopped: or, if the work threw for any item, what it threw for the first of them.</summary>
       internal IReadOnlyList<TResult> Results()
       {
-         _progress.Locked(it => it.ThrownForTheFirstItem)?.Throw();
-         return _results;
+         _progress.Read(it => it.ThrownForTheFirstItem)?.Throw();
+         return _progress.Read(it => it.HandedOver.SelectMany(batch => batch.Results).ToList());
       }
-   }
 
-   ///<summary>How far the threads have got with the batches of one piece of work: the next batch to take, and what the work threw. Not thread safe:<br/>
-   /// the threads share it under a lock.</summary>
-   sealed class Progress
-   {
-      readonly int _batches;
-      readonly List<(int Item, ExceptionDispatchInfo Thrown)> _thrown = [];
-      int _nextBatch;
+      ///<summary>Some of the items read, which a thread works on at once, and their results, once it has.</summary>
+      sealed class Batch
+      {
+         internal Batch(int firstItem, TItem[] items)
+         {
+            FirstItem = firstItem;
+            Items = items;
+            Results = new TResult[items.Length];
+         }
 
-      internal Progress(int batches) => _batches = batches;
+         ///<summary>The number of the batch's first item among every item read, counted from zero.</summary>
+         internal int FirstItem { get; }
 
-      ///<summary>The next batch to take: none once every batch is taken, or the work has thrown for an item.</summary>
-      internal int? TakeABatch() => _nextBatch < _batches && _thrown.Count == 0 ? _nextBatch++ : null;
+         internal TItem[] Items { get; }
+         internal TResult[] Results { get; }
+      }
 
-      internal void Record((int Item, ExceptionDispatchInfo Thrown) thrown) => _thrown.Add(thrown);
+      ///<summary>How far the threads have got with the batches: those handed over, those waiting to be taken, whether more are coming, and what<br/>
+      /// the work threw. Not thread safe: the threads share it under a lock.</summary>
+      sealed class Progress
+      {
+         readonly List<Batch> _handedOver = [];
+         readonly Queue<Batch> _waiting = new();
+         readonly List<(int Item, ExceptionDispatchInfo Thrown)> _thrown = [];
+         bool _isTheReadOver;
 
-      ///<summary>What the work threw for the first of the items it threw for, if it threw for any.</summary>
-      internal ExceptionDispatchInfo? ThrownForTheFirstItem => _thrown.Count == 0 ? null : _thrown.MinBy(it => it.Item).Thrown;
+         internal IReadOnlyList<Batch> HandedOver => _handedOver;
+
+         internal void HandOver(Batch batch)
+         {
+            _handedOver.Add(batch);
+            _waiting.Enqueue(batch);
+         }
+
+         internal void EndTheRead() => _isTheReadOver = true;
+
+         ///<summary>Whether a thread waiting for a batch is to stop waiting: a batch waits, or none will, the read being over or the work having thrown.</summary>
+         internal bool MayHaveABatchToTake => _waiting.Count > 0 || _isTheReadOver || _thrown.Count > 0;
+
+         ///<summary>The next batch to take: none once the work has thrown for an item, or every batch is taken and none is coming.</summary>
+         internal Batch? TakeABatch() => _thrown.Count == 0 && _waiting.TryDequeue(out var batch) ? batch : null;
+
+         internal void Record((int Item, ExceptionDispatchInfo Thrown) thrown) => _thrown.Add(thrown);
+
+         ///<summary>What the work threw for the first of the items it threw for, if it threw for any.</summary>
+         internal ExceptionDispatchInfo? ThrownForTheFirstItem => _thrown.Count == 0 ? null : _thrown.MinBy(it => it.Item).Thrown;
+      }
    }
 }
