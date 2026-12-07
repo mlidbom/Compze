@@ -66,7 +66,7 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       return _connectionPool.UseCommand(command =>
       {
          command.SetCommandText($"""
-                                 SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot} FROM {Schema.TaggregateTable}
+                                 SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
                                  WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)});
                                  """);
          using var reader = command.ExecuteReader();

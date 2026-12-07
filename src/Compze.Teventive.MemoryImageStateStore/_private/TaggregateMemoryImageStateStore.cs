@@ -21,7 +21,8 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    readonly ConcurrentDictionary<EntityId, object> _references = new();
    readonly IMonitor _loadingMonitor = IMonitor.New(); //Taken by every load, and by writing everything anew, so that none installs what it read over what another did.
    readonly UnitsOfWorkAndReloadsGate _gate = new();
-   volatile bool _hasLoaded;
+   enum LoadState { NeverLoaded, Loaded, CommitInDoubt }
+   volatile LoadState _loadState;
    volatile bool _isDisposed;
 
    internal TaggregateMemoryImageStateStore(TaggregateUnitsOfWork unitsOfWork,
@@ -126,7 +127,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
          changeTheStorageFirst?.Invoke();
          return _loadingMonitor.Locked(() =>
          {
-            var before = _hasLoaded ? Committed.Instances : new Dictionary<EntityId, ITaggregate>();
+            var before = _loadState != LoadState.NeverLoaded ? Committed.Instances : new Dictionary<EntityId, ITaggregate>();
             var stored = Storage.LoadAll();
             var changed = stored.Where(it => before.TryGetValue(it.Id, out var held) && HoldsAnotherState(it, held)).Select(it => it.Id).ToList();
             var loadedIds = stored.Select(it => it.Id).ToHashSet();
@@ -153,7 +154,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       State.Assert(!HasAmbientSession(), () => "A unit of work that has changed taggregates of the memory image state store can't have it write every taggregate anew: that waits for every such unit of work to complete, this one included.");
       _gate.WhileNoUnitOfWorkIsOpen(() => _loadingMonitor.Locked(() =>
       {
-         if(!_hasLoaded) LoadEverything();
+         if(_loadState != LoadState.Loaded) LoadEverything();
          Storage.WriteAll([..Committed.Instances.Select(it => SnapshotOf(it.Value))]);
       }));
    }
@@ -202,21 +203,41 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    internal void EnsureLoaded()
    {
       AssertNotDisposed();
-      if(_hasLoaded) return;
-      _loadingMonitor.Locked(() =>
-      {
-         if(!_hasLoaded) LoadEverything();
-      });
+      if(_loadState == LoadState.Loaded) return;
+      if(_loadState == LoadState.NeverLoaded)
+         _loadingMonitor.Locked(() =>
+         {
+            if(_loadState == LoadState.NeverLoaded) LoadEverything();
+         });
+      if(_loadState == LoadState.CommitInDoubt) RecoverOrRefuseUse();
    }
 
    ///<summary>Replaces the committed taggregates, and what the indexes file, with what the storage holds.</summary>
    void LoadEverything() => Install(Storage.LoadAll());
+
+   void RecoverOrRefuseUse()
+   {
+      if(!Committed.ThisThreadIsInAConsistentRead) _gate.TryRecover(ReloadIfStillInDoubt);
+      AssertNoCommitInDoubt();
+
+      void ReloadIfStillInDoubt()
+      {
+         if(_loadState == LoadState.CommitInDoubt) _loadingMonitor.Locked(LoadEverything);
+      }
+   }
+
+   ///<summary>Called before the taggregate locks are released. Concurrent uncertain commits to the same tables need just one<br/>
+   /// wait for all their writes and one reload, once every open unit of work has ended.</summary>
+   internal void StopUntilReloaded() => _loadState = LoadState.CommitInDoubt;
+
+   internal void AssertNoCommitInDoubt() =>
+      State.Assert(_loadState != LoadState.CommitInDoubt, () => "A commit to the memory image state store's tables is in doubt. Once open units of work finish, the next use reloads the committed rows and indexes.");
 
    ///<summary>Replaces the committed taggregates, and what the indexes file, with the taggregates of <paramref name="stored"/>, what<br/>
    /// the storage has just loaded. Called under <see cref="_loadingMonitor"/>.</summary>
    void Install(IReadOnlyList<TaggregateSnapshot> stored)
    {
       Committed.ReplaceWith([..stored.Select(RestoredFrom)]);
-      _hasLoaded = true;
+      _loadState = LoadState.Loaded;
    }
 }

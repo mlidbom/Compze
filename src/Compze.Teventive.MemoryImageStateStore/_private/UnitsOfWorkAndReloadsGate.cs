@@ -1,4 +1,5 @@
 using System.Transactions;
+using Compze.SystemCE;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 
@@ -31,7 +32,19 @@ sealed class UnitsOfWorkAndReloadsGate
    ///<summary>Runs <paramref name="work"/>, such as a reload, once no unit of work is open, holding back those that begin meanwhile.</summary>
    internal TResult WhileNoUnitOfWorkIsOpen<TResult>(Func<TResult> work)
    {
-      _state.UpdateWhen(it => it is { HoldsUnitsOfWorkBack: false, OpenUnitsOfWork: 0 }, it => it.HoldsUnitsOfWorkBack = true, timeout: ReloadTimeout);
+      _state.UpdateWhen(it => it.IsFree, it => it.HoldsUnitsOfWorkBack = true, timeout: ReloadTimeout);
+      return WhileHoldingUnitsOfWorkBack(work);
+   }
+
+   ///<summary>Attempts to recover a stopped memory image. A caller may itself hold a unit of work, so it must never wait for the gate here.</summary>
+   internal void TryRecover(Action recover)
+   {
+      if(!_state.TryUpdateWhen(it => it.IsFree, it => it.HoldsUnitsOfWorkBack = true, timeout: WaitTimeout.Zero)) return;
+      WhileHoldingUnitsOfWorkBack(recover.ToFunc());
+   }
+
+   TResult WhileHoldingUnitsOfWorkBack<TResult>(Func<TResult> work)
+   {
       try
       {
          return work();
@@ -42,15 +55,10 @@ sealed class UnitsOfWorkAndReloadsGate
       }
    }
 
-   ///<summary>As <see cref="WhileNoUnitOfWorkIsOpen{TResult}"/>, for <paramref name="work"/> that returns nothing.</summary>
-   internal void WhileNoUnitOfWorkIsOpen(Action work) => WhileNoUnitOfWorkIsOpen(() =>
-   {
-      work();
-      return true;
-   });
-
    sealed class GateState
    {
+      internal bool IsFree => !HoldsUnitsOfWorkBack && OpenUnitsOfWork == 0;
+
       internal int OpenUnitsOfWork { get; set; }
 
       ///<summary>Whether a reload, or a write of every taggregate anew, runs, so that units of work wait.</summary>

@@ -9,14 +9,15 @@ namespace Compze.Abstractions.Specifications.Time;
 
 public class DummyTimeSourceTests : UniversalTestBase
 {
-   [XF]
-   public void Now_should_return_within_100_millisecond_of_datetime_UtcNow()
+   [XF] public void FrozenAtUtcNow_captures_the_current_UTC_time_when_it_is_created()
    {
-      UtcTimeSource.Test.FrozenAtUtcNow().Run(() =>
-      {
-         Math.Abs((UtcTimeSource.UtcNow - DateTime.UtcNow).TotalMilliseconds).Must().BeLessThan(100);
-      });
+      var before = DateTime.UtcNow.TruncateToMicroseconds();
+      var frozen = UtcTimeSource.Test.FrozenAtUtcNow();
+      var after = DateTime.UtcNow.TruncateToMicroseconds();
 
+      var captured = frozen.Run(() => UtcTimeSource.UtcNow);
+      captured.Must().BeGreaterThanOrEqualTo(before);
+      captured.Must().BeLessThanOrEqualTo(after);
    }
 
    [XF]

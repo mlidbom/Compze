@@ -131,22 +131,26 @@ What .NET's transactions do, verified on .NET 11 with Compze's participants:
 
 - **SQL Server's connection** enlists as the transaction's durable participant and commits in a single phase: the
   decision, after every participant has prepared and before any is told the outcome.
-- **PostgreSQL's connection,** Npgsql's, enlists as a volatile participant that can commit in a single phase, and does when
-  it is the only one of its phase. A commit that fails aborts the transaction.
-- **Compze's MySQL connection** enlists as the transaction's durable participant (8095f168a), which .NET asks to commit in
-  a single phase after every volatile participant has prepared, however many there are. That takes the connection's
-  enlistment from MySqlConnector (`AutoEnlist=false`): Compze begins the transaction at the isolation level of the ambient
-  transaction, and commits it.
+- **Compze's PostgreSQL and MySQL connections** enlist as the durable participant. Compze commits the database
+  transaction after all volatile participants have prepared. An error the database returns for the commit means it
+  rolled back. Losing the acknowledgement leaves its outcome in doubt.
 
 - **Memory installs in the second phase,** so `OnCommittedSuccessfully` and the tevents' observers, which run at the
   transaction's completion, see the installed copies by construction, on every database.
-- **A transaction in doubt** leaves memory behind the database if the database did commit, until the next start, or a
-  `LoadFromStorage`, reads the row. Memory is behind, never ahead.
+- **When a commit of rows is in doubt, the affected memory image stops serving its state before the taggregate locks
+  are released.** A writer already waiting for a taggregate checks the stop after acquiring its lock. An open unit of
+  work that has yet to prepare refuses to write from that image. Once open units of work finish, the next use waits
+  for outstanding writes to settle in the database, reads the committed rows and rebuilds the indexes. Failure during
+  recovery leaves the store stopped for another attempt. The host can keep serving other stores.
 - **The files, `AcceptingNonAtomicCommitsWithADatabase()`,** commit after the database on every database.
 
 ## Loading, and writing everything anew
 
-- **The first load takes the tables' lock, then reads every row of the declared names,** outside any transaction.
+- **The first load takes the tables' lock.** Every load reads the declared classes in a read-committed transaction of
+  its own. It waits for outstanding writes even on a fresh start, when nothing in memory records a previous commit in
+  doubt. SQL Server takes a shared table lock, MySQL uses a locking read, and PostgreSQL takes a shared table lock
+  before the SELECT takes its snapshot. The transaction is never the caller's, so that lock lasts only for the read: held
+  until a caller's unit of work completed, it would keep every other unit of work from writing its rows as it prepared.
 - **`LoadFromStorage`** reads every row again, and reports a taggregate changed when the state its row holds isn't the state
   the store held, as the store's serializer and the consumer's options write state: the row's text is compared with what
   the store would write for the taggregate it held, and where it differs, the snapshot loaded from it is serialized too, as

@@ -48,6 +48,8 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    public IReadOnlyList<TaggregateRow> ReadAll(IReadOnlyList<string> classNames)
    {
       _schemaManager.EnsureSchemaInitialized();
+      //A SELECT in PostgreSQL can miss even an inserted row while its COMMIT is still resolving. Wait first, then take the SELECT's snapshot.
+      _connectionPool.ExecuteNonQuery($"LOCK TABLE {Schema.TaggregateTable} IN SHARE MODE");
       return _connectionPool.UseCommand(command =>
       {
          command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} = ANY(@ClassNames);")
