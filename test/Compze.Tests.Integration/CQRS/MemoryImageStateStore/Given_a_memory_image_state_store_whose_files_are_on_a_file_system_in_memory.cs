@@ -48,6 +48,9 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    IFileSystemInMemory Files => _store.RootResolver.Resolve<IFileSystemInMemory>();
 
+   ///<summary>Every file but the store's open marker.</summary>
+   IReadOnlyList<string> PathsOfWhatTheStoreWrote => [..Files.Paths.Where(it => !TheStoresLockAndOpenMarker.Include(it))];
+
    ITaggregateStoreReader Reader => _store.RootResolver.Resolve<ITaggregateStoreReader>();
 
    ChangesFoundInStorage Reload() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
@@ -80,7 +83,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    {
       public after_a_unit_of_work_adds_a_vocab() => InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
 
-      [PCT] public void the_files_are_the_vocabs_file_alone_in_the_default_layout() => Files.Paths.Must().SequenceEqual([VocabFile]);
+      [PCT] public void the_files_are_the_vocabs_file_alone_in_the_default_layout() => PathsOfWhatTheStoreWrote.Must().SequenceEqual([VocabFile]);
 
       [PCT] public void the_vocabs_file_holds_exactly_what_compzes_serializer_makes_of_its_snapshot() => Files.ReadAllText(VocabFile).Must().Be(SerializedVocab(VocabId, "taberu", ""));
 
@@ -159,7 +162,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       {
          public and_a_unit_of_work_deletes_it() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
 
-         [PCT] public void there_are_no_files() => Files.Paths.Must().BeEmpty();
+         [PCT] public void there_are_no_files() => PathsOfWhatTheStoreWrote.Must().BeEmpty();
       }
    }
 
@@ -176,5 +179,43 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       [PCT] public void the_store_loaded_it() => _gotten.Meaning.Must().Be("to drink");
 
       [PCT] public void nothing_is_written_to_the_disk() => Directory.Exists(_folder.FullName).Must().BeFalse();
+   }
+
+   ///<summary>A power loss or a system crash came as a commit adding a vocab had written its temporary file and its journal: the journal's<br/>
+   /// rename reached the disk, and its text didn't, so it holds as many zero bytes as it was long, as such a loss can leave a file.</summary>
+   public class when_a_power_loss_tore_the_journal_of_a_commit : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory
+   {
+      readonly InvalidOperationException _failure;
+
+      public when_a_power_loss_tore_the_journal_of_a_commit()
+      {
+         Files.WriteAllText(TemporaryFile, SerializedVocab(VocabId, "taberu", "to eat"));
+         Files.WriteAllText(Journal, new string('\0', 200));
+         _failure = Invoking(() => Reader.TryGet(VocabId, out StoredVocab? _)).Must().Throw<InvalidOperationException>().Which;
+      }
+
+      string Journal => Path.Combine(_folder.FullName, ".state-store", "1.journal");
+
+      string TemporaryFile => Path.Combine(_folder.FullName, ".state-store", "1.being-written");
+
+      [PCT] public void the_stores_first_use_fails_naming_the_journal() => _failure.Message.Must().Contain(Journal);
+
+      [PCT] public void the_failure_says_a_power_loss_or_a_system_crash_most_likely_tore_it() => _failure.Message.Must().Contain("A power loss or a system crash most likely tore it");
+
+      [PCT] public void the_failure_says_to_restore_the_files_from_version_control_if_they_are_in_it_and_delete_the_journal() =>
+         _failure.Message.Must().Contain("If the store's files are in version control, restore them from there, and delete the journal.");
+
+      public class and_the_journal_is_deleted : when_a_power_loss_tore_the_journal_of_a_commit
+      {
+         public and_the_journal_is_deleted() => Files.Delete(Journal);
+
+         [PCT] public void the_store_starts_without_the_commit() => Reader.TryGet(VocabId, out StoredVocab? _).Must().BeFalse();
+
+         [PCT] public void once_the_store_has_started_the_commits_temporary_file_is_gone()
+         {
+            _ = Reader.TryGet(VocabId, out StoredVocab? _);
+            PathsOfWhatTheStoreWrote.Must().BeEmpty();
+         }
+      }
    }
 }

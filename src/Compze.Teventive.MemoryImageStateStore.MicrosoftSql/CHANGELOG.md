@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MicrosoftSql will 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.0-alpha
 
 - **Writes are admitted only for the memory image that owns the tables:** creating the schema adds the table `MemoryImageStateStoreOwnership`, holding the ownership generation. A memory image taking the tables advances the generation under an exclusive application lock (`sp_getapplock`), which waits for the writes already admitted. Each writing transaction's first statement takes that application lock in shared mode, owned by the transaction, and checks the generation with a `READCOMMITTEDLOCK` read, in the same round trip as its first row write. Part of stopping a memory image that lost its lock on the tables from committing: see Compze.Teventive.MemoryImageStateStore's changelog.

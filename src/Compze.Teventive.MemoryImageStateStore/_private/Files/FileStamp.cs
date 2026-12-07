@@ -19,6 +19,9 @@ sealed class FileStamp : IEquatable<FileStamp>
 
    internal static FileStamp Of(ListedFile file) => new(file.Length, file.LastWriteTimeUtc);
 
+   ///<summary>Whether the file was last written before <paramref name="timeUtc"/>.</summary>
+   internal bool IsWrittenBefore(DateTime timeUtc) => _lastWriteTimeUtc < timeUtc;
+
    ///<summary>The stamp a load cache keeps of the file (<see cref="CachedSnapshot.Stamp"/>): its length, then the ticks of its last write<br/>
    /// time, in eight bytes each.</summary>
    internal byte[] AsALoadCacheStamp()

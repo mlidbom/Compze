@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MySql will be docu
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.0-alpha
 
 - **Writes are admitted only for the memory image that owns the tables:** creating the schema adds the InnoDB table `MemoryImageStateStoreOwnership`, holding the ownership generation. A memory image taking the tables advances the generation, whose exclusive row lock waits for the writes already admitted. Each writing transaction's first row write reads the generation's row with a locking read (`FOR SHARE`) in the same statement, and fails when the generation has moved on. Part of stopping a memory image that lost its lock on the tables from committing: see Compze.Teventive.MemoryImageStateStore's changelog.

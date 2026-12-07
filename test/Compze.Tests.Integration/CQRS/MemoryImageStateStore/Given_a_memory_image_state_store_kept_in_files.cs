@@ -78,12 +78,8 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
    ///<summary>Every file under the vocab folder, at any depth, as paths relative to it.</summary>
    IReadOnlyList<string> VocabFiles => VocabFolder.Exists ? [..Directory.EnumerateFiles(VocabFolder.FullName, "*", SearchOption.AllDirectories).Select(it => Path.GetRelativePath(VocabFolder.FullName, it))] : [];
 
-   ///<summary>Every file in the store's own folder but its lock's.</summary>
-   IReadOnlyList<string> FilesInTheStoresOwnFolder => Directory.Exists(StoresOwnFolder) ? [..new DirectoryInfo(StoresOwnFolder).EnumerateFiles().Select(it => it.Name).Where(it => !IsOfTheStoresLock(it))] : [];
-
-   ///<summary>Whether <paramref name="fileName"/> names a file of the store's lock, which its own folder holds while a store has loaded: the lock<br/>
-   /// file, and on Unix the file beside it in which its holder records itself.</summary>
-   static bool IsOfTheStoresLock(string fileName) => fileName is "memory-image-state-store.lock" or "memory-image-state-store.lock.holder";
+   ///<summary>Every file in the store's own folder but its lock's and its open marker's.</summary>
+   IReadOnlyList<string> FilesInTheStoresOwnFolder => Directory.Exists(StoresOwnFolder) ? [..new DirectoryInfo(StoresOwnFolder).EnumerateFiles().Select(it => it.Name).Where(it => !TheStoresLockAndOpenMarker.Include(it))] : [];
 
    ///<summary>Whether the specifications run on Unix, where another program can replace the store's own folder while the store holds the lock<br/>
    /// in it: Windows refuses to delete a file that is open, as the lock is.</summary>

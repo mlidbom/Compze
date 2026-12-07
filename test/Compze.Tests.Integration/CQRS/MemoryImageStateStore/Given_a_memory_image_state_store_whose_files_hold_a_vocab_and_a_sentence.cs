@@ -98,8 +98,8 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    string StoredSentenceText => SnapshotTexts.SentenceIn(Files.ReadAllText(SentenceFile)).Text;
 
-   ///<summary>Every file, sorted, so that a specification can compare them with the files it expects.</summary>
-   IReadOnlyList<string> SortedPaths => [..Files.Paths.Order(StringComparer.OrdinalIgnoreCase)];
+   ///<summary>Every file but the store's open marker, sorted, so that a specification can compare them with the files it expects.</summary>
+   IReadOnlyList<string> SortedPaths => [..Files.Paths.Where(it => !TheStoresLockAndOpenMarker.Include(it)).Order(StringComparer.OrdinalIgnoreCase)];
 
    static IReadOnlyList<string> Sorted(params string[] paths) => [..paths.Order(StringComparer.OrdinalIgnoreCase)];
 
