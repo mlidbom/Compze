@@ -72,9 +72,11 @@ The non-query reads through the final result for the affected-row count and outp
 The helper restores the command text before returning it to its owner.
 
 This costs an extra response on each cancellable execution. A token that cannot be cancelled uses the
-native command. SqlClient also receives the token during startup. If it loses that cancellation, Compze
-can replay it only once the first result arrives. A wait before then, such as compilation behind a schema
-modification, can still last until the command timeout. The prefix also changes the batch's initial `@@ROWCOUNT` and sends a severity-zero information
+native command. The first read deliberately uses `CancellationToken.None`. Giving SqlClient the token during
+startup too timed out again in the blocked-publication specification. Its [Cancel implementation](https://github.com/dotnet/SqlClient/blob/v6.1.3/src/Microsoft.Data.SqlClient/netcore/src/Microsoft/Data/SqlClient/SqlCommand.cs#L963-L978)
+skips a second cancel while one is pending, so a replay cannot be relied on after an early attention.
+Cancellation after the command starts takes effect only after the first result arrives. A wait before
+then, such as compilation behind a schema modification, can last until the command timeout. The prefix also changes the batch's initial `@@ROWCOUNT` and sends a severity-zero information
 message. The covered commands do not depend on either. Schema scripts and statements required to come
 first in their batch cannot use this prefix.
 

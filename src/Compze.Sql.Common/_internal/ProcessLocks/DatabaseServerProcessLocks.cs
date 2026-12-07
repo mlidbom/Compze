@@ -47,7 +47,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    }
 
    ///<summary>Whether the driver reported an interrupted keepalive as a database error during release.</summary>
-   protected virtual bool IsCommandCancellation(Exception failure) => false;
+   protected virtual bool IsCommandCancellation(DbException failure) => false;
 
    ///<summary>Creates the holder table, <see cref="Holders.TableName"/>, unless it exists: the engine's schema manager does, once.</summary>
    protected abstract void EnsureTheHolderTableExists();

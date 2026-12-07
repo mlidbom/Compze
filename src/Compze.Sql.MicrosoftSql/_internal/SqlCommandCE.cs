@@ -42,7 +42,7 @@ static class SqlCommandCE
             //   Registering Cancel after that result also interrupts a batch whose token was already cancelled.
             //   See dev_docs/hacks-and-fragile-ways.md.
             @this.CommandText = "SELECT 0; RAISERROR(N'', 0, 1) WITH NOWAIT;\n" + batch;
-            var reader = await @this.ExecuteReaderAsync(cancellationToken).caf();
+            var reader = await @this.ExecuteReaderAsync(CancellationToken.None).caf();
             using var interruptRunningBatch = cancellationToken.Register(@this.Cancel);
             await using var _ = reader.caf();
             await reader.NextResultAsync(CancellationToken.None).caf();
