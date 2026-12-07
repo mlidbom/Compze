@@ -14,8 +14,8 @@ class MySqlSqlLayerSchemaManager
 {
    //Several endpoints joining one domain database create their schemas concurrently - from one process or many - and the
    //scripts' IF-NOT-EXISTS guards are not concurrency-safe DDL. The engine's named lock serializes schema creation across
-   //connections and processes. The lock is session-scoped, so a session of the creation's own holds it, and ending the session
-   //releases it: see SessionScopedLock.
+   //connections and processes. The lock is session-scoped, so a session of the creation's own holds it until it releases it:
+   //see SessionScopedLock.
    //The name is scoped to the CURRENT database (DATABASE()): a MySQL GET_LOCK is SERVER-GLOBAL by name, so a constant name
    //would serialize schema creation across every unrelated database on the same server - a needless cross-database bottleneck
    //and a latent deadlock risk. Per-database scoping serializes only the endpoints that actually share one domain database.
@@ -30,7 +30,7 @@ class MySqlSqlLayerSchemaManager
 
    public MySqlSqlLayerSchemaManager(IMySqlConnectionPool connectionPool, IReadOnlyList<string> schemaCreationScripts)
    {
-      _schemaCreationLock = connectionPool.ASessionScopedLock(ApplicationNameOfItsSession, TakeTheSchemaCreationLock);
+      _schemaCreationLock = connectionPool.ASessionScopedLock(ApplicationNameOfItsSession, TakeTheSchemaCreationLock, ReleaseTheSchemaCreationLock);
       _schemaCreationSql = string.Join($"{Environment.NewLine}{Environment.NewLine}", schemaCreationScripts);
    }
 
@@ -60,6 +60,9 @@ class MySqlSqlLayerSchemaManager
       if(Convert.ToInt64(lockResult ?? 0L, CultureInfo.InvariantCulture) != 1)
          throw new InvalidOperationException($"Failed to acquire the schema-creation lock ('{SchemaCreationLockNamePrefix}:<database>') within 60 seconds.");
    }
+
+   static void ReleaseTheSchemaCreationLock(ICompzeMySqlConnection session) =>
+      session.ExecuteNonQuery($"SELECT RELEASE_LOCK(CONCAT('{SchemaCreationLockNamePrefix}:', DATABASE()))");
 
    ///<summary>Whether it has no statements to run, as when a test database pool takes them to set the schema up.</summary>
    bool NothingToCreate => _schemaCreationSql.Length == 0;

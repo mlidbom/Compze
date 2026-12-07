@@ -8,14 +8,18 @@ namespace Compze.Sql.Testing._internal;
 
 ///<summary>How a SQL layer's testing package installs a root container's test databases from a DbPool, which supply the root's named domain<br/>
 /// databases and those of its clones: through the SQL layer's pool, which <paramref name="createPool"/> creates, such as <c>IDbPool.MsSql()</c>,<br/>
-/// and the connection settings its package gives a database, with <paramref name="withConnectionSettings"/>, its <c>WithConnectionSettings</c>.</summary>
+/// the connection settings its package gives a database, with <paramref name="withConnectionSettings"/>, its <c>WithConnectionSettings</c>,<br/>
+/// and the driver's clearing of its pool of a connection's connection string, <paramref name="clearTheDriversPoolOf"/>, such as<br/>
+/// <c>SqlConnection.ClearPool</c>.</summary>
 sealed class TestDatabasesOfASqlLayer<TConnection, TSettings>(Func<TimeSpan?, IDbPool<TConnection>> createPool,
-                                                               Func<IReservedDatabase<TConnection>, Action<TSettings>, IReservedDatabase<TConnection>> withConnectionSettings)
+                                                               Func<IReservedDatabase<TConnection>, Action<TSettings>, IReservedDatabase<TConnection>> withConnectionSettings,
+                                                               Action<TConnection> clearTheDriversPoolOf)
    where TConnection : DbConnection
    where TSettings : DbConnectionStringBuilder, new()
 {
    readonly Func<TimeSpan?, IDbPool<TConnection>> _createPool = createPool;
    readonly Func<IReservedDatabase<TConnection>, Action<TSettings>, IReservedDatabase<TConnection>> _withConnectionSettings = withConnectionSettings;
+   readonly Action<TConnection> _clearTheDriversPoolOf = clearTheDriversPoolOf;
 
    ///<summary>Installs, in the root <paramref name="registrar"/>, a pool that reserves a database for each named domain database, for<br/>
    /// <paramref name="reservationLength"/>, or the pool's default, with its schema set up as <paramref name="schemas"/> says, and its connections<br/>
@@ -48,7 +52,7 @@ sealed class TestDatabasesOfASqlLayer<TConnection, TSettings>(Func<TimeSpan?, ID
 
       ConnectionSource SourceOf(IReservedDatabase<TConnection> database)
       {
-         var source = new ReservedDatabaseConnectionSource<TConnection, TSettings>(database, _withConnectionSettings);
+         var source = new ReservedDatabaseConnectionSource<TConnection, TSettings>(database, _withConnectionSettings, _clearTheDriversPoolOf);
          return connectionSettings is null ? source : source.WithConnectionSettings(connectionSettings);
       }
    }

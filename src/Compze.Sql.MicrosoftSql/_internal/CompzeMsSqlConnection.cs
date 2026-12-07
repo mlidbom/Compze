@@ -52,5 +52,10 @@ interface ICompzeMsSqlConnection : IPoolableConnection, ICompzeDbConnection<SqlC
       public void Dispose() => _connection?.Dispose();
 
       public ValueTask DisposeAsync() => _connection?.DisposeAsync() ?? ValueTask.CompletedTask;
+
+      public void ThrowAwayItsSession()
+      {
+         if(_connection != null) _source.ThrowAway(_connection);
+      }
    }
 }

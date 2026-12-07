@@ -19,8 +19,8 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
    readonly IMsSqlConnectionPool _connectionPool = databasesConnectionPool.APoolOfItsOwn(ApplicationNameOfItsConnections, MaxConnectionsOfItsPool);
 
    ///<summary>The lock serializing the interner's writes across every process using the database: an application lock, held by a<br/>
-   /// session of each write's own, which no pool keeps open: ending the session releases the lock.</summary>
-   readonly SessionScopedLock<ICompzeMsSqlConnection> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfTheWriteLocksSessions, TakeTheWriteLock);
+   /// session from a driver pool of the lock's own, which releases it before the session goes back: see <see cref="SessionScopedLock{TConnection}"/>.</summary>
+   readonly SessionScopedLock<ICompzeMsSqlConnection> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfTheWriteLocksSessions, TakeTheWriteLock, ReleaseTheWriteLock);
 
    ///<summary>The name the database server shows for the connections of the interner's pool.</summary>
    const string ApplicationNameOfItsConnections = "Compze type id interner";
@@ -79,6 +79,11 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
                              EXEC @result = sp_getapplock @Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Session';
                              IF @result < 0 THROW 51000, 'Could not acquire the Compze type id interner write lock.', 1;
                              """)
+             .AddNVarcharParameter("resource", 255, LockResource)
+             .ExecuteNonQuery());
+
+   static void ReleaseTheWriteLock(ICompzeMsSqlConnection session) => session.UseCommand(command =>
+      command.SetCommandText("EXEC sp_releaseapplock @Resource = @resource, @LockOwner = 'Session';")
              .AddNVarcharParameter("resource", 255, LockResource)
              .ExecuteNonQuery());
 

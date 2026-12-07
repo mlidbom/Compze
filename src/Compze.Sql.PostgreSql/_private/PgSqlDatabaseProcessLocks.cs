@@ -29,7 +29,7 @@ sealed class PgSqlDatabaseProcessLocks : DatabaseServerProcessLocks<NpgsqlConnec
 
    internal PgSqlDatabaseProcessLocks(IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager) : base(connectionPool.ConnectionSource, it =>
    {
-      it.Pooling = false;
+      it.ApplicationName = ApplicationNameOfTheSessionsThatHoldLocks;
       it.Enlist = false;
    }) => _schemaManager = schemaManager;
 
@@ -43,7 +43,7 @@ sealed class PgSqlDatabaseProcessLocks : DatabaseServerProcessLocks<NpgsqlConnec
 
    protected override void SetUpTheRelease(DbCommand command, string lockName)
    {
-      command.CommandText = "SELECT pg_advisory_unlock(@LockKey)";
+      command.SetCommandText("SELECT pg_advisory_unlock(@LockKey)");
       AddParameter(command, "LockKey", KeyOf(command, lockName));
    }
 

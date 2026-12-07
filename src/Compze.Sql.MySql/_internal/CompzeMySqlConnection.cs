@@ -59,6 +59,13 @@ interface ICompzeMySqlConnection : IPoolableConnection, ICompzeDbConnection<MySq
          if(_connection != null) await _connection.DisposeAsync().caf();
       }
 
+      public void ThrowAwayItsSession()
+      {
+         AssertTheTransactionHasEnded();
+         _transaction?.Dispose();
+         if(_connection != null) _source.ThrowAway(_connection);
+      }
+
       void AssertTheTransactionHasEnded() =>
          Contract.State.Assert(_transaction is not { HasEnded: false }, () => "A MySQL connection was disposed while its transaction hadn't committed or rolled back.");
    }

@@ -47,5 +47,5 @@ public static class PgSqlTestDatabasesRegistrar
          TestDatabases.RegisterJoiningTheDatabaseOfAnotherProcess(@this, databaseName, sharedReservation, connectionSettings);
    }
 
-   static readonly TestDatabasesOfASqlLayer<NpgsqlConnection, NpgsqlConnectionStringBuilder> TestDatabases = new(reservationLength => IDbPool.PgSql(reservationLength), (database, settings) => database.WithConnectionSettings(settings));
+   static readonly TestDatabasesOfASqlLayer<NpgsqlConnection, NpgsqlConnectionStringBuilder> TestDatabases = new(reservationLength => IDbPool.PgSql(reservationLength), (database, settings) => database.WithConnectionSettings(settings), NpgsqlConnection.ClearPool);
 }

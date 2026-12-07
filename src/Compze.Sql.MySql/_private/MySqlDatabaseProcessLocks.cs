@@ -30,7 +30,7 @@ sealed class MySqlDatabaseProcessLocks : DatabaseServerProcessLocks<MySqlConnect
 
    internal MySqlDatabaseProcessLocks(IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager) : base(connectionPool.ConnectionSource, it =>
    {
-      it.Pooling = false;
+      it.ApplicationName = ApplicationNameOfTheSessionsThatHoldLocks;
       it.AutoEnlist = false;
    }) => _schemaManager = schemaManager;
 
@@ -47,7 +47,7 @@ sealed class MySqlDatabaseProcessLocks : DatabaseServerProcessLocks<MySqlConnect
    {
       //review: If cancelling the keepalive with its private release token raises MySQL error 1317 during reader cleanup,
       //   MySqlConnector may leave this session unusable for RELEASE_LOCK.
-      command.CommandText = "SELECT RELEASE_LOCK(@LockName)";
+      command.SetCommandText("SELECT RELEASE_LOCK(@LockName)");
       AddParameter(command, "LockName", NameOf(command, lockName));
    }
 

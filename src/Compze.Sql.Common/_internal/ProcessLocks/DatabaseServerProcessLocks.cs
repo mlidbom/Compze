@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Transactions;
+using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Threading.Tasks;
 using Compze.Sql.Common._private.ProcessLocks;
 using Compze.Threading;
@@ -8,8 +10,15 @@ using Holders = Compze.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHold
 namespace Compze.Sql.Common._internal.ProcessLocks;
 
 ///<summary>The <see cref="IDatabaseProcessLocks"/> of a database on a server, SQL Server, PostgreSQL or MySQL: each lock is a session-scoped lock<br/>
-/// of the server's own, held by a database session that the hold keeps open (<see cref="DatabaseProcessLockSession"/>). What each engine does<br/>
-/// its own way, its subclass says: the session it opens, and the commands that try to take a lock, release it and record its holder.</summary>
+/// of the server's own, held by a database session that the hold keeps (<see cref="DatabaseProcessLockSession"/>). What each engine does<br/>
+/// its own way, its subclass says: the settings of the sessions that hold locks, and the commands that try to take a lock, release it and<br/>
+/// record its holder.</summary>
+///<remarks>The sessions that hold locks come from a driver pool of their own, which the server shows as <see cref="ApplicationNameOfTheSessionsThatHoldLocks"/>'s.<br/>
+/// A pooled session outlives its connection's disposal, with whatever locks it holds, until the driver hands it out again. So a session goes<br/>
+/// back to the pool only while it surely holds no lock: once its lock's release has succeeded, or when every try on it was refused the<br/>
+/// lock. Any other session is thrown away (<see cref="ConnectionSource{TConnection,TSettings}.ThrowAway"/>), which ends it, releasing what it<br/>
+/// holds. A lock left held by a session in the pool would be refused to every other process, and taken again by whoever in this process<br/>
+/// the driver next handed the session to, as the servers' session-scoped locks are reentrant on their session.</remarks>
 ///<remarks>A take that finds the lock held tries again every <see cref="PollInterval"/> on the same session, until it takes it or its wait has<br/>
 /// passed, so a wait isn't fair: whoever tries first after a release takes the lock.</remarks>
 abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabaseProcessLocks
@@ -19,14 +28,23 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    // ReSharper disable once StaticMemberInGenericType The same interval for every driver.
    static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
 
-   ///<summary>The source of the sessions that hold the locks, each one nothing else shares.</summary>
-   readonly ConnectionSource<TConnection, TSettings> _sessionsOfTheirOwn;
+   ///<summary>The name the database server shows for the sessions that hold the locks: each engine's subclass sets it on them.</summary>
+   protected const string ApplicationNameOfTheSessionsThatHoldLocks = "Compze process locks";
 
-   ///<summary>The locks of the database of <paramref name="databasesConnections"/>, each held by a session that the driver's settings<br/>
-   /// <paramref name="ofASessionOfItsOwn"/> make one nothing shares: unpooled, since a pooled connection's session outlives its disposal, holding<br/>
-   /// its session-scoped locks until the pool reuses or prunes it, and enlisting in no transaction, since the lock is its own act.</summary>
-   protected DatabaseServerProcessLocks(ConnectionSource<TConnection, TSettings> databasesConnections, Action<TSettings> ofASessionOfItsOwn) =>
-      _sessionsOfTheirOwn = databasesConnections.WithConnectionSettings(ofASessionOfItsOwn);
+   ///<summary>The source of the database's connections that units of work use, which reads a lock's holder.</summary>
+   readonly ConnectionSource<TConnection, TSettings> _databasesConnections;
+
+   ///<summary>The source of the sessions that hold the locks: a driver pool of their own.</summary>
+   readonly ConnectionSource<TConnection, TSettings> _sessionsThatHoldLocks;
+
+   ///<summary>The locks of the database of <paramref name="databasesConnections"/>, each held by a session from a driver pool of their own,<br/>
+   /// which the driver's settings <paramref name="ofTheSessionsThatHoldLocks"/> make: named <see cref="ApplicationNameOfTheSessionsThatHoldLocks"/>,<br/>
+   /// and enlisting in no transaction, since the lock is its own act.</summary>
+   protected DatabaseServerProcessLocks(ConnectionSource<TConnection, TSettings> databasesConnections, Action<TSettings> ofTheSessionsThatHoldLocks)
+   {
+      _databasesConnections = databasesConnections;
+      _sessionsThatHoldLocks = databasesConnections.WithConnectionSettings(ofTheSessionsThatHoldLocks);
+   }
 
    ///<summary>Whether the driver reported an interrupted keepalive as a database error during release.</summary>
    protected virtual bool IsCommandCancellation(DbException failure) => false;
@@ -52,8 +70,9 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       DatabaseProcessLockHolder.AssertIsALockName(lockName);
       var holder = DatabaseProcessLockHolder.ThisProcessTakingItFor(purpose);
       EnsureTheHolderTableExists();
-      var session = _sessionsOfTheirOwn.Open();
+      var session = _sessionsThatHoldLocks.Open();
       var isHandedOut = false;
+      var mayHoldTheLock = false;
       try
       {
          var waited = Stopwatch.StartNew();
@@ -67,18 +86,25 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          //its recorded holder are one fact.
          using(var record = RecordTheHolderCommand(session, lockName, holder)) record.ExecuteNonQuery();
          isHandedOut = true; //The hold owns the session now: it holds the lock by holding the session.
-         return new DatabaseProcessLockSession(session, release => SetUpTheRelease(release, lockName), IsCommandCancellation, onLostWhileHeld);
+         return new DatabaseProcessLockSession(session, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, onLostWhileHeld);
       }
       finally
       {
-         if(!isHandedOut) session.Dispose();
+         if(!isHandedOut)
+         {
+            if(mayHoldTheLock) _sessionsThatHoldLocks.ThrowAway(session);
+            else session.Dispose();
+         }
       }
 
       bool TriedToTake()
       {
+         mayHoldTheLock = true; //Until the server answers that another session holds it.
          using var attempt = session.CreateCommand();
          SetUpTheTry(attempt, lockName);
-         return WasTaken(attempt.ExecuteScalar(), lockName);
+         var taken = WasTaken(attempt.ExecuteScalar(), lockName);
+         mayHoldTheLock = taken;
+         return taken;
       }
    }
 
@@ -87,8 +113,9 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       DatabaseProcessLockHolder.AssertIsALockName(lockName);
       var holder = DatabaseProcessLockHolder.ThisProcessTakingItFor(purpose);
       EnsureTheHolderTableExists();
-      var session = await _sessionsOfTheirOwn.OpenAsync(CancellationToken.None).caf();
+      var session = await _sessionsThatHoldLocks.OpenAsync(CancellationToken.None).caf();
       var isHandedOut = false;
+      var mayHoldTheLock = false;
       try
       {
          var waited = Stopwatch.StartNew();
@@ -103,48 +130,63 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          var record = RecordTheHolderCommand(session, lockName, holder);
          await using(record.caf()) await record.ExecuteNonQueryAsync().caf();
          isHandedOut = true; //The hold owns the session now: it holds the lock by holding the session.
-         return new DatabaseProcessLockSession(session, release => SetUpTheRelease(release, lockName), IsCommandCancellation, onLostWhileHeld);
+         return new DatabaseProcessLockSession(session, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, onLostWhileHeld);
       }
       finally
       {
-         if(!isHandedOut) await session.DisposeAsync().caf();
+         if(!isHandedOut)
+         {
+            if(mayHoldTheLock) await _sessionsThatHoldLocks.ThrowAwayAsync(session).caf();
+            else await session.DisposeAsync().caf();
+         }
       }
 
       async Task<bool> TriedToTakeAsync()
       {
+         mayHoldTheLock = true; //Until the server answers that another session holds it.
          var attempt = session.CreateCommand();
          await using(attempt.caf())
          {
             SetUpTheTry(attempt, lockName);
-            return WasTaken(await attempt.ExecuteScalarAsync().caf(), lockName);
+            var taken = WasTaken(await attempt.ExecuteScalarAsync().caf(), lockName);
+            mayHoldTheLock = taken;
+            return taken;
          }
       }
    }
 
+   ///<remarks>On a connection of the database's own pool, outside any ambient transaction: reading the record holds no lock.</remarks>
    public string? HolderOf(string lockName)
    {
       EnsureTheHolderTableExists();
-      using var session = _sessionsOfTheirOwn.Open();
-      using var read = session.CreateCommand();
-      read.CommandText = ReadTheHolderSql;
-      AddParameter(read, Holders.LockName, lockName);
-      return read.ExecuteScalar() as string;
+      return TransactionScopeCe.Execute(() =>
+      {
+         using var session = _databasesConnections.Open();
+         using var read = session.CreateCommand();
+         read.CommandText = ReadTheHolderSql;
+         AddParameter(read, Holders.LockName, lockName);
+         return read.ExecuteScalar() as string;
+      }, TransactionScopeOption.Suppress);
    }
 
+   ///<remarks>On a connection of the database's own pool, outside any ambient transaction: reading the record holds no lock.</remarks>
    public async Task<string?> HolderOfAsync(string lockName)
    {
       EnsureTheHolderTableExists();
-      var session = await _sessionsOfTheirOwn.OpenAsync(CancellationToken.None).caf();
-      await using(session.caf())
+      return await TransactionScopeCe.SuppressAmbientAsync(async () =>
       {
-         var read = session.CreateCommand();
-         await using(read.caf())
+         var session = await _databasesConnections.OpenAsync(CancellationToken.None).caf();
+         await using(session.caf())
          {
-            read.CommandText = ReadTheHolderSql;
-            AddParameter(read, Holders.LockName, lockName);
-            return await read.ExecuteScalarAsync().caf() as string;
+            var read = session.CreateCommand();
+            await using(read.caf())
+            {
+               read.CommandText = ReadTheHolderSql;
+               AddParameter(read, Holders.LockName, lockName);
+               return await read.ExecuteScalarAsync().caf() as string;
+            }
          }
-      }
+      }).caf();
    }
 
    DbCommand RecordTheHolderCommand(DbConnection session, string lockName, string holder)

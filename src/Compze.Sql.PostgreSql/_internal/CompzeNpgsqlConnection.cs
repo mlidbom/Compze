@@ -76,6 +76,14 @@ interface ICompzeNpgsqlConnection : IPoolableConnection, ICompzeDbConnection<Npg
          GiveBackItsPlaceInThePool();
       }
 
+      public void ThrowAwayItsSession()
+      {
+         AssertTheTransactionHasEnded();
+         _transaction?.Dispose();
+         if(_connection != null) _source.ThrowAway(_connection);
+         GiveBackItsPlaceInThePool();
+      }
+
       void AssertTheTransactionHasEnded() =>
          Contract.State.Assert(_transaction is not { HasEnded: false }, () => "A PostgreSQL connection was disposed while its transaction hadn't committed or rolled back.");
 

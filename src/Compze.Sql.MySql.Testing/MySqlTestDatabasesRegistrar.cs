@@ -47,5 +47,5 @@ public static class MySqlTestDatabasesRegistrar
          TestDatabases.RegisterJoiningTheDatabaseOfAnotherProcess(@this, databaseName, sharedReservation, connectionSettings);
    }
 
-   static readonly TestDatabasesOfASqlLayer<MySqlConnection, MySqlConnectionStringBuilder> TestDatabases = new(reservationLength => IDbPool.MySql(reservationLength), (database, settings) => database.WithConnectionSettings(settings));
+   static readonly TestDatabasesOfASqlLayer<MySqlConnection, MySqlConnectionStringBuilder> TestDatabases = new(reservationLength => IDbPool.MySql(reservationLength), (database, settings) => database.WithConnectionSettings(settings), MySqlConnection.ClearPool);
 }

@@ -1,5 +1,6 @@
 using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
 using Compze.Threading.ResourceAccess;
+using Compze.Threading.Tasks;
 
 namespace Compze.Sql.Common._internal;
 
@@ -26,6 +27,34 @@ abstract class ConnectionSource<TConnection, TSettings> : ConnectionSource
 {
    readonly IThreadShared<Dictionary<ConnectionSettings<TSettings>, ConnectionSource<TConnection, TSettings>>> _withEachOtherSettings =
       IThreadShared.New(new Dictionary<ConnectionSettings<TSettings>, ConnectionSource<TConnection, TSettings>>());
+
+   readonly Action<TConnection> _clearTheDriversPoolOf;
+
+   ///<summary>A source of connections whose driver's pool of a connection's connection string <paramref name="clearTheDriversPoolOf"/><br/>
+   /// clears, such as <c>SqlConnection.ClearPool</c>.</summary>
+   protected ConnectionSource(Action<TConnection> clearTheDriversPoolOf) => _clearTheDriversPoolOf = clearTheDriversPoolOf;
+
+   ///<summary>Clears the driver's pool of <paramref name="connection"/>'s connection string: closes its idle sessions, and has the driver<br/>
+   /// close each session in use as its connection is disposed, rather than keep it.</summary>
+   protected void ClearTheDriversPoolOf(TConnection connection) => _clearTheDriversPoolOf(connection);
+
+   ///<summary>Disposes <paramref name="session"/>, an open connection of this source, ending its database session rather than giving it back<br/>
+   /// to the driver's pool: for a session whose state no other user of the pool may inherit, such as one that may still hold a lock of the<br/>
+   /// server's that its session holds until it releases it or ends.</summary>
+   ///<remarks>A driver offers no way to throw one pooled session away, so this clears the driver's pool of the session's connection string,<br/>
+   /// which closes the others idle in it too: those of a pool of its own, such as the sessions that hold locks, cost little to open again.</remarks>
+   internal void ThrowAway(TConnection session)
+   {
+      ClearTheDriversPoolOf(session);
+      session.Dispose();
+   }
+
+   ///<summary><see cref="ThrowAway"/>, for a caller that awaits the disposal.</summary>
+   internal async ValueTask ThrowAwayAsync(TConnection session)
+   {
+      ClearTheDriversPoolOf(session);
+      await session.DisposeAsync().caf();
+   }
 
    ///<summary>Opens a connection to the database: a test database pool's reserves the database first, if no connection to it has opened before.</summary>
    internal abstract TConnection Open();

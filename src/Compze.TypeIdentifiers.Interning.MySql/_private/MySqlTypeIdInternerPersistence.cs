@@ -19,8 +19,8 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
    readonly IMySqlConnectionPool _connectionPool = databasesConnectionPool.APoolOfItsOwn(ApplicationNameOfItsConnections, MaxConnectionsOfItsPool);
 
    ///<summary>The lock serializing the interner's writes across every process using the database: a named lock, held by a session of<br/>
-   /// each write's own, which no pool keeps open: ending the session releases the lock.</summary>
-   readonly SessionScopedLock<ICompzeMySqlConnection> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfTheWriteLocksSessions, TakeTheWriteLock);
+   /// the write lock's own driver pool, which releases it before the session goes back: see <see cref="SessionScopedLock{TConnection}"/>.</summary>
+   readonly SessionScopedLock<ICompzeMySqlConnection> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfTheWriteLocksSessions, TakeTheWriteLock, ReleaseTheWriteLock);
 
    ///<summary>The name the database server shows for the connections of the interner's pool.</summary>
    const string ApplicationNameOfItsConnections = "Compze type id interner";
@@ -83,6 +83,11 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
                             .ExecuteScalar()));
       if(lockResult != 1) throw new InvalidOperationException($"Could not acquire the interner write lock '{LockResource}'. GET_LOCK returned {lockResult?.ToString(CultureInfo.InvariantCulture) ?? "NULL"}.");
    }
+
+   static void ReleaseTheWriteLock(ICompzeMySqlConnection session) => session.UseCommand(command =>
+      command.SetCommandText("SELECT RELEASE_LOCK(@resource)")
+             .AddVarcharParameter("resource", 64, LockResource)
+             .ExecuteNonQuery());
 
    sealed class WriteSession(ICompzeMySqlConnection connection) : IInternerWriteSession
    {

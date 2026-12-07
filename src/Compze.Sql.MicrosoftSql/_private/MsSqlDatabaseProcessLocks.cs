@@ -18,7 +18,7 @@ sealed class MsSqlDatabaseProcessLocks : DatabaseServerProcessLocks<SqlConnectio
 
    internal MsSqlDatabaseProcessLocks(IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager) : base(connectionPool.ConnectionSource, it =>
    {
-      it.Pooling = false;
+      it.ApplicationName = ApplicationNameOfTheSessionsThatHoldLocks;
       it.Enlist = false;
    }) => _schemaManager = schemaManager;
 
@@ -48,7 +48,7 @@ sealed class MsSqlDatabaseProcessLocks : DatabaseServerProcessLocks<SqlConnectio
 
    protected override void SetUpTheRelease(DbCommand command, string lockName)
    {
-      command.CommandText = "EXEC sp_releaseapplock @Resource = @LockResource, @LockOwner = 'Session';";
+      command.SetCommandText("EXEC sp_releaseapplock @Resource = @LockResource, @LockOwner = 'Session';");
       AddParameter(command, "LockResource", ResourceOf(lockName));
    }
 

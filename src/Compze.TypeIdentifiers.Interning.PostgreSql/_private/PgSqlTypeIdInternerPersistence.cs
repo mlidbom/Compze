@@ -19,8 +19,8 @@ partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConne
    readonly IPgSqlConnectionPool _connectionPool = databasesConnectionPool.APoolOfItsOwn(ApplicationNameOfItsConnections, MaxConnectionsOfItsPool);
 
    ///<summary>The lock serializing the interner's writes across every process using the database: an advisory lock, held by a session<br/>
-   /// of each write's own, which no pool keeps open: ending the session releases the lock.</summary>
-   readonly SessionScopedLock<ICompzeNpgsqlConnection> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfTheWriteLocksSessions, TakeTheWriteLock);
+   /// from a driver pool of the lock's own, which releases it before the session goes back: see <see cref="SessionScopedLock{TConnection}"/>.</summary>
+   readonly SessionScopedLock<ICompzeNpgsqlConnection> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfTheWriteLocksSessions, TakeTheWriteLock, ReleaseTheWriteLock);
 
    ///<summary>The name the database server shows for the connections of the interner's pool.</summary>
    const string ApplicationNameOfItsConnections = "Compze type id interner";
@@ -67,6 +67,11 @@ partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConne
 
    static void TakeTheWriteLock(ICompzeNpgsqlConnection session) => session.UseCommand(command =>
       command.SetCommandText("SELECT pg_advisory_lock(hashtext(@resource)::bigint)")
+             .AddMediumTextParameter("resource", LockResource)
+             .ExecuteNonQuery());
+
+   static void ReleaseTheWriteLock(ICompzeNpgsqlConnection session) => session.UseCommand(command =>
+      command.SetCommandText("SELECT pg_advisory_unlock(hashtext(@resource)::bigint)")
              .AddMediumTextParameter("resource", LockResource)
              .ExecuteNonQuery());
 

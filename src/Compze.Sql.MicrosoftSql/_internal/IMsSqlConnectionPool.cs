@@ -30,16 +30,13 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
          it.MaxPoolSize = maxPoolSize;
       }));
 
-   ///<summary>A lock that a session on this pool's database holds, which <paramref name="takeTheLock"/> takes, on sessions of its own that the<br/>
-   /// server shows as <paramref name="applicationName"/>'s: see <see cref="SessionScopedLock{TConnection}"/>.</summary>
-   SessionScopedLock<ICompzeMsSqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeMsSqlConnection> takeTheLock)
+   ///<summary>A lock that a session on this pool's database holds, which <paramref name="takeTheLock"/> takes and <paramref name="releaseTheLock"/><br/>
+   /// releases, on sessions from a driver pool of their own, which the server shows as <paramref name="applicationName"/>'s: see<br/>
+   /// <see cref="SessionScopedLock{TConnection}"/>.</summary>
+   SessionScopedLock<ICompzeMsSqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeMsSqlConnection> takeTheLock, Action<ICompzeMsSqlConnection> releaseTheLock)
    {
-      var unpooledSessions = ConnectionSource.WithConnectionSettings(it =>
-      {
-         it.ApplicationName = applicationName;
-         it.Pooling = false;
-      });
-      return new(() => ICompzeMsSqlConnection.Create(unpooledSessions), takeTheLock);
+      var sessionsOfTheLock = ConnectionSource.WithConnectionSettings(it => it.ApplicationName = applicationName);
+      return new(() => ICompzeMsSqlConnection.Create(sessionsOfTheLock), takeTheLock, releaseTheLock);
    }
 
    public sealed class MsSqlConnectionPool(ConnectionSource<SqlConnection, SqlConnectionStringBuilder> connectionSource)

@@ -13,14 +13,16 @@ class MsSqlSqlLayerSchemaManager
 {
    //Several endpoints joining one domain database create their schemas concurrently - from one process or many - and the
    //scripts' IF-NOT-EXISTS guards are not concurrency-safe DDL. The engine's application lock serializes schema creation
-   //across connections and processes. The lock is session-scoped, so a session of the creation's own holds it, and ending the
-   //session releases it: see SessionScopedLock.
+   //across connections and processes. The lock is session-scoped, so a session of the creation's own holds it until it releases
+   //it: see SessionScopedLock.
    const string AcquireSchemaCreationLockSql =
       """
       DECLARE @lockResult int;
       EXEC @lockResult = sp_getapplock @Resource = 'Compze.SchemaCreation', @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = 60000;
       IF @lockResult < 0 THROW 51000, 'Failed to acquire the schema-creation application lock (Compze.SchemaCreation) within 60 seconds.', 1;
       """;
+
+   const string ReleaseSchemaCreationLockSql = "EXEC sp_releaseapplock @Resource = 'Compze.SchemaCreation', @LockOwner = 'Session';";
 
    ///<summary>The name the database server shows for the session that creates the schema.</summary>
    const string ApplicationNameOfItsSession = "Compze schema creation";
@@ -31,7 +33,9 @@ class MsSqlSqlLayerSchemaManager
 
    public MsSqlSqlLayerSchemaManager(IMsSqlConnectionPool connectionPool, IReadOnlyList<string> schemaCreationScripts)
    {
-      _schemaCreationLock = connectionPool.ASessionScopedLock(ApplicationNameOfItsSession, session => session.ExecuteNonQuery(AcquireSchemaCreationLockSql));
+      _schemaCreationLock = connectionPool.ASessionScopedLock(ApplicationNameOfItsSession,
+                                                              session => session.ExecuteNonQuery(AcquireSchemaCreationLockSql),
+                                                              session => session.ExecuteNonQuery(ReleaseSchemaCreationLockSql));
       _schemaCreationSql = string.Join($"{Environment.NewLine}{Environment.NewLine}", schemaCreationScripts);
    }
 

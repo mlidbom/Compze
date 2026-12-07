@@ -47,5 +47,5 @@ public static class MsSqlTestDatabasesRegistrar
          TestDatabases.RegisterJoiningTheDatabaseOfAnotherProcess(@this, databaseName, sharedReservation, connectionSettings);
    }
 
-   static readonly TestDatabasesOfASqlLayer<SqlConnection, SqlConnectionStringBuilder> TestDatabases = new(reservationLength => IDbPool.MsSql(reservationLength), (database, settings) => database.WithConnectionSettings(settings));
+   static readonly TestDatabasesOfASqlLayer<SqlConnection, SqlConnectionStringBuilder> TestDatabases = new(reservationLength => IDbPool.MsSql(reservationLength), (database, settings) => database.WithConnectionSettings(settings), SqlConnection.ClearPool);
 }

@@ -16,15 +16,20 @@ sealed class ReservedDatabaseConnectionSource<TConnection, TSettings> : Connecti
    ///<summary>The settings Compze set on its connections.</summary>
    readonly ConnectionSettings<TSettings> _settings;
 
-   ///<summary>The source of <paramref name="database"/>'s connections, whose database's package gives it settings with<br/>
-   /// <paramref name="withConnectionSettings"/>, its <c>WithConnectionSettings</c>.</summary>
-   internal ReservedDatabaseConnectionSource(IReservedDatabase<TConnection> database, Func<IReservedDatabase<TConnection>, Action<TSettings>, IReservedDatabase<TConnection>> withConnectionSettings)
-      : this(database, withConnectionSettings, ConnectionSettings<TSettings>.None) {}
+   readonly Action<TConnection> _clearTheDriversPoolOf;
 
-   ReservedDatabaseConnectionSource(IReservedDatabase<TConnection> database, Func<IReservedDatabase<TConnection>, Action<TSettings>, IReservedDatabase<TConnection>> withConnectionSettings, ConnectionSettings<TSettings> settings)
+   ///<summary>The source of <paramref name="database"/>'s connections, whose database's package gives it settings with<br/>
+   /// <paramref name="withConnectionSettings"/>, its <c>WithConnectionSettings</c>, and whose driver's pool of a connection's connection string<br/>
+   /// <paramref name="clearTheDriversPoolOf"/> clears, such as <c>SqlConnection.ClearPool</c>.</summary>
+   internal ReservedDatabaseConnectionSource(IReservedDatabase<TConnection> database, Func<IReservedDatabase<TConnection>, Action<TSettings>, IReservedDatabase<TConnection>> withConnectionSettings, Action<TConnection> clearTheDriversPoolOf)
+      : this(database, withConnectionSettings, clearTheDriversPoolOf, ConnectionSettings<TSettings>.None) {}
+
+   ReservedDatabaseConnectionSource(IReservedDatabase<TConnection> database, Func<IReservedDatabase<TConnection>, Action<TSettings>, IReservedDatabase<TConnection>> withConnectionSettings, Action<TConnection> clearTheDriversPoolOf, ConnectionSettings<TSettings> settings)
+      : base(clearTheDriversPoolOf)
    {
       _database = database;
       _withConnectionSettings = withConnectionSettings;
+      _clearTheDriversPoolOf = clearTheDriversPoolOf;
       _settings = settings;
    }
 
@@ -35,7 +40,7 @@ sealed class ReservedDatabaseConnectionSource<TConnection, TSettings> : Connecti
    internal override ConnectionSettings<TSettings> KnownSettings => _settings;
 
    protected override ConnectionSource<TConnection, TSettings> NewSourceWith(ConnectionSettings<TSettings> more) =>
-      new ReservedDatabaseConnectionSource<TConnection, TSettings>(_withConnectionSettings(_database, more.ApplyTo), _withConnectionSettings, _settings.Then(more));
+      new ReservedDatabaseConnectionSource<TConnection, TSettings>(_withConnectionSettings(_database, more.ApplyTo), _withConnectionSettings, _clearTheDriversPoolOf, _settings.Then(more));
 
    ///<summary>Leaves them to the pool, which decides when this process lets go of them.</summary>
    internal override void LetGoOfIdleConnections() {}

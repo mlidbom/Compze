@@ -29,16 +29,13 @@ interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySql
          it.MaximumPoolSize = (uint)maxPoolSize;
       }));
 
-   ///<summary>A lock that a session on this pool's database holds, which <paramref name="takeTheLock"/> takes, on sessions of its own that the<br/>
-   /// server shows as <paramref name="applicationName"/>'s: see <see cref="SessionScopedLock{TConnection}"/>.</summary>
-   SessionScopedLock<ICompzeMySqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeMySqlConnection> takeTheLock)
+   ///<summary>A lock that a session on this pool's database holds, which <paramref name="takeTheLock"/> takes and <paramref name="releaseTheLock"/><br/>
+   /// releases, on sessions from a driver pool of their own, which the server shows as <paramref name="applicationName"/>'s: see<br/>
+   /// <see cref="SessionScopedLock{TConnection}"/>.</summary>
+   SessionScopedLock<ICompzeMySqlConnection> ASessionScopedLock(string applicationName, Action<ICompzeMySqlConnection> takeTheLock, Action<ICompzeMySqlConnection> releaseTheLock)
    {
-      var unpooledSessions = ConnectionSource.WithConnectionSettings(it =>
-      {
-         it.ApplicationName = applicationName;
-         it.Pooling = false;
-      });
-      return new(() => ICompzeMySqlConnection.Create(unpooledSessions), takeTheLock);
+      var sessionsOfTheLock = ConnectionSource.WithConnectionSettings(it => it.ApplicationName = applicationName);
+      return new(() => ICompzeMySqlConnection.Create(sessionsOfTheLock), takeTheLock, releaseTheLock);
    }
 
    ///<summary>The pool of the connections of <paramref name="connectionSource"/>, which has Compze's settings: <see cref="CompzeMySqlConnectionSettings"/>.</summary>

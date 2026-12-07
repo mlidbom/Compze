@@ -18,14 +18,15 @@ class PgSqlSqlLayerSchemaManager
 {
    //Several endpoints joining one domain database create their schemas concurrently - from one process or many - and the
    //scripts' IF-NOT-EXISTS guards are not concurrency-safe DDL. The engine's advisory lock serializes schema creation
-   //across connections and processes. The lock is session-scoped, so a session of the creation's own holds it, and ending the
-   //session releases it: see SessionScopedLock.
+   //across connections and processes. The lock is session-scoped, so a session of the creation's own holds it until it releases
+   //it: see SessionScopedLock.
    //PostgreSQL scopes an advisory lock to the database it is taken in: the same key taken in two databases of one cluster is
    //two locks. So this lock serializes only the endpoints that share one domain database, never unrelated databases in the
    //cluster (verified on PostgreSQL 18, 2026-11-12).
    //refactor: the database name (current_database()) in the key adds nothing, given that scoping; a constant key serializes
    //   exactly the same endpoints. Drop it with the next change to this package that ships anyway.
    const string AcquireSchemaCreationLockSql = "SELECT pg_advisory_lock(hashtext('Compze.SchemaCreation:' || current_database())::bigint);";
+   const string ReleaseSchemaCreationLockSql = "SELECT pg_advisory_unlock(hashtext('Compze.SchemaCreation:' || current_database())::bigint);";
 
    ///<summary>The name the database server shows for the session that creates the schema.</summary>
    const string ApplicationNameOfItsSession = "Compze schema creation";
@@ -36,7 +37,9 @@ class PgSqlSqlLayerSchemaManager
 
    public PgSqlSqlLayerSchemaManager(IPgSqlConnectionPool connectionPool, IReadOnlyList<string> schemaCreationStatements)
    {
-      _schemaCreationLock = connectionPool.ASessionScopedLock(ApplicationNameOfItsSession, session => session.ExecuteNonQuery(AcquireSchemaCreationLockSql));
+      _schemaCreationLock = connectionPool.ASessionScopedLock(ApplicationNameOfItsSession,
+                                                              session => session.ExecuteNonQuery(AcquireSchemaCreationLockSql),
+                                                              session => session.ExecuteNonQuery(ReleaseSchemaCreationLockSql));
       _schemaCreationStatements = schemaCreationStatements;
    }
 
