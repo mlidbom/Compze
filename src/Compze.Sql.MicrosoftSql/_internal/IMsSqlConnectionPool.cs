@@ -32,14 +32,15 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
 
    ///<summary>The source of sessions from a driver pool of their own on this pool's database, for sessions that hold a lock of the server's<br/>
    /// that a session holds until it releases it or ends, which the server shows as <paramref name="applicationName"/>'s. Whatever the<br/>
-   /// database's own connections are configured with, the pool keeps no idle session for good, and has up to<br/>
-   /// <see cref="PoolsOfSessionsThatHoldLocks.MostSessionsAtOnce"/> at once. It enlists in no transaction, since a lock is its own act.</summary>
+   /// database's own connections are configured with, the pool's size is the driver's default: it keeps no idle session for good, and has<br/>
+   /// up to 100 at once, however many locks a process holds. It enlists in no transaction, since a lock is its own act.</summary>
    ConnectionSource<SqlConnection, SqlConnectionStringBuilder> SessionsThatHoldLocks(string applicationName) =>
       ConnectionSource.WithConnectionSettings(it =>
       {
+         var theDriversDefaults = new SqlConnectionStringBuilder();
          it.ApplicationName = applicationName;
-         it.MinPoolSize = 0;
-         it.MaxPoolSize = PoolsOfSessionsThatHoldLocks.MostSessionsAtOnce;
+         it.MinPoolSize = theDriversDefaults.MinPoolSize;
+         it.MaxPoolSize = theDriversDefaults.MaxPoolSize;
          it.Enlist = false;
       });
 
