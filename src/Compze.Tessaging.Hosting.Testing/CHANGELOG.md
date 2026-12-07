@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.17.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.15.1-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.17.0-alpha
 
 - **`TestingEndpointHost.AwaitFatalStopOfAsync(endpoint)` awaits the stop on a fatal failure that a test expects of an endpoint,** and returns what the endpoint's `Stopped` task faulted with. Disposing the host then doesn't throw it: it throws only the fatal stops no test awaited, so that a test still fails when one of its endpoints stops in a way it didn't expect. Only a stop the endpoint's own fatal failure started counts: for one that disposal or a call of `StopAsync` started, it throws an `InvalidOperationException` once the endpoint has stopped. When the endpoint hasn't stopped within its timeout, 30 seconds unless given, it throws a `TimeoutException`. See the README.
