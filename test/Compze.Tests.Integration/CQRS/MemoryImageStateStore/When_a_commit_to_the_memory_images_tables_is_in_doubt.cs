@@ -41,7 +41,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
    {
       AddTheVocab();
       LoseTheAcknowledgementOfTheChange(() => {});
-      using(var failure = InjectedDatabaseCommandFailure.OfTheNextCommand(ReservedDatabase, sql => sql.Contains("FROM MemoryImageStateStoreTaggregate", StringComparison.Ordinal)))
+      using(InjectedDatabaseCommandFailure.OfTheNextCommand(ReservedDatabase, sql => sql.Contains("FROM MemoryImageStateStoreTaggregate", StringComparison.Ordinal)))
          Invoking(() => ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId)).Must().Throw<DbException>().Which.Message.Must().Contain(InjectedDatabaseCommandFailure.MissingTable);
 
       ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId).Question.Must().Be(CommittedQuestion);
@@ -91,15 +91,12 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
    {
       using var thisWrite = new Activity("Write the vocab whose commit acknowledgement is lost");
       thisWrite.Start();
-      using var listener = new ActivityListener
+      using var listener = new ActivityListener();
+      listener.ShouldListenTo = source => source.Name == "MySqlConnector";
+      listener.Sample = (ref options) => options.Name == "Commit" && options.Parent.SpanId == thisWrite.SpanId ? ActivitySamplingResult.AllData : ActivitySamplingResult.None;
+      listener.ActivityStopped = activity =>
       {
-         ShouldListenTo = source => source.Name == "MySqlConnector",
-         Sample = (ref ActivityCreationOptions<ActivityContext> options) =>
-                     options.Name == "Commit" && options.Parent.SpanId == thisWrite.SpanId ? ActivitySamplingResult.AllData : ActivitySamplingResult.None,
-         ActivityStopped = activity =>
-         {
-            if(activity.OperationName == "Commit" && activity.ParentSpanId == thisWrite.SpanId) throw new IOException("The commit acknowledgement was lost.");
-         }
+         if(activity.OperationName == "Commit" && activity.ParentSpanId == thisWrite.SpanId) throw new IOException("The commit acknowledgement was lost.");
       };
       ActivitySource.AddActivityListener(listener);
       Invoking(() => InUnitOfWorkOf(TheMemoryImage, updater =>

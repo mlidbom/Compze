@@ -1,4 +1,5 @@
 using System.Transactions;
+using Compze.SystemCE;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 
@@ -39,11 +40,7 @@ sealed class UnitsOfWorkAndReloadsGate
    internal void TryRecover(Action recover)
    {
       if(!_state.TryUpdateWhen(it => it.IsFree, it => it.HoldsUnitsOfWorkBack = true, timeout: WaitTimeout.Zero)) return;
-      WhileHoldingUnitsOfWorkBack(() =>
-      {
-         recover();
-         return true;
-      });
+      WhileHoldingUnitsOfWorkBack(recover.ToFunc());
    }
 
    TResult WhileHoldingUnitsOfWorkBack<TResult>(Func<TResult> work)
@@ -57,13 +54,6 @@ sealed class UnitsOfWorkAndReloadsGate
          _state.Update(it => it.HoldsUnitsOfWorkBack = false);
       }
    }
-
-   ///<summary>As <see cref="WhileNoUnitOfWorkIsOpen{TResult}"/>, for <paramref name="work"/> that returns nothing.</summary>
-   internal void WhileNoUnitOfWorkIsOpen(Action work) => WhileNoUnitOfWorkIsOpen(() =>
-   {
-      work();
-      return true;
-   });
 
    sealed class GateState
    {
