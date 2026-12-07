@@ -118,14 +118,19 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       {
          //The server ended this connection. The driver can report that when disposal tries to release its session lock.
          try { DisposeTheFirst(); }
-         catch(DbException failure) when(failure.InnerException is IOException
-                                         || failure is Npgsql.PostgresException { SqlState: "57P01" }
-                                         || failure is Microsoft.Data.SqlClient.SqlException { Class: >= 20 })
+         catch(DbException failure) when(TheDriverReportedTheSessionEnded(failure))
          {
             _theFirstIsDisposed = true;
          }
          await base.DisposeAsyncInternal();
       }
+
+      static bool TheDriverReportedTheSessionEnded(DbException failure) => failure switch
+      {
+         Microsoft.Data.SqlClient.SqlException sqlServer => sqlServer.Class >= 20,
+         Npgsql.PostgresException postgreSql => postgreSql.SqlState == Npgsql.PostgresErrorCodes.AdminShutdown,
+         _ => failure.InnerException is IOException
+      };
 
       [PCT] public async Task handover_waits_for_an_admitted_write_and_loads_its_commit()
       {
