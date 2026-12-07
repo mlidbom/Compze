@@ -398,6 +398,9 @@ failure arrives after that join expires, both report it immediately. The excepti
 phase still running, and whether the endpoint still holds its process lock. Other hosted endpoints begin stopping.
 Active work keeps its scopes. An exactly-once endpoint retains any process lock it still owns until its writers finish. If disposal times out,
 retry it after the outstanding work ends. A failed writer join retains the process lock until exit.</li>
+<li><strong>A failed stop is reported once.</strong> <code>IEndpoint.Stopped</code> faults with what the stop failed on, and <code>StopAsync</code> throws it.
+Disposal throws it only when disposal stopped the endpoint: a failure <code>StopAsync</code> already threw, or a fatal failure the
+endpoint stopped on by itself, isn't thrown again. A host's disposal does the same for each of its endpoints.</li>
 <li><strong>One process at a time.</strong> An exactly-once endpoint runs in one process at a time: starting it in a second process
 fails with <code>EndpointAlreadyRunningInAnotherProcessException</code>. The lock that ensures it dies with its process, so after
 a crash the endpoint can start again at once.</li>
