@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.2.2-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.11.0-alpha (was 0.10.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **The documentation says that a start after a power loss or a system crash while a store was open on the files reads every file once,** rather than trust the cache: such a loss can tear a file and keep its length and last write time.
 
 ## 0.2.1-alpha
 
