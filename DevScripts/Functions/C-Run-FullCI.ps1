@@ -24,10 +24,11 @@ Function C-Run-FullCI {
 
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $true
+    . "$script:CompzeRoot/.github/scripts/lib/GitHubReads.ps1"
     $repository = 'mlidbom/Compze'
     if ($PSCmdlet.ParameterSetName -eq 'Resume') {
         $url = "https://github.com/$repository/actions/runs/$RunId"
-        $commit = gh api "repos/$repository/actions/runs/$RunId" --jq '.head_sha'
+        $commit = InvokeGitHubRead 'api', "repos/$repository/actions/runs/$RunId", '--jq', '.head_sha'
         git -C $script:CompzeRoot fetch --quiet --no-tags --no-write-fetch-head "https://github.com/$repository.git" $commit
     } else {
         if (!$Branch) { $Branch = git -C $script:CompzeRoot symbolic-ref --short HEAD }
@@ -46,7 +47,7 @@ Function C-Run-FullCI {
 
     WaitForCiRunToComplete $repository $RunId
     Write-Host "CI run: $url"
-    $finished = gh run view $RunId --repo $repository --json jobs | ConvertFrom-Json
+    $finished = InvokeGitHubRead 'run', 'view', $RunId, '--repo', $repository, '--json', 'jobs' | ConvertFrom-Json
     foreach ($job in $finished.jobs) {
         if ($job.conclusion -notin 'success', 'skipped') { Write-Host "  $($job.name): $($job.conclusion)" }
     }
