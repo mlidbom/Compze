@@ -35,8 +35,8 @@ partial class TaggregateIndex<TTaggregate, TKey>
       {
          var referencesByKey = new Dictionary<TKey, List<ITaggregateReference<TTaggregate>>>();
          foreach(var filed in _filedByPosition.OfType<FiledTaggregate>())
-            for(var key = 0; key < filed.Keys.Length; key++)
-               if(share.HoldsTheKeyHashedTo(filed.HashCodes[key])) ReferencesUnder(filed.Keys[key]).Add(filed.Reference);
+            for(var index = 0; index < filed.Keys.Length; index++)
+               if(share.HoldsTheKeyHashedTo(filed.HashCodes[index])) ReferencesUnder(filed.Keys[index]).Add(filed.Reference);
 
          foreach(var (key, references) in referencesByKey)
          {
