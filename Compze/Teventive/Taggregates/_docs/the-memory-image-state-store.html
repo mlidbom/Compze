@@ -162,7 +162,8 @@ store keeps its taggregates in memory only.</p>
 whichever storage keeps them. A core's second hardware thread, as with hyperthreading, adds little to that work, and
 takes what slack the machine has from everything else running on it. <code>LoadingOnThreads(4)</code>, declared where the store is
 composed, has a load run on at most four threads, and <code>LoadingOnThreads(1)</code> on the thread that loads alone. The indexes
-are built on the thread that loads.</p>
+are built on the thread that loads. A store kept in tables deserializes and restores each row as it arrives, while the
+rest are still being read.</p>
 <h2 id="reading-taggregates-and-indexes-from-one-committed-state">Reading taggregates and indexes from one committed state</h2>
 <p>A commit can change several taggregates and move them between index keys. To read values that must agree,
 use <code>IMemoryImageStateStore.ConsistentRead</code>. Here the user's email and the ids filed under it come from the same
@@ -199,9 +200,20 @@ finishes the commit from the journal. The files are written, not flushed to the 
 not the machine losing its power.</li>
 <li><strong>A user's <code>Version</code> counts its changes since the store loaded it.</strong> Each load restores it at version 1.</li>
 </ul>
-<p>Compze.Teventive.MemoryImageStateStore.MemoryPack adds a cache that a store kept in files starts from, so that a start
-reads only the files changed since: <code>files =&gt; files.StartingFromAMemoryPackCache().FolderOf&lt;User&gt;(&quot;users&quot;)</code>. Each class's
-cache is in parts of at most 1,000 snapshots, which a start reads on several threads.</p>
+<h2 id="starting-from-a-cache">Starting from a cache</h2>
+<p>Compze.Teventive.MemoryImageStateStore.MemoryPack adds a cache that a store starts from: the snapshots of an earlier start,
+kept with MemoryPack, which a start reads far faster than their JSON. Each class's snapshot type must be one MemoryPack
+serializes, such as a <code>[MemoryPackable]</code> class. Each class's cache is in parts of at most 1,000 snapshots, which a start
+reads on several threads, and the store writes it anew whenever a start finds it out of date.</p>
+<ul>
+<li><strong>Kept in files:</strong> <code>files =&gt; files.StartingFromAMemoryPackCache().FolderOf&lt;User&gt;(&quot;users&quot;)</code> keeps the cache in the
+store's own folder. A start reads only the files that are new, or whose length or last write time changed since.</li>
+<li><strong>Kept in tables:</strong> <code>rows =&gt; rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder)).ClassNamed&lt;User&gt;(&quot;user&quot;)</code>
+keeps the cache in a folder of the store's own on the application's machine. A start reads each row's id and the hash
+of its snapshot, takes from the cache each snapshot it holds with that hash, and reads only the other rows. The
+database computes the hash whenever a row is written, so a row that changed by any means, such as a restored backup or
+a change by hand, is read, never taken from the cache as it was.</li>
+</ul>
 
 </article>
 
