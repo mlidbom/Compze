@@ -8,7 +8,9 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 /// has happened, and a start after a crash finishes it.</summary>
 ///<remarks>The paths are relative to the store's folder, so a journal still works if the folder has moved since the crash.<br/>
 /// A journal is first written under a temporary name and then renamed, so a crash while writing it leaves no journal: that<br/>
-/// commit didn't happen, and its temporary files are deleted at the next start.</remarks>
+/// commit didn't happen, and its temporary files are deleted at the next start.<br/>
+/// Neither the journal nor the files are flushed to the disk, so a crash of the process is all a journal is sure to outlive. A power loss or a<br/>
+/// system crash can tear it, and the next start then fails, naming the journal and saying what to do.</remarks>
 sealed class CommitJournal
 {
    const string JournalExtension = ".journal";
@@ -67,8 +69,7 @@ sealed class CommitJournal
       if(!files.FolderExists(ownFolder)) return;
       foreach(var journal in files.FilesIn(ownFolder, includingSubfolders: false).Select(it => it.FullPath).Where(it => it.EndsWith(JournalExtension, StringComparison.OrdinalIgnoreCase)))
       {
-         var content = JsonSerializer.Deserialize<Content>(files.ReadAllText(journal))._assert().NotNull();
-         new CommitJournal(files, storesFolder, content).CarryOut();
+         new CommitJournal(files, storesFolder, ContentOf(journal)).CarryOut();
          files.Delete(journal);
       }
 
@@ -76,7 +77,28 @@ sealed class CommitJournal
 
       static bool IsLeftOverByACommitThatNeverHappened(string file) =>
          file.EndsWith(TemporaryFileExtension, StringComparison.OrdinalIgnoreCase) || file.EndsWith(JournalBeingWrittenExtension, StringComparison.OrdinalIgnoreCase);
+
+      Content ContentOf(string journal)
+      {
+         try
+         {
+            return JsonSerializer.Deserialize<Content>(files.ReadAllText(journal))._assert().NotNull();
+         }
+         catch(JsonException exception)
+         {
+            throw TornJournal(journal, exception);
+         }
+      }
    }
+
+   ///<summary>The failure of a start that finds <paramref name="journal"/> isn't JSON, as <paramref name="exception"/> says: a crash of the<br/>
+   /// process leaves a journal whole or none, under its temporary name, so a power loss or a system crash most likely tore it.</summary>
+   static InvalidOperationException TornJournal(string journal, JsonException exception) =>
+      new($"The memory image state store can't read {journal}, the journal of a commit a crash interrupted: {exception.Message} "
+        + "A power loss or a system crash most likely tore it: the store doesn't flush its journals and files to the disk. That commit may be partly done, some of its files in place and others not. "
+        + "If the store's files are in version control, restore them from there, and delete the journal. Otherwise delete the journal, accepting that the files may hold part of that commit. "
+        + "The store then starts without finishing it, and deletes its temporary files.",
+          exception);
 
    ///<summary>Renames each temporary file that still exists, and deletes each file to delete that still exists: a crash may have come<br/>
    /// after some of them, so carrying out a journal again does only what is left.</summary>
