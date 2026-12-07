@@ -437,7 +437,7 @@ public abstract partial class Endpoint : IEndpoint
    {
       if(_stopping._assert().NotNull().StartedByDisposal) return _stoppingFinished.Task.Exception?.InnerExceptions ?? [];
       if(!ReportedFatalFailureWithWorkStillRunning) return [];
-      return FailuresIn(_stoppingFinished.Task).Except(FailuresIn(_stopped.Task)).ToList();
+      return [..FailuresIn(_stoppingFinished.Task).Except(FailuresIn(_stopped.Task))];
 
       static IEnumerable<Exception> FailuresIn(Task task) => task.Exception?.Flatten().InnerExceptions ?? [];
    }
