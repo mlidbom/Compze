@@ -118,7 +118,12 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       {
          //The server ended this connection. The driver can report that when disposal tries to release its session lock.
          try { DisposeTheFirst(); }
-         catch(System.Data.Common.DbException) { _theFirstIsDisposed = true; }
+         catch(DbException failure) when(failure.InnerException is IOException
+                                         || failure is Npgsql.PostgresException { SqlState: "57P01" }
+                                         || failure is Microsoft.Data.SqlClient.SqlException { Class: >= 20 })
+         {
+            _theFirstIsDisposed = true;
+         }
          await base.DisposeAsyncInternal();
       }
 
@@ -163,6 +168,10 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          var otherId = new EntityId(Guid.NewGuid());
          Invoking(() => InUnitOfWorkOf(TheFirst, store => store.Add(StoredVocab.Create(otherId, "nomu"))))
            .Must().Throw<TransactionAbortedException>().Which.ToString().Must().Contain("lost its lock");
+         Invoking(() => InUnitOfWorkOf(TheFirst, store => store.GetForUpdate<StoredVocab>(VocabId).Delete()))
+           .Must().Throw<TransactionAbortedException>().Which.ToString().Must().Contain("lost its lock");
+         Invoking(() => TheFirst.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage())
+           .Must().Throw<Exception>().Which.ToString().Must().Contain("lost its lock");
          TheSecond.Dispose();
          using var fresh = _composition.CloneAndBuild();
          ReaderOf(fresh).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
