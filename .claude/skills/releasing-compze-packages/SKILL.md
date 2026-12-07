@@ -20,7 +20,8 @@ running, or have failed: a failed `nuget-org` is rerun on its own, and holds not
 refuses to pack, and `C-Prepare-Release` and `C-SimulateRelease` refuse to run, by what the preceding release's run
 shows (`.github/scripts/lib/ReleaseRunsStillPublishing.ps1`): run before then, they would take its packages for the next
 release's own. So start the next release's preparation the moment the preceding one is on main: the tools stop it only
-at the one step that must wait, for the minutes `shared-feed` and `github-releases` take, and say when to run it again.
+at the one step that must wait. If it stops there, run `C-Wait-ForReleaseToFinishPublishing -RunId <preceding-run-id>`
+and resume preparation once it returns. Omitting `-RunId` follows the latest Create Releases run on main.
 
 ## Prepare after the last merge of main
 
@@ -61,14 +62,10 @@ release notes on nuget.org.
 
 1. Commit the release preparation on the work branch. Run `C-Build` locally and check for zero warnings. On threadripper
    run `pwsh ~/.claude/src/run-on-threadripper.ps1 -Checkout <worktree> -Command 'Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking; C-Test -All'`.
-2. Push the branch, then start a full CI run on it: a push to a work branch starts none.
-   `gh workflow run ci.yml --repo mlidbom/Compze --ref <branch>`, with no `-f` choices, then
-   `gh run list --workflow ci.yml --commit <full-sha>`. The CI matrix includes Release on Linux. A partial run, started
-   with choices to test part of the matrix, is for checking a change confined to one persistence layer or transport, or a
-   flake, along the way (`ci.yml`'s header says how); it never verifies a release, and the gate refuses it.
-   Run `.github/scripts/Assert-CiPassedForCommit.ps1 -Repository mlidbom/Compze -CommitSha <full-sha>` to verify coverage.
-   The gate checks that the covering run actually ran its test jobs and every job passed. Investigate CI failures with
-   the diagnosing-ci-flakiness skill.
+2. Push the branch, then run `C-Run-FullCI -Branch <branch>` from its DevScripts module. A Codex haigent asks its
+   Claude peer to run the command. It starts full CI, waits for its run on the pushed SHA, and ends with
+   `Assert-CiPassedForCommit.ps1`'s verdict. The gate checks that the covering run ran the full test matrix,
+   including Release on Linux, and every job passed. Investigate failures with the diagnosing-ci-flakiness skill.
 3. Send `compze-owner-rep` the SHA, packages and verification results. On its go, fast-forward main in `C:\Dev\Compze`
    to that SHA and push main from there. Record the UTC time of the successful push. If main has advanced away from the
    branch, integrate it, review the preparation against the new release tags, verify and get the go for the new commit.
@@ -78,6 +75,8 @@ release notes on nuget.org.
 
 ## Follow Create Releases
 
+- Run `C-Wait-ForReleaseToFinishPublishing -RunId <create-releases-run-id>`. When it returns,
+  tell `compze-owner-rep` immediately so it can notify consumers and start the next release.
 - The workflow builds Release, runs `C-Pack -CI -NoBuild`, selects the releasable packages and validates their changelogs,
   dependency floors, exact versions and runtime binding. One artifact supplies the same nupkg bytes to the `shared-feed`,
   `github-releases` and `nuget-org` jobs.
@@ -85,8 +84,7 @@ release notes on nuget.org.
   public feed returns the original bytes of every version. Consumers' machines and CI can restore at this point.
   [Consumer configuration](../../../dev_docs/consumer-nuget-sources.md)
 - `github-releases` starts once `shared-feed` has succeeded, and creates each version's GitHub release at the built
-  commit, which tags the version. Once it has succeeded, the release has finished publishing: tell `compze-owner-rep`
-  immediately, so it can notify consumers and start the next release.
+  commit, which tags the version. Once both jobs have succeeded, the release has finished publishing.
 - `nuget-org` uses Trusted Publishing to push the versions to nuget.org, and nothing waits for it. On a partial failure,
   rerun the failed jobs of the same workflow run so they reuse its packed artifact: a rerun of `github-releases` leaves
   alone the releases it made, and a rerun of `nuget-org` skips the versions nuget.org already has.
@@ -95,8 +93,8 @@ release notes on nuget.org.
 - The release doesn't remove its versions from the shared feed. A daily workflow of mlidbom/nuget-feed removes each
   version a week after nuget.org lists it, and fails, naming the version, when nuget.org doesn't serve one a day after it
   entered the shared feed. [The shared feed's pruning](https://github.com/mlidbom/nuget-feed#pruning)
-- **Nobody waits for `nuget-org` or `website`.** Once `shared-feed` and `github-releases` have succeeded,
-  `nuget-org` is running, and you have told `compze-owner-rep`, the release is done for you: go on with your next work,
+- **Nobody waits for `nuget-org` or `website`.** Once the command returns and you have told
+  `compze-owner-rep`, the release is done for you: go on with your next work,
   or end. `compze-owner-rep` checks the run's outcome before it starts the next release, and has a failed job rerun.
   Magnus, 2026-12-05, on an aigent "Waiting for prune and compze.net to finish" before starting its next step: "Hmm.
   Nothing waits huh...", and on releases waiting for nuget.org: "No more waiting for nuget please".

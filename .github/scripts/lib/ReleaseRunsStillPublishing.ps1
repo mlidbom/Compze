@@ -36,16 +36,20 @@ function GetUnfinishedReleaseRuns([string]$Repository) {
 }
 
 function GetUnfinishedPublishingJobs([string]$Repository, $Run) {
-    # Those of the run's pack, shared-feed and github-releases jobs that haven't completed. GitHub lists a job only once it
-    # has started, so one it doesn't list hasn't finished either. shared-feed calls a reusable workflow: GitHub lists its
-    # jobs as "shared-feed / <job>", and the job as "shared-feed" when it was skipped.
-    $jobs = @(gh api "repos/$Repository/actions/runs/$($Run.Id)/jobs?per_page=100" --paginate `
-                  --jq '.jobs[] | [.name, .status] | @tsv' | ForEach-Object {
-        $fields = $_ -split "`t"
-        [PSCustomObject]@{ Name = $fields[0]; Status = $fields[1] }
-    })
+    $release = GetCreateReleasesRun $Repository $Run.Id
     foreach ($publishingJob in 'pack', 'shared-feed', 'github-releases') {
-        $listed = @($jobs | Where-Object { $_.Name -eq $publishingJob -or $_.Name -like "$publishingJob / *" })
-        if ($listed.Count -eq 0 -or @($listed | Where-Object { $_.Status -ne 'completed' }).Count -gt 0) { $publishingJob }
+        $job = GetReleaseJob $release $publishingJob
+        if (!$job -or $job.status -ne 'completed') { $publishingJob }
     }
+}
+
+function GetCreateReleasesRun([string]$Repository, [long]$RunId) {
+    $run = gh run view $RunId --repo $Repository --json workflowName,url,status,jobs | ConvertFrom-Json
+    if ($run.workflowName -cne 'Create Releases') { throw "$($run.url) is a '$($run.workflowName)' run. Expected Create Releases." }
+    return $run
+}
+
+function GetReleaseJob($Run, [string]$JobName) {
+    # GitHub lists the reusable workflow's job as "shared-feed / publish", or just "shared-feed" when skipped.
+    $Run.jobs | Where-Object { $_.name -ceq $JobName -or ($JobName -ceq 'shared-feed' -and $_.name -ceq 'shared-feed / publish') }
 }
