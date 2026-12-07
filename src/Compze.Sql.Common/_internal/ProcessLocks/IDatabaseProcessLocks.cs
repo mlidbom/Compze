@@ -22,7 +22,11 @@ interface IDatabaseProcessLocks
    ///<remarks>Takes no part in an ambient transaction: the lock is its own act.</remarks>
    IDatabaseProcessLockHold? TryTake(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld);
 
-   ///<summary>As <see cref="TryTake"/>, holding no thread while it waits.</summary>
+   ///<summary>As <see cref="TryTake(string,string,WaitTimeout,Action{Exception})"/>, running <paramref name="onTaken"/> on the same live session
+   /// before handing out the hold. A new holder can therefore publish its ownership in the order the server grants the lock.</summary>
+   IDatabaseProcessLockHold? TryTake(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<DbConnection>? onTaken);
+
+   ///<summary>As <see cref="TryTake(string,string,WaitTimeout,Action{Exception})"/>, holding no thread while it waits.</summary>
    Task<IDatabaseProcessLockHold?> TryTakeAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld);
 
    ///<summary>Who last recorded itself as the holder of the lock named <paramref name="lockName"/>: what it holds it for, which process it<br/>

@@ -65,7 +65,10 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
 
    static string ReadTheHolderSql => $"SELECT {Holders.Holder} FROM {Holders.TableName} WHERE {Holders.LockName} = @{Holders.LockName}";
 
-   public IDatabaseProcessLockHold? TryTake(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld)
+   public IDatabaseProcessLockHold? TryTake(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld) =>
+      TryTake(lockName, purpose, waitTimeout, onLostWhileHeld, onTaken: null);
+
+   public IDatabaseProcessLockHold? TryTake(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<DbConnection>? onTaken)
    {
       DatabaseProcessLockHolder.AssertIsALockName(lockName);
       var holder = DatabaseProcessLockHolder.ThisProcessTakingItFor(purpose);
@@ -85,6 +88,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          //On the session that now holds the lock, before the hold is handed out: for whoever is refused the lock afterwards, the lock and
          //its recorded holder are one fact.
          using(var record = RecordTheHolderCommand(session, lockName, holder)) record.ExecuteNonQuery();
+         onTaken?.Invoke(session);
          isHandedOut = true; //The hold owns the session now: it holds the lock by holding the session.
          return TheHoldOfTheLockOn(session, lockName, onLostWhileHeld);
       }

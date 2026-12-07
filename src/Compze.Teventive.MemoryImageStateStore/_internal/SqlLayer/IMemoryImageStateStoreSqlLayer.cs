@@ -14,14 +14,15 @@ interface IMemoryImageStateStoreSqlLayer
    IReadOnlyList<TaggregateRow> ReadAll(IReadOnlyList<string> classNames);
 
    ///<summary>Inside the ambient transaction: writes the row of each of <paramref name="saved"/>, adding it for a new taggregate, and deletes<br/>
-   /// the row of each of <paramref name="deleted"/>.</summary>
-   void Write(IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted);
+   /// the row of each of <paramref name="deleted"/>. Admits the write only for the current <paramref name="ownershipGeneration"/>,<br/>
+   /// holding admission until the transaction ends.</summary>
+   void Write(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted);
 
    ///<summary>Takes the domain database's process lock named <paramref name="lockName"/> for <paramref name="purpose"/>, waiting at most<br/>
    /// <paramref name="waitTimeout"/> for another holder to release it, and returns the hold, whose disposal releases it: or null if another<br/>
-   /// holder still holds it. <paramref name="onLostWhileHeld"/> reports the lock lost without being released, as when the database session<br/>
+   /// holder still holds it. Before returning, advances the ownership generation on the session holding the lock and gives it to <paramref name="onGenerationTaken"/>. <paramref name="onLostWhileHeld"/> reports the lock lost without being released, as when the database session<br/>
    /// holding it dies. The database package's process lock, which an exactly-once endpoint takes too, under another name.</summary>
-   IDisposable? TryTakeProcessLock(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld);
+   IDisposable? TryTakeTablesLock(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken);
 
    ///<summary>Who holds the process lock named <paramref name="lockName"/>, as it recorded itself: what for, which process, on which machine,<br/>
    /// and since when; null when it took the lock this instant and hasn't recorded itself yet, or when its record is gone, as with tables<br/>
@@ -32,6 +33,10 @@ interface IMemoryImageStateStoreSqlLayer
    static class TableSchemaStrings
    {
       internal const string TaggregateTable = "MemoryImageStateStoreTaggregate";
+      internal const string Ownership = "MemoryImageStateStoreOwnership";
+      internal const string Generation = nameof(Generation);
+      internal const string OwnershipLost = "The memory image lost its lock on the tables in the domain database. Dispose its container and load a new memory image.";
+
       internal const string Id = nameof(Id);
       internal const string ClassName = nameof(ClassName);
       internal const string Snapshot = nameof(Snapshot);

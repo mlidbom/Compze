@@ -31,6 +31,8 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    readonly WaitTimeout _waitForTheTables;
    readonly StorageLock _theTablesLock;
 
+   long _ownershipGeneration;
+
    //Set on the lock's keepalive task when the session holding it dies.
    volatile Exception? _theTablesLockWasLostBecause;
 
@@ -61,7 +63,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    ///<summary>Takes the domain database's process lock on the tables, for the first load, waiting at most as long as declared for another<br/>
    /// memory image to release it, or throws that memory image's refusal.</summary>
    IDisposable TakeTheTablesLock() =>
-      _sqlLayer.TryTakeProcessLock(TheTablesLockName, StorageHeldByAnotherMemoryImage.PurposeOfTheLock(WhereItIsKept), _waitForTheTables, RecordThatTheTablesLockWasLost)
+      _sqlLayer.TryTakeTablesLock(TheTablesLockName, StorageHeldByAnotherMemoryImage.PurposeOfTheLock(WhereItIsKept), _waitForTheTables, RecordThatTheTablesLockWasLost, generation => _ownershipGeneration = generation)
    ?? throw StorageHeldByAnotherMemoryImage.Refusal(WhereItIsKept, _sqlLayer.ProcessLockHolder(TheTablesLockName), _waitForTheTables);
 
    void RecordThatTheTablesLockWasLost(Exception sessionDeath)
@@ -96,7 +98,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
          AssertTheTablesLockIsNotLost();
          var rows = toSave.Select(RowToSave).ToList();
          Transaction.Current._assert().NotNull();
-         _sqlLayer.Write(rows, toDelete);
+         _sqlLayer.Write(_ownershipGeneration, rows, toDelete);
          return new WrittenInTheTransaction(underWay);
       });
    }
@@ -106,7 +108,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    {
       AssertTheTablesLockIsNotLost();
       var rows = everything.Select(RowToSave).ToList();
-      TransactionScopeCe.Execute(() => _sqlLayer.Write(rows, deleted: []), TransactionScopeOption.RequiresNew);
+      TransactionScopeCe.Execute(() => _sqlLayer.Write(_ownershipGeneration, rows, deleted: []), TransactionScopeOption.RequiresNew);
    });
 
    TaggregateRowToSave RowToSave(TaggregateSnapshot snapshot) =>

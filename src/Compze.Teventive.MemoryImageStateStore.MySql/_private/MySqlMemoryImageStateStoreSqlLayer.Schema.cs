@@ -18,5 +18,15 @@ partial class MySqlMemoryImageStateStoreSqlLayer
        ENGINE = InnoDB
        DEFAULT CHARACTER SET = utf8mb4;
 
+       CREATE TABLE IF NOT EXISTS {Schema.Ownership} (Slot INT PRIMARY KEY CHECK (Slot = 1), {Schema.Generation} BIGINT NOT NULL) ENGINE = InnoDB;
+
+       CREATE PROCEDURE IF NOT EXISTS AdmitMemoryImageWrite(IN expectedGeneration BIGINT)
+       SQL SECURITY INVOKER
+       BEGIN
+          IF NOT EXISTS (SELECT 1 FROM {Schema.Ownership} WHERE Slot = 1 AND {Schema.Generation} = expectedGeneration FOR SHARE) THEN
+             SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '{Schema.OwnershipLost}';
+          END IF;
+       END;
+
        """;
 }

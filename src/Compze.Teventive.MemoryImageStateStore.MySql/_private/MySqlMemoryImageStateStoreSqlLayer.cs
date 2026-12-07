@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Compze.Abstractions;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
@@ -23,8 +24,21 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _processLocks = processLocks;
    }
 
-   public IDisposable? TryTakeProcessLock(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld) =>
-      _processLocks.TryTake(lockName, purpose, waitTimeout, onLostWhileHeld);
+   public IDisposable? TryTakeTablesLock(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken) =>
+      _processLocks.TryTake(lockName, purpose, waitTimeout, onLostWhileHeld, session => onGenerationTaken(TakeOwnership(session)));
+
+   const string CheckOwnership = "CALL AdmitMemoryImageWrite(@expectedGeneration);\n";
+
+   static long TakeOwnership(DbConnection session)
+   {
+      using var command = session.CreateCommand();
+      command.CommandText = $"""
+         INSERT INTO {Schema.Ownership} (Slot, {Schema.Generation}) VALUES (1, 1)
+         ON DUPLICATE KEY UPDATE {Schema.Generation} = {Schema.Generation} + 1;
+         SELECT {Schema.Generation} FROM {Schema.Ownership} WHERE Slot = 1;
+         """;
+      return (long)command.ExecuteScalar()!;
+   }
 
    public string? ProcessLockHolder(string lockName) => _processLocks.HolderOf(lockName);
 
@@ -50,11 +64,12 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       return string.Join(", ", classNames.Select((_, index) => $"@{Schema.ClassName}{index}"));
    }
 
-   public void Write(IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted) =>
+   public void Write(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted) =>
       _connectionPool.UseConnection(connection =>
       {
+         var needsAdmission = true;
          foreach(var row in saved)
-            connection.UseCommand(command => command.SetCommandText($"""
+            connection.UseCommand(command => Execute(command.SetCommandText($"""
                                                                      INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.ClassName}, {Schema.Snapshot})
                                                                      VALUES (@{Schema.Id}, @{Schema.ClassName}, @{Schema.Snapshot}) AS Written
                                                                      ON DUPLICATE KEY UPDATE {Schema.ClassName} = Written.{Schema.ClassName},
@@ -62,11 +77,21 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
                                                                      """)
                                                     .AddParameter(Schema.Id, row.Id.Value)
                                                     .AddVarcharParameter(Schema.ClassName, Schema.ClassNameLength, row.ClassName)
-                                                    .AddParameter(Schema.Snapshot, MySqlDbType.LongText, row.Snapshot)
-                                                    .ExecuteNonQuery());
+                                                    .AddParameter(Schema.Snapshot, MySqlDbType.LongText, row.Snapshot)));
          foreach(var id in deleted)
-            connection.UseCommand(command => command.SetCommandText($"DELETE FROM {Schema.TaggregateTable} WHERE {Schema.Id} = @{Schema.Id};")
-                                                    .AddParameter(Schema.Id, id.Value)
-                                                    .ExecuteNonQuery());
+            connection.UseCommand(command => Execute(command.SetCommandText($"DELETE FROM {Schema.TaggregateTable} WHERE {Schema.Id} = @{Schema.Id};")
+                                                    .AddParameter(Schema.Id, id.Value)));
+         if(needsAdmission) connection.UseCommand(command => Execute(command));
+
+         void Execute(MySqlCommand command)
+         {
+            if(needsAdmission)
+            {
+               command.CommandText = CheckOwnership + command.CommandText;
+               command.AddParameter("expectedGeneration", ownershipGeneration);
+               needsAdmission = false;
+            }
+            command.ExecuteNonQuery();
+         }
       });
 }

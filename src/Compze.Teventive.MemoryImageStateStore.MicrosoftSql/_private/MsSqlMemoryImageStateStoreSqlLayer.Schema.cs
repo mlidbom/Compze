@@ -17,5 +17,8 @@ partial class MsSqlMemoryImageStateStoreSqlLayer
                CONSTRAINT PK_{Schema.TaggregateTable} PRIMARY KEY CLUSTERED ({Schema.Id})
            );
 
+       IF OBJECT_ID('{Schema.Ownership}', 'U') IS NULL
+          CREATE TABLE {Schema.Ownership} (Slot int PRIMARY KEY CHECK (Slot = 1), {Schema.Generation} bigint NOT NULL);
+
        """;
 }

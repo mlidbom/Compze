@@ -18,6 +18,7 @@ using Compze.Tests.Infrastructure.Sql;
 using System.Globalization;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
+using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -112,6 +113,40 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          try { DisposeTheFirst(); }
          catch(System.Data.Common.DbException) { _theFirstIsDisposed = true; }
          await base.DisposeAsyncInternal();
+      }
+
+      [PCT] public async Task handover_waits_for_an_admitted_write_and_loads_its_commit()
+      {
+         var prepared = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
+         var loadStarted = IThreadGate.NewOpen(WaitTimeout.Seconds(15));
+         var loaded = IThreadGate.NewOpen(WaitTimeout.Seconds(15));
+         var writer = TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWorkOf(TheFirst, store =>
+         {
+            store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat");
+            new VolatileLambdaTransactionParticipant(onPrepare: () => prepared.AwaitPassThrough()).EnsureEnlistedInAnyAmbientTransaction();
+         }));
+
+         string? meaning = null;
+         Task load = Task.CompletedTask;
+         try
+         {
+            await prepared.AwaitQueueLengthEqualToAsync(1);
+            EndTheLockSession();
+            load = TaskCE.RunOnDedicatedThreadAsync(() =>
+            {
+               loadStarted.AwaitPassThrough();
+               meaning = ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Meaning;
+               loaded.AwaitPassThrough();
+            });
+            await loadStarted.AwaitPassedThroughCountEqualToAsync(1);
+            loaded.TryAwaitPassedThroughCountEqualTo(1, WaitTimeout.Milliseconds(300)).Must().BeFalse();
+         }
+         finally
+         {
+            prepared.Open();
+            await Task.WhenAll(writer, load);
+         }
+         meaning.Must().Be("to eat");
       }
 
       [PCT] public void after_handover_only_the_successor_can_commit()
