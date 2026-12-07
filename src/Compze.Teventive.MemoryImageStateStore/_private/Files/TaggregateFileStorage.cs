@@ -2,6 +2,7 @@ using System.Text;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
+using Compze.Internals.SystemCE;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Teventive.Taggregates._internal;
@@ -31,6 +32,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    readonly bool _isAcceptingNonAtomicCommitsWithADatabase;
    readonly WaitTimeout _waitForTheFiles;
    readonly IThreadShared<StoredFiles> _storedFiles = IThreadShared.New(new StoredFiles());
+   readonly OpenStoreMarker _openStoreMarker;
    readonly StorageLock _theStoresLock;
 
    ///<summary>The storage of the files <paramref name="jsonFiles"/> describes, on <paramref name="files"/>:<br/>
@@ -44,37 +46,58 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       _isAcceptingNonAtomicCommitsWithADatabase = isAcceptingNonAtomicCommitsWithADatabase;
       _waitForTheFiles = waitForTheFiles;
       _loadCache = loadCache;
+      _openStoreMarker = new OpenStoreMarker(files, jsonFiles.OwnFolder);
       _theStoresLock = new StorageLock(_jsonFiles.Folder, take: TakeTheStoresLock);
    }
 
    ///<summary>Takes the store's lock, at the first load, then finishes any commit a crash interrupted, and loads every file of every class:<br/>
-   /// from the load cache where it holds the file unchanged, by reading the file otherwise.</summary>
+   /// from the load cache where it holds the file unchanged, by reading the file otherwise. Every file is read, the cache aside, when the<br/>
+   /// store before this one never closed and the machine has started since: see <see cref="OpenStoreMarker"/>. Once every file is loaded,<br/>
+   /// writes the marker that this store is open, at its first load to get that far.</summary>
    ///<remarks>The lock comes first: it is what makes every journal and temporary file in the store's own folder a crash's leftovers, since no<br/>
    /// other memory image can be preparing or carrying out a commit there.</remarks>
    public IReadOnlyList<TaggregateSnapshot> LoadAll() => _theStoresLock.WhileLoading<IReadOnlyList<TaggregateSnapshot>>(() =>
    {
+      var mayAFileBeTorn = _openStoreMarker.IsLeftFromBeforeTheMachineLastStarted;
       CommitJournal.FinishInterruptedCommits(_files, _jsonFiles.Folder, _jsonFiles.OwnFolder);
-      var loaded = _jsonFiles.Classes.SelectMany(LoadTheFilesOf).ToList();
+      var loaded = _jsonFiles.Classes.SelectMany(files => LoadTheFilesOf(files, discardingTheLoadCache: mayAFileBeTorn)).ToList();
+      _openStoreMarker.WriteOnceEveryFileIsLoaded();
       _storedFiles.Locked(it => it.ReplaceWith(loaded.Select(load => (load.Taggregate!.Id.Value, load.File))));
       return [..loaded.Select(it => it.Snapshot)];
    });
 
    ///<summary>Takes the store's lock in its own folder, for the first load, waiting at most as long as declared for another memory image to<br/>
-   /// release it, or throws that memory image's refusal.</summary>
-   IDisposable TakeTheStoresLock() =>
-      _files.TryTakeTheStoresLock(_jsonFiles.OwnFolder, StorageHeldByAnotherMemoryImage.PurposeOfTheLock(_jsonFiles.Folder), _waitForTheFiles)
-   ?? throw StorageHeldByAnotherMemoryImage.Refusal(_jsonFiles.Folder, _files.HolderOfTheStoresLock(_jsonFiles.OwnFolder), _waitForTheFiles);
+   /// release it, or throws that memory image's refusal. Releasing the lock first deletes the marker that this store is open.</summary>
+   IDisposable TakeTheStoresLock()
+   {
+      var theLock = _files.TryTakeTheStoresLock(_jsonFiles.OwnFolder, StorageHeldByAnotherMemoryImage.PurposeOfTheLock(_jsonFiles.Folder), _waitForTheFiles)
+                 ?? throw StorageHeldByAnotherMemoryImage.Refusal(_jsonFiles.Folder, _files.HolderOfTheStoresLock(_jsonFiles.OwnFolder), _waitForTheFiles);
+      return new Disposable(() =>
+      {
+         try
+         {
+            _openStoreMarker.DeleteAsTheStoreCloses();
+         }
+         finally
+         {
+            theLock.Dispose();
+         }
+      });
+   }
 
    ///<summary>Whether <paramref name="loaded"/> holds the state <paramref name="heldSnapshot"/> holds, as the files hold state: see<br/>
    /// <see cref="SnapshotJson.HoldTheSameState"/>.</summary>
    public bool HoldTheSameState(TaggregateSnapshot loaded, object heldSnapshot) => _jsonFiles.Snapshots.HoldTheSameState(loaded, heldSnapshot);
 
-   IReadOnlyList<LoadedFile> LoadTheFilesOf(FilesOfAClass files)
+   ///<summary>Loads every file of <paramref name="files"/>' class: those the load cache holds unchanged from it, and every other by reading<br/>
+   /// it, after deleting the cache unread if <paramref name="discardingTheLoadCache"/>. Then writes the cache anew if it no longer holds.</summary>
+   IReadOnlyList<LoadedFile> LoadTheFilesOf(FilesOfAClass files, bool discardingTheLoadCache)
    {
       var taggregateClass = _jsonFiles.Snapshots.DeclaredClass(files.TaggregateClass);
       if(_loadCache == null) return [..files.Files(_files).Select(file => Load(taggregateClass, file, cachedSnapshot: null))];
 
       var cacheFile = LoadCacheFileOf(files);
+      if(discardingTheLoadCache) CommitJournal.RetriedWhileAnotherProgramHoldsTheFile(() => _files.Delete(cacheFile));
       var cached = OpenTheLoadCache(cacheFile, taggregateClass);
       var loaded = files.Files(_files).Select(file => Load(taggregateClass, file, cached.SnapshotOf(file))).ToList();
       if(cached.ContentAfter([..loaded.Select(it => new LoadedSnapshot(it.File, it.Snapshot.Snapshot))]) is {} content) WriteWhole(cacheFile, content);

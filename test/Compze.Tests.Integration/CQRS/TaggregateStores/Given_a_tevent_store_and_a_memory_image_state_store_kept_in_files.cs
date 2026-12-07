@@ -58,7 +58,8 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
 
    string StoresOwnFolder => Path.Combine(_folder.FullName, ".state-store");
 
-   IReadOnlyList<string> FilesInTheStoresOwnFolder => [..Files.Paths.Where(it => it.StartsWith(StoresOwnFolder, StringComparison.OrdinalIgnoreCase))];
+   ///<summary>Every file in the store's own folder but those it keeps while it is open.</summary>
+   IReadOnlyList<string> FilesInTheStoresOwnFolder => [..Files.Paths.Where(it => it.StartsWith(StoresOwnFolder, StringComparison.OrdinalIgnoreCase) && !FilesKeptWhileAStoreIsOpen.Include(it))];
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => Container.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
 

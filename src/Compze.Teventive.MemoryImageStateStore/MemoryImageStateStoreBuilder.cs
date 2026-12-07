@@ -181,7 +181,10 @@ public sealed class MemoryImageStateStoreBuilder
                                    .ResolvingFromTheRoot(servicesTheFolderIsFoundWith)
                                    .CreatedBy((IRootResolver resolver, ITaggregateSnapshotSerializer serializer) =>
                                                  new TaggregateJsonFiles(folderWith(resolver), files.Declarations, new SnapshotJson(serializer, DeclaredClasses(resolver)))));
-      if(files.IsOnAFileSystemInMemory) _registrar.Register(Singleton.For<IFileSystemInMemory, FileSystemInMemory>().CreatedBy(() => new FileSystemInMemory()));
+      if(files.IsOnAFileSystemInMemory)
+         _registrar.Register(files.FileSystemInMemoryOfAnotherContainer is {} anotherContainers
+                                ? Singleton.For<IFileSystemInMemory, FileSystemInMemory>().Instance(anotherContainers)
+                                : Singleton.For<IFileSystemInMemory, FileSystemInMemory>().CreatedBy(() => new FileSystemInMemory()));
       return this;
    }
 

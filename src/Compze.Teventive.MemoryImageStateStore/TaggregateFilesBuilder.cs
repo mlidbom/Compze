@@ -11,7 +11,7 @@ namespace Compze.Teventive.MemoryImageStateStore;
 ///<remarks>Write the options for all the files first, before the folders, so that none reads as an option of the class declared<br/>
 /// before it: <c>files => files.AcceptingNonAtomicCommitsWithADatabase().FolderOf&lt;VocabNote&gt;("vocab").FolderOf&lt;KanjiNote&gt;("kanji")</c>.<br/>
 /// They are <see cref="AcceptingNonAtomicCommitsWithADatabase"/>, the file system in memory for specifications in the<br/>
-/// Compze.Teventive.MemoryImageStateStore.Testing namespace (<see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory"/>), and a<br/>
+/// Compze.Teventive.MemoryImageStateStore.Testing namespace (<see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder)"/>), and a<br/>
 /// cache a package of its own plugs in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's <c>StartingFromAMemoryPackCache()</c>.</remarks>
 public sealed class TaggregateFilesBuilder
 {
@@ -28,7 +28,7 @@ public sealed class TaggregateFilesBuilder
       return this;
    }
 
-   ///<summary>Puts the files on a file system in memory: what <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory"/> declares.</summary>
+   ///<summary>Puts the files on a file system in memory: what <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder)"/> declares.</summary>
    internal TaggregateFilesBuilder PutOnAFileSystemInMemory()
    {
       State.Assert(!IsOnAFileSystemInMemory, () => "That the files are on a file system in memory is declared twice.");
@@ -36,8 +36,23 @@ public sealed class TaggregateFilesBuilder
       return this;
    }
 
-   ///<summary>Whether <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory"/> is declared.</summary>
+   ///<summary>Puts the files on <paramref name="anotherContainers"/>, the file system in memory of a store composed in another container: what<br/>
+   /// <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder,IFileSystemInMemory)"/> declares.</summary>
+   internal TaggregateFilesBuilder PutOnAFileSystemInMemory(IFileSystemInMemory anotherContainers)
+   {
+      Argument.Assert(anotherContainers is FileSystemInMemory,
+                      () => $"A {anotherContainers.GetType().FullName} is no file system in memory of a memory image state store: pass the {nameof(IFileSystemInMemory)} that another container, whose store's files are on a file system in memory, resolves.");
+      PutOnAFileSystemInMemory();
+      FileSystemInMemoryOfAnotherContainer = (FileSystemInMemory)anotherContainers;
+      return this;
+   }
+
+   ///<summary>Whether <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder)"/>, or its overload, is declared.</summary>
    internal bool IsOnAFileSystemInMemory { get; private set; }
+
+   ///<summary>The file system in memory of another container that the files are put on, if<br/>
+   /// <see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder,IFileSystemInMemory)"/> is declared.</summary>
+   internal FileSystemInMemory? FileSystemInMemoryOfAnotherContainer { get; private set; }
 
    ///<summary>Accepts that a unit of work that writes the files and a database doesn't commit the two atomically: a crash between<br/>
    /// their commits loses the files' change, or, in an endpoint with exactly-once delivery, delivers a tevent about a change that was<br/>

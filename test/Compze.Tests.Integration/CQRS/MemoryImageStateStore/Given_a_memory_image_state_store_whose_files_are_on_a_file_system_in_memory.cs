@@ -48,6 +48,9 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    IFileSystemInMemory Files => _store.RootResolver.Resolve<IFileSystemInMemory>();
 
+   ///<summary>Every file but those the store keeps while it is open.</summary>
+   IReadOnlyList<string> PathsOfWhatTheStoreWrote => [..Files.Paths.Where(it => !FilesKeptWhileAStoreIsOpen.Include(it))];
+
    ITaggregateStoreReader Reader => _store.RootResolver.Resolve<ITaggregateStoreReader>();
 
    ChangesFoundInStorage Reload() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
@@ -80,7 +83,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    {
       public after_a_unit_of_work_adds_a_vocab() => InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
 
-      [PCT] public void the_files_are_the_vocabs_file_alone_in_the_default_layout() => Files.Paths.Must().SequenceEqual([VocabFile]);
+      [PCT] public void the_files_are_the_vocabs_file_alone_in_the_default_layout() => PathsOfWhatTheStoreWrote.Must().SequenceEqual([VocabFile]);
 
       [PCT] public void the_vocabs_file_holds_exactly_what_compzes_serializer_makes_of_its_snapshot() => Files.ReadAllText(VocabFile).Must().Be(SerializedVocab(VocabId, "taberu", ""));
 
@@ -159,7 +162,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       {
          public and_a_unit_of_work_deletes_it() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
 
-         [PCT] public void there_are_no_files() => Files.Paths.Must().BeEmpty();
+         [PCT] public void there_are_no_files() => PathsOfWhatTheStoreWrote.Must().BeEmpty();
       }
    }
 

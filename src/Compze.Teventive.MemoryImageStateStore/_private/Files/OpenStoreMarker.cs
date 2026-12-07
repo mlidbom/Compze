@@ -1,0 +1,50 @@
+namespace Compze.Teventive.MemoryImageStateStore._private.Files;
+
+///<summary>The file a memory image state store kept in files keeps in its own folder while it is open on its files: written once its first<br/>
+/// load has loaded every file, and deleted as the store closes. So a start that finds one finds it left by a store that never closed.</summary>
+///<remarks>The store writes its files without flushing them to the disk, so a power loss or a system crash can tear what it wrote in the<br/>
+/// seconds before, while keeping each file's length and last write time, which are all a load cache compares. A crash of the process alone<br/>
+/// tears nothing: what it wrote is with the operating system. So a start that finds a marker written before the machine last started<br/>
+/// (<see cref="IFileSystem.WhenTheMachineStartedUtc"/>) reads every file rather than trust a load cache, and a torn file fails it loudly. One<br/>
+/// that finds the marker written since, left by a crash of the process alone, trusts the cache.</remarks>
+///<remarks>The marker stays until a load has loaded every file, so a start that fails on a torn file leaves it for the next start to find.<br/>
+/// What decides is the marker's last write time, which a journaling file system keeps consistent across a crash, as it does the file's<br/>
+/// existence: its text, which a power loss can tear, is only for someone who looks in the folder.</remarks>
+sealed class OpenStoreMarker
+{
+   const string FileName = "memory-image-state-store.open";
+
+   readonly IFileSystem _files;
+   readonly string _file;
+   bool _isWrittenByThisStore;
+
+   ///<summary>The marker of the store whose own folder is <paramref name="ownFolder"/>, on <paramref name="files"/>.</summary>
+   internal OpenStoreMarker(IFileSystem files, string ownFolder)
+   {
+      _files = files;
+      _file = Path.Combine(ownFolder, FileName);
+   }
+
+   ///<summary>Whether the marker was left by a store that never closed, and written before the machine last started: a power loss or a system<br/>
+   /// crash may then have torn files that store wrote.</summary>
+   internal bool IsLeftFromBeforeTheMachineLastStarted =>
+      !_isWrittenByThisStore && _files.FileExists(_file) && _files.StampOf(_file).IsWrittenBefore(_files.WhenTheMachineStartedUtc);
+
+   ///<summary>Writes the marker for this store, once it has loaded every file: at its first load that succeeds.</summary>
+   internal void WriteOnceEveryFileIsLoaded()
+   {
+      if(_isWrittenByThisStore) return;
+      CommitJournal.RetriedWhileAnotherProgramHoldsTheFile(() => _files.WriteAllText(_file, Text));
+      _isWrittenByThisStore = true;
+   }
+
+   ///<summary>Deletes the marker as the store closes, if this store wrote it: a store that never loaded every file leaves the marker it<br/>
+   /// found, for the next start to find.</summary>
+   internal void DeleteAsTheStoreCloses()
+   {
+      if(_isWrittenByThisStore) CommitJournal.RetriedWhileAnotherProgramHoldsTheFile(() => _files.Delete(_file));
+   }
+
+   static string Text => $"A memory image state store in process {Environment.ProcessId} on {Environment.MachineName} has its files open, and deletes this file as it closes. "
+                       + "A start that finds this file written before the machine last started reads every file once, rather than trust a load cache: a power loss or a system crash may have torn one.";
+}

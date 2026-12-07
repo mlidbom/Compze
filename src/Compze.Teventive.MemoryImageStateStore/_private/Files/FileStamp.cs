@@ -17,6 +17,9 @@ sealed class FileStamp : IEquatable<FileStamp>
 
    internal static FileStamp Of(ListedFile file) => new(file.Length, file.LastWriteTimeUtc);
 
+   ///<summary>Whether the file was last written before <paramref name="timeUtc"/>.</summary>
+   internal bool IsWrittenBefore(DateTime timeUtc) => _lastWriteTimeUtc < timeUtc;
+
    public bool Equals(FileStamp? other) => other != null && other._length == _length && other._lastWriteTimeUtc == _lastWriteTimeUtc;
 
    public override bool Equals(object? obj) => Equals(obj as FileStamp);
