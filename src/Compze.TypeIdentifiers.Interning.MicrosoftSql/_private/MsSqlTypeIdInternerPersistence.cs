@@ -20,10 +20,14 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
 
    ///<summary>The lock serializing the interner's writes across every process using the database: an application lock, held by a<br/>
    /// session of each write's own, which no pool keeps open: ending the session releases the lock.</summary>
-   readonly SessionScopedLock<ICompzeMsSqlConnection> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfItsConnections, TakeTheWriteLock);
+   readonly SessionScopedLock<ICompzeMsSqlConnection> _writeLock = databasesConnectionPool.ASessionScopedLock(ApplicationNameOfTheWriteLocksSessions, TakeTheWriteLock);
 
-   ///<summary>The name the database server shows for the interner's connections.</summary>
+   ///<summary>The name the database server shows for the connections of the interner's pool.</summary>
    const string ApplicationNameOfItsConnections = "Compze type id interner";
+
+   ///<summary>The name the database server shows for the sessions that hold <see cref="_writeLock"/>: one of their own, so that a count of<br/>
+   /// the server's sessions tells them from those of the interner's pool.</summary>
+   const string ApplicationNameOfTheWriteLocksSessions = "Compze type id interner write lock";
 
    ///<summary>The size of the interner's pool: two connections, so that one probe needn't wait for another.</summary>
    const int MaxConnectionsOfItsPool = 2;
