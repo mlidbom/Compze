@@ -32,6 +32,8 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    public string? ProcessLockHolder(string lockName) => _processLocks.HolderOf(lockName);
 
+   public void WaitForPendingWrites() => _connectionPool.ExecuteNonQuery($"LOCK TABLE {Schema.TaggregateTable} IN SHARE MODE");
+
    public IReadOnlyList<TaggregateRow> ReadAll(IReadOnlyList<string> classNames)
    {
       _schemaManager.EnsureSchemaInitialized();

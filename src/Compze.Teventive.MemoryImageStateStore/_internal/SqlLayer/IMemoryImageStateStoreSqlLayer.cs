@@ -17,6 +17,10 @@ interface IMemoryImageStateStoreSqlLayer
    /// the row of each of <paramref name="deleted"/>.</summary>
    void Write(IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted);
 
+   ///<summary>Waits until transactions that have written rows finish on the server. Called in a transaction of its own before reloading<br/>
+   /// after a commit in doubt. A snapshot read alone could still see the state before that commit.</summary>
+   void WaitForPendingWrites();
+
    ///<summary>Takes the domain database's process lock named <paramref name="lockName"/> for <paramref name="purpose"/>, waiting at most<br/>
    /// <paramref name="waitTimeout"/> for another holder to release it, and returns the hold, whose disposal releases it: or null if another<br/>
    /// holder still holds it. <paramref name="onLostWhileHeld"/> reports the lock lost without being released, as when the database session<br/>

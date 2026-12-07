@@ -68,6 +68,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
    {
       _store.AssertCanChangeStore();
+      _store.AssertNoCommitInDoubt();
       if(_heldTaggregates.TryGetValue(id, out var held))
       {
          taggregate = held.IsDeleted ? null : AsRequested<TTaggregate>(held.Taggregate);
@@ -82,6 +83,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    public async Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
       _store.AssertCanChangeStore();
+      _store.AssertNoCommitInDoubt();
       if(_heldTaggregates.TryGetValue(id, out var held)) return held.IsDeleted ? null : AsRequested<TTaggregate>(held.Taggregate);
 
       await HoldUpdateLockAsync(id).caf(); //Held also when the store holds no such taggregate, as in TryGetForUpdate.
@@ -103,6 +105,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    public void Add(ITaggregate taggregate)
    {
       _store.AssertCanChangeStore();
+      _store.AssertNoCommitInDoubt();
       _store.DeclaredClassOf(taggregate.GetType());
       State.Assert(taggregate.Version > 0, () => $"{taggregate.GetType().Name} has published no tevent, so it has no id: there is nothing to add.");
       State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), () => $"Taggregate {taggregate.Id} is already in this unit of work.");
@@ -154,6 +157,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       if(_idsLockedForUpdate.Contains(id)) return;
       _store.UpdateLocks.Take(id, _transactionEnded);
       _idsLockedForUpdate.Add(id);
+      _store.AssertNoCommitInDoubt();
    }
 
    ///<summary>As <see cref="HoldUpdateLock"/>, holding no thread while another unit of work holds the lock.</summary>
@@ -162,6 +166,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       if(_idsLockedForUpdate.Contains(id)) return;
       await _store.UpdateLocks.TakeAsync(id, _transactionEnded).caf();
       _idsLockedForUpdate.Add(id);
+      _store.AssertNoCommitInDoubt();
    }
 
    static TTaggregate AsRequested<TTaggregate>(ITaggregate taggregate) where TTaggregate : class, ITaggregate
@@ -178,6 +183,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
 
    public void Prepare()
    {
+      _store.AssertNoCommitInDoubt();
       var changed = _heldTaggregates.Values.Where(it => it.IsChanged).ToList();
       _preparedWrite = _store.Storage.Prepare([..changed.Where(it => !it.IsDeleted).Select(SnapshotOf)],
                                               [..changed.Where(it => it is { IsDeleted: true, IsNew: false }).Select(it => it.Taggregate.Id)]);
@@ -200,6 +206,8 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    }
 
    public void Rollback() => _preparedWrite?.Discard(); //The copies and the new taggregates are simply never committed.
+
+   public void InDoubt() => _preparedWrite?.InDoubt(_store);
 
    public void Complete()
    {

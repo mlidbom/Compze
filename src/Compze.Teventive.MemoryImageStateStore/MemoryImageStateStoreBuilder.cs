@@ -202,6 +202,9 @@ public sealed class MemoryImageStateStoreBuilder
    /// every read reads memory, with no round trip to the database. A unit of work's rows are written in its transaction as the transaction<br/>
    /// prepares, so they commit, or roll back, with it. Should the database session holding the lock die, as when the database becomes<br/>
    /// unreachable, another memory image may take the tables: the store logs it, and fails every unit of work that changes it from then on.</remarks>
+   ///<remarks>If the outcome of a unit of work that wrote rows is in doubt, the memory image stops serving its state before releasing the<br/>
+   /// taggregates' locks. Once open units of work finish, the next use reloads the committed rows and rebuilds the indexes. A use that<br/>
+   /// cannot yet recover the image throws. A failed reload leaves the image stopped until a subsequent use recovers it.</remarks>
    public MemoryImageStateStoreBuilder StoredInTheDomainDatabase(Action<TaggregateRowsBuilder> declare)
    {
       var rows = new TaggregateRowsBuilder();

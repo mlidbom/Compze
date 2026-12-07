@@ -97,7 +97,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
          var rows = toSave.Select(RowToSave).ToList();
          Transaction.Current._assert().NotNull();
          _sqlLayer.Write(rows, toDelete);
-         return new WrittenInTheTransaction(underWay);
+         return new WrittenInTheTransaction(underWay, _sqlLayer);
       });
    }
 
@@ -141,7 +141,17 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    {
       readonly StorageLock.WriteUnderWay _underWay;
 
-      internal WrittenInTheTransaction(StorageLock.WriteUnderWay underWay) => _underWay = underWay;
+      readonly IMemoryImageStateStoreSqlLayer _tables;
+
+      internal WrittenInTheTransaction(StorageLock.WriteUnderWay underWay, IMemoryImageStateStoreSqlLayer tables)
+      {
+         _underWay = underWay;
+         _tables = tables;
+      }
+
+      public void InDoubt(TaggregateMemoryImageStateStore store) => store.StopUntilReloaded(WaitForWritesInDoubt);
+
+      void WaitForWritesInDoubt() => TransactionScopeCe.Execute(_tables.WaitForPendingWrites, TransactionScopeOption.RequiresNew);
 
       public void Commit() {}
       public void Discard() {}

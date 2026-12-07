@@ -22,6 +22,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    readonly IMonitor _loadingMonitor = IMonitor.New(); //Taken by every load, and by writing everything anew, so that none installs what it read over what another did.
    readonly UnitsOfWorkAndReloadsGate _gate = new();
    volatile bool _hasLoaded;
+   volatile Action? _waitForWritesInDoubt;
    volatile bool _isDisposed;
 
    internal TaggregateMemoryImageStateStore(TaggregateUnitsOfWork unitsOfWork,
@@ -127,7 +128,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
          return _loadingMonitor.Locked(() =>
          {
             var before = _hasLoaded ? Committed.Instances : new Dictionary<EntityId, ITaggregate>();
-            var stored = Storage.LoadAll();
+            var stored = ReadStorage();
             var changed = stored.Where(it => before.TryGetValue(it.Id, out var held) && HoldsAnotherState(it, held)).Select(it => it.Id).ToList();
             var loadedIds = stored.Select(it => it.Id).ToHashSet();
             Install(stored);
@@ -153,7 +154,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       State.Assert(!HasAmbientSession(), () => "A unit of work that has changed taggregates of the memory image state store can't have it write every taggregate anew: that waits for every such unit of work to complete, this one included.");
       _gate.WhileNoUnitOfWorkIsOpen(() => _loadingMonitor.Locked(() =>
       {
-         if(!_hasLoaded) LoadEverything();
+         if(!_hasLoaded || _waitForWritesInDoubt != null) LoadEverything();
          Storage.WriteAll([..Committed.Instances.Select(it => SnapshotOf(it.Value))]);
       }));
    }
@@ -202,6 +203,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    internal void EnsureLoaded()
    {
       AssertNotDisposed();
+      if(_waitForWritesInDoubt != null) RecoverOrRefuseUse();
       if(_hasLoaded) return;
       _loadingMonitor.Locked(() =>
       {
@@ -210,7 +212,31 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    }
 
    ///<summary>Replaces the committed taggregates, and what the indexes file, with what the storage holds.</summary>
-   void LoadEverything() => Install(Storage.LoadAll());
+   void LoadEverything() => Install(ReadStorage());
+
+   void RecoverOrRefuseUse()
+   {
+      if(!Committed.ThisThreadIsInAConsistentRead) _gate.TryRecover(ReloadIfStillInDoubt);
+      AssertNoCommitInDoubt();
+
+      void ReloadIfStillInDoubt()
+      {
+         if(_waitForWritesInDoubt != null) _loadingMonitor.Locked(LoadEverything);
+      }
+   }
+
+   ///<summary>Called before the taggregate locks are released. Concurrent uncertain commits to the same tables need just one<br/>
+   /// wait for all their writes and one reload, once every open unit of work has ended.</summary>
+   internal void StopUntilReloaded(Action waitForWritesInDoubt) => _waitForWritesInDoubt = waitForWritesInDoubt;
+
+   internal void AssertNoCommitInDoubt() =>
+      State.Assert(_waitForWritesInDoubt == null, () => "A commit to the memory image state store's tables is in doubt. Once open units of work finish, the next use reloads the committed rows and indexes.");
+
+   IReadOnlyList<TaggregateSnapshot> ReadStorage()
+   {
+      _waitForWritesInDoubt?.Invoke();
+      return Storage.LoadAll();
+   }
 
    ///<summary>Replaces the committed taggregates, and what the indexes file, with the taggregates of <paramref name="stored"/>, what<br/>
    /// the storage has just loaded. Called under <see cref="_loadingMonitor"/>.</summary>
@@ -218,5 +244,6 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    {
       Committed.ReplaceWith([..stored.Select(RestoredFrom)]);
       _hasLoaded = true;
+      _waitForWritesInDoubt = null;
    }
 }

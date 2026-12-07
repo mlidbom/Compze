@@ -89,6 +89,11 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
       foreach(var session in _sessionsThatBeganPreparing) session.Commit();
    }
 
+   protected override void OnInDoubt()
+   {
+      foreach(var session in _sessionsThatBeganPreparing) session.InDoubt();
+   }
+
    protected override void OnRollback()
    {
       foreach(var session in _sessionsThatBeganPreparing) session.Rollback();

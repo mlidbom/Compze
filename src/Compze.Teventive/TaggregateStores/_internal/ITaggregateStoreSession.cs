@@ -34,6 +34,9 @@ interface ITaggregateStoreSession
    ///<summary>Discards what the unit of work did in this store.</summary>
    void Rollback();
 
-   ///<summary>The unit of work has completed, committed or rolled back: releases what it held, such as the taggregates' locks.</summary>
+   ///<summary>The transaction manager could not establish whether the prepared write committed. Called before transaction completion releases the locks.</summary>
+   void InDoubt() {}
+
+   ///<summary>The unit of work has completed: releases what it held, such as the taggregates' locks.</summary>
    void Complete();
 }

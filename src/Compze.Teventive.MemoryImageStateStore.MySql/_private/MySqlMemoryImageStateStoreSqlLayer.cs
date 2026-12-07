@@ -28,6 +28,8 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    public string? ProcessLockHolder(string lockName) => _processLocks.HolderOf(lockName);
 
+   public void WaitForPendingWrites() => _connectionPool.ExecuteNonQuery($"SELECT {Schema.Id} FROM {Schema.TaggregateTable} FOR SHARE");
+
    public IReadOnlyList<TaggregateRow> ReadAll(IReadOnlyList<string> classNames)
    {
       _schemaManager.EnsureSchemaInitialized();
