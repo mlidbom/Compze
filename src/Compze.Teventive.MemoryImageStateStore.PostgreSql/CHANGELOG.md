@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.PostgreSql will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.0-alpha
 
 - **Writes are admitted only for the memory image that owns the tables:** creating the schema adds the sequence `MemoryImageStateStoreOwnership`, holding the ownership generation, and the function `WriteMemoryImageRow`, which writes each row. A memory image taking the tables advances the sequence under an exclusive transaction-scoped advisory lock, which waits for the writes already admitted. Each writing transaction's first row write takes that advisory lock in shared mode and checks the sequence's current value, which even a snapshot older than the handover sees. Part of stopping a memory image that lost its lock on the tables from committing: see Compze.Teventive.MemoryImageStateStore's changelog.
