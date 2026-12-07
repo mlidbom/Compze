@@ -47,7 +47,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    }
 
    ///<summary>Whether the driver reported an interrupted keepalive as a database error during release.</summary>
-   protected virtual bool IsCommandCancellation(DbException failure) => false;
+   protected virtual bool IsCommandCancellation(Exception failure) => false;
 
    ///<summary>Creates the holder table, <see cref="Holders.TableName"/>, unless it exists: the engine's schema manager does, once.</summary>
    protected abstract void EnsureTheHolderTableExists();
@@ -62,6 +62,8 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    ///<summary>The command that records <c>@Holder</c> as the holder of the lock named <c>@LockName</c> in the holder table, adding its row or<br/>
    /// changing it.</summary>
    protected abstract string RecordTheHolderSql { get; }
+
+   protected virtual Task ExecuteKeepalivePingAsync(DbCommand ping, CancellationToken cancellationToken) => ping.ExecuteScalarAsync(cancellationToken);
 
    static string ReadTheHolderSql => $"SELECT {Holders.Holder} FROM {Holders.TableName} WHERE {Holders.LockName} = @{Holders.LockName}";
 
@@ -157,7 +159,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
 
    ///<summary>The hold of the lock named <paramref name="lockName"/>, which <paramref name="session"/> has taken.</summary>
    DatabaseProcessLockSession TheHoldOfTheLockOn(TConnection session, string lockName, Action<Exception> onLostWhileHeld) =>
-      new(session, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, onLostWhileHeld);
+      new(session, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, ExecuteKeepalivePingAsync, onLostWhileHeld);
 
    ///<remarks>On a connection of the database's own pool, outside any ambient transaction: reading the record holds no lock.</remarks>
    public string? HolderOf(string lockName)

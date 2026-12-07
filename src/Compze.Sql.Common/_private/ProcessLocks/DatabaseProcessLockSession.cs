@@ -26,7 +26,8 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
    readonly Action<DbCommand> _setUpTheRelease;
    readonly Action _throwTheSessionAway;
    readonly Action<Exception> _onLostWhileHeld;
-   readonly Func<DbException, bool> _isCommandCancellation;
+   readonly Func<DbCommand, CancellationToken, Task> _executeKeepalivePingAsync;
+   readonly Func<Exception, bool> _isCommandCancellation;
    readonly CancellationTokenSource _release = new();
    readonly Task _keepaliveLoop;
    bool _sessionDiedUnderALiveHolder;
@@ -34,13 +35,14 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
 
    ///<summary>The hold of a lock that <paramref name="session"/> holds: <paramref name="setUpTheRelease"/> sets up the command that releases it,<br/>
    /// and <paramref name="throwTheSessionAway"/> ends the session, rather than giving it back to its driver pool, when it may still hold it.</summary>
-   internal DatabaseProcessLockSession(DbConnection session, Action<DbCommand> setUpTheRelease, Action throwTheSessionAway, Func<DbException, bool> isCommandCancellation, Action<Exception> onLostWhileHeld)
+   internal DatabaseProcessLockSession(DbConnection session, Action<DbCommand> setUpTheRelease, Action throwTheSessionAway, Func<Exception, bool> isCommandCancellation, Func<DbCommand, CancellationToken, Task> executeKeepalivePingAsync, Action<Exception> onLostWhileHeld)
    {
       _session = session;
       _setUpTheRelease = setUpTheRelease;
       _throwTheSessionAway = throwTheSessionAway;
       _onLostWhileHeld = onLostWhileHeld;
       _isCommandCancellation = isCommandCancellation;
+      _executeKeepalivePingAsync = executeKeepalivePingAsync;
       _keepaliveLoop = TaskCE.RunAsync(KeepTheSessionAliveUntilReleasedAsync);
    }
 
@@ -57,10 +59,10 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
             var ping = _session.CreateCommand();
             await using var _ = ping.caf();
             ping.SetCommandText("SELECT 1");
-            await ping.ExecuteScalarAsync(_release.Token).caf();
+            await _executeKeepalivePingAsync(ping, _release.Token).caf();
          }
          catch(OperationCanceledException) when(_release.IsCancellationRequested) { return; }
-         catch(DbException failure) when(_release.IsCancellationRequested && _isCommandCancellation(failure)) { return; }
+         catch(Exception failure) when(_release.IsCancellationRequested && _isCommandCancellation(failure)) { return; }
 #pragma warning disable CA1031 // Any failure means the session's health is unknown, so the lock must be presumed lost; the report is loud, never swallowed.
          catch(Exception sessionDeath)
 #pragma warning restore CA1031

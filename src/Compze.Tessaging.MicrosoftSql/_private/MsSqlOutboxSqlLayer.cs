@@ -39,7 +39,7 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
       var assignedSequenceNumbers = new Dictionary<EndpointId, long>();
       foreach(var endpointId in tessageWithReceivers.ReceiverEndpointIds)
          assignedSequenceNumbers[endpointId] = await AdvanceTheCounterAsync(endpointId, cancellationToken).caf();
-      await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId, assignedSequenceNumbers).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+      await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId, assignedSequenceNumbers).ExecuteCancellableNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
       return assignedSequenceNumbers;
    }
 
@@ -91,7 +91,7 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                         """)
                    .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
                    .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
-                   .ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
+                   .ExecuteCancellableScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
    public async Task<ITessagingSqlLayer.MarkAsReceivedResult> MarkAsReceivedAsync(TessageId tessageId, EndpointId endpointId)
    {
@@ -135,7 +135,7 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
                    .AddDateTime2Parameter(DispatchingTable.LastAttemptTime, DateTime.UtcNow)
                    .AddNVarcharMaxParameter(DispatchingTable.FailureReason, failureReason)
-                   .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+                   .ExecuteCancellableNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken)
@@ -165,17 +165,18 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                     """)
                .AddParameter("endpointId", endpointId.Value);
 
-            var reader = await command.ExecuteReaderAsync(cancellationToken).caf();
-            await using var _ = reader.caf();
-            while(await reader.ReadAsync(cancellationToken).caf())
+            return await command.UseCancellableReaderAsync(async reader =>
             {
-               rows.Add((new TessageId(reader.GetGuid(0)),
-                         reader.GetInt64(1),
-                         reader.GetInt32(2),
-                         reader.GetString(3)));
-            }
+               while(await reader.ReadAsync(cancellationToken).caf())
+               {
+                  rows.Add((new TessageId(reader.GetGuid(0)),
+                            reader.GetInt64(1),
+                            reader.GetInt32(2),
+                            reader.GetString(3)));
+               }
 
-            return rows;
+               return rows;
+            }, cancellationToken).caf();
          }, cancellationToken).caf();
 
       return [..raw.Select(row => new ITessagingSqlLayer.UndeliveredTessage(
@@ -204,7 +205,7 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                    """)
               .AddParameter(DispatchingTable.EndpointId, endpointId.Value);
             tessageIds.ForEach((tessageId, index) => command.AddParameter($"{DispatchingTable.TessageId}_{index}", tessageId.Value));
-            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
+            return await command.ExecuteCancellableNonQueryAsync(cancellationToken).caf();
          }, cancellationToken).caf();
    }
 

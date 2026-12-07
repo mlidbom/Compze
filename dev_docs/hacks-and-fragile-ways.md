@@ -51,7 +51,7 @@ them and to write its trace header, so enabling or disabling it while another th
 that command. A listener created and disposed around each cancelled command did that to the specifications
 beside it until 2026-12-07.
 
-### Cancelling the SQL Server outbox delivery stream counter
+### Cancelling SQL Server commands during SqlClient startup
 
 Two publications to one receiver advance the same counter. SQL Server holds its exclusive lock until the
 first publication's transaction ends. The second publication must be able to cancel while that transaction
@@ -63,14 +63,20 @@ still waiting on the counter's `UPDATE` with `LCK_M_X` on both SQL Server combin
 immediately after the async call returns can also be too early. In a separate held-row experiment, the driver
 traced sending attention and the update still waited until SQL Server's lock timeout.
 
-For a cancellable counter advance, `MsSqlOutboxSqlLayer` starts the batch with a first result and
-`RAISERROR(N'', 0, 1) WITH NOWAIT`. The severity-zero message flushes the first result before the counter
-can block. Once the reader receives it, the batch is executing on the server. Registering `SqlCommand.Cancel`
-then also acts on a token cancelled during startup. The same batch returns the assigned sequence number.
-The command and reader stay in the publication's transaction until they finish. The extra response packet
-is needed only for a cancellable advance. Cancellation during startup takes effect when the first result
-arrives. A wait before SQL Server can send it, such as compilation behind a schema modification, is bounded
-by the command timeout.
+For a cancellable SQL text batch, `SqlCommandCE.UseCancellableReaderAsync` starts the batch with
+`SELECT 0; RAISERROR(N'', 0, 1) WITH NOWAIT;`. The severity-zero message flushes the first result before
+the original statements can block. After SqlClient receives it, registering `SqlCommand.Cancel` also
+acts on a token cancelled during startup. The registration covers advancing to the original result, reading
+it and closing the reader. The original command, parameters and transaction perform all the work.
+The non-query reads through the final result for the affected-row count and output parameters.
+The helper restores the command text before returning it to its owner.
+
+This costs an extra response on each cancellable execution. A token that cannot be cancelled uses the
+native command. SqlClient also receives the token during startup. If it loses that cancellation, Compze
+can replay it only once the first result arrives. A wait before then, such as compilation behind a schema
+modification, can still last until the command timeout. The prefix also changes the batch's initial `@@ROWCOUNT` and sends a severity-zero information
+message. The covered commands do not depend on either. Schema scripts and statements required to come
+first in their batch cannot use this prefix.
 
 `CancelBeforeSqlClientClearsPendingCancellation` interrupts the public publication in the .NET task trace's
 `TraceOperationBegin` for `TaskFactory.FromAsync: <InternalExecuteReaderAsync>`. SqlClient's own

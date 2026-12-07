@@ -1,4 +1,3 @@
-using Compze.Contracts;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.Tessaging.Endpoints;
@@ -12,27 +11,8 @@ namespace Compze.Tessaging.MicrosoftSql._private;
 partial class MsSqlOutboxSqlLayer
 {
    Task<long> AdvanceTheCounterAsync(EndpointId receiverId, CancellationToken cancellationToken) =>
-      _connectionFactory.UseCommandAsync(command =>
-      {
-         TheAdvanceOfTheCounterOf(command, receiverId);
-         return ExecuteCounterAdvanceAsync(command, cancellationToken);
-      }, cancellationToken);
-
-   static async Task<long> ExecuteCounterAdvanceAsync(SqlCommand command, CancellationToken cancellationToken)
-   {
-      if(!cancellationToken.CanBeCanceled) return (long)(await command.ExecuteScalarAsync(CancellationToken.None).caf())!;
-
-      //hack: SqlClient can lose cancellation at reader startup. Flush a first result before the counter lock can block,
-      //   then register cancellation once SQL Server has started this batch. See dev_docs/hacks-and-fragile-ways.md.
-      cancellationToken.ThrowIfCancellationRequested();
-      command.CommandText = "SELECT 0; RAISERROR(N'', 0, 1) WITH NOWAIT;" + Environment.NewLine + command.CommandText;
-      var reader = await command.ExecuteReaderAsync(CancellationToken.None).caf();
-      await using var _ = reader.caf();
-      using var cancelRunningCommand = cancellationToken.Register(command.Cancel);
-      Contract.State.Assert(await reader.NextResultAsync(CancellationToken.None).caf());
-      Contract.State.Assert(await reader.ReadAsync(CancellationToken.None).caf());
-      return reader.GetInt64(0);
-   }
+      _connectionFactory.UseCommandAsync(async command =>
+         (long)(await TheAdvanceOfTheCounterOf(command, receiverId).ExecuteCancellableScalarAsync(cancellationToken).caf())!, cancellationToken);
 
    ///<summary>The batch that advances the counter row of the stream to <paramref name="receiverId"/> by one, answering the sequence<br/>
    /// number it assigned.</summary>
