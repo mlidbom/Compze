@@ -105,7 +105,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       if(_loadCache == null) return _loadingThreads.Each(listed, LoadingThreads.TaggregatesPerBatch, file => Load(taggregateClass, file, cachedSnapshot: null, storedBefore));
 
       var cacheFile = LoadCacheFileOf(files);
-      if(discardingTheLoadCache) CommitJournal.RetriedWhileAnotherProgramHoldsTheFile(() => _files.Delete(cacheFile));
+      if(discardingTheLoadCache) Retried.WhileAnotherProgramHoldsTheFile(() => _files.Delete(cacheFile));
       var cached = OpenTheLoadCache(cacheFile, taggregateClass);
       var loaded = _loadingThreads.Each(listed, LoadingThreads.TaggregatesPerBatch, file => Load(taggregateClass, file, cached.SnapshotOf(file.RelativePath, FileStamp.Of(file).AsALoadCacheStamp()), storedBefore));
       if(cached.ContentAfter(loaded, it => it.IsFromTheLoadCache, it => it.AsCached) is {} content) WriteWhole(cacheFile, content);
@@ -137,7 +137,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       var temporaryFile = file + CommitJournal.TemporaryFileExtension;
       _files.CreateFolder(Path.GetDirectoryName(file)!);
       _files.WriteAllBytes(temporaryFile, content);
-      CommitJournal.RetriedWhileAnotherProgramHoldsTheFile(() => _files.Move(temporaryFile, file, overwrite: true));
+      Retried.WhileAnotherProgramHoldsTheFile(() => _files.Move(temporaryFile, file, overwrite: true));
    }
 
    ///<remarks>A write that writes or deletes a file takes part in the unit of work's transaction as its one durable participant, before<br/>
