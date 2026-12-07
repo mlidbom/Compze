@@ -17,22 +17,23 @@ partial class PgSqlMemoryImageStateStoreSqlLayer
        """,
       $"CREATE SEQUENCE IF NOT EXISTS {Schema.Ownership} AS bigint CACHE 1",
       $"""
-       CREATE OR REPLACE FUNCTION WriteMemoryImageRows(expectedGeneration bigint, savedIds uuid[], classNames text[], snapshots text[], deletedIds uuid[])
+       CREATE OR REPLACE FUNCTION WriteMemoryImageRow(expectedGeneration bigint, rowId uuid, rowClass text, rowSnapshot text)
        RETURNS void LANGUAGE plpgsql AS $write$
        BEGIN
-          PERFORM pg_advisory_xact_lock_shared({AdmissionLockKey});
-          IF (SELECT last_value FROM {Schema.Ownership}) <> expectedGeneration THEN
-             RAISE EXCEPTION '{Schema.OwnershipLost}';
+          IF expectedGeneration IS NOT NULL THEN
+             PERFORM pg_advisory_xact_lock_shared({AdmissionLockKey});
+             IF (SELECT last_value FROM {Schema.Ownership}) <> expectedGeneration THEN
+                RAISE EXCEPTION '{Schema.OwnershipLost}';
+             END IF;
           END IF;
 
-          IF cardinality(savedIds) > 0 THEN
+          IF rowClass IS NOT NULL THEN
              INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.ClassName}, {Schema.Snapshot})
-             SELECT * FROM unnest(savedIds, classNames, snapshots)
+             VALUES (rowId, rowClass, rowSnapshot)
              ON CONFLICT ({Schema.Id}) DO UPDATE SET {Schema.ClassName} = EXCLUDED.{Schema.ClassName},
                                                       {Schema.Snapshot} = EXCLUDED.{Schema.Snapshot};
-          END IF;
-          IF cardinality(deletedIds) > 0 THEN
-             DELETE FROM {Schema.TaggregateTable} WHERE {Schema.Id} = ANY(deletedIds);
+          ELSIF rowId IS NOT NULL THEN
+             DELETE FROM {Schema.TaggregateTable} WHERE {Schema.Id} = rowId;
           END IF;
        END;
        $write$

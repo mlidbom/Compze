@@ -1,4 +1,5 @@
 using System.Data.Common;
+using NpgsqlTypes;
 using Compze.Abstractions;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
@@ -56,14 +57,22 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    }
 
    public void Write(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted) =>
-      _connectionPool.UseCommand(command =>
+      _connectionPool.UseConnection(connection =>
       {
-         command.SetCommandText("SELECT WriteMemoryImageRows(@generation, @savedIds, @classNames, @snapshots, @deletedIds)");
-         command.Parameters.AddWithValue("generation", ownershipGeneration);
-         command.Parameters.AddWithValue("savedIds", saved.Select(row => row.Id.Value).ToArray());
-         command.Parameters.AddWithValue("classNames", saved.Select(row => row.ClassName).ToArray());
-         command.Parameters.AddWithValue("snapshots", saved.Select(row => row.Snapshot).ToArray());
-         command.Parameters.AddWithValue("deletedIds", deleted.Select(id => id.Value).ToArray());
-         command.ExecuteNonQuery();
+         long? generationToAdmit = ownershipGeneration;
+         foreach(var row in saved) WriteRow(row.Id, row);
+         foreach(var id in deleted) WriteRow(id, null);
+         if(generationToAdmit.HasValue) WriteRow(null, null);
+
+         void WriteRow(EntityId? id, TaggregateRowToSave? row)
+         {
+            connection.UseCommand(command => command.SetCommandText("SELECT WriteMemoryImageRow(@generation, @id, @class, @snapshot)")
+                                                    .AddNullableParameter("generation", NpgsqlDbType.Bigint, generationToAdmit)
+                                                    .AddNullableParameter("id", NpgsqlDbType.Uuid, id?.Value)
+                                                    .AddNullableParameter("class", NpgsqlDbType.Text, row?.ClassName)
+                                                    .AddNullableParameter("snapshot", NpgsqlDbType.Text, row?.Snapshot)
+                                                    .ExecuteNonQuery());
+            generationToAdmit = null;
+         }
       });
 }

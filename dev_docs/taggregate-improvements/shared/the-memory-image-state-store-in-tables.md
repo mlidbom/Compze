@@ -89,9 +89,17 @@ storage holds it until disposed.** The lock is the one an exactly-once endpoint 
 - **`WaitingForAnotherMemoryImageToReleaseTheStorage(atMost)`** has the first load wait for the holder to release the lock,
   trying every 100 milliseconds, so it isn't fair. For a hand-over, such as the tooling hub's: Compze doesn't tell the
   holder that another waits, the consumer's own hand-over does.
-- **A lost lock stops the commits:** should the session holding the lock die under a live holder, as when the database
-  becomes unreachable, another memory image may take the tables. The store logs it, and every unit of work that changes it,
-  and `WriteAllToStorage`, fails from then on.
+- **Taking the tables advances their ownership generation before the first load.** The session holding the process lock
+  advances the generation itself. A delay on the client between taking the lock and advancing the generation cannot
+  let a former holder claim the tables back from its successor.
+- **Every writing transaction checks the generation and keeps a shared lock until commit or rollback.** SQL Server uses
+  a transaction-owned application lock and a current read of the ownership row. MySQL takes an InnoDB shared lock on
+  that row. PostgreSQL uses a transaction-scoped shared advisory lock and a sequence whose current value is visible
+  even to an older transaction snapshot. Each layer sends the check with the first row write.
+- **Handover waits for admitted transactions.** The successor takes the corresponding exclusive lock before advancing
+  the generation. Its first load includes every write the former holder committed. The former holder's later writes
+  fail, including deletes and `WriteAllToStorage`. Before handover, a write may still commit in the interval between
+  session loss and the keepalive detecting it.
 - **Disposing releases the lock only once no write can still land** (2026-11-27), for files and tables alike, through the
   storages' shared `StorageLock`: every load, write of everything anew, and unit of work's write is a use of the storage, a
   unit of work's from its preparing until its transaction has completed. Disposing refuses every use that begins after it,

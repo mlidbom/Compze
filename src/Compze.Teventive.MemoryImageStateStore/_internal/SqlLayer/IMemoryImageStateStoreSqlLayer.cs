@@ -20,8 +20,9 @@ interface IMemoryImageStateStoreSqlLayer
 
    ///<summary>Takes the domain database's process lock named <paramref name="lockName"/> for <paramref name="purpose"/>, waiting at most<br/>
    /// <paramref name="waitTimeout"/> for another holder to release it, and returns the hold, whose disposal releases it: or null if another<br/>
-   /// holder still holds it. Before returning, advances the ownership generation on the session holding the lock and gives it to <paramref name="onGenerationTaken"/>. <paramref name="onLostWhileHeld"/> reports the lock lost without being released, as when the database session<br/>
-   /// holding it dies. The database package's process lock, which an exactly-once endpoint takes too, under another name.</summary>
+   /// holder still holds it. Before returning, advances the ownership generation on the session holding the lock and gives it to<br/>
+   /// <paramref name="onGenerationTaken"/>. <paramref name="onLostWhileHeld"/> reports the lock lost without being released, as when its session dies.<br/>
+   /// The database package's process lock, which an exactly-once endpoint takes too, under another name.</summary>
    IDisposable? TryTakeTablesLock(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken);
 
    ///<summary>Who holds the process lock named <paramref name="lockName"/>, as it recorded itself: what for, which process, on which machine,<br/>
