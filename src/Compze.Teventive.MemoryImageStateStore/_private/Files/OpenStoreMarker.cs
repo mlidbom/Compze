@@ -10,7 +10,8 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 /// tears nothing: what it wrote is with the operating system. So a start that finds a marker written before the machine last started<br/>
 /// (<see cref="IFileSystem.WhenTheMachineStartedUtc"/>) reads every file rather than trust a load cache, and a torn file fails it loudly. One<br/>
 /// that finds the marker written since trusts the cache: no restart came after the store that left it, which crashed, or closed just after<br/>
-/// a file was written.</remarks>
+/// a file was written. A sleep on Linux or macOS moves the machine's start later as the disk tells it, since the count of time since the<br/>
+/// start leaves the sleep out: a marker can then look older than the start, which costs one read of every file without need, and no more.</remarks>
 ///<remarks>The marker stays until a load has loaded every file, so a start that fails on a torn file leaves it for the next start to find.<br/>
 /// What decides is the marker's last write time, which a journaling file system keeps consistent across a crash, as it does the file's<br/>
 /// existence: its text, which a power loss can tear, is only for someone who looks in the folder.</remarks>
