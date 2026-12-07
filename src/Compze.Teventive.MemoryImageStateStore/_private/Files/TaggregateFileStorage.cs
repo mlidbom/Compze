@@ -108,7 +108,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       if(discardingTheLoadCache) CommitJournal.RetriedWhileAnotherProgramHoldsTheFile(() => _files.Delete(cacheFile));
       var cached = OpenTheLoadCache(cacheFile, taggregateClass);
       var loaded = _loadingThreads.Each(listed, LoadingThreads.TaggregatesPerBatch, file => Load(taggregateClass, file, cached.SnapshotOf(file.RelativePath, FileStamp.Of(file).AsALoadCacheStamp()), storedBefore));
-      if(cached.ContentAfter(loaded, it => it.AsCached) is {} content) WriteWhole(cacheFile, content);
+      if(cached.ContentAfter(loaded, it => it.IsFromTheLoadCache, it => it.AsCached) is {} content) WriteWhole(cacheFile, content);
       return loaded;
    }
 
@@ -210,6 +210,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
          var isAsLastReadOrWritten = storedBefore.IsAsLastReadOrWritten(taggregate.Id.Value, file);
          var theStoreHeldIt = storedBefore.Holds(taggregate.Id.Value);
          return new LoadedFile(file,
+                               isFromTheLoadCache: cachedSnapshot != null,
                                new TaggregateSnapshot(taggregateClass.Class, taggregate.Id, snapshot)
                                {
                                   RestoredTaggregate = taggregate,
@@ -230,13 +231,17 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    ///<summary>A file a load found, the snapshot it holds, and the taggregate restored from it.</summary>
    sealed class LoadedFile
    {
-      internal LoadedFile(ListedFile file, TaggregateSnapshot snapshot)
+      internal LoadedFile(ListedFile file, bool isFromTheLoadCache, TaggregateSnapshot snapshot)
       {
          File = file;
+         IsFromTheLoadCache = isFromTheLoadCache;
          Snapshot = snapshot;
       }
 
       internal ListedFile File { get; }
+
+      ///<summary>Whether the load took the snapshot from the load cache, not from the file.</summary>
+      internal bool IsFromTheLoadCache { get; }
 
       internal TaggregateSnapshot Snapshot { get; }
 

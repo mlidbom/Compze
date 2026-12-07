@@ -16,7 +16,6 @@ sealed class CachedSnapshotsOfAClass
    readonly Type _snapshotType;
    readonly LoadingThreads _threads;
    readonly IReadOnlyDictionary<string, CachedSnapshot> _byKey;
-   int _snapshotsGiven;
 
    CachedSnapshotsOfAClass(ILoadCacheFormat format, Type snapshotType, LoadingThreads threads, IReadOnlyDictionary<string, CachedSnapshot> byKey)
    {
@@ -38,20 +37,15 @@ sealed class CachedSnapshotsOfAClass
 
    ///<summary>The snapshot the cache holds of what the storage holds under <paramref name="key"/>, if that has the <paramref name="stamp"/> it<br/>
    /// had when the cache was written. Null if it has another, or the cache holds no snapshot of it. Called on several threads at once.</summary>
-   internal object? SnapshotOf(string key, byte[] stamp)
-   {
-      if(!_byKey.TryGetValue(key, out var cached) || !cached.Stamp.AsSpan().SequenceEqual(stamp)) return null;
-      Interlocked.Increment(ref _snapshotsGiven);
-      return cached.Snapshot;
-   }
+   internal object? SnapshotOf(string key, byte[] stamp) =>
+      _byKey.TryGetValue(key, out var cached) && cached.Stamp.AsSpan().SequenceEqual(stamp) ? cached.Snapshot : null;
 
-   ///<summary>What the store is to write as the cache, given every taggregate the load took, which <paramref name="asCached"/> gives as the cache<br/>
-   /// is to hold it, with the key and stamp of what held it. Null if the load took every snapshot the cache holds, and nothing else: then the<br/>
-   /// cache as written still holds, and <paramref name="asCached"/> is called for none.</summary>
-   internal byte[]? ContentAfter<TLoaded>(IReadOnlyList<TLoaded> loaded, Func<TLoaded, CachedSnapshot> asCached) =>
-      TookEverySnapshotAndOnlyThem(loaded.Count) ? null : ContentHolding(loaded, asCached);
-
-   bool TookEverySnapshotAndOnlyThem(int loaded) => _snapshotsGiven == _byKey.Count && _snapshotsGiven == loaded;
+   ///<summary>What the store is to write as the cache, given every taggregate the load took, of which <paramref name="isFromTheCache"/> tells<br/>
+   /// those it took from this cache, and <paramref name="asCached"/> gives each as the cache is to hold it, with the key and stamp of what held<br/>
+   /// it. Null if the load took every snapshot the cache holds, and nothing else: then the cache as written still holds, and<br/>
+   /// <paramref name="asCached"/> is called for none.</summary>
+   internal byte[]? ContentAfter<TLoaded>(IReadOnlyList<TLoaded> loaded, Func<TLoaded, bool> isFromTheCache, Func<TLoaded, CachedSnapshot> asCached) =>
+      loaded.Count == _byKey.Count && loaded.All(isFromTheCache) ? null : ContentHolding(loaded, asCached);
 
    byte[] ContentHolding<TLoaded>(IReadOnlyList<TLoaded> loaded, Func<TLoaded, CachedSnapshot> asCached) =>
       _format.ContentOf(_threads.Each([..loaded.Chunk(SnapshotsPerPart)], LoadingThreads.LoadCachePartsPerBatch, part => _format.PartHolding([..part.Select(asCached)], _snapshotType)),

@@ -1,6 +1,7 @@
-using System.Collections.Concurrent;
 using System.Runtime.ExceptionServices;
 using Compze.Contracts;
+using Compze.Threading;
+using Compze.Threading.ResourceAccess;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
@@ -54,8 +55,7 @@ sealed class LoadingThreads
       readonly int _itemsPerBatch;
       readonly Func<TItem, TResult> _work;
       readonly TResult[] _results;
-      readonly ConcurrentQueue<(int Item, ExceptionDispatchInfo Thrown)> _thrown = new();
-      int _batchesTaken;
+      readonly IThreadShared<Progress> _progress;
 
       internal Batches(IReadOnlyList<TItem> items, int itemsPerBatch, Func<TItem, TResult> work)
       {
@@ -64,6 +64,7 @@ sealed class LoadingThreads
          _work = work;
          _results = new TResult[items.Count];
          Count = (items.Count + itemsPerBatch - 1) / itemsPerBatch;
+         _progress = IThreadShared.New(new Progress(Count));
       }
 
       internal int Count { get; }
@@ -72,7 +73,7 @@ sealed class LoadingThreads
       /// point: what the work throws is kept, for <see cref="Results"/> to rethrow on the thread that loads.</summary>
       internal void TakeUntilNoneIsLeft()
       {
-         for(var batch = TakeABatch(); batch < Count && _thrown.IsEmpty; batch = TakeABatch())
+         while(_progress.Locked(it => it.TakeABatch()) is {} batch)
          {
             var item = batch * _itemsPerBatch;
             try
@@ -83,19 +84,37 @@ sealed class LoadingThreads
             catch(Exception exception)
 #pragma warning restore CA1031
             {
-               _thrown.Enqueue((item, ExceptionDispatchInfo.Capture(exception)));
+               var thrown = (item, ExceptionDispatchInfo.Capture(exception));
+               _progress.Locked(it => it.Record(thrown));
                return;
             }
          }
       }
 
-      int TakeABatch() => Interlocked.Increment(ref _batchesTaken) - 1;
-
       ///<summary>The results, once every thread has stopped: or, if the work threw for any item, what it threw for the first of them.</summary>
       internal IReadOnlyList<TResult> Results()
       {
-         if(!_thrown.IsEmpty) _thrown.MinBy(it => it.Item).Thrown.Throw();
+         _progress.Locked(it => it.ThrownForTheFirstItem)?.Throw();
          return _results;
       }
+   }
+
+   ///<summary>How far the threads have got with the batches of one piece of work: the next batch to take, and what the work threw. Not thread safe:<br/>
+   /// the threads share it under a lock.</summary>
+   sealed class Progress
+   {
+      readonly int _batches;
+      readonly List<(int Item, ExceptionDispatchInfo Thrown)> _thrown = [];
+      int _nextBatch;
+
+      internal Progress(int batches) => _batches = batches;
+
+      ///<summary>The next batch to take: none once every batch is taken, or the work has thrown for an item.</summary>
+      internal int? TakeABatch() => _nextBatch < _batches && _thrown.Count == 0 ? _nextBatch++ : null;
+
+      internal void Record((int Item, ExceptionDispatchInfo Thrown) thrown) => _thrown.Add(thrown);
+
+      ///<summary>What the work threw for the first of the items it threw for, if it threw for any.</summary>
+      internal ExceptionDispatchInfo? ThrownForTheFirstItem => _thrown.Count == 0 ? null : _thrown.MinBy(it => it.Item).Thrown;
    }
 }
