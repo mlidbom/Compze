@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.40-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.TypeIdentifiers.Interning.MySql 0.5.0-alpha (was 0.4.20-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.0-alpha (was 0.15.0-alpha), Compze.Sql.MySql 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.39-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.32.4-alpha (was 0.32.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

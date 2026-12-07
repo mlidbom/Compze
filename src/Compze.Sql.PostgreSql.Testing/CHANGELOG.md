@@ -4,9 +4,13 @@ All notable changes to Compze.Sql.PostgreSql.Testing will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.9.0-alpha
+## 0.10.0-alpha
 
 - **Internal: gives Compze.Sql.Testing the driver's clearing of a pool,** which Compze's session-held locks use to throw away a session that may still hold a lock. Nothing a consumer of this package sees changed.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.PostgreSql 0.11.0-alpha (was 0.10.0-alpha), Compze.Sql.Testing 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.0-alpha
+
 - **Built against DbPool 0.24.1-alpha, whose reset before a pool returns a database unprepares the statements its tests prepared** in the PostgreSQL sessions this process keeps: a later test that prepared the same SQL against tables created anew with other columns failed with 0A000, "cached plan must not change result type". Disposing a pool no longer fails after the driver's timeout when a session of a driver pool limited by `Max Pool Size` was discarded, as one whose command was cancelled. Its reservations name the databases this process keeps connections to, which a DbPool service of 0.24.0-alpha or later lends first. [DbPool's changelog](https://github.com/mlidbom/Compze.DbPool/blob/main/CHANGELOG.md).
 - **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.24.1-alpha (was 0.23.0-alpha), Compze.DbPool.PostgreSql 0.24.1-alpha (was 0.23.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Testing 0.8.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
