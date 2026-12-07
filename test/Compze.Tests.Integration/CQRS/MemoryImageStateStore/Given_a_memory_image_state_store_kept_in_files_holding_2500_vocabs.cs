@@ -19,7 +19,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>A memory image state store keeping 2,500 vocabs in JSON files on a file system in memory, starting from a MemoryPack cache: more vocabs<br/>
 /// than a loading thread takes at a time, and than one part of the cache holds. A unit of work added them, each with a meaning of its own. Each<br/>
-/// vocab's restore tells the container's <see cref="RestoringThreads"/> the thread it runs on.</summary>
+/// vocab's restore tells the container's <see cref="RecordedThreads"/> the thread it runs on.</summary>
 public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs : UniversalTestBase
 {
    const int Vocabs = 2_500;
@@ -32,8 +32,8 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
    protected Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs(int loadingOnThreads)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.Register(Singleton.For<RestoringThreads>().CreatedBy(() => new RestoringThreads()));
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((RestoringThreads threads) => new ThreadRecordingVocab(threads)))
+      builder.Registrar.Register(Singleton.For<RecordedThreads>().CreatedBy(() => new RecordedThreads()));
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((RecordedThreads threads) => new ThreadRecordingVocab(threads)))
                                                  .LoadingOnThreads(loadingOnThreads)
                                                  .StoredInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache()
                                                                                                 .OnAFileSystemInMemory()
@@ -47,7 +47,7 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
       });
    }
 
-   RestoringThreads RestoringThreads => _store.RootResolver.Resolve<RestoringThreads>();
+   RecordedThreads RestoringThreads => _store.RootResolver.Resolve<RecordedThreads>();
 
    IFileSystemInMemory Files => _store.RootResolver.Resolve<IFileSystemInMemory>();
 
@@ -76,7 +76,7 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
       {
          public when_each_restore_waits_for_one_on_another_thread_and_the_store_reloads_reading_every_file()
          {
-            RestoringThreads.BeginRecording(eachRestoreWaitsForOneOnAnotherThread: true);
+            RestoringThreads.BeginRecording(eachWaitsForOneOnAnotherThread: true);
             Reload();
          }
 
@@ -88,7 +88,7 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
          {
             public and_reloads_again_from_its_load_cache()
             {
-               RestoringThreads.BeginRecording(eachRestoreWaitsForOneOnAnotherThread: true);
+               RestoringThreads.BeginRecording(eachWaitsForOneOnAnotherThread: true);
                Reload();
             }
 
@@ -146,7 +146,7 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
 
          public when_the_store_reloads_reading_every_file()
          {
-            RestoringThreads.BeginRecording(eachRestoreWaitsForOneOnAnotherThread: false);
+            RestoringThreads.BeginRecording(eachWaitsForOneOnAnotherThread: false);
             Reload();
          }
 
