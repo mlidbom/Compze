@@ -15,12 +15,12 @@ public class When_a_new_memory_image_loads_while_the_database_is_finishing_a_wri
    {
       InUnitOfWorkOf(TheMemoryImage, updater => updater.Add(StoredVocab.Create(VocabId, "original")));
       var successor = TheNextMemoryImage();
-      using var writer = ReservedDatabase.OpenASessionOfItsOwn();
-      using var deleting = writer.BeginTransaction();
-      using var command = writer.CreateCommand();
+      await using var writer = await ReservedDatabase.OpenASessionOfItsOwnAsync();
+      await using var deleting = await writer.BeginTransactionAsync();
+      await using var command = writer.CreateCommand();
       command.Transaction = deleting;
       command.CommandText = "DELETE FROM MemoryImageStateStoreTaggregate";
-      command.ExecuteNonQuery().Must().Be(1);
+      (await command.ExecuteNonQueryAsync()).Must().Be(1);
 
       var reading = TaskCE.RunOnDedicatedThreadAsync(() => ReaderOf(successor).TryGet<StoredVocab>(VocabId, out _));
       try
@@ -29,7 +29,7 @@ public class When_a_new_memory_image_loads_while_the_database_is_finishing_a_wri
       }
       finally
       {
-         deleting.Commit();
+         await deleting.CommitAsync();
       }
       (await reading).Must().BeFalse();
    }
@@ -50,7 +50,7 @@ public class When_a_new_memory_image_loads_while_the_database_is_finishing_a_wri
          _ => throw new ArgumentOutOfRangeException()
       };
       using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-      while(!reading.IsCompleted && Convert.ToInt64(writersCommand.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+      while(!reading.IsCompleted && Convert.ToInt64(await writersCommand.ExecuteScalarAsync(deadline.Token), CultureInfo.InvariantCulture) == 0)
          await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token);
    }
 }
