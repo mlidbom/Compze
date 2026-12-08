@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.18.4-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.18.0-alpha (was 0.17.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.15.11-alpha (was 0.15.10-alpha), Compze.Tessaging 0.36.0-alpha (was 0.35.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.18.3-alpha
 
 - **Fixed: a `TestingEndpointHost` keeps the tommand runner locks of every endpoint it hosts in `Compze/Tests/TommandRunners` under the temp folder, whatever environment the endpoint is registered in and however its database is bound.** Before, it set that folder only as it bound an endpoint's database, through `configureDomainDatabase`. An endpoint whose own environment bound its database, without the host's, took its locks in `Compze/TommandRunners` in the local application data folder of the account running the tests: the folder the account's production endpoints use, whose lock every such test process on the machine then waited for.

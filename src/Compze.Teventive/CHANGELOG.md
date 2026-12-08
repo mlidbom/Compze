@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.18.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.18.0-alpha (was 0.17.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.18.0-alpha
 
 - **Behavior change: reading or changing taggregates in a unit of work whose transaction has aborted throws a `TransactionAbortedException`.** A read used to return the committed taggregates, so that the unit of work no longer saw what it had changed itself, and a change threw a `StateAssertionFailedException` saying, wrongly, that the transaction was begun elsewhere. A unit of work's transaction aborts before the unit of work ends when the unit of work outlives the transaction's timeout, 45 seconds unless it was given another, or when something rolls the transaction back. Nothing the unit of work changed commits then, and the exception says so.
