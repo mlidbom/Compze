@@ -33,10 +33,11 @@ interface IInbox : IInboxAdministration
    void AdmitTommandSentToItself(IAtLeastOnceTommand tommand);
 
    ///<summary>Refuses the tommands the endpoint sends itself from now on (<see cref="AdmitTommandSentToItselfAsync"/>), and waits<br/>
-   /// for those being admitted until their senders' transactions end. Called as the endpoint's stop ends, before it releases<br/>
-   /// its process lock, so that no tommand the endpoint sends itself commits once its next process may own the inbox, behind<br/>
-   /// what that process has already taken into its line.</summary>
-   Task StopAdmittingTessagesSentToItselfAsync();
+   /// for those being admitted until their senders' transactions end, telling <paramref name="reportWhatItWaitsFor"/> what it<br/>
+   /// waits for, if anything. Called as the endpoint's stop ends, before it releases its process lock, so that no tommand the<br/>
+   /// endpoint sends itself commits once its next process may own the inbox, behind what that process has already taken into<br/>
+   /// its line.</summary>
+   Task StopAdmittingTessagesSentToItselfAsync(Action<string> reportWhatItWaitsFor);
 
    ///<summary>Drains dispatchable work, stops inbox dispatch and joins every running try and failed-mark change.<br/>
    /// A cancelled drain leaves unhandled rows in admission order for recovery.</summary>

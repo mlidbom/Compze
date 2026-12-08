@@ -22,7 +22,14 @@ partial class Inbox
             bool _hasEnded;
             bool _itsSenderCommitted;
 
-            internal AdmissionOfATessageSentToItself(Coordinator coordinator) => _coordinator = coordinator;
+            ///<summary>What the sender sent the endpoint, as the stop names it while it waits for the sender's transaction to end.</summary>
+            internal string WhatItAdmits { get; }
+
+            internal AdmissionOfATessageSentToItself(Coordinator coordinator, string whatItAdmits)
+            {
+               _coordinator = coordinator;
+               WhatItAdmits = whatItAdmits;
+            }
 
             ///<summary>Takes the tessage's place at the end of the line, not yet ready to handle. Called once its row is<br/>
             /// written, before its sender's transaction ends.</summary>
@@ -40,13 +47,13 @@ partial class Inbox
             {
                _hasEnded = true;
                _itsSenderCommitted = true;
-               implementation.AdmissionOfATessageSentToItselfCommitted(_placeInTheLine);
+               implementation.AdmissionOfATessageSentToItselfCommitted(this, _placeInTheLine);
             });
 
             internal void ItsSenderDidNotCommit() => _coordinator._implementation.Update(implementation =>
             {
                _hasEnded = true;
-               implementation.AdmissionOfATessageSentToItselfWithdrawn(_placeInTheLine);
+               implementation.AdmissionOfATessageSentToItselfWithdrawn(this, _placeInTheLine);
             });
          }
       }

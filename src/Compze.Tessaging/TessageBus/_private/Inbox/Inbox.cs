@@ -147,7 +147,7 @@ static class InboxRegistrar
       var transaction = Transaction.Current._assert().NotNull();
       this.Log().Debug($"Admitting tommand {tommand.Id} ({tommand.GetType().Name}), sent by the endpoint to itself, to be handled once its sender commits");
 
-      var admission = _handlerExecutionEngine.BeginAdmittingATessageSentToItself();
+      var admission = _handlerExecutionEngine.BeginAdmittingATessageSentToItself(WhatItsAdmissionAdmits(tommand));
       //Registered before the row is written, so the admission ends however the sender's transaction does.
       transaction.OnCommittedSuccessfully(admission.ItsSenderCommitted);
       transaction.OnCompletedWithoutCommitting(admission.ItsSenderDidNotCommit);
@@ -156,9 +156,16 @@ static class InboxRegistrar
       return (admission, new TransportTessage.InComing(_serializer.SerializeTessage(tommand), _typeMap.GetId(tommand.GetType()).CanonicalString, tommand.Id, _typeMap, _serializer));
    }
 
+   ///<summary>What the admission of <paramref name="tommand"/> admits, as the endpoint's stop names it while it waits for the<br/>
+   /// admission's sender: the tevent that a scheduled publication publishes, or else the tommand.</summary>
+   string WhatItsAdmissionAdmits(IAtLeastOnceTommand tommand) =>
+      tommand is ScheduledTeventPublication publication
+         ? $"the tevent {_typeMap.GetId(publication.TeventTypeId).Type.FullName}, scheduled for later publication"
+         : $"the tommand {tommand.GetType().FullName}";
+
    public Task CloseTommandRunnerAfterJoiningAsync() => _handlerExecutionEngine.CloseTommandRunnerAfterJoiningAsync();
 
-   public Task StopAdmittingTessagesSentToItselfAsync() => _handlerExecutionEngine.StopAdmittingTessagesSentToItselfAsync();
+   public Task StopAdmittingTessagesSentToItselfAsync(Action<string> reportWhatItWaitsFor) => _handlerExecutionEngine.StopAdmittingTessagesSentToItselfAsync(reportWhatItWaitsFor);
 
    public async Task DrainAndStopHandlingAsync(CancellationToken cancellationToken)
    {

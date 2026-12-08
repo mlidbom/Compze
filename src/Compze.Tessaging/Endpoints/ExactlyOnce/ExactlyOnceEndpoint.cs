@@ -52,7 +52,7 @@ public class ExactlyOnceEndpoint : Endpoint
    private protected override async Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase)
    {
       reportStopPhase("joining the admissions of the tessages it sent itself");
-      await _inbox.StopAdmittingTessagesSentToItselfAsync().caf();
+      await _inbox.StopAdmittingTessagesSentToItselfAsync(reportStopPhase).caf();
       if(writersJoined)
       {
          reportStopPhase("closing its tommand runner");

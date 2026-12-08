@@ -25,8 +25,11 @@ public abstract partial class Endpoint
          _phases.Locked(it => it.Add((began, phase)));
       }
 
-      ///<summary>Each phase, with the milliseconds after the stop's beginning at which it began.</summary>
+      ///<summary>Each phase, with the milliseconds after the stop's beginning at which it began: the current phase by reference, since<br/>
+      /// what describes the stop names it already.</summary>
       internal string Describe() => _phases.Locked(it =>
-         $"Its phases began, in milliseconds after the stop began: {string.Join("; ", it.Select(phase => $"{phase.Began.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture)} {phase.Phase}"))}.");
+         $"Its phases began, in milliseconds after the stop began: {string.Join("; ", it.Select((phase, index) => $"{Milliseconds(phase.Began)} {(index == it.Count - 1 ? "the phase it is still in" : phase.Phase)}"))}.");
+
+      static string Milliseconds(TimeSpan time) => time.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture);
    }
 }

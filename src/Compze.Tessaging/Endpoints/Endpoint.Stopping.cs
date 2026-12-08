@@ -70,7 +70,7 @@ public abstract partial class Endpoint
             if(!work.IsCompleted)
             {
                _endpoint._requestHandlers.CloseLoopbackAdmission();
-               timeout = new TimeoutException($"Endpoint '{_endpoint._configuration.Name}' is still {_timeline.CurrentPhase}, {FinalJoin} after forced stop. It retains its resources until that work ends. {_timeline.Describe()} Thread pool: {ThreadPoolCE.DescribeState()}");
+               timeout = new TimeoutException($"Endpoint '{_endpoint._configuration.Name}' had not stopped {FinalJoin} after forced stop: it is still {_timeline.CurrentPhase}. It retains its resources until that work ends. {_timeline.Describe()} Thread pool: {ThreadPoolCE.DescribeState()}");
                _endpoint.Log().Critical(timeout, timeout.Message);
                _attempt.TrySetException(timeout);
                //A fatal failure can also arrive after an ordinary stop has already timed out.
