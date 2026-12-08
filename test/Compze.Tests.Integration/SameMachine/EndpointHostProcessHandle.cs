@@ -73,6 +73,11 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    ///<summary>Where the registry server writes its address, for a process that hosts one.</summary>
    readonly DirectoryInfo? _registryServerWritesItsAddressIn;
 
+   ///<param name="arguments">The process's command line arguments, after the path of its dll.</param>
+   ///<param name="registryServerWritesItsAddressIn">Where a process that hosts a registry server writes its address, if it hosts one.</param>
+   ///<param name="accountDirectory">The local application data folder of the account running the process, if not this process's.</param>
+   ///<param name="sharedDatabase">The database this specification's pool shares with the process, if any: see <see cref="EndpointHostProcessProgram.SharedReservationVariable"/>.</param>
+   ///<param name="connectionSettings">The driver's settings for the process's connections to <paramref name="sharedDatabase"/>, if any.</param>
    ///<param name="environmentVariables">Environment variables the process gets other values of than this process's: none where the value is null.</param>
    EndpointHostProcessHandle(string arguments, DirectoryInfo? registryServerWritesItsAddressIn = null, DirectoryInfo? accountDirectory = null, SharedReservation? sharedDatabase = null, string? connectionSettings = null,
                              IReadOnlyDictionary<string, string?>? environmentVariables = null)
