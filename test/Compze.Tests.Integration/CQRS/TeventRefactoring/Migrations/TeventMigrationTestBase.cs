@@ -71,7 +71,6 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       Log.Info("Original History: ");
       original.ForEach(e => Log.Info($"      {e}"));
 
-      var initialTaggregate = TestTaggregate.FromTevents(scenario.TaggregateId, scenario.OriginalHistory);
       var expected = TestTaggregate.FromTevents(scenario.TaggregateId, scenario.ExpectedHistory)
                                    .History.ToList();
       var expectedCompleteTeventStoreStream = teventsInStoreAtStart.Concat(expected)
@@ -82,8 +81,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
 
       await UtcTimeSource.Test.FrozenAtUtc(UtcTimeSource.UtcNow + 1.Hours()).RunAsync(async () =>
       {
-         container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
-                                                                              .Add(initialTaggregate));
+         var initialTaggregate = container.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), scenario.TaggregateId, scenario.OriginalHistory));
          startingMigrations.ForEach(migrations.Add);
          ClearCache(container);
 

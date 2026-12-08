@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
@@ -32,9 +33,9 @@ class CachedNote : Taggregate<CachedNote, ICachedNoteTevent, CachedNoteTevent, I
    CachedNote() {}
 
    ///<summary>The note numbered <paramref name="noteIndex"/>, with text of its own.</summary>
-   public static CachedNote Numbered(int noteIndex)
+   public static CachedNote Numbered(ITaggregateStoreUpdater taggregates, int noteIndex)
    {
-      var note = new CachedNote();
+      var note = taggregates.Create<CachedNote>();
       note.Publish(new CachedNoteTevent.Created(EntityId.New(),
                                                 $"What does sentence group {noteIndex} say about the memory image state store's start?",
                                                 $"The answer to note {noteIndex}.",

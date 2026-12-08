@@ -45,7 +45,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_holdin
       _theMemoryImage.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
-         foreach(var (id, index) in _vocabIds.Select((id, index) => (id, index))) taggregates.Add(ThreadRecordingVocab.Create(RestoringThreadsOf(_theMemoryImage), id, $"question {index}", $"meaning {index}"));
+         foreach(var (id, index) in _vocabIds.Select((id, index) => (id, index))) ThreadRecordingVocab.Create(taggregates, id, $"question {index}", $"meaning {index}");
       });
    }
 

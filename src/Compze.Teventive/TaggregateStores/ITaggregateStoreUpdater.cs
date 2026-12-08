@@ -13,7 +13,7 @@ namespace Compze.Teventive.TaggregateStores;
 /// synchronously, inside the unit of work's transaction. When it commits, its changes are what <see cref="ITaggregateStoreReader"/> gets.</summary>
 ///<remarks><b>It needs a unit of work that <see cref="IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWork(IScopeFactory,Action{IUnitOfWorkResolver})"/><br/>
 /// began:</b> one called with no ambient transaction, or one nested in such a unit of work. <see cref="GetForUpdate{TTaggregate}"/>,<br/>
-/// <see cref="TryGetForUpdate{TTaggregate}"/> and <see cref="Add"/> throw outside a transaction, and inside one that something else<br/>
+/// <see cref="TryGetForUpdate{TTaggregate}"/> and <see cref="Create{TTaggregate}"/> throw outside a transaction, and inside one that something else<br/>
 /// began, such as a <see cref="System.Transactions.TransactionScope"/> of the caller's own, an <c>ExecuteUnitOfWork</c> inside it<br/>
 /// included. The tevents are dispatched in the scope of the unit of work that began the transaction, which lives until the<br/>
 /// transaction completes, and only <c>ExecuteUnitOfWork</c> records which one that is. The reads need no unit of work.</remarks>
@@ -68,10 +68,4 @@ public interface ITaggregateStoreUpdater : ITaggregateStoreReader
    /// store when the unit of work commits. One that publishes nothing goes nowhere.</summary>
    ///<remarks><typeparamref name="TTaggregate"/> is the class itself, as declared, not a base class of it.</remarks>
    TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate;
-
-   ///<summary>Adds <paramref name="taggregate"/>, new and not yet in any store, to the store that keeps its class when this unit<br/>
-   /// of work commits. The tevents it has published are dispatched now, in the order published.</summary>
-   ///<remarks>Throws for an instance whose tevents an earlier add has taken, as in a unit of work that then rolled back: those tevents<br/>
-   /// can't be dispatched again, so create the taggregate again.</remarks>
-   void Add(ITaggregate taggregate);
 }

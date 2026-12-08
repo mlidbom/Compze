@@ -37,7 +37,7 @@ public class SnapshotSerializationThroughTheStoreBenchmarks
       _storeHoldingTheNotes.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
-         for(var index = 0; index < Notes; index++) taggregates.Add(Note.Create(NoteContents.ShapedLikeJAStudios(index, ConditionsPerNote)));
+         for(var index = 0; index < Notes; index++) Note.Create(taggregates, NoteContents.ShapedLikeJAStudios(index, ConditionsPerNote));
       });
       var files = _storeHoldingTheNotes.RootResolver.Resolve<IFileSystemInMemory>();
       _theNotesFiles = [..files.Paths.Select(path => new KeyValuePair<string, string>(path, files.ReadAllText(path)))];

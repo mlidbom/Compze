@@ -42,8 +42,8 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
       _container = builder.Build();
       InUnitOfWork(taggregates =>
       {
-         taggregates.Add(StoredVocab.Create(VocabId, "taberu"));
-         taggregates.Add(StoredSentence.Create(SentenceId, "taberu yo"));
+         StoredVocab.Create(taggregates, VocabId, "taberu");
+         StoredSentence.Create(taggregates, SentenceId, "taberu yo");
       });
    }
 
@@ -191,7 +191,15 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
          Invoking(() => JsonFiles.PathOf(ADerivedVocabAsATaggregate)).Must().Throw<Exception>().Which.Message.Must().Contain(typeof(DerivedStoredVocab).FullName!);
 
       ///<summary>A new <see cref="StoredDeck"/>, a class the store doesn't keep, as an <see cref="ITaggregate"/>.</summary>
-      static ITaggregate ADeckAsATaggregate => StoredDeck.Create(new EntityId(Guid.NewGuid()));
+      static ITaggregate ADeckAsATaggregate
+      {
+         get
+         {
+            var deck = StoredDeck.Empty();
+            deck.PublishCreated(new EntityId(Guid.NewGuid()));
+            return deck;
+         }
+      }
 
       ///<summary>A new <see cref="DerivedStoredVocab"/>, of a class derived from <see cref="StoredVocab"/>, which the store keeps, as an<br/>
       /// <see cref="ITaggregate"/>.</summary>
@@ -208,7 +216,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
          internal static DerivedStoredVocab Create(EntityId id)
          {
             var vocab = new DerivedStoredVocab();
-            vocab.Publish(new StoredVocabCreated(id, "taberu"));
+            vocab.PublishCreated(id, "taberu");
             return vocab;
          }
       }

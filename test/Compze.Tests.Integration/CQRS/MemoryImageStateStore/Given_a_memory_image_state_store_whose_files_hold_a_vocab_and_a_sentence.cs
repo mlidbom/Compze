@@ -166,7 +166,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       public when_a_unit_of_work_that_added_a_new_vocab_and_deleted_the_stored_one_asks_for_every_vocab() =>
          InUnitOfWork(taggregates =>
          {
-            taggregates.Add(StoredVocab.Create(_newVocabId, "kuu"));
+            StoredVocab.Create(taggregates, _newVocabId, "kuu");
             taggregates.GetForUpdate<StoredVocab>(VocabId).Delete();
             _everyVocabInsideTheUnitOfWork = [..BulkReader.ReferencesToAll<StoredVocab>().Select(it => it.Id)];
          });
@@ -205,7 +205,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class after_a_unit_of_work_adds_a_new_vocab : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      public after_a_unit_of_work_adds_a_new_vocab() => InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(new EntityId(Guid.NewGuid()), "kuu")));
+      public after_a_unit_of_work_adds_a_new_vocab() => InUnitOfWork(taggregates => StoredVocab.Create(taggregates, new EntityId(Guid.NewGuid()), "kuu"));
 
       [PCT] public void the_vocab_files_hold_both_vocabs() => StoredVocabs.Select(it => it.Question).Order().Must().SequenceEqual(["kuu", "taberu"]);
    }
@@ -225,8 +225,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       public after_a_unit_of_work_adds_a_new_vocab_and_deletes_it() =>
          InUnitOfWork(taggregates =>
          {
-            var vocab = StoredVocab.Create(_newVocabId, "kuu");
-            taggregates.Add(vocab);
+            var vocab = StoredVocab.Create(taggregates, _newVocabId, "kuu");
             vocab.Delete();
          });
 

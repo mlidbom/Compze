@@ -63,7 +63,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
          .ForTommand((UserRegistrarTommand.RegisterUserTypermediaTommand typermediaTommand, ITaggregateStoreUpdater store) =>
           {
-             store.Add(UserTaggregate.Register(typermediaTommand));
+             UserTaggregate.Register(store, typermediaTommand);
              return new RegisterUserResult(typermediaTommand.UserId);
           });
 
@@ -82,7 +82,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
 
       _userDomainScopeFactory = _userManagementDomainEndpoint.ServiceLocator.Resolve<IScopeFactory>();
 
-      _userDomainScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Add(UserRegistrarTaggregate.Create()));
+      _userDomainScopeFactory.ExecuteUnitOfWork(unitOfWork => UserRegistrarTaggregate.Create(unitOfWork.TaggregateStoreUpdater()));
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -148,9 +148,9 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
 
       internal static readonly EntityId SingletonId = new(Guid.Parse("5C400DD9-50FB-40C7-8A13-265005588AED"));
 
-      internal static UserRegistrarTaggregate Create()
+      internal static UserRegistrarTaggregate Create(ITaggregateStoreUpdater taggregates)
       {
-         var registrar = new UserRegistrarTaggregate();
+         var registrar = taggregates.Create<UserRegistrarTaggregate>();
          registrar.Publish(new UserRegistrarTevent.Created());
          return registrar;
       }
@@ -169,9 +169,9 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
 
       internal UserTaggregate() {}
 
-      internal static UserTaggregate Register(UserRegistrarTommand.RegisterUserTypermediaTommand typermediaTommand)
+      internal static UserTaggregate Register(ITaggregateStoreUpdater taggregates, UserRegistrarTommand.RegisterUserTypermediaTommand typermediaTommand)
       {
-         var registered = new UserTaggregate();
+         var registered = taggregates.Create<UserTaggregate>();
          registered.Publish(new UserTevent.UserRegisteredTevent(typermediaTommand.UserId));
          return registered;
       }

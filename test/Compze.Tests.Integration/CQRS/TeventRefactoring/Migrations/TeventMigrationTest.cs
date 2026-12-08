@@ -265,12 +265,11 @@ public class TeventMigrationTest : TeventMigrationTestBase
 
          UtcTimeSource.Test.FrozenAtUtcNow().Run(() =>
          {
-            var taggregate = TestTaggregate.FromTevents(id, EnumerableCE.OfTypes<Ec1, E1, E2, E3, E4>());
-            var initialHistory = taggregate.History;
+            var initialHistory = TestTaggregate.FromTevents(id, EnumerableCE.OfTypes<Ec1, E1, E2, E3, E4>()).History;
 
             var firstSavedHistory = container.ExecuteUnitOfWork(unitOfWork =>
             {
-               unitOfWork.TaggregateStoreUpdater().Add(taggregate);
+               TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableCE.OfTypes<Ec1, E1, E2, E3, E4>());
                return unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History;
             });
 
@@ -336,12 +335,11 @@ public class TeventMigrationTest : TeventMigrationTestBase
 
          UtcTimeSource.Test.FrozenAtUtcNow().Run(() =>
          {
-            var taggregate = TestTaggregate.FromTevents(id, EnumerableCE.OfTypes<Ec1, E1, E2, E3, E4>());
-            var initialHistory = taggregate.History;
+            var initialHistory = TestTaggregate.FromTevents(id, EnumerableCE.OfTypes<Ec1, E1, E2, E3, E4>()).History;
 
             var firstSavedHistory = container.ExecuteUnitOfWork(unitOfWork =>
             {
-               unitOfWork.TaggregateStoreUpdater().Add(taggregate);
+               TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableCE.OfTypes<Ec1, E1, E2, E3, E4>());
                return unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History;
             });
 
@@ -413,9 +411,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
 
          UtcTimeSource.Test.FrozenAtUtcNow().Run(() =>
          {
-            var initialTaggregate = TestTaggregate.FromTevents(id, EnumerableCE.OfTypes<Ec1, E1>());
-
-            container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Add(initialTaggregate));
+            container.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableCE.OfTypes<Ec1, E1>()));
 
             migrations = [Replace<E1>.With<E5>()];
 
@@ -460,11 +456,10 @@ public class TeventMigrationTest : TeventMigrationTestBase
          UtcTimeSource.Test.FrozenAtUtc("2001-01-01 12:00").Run(() =>
          {
             var id = EntityId.New();
-            var initialTaggregate = TestTaggregate.FromTevents(id, EnumerableCE.OfTypes<Ec1, E1>());
             var expectedHistoryAfterFirstMigration = TestTaggregate.FromTevents(id, EnumerableCE.OfTypes<Ec1, E2, E1>()).History;
             var expectedHistoryAfterSecondMigration = TestTaggregate.FromTevents(id, EnumerableCE.OfTypes<Ec1, E2, E3, E1>()).History;
 
-            container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Add(initialTaggregate));
+            container.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableCE.OfTypes<Ec1, E1>()));
             migrations = firstMigration;
             ClearCache(container);
             var historyWithFirstMigrationUnPersisted = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
@@ -505,11 +500,10 @@ public class TeventMigrationTest : TeventMigrationTestBase
          UtcTimeSource.Test.FrozenAtUtc("2001-01-01 12:00").Run(() =>
          {
             var id = EntityId.New();
-            var initialTaggregate = TestTaggregate.FromTevents(id, EnumerableCE.OfTypes<Ec1, E1>());
             var expectedHistoryAfterFirstMigration = TestTaggregate.FromTevents(id, EnumerableCE.OfTypes<Ec1, E1, E2>()).History;
             var expectedHistoryAfterSecondMigration = TestTaggregate.FromTevents(id, EnumerableCE.OfTypes<Ec1, E1, E3, E2>()).History;
 
-            container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Add(initialTaggregate));
+            container.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableCE.OfTypes<Ec1, E1>()));
             migrations = firstMigration;
             ClearCache(container);
             var historyWithFirstMigrationUnPersisted = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).History);
@@ -561,11 +555,9 @@ public class TeventMigrationTest : TeventMigrationTestBase
       var id = EntityId.New();
 
       //Published with the time frozen, so that their time stamps have the microsecond precision that every supported database keeps.
-      var taggregate = UtcTimeSource.Test.FrozenAtUtcNow().Run(() => TestTaggregate.FromTevents(
-         id,
-         EnumerableCE.OfTypes<Ec1, E1, E2, E3, E4>()));
-
-      otherProcessContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Add(taggregate));
+      UtcTimeSource.Test.FrozenAtUtcNow().Run(() => otherProcessContainer.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(),
+                                                                                                                                 id,
+                                                                                                                                 EnumerableCE.OfTypes<Ec1, E1, E2, E3, E4>())));
       migrations = actualMigrations;
       otherProcessContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id));
 

@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
@@ -26,9 +27,9 @@ class ThreadRecordingVocab : Taggregate<ThreadRecordingVocab, ICachedVocabTevent
    string Question { get; set; } = "";
    public string Meaning { get; private set; } = "";
 
-   public static ThreadRecordingVocab Create(RecordedThreads restoringThreads, EntityId id, string question, string meaning)
+   public static ThreadRecordingVocab Create(ITaggregateStoreUpdater taggregates, EntityId id, string question, string meaning)
    {
-      var vocab = new ThreadRecordingVocab(restoringThreads);
+      var vocab = taggregates.Create<ThreadRecordingVocab>();
       vocab.Publish(new CachedVocabCreated(id, question));
       vocab.Publish(new CachedVocabMeaningChanged(meaning));
       return vocab;

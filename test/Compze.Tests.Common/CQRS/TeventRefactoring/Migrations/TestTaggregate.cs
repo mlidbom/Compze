@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.LinqCE;
@@ -66,20 +67,24 @@ namespace Compze.Tests.Common.CQRS.TeventRefactoring.Migrations
 
       public TestTaggregate() {}
 
-      TestTaggregate(params TestTaggregateTevent[] tevents) : this()
-      {
-         if(tevents.First() is not ITaggregateCreatedTevent) throw new Exception($"First tevent must be {nameof(ITaggregateCreatedTevent)}");
+      ///<summary>A new taggregate, in no store, that has published a tevent of each of the <paramref name="tevents"/> types: see<br/>
+      /// <see cref="PublishTeventsOfTypes"/>.</summary>
+      public static TestTaggregate FromTevents(EntityId? id, IEnumerable<Type> tevents) => new TestTaggregate().PublishTeventsOfTypes(id, tevents);
 
-         Publish(tevents);
-      }
+      ///<summary>A new taggregate, created in <paramref name="taggregates"/>, that has published a tevent of each of the <paramref name="tevents"/><br/>
+      /// types: see <see cref="PublishTeventsOfTypes"/>.</summary>
+      public static TestTaggregate FromTevents(ITaggregateStoreUpdater taggregates, EntityId? id, IEnumerable<Type> tevents) =>
+         taggregates.Create<TestTaggregate>().PublishTeventsOfTypes(id, tevents);
 
-      ///<summary>A new taggregate that has published a tevent of each of the <paramref name="tevents"/> types, in order. The first type is the<br/>
-      /// <see cref="ITaggregateCreatedTevent"/> that creates it with the id <paramref name="id"/>, or a new id when that is null.</summary>
-      public static TestTaggregate FromTevents(EntityId? id, IEnumerable<Type> tevents)
+      ///<summary>Publishes on this new, empty instance a tevent of each of the <paramref name="tevents"/> types, in order. The first type is<br/>
+      /// the <see cref="ITaggregateCreatedTevent"/> that creates it with the id <paramref name="id"/>, or a new id when that is null.</summary>
+      TestTaggregate PublishTeventsOfTypes(EntityId? id, IEnumerable<Type> tevents)
       {
          var types = tevents.ToList();
          var created = (TestTaggregateTevent)Activator.CreateInstance(types.First(), id ?? EntityId.New())._assert().NotNull();
-         return new TestTaggregate([created, ..types.Skip(1).ToTevents()]);
+         if(created is not ITaggregateCreatedTevent) throw new Exception($"First tevent must be {nameof(ITaggregateCreatedTevent)}");
+         Publish([created, ..types.Skip(1).ToTevents()]);
+         return this;
       }
 
       readonly List<ITestTaggregateTevent> _history = [];

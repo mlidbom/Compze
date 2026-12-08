@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using System.Runtime.Serialization;
 using Compze.Abstractions;
 using Compze.Teventive;
@@ -33,9 +34,9 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
    ///<summary>The vocab whose meaning this one shares, if any.</summary>
    public EntityId? SynonymOf { get; private set; }
 
-   public static CachedVocab Create(EntityId id, string question, string meaning, EntityId? synonymOf = null)
+   public static CachedVocab Create(ITaggregateStoreUpdater taggregates, EntityId id, string question, string meaning, EntityId? synonymOf = null)
    {
-      var vocab = new CachedVocab();
+      var vocab = taggregates.Create<CachedVocab>();
       vocab.Publish(new CachedVocabCreated(id, question, synonymOf));
       vocab.ChangeMeaning(meaning);
       return vocab;

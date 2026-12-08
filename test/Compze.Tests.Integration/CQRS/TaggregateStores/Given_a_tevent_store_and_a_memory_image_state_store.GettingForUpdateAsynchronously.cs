@@ -105,7 +105,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            InUnitOfWork(taggregates => taggregates.Add(StoredDeck.Create(_deckId)));
+            InUnitOfWork(taggregates => StoredDeck.Create(taggregates, _deckId));
             await AtOnceOnThreadPoolThreads(UnitsOfWork, async (unitOfWork, taggregates) =>
             {
                var deck = await taggregates.GetForUpdateAsync<StoredDeck>(_deckId);

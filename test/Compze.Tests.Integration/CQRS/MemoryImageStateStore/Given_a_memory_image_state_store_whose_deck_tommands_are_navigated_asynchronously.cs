@@ -46,7 +46,7 @@ public class Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_
              deck.AddCard(tommand.Text);
           })));
       _container = builder.Build();
-      _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ITaggregateStoreUpdater>().Add(StoredDeck.Create(DeckId)));
+      _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => StoredDeck.Create(unitOfWork.Resolve<ITaggregateStoreUpdater>(), DeckId));
    }
 
    protected IIndependentLocalTypermediaNavigator Navigator => _container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>();

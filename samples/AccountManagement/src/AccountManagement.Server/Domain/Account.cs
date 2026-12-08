@@ -46,7 +46,7 @@ class Account : Taggregate<Account, IAccountTevent, AccountTevent, IAccountTeven
    /// <summary><para>Used when a user manually creates an account themselves.</para>
    /// <para>Note how this design with a named static creation method: </para>
    /// <para> * makes it clearer what the caller intends.</para>
-   /// <para> * makes it impossible to use the class incorrectly, such as forgetting to check for duplicates or save the new instance in the repository.</para>
+   /// <para> * makes it impossible to use the class incorrectly, such as forgetting to check for duplicates.</para>
    /// <para> * reduces code duplication since multiple callers are not burdened with saving the instance, checking for duplicates etc.</para>
    /// </summary>
    internal static (RegistrationAttemptStatus Status, Account? Registered) Register(EntityId accountId, Email email ,Password password, ILocalTypermediaNavigatorSession navigator)
@@ -63,10 +63,8 @@ class Account : Taggregate<Account, IAccountTevent, AccountTevent, IAccountTeven
          return (RegistrationAttemptStatus.EmailAlreadyRegistered, null);
       }
 
-      var newAccount = new Account();
+      var newAccount = navigator.Execute(InternalApi.Tommands.CreateAccount());
       newAccount.Publish(new AccountTevent.UserRegistered(accountId: accountId, email: email, password: password));
-
-      navigator.Execute(InternalApi.Tommands.Add(newAccount));
 
       return (RegistrationAttemptStatus.Successful, newAccount);
    }

@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
@@ -20,9 +21,9 @@ class StoredSentence : Taggregate<StoredSentence, IStoredSentenceTevent, StoredS
    string Text { get; set; } = "";
 
 
-   public static StoredSentence Create(EntityId id, string text)
+   public static StoredSentence Create(ITaggregateStoreUpdater taggregates, EntityId id, string text)
    {
-      var sentence = new StoredSentence();
+      var sentence = taggregates.Create<StoredSentence>();
       sentence.Publish(new StoredSentenceCreated(id, text));
       return sentence;
    }

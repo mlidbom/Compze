@@ -27,7 +27,8 @@ public partial class TeventStoreApi
 
    public partial class TommandApi
    {
-      public AddTaggregate<TTaggregate> Add<TTaggregate>(TTaggregate taggregate) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity> =>
-         new(taggregate);
+      ///<summary>Creates a new, empty <typeparamref name="TTaggregate"/> in the unit of work, as <see cref="TaggregateStores.ITaggregateStoreUpdater.Create{TTaggregate}"/> does.</summary>
+      public CreateTaggregate<TTaggregate> Create<TTaggregate>() where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity> =>
+         new();
    }
 }

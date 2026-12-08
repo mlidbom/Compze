@@ -90,7 +90,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
    {
       public after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts()
       {
-         InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.Add(CachedVocab.Create(VocabId, "taberu", "to eat")));
+         InUnitOfWorkOf(TheMemoryImage, taggregates => CachedVocab.Create(taggregates, VocabId, "taberu", "to eat"));
          StartTheNextMemoryImage();
       }
 
@@ -124,7 +124,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
          public and_a_unit_of_work_adds_a_synonym_of_the_vocab_and_two_more_memory_images_start()
          {
-            InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.Add(CachedVocab.Create(_synonymId, "kuu", "to eat", synonymOf: VocabId)));
+            InUnitOfWorkOf(TheMemoryImage, taggregates => CachedVocab.Create(taggregates, _synonymId, "kuu", "to eat", synonymOf: VocabId));
             StartTheNextMemoryImage();
             VocabSnapshotsReadFromJson.Forget(_synonymId.Value);
             StartTheNextMemoryImage();
@@ -210,7 +210,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
       public after_a_backup_of_the_tables_is_taken_and_a_unit_of_work_changes_a_vocabs_meaning_and_the_next_memory_image_starts()
       {
-         InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.Add(CachedVocab.Create(VocabId, "taberu", "to eat")));
+         InUnitOfWorkOf(TheMemoryImage, taggregates => CachedVocab.Create(taggregates, VocabId, "taberu", "to eat"));
          _theVocabsRowInTheBackup = SnapshotInTheVocabsRow();
          InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).ChangeMeaning("to drink"));
          StartTheNextMemoryImage();
@@ -270,7 +270,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
       [PCT] public void a_commit_changing_its_question_whose_outcome_is_in_doubt_is_recovered_from_its_row_not_the_cache()
       {
          Xunit.Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MySql, "This specification interrupts MySqlConnector's commit acknowledgement.");
-         InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.Add(CachedVocab.Create(VocabId, "taberu", "to eat")));
+         InUnitOfWorkOf(TheMemoryImage, taggregates => CachedVocab.Create(taggregates, VocabId, "taberu", "to eat"));
          StartTheNextMemoryImage();
 
          LostCommitAcknowledgement.Of(() => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).ChangeQuestion(CommittedQuestion)));

@@ -55,7 +55,7 @@ public class The_memory_image_state_store_kept_in_tables : Given_a_memory_image_
    ///<summary>A unit of work of the first memory image has added a vocab.</summary>
    public class holding_a_vocab : The_memory_image_state_store_kept_in_tables
    {
-      public holding_a_vocab() => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.Add(StoredVocab.Create(VocabId, QuestionOfTheVocab)));
+      public holding_a_vocab() => InUnitOfWorkOf(TheMemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, QuestionOfTheVocab));
 
       ///<summary>The memory image that added the vocab, which holds its tables' lock.</summary>
       [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
@@ -74,7 +74,7 @@ public class The_memory_image_state_store_kept_in_tables : Given_a_memory_image_
             EveryThreadPoolThreadHeld.Run(() =>
             {
                var newVocabId = EntityId.New();
-               InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.Add(StoredVocab.Create(newVocabId, "nomu")));
+               InUnitOfWorkOf(TheMemoryImage, taggregates => StoredVocab.Create(taggregates, newVocabId, "nomu"));
                return ReaderOf(TheMemoryImage).Get<StoredVocab>(newVocabId).Question;
             }).Must().Be("nomu");
 

@@ -98,7 +98,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    {
       public after_a_unit_of_work_adds_a_vocab_and_the_store_reloads_reading_its_file()
       {
-         _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ITaggregateStoreUpdater>().Add(CachedVocab.Create(VocabId, "taberu", "to eat")));
+         _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => CachedVocab.Create(unitOfWork.Resolve<ITaggregateStoreUpdater>(), VocabId, "taberu", "to eat"));
          Reload();
       }
 

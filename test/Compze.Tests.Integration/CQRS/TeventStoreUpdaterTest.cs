@@ -73,12 +73,13 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    [PCT]
    public void CanSaveAndLoadTaggregate()
    {
-      var user = new User();
-      user.Register("email@email.se", "password", EntityId.New());
-      user.ChangePassword("NewPassword");
-      user.ChangeEmail("NewEmail");
-
-      UseInTransactionalScope(session => session.Add(user));
+      var user = UseInTransactionalScope(session =>
+      {
+         var registered = User.Register(session, "email@email.se", "password", EntityId.New());
+         registered.ChangePassword("NewPassword");
+         registered.ChangeEmail("NewEmail");
+         return registered;
+      });
 
       UseInTransactionalScope(session =>
       {
@@ -93,12 +94,13 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    [PCT]
    public void CanLoadSpecificVersionOfTaggregate()
    {
-      var user = new User();
-      user.Register("email@email.se", "password", EntityId.New());
-      user.ChangePassword("NewPassword");
-      user.ChangeEmail("NewEmail");
-
-      UseInTransactionalScope(session => session.Add(user));
+      var user = UseInTransactionalScope(session =>
+      {
+         var registered = User.Register(session, "email@email.se", "password", EntityId.New());
+         registered.ChangePassword("NewPassword");
+         registered.ChangeEmail("NewEmail");
+         return registered;
+      });
 
       _container.ExecuteInIsolatedScope(scope =>
       {
@@ -123,10 +125,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    [PCT]
    public void ReturnsSameInstanceOnRepeatedLoads()
    {
-      var user = new User();
-      user.Register("email@email.se", "password", EntityId.New());
-
-      UseInTransactionalScope(session => session.Add(user));
+      var user = UseInTransactionalScope(session => User.Register(session, "email@email.se", "password", EntityId.New()));
 
       UseInTransactionalScope(session =>
       {
@@ -139,12 +138,9 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    [PCT]
    public void ReturnsSameInstanceOnLoadAfterSave()
    {
-      var user = new User();
-      user.Register("email@email.se", "password", EntityId.New());
-
       UseInTransactionalScope(session =>
       {
-         session.Add(user);
+         var user = User.Register(session, "email@email.se", "password", EntityId.New());
 
          var loaded1 = session.GetForUpdate<User>(user.Id);
          var loaded2 = session.GetForUpdate<User>(user.Id);
@@ -156,10 +152,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    [PCT]
    public void TracksAndUpdatesLoadedTaggregates()
    {
-      var user = new User();
-      user.Register("email@email.se", "password", EntityId.New());
-
-      UseInTransactionalScope(session => session.Add(user));
+      var user = UseInTransactionalScope(session => User.Register(session, "email@email.se", "password", EntityId.New()));
 
       UseInTransactionalScope(session =>
       {
@@ -177,10 +170,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    [PCT]
    public void RefusesChangesToTaggregatesLoadedViaSpecificVersion()
    {
-      var user = new User();
-      user.Register("OriginalEmail", "password", EntityId.New());
-
-      UseInTransactionalScope(session => session.Add(user));
+      var user = UseInTransactionalScope(session => User.Register(session, "OriginalEmail", "password", EntityId.New()));
 
       _container.ExecuteUnitOfWork(unitOfWork =>
       {
@@ -196,51 +186,29 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    }
 
    [PCT]
-   public void ResetsTaggregatesAfterSaveChanges()
+   public void ThrowsWhenCreatingATaggregateWithTheIdOfAStoredOne()
    {
-      var user = new User();
-      user.Register("OriginalEmail", "password", EntityId.New());
+      var user = UseInTransactionalScope(session => User.Register(session, "OriginalEmail", "password", EntityId.New()));
 
-      UseInTransactionalScope(session => session.Add(user));
-      ((ITaggregate)user).Commit(tevents => tevents.Must().BeEmpty());
-   }
-
-   [PCT]
-   public void ThrowsWhenAttemptingToSaveExistingTaggregate()
-   {
-      var user = new User();
-      user.Register("OriginalEmail", "password", EntityId.New());
-
-      UseInTransactionalScope(session => session.Add(user));
-
-      UseInTransactionalScope(session => MustActions.Invoking(() => session.Add(user))
-                                                      .Must().Throw<InvalidOperationException>());
+      MustActions.Invoking(() => UseInTransactionalScope(session => User.Register(session, "OtherEmail", "password", user.Id)))
+                 .Must().Throw<Exception>();
    }
 
    [PCT]
    public void DoesNotExplodeWhenSavingMoreThan10Tevents()
    {
-      var user = new User();
-      user.Register("OriginalEmail", "password", EntityId.New());
-      1.Through(100).ForEach(index => user.ChangeEmail("email" + index));
-
-      UseInTransactionalScope(session => session.Add(user));
+      UseInTransactionalScope(session =>
+      {
+         var user = User.Register(session, "OriginalEmail", "password", EntityId.New());
+         1.Through(100).ForEach(index => user.ChangeEmail("email" + index));
+      });
    }
 
    [PCT]
    public void TaggregateCannotBeRetrievedAfterBeingDeleted()
    {
-      var user1 = new User();
-      user1.Register("email1@email.se", "password", EntityId.New());
-
-      var user2 = new User();
-      user2.Register("email2@email.se", "password", EntityId.New());
-
-      UseInTransactionalScope(session =>
-      {
-         session.Add(user1);
-         session.Add(user2);
-      });
+      var (user1, user2) = UseInTransactionalScope(session => (User.Register(session, "email1@email.se", "password", EntityId.New()),
+                                                                User.Register(session, "email2@email.se", "password", EntityId.New())));
 
       UseInTransactionalScope(session =>
       {
@@ -258,17 +226,8 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    [PCT]
    public void DeletingAnTaggregateDoesNotPreventTeventsFromItFromBeingRaised()
    {
-      var user1 = new User();
-      user1.Register("email1@email.se", "password", EntityId.New());
-
-      var user2 = new User();
-      user2.Register("email2@email.se", "password", EntityId.New());
-
-      UseInTransactionalScope(session =>
-      {
-         session.Add(user1);
-         session.Add(user2);
-      });
+      var (user1, user2) = UseInTransactionalScope(session => (User.Register(session, "email1@email.se", "password", EntityId.New()),
+                                                                User.Register(session, "email2@email.se", "password", EntityId.New())));
 
       _teventSpy.DispatchedTessages.Count().Must().Be(2);
 
@@ -289,9 +248,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    {
       UseInTransactionalScope(session =>
       {
-         var user1 = new User();
-         user1.Register("email1@email.se", "password", EntityId.New());
-         session.Add(user1);
+         var user1 = User.Register(session, "email1@email.se", "password", EntityId.New());
 
          _teventSpy.DispatchedTessages.Last()
                   .Must()
@@ -311,9 +268,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
       var userId = EntityId.New();
       UseInTransactionalScope(session =>
       {
-         var user = new User();
-         user.Register("test@email.com", "Password1", userId);
-         session.Add(user);
+         User.Register(session, "test@email.com", "Password1", userId);
       });
 
       UseInTransactionalScope(session =>
@@ -332,9 +287,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
 
       UseInTransactionalScope(session =>
       {
-         var user = new User();
-         user.Register("test@email.com", "Password1", userId);
-         session.Add(user);
+         User.Register(session, "test@email.com", "Password1", userId);
       });
 
       UseInTransactionalScope(session => session.GetForUpdate<User>(userId).Delete());
@@ -350,9 +303,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
 
       UseInTransactionalScope(session =>
       {
-         var user = new User();
-         user.Register("test@email.com", "Password1", userId);
-         session.Add(user);
+         var user = User.Register(session, "test@email.com", "Password1", userId);
          user.Delete();
       });
 
@@ -363,10 +314,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    [PCT]
    public async Task Concurrent_read_only_access_to_taggregate_history_can_occur_in_parallel()
    {
-      var user = new User();
-      user.Register("email@email.se", "password", EntityId.New());
-
-      UseInTransactionalScope(session => session.Add(user));
+      var user = UseInTransactionalScope(session => User.Register(session, "email@email.se", "password", EntityId.New()));
 
       var withinTransactionAfterReadGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
       await using var runner = new TestingTaskRunner(30.Seconds());
@@ -389,32 +337,27 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    public void TeventsArePublishedImmediatelyOnTaggregateChanges()
    {
       //Published with the time frozen, so that their time stamps have the microsecond precision that every supported database keeps.
-      var users = UtcTimeSource.Test.FrozenAtUtcNow().Run(() => 1.Through(9).Select(i =>
+      UtcTimeSource.Test.FrozenAtUtcNow().Run(() =>
       {
-         var u = new User();
-         u.Register(i + "@test.com", "abcd", EntityId.New());
-         u.ChangeEmail("new" + i + "@test.com");
-         return u;
-      }).ToList());
+         UseInTransactionalScope(session =>
+         {
+            RegisterUsers(session, 1.Through(3));
+            _teventSpy.DispatchedTessages.Count().Must().Be(6);
+         });
 
-      UseInTransactionalScope(session =>
-      {
-         users.Take(3).ForEach(session.Add);
-         _teventSpy.DispatchedTessages.Count().Must().Be(6);
-      });
+         UseInTransactionalScope(session =>
+         {
+            _teventSpy.DispatchedTessages.Count().Must().Be(6);
+            RegisterUsers(session, 4.Through(6));
+            _teventSpy.DispatchedTessages.Count().Must().Be(12);
+         });
 
-      UseInTransactionalScope(session =>
-      {
-         _teventSpy.DispatchedTessages.Count().Must().Be(6);
-         users.Skip(3).Take(3).ForEach(session.Add);
-         _teventSpy.DispatchedTessages.Count().Must().Be(12);
-      });
-
-      UseInTransactionalScope(session =>
-      {
-         _teventSpy.DispatchedTessages.Count().Must().Be(12);
-         users.Skip(6).Take(3).ForEach(session.Add);
-         _teventSpy.DispatchedTessages.Count().Must().Be(18);
+         UseInTransactionalScope(session =>
+         {
+            _teventSpy.DispatchedTessages.Count().Must().Be(12);
+            RegisterUsers(session, 7.Through(9));
+            _teventSpy.DispatchedTessages.Count().Must().Be(18);
+         });
       });
 
       _container.ExecuteUnitOfWork(unitOfWork =>
@@ -428,6 +371,10 @@ public class TeventStoreUpdaterTest : UniversalTestBase
 
          allPersistedTevents.Must().DeepEqual(dispatchedTevents);
       });
+      return;
+
+      static void RegisterUsers(ITaggregateStoreUpdater session, IEnumerable<int> numbers) =>
+         numbers.ForEach(number => User.Register(session, number + "@test.com", "abcd", EntityId.New()).ChangeEmail("new" + number + "@test.com"));
    }
 
    [PCT]
@@ -462,10 +409,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    [PCT]
    public void If_the_first_transaction_to_insert_an_tevent_of_specific_type_fails_the_next_succeeds()
    {
-      var user = new User();
-      user.Register("email@email.se", "password", EntityId.New());
-
-      UseInTransactionalScope(session => session.Add(user));
+      var user = UseInTransactionalScope(session => User.Register(session, "email@email.se", "password", EntityId.New()));
 
       MustActions.Invoking(() => ChangeUserEmail(failOnPrepare: true))
                    .Must().Throw<Exception>();
@@ -489,12 +433,11 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    [PCT]
    public async Task Serializes_access_to_an_taggregate_so_that_concurrent_transactions_succeed_even_if_history_has_been_read_outside_of_modifying_transactions()
    {
-      var user = new User();
-      user.Register("email@email.se", "password", EntityId.New());
-      UseInTransactionalScope(session =>
+      var user = UseInTransactionalScope(session =>
       {
-         session.Add(user);
-         user.ChangeEmail("newemail@somewhere.not");
+         var registered = User.Register(session, "email@email.se", "password", EntityId.New());
+         registered.ChangeEmail("newemail@somewhere.not");
+         return registered;
       });
 
       var getHistorySection = IGatedCodeSection.NewClosed(WaitTimeout.Seconds(30), "getHistorySection");
@@ -571,12 +514,11 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    [PCT]
    public async Task Serializes_access_to_an_taggregate_so_that_concurrent_transactions_succeed()
    {
-      var user = new User();
-      user.Register("email@email.se", "password", EntityId.New());
-      UseInTransactionalScope(session =>
+      var user = UseInTransactionalScope(session =>
       {
-         session.Add(user);
-         user.ChangeEmail("newemail@somewhere.not");
+         var registered = User.Register(session, "email@email.se", "password", EntityId.New());
+         registered.ChangeEmail("newemail@somewhere.not");
+         return registered;
       });
 
       var changeEmailSection = IGatedCodeSection.NewClosed(WaitTimeout.Seconds(20), "changeEmailSection");

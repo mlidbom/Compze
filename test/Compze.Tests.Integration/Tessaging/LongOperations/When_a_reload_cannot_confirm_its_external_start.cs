@@ -75,7 +75,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
 
    Task BeginReloadAsync(StartForReload step, DateTime deadline) => _scopes.ExecuteUnitOfWorkAsync(scope =>
    {
-      scope.TaggregateStoreUpdater().Add(Reload.Begin(step.Reload, step.Id));
+      Reload.Begin(scope.TaggregateStoreUpdater(), step.Reload, step.Id);
       return SendStepAndScheduleItsDeadlineAsync(scope, step, deadline);
    });
 

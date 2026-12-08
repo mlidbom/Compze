@@ -31,7 +31,7 @@ public class Given_a_memory_image_state_store_keeping_vocabs_built_with_two_serv
                                                  .StoredInJsonFiles(_folder, files => files.OnAFileSystemInMemory().FolderOf<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
-      InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
+      InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
    }
 
    EntityId VocabId { get; } = new(Guid.NewGuid());

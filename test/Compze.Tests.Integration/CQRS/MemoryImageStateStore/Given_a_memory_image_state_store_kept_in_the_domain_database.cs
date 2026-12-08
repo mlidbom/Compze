@@ -106,7 +106,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
 
    public class after_a_unit_of_work_adds_a_vocab : Given_a_memory_image_state_store_kept_in_the_domain_database
    {
-      public after_a_unit_of_work_adds_a_vocab() => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
+      public after_a_unit_of_work_adds_a_vocab() => InUnitOfWorkOf(TheMemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
       [PCT] public void the_next_memory_image_has_the_vocab_with_its_question() =>
          ReaderOf(TheNextMemoryImage()).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
@@ -153,7 +153,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
 
          public class and_a_unit_of_work_adds_a_vocab_with_its_id_again : and_a_unit_of_work_deletes_it
          {
-            public and_a_unit_of_work_adds_a_vocab_with_its_id_again() => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.Add(StoredVocab.Create(VocabId, "nomu")));
+            public and_a_unit_of_work_adds_a_vocab_with_its_id_again() => InUnitOfWorkOf(TheMemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, "nomu"));
 
             [PCT] public void the_next_memory_image_has_the_new_vocab() => ReaderOf(TheNextMemoryImage()).Get<StoredVocab>(VocabId).Question.Must().Be("nomu");
          }
@@ -191,7 +191,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.Add(StoredDeck.Create(_deckId)));
+         InUnitOfWorkOf(TheMemoryImage, taggregates => StoredDeck.Create(taggregates, _deckId));
          //Each unit of work on a thread of its own, as a test's blocking actors are: forty of them blocked on thread-pool threads
          //starved the pool, and on Linux a synchronous socket read completes only once a pool thread handles the socket's event, so
          //the unit of work holding the deck waited for its database's answer as long as the pool took to grow (2026-11-25).
@@ -217,7 +217,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
          await base.InitializeAsyncInternal();
          var memoryImage = TheMemoryImage;
          //Rows of taggregates of their own, written at once: each unit of work on a thread of its own, as the deck's are above.
-         var addingTheSentences = _sentenceIds.Select(id => TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWorkOf(memoryImage, taggregates => taggregates.Add(StoredSentence.Create(id, $"sentence {id}"))))).ToArray();
+         var addingTheSentences = _sentenceIds.Select(id => TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWorkOf(memoryImage, taggregates => StoredSentence.Create(taggregates, id, $"sentence {id}")))).ToArray();
          await Task.WhenAll(addingTheSentences).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {addingTheSentences.Length} units of work adding a sentence each");
       }
 

@@ -53,7 +53,7 @@ public class LoadingOnThreadsBenchmarks
          store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
             var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
-            foreach(var note in notes) taggregates.Add(Note.Create(NoteContents.ShapedLikeJAStudios(note, conditions: 0)));
+            foreach(var note in notes) Note.Create(taggregates, NoteContents.ShapedLikeJAStudios(note, conditions: 0));
          });
    }
 

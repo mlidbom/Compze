@@ -78,12 +78,7 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
 
    public string Email { get; private set; } = "";
 
-   public static User Register(string email)
-   {
-      var user = new User();
-      user.Publish(new UserTevent.Registered(EntityId.New(), email));
-      return user;
-   }
+   public void Register(string email) => Publish(new UserTevent.Registered(EntityId.New(), email));
 
    public void ChangeEmail(string email) => Publish(new UserTevent.ChangedEmail(email));
 
@@ -195,8 +190,8 @@ static class TaggregateStoresExample
       #region adding
       var userId = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
-         var user = User.Register("ada@example.com");
-         unitOfWork.Resolve<ITaggregateStoreUpdater>().Add(user); //Prints "Welcome, ada@example.com!" before it returns.
+         var user = unitOfWork.Resolve<ITaggregateStoreUpdater>().Create<User>();
+         user.Register("ada@example.com"); //Prints "Welcome, ada@example.com!" before it returns.
          return user.Id;
       });
       #endregion

@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -42,8 +43,7 @@ public class The_publishing_of_a_taggregates_exactly_once_tevents : UniversalTes
    [PCT] public void a_synchronous_unit_of_work_places_an_order_publishing_its_exactly_once_tevent() =>
       EveryThreadPoolThreadHeld.Run(() => _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
       {
-         var order = Order.Place(EntityId.New());
-         unitOfWork.TaggregateStoreUpdater().Add(order);
+         var order = Order.Place(unitOfWork.TaggregateStoreUpdater(), EntityId.New());
          return order.Version;
       })).Must().Be(1);
 
@@ -82,9 +82,9 @@ public class The_publishing_of_a_taggregates_exactly_once_tevents : UniversalTes
 
       internal Order() {}
 
-      internal static Order Place(EntityId id)
+      internal static Order Place(ITaggregateStoreUpdater taggregates, EntityId id)
       {
-         var order = new Order();
+         var order = taggregates.Create<Order>();
          order.Publish(new OrderTevent.Placed(id));
          return order;
       }

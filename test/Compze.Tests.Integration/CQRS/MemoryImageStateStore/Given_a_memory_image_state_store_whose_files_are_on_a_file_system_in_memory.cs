@@ -67,7 +67,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    {
       [PCT] public void a_consistent_read_still_sees_the_previous_vocab_and_both_previous_indexes()
       {
-         InUnitOfWork(updater => updater.Add(StoredVocab.Create(VocabId, "taberu")));
+         InUnitOfWork(updater => StoredVocab.Create(updater, VocabId, "taberu"));
          Files.WriteAllText(VocabFile, SerializedVocab(VocabId, "", ""));
          Invoking(() => Reload()).Must().Throw<IndexOutOfRangeException>();
 
@@ -81,7 +81,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    public class after_a_unit_of_work_adds_a_vocab : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory
    {
-      public after_a_unit_of_work_adds_a_vocab() => InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
+      public after_a_unit_of_work_adds_a_vocab() => InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
       [PCT] public void the_files_are_the_vocabs_file_alone_in_the_default_layout() => PathsOfWhatTheStoreWrote.Must().SequenceEqual([VocabFile]);
 

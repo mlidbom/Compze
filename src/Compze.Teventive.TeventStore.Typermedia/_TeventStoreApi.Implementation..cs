@@ -77,13 +77,13 @@ public partial class TeventStoreApi
 
    public partial class TommandApi
    {
-      public class AddTaggregate<TTaggregate> : StrictlyLocal.Tommands.StrictlyLocalTommand
+      ///<summary>Creates a new, empty <typeparamref name="TTaggregate"/> in the unit of work, as <see cref="ITaggregateStoreUpdater.Create{TTaggregate}"/> does.</summary>
+      public class CreateTaggregate<TTaggregate> : StrictlyLocal.Tommands.StrictlyLocalTommand<TTaggregate>
          where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
       {
-         internal AddTaggregate(TTaggregate entity) => Entity = entity;
-         public TTaggregate Entity { get; private set; }
+         internal CreateTaggregate() {}
 
-         internal static void RegisterHandler(ITypermediaTommandHandlerRegistrar registrar) => registrar.ForTommand((AddTaggregate<TTaggregate> tommand, ITaggregateStoreUpdater updater) => updater.Add(tommand.Entity));
+         internal static void RegisterHandler(ITypermediaTommandHandlerRegistrar registrar) => registrar.ForTommand((CreateTaggregate<TTaggregate> _, ITaggregateStoreUpdater updater) => updater.Create<TTaggregate>());
       }
    }
 
@@ -91,7 +91,7 @@ public partial class TeventStoreApi
       where TTaggregate : class, ITaggregate<TTevent>
       where TTevent : class, ITaggregateTeventWithIdentity
    {
-      TommandApi.AddTaggregate<TTaggregate>.RegisterHandler(registrar.Tommands);
+      TommandApi.CreateTaggregate<TTaggregate>.RegisterHandler(registrar.Tommands);
       TueryApi.TaggregateLink<TTaggregate>.RegisterHandler(registrar.Tueries);
       TueryApi.GetTaggregate<TTaggregate>.RegisterHandler(registrar.Tueries);
       TueryApi.GetReadonlyCopyOfTaggregateVersion<TTaggregate>.RegisterHandler(registrar.Tueries);

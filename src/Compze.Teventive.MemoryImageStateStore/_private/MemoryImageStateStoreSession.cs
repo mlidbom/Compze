@@ -131,36 +131,6 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       return held;
    }
 
-   public void Add(ITaggregate taggregate)
-   {
-      _store.AssertCanChangeStore();
-      _store.AssertNoCommitInDoubt();
-      _store.DeclaredClassOf(taggregate.GetType());
-      State.Assert(taggregate.Version > 0, () => $"{taggregate.GetType().Name} has published no tevent, so it has no id: there is nothing to add.");
-      State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), () => $"Taggregate {taggregate.Id} is already in this unit of work.");
-      HoldUpdateLock(taggregate.Id);
-      State.Assert(_store.Committed.InstanceOf(taggregate.Id) == null, () => $"The memory image state store already holds a taggregate {taggregate.Id}.");
-      var tevents = TakeTheUncommittedTeventsOf(taggregate);
-      State.Assert(IsFromItsCreationOn(tevents),
-                   () => $"{taggregate.GetType().Name} {taggregate.Id} doesn't have the tevents it published from its creation on, so adding it would dispatch none of them: an earlier add took them, as in a unit of work that then rolled back. Create it again.");
-
-      //Held before the tevents it published before it was added are dispatched, so that a handler that gets it meanwhile gets this
-      //instance. A tevent a handler publishes on it meanwhile stays uncommitted, and is dispatched after those, in the order published.
-      var held = new HeldTaggregate(taggregate, isNew: true);
-      Hold(held, followingItsTeventStream: false);
-      for(; tevents.Count > 0; tevents = TakeTheUncommittedTeventsOf(taggregate)) tevents.ForEach(tevent => Dispatch(tevent, publishedBy: held));
-      FollowTheTeventStreamOf(held);
-
-      static bool IsFromItsCreationOn(IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> tevents) => tevents.Count > 0 && tevents[0].Tevent.TaggregateVersion == 1;
-   }
-
-   static IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> TakeTheUncommittedTeventsOf(ITaggregate taggregate)
-   {
-      IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> taken = [];
-      taggregate.Commit(tevents => taken = tevents);
-      return taken;
-   }
-
    void Hold(HeldTaggregate held, bool followingItsTeventStream = true)
    {
       _heldTaggregates.Add(held.Taggregate.Id, held);

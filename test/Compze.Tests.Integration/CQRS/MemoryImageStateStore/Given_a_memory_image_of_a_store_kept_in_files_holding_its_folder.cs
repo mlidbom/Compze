@@ -38,7 +38,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
    protected Given_a_memory_image_of_a_store_kept_in_files_holding_its_folder(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
    {
       TheFirst = StartAMemoryImage(waitingForAnotherMemoryImageToReleaseTheStorage);
-      InUnitOfWorkOf(TheFirst, taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
+      InUnitOfWorkOf(TheFirst, taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
       TheSecond = StartAMemoryImage(waitingForAnotherMemoryImageToReleaseTheStorage);
    }
 

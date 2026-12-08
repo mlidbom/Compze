@@ -13,7 +13,7 @@ public class When_a_new_memory_image_loads_while_the_database_is_finishing_a_wri
 {
    [PCT] public async Task its_first_read_waits_and_sees_the_committed_deletion()
    {
-      InUnitOfWorkOf(TheMemoryImage, updater => updater.Add(StoredVocab.Create(VocabId, "original")));
+      InUnitOfWorkOf(TheMemoryImage, updater => StoredVocab.Create(updater, VocabId, "original"));
       var successor = TheNextMemoryImage();
       await using var writer = await ReservedDatabase.OpenASessionOfItsOwnAsync();
       await using var deleting = await writer.BeginTransactionAsync();

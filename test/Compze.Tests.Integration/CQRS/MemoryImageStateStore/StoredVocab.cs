@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using System.Runtime.Serialization;
 using Compze.Abstractions;
 using Compze.Abstractions.Serialization;
@@ -49,12 +50,15 @@ class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTeven
    }
 
 
-   public static StoredVocab Create(EntityId id, string question)
+   public static StoredVocab Create(ITaggregateStoreUpdater taggregates, EntityId id, string question)
    {
-      var vocab = new StoredVocab();
-      vocab.Publish(new StoredVocabCreated(id, question));
+      var vocab = taggregates.Create<StoredVocab>();
+      vocab.PublishCreated(id, question);
       return vocab;
    }
+
+   ///<summary>Makes this new, empty instance the vocab <paramref name="id"/>.</summary>
+   public void PublishCreated(EntityId id, string question) => Publish(new StoredVocabCreated(id, question));
 
    public void ChangeMeaning(string meaning) => Publish(new StoredVocabMeaningChanged(meaning));
 

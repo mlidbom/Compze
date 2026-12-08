@@ -56,7 +56,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       else AddTheVocab();
       TheSecond = _composition.CloneAndBuild();
 
-      void AddTheVocab() => InUnitOfWorkOf(TheFirst, taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
+      void AddTheVocab() => InUnitOfWorkOf(TheFirst, taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
    }
 
    static IDependencyInjectionContainer BuildTheComposition(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
@@ -171,7 +171,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          EndTheLockSession();
          InUnitOfWorkOf(TheSecond, store => store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
          var otherId = new EntityId(Guid.NewGuid());
-         Invoking(() => InUnitOfWorkOf(TheFirst, store => store.Add(StoredVocab.Create(otherId, "nomu"))))
+         Invoking(() => InUnitOfWorkOf(TheFirst, store => StoredVocab.Create(store, otherId, "nomu")))
            .Must().Throw<TransactionAbortedException>().Which.ToString().Must().Contain("lost its lock");
          Invoking(() => InUnitOfWorkOf(TheFirst, store => store.GetForUpdate<StoredVocab>(VocabId).Delete()))
            .Must().Throw<TransactionAbortedException>().Which.ToString().Must().Contain("lost its lock");

@@ -15,18 +15,18 @@ using Compze.Teventive.TaggregateStores;
 
 namespace Compze.Tests.Integration.CQRS.TeventStore;
 
-///<summary>A participation handler that gets a new user while the tevent store adds it, and changes it: the store tracks the user<br/>
-/// before it publishes its tevents, so the handler gets the very instance being added, and the change it makes is stored and<br/>
-/// published after the user's first tevent, in the order published.</summary>
-public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user_while_it_is_added : UniversalTestBase
+///<summary>A participation handler that gets a new user as it is registered, and changes it: the store holds the user by its id<br/>
+/// before it dispatches its first tevent, so the handler gets the very instance being registered, and the change it makes is stored<br/>
+/// and published after the user's first tevent, in the order published.</summary>
+public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user_as_it_is_registered : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
    readonly EntityId _userId = EntityId.New();
    readonly List<string> _receivedByTheHandlers = [];
-   readonly User _userAdded = new();
+   readonly User _userRegistered;
    User? _userTheHandlerGot;
 
-   public Given_a_tevent_store_whose_participation_handler_changes_a_new_user_while_it_is_added()
+   public Given_a_tevent_store_whose_participation_handler_changes_a_new_user_as_it_is_registered()
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              composeEngine: engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
@@ -38,13 +38,12 @@ public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user
                                                                 .ForTevent((IUserTevent it) => _receivedByTheHandlers.Add(it.GetType().Name))),
                                                              declareTeventStoreTaggregates: store => store.Taggregate(() => new User()));
 
-      _userAdded.Register("registered@example.com", "password", _userId);
-      _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Add(_userAdded));
+      _userRegistered = _container.ExecuteUnitOfWork(unitOfWork => User.Register(unitOfWork.TaggregateStoreUpdater(), "registered@example.com", "password", _userId));
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
 
-   [PCT] public void the_handler_got_the_very_user_being_added() => _userTheHandlerGot.Must().ReferenceEqual(_userAdded);
+   [PCT] public void the_handler_got_the_very_user_being_registered() => _userTheHandlerGot.Must().ReferenceEqual(_userRegistered);
 
    [PCT] public void the_handlers_received_its_tevents_once_each_in_the_order_published() =>
       _receivedByTheHandlers.Must().SequenceEqual([nameof(UserRegistered), nameof(UserChangedEmail)]);

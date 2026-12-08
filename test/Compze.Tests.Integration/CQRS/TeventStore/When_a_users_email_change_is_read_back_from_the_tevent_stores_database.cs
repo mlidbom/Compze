@@ -28,12 +28,7 @@ public class When_a_users_email_change_is_read_back_from_the_tevent_stores_datab
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              declareTeventStoreTaggregates: store => store.Taggregate(() => new UserChangingItsEmailWithAnyTevent()));
-      _container.ExecuteUnitOfWork(unitOfWork =>
-      {
-         var user = new UserChangingItsEmailWithAnyTevent();
-         user.Register("registered@example.com", "password", _userId);
-         unitOfWork.TaggregateStoreUpdater().Add(user);
-      });
+      _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Create<UserChangingItsEmailWithAnyTevent>().Register("registered@example.com", "password", _userId));
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();

@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
@@ -24,12 +25,15 @@ class StoredDeck : Taggregate<StoredDeck, IStoredDeckTevent, StoredDeckTevent, I
 
    public IReadOnlyEntityCollection<StoredCard> Cards => _cards.Entities;
 
-   public static StoredDeck Create(EntityId id)
+   public static StoredDeck Create(ITaggregateStoreUpdater taggregates, EntityId id)
    {
-      var deck = new StoredDeck();
-      deck.Publish(new StoredDeckTevent.Created(id));
+      var deck = taggregates.Create<StoredDeck>();
+      deck.PublishCreated(id);
       return deck;
    }
+
+   ///<summary>Makes this new, empty instance the deck <paramref name="id"/>.</summary>
+   public void PublishCreated(EntityId id) => Publish(new StoredDeckTevent.Created(id));
 
    ///<summary>A new, empty instance, to restore from a snapshot.</summary>
    internal static StoredDeck Empty() => new();

@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
@@ -24,9 +25,9 @@ class Delivery : Taggregate<Delivery, IDeliveryTevent, DeliveryTevent, ITaggrega
    protected override TeventRouting TeventAppliers => Appliers;
    public Destination ShipTo { get; private set; }
 
-   internal static Delivery Book(EntityId id, Destination destination)
+   internal static Delivery Book(ITaggregateStoreUpdater taggregates, EntityId id, Destination destination)
    {
-      var delivery = new Delivery();
+      var delivery = taggregates.Create<Delivery>();
       delivery.Publish(new DeliveryBooked(id, destination));
       return delivery;
    }

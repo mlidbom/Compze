@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -42,7 +43,7 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
    protected abstract void RegisterTheParticipationHandler(IExactlyOnceTeventHandlerRegistrar handle);
 
    protected void PlaceAnOrder() =>
-      _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Add(Order.Place(EntityId.New())));
+      _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork => Order.Place(unitOfWork.TaggregateStoreUpdater(), EntityId.New()));
 
    public class with_a_participation_handler_registered_in_its_synchronous_form : When_a_taggregate_publishes_an_exactly_once_tevent
    {
@@ -157,9 +158,9 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
 
       internal Order() {}
 
-      internal static Order Place(EntityId id)
+      internal static Order Place(ITaggregateStoreUpdater taggregates, EntityId id)
       {
-         var order = new Order();
+         var order = taggregates.Create<Order>();
          order.Publish(new OrderTevent.Placed(id));
          return order;
       }

@@ -32,9 +32,8 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
 
    public static User Register(ITaggregateStoreUpdater taggregates, string email, string password, EntityId id)
    {
-      var user = new User();
+      var user = taggregates.Create<User>();
       user.Register(email, password, id);
-      taggregates.Add(user);
       return user;
    }
 

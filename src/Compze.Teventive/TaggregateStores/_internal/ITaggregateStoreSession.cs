@@ -20,9 +20,6 @@ interface ITaggregateStoreSession
    ///<summary>As <see cref="ITaggregateStoreUpdater.Create{TTaggregate}"/>, for a class this store keeps.</summary>
    TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate;
 
-   ///<summary>As <see cref="ITaggregateStoreUpdater.Add"/>, for a taggregate of a class this store keeps.</summary>
-   void Add(ITaggregate taggregate);
-
    ///<summary>Throws if a publish has failed on a taggregate of this session, whose state then can't be trusted: the unit of work<br/>
    /// rolls back, even if the code that published caught the exception.</summary>
    void AssertNoPublishHasFailed();

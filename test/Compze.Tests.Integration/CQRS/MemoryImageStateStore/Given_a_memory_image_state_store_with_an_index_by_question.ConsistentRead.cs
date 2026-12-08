@@ -18,7 +18,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
       [PCT] public async Task a_commit_waits_while_the_reader_sees_both_vocabs_and_their_index_as_they_were_before_it()
       {
          var second = EntityId.New();
-         InUnitOfWorkWithItsUpdater(updater => updater.Add(StoredVocab.Create(second, "taberu")));
+         InUnitOfWorkWithItsUpdater(updater => StoredVocab.Create(updater, second, "taberu"));
          var commitPrepared = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
          var commitReturned = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
          var writer = TaskCE.RunOnDedicatedThreadAsync(() =>
@@ -57,14 +57,14 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
       {
          var removed = EntityId.New();
          var added = EntityId.New();
-         InUnitOfWorkWithItsUpdater(updater => updater.Add(StoredVocab.Create(removed, "taberu")));
+         InUnitOfWorkWithItsUpdater(updater => StoredVocab.Create(updater, removed, "taberu"));
          var bulk = Container.RootResolver.Resolve<ITaggregateStoreBulkReader>();
          var reference = ReferenceTo(VocabId);
          InUnitOfWorkWithItsUpdater(updater =>
          {
             updater.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion("kuu");
             updater.GetForUpdate<StoredVocab>(removed).Delete();
-            updater.Add(StoredVocab.Create(added, "kuu"));
+            StoredVocab.Create(updater, added, "kuu");
             var committed = MemoryImage.ConsistentRead(() =>
             {
                var question = MemoryImage.ConsistentRead(() => reference.Current.Question);
@@ -104,7 +104,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
       {
          MemoryImage.ConsistentRead(() =>
          {
-            Invoking(() => InUnitOfWorkWithItsUpdater(updater => updater.Add(StoredVocab.Create(EntityId.New(), "kuu")))).Must().Throw<InvalidOperationException>();
+            Invoking(() => InUnitOfWorkWithItsUpdater(updater => StoredVocab.Create(updater, EntityId.New(), "kuu"))).Must().Throw<InvalidOperationException>();
             return ByQuestion.Lookup("kuu").Count;
          }).Must().Be(0);
       }

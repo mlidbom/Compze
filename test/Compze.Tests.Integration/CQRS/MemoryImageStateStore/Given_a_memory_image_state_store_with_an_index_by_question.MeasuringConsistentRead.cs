@@ -21,7 +21,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
 
          InUnitOfWorkWithItsUpdater(updater =>
          {
-            for(var index = 1; index < 16; index++) updater.Add(StoredVocab.Create(EntityId.New(), "taberu"));
+            for(var index = 1; index < 16; index++) StoredVocab.Create(updater, EntityId.New(), "taberu");
          });
          var store = Container.RootResolver.Resolve<IMemoryImageStateStore>();
          var reader = Reader;

@@ -36,7 +36,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
                                                  .Index<StoredVocab, string>(vocab => [vocab.Question]));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
-      InUnitOfWorkWithItsUpdater(taggregates => taggregates.Add(StoredVocab.Create(VocabId, "taberu")));
+      InUnitOfWorkWithItsUpdater(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
    }
 
    protected void InUnitOfWorkWithItsUpdater(Action<ITaggregateStoreUpdater> work) =>
@@ -71,7 +71,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
       public after_three_units_of_work_each_add_a_vocab_with_the_same_question()
       {
          foreach(var id in _firstThree)
-            InUnitOfWorkWithItsUpdater(taggregates => taggregates.Add(StoredVocab.Create(id, "kuu")));
+            InUnitOfWorkWithItsUpdater(taggregates => StoredVocab.Create(taggregates, id, "kuu"));
       }
 
       [PCT] public void the_lookup_gives_the_three() => IdsFiledUnder("kuu").Must().Satisfy(it => it.Count == 3 && _firstThree.All(it.Contains));
@@ -83,7 +83,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
          public and_a_unit_of_work_adds_a_fourth() =>
             InUnitOfWorkWithItsUpdater(taggregates =>
             {
-               taggregates.Add(StoredVocab.Create(_fourth, "kuu"));
+               StoredVocab.Create(taggregates, _fourth, "kuu");
                _filedInsideTheUnitOfWork = IdsFiledUnder("kuu");
             });
 
@@ -155,7 +155,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
 
             void CreateUnlessOneIsFiledUnder(string question)
             {
-               if(ByQuestion.Lookup(question).Count == 0) taggregates.Add(StoredVocab.Create(new EntityId(Guid.NewGuid()), question));
+               if(ByQuestion.Lookup(question).Count == 0) StoredVocab.Create(taggregates, new EntityId(Guid.NewGuid()), question);
             }
          });
 
@@ -189,7 +189,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
 
       public after_looking_up_two_vocab_with_the_same_question()
       {
-         InUnitOfWorkWithItsUpdater(taggregates => taggregates.Add(StoredVocab.Create(_survivingId, "taberu")));
+         InUnitOfWorkWithItsUpdater(taggregates => StoredVocab.Create(taggregates, _survivingId, "taberu"));
          _lookup = ByQuestion.Lookup("taberu");
       }
 
@@ -236,7 +236,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
          };
 
          var sentenceId = new EntityId(Guid.NewGuid());
-         InUnitOfWorkWithItsUpdater(taggregates => taggregates.Add(StoredSentence.Create(sentenceId, "taberu")));
+         InUnitOfWorkWithItsUpdater(taggregates => StoredSentence.Create(taggregates, sentenceId, "taberu"));
          InUnitOfWorkWithItsUpdater(taggregates =>
          {
             taggregates.GetForUpdate<StoredSentence>(sentenceId);
@@ -246,7 +246,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
          foreach(var copiesHeld in (int[])[1, 100, 1_000])
          {
             var ids = Enumerable.Range(0, copiesHeld).Select(_ => new EntityId(Guid.NewGuid())).ToList();
-            InUnitOfWorkWithItsUpdater(taggregates => ids.ForEach(id => taggregates.Add(StoredVocab.Create(id, id.ToString()))));
+            InUnitOfWorkWithItsUpdater(taggregates => ids.ForEach(id => StoredVocab.Create(taggregates, id, id.ToString())));
             InUnitOfWorkWithItsUpdater(taggregates =>
             {
                ids.ForEach(id => taggregates.GetForUpdate<StoredVocab>(id));

@@ -19,7 +19,7 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
 {
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-vocab-file-text", Guid.NewGuid().ToString("N")));
    readonly IDependencyInjectionContainer _container;
-   readonly StoredVocab _vocab = StoredVocab.Create(EntityId.New(), "食べる \"taberu\"\n🍚");
+   readonly StoredVocab _vocab;
    readonly ITaggregateJsonFiles _files;
    readonly string _path;
 
@@ -31,7 +31,7 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
                .MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                     .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
       _container = builder.Build();
-      _container.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<ITaggregateStoreUpdater>().Add(_vocab));
+      _vocab = _container.ScopeFactory.ExecuteUnitOfWork(scope => StoredVocab.Create(scope.Resolve<ITaggregateStoreUpdater>(), EntityId.New(), "食べる \"taberu\"\n🍚"));
       _files = _container.RootResolver.Resolve<ITaggregateJsonFiles>();
       _path = _files.PathOf(_vocab);
    }
@@ -40,11 +40,18 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
       Encoding.UTF8.GetBytes(_files.FileTextOf(_vocab)).Must().SequenceEqual(File.ReadAllBytes(_path));
 
    [XF] public void FileTextOf_uses_the_supplied_vocabs_state_even_when_the_file_holds_another_version() =>
-      _files.FileTextOf(StoredVocab.Create(_vocab.Id, "nomu")).Must().Contain("nomu");
+      _files.FileTextOf(AVocabInNoStore(_vocab.Id, "nomu")).Must().Contain("nomu");
 
    [XF] public void TaggregateFromFileText_refuses_an_unknown_member_naming_how_to_declare_it_removed() =>
       Invoking(() => _files.TaggregateFromFileText(typeof(StoredVocab), FileWithMember("Misspelled", "to eat").ToJsonString()))
         .Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Misspelled")]""");
+
+   static StoredVocab AVocabInNoStore(EntityId id, string question)
+   {
+      var vocab = new StoredVocab();
+      vocab.PublishCreated(id, question);
+      return vocab;
+   }
 
    JsonObject FileWithMember(string member, string value)
    {

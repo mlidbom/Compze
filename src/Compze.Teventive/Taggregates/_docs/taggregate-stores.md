@@ -48,7 +48,7 @@ those of [Taggregates](taggregates.md), except that their root interface inherit
 
 [!code-csharp[](taggregate-stores.cs#tevent-classes)]
 
-The user itself adds a factory of empty users, and its snapshot:
+The user itself adds its snapshot, and a factory of empty users, for the memory image state store's page:
 
 [!code-csharp[](taggregate-stores.cs#user)]
 
@@ -60,7 +60,7 @@ Each store's page composes it into a container: [the tevent store](the-tevent-st
 ## Units of work
 
 A unit of work changes taggregates through an `ITaggregateStoreUpdater`, which it resolves from the
-`IUnitOfWorkResolver` that `ExecuteUnitOfWork` gives it. Adding a user:
+`IUnitOfWorkResolver` that `ExecuteUnitOfWork` gives it. Creating a user:
 
 [!code-csharp[](taggregate-stores.cs#adding)]
 
@@ -68,7 +68,10 @@ Changing it:
 
 [!code-csharp[](taggregate-stores.cs#getting-for-update)]
 
-- **`Add`** adds a new taggregate to the store that keeps its class, when the unit of work commits.
+- **`Create<User>()`** gives the unit of work a new, empty user, built as the store that keeps the class is told to build
+  one where it is composed. The unit of work holds it from the start. The tevent that creates it, here `Registered`,
+  gives it its id, and the user goes into the store when the unit of work commits. One that publishes nothing goes
+  nowhere.
 - **`GetForUpdate<User>(userId)`** gives the unit of work its own instance of the user, which it may change. No other
   unit of work sees the changes before this one commits, and another that gets the same user for update waits until this
   one completes. It throws an `ArgumentOutOfRangeException` if no store holds the user.
@@ -89,7 +92,7 @@ Changing it:
 - **A taggregate is deleted** by publishing a tevent that implements `ITaggregateDeletedTevent`, from one of its own
   methods. From then on the unit of work no longer finds it, and when the unit of work commits, the taggregate leaves
   its store. The tevent store keeps its history.
-- **`ExecuteUnitOfWork`, or `ExecuteUnitOfWorkAsync`, begins the transaction.** `Add`, `GetForUpdate` and
+- **`ExecuteUnitOfWork`, or `ExecuteUnitOfWorkAsync`, begins the transaction.** `Create`, `GetForUpdate` and
   `TryGetForUpdate` throw outside a transaction, and inside one that something else began, such as a `TransactionScope`
   of the caller's own.
 
@@ -123,7 +126,7 @@ asynchronous traffic before enabling it in production. [Socket inline completion
   `InvalidOperationException`. The memory image state store gives every reader the one instance it holds; the tevent
   store builds a new instance at each read.
 - **Inside a unit of work, it gives the unit of work's own instance** of a taggregate the unit of work has got for update
-  or added. So a unit of work reads its own changes, and doesn't find a taggregate it has deleted.
+  or created. So a unit of work reads its own changes, and doesn't find a taggregate it has deleted.
 - **`Get` throws an `ArgumentOutOfRangeException`** for an id that no store holds; `TryGet` returns false.
 - **`ITaggregateStoreBulkReader.ReferencesToAll<User>()`** gives a reference, as below, to every user, in no particular
   order. It is a scan of every user the store holds.
@@ -153,8 +156,6 @@ were composed with above:
   that published it returns, on the same thread, in the unit of work's transaction. The handlers participate in the
   change, as [What publishing does](~/Compze/Tessaging/_docs/in-one-process.md#what-publishing-does) explains: what they
   do commits, or rolls back, with it.
-- **A new taggregate's tevents reach them as it is added.** `Add` dispatches the tevents the taggregate published before
-  it, in the order published.
 - **A handler that throws fails the publish,** and the unit of work rolls back.
 - **A handler takes what it needs** from the unit of work, such as its `ITaggregateStoreUpdater`, to change other
   taggregates in the same unit of work.

@@ -95,7 +95,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       public after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder()
       {
          StartAStore();
-         InUnitOfWork(taggregates => taggregates.Add(CachedVocab.Create(VocabId, "taberu", "to eat")));
+         InUnitOfWork(taggregates => CachedVocab.Create(taggregates, VocabId, "taberu", "to eat"));
          StartAStore();
       }
 
@@ -132,7 +132,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
 
          public and_the_second_store_adds_another_vocab()
          {
-            InUnitOfWork(taggregates => taggregates.Add(CachedVocab.Create(_otherVocabId, "nomu", "to drink")));
+            InUnitOfWork(taggregates => CachedVocab.Create(taggregates, _otherVocabId, "nomu", "to drink"));
             StartAStore();
          }
 
@@ -175,8 +175,8 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
          StartAStore();
          InUnitOfWork(taggregates =>
          {
-            taggregates.Add(CachedVocab.Create(VocabId, "taberu", "to eat"));
-            taggregates.Add(CachedVocab.Create(_synonymId, "kuu", "to eat", synonymOf: VocabId));
+            CachedVocab.Create(taggregates, VocabId, "taberu", "to eat");
+            CachedVocab.Create(taggregates, _synonymId, "kuu", "to eat", synonymOf: VocabId);
          });
          StartAStore();
          VocabSnapshotsReadFromJson.Forget(VocabId.Value);

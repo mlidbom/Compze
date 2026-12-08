@@ -66,7 +66,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
    void AddAUserAndAVocabInUnitsOfWorkOfTheirOwn()
    {
       InUnitOfWork(taggregates => User.Register(taggregates, "registered@example.com", "password", _userId));
-      InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(_vocabId, "taberu")));
+      InUnitOfWork(taggregates => StoredVocab.Create(taggregates, _vocabId, "taberu"));
    }
 
    static string SerializedVocab(EntityId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
@@ -150,7 +150,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
             InUnitOfWork(taggregates =>
             {
                User.Register(taggregates, "registered@example.com", "password", _userId);
-               taggregates.Add(StoredVocab.Create(_vocabId, "taberu"));
+               StoredVocab.Create(taggregates, _vocabId, "taberu");
             });
             InUnitOfWork(taggregates =>
             {

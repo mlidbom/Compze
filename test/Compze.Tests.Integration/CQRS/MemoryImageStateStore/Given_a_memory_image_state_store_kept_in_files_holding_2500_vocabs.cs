@@ -52,7 +52,7 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
-         foreach(var (id, index) in _vocabIds.Select((id, index) => (id, index))) taggregates.Add(ThreadRecordingVocab.Create(RestoringThreads, id, $"question {index}", $"meaning {index}"));
+         foreach(var (id, index) in _vocabIds.Select((id, index) => (id, index))) ThreadRecordingVocab.Create(taggregates, id, $"question {index}", $"meaning {index}");
       });
    }
 

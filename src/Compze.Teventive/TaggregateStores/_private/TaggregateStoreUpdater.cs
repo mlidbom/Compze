@@ -65,11 +65,4 @@ sealed class TaggregateStoreUpdater : ITaggregateStoreUpdater
       using var call = unitOfWork.Calls.BeginSynchronous();
       return unitOfWork.SessionOf(_routing.StoreKeeping(typeof(TTaggregate))).Create<TTaggregate>();
    }
-
-   public void Add(ITaggregate taggregate)
-   {
-      var unitOfWork = _unitsOfWork.AmbientBeginningIt();
-      using var call = unitOfWork.Calls.BeginSynchronous();
-      unitOfWork.SessionOf(_routing.StoreKeeping(taggregate.GetType())).Add(taggregate);
-   }
 }

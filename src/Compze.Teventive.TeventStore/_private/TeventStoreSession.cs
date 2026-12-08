@@ -97,24 +97,6 @@ sealed class TeventStoreSession : ITaggregateStoreSession
       _heldTaggregates.Add(taggregate.Id, taggregate);
    }
 
-   public void Add(ITaggregate taggregate)
-   {
-      State.Assert(taggregate.Version > 0, () => $"{taggregate.GetType().Name} has published no tevent, so it has no id: there is nothing to add.");
-      State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), () => $"Taggregate {taggregate.Id} is already in this unit of work.");
-      var tevents = TakeTheUncommittedTeventsOf(taggregate);
-      State.Assert(IsFromItsCreationOn(tevents),
-                   () => $"{taggregate.GetType().Name} {taggregate.Id} doesn't have the tevents it published from its creation on, so the tevent store can't add it: an earlier add took them, or it was got from a store. "
-                       + "A taggregate is added once, as it is created. To change one a store holds, get it for update.");
-
-      //Held before its tevents are written and dispatched, so that a handler that gets it meanwhile gets this instance. A tevent a
-      //handler publishes on it meanwhile stays uncommitted, and is written and dispatched after those, in the order published.
-      Hold(taggregate.Id, taggregate);
-      for(; tevents.Any(); tevents = TakeTheUncommittedTeventsOf(taggregate)) WriteAndDispatch(tevents);
-      FollowTheTeventStreamOf(taggregate);
-
-      static bool IsFromItsCreationOn(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> tevents) => tevents.Count > 0 && tevents[0].Tevent.TaggregateVersion == 1;
-   }
-
    ///<summary>Writes and dispatches each tevent <paramref name="taggregate"/> publishes from now on, as it hands it out.</summary>
    void FollowTheTeventStreamOf(ITaggregate taggregate) =>
       _teventStreamSubscriptions.Add(taggregate.TeventStream.Subscribe(tevent => WriteAndDispatch([WithIdentity(tevent)])));
@@ -133,13 +115,6 @@ sealed class TeventStoreSession : ITaggregateStoreSession
          if(tevent.Tevent is ITaggregateDeletedTevent) _deletedTaggregates.Add(tevent.Tevent.TaggregateId);
          _unitOfWork.Dispatch(tevent);
       }
-   }
-
-   static List<ITaggregateTevent<ITaggregateTeventWithIdentity>> TakeTheUncommittedTeventsOf(ITaggregate taggregate)
-   {
-      List<ITaggregateTevent<ITaggregateTeventWithIdentity>> taken = [];
-      taggregate.Commit(committedTevents => taken = [..committedTevents.Select(WithIdentity)]);
-      return taken;
    }
 
    ///<summary>A tevent a kept taggregate published, as the store keeps it: with the identity its type promises.</summary>

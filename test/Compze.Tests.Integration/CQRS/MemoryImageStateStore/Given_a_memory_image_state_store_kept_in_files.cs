@@ -73,7 +73,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       Store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   void AddTheVocab(string question) => InUnitOfWork(taggregates => taggregates.Add(StoredVocab.Create(VocabId, question)));
+   void AddTheVocab(string question) => InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, question));
 
    ///<summary>Every file under the vocab folder, at any depth, as paths relative to it.</summary>
    IReadOnlyList<string> VocabFiles => VocabFolder.Exists ? [..Directory.EnumerateFiles(VocabFolder.FullName, "*", SearchOption.AllDirectories).Select(it => Path.GetRelativePath(VocabFolder.FullName, it))] : [];

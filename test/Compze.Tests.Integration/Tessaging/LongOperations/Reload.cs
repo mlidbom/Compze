@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Tessaging;
 using Compze.Teventive;
@@ -18,9 +19,9 @@ public sealed class Reload : Taggregate<Reload, IReloadTevent, ReloadTevent, IRe
    TessageId AwaitedStart { get; set; } = null!;
    internal Reload() {}
 
-   internal static Reload Begin(EntityId id, TessageId start)
+   internal static Reload Begin(ITaggregateStoreUpdater taggregates, EntityId id, TessageId start)
    {
-      var reload = new Reload();
+      var reload = taggregates.Create<Reload>();
       reload.Publish(new ReloadTevent.Begun(id, start));
       return reload;
    }

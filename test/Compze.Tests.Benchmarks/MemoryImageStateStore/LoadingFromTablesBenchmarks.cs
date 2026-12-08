@@ -57,7 +57,7 @@ public class LoadingFromTablesBenchmarks
          store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
             var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
-            foreach(var note in notes) taggregates.Add(CachedNote.Numbered(note));
+            foreach(var note in notes) CachedNote.Numbered(taggregates, note);
          });
       store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
    }

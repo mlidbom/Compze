@@ -81,7 +81,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
    void AddTheVocab()
    {
       Xunit.Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MySql, "This specification interrupts MySqlConnector's commit acknowledgement.");
-      InUnitOfWorkOf(TheMemoryImage, updater => updater.Add(StoredVocab.Create(VocabId, "original")));
+      InUnitOfWorkOf(TheMemoryImage, updater => StoredVocab.Create(updater, VocabId, "original"));
    }
 
    ///<summary>Changes the vocab's question in a unit of work whose commit's acknowledgement is lost: see <see cref="LostCommitAcknowledgement"/>.</summary>

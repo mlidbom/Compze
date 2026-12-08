@@ -28,15 +28,10 @@ public class Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mappin
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
 
-   public class after_a_unit_of_work_adds_one : Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mapping
+   public class after_a_unit_of_work_creates_one : Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mapping
    {
-      public after_a_unit_of_work_adds_one() =>
-         _container.ExecuteUnitOfWork(unitOfWork =>
-         {
-            var user = new UserWithNoTypeMapping();
-            user.Register("registered@example.com", "password", _userId);
-            unitOfWork.TaggregateStoreUpdater().Add(user);
-         });
+      public after_a_unit_of_work_creates_one() =>
+         _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Create<UserWithNoTypeMapping>().Register("registered@example.com", "password", _userId));
 
       [PCT] public void the_reader_gets_it() => _container.RootResolver.Resolve<ITaggregateStoreReader>().Get<UserWithNoTypeMapping>(_userId).Email.Must().Be("registered@example.com");
    }

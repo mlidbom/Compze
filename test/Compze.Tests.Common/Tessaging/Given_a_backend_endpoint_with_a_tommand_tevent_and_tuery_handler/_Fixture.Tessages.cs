@@ -92,9 +92,8 @@ public sealed class MyTaggregate : Taggregate<MyTaggregate, IMyTaggregateTevent,
 
    internal static void Create(EntityId id, ILocalTypermediaNavigatorSession bus)
    {
-      var created = new MyTaggregate();
+      var created = bus.Execute(new TeventStoreApi().Tommands.Create<MyTaggregate>());
       created.Publish(new MyTaggregateTevent.Created(id));
-      bus.Execute(new TeventStoreApi().Tommands.Add(created));
    }
 }
 

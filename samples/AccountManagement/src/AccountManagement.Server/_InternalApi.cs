@@ -38,6 +38,6 @@ static class InternalApi
 
    internal class Tommand
    {
-      internal TeventStoreApi.TommandApi.AddTaggregate<Account> Add(Account account) => TeventStore.Tommands.Add(account);
+      internal TeventStoreApi.TommandApi.CreateTaggregate<Account> CreateAccount() => TeventStore.Tommands.Create<Account>();
    }
 }

@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
@@ -18,9 +19,9 @@ class Note : Taggregate<Note, INoteTevent, NoteTevent, INoteTevent<INoteTevent>,
 
    Note() {}
 
-   public static Note Create(NoteContent content)
+   public static Note Create(ITaggregateStoreUpdater taggregates, NoteContent content)
    {
-      var note = new Note();
+      var note = taggregates.Create<Note>();
       note.Publish(new NoteTevent.Created(EntityId.New(), content));
       return note;
    }

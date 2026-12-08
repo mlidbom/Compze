@@ -37,7 +37,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    [PCT] public void replay_refuses_a_creation_tevent_missing_the_union_its_constructor_restores()
    {
       using(var writer = TeventStore())
-         writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<ITaggregateStoreUpdater>().Add(Delivery.Book(_address, new CollectAtDepot())));
+         writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, new CollectAtDepot()));
       RemoveTheDestinationFromTheStoredCreationTevent();
 
       using var reader = TeventStore();
@@ -103,7 +103,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    [PCT] public void an_unwritable_creation_tevent_leaves_no_committed_delivery()
    {
       using(var writer = TeventStore())
-         Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<ITaggregateStoreUpdater>().Add(Delivery.Book(_address, default))))
+         Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, default)))
            .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
       using var reader = TeventStore();
       reader.RootResolver.Resolve<ITaggregateStoreReader>().TryGet<Delivery>(_address, out _).Must().BeFalse();
@@ -112,7 +112,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    [XF] public void an_unwritable_snapshot_leaves_no_delivery_for_a_fresh_store()
    {
       using(var writer = Snapshots())
-         Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.Resolve<ITaggregateStoreUpdater>().Add(Delivery.Book(_address, default))))
+         Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, default)))
            .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
       using var reader = Snapshots();
       reader.RootResolver.Resolve<ITaggregateStoreReader>().TryGet<Delivery>(_address, out _).Must().BeFalse();
@@ -123,8 +123,8 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    void BookBoth(IDependencyInjectionContainer writer) => writer.ScopeFactory.ExecuteUnitOfWork(scope =>
    {
       var deliveries = scope.Resolve<ITaggregateStoreUpdater>();
-      deliveries.Add(Delivery.Book(_address, new StreetAddress("High Street")));
-      deliveries.Add(Delivery.Book(_depot, new CollectAtDepot()));
+      Delivery.Book(deliveries, _address, new StreetAddress("High Street"));
+      Delivery.Book(deliveries, _depot, new CollectAtDepot());
    });
 
    void CheckBoth(IDependencyInjectionContainer reader)
