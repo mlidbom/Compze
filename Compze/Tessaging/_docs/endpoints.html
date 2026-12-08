@@ -390,8 +390,14 @@ too, and cancelling it stops every endpoint of the host, those that had already 
 Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
 grace period. Cancelling the token passed to <code>IEndpoint.StopAsync</code> ends that grace period early and signals
 active calls and inbox tries.</li>
+<li><strong>The application's own units of work aren't stopped by the endpoint's stop.</strong> A stop cancels and joins the units of
+work the endpoint runs: its handlers' in its inbox, and those of the calls it admitted. A unit of work the application
+runs itself, such as through <code>IIndependentLocalTypermediaNavigator</code> or <code>IIndependentTommandSender</code>, is neither
+cancelled nor joined, except that a stop waits for each that sent the endpoint a tessage to end before it releases the
+endpoint's process lock. Stop that work, or wait for it to end, before stopping the endpoint.</li>
 <li><strong>A handler can outlive the stop attempt.</strong> Five seconds after forced stop, <code>StopAsync</code> throws a
-<code>TimeoutException</code> if work still holds endpoint resources. The exception names the outstanding phase.
+<code>TimeoutException</code> if work still holds endpoint resources. The exception names the outstanding phase, and when each
+phase began; when the stop waits for units of work the application runs itself, it names what each sent the endpoint.
 On an ordinary timeout, <code>IEndpoint.Stopped</code> stays pending until cleanup finishes. If the endpoint has a fatal
 failure, both <code>IEndpoint.Stopped</code> and <code>IEndpointHost.Stopped</code> fault at the end of the five-second join. If a fatal
 failure arrives after that join expires, both report it immediately. The exception includes the failure, the
