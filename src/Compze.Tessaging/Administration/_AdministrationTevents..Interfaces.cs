@@ -77,8 +77,8 @@ public interface ITessageMarkedFailed : IAdministrationTevent
    ///<summary>How long the tessage's handling had been failing when the endpoint's retry policy gave up on it.</summary>
    TimeSpan FailingTime { get; }
 
-   ///<summary>When the inbox marked the tessage failed, as its administration lists it: <see cref="FailedTessage.MarkedFailedUtc"/>.</summary>
-   DateTime MarkedFailedUtc { get; }
+   ///<summary>When the inbox marked the tessage failed, as its administration lists it: <see cref="FailedTessage.MarkedFailedAt"/>.</summary>
+   DateTimeOffset MarkedFailedAt { get; }
 
    ///<summary>What the last failed try of the tessage's handling failed with.</summary>
    HandlingFailure LastFailure { get; }
@@ -100,8 +100,8 @@ public interface IAdministrationTeventsMayHaveBeenMissed : IAdministrationTevent
 {
    ///<summary>The inclusive start time for <see cref="EndpointAdministration.FailedTessagesMarkedSince"/> or<br/>
    /// <see cref="EndpointAdministration.FailedTessagesOf{TTessage}"/>. It is the earliest time among the dropped tevents this<br/>
-   /// notice covers. For a mark, including one republished on restart, it is the original <see cref="ITessageMarkedFailed.MarkedFailedUtc"/>.</summary>
-   DateTime ReadFailedTessagesFromUtc
+   /// notice covers. For a mark, including one republished on restart, it is the original <see cref="ITessageMarkedFailed.MarkedFailedAt"/>.</summary>
+   DateTimeOffset ReadFailedTessagesFrom
    {
       //review-naming: ReadFailedTessagesFromUtc is the inclusive recovery time, which can precede the overflow during restart replay.
       get;

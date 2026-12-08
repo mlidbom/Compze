@@ -20,7 +20,7 @@ public class FailedTessage
       Body = failed.SerializedTessage;
       FailedTries = failed.FailedTries;
       FailingTime = failed.FailingTime;
-      MarkedFailedUtc = failed.MarkedFailedUtc;
+      MarkedFailedAt = failed.MarkedFailedUtc;
       LastFailure = new HandlingFailure(failed.ExceptionType, failed.ExceptionMessage, failed.ExceptionStackTrace);
       var type = failed.TypeId.Type;
       if(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type))
@@ -45,7 +45,7 @@ public class FailedTessage
    public TimeSpan FailingTime { get; }
 
    ///<summary>When the inbox marked the tessage failed.</summary>
-   public DateTime MarkedFailedUtc { get; }
+   public DateTimeOffset MarkedFailedAt { get; }
 
    ///<summary>What the last failed try of the tessage's handling failed with.</summary>
    public HandlingFailure LastFailure { get; }

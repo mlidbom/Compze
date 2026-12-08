@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Time.Testing;
-using Compze.Contracts.Exceptions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
@@ -253,11 +252,17 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       _remotelyObserved.Select(it => it.Value).Order().ToArray().Must().SequenceEqual(new[] { first.Id.Value, second.Id.Value, ordinary.Id.Value }.Order());
    }
 
-   [PCT] public async Task a_non_UTC_time_is_refused_in_the_scheduling_unit_of_work()
+   [PCT] public async Task a_time_given_at_another_offset_comes_due_at_the_same_instant()
    {
-      await InvokingAsync(() => InPublishingUnitOfWork(publisher =>
-         publisher.PublishAtAsync(new NumberedExactlyOnceTevent(1), DateTime.SpecifyKind(Start, DateTimeKind.Unspecified))))
-         .Must().ThrowAsync<ArgumentAssertionFailedException>();
+      var due = new DateTimeOffset(Start).AddHours(1);
+      await StartSubscriberAsync();
+      await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), due.ToOffset(TimeSpan.FromHours(2))));
+      _clock.SetUtcNow(due.AddTicks(-1));
+      await InPublishingUnitOfWork(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(1)));
+      _local.ToArray().Must().SequenceEqual([1]);
+      _clock.SetUtcNow(due);
+      await _host.DisposeAsync(); //Waits for the publication and the resulting deliveries.
+      _local.ToArray().Must().SequenceEqual([1, 2]);
    }
 
    protected override async Task DisposeAsyncInternal()

@@ -55,7 +55,7 @@ public class When_an_administration_call_held_by_the_database_server_is_cancelle
          await InvokingAsync(() => retrying.WaitAsync(Patience)).Must().ThrowAsync<OperationCanceledException>();
       }
       var remaining = (await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single();
-      new { remaining.Id, remaining.MarkedFailedUtc, remaining.FailedTries }.Must().DeepEqual(new { mark.Id, mark.MarkedFailedUtc, FailedTries = 1 });
+      new { remaining.Id, remaining.MarkedFailedAt, remaining.FailedTries }.Must().DeepEqual(new { mark.Id, mark.MarkedFailedAt, FailedTries = 1 });
 
       await ReceiversAdministration.ThisEndpoint.PostAsync(remaining.Retry._assert().NotNull());
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));

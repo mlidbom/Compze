@@ -75,7 +75,7 @@ class TessageMarkedFailed : ITessageMarkedFailed
       TessageTypeName = tessage.TypeName;
       FailedTries = tessage.FailedTries;
       FailingTime = tessage.FailingTime;
-      MarkedFailedUtc = markedFailedUtc;
+      MarkedFailedAt = markedFailedUtc;
       LastFailure = lastFailure;
    }
 
@@ -87,7 +87,7 @@ class TessageMarkedFailed : ITessageMarkedFailed
       TessageTypeName = untyped.TessageTypeName;
       FailedTries = untyped.FailedTries;
       FailingTime = untyped.FailingTime;
-      MarkedFailedUtc = untyped.MarkedFailedUtc;
+      MarkedFailedAt = untyped.MarkedFailedAt;
       LastFailure = untyped.LastFailure;
    }
 
@@ -97,7 +97,7 @@ class TessageMarkedFailed : ITessageMarkedFailed
    public string TessageTypeName { get; }
    public int FailedTries { get; }
    public TimeSpan FailingTime { get; }
-   public DateTime MarkedFailedUtc { get; }
+   public DateTimeOffset MarkedFailedAt { get; }
    public HandlingFailure LastFailure { get; }
 }
 
@@ -111,7 +111,7 @@ sealed class TessageMarkedFailed<TTessage> : TessageMarkedFailed, ITessageMarked
 sealed class AdministrationTeventsMayHaveBeenMissed(EndpointId endpoint, DateTime readFailedTessagesFromUtc) : IAdministrationTeventsMayHaveBeenMissed
 {
    public EndpointId Endpoint { get; } = endpoint;
-   public DateTime ReadFailedTessagesFromUtc { get; } = readFailedTessagesFromUtc;
+   public DateTimeOffset ReadFailedTessagesFrom { get; } = readFailedTessagesFromUtc;
 }
 
 ///<summary>Makes the typed form of an administration tevent about a tessage: one closed over the tessage's runtime type, so that<br/>

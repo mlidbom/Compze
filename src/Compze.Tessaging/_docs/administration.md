@@ -17,11 +17,11 @@ resource holds the tueries and tommands that go on from it, such as the next pag
 - **Pages hold at most 100 failed tessages, oldest mark first.** Ties follow inbox admission order. Follow each page's
   `Next` tuery until it is null. A retry that fails again moves to its new mark time, so it can appear twice during one
   traversal. A best-effort endpoint has no inbox and returns an empty page.
-- **Start at a UTC mark time** with `EndpointAdministration.FailedTessagesMarkedSince(utc)`. The time is inclusive.
+- **Start at a mark time** with `EndpointAdministration.FailedTessagesMarkedSince(time)`. The time is inclusive.
   The inbox takes a mark's time before its transaction commits. A poller starting from its last observed timestamp can
   skip a mark with an earlier time that commits later. To follow marks as they happen, observe `ITessageMarkedFailed`
-  and recover from `IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFromUtc`.
-- **Read the application tessage** with `EndpointAdministration.FailedTessagesOf<TTessage>(markedSinceUtc)`. The time is
+  and recover from `IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFrom`.
+- **Read the application tessage** with `EndpointAdministration.FailedTessagesOf<TTessage>(markedSince)`. The time is
   optional. The endpoint selects matching tessages, including derived types, before it takes a page. Each entry's
   `Tessage` is deserialized by the endpoint. For a publisher tevent it is the wrapped tevent. If a matching stored body
   cannot be deserialized, the typed read fails. Reading a typed page from an endpoint that does not own its inbox first
@@ -65,7 +65,7 @@ tevents*. Only Compze publishes them. An endpoint declares their observers by ov
   itself, so that an observer of the marks of one kind of tommand gets only those. For a tevent, the tessage is the tevent
   itself. A tessage whose body can't be deserialized comes only untyped.
 - **`IAdministrationTeventsMayHaveBeenMissed`:** some administration tevents were dropped on their way. An observer that
-  keeps anything from them reads from `ReadFailedTessagesFromUtc`, passing it to `FailedTessagesMarkedSince` or
+  keeps anything from them reads from `ReadFailedTessagesFrom`, passing it to `FailedTessagesMarkedSince` or
   `FailedTessagesOf<TTessage>`. The notice includes the original mark time of a dropped mark republished on restart.
 
 Administration tevents are not application tevents, and are not observed with `ObserveTevents`:

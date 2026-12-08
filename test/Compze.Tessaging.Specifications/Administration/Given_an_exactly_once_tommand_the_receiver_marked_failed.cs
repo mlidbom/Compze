@@ -62,7 +62,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
    [PCT] public void on_its_last_page() => _receiversFailedTessages.Next.Must().BeNull();
    [PCT] public void the_failed_tessage_is_the_first_tommand() => TheFailedTommand.Id.Must().Be(IdOfTheTommand(1));
    [PCT] public void the_failed_tessage_was_marked_failed_after_it_was_sent_and_before_it_was_listed() =>
-      TheFailedTommand.MarkedFailedUtc.Must().Satisfy(it => _sentUtc <= it && it <= _listedUtc);
+      TheFailedTommand.MarkedFailedAt.Must().Satisfy(it => _sentUtc <= it && it <= _listedUtc);
    [PCT] public void the_failed_tessage_is_of_the_tommands_type() => TheFailedTommand.TessageTypeName.Must().Be(typeof(NumberedExactlyOnceTommand).GetFullNameCompilable());
    [PCT] public void the_failed_tessage_was_sent_by_the_sender() => TheFailedTommand.Sender.Must().Be(SendersId);
    [PCT] public void one_try_of_the_failed_tessage_failed() => TheFailedTommand.FailedTries.Must().Be(1);
@@ -84,7 +84,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
    [PCT] public void the_failed_try_tells_the_message_of_the_exception_its_handler_threw() => TheFailedTryTheReceiverObserved.Failure.Message.Must().Be("Intentional failure of try 1 of tommand 1");
    [PCT] public void the_mark_is_told_by_the_receiver() => TheMarkTheReceiverObserved.Endpoint.Must().Be(ReceiversId);
    [PCT] public void the_mark_is_of_the_first_tommand() => TheMarkTheReceiverObserved.TessageId.Must().Be(IdOfTheTommand(1));
-   [PCT] public void the_mark_tells_the_time_the_receiver_lists_the_tommand_marked_failed_at() => TheMarkTheReceiverObserved.MarkedFailedUtc.Must().Be(TheFailedTommand.MarkedFailedUtc);
+   [PCT] public void the_mark_tells_the_time_the_receiver_lists_the_tommand_marked_failed_at() => TheMarkTheReceiverObserved.MarkedFailedAt.Must().Be(TheFailedTommand.MarkedFailedAt);
    [PCT] public void the_mark_tells_the_failed_tries_the_receiver_lists() => TheMarkTheReceiverObserved.FailedTries.Must().Be(TheFailedTommand.FailedTries);
    [PCT] public void the_mark_tells_the_last_failure_the_receiver_lists() => TheMarkTheReceiverObserved.LastFailure.ToString().Must().Be(TheFailedTommand.LastFailure.ToString());
    [PCT] public void the_receivers_observer_of_failed_tries_of_numbered_tommands_observes_one_with_the_first_tommand() =>
@@ -165,7 +165,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       protected override async Task ActWhileTheHostRunsAsync()
       {
          var administration = ReceiversAdministration.ThisEndpoint;
-         var mark = TheFailedTommand.MarkedFailedUtc;
+         var mark = TheFailedTommand.MarkedFailedAt;
          _matching = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<IExactlyOnceTommand>(mark));
          _other = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<IExactlyOnceTevent>());
          _later = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<IExactlyOnceTommand>(mark.AddTicks(1)));
@@ -180,7 +180,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       protected override async Task ActWhileTheHostRunsAsync()
       {
          var administration = ReceiversAdministration.ThisEndpoint;
-         var mark = TheFailedTommand.MarkedFailedUtc;
+         var mark = TheFailedTommand.MarkedFailedAt;
          _atTheMark = await administration.GetAsync(EndpointAdministration.FailedTessagesMarkedSince(mark));
          _afterTheMark = await administration.GetAsync(EndpointAdministration.FailedTessagesMarkedSince(mark.AddTicks(1)));
       }
@@ -219,7 +219,7 @@ public class Given_an_exactly_once_tommand_the_receiver_marked_failed : ExactlyO
       [PCT] public void the_republished_mark_is_told_by_the_receiver() => TheRepublishedMark.Endpoint.Must().Be(ReceiversId);
       [PCT] public void the_republished_mark_is_of_the_first_tommand() => TheRepublishedMark.TessageId.Must().Be(IdOfTheTommand(1));
       [PCT] public void the_republished_mark_tells_that_the_sender_sent_the_tommand() => TheRepublishedMark.Sender.Must().Be(SendersId);
-      [PCT] public void the_republished_mark_tells_the_time_the_receiver_listed_the_tommand_marked_failed_at() => TheRepublishedMark.MarkedFailedUtc.Must().Be(TheFailedTommand.MarkedFailedUtc);
+      [PCT] public void the_republished_mark_tells_the_time_the_receiver_listed_the_tommand_marked_failed_at() => TheRepublishedMark.MarkedFailedAt.Must().Be(TheFailedTommand.MarkedFailedAt);
       [PCT] public void the_republished_mark_tells_the_failed_tries_the_receiver_listed() => TheRepublishedMark.FailedTries.Must().Be(TheFailedTommand.FailedTries);
       [PCT] public void the_republished_mark_tells_the_last_failure_the_receiver_listed() => TheRepublishedMark.LastFailure.ToString().Must().Be(TheFailedTommand.LastFailure.ToString());
       [PCT] public void the_receivers_observer_of_marks_of_exactly_once_tommands_observes_the_republished_mark_with_the_first_tommand() =>

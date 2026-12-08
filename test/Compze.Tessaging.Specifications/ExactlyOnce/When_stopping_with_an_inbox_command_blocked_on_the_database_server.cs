@@ -62,7 +62,7 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
       await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync();
       MarksOfExactlyOnceTommandsTheReceiverObserved.Count.Must().Be(2);
       MarksOfExactlyOnceTommandsTheReceiverObserved[^1].TessageId.Must().Be(mark.Id);
-      MarksOfExactlyOnceTommandsTheReceiverObserved[^1].MarkedFailedUtc.Must().Be(mark.MarkedFailedUtc);
+      MarksOfExactlyOnceTommandsTheReceiverObserved[^1].MarkedFailedAt.Must().Be(mark.MarkedFailedAt);
       MarksOfExactlyOnceTommandsTheReceiverObserved[^1].FailedTries.Must().Be(mark.FailedTries);
    }
 
@@ -79,7 +79,7 @@ public class When_stopping_with_an_inbox_command_blocked_on_the_database_server(
       await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync();
       await StartHostAsync();
       var remaining = (await FailedTessagesOfAsync(ReceiversAdministration)).FailedTessages.Single();
-      remaining.MarkedFailedUtc.Must().Be(mark.MarkedFailedUtc);
+      remaining.MarkedFailedAt.Must().Be(mark.MarkedFailedAt);
       remaining.FailedTries.Must().Be(1);
       await ReceiversAdministration.ThisEndpoint.PostAsync(remaining.Retry._assert().NotNull());
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));

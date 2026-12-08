@@ -28,13 +28,13 @@ namespace Compze.Tessaging.Specifications.Administration;
 public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
 {
    static readonly WaitTimeout Patience = WaitTimeout.Seconds(60);
-   static readonly DateTime FirstMark = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
-   readonly IAwaitableThreadShared<HashSet<(TessageId, DateTime)>> _observedMarks = IAwaitableThreadShared.New(new HashSet<(TessageId, DateTime)>());
+   static readonly DateTimeOffset FirstMark = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+   readonly IAwaitableThreadShared<HashSet<(TessageId, DateTimeOffset)>> _observedMarks = IAwaitableThreadShared.New(new HashSet<(TessageId, DateTimeOffset)>());
    readonly FakeTimeProvider _clock = new(FirstMark);
    readonly IThreadGate _observer = IThreadGate.NewOpen(Patience);
-   readonly TaskCompletionSource<DateTime> _readFrom = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource<DateTimeOffset> _readFrom = new(TaskCreationOptions.RunContinuationsAsynchronously);
    TaskCompletionSource<ITessageMarkedFailed> _firstMark = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   readonly TaskCompletionSource<DateTime> _noticeForAnyObserver = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource<DateTimeOffset> _noticeForAnyObserver = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                                                                  ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
                                                                  .Build();
@@ -81,7 +81,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       await AwaitMarkAsync(oldest.Id);
       var next = await Administration.GetAsync(typed.Next!);
       next.FailedTessages.Select(it => it.Tessage.Number).Must().SequenceEqual([100, 101, 0]);
-      next.FailedTessages[^1].MarkedFailedUtc.Must().Be(_clock.GetUtcNow().UtcDateTime);
+      next.FailedTessages[^1].MarkedFailedAt.Must().Be(_clock.GetUtcNow());
       next.Next.Must().BeNull();
    }
 
@@ -180,7 +180,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       await AwaitMarkAsync(step.Id);
    }
 
-   Task AwaitMarkAsync(TessageId id) => _observedMarks.AwaitAsync(it => it.Contains((id, _clock.GetUtcNow().UtcDateTime)), timeout: Patience);
+   Task AwaitMarkAsync(TessageId id) => _observedMarks.AwaitAsync(it => it.Contains((id, _clock.GetUtcNow())), timeout: Patience);
 
    Task SendTogetherAsync(IReadOnlyList<IExactlyOnceTommand> tommands) =>
       _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
@@ -196,7 +196,7 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
       {
          _firstMark.TrySetResult(marked);
       }
-      if(tevent is IAdministrationTeventsMayHaveBeenMissed missed) _readFrom.TrySetResult(missed.ReadFailedTessagesFromUtc);
+      if(tevent is IAdministrationTeventsMayHaveBeenMissed missed) _readFrom.TrySetResult(missed.ReadFailedTessagesFrom);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -246,12 +246,12 @@ public class Given_an_inbox_whose_deferred_tommands_fail : UniversalTestBase
          .ForTevent((IAdministrationTevent tevent, IScopeResolver _) => _specification.ObserveAsync(tevent))
          .ForTevent((IAdministrationTeventsMayHaveBeenMissed missed, IScopeResolver _) =>
          {
-            _specification._noticeForAnyObserver.TrySetResult(missed.ReadFailedTessagesFromUtc);
+            _specification._noticeForAnyObserver.TrySetResult(missed.ReadFailedTessagesFrom);
             return Task.CompletedTask;
          })
          .ForTevent((ITessageMarkedFailed<IExactlyOnceTommand> mark, IScopeResolver _) =>
          {
-            _specification._observedMarks.Update(it => it.Add((mark.TessageId, mark.MarkedFailedUtc)));
+            _specification._observedMarks.Update(it => it.Add((mark.TessageId, mark.MarkedFailedAt)));
             return Task.CompletedTask;
          });
    }

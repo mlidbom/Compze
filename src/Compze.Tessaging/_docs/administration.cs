@@ -46,14 +46,14 @@ class OrdersEndpoint : ExactlyOnceEndpointDeclaration<OrdersEndpoint>, IEndpoint
        })
       .ForTevent((ITessageMarkedFailed<IExactlyOnceTommand> marked, IScopeResolver _) =>
        {
-          Console.WriteLine($"Gave up on the tommand {marked.Tessage.GetType().Name} {marked.TessageId} at {marked.MarkedFailedUtc}");
+          Console.WriteLine($"Gave up on the tommand {marked.Tessage.GetType().Name} {marked.TessageId} at {marked.MarkedFailedAt}");
           return Task.CompletedTask;
        })
       .ForTevent(async (IAdministrationTeventsMayHaveBeenMissed missed, IScopeResolver scope) =>
        {
           var navigator = scope.Resolve<ITessagingAdministration>().ThisEndpoint;
           //The stored metadata remains readable even when a failed body cannot be deserialized or validated.
-          var tuery = EndpointAdministration.FailedTessagesMarkedSince(missed.ReadFailedTessagesFromUtc);
+          var tuery = EndpointAdministration.FailedTessagesMarkedSince(missed.ReadFailedTessagesFrom);
           while(tuery != null)
           {
              var page = await navigator.GetAsync(tuery);
