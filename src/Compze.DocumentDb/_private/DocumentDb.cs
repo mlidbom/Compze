@@ -7,10 +7,10 @@ using Compze.Abstractions;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.Interning;
 using Compze.Abstractions.Serialization._internal;
-using Compze.Abstractions.Time;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
 
 namespace Compze.DocumentDb._private;
@@ -20,8 +20,8 @@ sealed class DocumentDb : IDocumentDb
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Scoped.For<IDocumentDb>()
-                                  .CreatedBy((IDocumentDbSqlLayer sqlLayer, ITypeMap typeMap, ITypeIdInterner interner, IDocumentDbSerializer serializer)
-                                                => new DocumentDb(serializer, typeMap, interner, sqlLayer)));
+                                  .CreatedBy((IDocumentDbSqlLayer sqlLayer, ITypeMap typeMap, ITypeIdInterner interner, IDocumentDbSerializer serializer, TimeProvider clock)
+                                                => new DocumentDb(serializer, typeMap, interner, sqlLayer, clock)));
 
    readonly IDocumentDbSerializer _serializer;
 
@@ -30,9 +30,13 @@ sealed class DocumentDb : IDocumentDb
    readonly ConcurrentDictionary<string, IReadOnlyCollection<int>> _observedIdsByKey = new(StringComparer.Ordinal);
    readonly IDocumentDbSqlLayer _sqlLayer;
 
-   DocumentDb(IDocumentDbSerializer serializer, ITypeMap typeMap, ITypeIdInterner interner, IDocumentDbSqlLayer sqlLayer)
+   ///<summary>The consumer's clock, which tells the time a document is written at.</summary>
+   readonly TimeProvider _clock;
+
+   DocumentDb(IDocumentDbSerializer serializer, ITypeMap typeMap, ITypeIdInterner interner, IDocumentDbSqlLayer sqlLayer, TimeProvider clock)
    {
       _sqlLayer = sqlLayer;
+      _clock = clock;
       _serializer = serializer;
       _typeMap = typeMap;
       _interner = interner;
@@ -88,7 +92,7 @@ sealed class DocumentDb : IDocumentDb
 
       var type = _typeMap.GetId(value.GetType());
       var writingId = _interner.GetOrInternId(type);
-      var row = new IDocumentDbSqlLayer.WriteRow(idString, serializedDocument, UtcTimeSource.UtcNow, writingId);
+      var row = new IDocumentDbSqlLayer.WriteRow(idString, serializedDocument, WriteTime, writingId);
       if(!MutateKey(idString, type, inserting: true, mutation => _sqlLayer.Add(row, mutation)))
          throw new AttemptToSaveAlreadyPersistedValueException(idString, value);
 
@@ -124,7 +128,7 @@ sealed class DocumentDb : IDocumentDb
       }
 
       var writingId = _interner.GetOrInternId(type);
-      var row = new IDocumentDbSqlLayer.WriteRow(key, serialized, UtcTimeSource.UtcNow, writingId);
+      var row = new IDocumentDbSqlLayer.WriteRow(key, serialized, WriteTime, writingId);
       if(MutateKey(key, type, inserting: false, mutation => _sqlLayer.Update(row, mutation))) originals[key] = serialized;
    }
 
@@ -185,4 +189,8 @@ sealed class DocumentDb : IDocumentDb
 
    [return: NotNull] TDocument Deserialize<TDocument>(string serialized, Type documentType) =>
       (TDocument)_serializer.Deserialize(documentType, serialized)._assert().NotNull();
+
+   ///<summary>The time a document written now is stored with, by the consumer's clock, in whole microseconds, which every database<br/>
+   /// Compze supports stores exactly.</summary>
+   DateTime WriteTime => _clock.GetUtcNow().UtcDateTime.TruncateToMicroseconds();
 }
