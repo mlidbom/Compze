@@ -283,9 +283,9 @@ public abstract partial class Endpoint : IEndpoint
    private protected virtual Task ClaimTheProcessLockAsync() => Task.CompletedTask;
 
    ///<summary>The exactly-once tier releases its process lock as the last act of stopping — after the observation drain,<br/>
-   /// once nothing in this process writes to the domain database anymore. The best-effort endpoint has no database, so the<br/>
-   /// base does nothing.</summary>
-   private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined) => Task.CompletedTask;
+   /// once nothing in this process writes to the domain database anymore, telling <paramref name="reportStopPhase"/> of each<br/>
+   /// step. The best-effort endpoint has no database, so the base does nothing.</summary>
+   private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase) => Task.CompletedTask;
 
    ///<summary>Starts the exactly-once tier's durable vertical in the listening phase — the best-effort endpoint has none, so the base does nothing.</summary>
    private protected virtual Task StartTheDurableVerticalAsync(CancellationToken cancellationToken) => Task.CompletedTask;

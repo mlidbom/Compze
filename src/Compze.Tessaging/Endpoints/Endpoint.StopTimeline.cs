@@ -1,0 +1,32 @@
+using System.Diagnostics;
+using System.Globalization;
+using Compze.Threading.ResourceAccess;
+
+namespace Compze.Tessaging.Endpoints;
+
+public abstract partial class Endpoint
+{
+   ///<summary>The phases of an endpoint's stop in the order they began, each with how long after the stop began it did: what a stop<br/>
+   /// that overran its time tells of where that time went.</summary>
+   sealed class StopTimeline
+   {
+      readonly long _stopBegan = Stopwatch.GetTimestamp();
+      readonly IThreadShared<List<(TimeSpan Began, string Phase)>> _phases;
+
+      ///<summary>A timeline whose first phase, <paramref name="firstPhase"/>, began as the stop did.</summary>
+      internal StopTimeline(string firstPhase) => _phases = IThreadShared.New(new List<(TimeSpan, string)> { (TimeSpan.Zero, firstPhase) });
+
+      ///<summary>The phase that began last.</summary>
+      internal string CurrentPhase => _phases.Locked(it => it[^1].Phase);
+
+      internal void Began(string phase)
+      {
+         var began = Stopwatch.GetElapsedTime(_stopBegan);
+         _phases.Locked(it => it.Add((began, phase)));
+      }
+
+      ///<summary>Each phase, with the milliseconds after the stop's beginning at which it began.</summary>
+      internal string Describe() => _phases.Locked(it =>
+         $"Its phases began, in milliseconds after the stop began: {string.Join("; ", it.Select(phase => $"{phase.Began.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture)} {phase.Phase}"))}.");
+   }
+}
