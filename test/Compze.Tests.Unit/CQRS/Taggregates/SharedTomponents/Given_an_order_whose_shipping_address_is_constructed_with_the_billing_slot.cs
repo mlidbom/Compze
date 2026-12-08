@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Teventive;
 using Compze.Contracts.Exceptions;
 using Compze.Must;
 using Compze.Teventive;
@@ -25,10 +26,10 @@ public class Given_an_order_whose_shipping_address_is_constructed_with_the_billi
 
    static IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> HistoryOfAnOrderWhoseShippingStreetChanged()
    {
-      var order = OrderTaggregate.Create();
+      var order = new OrderTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
+      var published = new TeventsPublishedBy(order);
+      order.PublishCreated();
       order.ShippingAddress.ChangeStreet("1 Harbour Road");
-      IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> history = [];
-      ((ITaggregate)order).Commit(committed => history = [..committed]);
-      return history;
+      return published.All;
    }
 }

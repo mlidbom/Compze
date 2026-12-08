@@ -79,7 +79,7 @@ namespace Compze.Tests.Common.CQRS.TeventRefactoring.Migrations
 
       ///<summary>Publishes on this new, empty instance a tevent of each of the <paramref name="tevents"/> types, in order. The first type is<br/>
       /// the <see cref="ITaggregateCreatedTevent"/> that creates it with the id <paramref name="id"/>, or a new id when that is null.</summary>
-      TestTaggregate PublishTeventsOfTypes(EntityId? id, IEnumerable<Type> tevents)
+      public TestTaggregate PublishTeventsOfTypes(EntityId? id, IEnumerable<Type> tevents)
       {
          var types = tevents.ToList();
          var created = (TestTaggregateTevent)Activator.CreateInstance(types.First(), id ?? EntityId.New())._assert().NotNull();

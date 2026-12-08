@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Teventive;
 using Compze.Must;
 
 using Compze.Teventive;
@@ -14,7 +15,14 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 /// <see cref="ISharedTentityTevent.EntityId"/> it carries - during live publishing and history replay alike.</summary>
 public class Given_a_project_taggregate_with_a_checklist_of_shared_tentities
 {
-   readonly ProjectTaggregate _project = ProjectTaggregate.Create();
+   readonly ProjectTaggregate _project = new(ContainerTaggregateDependencies.WithTheSystemClock);
+   readonly TeventsPublishedBy _published;
+
+   public Given_a_project_taggregate_with_a_checklist_of_shared_tentities()
+   {
+      _published = new TeventsPublishedBy(_project);
+      _project.PublishCreated();
+   }
 
    public class after_two_checklist_items_are_added : Given_a_project_taggregate_with_a_checklist_of_shared_tentities
    {
@@ -48,23 +56,14 @@ public class Given_a_project_taggregate_with_a_checklist_of_shared_tentities
          [XF] public void the_completed_item_is_completed() => _specifyItem.IsCompleted.Must().BeTrue();
          [XF] public void the_other_item_is_not_completed() => _implementItem.IsCompleted.Must().BeFalse();
 
-         [XF] public void the_committed_tevent_is_the_projects_wrapping_of_the_checklists_adoption_of_the_completion()
-         {
-            ITaggregateTevent<ITaggregateTevent>? lastCommittedTevent = null;
-            ((ITaggregate)_project).Commit(committedTevents => lastCommittedTevent = committedTevents[^1]);
-            (lastCommittedTevent is IProjectTevent<IChecklistTevent<IChecklistItemTevent.Completed>>).Must().BeTrue();
-         }
+         [XF] public void the_last_published_tevent_is_the_projects_wrapping_of_the_checklists_adoption_of_the_completion() =>
+            (_published.All[^1] is IProjectTevent<IChecklistTevent<IChecklistItemTevent.Completed>>).Must().BeTrue();
 
-         public class and_a_new_project_instance_is_loaded_from_the_committed_history : and_the_first_item_is_completed
+         public class and_a_new_project_instance_is_loaded_from_the_tevents_it_published : and_the_first_item_is_completed
          {
             readonly ProjectTaggregate _reloadedProject;
 
-            public and_a_new_project_instance_is_loaded_from_the_committed_history()
-            {
-               List<ITaggregateTevent<ITaggregateTevent>> history = [];
-               ((ITaggregate)_project).Commit(history.AddRange);
-               _reloadedProject = ProjectTaggregate.LoadFromHistory(history);
-            }
+            public and_a_new_project_instance_is_loaded_from_the_tevents_it_published() => _reloadedProject = ProjectTaggregate.LoadFromHistory(_published.All);
 
             [XF] public void the_reloaded_checklist_contains_both_items() => _reloadedProject.Checklist.Entities.InCreationOrder.Must().HaveCount(2);
 

@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Teventive;
 using Compze.Must;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive;
@@ -21,8 +22,8 @@ public class Given_a_cat_taggregate_inheriting_from_an_animal_taggregate
 
       public after_a_cat_and_a_dog_register_their_births()
       {
-         _catsWrappedBirthTevent = SingleCommittedTeventOf(CatTaggregate.RegisterBirth());
-         _dogsWrappedBirthTevent = SingleCommittedTeventOf(DogTaggregate.RegisterBirth());
+         _catsWrappedBirthTevent = TheBirthTeventOf(new CatTaggregate(ContainerTaggregateDependencies.WithTheSystemClock));
+         _dogsWrappedBirthTevent = TheBirthTeventOf(new DogTaggregate(ContainerTaggregateDependencies.WithTheSystemClock));
       }
 
       [XF] public void the_cats_birth_is_wrapped_in_the_cats_publisher_identifying_wrapper() => (_catsWrappedBirthTevent is ICatTevent<IAnimalTevent.Born>).Must().BeTrue();
@@ -31,11 +32,12 @@ public class Given_a_cat_taggregate_inheriting_from_an_animal_taggregate
       [XF] public void the_dogs_wrapper_does_not_identify_a_cat_publisher() => (_dogsWrappedBirthTevent is ICatTevent<IAnimalTevent.Born>).Must().BeFalse();
       [XF] public void both_wrappers_identify_an_animal_publisher() => (_catsWrappedBirthTevent is IAnimalTevent<IAnimalTevent.Born> && _dogsWrappedBirthTevent is IAnimalTevent<IAnimalTevent.Born>).Must().BeTrue();
 
-      static ITaggregateTevent<ITaggregateTevent> SingleCommittedTeventOf(ITaggregate taggregate)
+      ///<summary>The wrapped tevent <paramref name="animal"/>, new and empty, publishes as it registers its birth.</summary>
+      static ITaggregateTevent<ITaggregateTevent> TheBirthTeventOf(AnimalTaggregate animal)
       {
-         ITaggregateTevent<ITaggregateTevent>? committedWrappedTevent = null;
-         taggregate.Commit(wrappedTevents => committedWrappedTevent = wrappedTevents.Single());
-         return committedWrappedTevent!;
+         var published = new TeventsPublishedBy(animal);
+         animal.RegisterBirth();
+         return published.All.Single();
       }
 
       public class and_both_wrapped_tevents_are_dispatched_to_subscribers : after_a_cat_and_a_dog_register_their_births

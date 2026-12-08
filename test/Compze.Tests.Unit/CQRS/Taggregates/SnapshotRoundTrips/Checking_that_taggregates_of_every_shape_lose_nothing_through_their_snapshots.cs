@@ -18,7 +18,7 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
 {
    public class a_composite_taggregate_with_state_in_its_component_its_nested_component_and_entities_at_every_level
    {
-      readonly CompositeTaggregate _taggregate = WithStateInEveryPart(new CompositeTaggregate(ContainerTaggregateDependencies.WithTheSystemClock, "the root", EntityId.New()));
+      readonly CompositeTaggregate _taggregate = WithStateInEveryPart(CompositeTaggregate.Create("the root", EntityId.New()));
 
       [XF] public void loses_nothing() => SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_taggregate, CompositeTaggregate.Empty).Must().BeEmpty();
    }
@@ -50,7 +50,7 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
 
    public class a_cat_whose_class_extends_the_animals
    {
-      readonly CatTaggregate _cat = CatTaggregate.RegisterBirth();
+      readonly CatTaggregate _cat = CatTaggregate.Born();
 
       [XF] public void loses_nothing() => SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_cat, CatTaggregate.Empty).Must().BeEmpty();
    }
@@ -58,7 +58,7 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
    public static class adding_a_restored_entity
    {
       [XF] public static void to_a_taggregate_created_by_publishing_throws() =>
-         Invoking(() => new CompositeTaggregate(ContainerTaggregateDependencies.WithTheSystemClock, "the root", EntityId.New()).AddARestoredEntityOutsideARestore()).Must().Throw<StateAssertionFailedException>();
+         Invoking(() => CompositeTaggregate.Create("the root", EntityId.New()).AddARestoredEntityOutsideARestore()).Must().Throw<StateAssertionFailedException>();
 
       [XF] public static void to_a_shared_tentity_collection_of_a_taggregate_created_by_publishing_throws() =>
          Invoking(() => ProjectTaggregate.Create().Checklist.AddWhileRestoring(EntityId.New())).Must().Throw<StateAssertionFailedException>();

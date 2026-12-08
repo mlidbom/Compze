@@ -62,7 +62,9 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
    /// snapshot loses nothing.</summary>
    readonly bool _restoreLeavesOutTheChecklist;
 
-   ProjectTaggregate(TaggregateDependencies dependencies, bool restoreLeavesOutTheChecklist = false) : base(dependencies)
+   internal ProjectTaggregate(TaggregateDependencies dependencies) : this(dependencies, restoreLeavesOutTheChecklist: false) {}
+
+   ProjectTaggregate(TaggregateDependencies dependencies, bool restoreLeavesOutTheChecklist) : base(dependencies)
    {
       _restoreLeavesOutTheChecklist = restoreLeavesOutTheChecklist;
       Checklist = new SharedTentityCollection<ChecklistItem, IChecklistItemTevent, IChecklistItemTevent.Added>(Slots.Checklist.In(this));
@@ -74,7 +76,7 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
    internal static ProjectTaggregate CreateWhoseRestoreLeavesOutItsChecklist()
    {
       var project = new ProjectTaggregate(ContainerTaggregateDependencies.WithTheSystemClock, restoreLeavesOutTheChecklist: true);
-      project.Publish(new ProjectTevent.Created(EntityId.New()));
+      project.PublishCreated();
       return project;
    }
 
@@ -91,12 +93,16 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
 
    public ChecklistItem AddChecklistItem(string title) => Checklist.AddByPublishing(new ChecklistItemTevent.Added(EntityId.New(), title));
 
+   ///<summary>A new project, in no store.</summary>
    public static ProjectTaggregate Create()
    {
       var project = new ProjectTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
-      project.Publish(new ProjectTevent.Created(EntityId.New()));
+      project.PublishCreated();
       return project;
    }
+
+   ///<summary>Makes this new, empty instance a project of its own id.</summary>
+   internal void PublishCreated() => Publish(new ProjectTevent.Created(EntityId.New()));
 
    public static ProjectTaggregate LoadFromHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history)
    {

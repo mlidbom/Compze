@@ -17,9 +17,6 @@ interface ITaggregateStoreInternals
    /// Cleared when the store releases it.</summary>
    TaggregateUnitOfWork? UnitOfWork { set; }
 
-   ///<summary>Forgets the tevents already dispatched and now committed by the memory image state store.</summary>
-   void AcceptCommittedTevents();
-
    ///<summary>From now on, publishing on this instance throws.</summary>
    void MakeReadOnly();
 

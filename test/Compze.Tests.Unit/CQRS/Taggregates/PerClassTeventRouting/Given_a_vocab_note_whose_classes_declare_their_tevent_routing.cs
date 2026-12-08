@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Abstractions;
 using Compze.Contracts.Exceptions;
@@ -16,10 +17,13 @@ public class Given_a_vocab_note_whose_classes_declare_their_tevent_routing
    public class after_it_is_created_renamed_and_given_two_forms : Given_a_vocab_note_whose_classes_declare_their_tevent_routing
    {
       readonly VocabNote _vocab;
+      readonly TeventsPublishedBy _published;
 
       public after_it_is_created_renamed_and_given_two_forms()
       {
-         _vocab = VocabNote.Create();
+         _vocab = new VocabNote(ContainerTaggregateDependencies.WithTheSystemClock);
+         _published = new TeventsPublishedBy(_vocab);
+         _vocab.PublishCreated();
          _vocab.Rename("taberu");
          _vocab.Forms.Update("食べる,たべる");
       }
@@ -33,16 +37,11 @@ public class Given_a_vocab_note_whose_classes_declare_their_tevent_routing
       [XF] public void the_version_counts_the_created_renamed_updated_and_counted_tevents() => _vocab.Version.Must().Be(4);
       [XF] public void a_tevent_that_no_applier_handles_throws_TeventUnhandledException() => Invoking(() => _vocab.Forms.PublishATeventNoApplierHandles()).Must().Throw<TeventUnhandledException>();
 
-      public class and_another_vocab_note_is_loaded_from_its_committed_history : after_it_is_created_renamed_and_given_two_forms
+      public class and_another_vocab_note_is_loaded_from_the_tevents_it_published : after_it_is_created_renamed_and_given_two_forms
       {
          readonly VocabNote _loaded;
 
-         public and_another_vocab_note_is_loaded_from_its_committed_history()
-         {
-            IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> history = [];
-            ((ITaggregate)_vocab).Commit(committed => history = [..committed]);
-            _loaded = VocabNote.LoadFromHistory(history);
-         }
+         public and_another_vocab_note_is_loaded_from_the_tevents_it_published() => _loaded = VocabNote.LoadFromHistory(_published.All);
 
          [XF] public void the_loaded_note_has_the_same_name() => _loaded.Name.Must().Be("taberu");
          [XF] public void the_loaded_note_has_the_same_forms() => _loaded.Forms.All.Must().SequenceEqual(["食べる", "たべる"]);
@@ -67,16 +66,11 @@ public class Given_a_vocab_note_whose_classes_declare_their_tevent_routing
          [XF] public void the_shared_tomponent_has_the_audio_file_applied_by_its_own_routing() => _vocab.Audio.Files.Must().SequenceEqual(["taberu.mp3"]);
          [XF] public void the_version_counts_the_four_new_tevents() => _vocab.Version.Must().Be(8);
 
-         public class and_another_vocab_note_is_loaded_from_all_of_its_committed_history : and_then_given_two_senses_one_of_them_redefined_and_an_audio_file
+         public class and_another_vocab_note_is_loaded_from_all_the_tevents_it_published : and_then_given_two_senses_one_of_them_redefined_and_an_audio_file
          {
             readonly VocabNote _loaded;
 
-            public and_another_vocab_note_is_loaded_from_all_of_its_committed_history()
-            {
-               IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> history = [];
-               ((ITaggregate)_vocab).Commit(committed => history = [..committed]);
-               _loaded = VocabNote.LoadFromHistory(history);
-            }
+            public and_another_vocab_note_is_loaded_from_all_the_tevents_it_published() => _loaded = VocabNote.LoadFromHistory(_published.All);
 
             [XF] public void the_loaded_note_has_both_senses_with_their_glosses() => _loaded.Senses.Select(it => $"{it.Id} {it.Gloss}").Must().SequenceEqual([$"{EatSenseId} to eat", $"{ConsumeSenseId} to consume"]);
             [XF] public void the_loaded_note_has_the_audio_file() => _loaded.Audio.Files.Must().SequenceEqual(["taberu.mp3"]);

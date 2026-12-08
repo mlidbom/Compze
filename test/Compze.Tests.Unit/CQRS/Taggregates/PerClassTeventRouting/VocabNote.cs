@@ -155,7 +155,7 @@ class Note : Taggregate<Note, INoteTevent, NoteTevent, INoteTevent<INoteTevent>,
 
    public void Archive() => Publish(new NoteTevent.Archived());
 
-   protected void PublishCreated() => Publish(new NoteTevent.Created(EntityId.New()));
+   internal void PublishCreated() => Publish(new NoteTevent.Created(EntityId.New()));
 }
 
 ///<summary>A subclass with a component of its own, as JAStudio's VocabNote is.</summary>
@@ -184,7 +184,7 @@ class VocabNote : Note
    readonly VocabSense.ICollectionManager _senses;
    readonly VocabExample.ICollectionManager _examples;
 
-   VocabNote(TaggregateDependencies dependencies) : base(dependencies)
+   internal VocabNote(TaggregateDependencies dependencies) : base(dependencies)
    {
       Forms = new FormsComponent(this);
       _senses = VocabSense.CreateSelfManagingCollection(this);

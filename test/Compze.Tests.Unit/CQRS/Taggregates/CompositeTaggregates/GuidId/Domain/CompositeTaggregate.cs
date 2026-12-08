@@ -24,14 +24,25 @@ class CompositeTaggregate : Taggregate<CompositeTaggregate, ICompositeTaggregate
    /// check that a snapshot loses nothing.</summary>
    readonly bool _restoreLeavesOutTheEntities;
 
-   CompositeTaggregate(TaggregateDependencies dependencies, bool restoreLeavesOutTheEntities = false) : base(dependencies)
+   public CompositeTaggregate(TaggregateDependencies dependencies) : this(dependencies, restoreLeavesOutTheEntities: false) {}
+
+   CompositeTaggregate(TaggregateDependencies dependencies, bool restoreLeavesOutTheEntities) : base(dependencies)
    {
       _restoreLeavesOutTheEntities = restoreLeavesOutTheEntities;
       Component = new Component(this);
       _entities = RemovableEntity.CreateSelfManagingCollection(this);
    }
 
-   public CompositeTaggregate(TaggregateDependencies dependencies, string name, EntityId id) : this(dependencies) => Publish(new CompositeTaggregateTevent.Created(id, name));
+   ///<summary>A new taggregate, in no store, named <paramref name="name"/>.</summary>
+   internal static CompositeTaggregate Create(string name, EntityId id)
+   {
+      var taggregate = new CompositeTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
+      taggregate.PublishCreated(name, id);
+      return taggregate;
+   }
+
+   ///<summary>Makes this new, empty instance the taggregate <paramref name="id"/>, named <paramref name="name"/>.</summary>
+   internal void PublishCreated(string name, EntityId id) => Publish(new CompositeTaggregateTevent.Created(id, name));
 
    ///<summary>A new, empty instance, to restore from a snapshot.</summary>
    internal static CompositeTaggregate Empty(TaggregateDependencies dependencies) => new(dependencies);
@@ -39,7 +50,7 @@ class CompositeTaggregate : Taggregate<CompositeTaggregate, ICompositeTaggregate
    internal static CompositeTaggregate CreateWhoseRestoreLeavesOutItsEntities(string name, EntityId id)
    {
       var taggregate = new CompositeTaggregate(ContainerTaggregateDependencies.WithTheSystemClock, restoreLeavesOutTheEntities: true);
-      taggregate.Publish(new CompositeTaggregateTevent.Created(id, name));
+      taggregate.PublishCreated(name, id);
       return taggregate;
    }
 

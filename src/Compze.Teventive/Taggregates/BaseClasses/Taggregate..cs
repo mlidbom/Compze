@@ -54,8 +54,6 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    protected static TeventRouting<TTaggregate, TTaggregateTevent> DeclareHandlers(Action<TeventRouting<TTaggregate, TTaggregateTevent>.Declaration> declare) =>
       TeventRouting<TTaggregate, TTaggregateTevent>.DeclareHandlers(declare);
 
-   readonly List<ITaggregateTevent<TTaggregateTevent>> _unCommittedTevents = [];
-
    int _reentrancyLevel;
    bool _applyingTevents;
    bool _isReadOnly;
@@ -141,7 +139,6 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
             ((IMutableTaggregateTevent)tevent).SetTaggregateIdInternal(Id);
          }
          Apply(wrapped);
-         _unCommittedTevents.Add(wrapped);
          _teventsToHandOut.Enqueue(wrapped);
          TeventHandlers?.Dispatch(this, wrapped);
       }
@@ -198,7 +195,6 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    void ITeventiveInternals<TTaggregateTevent, TTaggregateTeventImplementation>.PublishInternal(TTaggregateTeventImplementation theTevent) => Publish(theTevent);
    TeventRouting ITeventiveInternals<TTaggregateTevent, TTaggregateTeventImplementation>.TeventAppliersInternal => TeventAppliers;
 
-   void ITaggregateStoreInternals.AcceptCommittedTevents() => _unCommittedTevents.Clear();
    TaggregateUnitOfWork? ITaggregateStoreInternals.UnitOfWork { set => _unitOfWork = value; }
    void ITaggregateStoreInternals.MakeReadOnly() => _isReadOnly = true;
    void ITaggregateStoreInternals.EndTheRestore() => _isBeingRestored = false;
@@ -209,18 +205,6 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
 
    IObservable<ITaggregateTevent<ITaggregateTevent>> ITaggregate.TeventStream => _teventStream;
    IObservable<ITaggregateTevent<TTaggregateTevent>> ITaggregate<TTaggregateTevent>.TeventStream => _teventStream;
-
-   void ITaggregate.Commit(Action<IReadOnlyList<ITaggregateTevent<ITaggregateTevent>>> commitTevents)
-   {
-      var unitOfWork = _unitOfWork;
-      using var call = unitOfWork?.Calls.BeginSynchronous();
-      unitOfWork?.AssertHasNotPrepared();
-      //Taken out before they're handed over, so that a tevent published by whatever they're handed to stays uncommitted, for a
-      //later commit, instead of being forgotten with them.
-      List<ITaggregateTevent<ITaggregateTevent>> tevents = [.._unCommittedTevents];
-      _unCommittedTevents.Clear();
-      commitTevents(tevents);
-   }
 
    void ITaggregate.LoadFromHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history) => ApplyHistory(history);
 #pragma warning restore CA1033

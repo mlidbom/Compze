@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Teventive;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Abstractions;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -40,9 +41,11 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
       _currentMigrations = Enumerable.Empty<ITeventMigration>().ToList();
       _container = CreateContainerForTeventStoreType(migrationsFactory: () => _currentMigrations, TimeProvider.System);
 
-      _taggregate = TestTaggregate.FromTevents(_container.RootResolver.Resolve<TaggregateDependencies>(), EntityId.New(), historyTypes);
+      _taggregate = new TestTaggregate(_container.RootResolver.Resolve<TaggregateDependencies>());
+      var published = new TeventsPublishedBy(_taggregate);
+      _taggregate.PublishTeventsOfTypes(EntityId.New(), historyTypes);
 
-      _container.ExecuteUnitOfWork(unitOfWork => ((ITaggregate)_taggregate).Commit(committed => unitOfWork.TeventStore().SaveSingleTaggregateTevents(committed.Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>().ToList())));
+      _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().SaveSingleTaggregateTevents(published.All.Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>().ToList()));
    }
 
    protected override async Task DisposeAsyncInternal()

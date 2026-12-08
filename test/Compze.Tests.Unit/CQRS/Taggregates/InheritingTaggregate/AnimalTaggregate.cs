@@ -23,7 +23,7 @@ class AnimalTaggregate : Taggregate<AnimalTaggregate, IAnimalTevent, AnimalTeven
 
    DateTimeOffset TimeOfBirth { get; set; }
 
-   protected void RegisterBirthProtected() => Publish(new AnimalTevent.Born(EntityId.New()));
+   public void RegisterBirth() => Publish(new AnimalTevent.Born(EntityId.New()));
 
    protected AnimalSnapshot TakeAnimalSnapshot() => new(Id, TimeOfBirth);
 
@@ -40,13 +40,14 @@ class CatTaggregate : AnimalTaggregate, ISnapshotable<CatTaggregate, AnimalSnaps
 
    protected override TeventRouting TeventAppliers => CatAppliers;
 
-   CatTaggregate(TaggregateDependencies dependencies) : base(dependencies){}
+   public CatTaggregate(TaggregateDependencies dependencies) : base(dependencies) {}
    protected override Type WrapperTeventImplementation => typeof(CatTevent<CatTevent>);
 
-   public static CatTaggregate RegisterBirth()
+   ///<summary>A new cat, in no store, whose birth is registered.</summary>
+   public static CatTaggregate Born()
    {
       var cat = new CatTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
-      cat.RegisterBirthProtected();
+      cat.RegisterBirth();
       return cat;
    }
 
@@ -63,15 +64,8 @@ class DogTaggregate : AnimalTaggregate
 
    protected override TeventRouting TeventAppliers => DogAppliers;
 
-   DogTaggregate(TaggregateDependencies dependencies) : base(dependencies){}
+   public DogTaggregate(TaggregateDependencies dependencies) : base(dependencies) {}
    protected override Type WrapperTeventImplementation => typeof(DogTevent<DogTevent>);
-
-   public static DogTaggregate RegisterBirth()
-   {
-      var dog = new DogTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
-      dog.RegisterBirthProtected();
-      return dog;
-   }
 }
 
 

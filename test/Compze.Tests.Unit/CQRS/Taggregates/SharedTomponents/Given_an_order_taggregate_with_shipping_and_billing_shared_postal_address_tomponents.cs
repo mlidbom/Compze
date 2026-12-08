@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Teventive;
 using Compze.Must;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive;
@@ -13,36 +14,41 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 /// for routing tevents back to the right member, for what history records, and for what subscribers can subscribe to.</summary>
 public class Given_an_order_taggregate_with_shipping_and_billing_shared_postal_address_tomponents
 {
-   readonly OrderTaggregate _order = OrderTaggregate.Create();
+   readonly OrderTaggregate _order = new(ContainerTaggregateDependencies.WithTheSystemClock);
+   readonly TeventsPublishedBy _published;
+
+   public Given_an_order_taggregate_with_shipping_and_billing_shared_postal_address_tomponents()
+   {
+      _published = new TeventsPublishedBy(_order);
+      _order.PublishCreated();
+   }
 
    public class after_the_shipping_address_street_changes : Given_an_order_taggregate_with_shipping_and_billing_shared_postal_address_tomponents
    {
-      readonly List<ITaggregateTevent<ITaggregateTevent>> _committedTevents = [];
-      readonly ITaggregateTevent<ITaggregateTevent> _committedShippingChangeTevent;
+      readonly ITaggregateTevent<ITaggregateTevent> _publishedShippingChangeTevent;
 
       public after_the_shipping_address_street_changes()
       {
          _order.ShippingAddress.ChangeStreet("221B Baker Street");
-         ((ITaggregate)_order).Commit(_committedTevents.AddRange);
-         _committedShippingChangeTevent = _committedTevents[^1];
+         _publishedShippingChangeTevent = _published.All[^1];
       }
 
       [XF] public void the_shipping_address_applies_the_change() => _order.ShippingAddress.Street.Must().NotBeNull().Be("221B Baker Street");
       [XF] public void the_billing_address_is_unaffected() => _order.BillingAddress.Street.Must().BeNull();
 
-      [XF] public void the_committed_tevent_is_the_orders_wrapping_of_the_shipping_slots_adoption_of_the_change() =>
-         (_committedShippingChangeTevent is IOrderTevent<IShippingAddressTevent<IPostalAddressTevent.Changed>>).Must().BeTrue();
+      [XF] public void the_published_tevent_is_the_orders_wrapping_of_the_shipping_slots_adoption_of_the_change() =>
+         (_publishedShippingChangeTevent is IOrderTevent<IShippingAddressTevent<IPostalAddressTevent.Changed>>).Must().BeTrue();
 
-      [XF] public void the_committed_tevent_does_not_identify_the_billing_slot() =>
-         (_committedShippingChangeTevent is IOrderTevent<IBillingAddressTevent<IPostalAddressTevent.Changed>>).Must().BeFalse();
+      [XF] public void the_published_tevent_does_not_identify_the_billing_slot() =>
+         (_publishedShippingChangeTevent is IOrderTevent<IBillingAddressTevent<IPostalAddressTevent.Changed>>).Must().BeFalse();
 
-      public class and_the_committed_change_is_dispatched_to_subscribers : after_the_shipping_address_street_changes
+      public class and_the_published_change_is_dispatched_to_subscribers : after_the_shipping_address_street_changes
       {
          readonly List<IPostalAddressTevent.Changed> _receivedByFullPublicationPathSubscriber = [];
          readonly List<IPostalAddressTevent.Changed> _receivedByShippingSlotSubscriber = [];
          readonly List<IPostalAddressTevent.Changed> _receivedByBareInnerTeventSubscriber = [];
 
-         public and_the_committed_change_is_dispatched_to_subscribers()
+         public and_the_published_change_is_dispatched_to_subscribers()
          {
             var dispatcher = IMutableTeventDispatcher<ITevent>.New();
             dispatcher.Register()
@@ -50,7 +56,7 @@ public class Given_an_order_taggregate_with_shipping_and_billing_shared_postal_a
                       .ForWrapped<IPublisherTevent<IShippingAddressTevent<IPostalAddressTevent.Changed>>>(wrapped => _receivedByShippingSlotSubscriber.Add(wrapped.Tevent.Tevent))
                       .For<IPostalAddressTevent.Changed>(_receivedByBareInnerTeventSubscriber.Add);
 
-            dispatcher.Dispatch(_committedShippingChangeTevent);
+            dispatcher.Dispatch(_publishedShippingChangeTevent);
          }
 
          [XF] public void the_subscriber_to_the_full_publication_path_receives_the_change() => _receivedByFullPublicationPathSubscriber.Single().Street.Must().Be("221B Baker Street");
@@ -63,11 +69,11 @@ public class Given_an_order_taggregate_with_shipping_and_billing_shared_postal_a
          [XF] public void the_subscriber_to_the_bare_inner_tevent_type_receives_nothing() => _receivedByBareInnerTeventSubscriber.Must().BeEmpty();
       }
 
-      public class and_a_new_order_instance_is_loaded_from_the_committed_history : after_the_shipping_address_street_changes
+      public class and_a_new_order_instance_is_loaded_from_the_tevents_it_published : after_the_shipping_address_street_changes
       {
          readonly OrderTaggregate _reloadedOrder;
 
-         public and_a_new_order_instance_is_loaded_from_the_committed_history() => _reloadedOrder = OrderTaggregate.LoadFromHistory(_committedTevents);
+         public and_a_new_order_instance_is_loaded_from_the_tevents_it_published() => _reloadedOrder = OrderTaggregate.LoadFromHistory(_published.All);
 
          [XF] public void the_reloaded_shipping_address_street_is_restored() => _reloadedOrder.ShippingAddress.Street.Must().NotBeNull().Be("221B Baker Street");
          [XF] public void the_reloaded_billing_address_is_still_unaffected() => _reloadedOrder.BillingAddress.Street.Must().BeNull();

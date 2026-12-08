@@ -1,3 +1,4 @@
+using Compze.Tests.Infrastructure.Teventive;
 using Compze.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
@@ -29,19 +30,24 @@ public class TeventStoreTests : UniversalTestBase
    static IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> WithIdentity(IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> committedTevents) =>
       [.. committedTevents.Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>()];
 
-   ///<summary>A new <see cref="TestTaggregate"/> that has published <paramref name="teventCount"/> tevents: the <see cref="Ec1"/> that creates it, then<br/>
-   /// <see cref="E1"/>s.</summary>
-   TestTaggregate ATaggregateThatPublished(int teventCount) =>
-      TestTaggregate.FromTevents(_container.RootResolver.Resolve<TaggregateDependencies>(), null, [typeof(Ec1), .. Enumerable.Repeat(typeof(E1), teventCount - 1)]);
+   ///<summary>A new <see cref="TestTaggregate"/>, in no store, that has published <paramref name="teventCount"/> tevents: the <see cref="Ec1"/> that<br/>
+   /// creates it, then <see cref="E1"/>s. And the tevents, as published.</summary>
+   (TestTaggregate Taggregate, IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> Published) ATaggregateThatPublished(int teventCount)
+   {
+      var taggregate = new TestTaggregate(_container.RootResolver.Resolve<TaggregateDependencies>());
+      var published = new TeventsPublishedBy(taggregate);
+      taggregate.PublishTeventsOfTypes(null, [typeof(Ec1), .. Enumerable.Repeat(typeof(E1), teventCount - 1)]);
+      return (taggregate, published.All);
+   }
 
-   static void SaveTheTeventsOf(ITaggregate taggregate, ITeventStore teventStore) =>
-      taggregate.Commit(committed => teventStore.SaveSingleTaggregateTevents(WithIdentity(committed)));
+   static void Save(IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> tevents, ITeventStore teventStore) =>
+      teventStore.SaveSingleTaggregateTevents(WithIdentity(tevents));
 
    [PCT]
    public void StreamTeventsSinceReturnsWholeTeventLogWhenFromTeventIdIsNull() => _container.ExecuteInIsolatedScope(scope =>
    {
-      var taggregate = ATaggregateThatPublished(10);
-      TransactionScopeCe.Execute(() => SaveTheTeventsOf(taggregate, scope.TeventStore()));
+      var (taggregate, published) = ATaggregateThatPublished(10);
+      TransactionScopeCe.Execute(() => Save(published, scope.TeventStore()));
 
       scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().Tevents()
                  .ToList()
@@ -54,9 +60,9 @@ public class TeventStoreTests : UniversalTestBase
    {
       const int batchSize = 100;
       const int moreTeventsThanTheBatchSizeForStreamingTevents = batchSize + 10;
-      var taggregate = ATaggregateThatPublished(moreTeventsThanTheBatchSizeForStreamingTevents);
+      var (taggregate, published) = ATaggregateThatPublished(moreTeventsThanTheBatchSizeForStreamingTevents);
 
-      TransactionScopeCe.Execute(() => SaveTheTeventsOf(taggregate, scope.TeventStore()));
+      TransactionScopeCe.Execute(() => Save(published, scope.TeventStore()));
 
       scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize(batchSize: batchSize)
                  .Tevents()
@@ -70,11 +76,11 @@ public class TeventStoreTests : UniversalTestBase
    {
       var taggregates = 1.Through(10).Select(_ => ATaggregateThatPublished(10)).ToList();
 
-      TransactionScopeCe.Execute(() => taggregates.ForEach(it => SaveTheTeventsOf(it, scope.TeventStore())));
+      TransactionScopeCe.Execute(() => taggregates.ForEach(it => Save(it.Published, scope.TeventStore())));
 
       var allTaggregateIds = scope.TeventStore().StreamTaggregateIdsInCreationOrder()
                                         .ToList();
-      allTaggregateIds.Must().DeepEqual([.. taggregates.Select(it => it.Id)]);
+      allTaggregateIds.Must().DeepEqual([.. taggregates.Select(it => it.Taggregate.Id)]);
    });
 
    //todo: This does not check that only taggregates of the correct type are returned, since the store holds only the tevents of TestTaggregates.
@@ -83,11 +89,11 @@ public class TeventStoreTests : UniversalTestBase
    {
       var taggregates = 1.Through(10).Select(_ => ATaggregateThatPublished(10)).ToList();
 
-      TransactionScopeCe.Execute(() => taggregates.ForEach(it => SaveTheTeventsOf(it, scope.TeventStore())));
+      TransactionScopeCe.Execute(() => taggregates.ForEach(it => Save(it.Published, scope.TeventStore())));
       var allTaggregateIds = scope.TeventStore().StreamTaggregateIdsInCreationOrder<ITestTaggregateTevent>()
                                         .ToList();
 
-      allTaggregateIds.Must().DeepEqual([.. taggregates.Select(it => it.Id)]);
+      allTaggregateIds.Must().DeepEqual([.. taggregates.Select(it => it.Taggregate.Id)]);
    });
 
    [PCT]
@@ -99,11 +105,12 @@ public class TeventStoreTests : UniversalTestBase
       var teventStore = scope.TeventStore();
 
       var user = new User(_container.RootResolver.Resolve<TaggregateDependencies>());
+      var published = new TeventsPublishedBy(user);
       user.Register("email@email.se", "password", EntityId.New());
 
       using(new TransactionScope())
       {
-         ((ITaggregate)user).Commit(committed => teventStore.SaveSingleTaggregateTevents(WithIdentity(committed)));
+         Save(published.All, teventStore);
          teventStore.GetTaggregateHistory(user.Id);
          teventStore.GetTaggregateHistory(user.Id).Must().NotBeEmpty();
       }
@@ -117,6 +124,7 @@ public class TeventStoreTests : UniversalTestBase
       using var container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings());
 
       var user = new User(container.RootResolver.Resolve<TaggregateDependencies>());
+      var published = new TeventsPublishedBy(user);
       {
          using var scope = container.BeginScope();
          var teventStore = scope.Resolver.TeventStore();
@@ -125,7 +133,7 @@ public class TeventStoreTests : UniversalTestBase
 
          TransactionScopeCe.Execute(() =>
          {
-            ((ITaggregate)user).Commit(committed => teventStore.SaveSingleTaggregateTevents(WithIdentity(committed)));
+            Save(published.All, teventStore);
             teventStore.GetTaggregateHistory(user.Id);
             teventStore.GetTaggregateHistory(user.Id).Must().NotBeEmpty();
          });

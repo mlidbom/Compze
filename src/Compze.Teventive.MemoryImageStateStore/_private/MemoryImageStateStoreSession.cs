@@ -200,7 +200,6 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       var write = _preparedWrite._assert().NotNull();
       write.Commit();
       var changed = _heldTaggregates.Values.Where(it => it is { IsChanged: true, WasAddedAndDeleted: false }).ToList();
-      foreach(var held in changed.Where(it => !it.IsDeleted)) ((ITaggregateStoreInternals)held.Taggregate).AcceptCommittedTevents();
       _store.Committed.InstallACommit([..changed.Select(it => (it.Taggregate.Id, NewState: it.IsDeleted ? null : it.Taggregate))], _preparedIndexChanges);
    }
 

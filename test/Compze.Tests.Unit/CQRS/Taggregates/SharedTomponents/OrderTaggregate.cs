@@ -68,7 +68,7 @@ class OrderTaggregate : Taggregate<OrderTaggregate, IOrderTevent, OrderTevent, I
    public PostalAddress ShippingAddress { get; }
    public PostalAddress BillingAddress { get; }
 
-   OrderTaggregate(TaggregateDependencies dependencies) : base(dependencies)
+   internal OrderTaggregate(TaggregateDependencies dependencies) : base(dependencies)
    {
       ShippingAddress = new PostalAddress(Slots.Shipping.In(this));
       BillingAddress = new PostalAddress(Slots.Billing.In(this));
@@ -77,9 +77,12 @@ class OrderTaggregate : Taggregate<OrderTaggregate, IOrderTevent, OrderTevent, I
    public static OrderTaggregate Create()
    {
       var order = new OrderTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
-      order.Publish(new OrderTevent.Created(EntityId.New()));
+      order.PublishCreated();
       return order;
    }
+
+   ///<summary>Makes this new, empty instance an order of its own id.</summary>
+   internal void PublishCreated() => Publish(new OrderTevent.Created(EntityId.New()));
 
    public static OrderTaggregate LoadFromHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history)
    {

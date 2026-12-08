@@ -52,7 +52,6 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
                {
                   Invoking(() => Reader.Get<User>(_userId)).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("one at a time");
                   Invoking(() => user.ChangeEmail("refused@example.com")).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("one at a time");
-                  Invoking(() => ((ITaggregate)user).Commit(_ => {})).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("one at a time");
                   user.Email.Must().Be("registered@example.com");
                }
                finally
