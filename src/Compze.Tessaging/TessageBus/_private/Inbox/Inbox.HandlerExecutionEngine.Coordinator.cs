@@ -15,7 +15,6 @@ using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Threading.ResourceAccess;
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
@@ -146,15 +145,15 @@ partial class Inbox
          }
 
          ///<summary>Refuses new admissions and waits for every admitted sender transaction and administrative retry, telling<br/>
-         /// <paramref name="reportWhatItWaitsFor"/> what it waits for, if anything.</summary>
-         internal async Task StopAdmittingTessagesSentToItselfAsync(Action<string> reportWhatItWaitsFor)
+         /// <paramref name="reportTheUnitsOfWorkItWaitsFor"/> which those are, unless there are none.</summary>
+         internal async Task StopAdmittingTessagesSentToItselfAsync(Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor)
          {
             var waitingFor = _implementation.Update(implementation =>
             {
                implementation.StopAdmittingTessagesSentToItself();
-               return implementation.WhatTheClosedAdmissionWaitsFor();
+               return implementation.TheUnitsOfWorkTheClosedAdmissionWaitsFor();
             });
-            if(waitingFor != null) reportWhatItWaitsFor(waitingFor);
+            if(waitingFor.Count != 0) reportTheUnitsOfWorkItWaitsFor(waitingFor);
             await _implementation.AwaitAsync(implementation => !implementation.AFailedMarkIsChanging && implementation.AdmissionsOfTessagesSentToItselfInProgress == 0).caf();
          }
 
@@ -409,20 +408,15 @@ partial class Inbox
 
             internal void StopAdmittingTessagesSentToItself() => _admissionOfTessagesSentToItself = AdmissionOfTessagesSentToItself.Closed;
 
-            ///<summary>What the closed admission waits for, in the words of a phase of the endpoint's stop: null when nothing.</summary>
+            ///<summary>The units of work the closed admission waits for, each described by what it sent the endpoint.</summary>
             ///<remarks>The endpoint's stop closes the admission once it has joined every unit of work the endpoint runs itself: its<br/>
             /// inbox's, and those of the calls it admitted. So a sender whose transaction hasn't ended by then runs in a unit of work<br/>
             /// the application runs itself.</remarks>
-            internal string? WhatTheClosedAdmissionWaitsFor()
-            {
-               string[] waitingFor = [.._admissionsOfTessagesSentToItselfInProgress.Select(it => $"one that sent it {it.WhatItAdmits}"),
-                                      ..AFailedMarkIsChanging ? ["an administrative retry of a tessage marked failed"] : Array.Empty<string>()];
-               return waitingFor.Length == 0 ? null :
-                         $"waiting for units of work that the application runs itself to end: {string.Join("; ", waitingFor)}. The endpoint's stop cancels and joins "
-                       + $"the units of work the endpoint runs, but not those the application runs itself, such as through {nameof(IIndependentLocalTypermediaNavigator)} "
-                       + $"or {nameof(IIndependentTommandSender)}: of those it waits for each that sent the endpoint a tessage, since it keeps its process lock until "
-                       + "that tessage's row is written or rolled back. Stop that work, or wait for it to end, before stopping the endpoint";
-            }
+            internal IReadOnlyList<string> TheUnitsOfWorkTheClosedAdmissionWaitsFor() =>
+            [
+               .._admissionsOfTessagesSentToItselfInProgress.Select(it => $"one that sent it {it.WhatItAdmits}"),
+               ..AFailedMarkIsChanging ? ["an administrative retry of a tessage marked failed"] : Array.Empty<string>()
+            ];
 
             ///<summary>True while a tessage's failed mark changes, together with the line: while a tessage is marked failed and<br/>
             /// released from the line, or a retried tessage is made unhandled again and enqueued. One such change at a time, so<br/>

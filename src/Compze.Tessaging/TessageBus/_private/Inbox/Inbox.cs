@@ -165,7 +165,7 @@ static class InboxRegistrar
 
    public Task CloseTommandRunnerAfterJoiningAsync() => _handlerExecutionEngine.CloseTommandRunnerAfterJoiningAsync();
 
-   public Task StopAdmittingTessagesSentToItselfAsync(Action<string> reportWhatItWaitsFor) => _handlerExecutionEngine.StopAdmittingTessagesSentToItselfAsync(reportWhatItWaitsFor);
+   public Task StopAdmittingTessagesSentToItselfAsync(Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor) => _handlerExecutionEngine.StopAdmittingTessagesSentToItselfAsync(reportTheUnitsOfWorkItWaitsFor);
 
    public async Task DrainAndStopHandlingAsync(CancellationToken cancellationToken)
    {

@@ -58,7 +58,7 @@ partial class Inbox
 
       ///<summary>Refuses the tessages the endpoint sends itself from now on, and waits for those being admitted — see<br/>
       /// <see cref="Coordinator.StopAdmittingTessagesSentToItselfAsync"/>.</summary>
-      internal Task StopAdmittingTessagesSentToItselfAsync(Action<string> reportWhatItWaitsFor) => _coordinator.StopAdmittingTessagesSentToItselfAsync(reportWhatItWaitsFor);
+      internal Task StopAdmittingTessagesSentToItselfAsync(Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor) => _coordinator.StopAdmittingTessagesSentToItselfAsync(reportTheUnitsOfWorkItWaitsFor);
 
       ///<summary>Drains the inbox for shutdown and stops handling — see <see cref="Coordinator.DrainAndStopAsync"/>.</summary>
       internal Task DrainAndStopHandlingAsync(CancellationToken cancellationToken) => _coordinator.DrainAndStopAsync(cancellationToken);
