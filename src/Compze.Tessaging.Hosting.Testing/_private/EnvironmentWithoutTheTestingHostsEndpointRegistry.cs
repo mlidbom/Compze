@@ -33,7 +33,7 @@ sealed class EnvironmentWithoutTheTestingHostsEndpointRegistry : IEndpointEnviro
    {
       if(_configureDomainDatabase is null)
          throw new InvalidOperationException($"Hosting exactly-once endpoint {endpointBuilder.Configuration.Id} requires a database binding. Pass configureDomainDatabase to TestingEndpointHost.Create.");
-      endpointBuilder.UseTestDirectoryForTommandRunnerLocks(new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TommandRunners")));
+      endpointBuilder.UseTestDirectoryForTommandRunnerLocks(TestProcessDirectory.Subdirectory("TommandRunners"));
       _configureDomainDatabase(endpointBuilder);
    }
 }

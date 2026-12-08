@@ -7,6 +7,7 @@ using System.Net;
 using System.Text;
 using Compze.Contracts;
 using Compze.Tests.Infrastructure.Diagnostics;
+using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tests.Infrastructure.Processes;
@@ -31,6 +32,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    readonly TaskCompletionSource<string> _registryServerStoppedOnAFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _acceptingForbidden = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _metTheSpecificationsEndpoint = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _testingHostMade = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource<string> _endpointStartedAt = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource<string> _endpointStoppedOnAFailure = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly ConcurrentDictionary<int, TaskCompletionSource> _published = [];
@@ -52,10 +54,28 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       new($"{EndpointHostProcessProgram.RegistryServerMode} \"{workDirectory.FullName}\" {Environment.ProcessId}{(canBeForbiddenToAccept ? $" {EndpointHostProcessProgram.CanBeForbiddenToAccept}" : "")}",
           workDirectory);
 
+   ///<summary>Launches the endpoint host process standing in for a test process of a consumer of Compze.Tessaging.Hosting.Testing<br/>
+   /// (<see cref="EndpointHostProcessProgram.TestProcessWithATestingHostMode"/>), with <paramref name="temporaryFolder"/> as its temp folder:<br/>
+   /// see <see cref="AwaitItsTestingHostMadeAsync"/> and <see cref="EndItAsATestProcessEndsAsync"/>. It is started as a test runner starts a<br/>
+   /// test process, with no <see cref="TestProcessDirectory.Variable"/> to inherit, unless <paramref name="directoryOfTheTestProcessThatStartsIt"/><br/>
+   /// gives the directory of the test process it is started by.</summary>
+   internal static EndpointHostProcessHandle StartStandingInForATestProcessWithATestingHost(DirectoryInfo temporaryFolder, bool leavingTheHostUndisposed,
+                                                                                         DirectoryInfo? directoryOfTheTestProcessThatStartsIt = null) =>
+      new($"{EndpointHostProcessProgram.TestProcessWithATestingHostMode}{(leavingTheHostUndisposed ? $" {EndpointHostProcessProgram.LeavingTheTestingHostUndisposed}" : "")}",
+          environmentVariables: new Dictionary<string, string?>
+                                {
+                                   ["TEMP"] = temporaryFolder.FullName,
+                                   ["TMP"] = temporaryFolder.FullName,
+                                   ["TMPDIR"] = temporaryFolder.FullName,
+                                   [TestProcessDirectory.Variable] = directoryOfTheTestProcessThatStartsIt?.FullName
+                                });
+
    ///<summary>Where the registry server writes its address, for a process that hosts one.</summary>
    readonly DirectoryInfo? _registryServerWritesItsAddressIn;
 
-   EndpointHostProcessHandle(string arguments, DirectoryInfo? registryServerWritesItsAddressIn = null, DirectoryInfo? accountDirectory = null, SharedReservation? sharedDatabase = null, string? connectionSettings = null)
+   ///<param name="environmentVariables">Environment variables the process gets other values of than this process's: none where the value is null.</param>
+   EndpointHostProcessHandle(string arguments, DirectoryInfo? registryServerWritesItsAddressIn = null, DirectoryInfo? accountDirectory = null, SharedReservation? sharedDatabase = null, string? connectionSettings = null,
+                             IReadOnlyDictionary<string, string?>? environmentVariables = null)
    {
       _registryServerWritesItsAddressIn = registryServerWritesItsAddressIn;
       var startInfo = new ProcessStartInfo("dotnet", $"\"{EndpointHostProcessDll()}\" {arguments}")
@@ -81,6 +101,11 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       //live in this test process's base directory but not in the endpoint host process's dependency closure. The endpoint host process
       //resolves them from the directory this variable names - see Program.MakeNCrunchInstrumentedDependenciesLoadable in its project.
       if(NCrunchEnvironment.NCrunchIsResident()) startInfo.Environment[EndpointHostProcessProgram.NCrunchRuntimeAssemblyDirectoryVariableName] = AppContext.BaseDirectory;
+      foreach(var (name, value) in environmentVariables ?? new Dictionary<string, string?>())
+      {
+         if(value is null) startInfo.Environment.Remove(name);
+         else startInfo.Environment[name] = value;
+      }
       _process = ChildServiceProcess.Start(startInfo);
       _consoleCaptured = Task.WhenAll(
          ChildProcessConsole.ReadOnAThreadOfItsOwn(_process.StandardOutput, "The endpoint host process's standard output", line =>
@@ -89,6 +114,7 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
             if(line == EndpointHostProcessProgram.OutsideWorkerStarted) _outsideWorkerStarted.TrySetResult();
             if(line == EndpointHostProcessProgram.AcceptingForbidden) _acceptingForbidden.TrySetResult();
             if(line == EndpointHostProcessProgram.MetTheSpecificationsEndpoint) _metTheSpecificationsEndpoint.TrySetResult();
+            if(line == EndpointHostProcessProgram.TestingHostMade) _testingHostMade.TrySetResult();
             if(line.StartsWith(EndpointHostProcessProgram.Published, StringComparison.Ordinal))
                PublicationOf(int.Parse(line[EndpointHostProcessProgram.Published.Length..], CultureInfo.InvariantCulture)).TrySetResult();
             if(line.StartsWith(EndpointHostProcessProgram.RegistryServerStoppedOnAFailure, StringComparison.Ordinal))
@@ -239,6 +265,21 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    }
 
    TaskCompletionSource PublicationOf(int number) => _published.GetOrAdd(number, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+
+   ///<summary>Waits until a process that <see cref="StartStandingInForATestProcessWithATestingHost"/> launched has made its testing host.</summary>
+   internal Task AwaitItsTestingHostMadeAsync(CancellationToken patience) =>
+      AwaitWhileItRunsAsync(_testingHostMade.Task.WaitAsync(patience), "make its testing host", patience);
+
+   ///<summary>Ends a process that <see cref="StartStandingInForATestProcessWithATestingHost"/> launched as a test process ends once its tests<br/>
+   /// have run, by ending its standard input, and returns its exit code once it has exited.</summary>
+   internal async Task<int> EndItAsATestProcessEndsAsync(CancellationToken patience)
+   {
+      _process.StandardInput.Close();
+      return await WaitForExitAsync(patience);
+   }
+
+   ///<summary>What the process has written to its standard error.</summary>
+   internal string StandardError => _standardError.ToString();
 
    internal Task RequestOutsideWorkStopAsync() => _process.StandardInput.WriteLineAsync("begin-stop");
 

@@ -54,7 +54,7 @@ public class TestingEndpointHost : EndpointHost
       _rootContainer = rootContainer;
       _ownsRootContainer = ownsRootContainer;
 
-      _endpointRegistryDirectory = new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TestingHostEndpointRegistries", Guid.NewGuid().ToString("N")))._mutate(it => it.Create());
+      _endpointRegistryDirectory = TestProcessDirectory.Subdirectory("TestingHostEndpointRegistries").CreateSubdirectory(Guid.NewGuid().ToString("N"));
       _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreate(_endpointRegistryDirectory.Name, _endpointRegistryDirectory);
       _environmentWithoutItsEndpointRegistry = new EnvironmentWithoutTheTestingHostsEndpointRegistry(_tessagesInFlightTracker, registerTransport, configureDomainDatabase);
       _environmentInItsEndpointRegistry = new EnvironmentInTheTestingHostsEndpointRegistry(_environmentWithoutItsEndpointRegistry, _endpointRegistry);
