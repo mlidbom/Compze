@@ -34,6 +34,9 @@ function C-Test {
     standard error, which says why, such as FailFast's message and stack: with its middle cut when it is long, saying how
     many lines were cut. The run's TRX files are then kept, and it says where.
 
+    When a test process exits leaving files of Compze's testing code behind, files a test left open, such as those of a
+    TestingEndpointHost it never disposed, it shows what that test process wrote about them to standard error: each file.
+
     Sets $LASTEXITCODE to 0 on success and 1 on failure, and reports a failure as an error of its own, so that
     `pwsh -Command "...; C-Test"` exits 1 too. A test run fails when dotnet test does, which includes a test process
     that crashed without reporting a failed test.
@@ -266,6 +269,7 @@ function C-Test {
                 Show-FailedTestsSummary -FailedTests $result.FailedTests
             }
             Show-OutputOfCrashedTestProcesses -TestAssemblyRuns $result.TestAssemblyRuns
+            Show-FilesTestProcessesLeftBehind -TestAssemblyRuns $result.TestAssemblyRuns
 
             $iterationResults += $result
         }

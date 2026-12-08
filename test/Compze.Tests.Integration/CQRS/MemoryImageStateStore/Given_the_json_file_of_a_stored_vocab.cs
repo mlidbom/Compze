@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Must;
 using Compze.Serialization.SystemTextJson.Wiring;
@@ -17,7 +18,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
 {
-   readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-vocab-file-text", Guid.NewGuid().ToString("N")));
+   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-vocab-file-text");
    readonly IDependencyInjectionContainer _container;
    readonly StoredVocab _vocab;
    readonly ITaggregateJsonFiles _files;

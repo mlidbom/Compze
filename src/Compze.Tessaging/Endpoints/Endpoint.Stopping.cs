@@ -43,7 +43,7 @@ public abstract partial class Endpoint
       readonly TaskCompletionSource _attempt = new(TaskCreationOptions.RunContinuationsAsynchronously);
       Task _notifying = Task.CompletedTask;
       bool _finished;
-      volatile string _phase = "waiting for its stopping work to start";
+      readonly StopTimeline _timeline = new("waiting for its stopping work to start");
       //A retry gets the final outcome once both the public report and the independent writer joins are complete.
       internal Task Attempt => _endpoint.Stopped.IsCompleted && _endpoint.StoppingFinished.IsCompleted ? _endpoint.StoppingFinished : _attempt.Task;
       internal bool WaitingAfterTimeout => _attempt.Task.IsCompleted && !_endpoint.StoppingFinished.IsCompleted;
@@ -70,12 +70,12 @@ public abstract partial class Endpoint
             if(!work.IsCompleted)
             {
                _endpoint._requestHandlers.CloseLoopbackAdmission();
-               timeout = new TimeoutException($"Endpoint '{_endpoint._configuration.Name}' is still {_phase}, {FinalJoin} after forced stop. It retains its resources until that work ends. Thread pool: {ThreadPoolCE.DescribeState()}");
+               timeout = new TimeoutException($"Endpoint '{_endpoint._configuration.Name}' had not stopped {FinalJoin} after forced stop: it is still {_timeline.CurrentPhase}. It retains its resources until that work ends. {_timeline.Describe()} Thread pool: {ThreadPoolCE.DescribeState()}");
                _endpoint.Log().Critical(timeout, timeout.Message);
                _attempt.TrySetException(timeout);
                //A fatal failure can also arrive after an ordinary stop has already timed out.
                await Task.WhenAny(work, _endpoint._fatalFailures.FirstReported).caf();
-               if(!work.IsCompleted) _endpoint.ReportFatalFailureWithWorkStillRunning(_phase, timeout);
+               if(!work.IsCompleted) _endpoint.ReportFatalFailureWithWorkStillRunning(_timeline.CurrentPhase, timeout);
             }
          }
 
@@ -101,7 +101,7 @@ public abstract partial class Endpoint
       async Task RunPhasesAsync()
       {
          var failures = new List<Exception>();
-         _phase = "registering cancellation for admitted calls and inbox handlers";
+         _timeline.Began("registering cancellation for admitted calls and inbox handlers");
          var handlers = _endpoint._requestHandlers;
          Task signallingCalls = Task.CompletedTask;
          var calls = _abortDrain.Token.Register(() => signallingCalls = handlers.CancelAdmittedCallsAsync());
@@ -109,7 +109,7 @@ public abstract partial class Endpoint
          await PhaseAsync("interrupting startup", _endpoint._stopStarting.CancelAsync).caf();
          //An earlier start still owns every resource it acquired. Even if the bounded attempt times out,
          //only that start leaving the gate permits teardown to touch those resources.
-         _phase = "waiting for startup";
+         _timeline.Began("waiting for startup");
          await _endpoint._lifecycleGate.WaitAsync().caf();
          _endpoint._lifecycleGate.Release();
          await PhaseAsync("retracting its address", () => _endpoint.RetractAddressAsync(ReportStopPhase)).caf();
@@ -133,21 +133,21 @@ public abstract partial class Endpoint
          finally
          {
             await PhaseAsync("draining admitted loopback executions", handlers.CloseLoopbackAndDrainAsync).caf();
-            _phase = "unregistering cancellation for admitted calls";
+            _timeline.Began("unregistering cancellation for admitted calls");
             await calls.DisposeAsync().caf();
-            _phase = "unregistering cancellation for inbox handlers";
+            _timeline.Began("unregistering cancellation for inbox handlers");
             await inbox.DisposeAsync().caf();
             await PhaseAsync("joining cancellation callbacks", () => signallingCalls).caf();
          }
-         await PhaseAsync("joining durable admissions and settling process ownership", () => _endpoint.FinishProcessOwnershipAsync(failures.Count == failuresBeforeJoining)).caf();
+         await PhaseAsync("joining durable admissions and settling process ownership", () => _endpoint.FinishProcessOwnershipAsync(failures.Count == failuresBeforeJoining, ReportStopPhase)).caf();
          if(failures.Count == 1) ExceptionDispatchInfo.Throw(failures[0]);
          if(failures.Count != 0) throw new AggregateException(failures);
 
-         void ReportStopPhase(string description) => _phase = description;
+         void ReportStopPhase(string description) => _timeline.Began(description);
 
          async Task PhaseAsync(string description, Func<Task> phase)
          {
-            _phase = description;
+            _timeline.Began(description);
             try { await phase().caf(); }
 #pragma warning disable CA1031 // Continue the remaining drains and surface every phase failure through Stopped.
             catch(Exception failure)

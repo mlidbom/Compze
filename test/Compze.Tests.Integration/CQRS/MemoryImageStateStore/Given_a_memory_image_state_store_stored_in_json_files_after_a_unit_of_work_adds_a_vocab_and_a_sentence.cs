@@ -2,6 +2,7 @@ using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -23,7 +24,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// What the store wrote is specified on both. How the paths are read is the same on either, and is specified on a file system in memory.</summary>
 public abstract class Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence : UniversalTestBase
 {
-   readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-memory-image-state-store-json-files", Guid.NewGuid().ToString("N")));
+   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-memory-image-state-store-json-files");
    readonly IComponentRegistrar _registrar;
    readonly IDependencyInjectionContainer _container;
 

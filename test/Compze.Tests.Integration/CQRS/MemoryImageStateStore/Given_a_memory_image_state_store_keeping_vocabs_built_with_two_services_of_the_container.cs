@@ -2,6 +2,7 @@ using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -20,7 +21,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// factory takes two singleton services: the store builds every vocab it restores through the container.</summary>
 public class Given_a_memory_image_state_store_keeping_vocabs_built_with_two_services_of_the_container : UniversalTestBase
 {
-   readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-with-dependencies", Guid.NewGuid().ToString("N")));
+   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-with-dependencies");
    readonly IDependencyInjectionContainer _container;
 
    protected Given_a_memory_image_state_store_keeping_vocabs_built_with_two_services_of_the_container()

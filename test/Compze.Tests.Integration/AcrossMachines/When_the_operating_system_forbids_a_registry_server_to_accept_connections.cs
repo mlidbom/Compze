@@ -5,6 +5,7 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Integration.SameMachine;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
@@ -26,7 +27,7 @@ public class When_the_operating_system_forbids_a_registry_server_to_accept_conne
    const string OnlyLinuxLetsAProcessForbidItselfToAccept = "Only Linux lets a process forbid itself to accept connections.";
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
-   readonly DirectoryInfo _workDirectory = Directory.CreateTempSubdirectory("registry-server-forbidden-to-accept-");
+   readonly DirectoryInfo _workDirectory = TestProcessDirectory.Subdirectory("registry-server-forbidden-to-accept").CreateSubdirectory(Guid.NewGuid().ToString("N"));
    readonly EndpointAddress _announcedAddress = new(new Uri("compze.tcp://192.0.2.1:1001/"));
    EndpointHostProcessHandle? _serverProcess;
    NetworkEndpointRegistry? _registryOpenedBefore;

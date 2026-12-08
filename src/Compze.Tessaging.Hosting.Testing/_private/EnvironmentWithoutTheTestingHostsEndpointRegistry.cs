@@ -11,6 +11,12 @@ namespace Compze.Tessaging.Hosting.Testing._private;
 /// <see cref="Compze.Hosting.EndpointHost.Environment"/> decorates it (<see cref="EnvironmentInTheTestingHostsEndpointRegistry"/>).</summary>
 sealed class EnvironmentWithoutTheTestingHostsEndpointRegistry : IEndpointEnvironment
 {
+   ///<summary>The folder of the tommand runner locks of every testing host's endpoints, which every test process on the machine shares,<br/>
+   /// rather than keeping them in its <see cref="TestProcessDirectory"/>. A test process that is killed while an endpoint runs, as when<br/>
+   /// a developer stops the debugger, leaves the endpoint's tommand runner open in its database, and only a process in the same lock<br/>
+   /// domain takes it over. The locks no process holds are deleted as each process opens the folder first.</summary>
+   static DirectoryInfo TheFolderOfTheTommandRunnerLocks => new(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TommandRunners"));
+
    readonly TessagesInFlightTracker _tessagesInFlightTracker;
    readonly Action<IComponentRegistrar> _registerTransport;
    readonly Action<ExactlyOnceEndpointBuilder>? _configureDomainDatabase;
@@ -33,7 +39,7 @@ sealed class EnvironmentWithoutTheTestingHostsEndpointRegistry : IEndpointEnviro
    {
       if(_configureDomainDatabase is null)
          throw new InvalidOperationException($"Hosting exactly-once endpoint {endpointBuilder.Configuration.Id} requires a database binding. Pass configureDomainDatabase to TestingEndpointHost.Create.");
-      endpointBuilder.UseTestDirectoryForTommandRunnerLocks(new DirectoryInfo(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TommandRunners")));
+      endpointBuilder.UseTestDirectoryForTommandRunnerLocks(TheFolderOfTheTommandRunnerLocks);
       _configureDomainDatabase(endpointBuilder);
    }
 }

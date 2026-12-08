@@ -6,6 +6,7 @@ using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageBus._private.Outbox;
+using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 
@@ -49,15 +50,26 @@ public class ExactlyOnceEndpoint : Endpoint
 
    ///<summary>Joins self-sent admissions and releases the process lock only when all writer joins succeeded. See<br/>
    /// <see cref="IInbox.StopAdmittingTessagesSentToItselfAsync"/>.</summary>
-   private protected override async Task FinishProcessOwnershipAsync(bool writersJoined)
+   private protected override async Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase)
    {
-      await _inbox.StopAdmittingTessagesSentToItselfAsync().caf();
+      reportStopPhase("joining the admissions of the tessages it sent itself");
+      await _inbox.StopAdmittingTessagesSentToItselfAsync(unitsOfWork => reportStopPhase(WaitingForTheApplicationsOwn(unitsOfWork))).caf();
       if(writersJoined)
       {
+         reportStopPhase("closing its tommand runner");
          await _inbox.CloseTommandRunnerAfterJoiningAsync().caf();
+         reportStopPhase("releasing its process lock");
          await _processLock.ReleaseAsync().caf();
       }
    }
+
+   ///<summary>The phase of the stop that waits for <paramref name="unitsOfWork"/>, units of work the application runs itself, each<br/>
+   /// described by what it sent the endpoint: with what the application should do about them.</summary>
+   static string WaitingForTheApplicationsOwn(IReadOnlyList<string> unitsOfWork) =>
+      $"waiting for units of work that the application runs itself to end: {string.Join("; ", unitsOfWork)}. The endpoint's stop cancels and joins "
+    + $"the units of work the endpoint runs, but not those the application runs itself, such as through {nameof(IIndependentLocalTypermediaNavigator)} "
+    + $"or {nameof(IIndependentTommandSender)}: of those it waits for each that sent the endpoint a tessage, since it keeps its process lock until "
+    + "that tessage's row is written or rolled back. Stop that work, or wait for it to end, before stopping the endpoint";
 
    ///<summary>The inbox listens and the outbox's durable storage initializes in the listening phase — before any endpoint in<br/>
    /// the host starts sending, so the sending phase's connection delivery streams can load their recovery backlogs from it.</summary>

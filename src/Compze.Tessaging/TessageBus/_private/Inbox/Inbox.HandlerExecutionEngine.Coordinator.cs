@@ -1,3 +1,4 @@
+using System.Transactions;
 using Compze.Threading;
 using Compze.Threading.Tasks;
 using Compze.Contracts;
@@ -134,19 +135,27 @@ partial class Inbox
          /// endpoint's previous process left unhandled, which must have its place in the line first, being older.</summary>
          internal void StartAdmittingTessagesSentToItself() => _implementation.Update(implementation => implementation.StartAdmittingTessagesSentToItself());
 
-         ///<summary>Begins admitting a tessage the endpoint sends itself — see <see cref="AdmissionOfATessageSentToItself"/>. Throws<br/>
-         /// before the admission opens (<see cref="StartAdmittingTessagesSentToItself"/>), and once it has closed<br/>
-         /// (<see cref="StopAdmittingTessagesSentToItselfAsync"/>).</summary>
-         internal AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself()
+         ///<summary>Begins admitting a tessage the endpoint sends itself, <paramref name="whatItAdmits"/>, which <paramref name="sendersTransaction"/><br/>
+         /// writes, and which ends as that transaction does — see <see cref="AdmissionOfATessageSentToItself"/>. Throws before the admission<br/>
+         /// opens (<see cref="StartAdmittingTessagesSentToItself"/>), and once it has closed (<see cref="StopAdmittingTessagesSentToItselfAsync"/>).</summary>
+         internal AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself(string whatItAdmits, Transaction sendersTransaction)
          {
-            _implementation.Update(implementation => implementation.BeginAdmittingATessageSentToItself());
-            return new AdmissionOfATessageSentToItself(this);
+            var admission = new AdmissionOfATessageSentToItself(this, whatItAdmits);
+            _implementation.Update(implementation => implementation.BeginAdmittingATessageSentToItself(admission));
+            admission.EndAsItsSendersTransactionDoes(sendersTransaction);
+            return admission;
          }
 
-         ///<summary>Refuses new admissions and waits for every admitted sender transaction and administrative retry.</summary>
-         internal async Task StopAdmittingTessagesSentToItselfAsync()
+         ///<summary>Refuses new admissions and waits for every admitted sender transaction and administrative retry, telling<br/>
+         /// <paramref name="reportTheUnitsOfWorkItWaitsFor"/> which those are, unless there are none.</summary>
+         internal async Task StopAdmittingTessagesSentToItselfAsync(Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor)
          {
-            _implementation.Update(implementation => implementation.StopAdmittingTessagesSentToItself());
+            var waitingFor = _implementation.Update(implementation =>
+            {
+               implementation.StopAdmittingTessagesSentToItself();
+               return implementation.TheUnitsOfWorkTheClosedAdmissionWaitsFor();
+            });
+            if(waitingFor.Count != 0) reportTheUnitsOfWorkItWaitsFor(waitingFor);
             await _implementation.AwaitAsync(implementation => !implementation.AFailedMarkIsChanging && implementation.AdmissionsOfTessagesSentToItselfInProgress == 0).caf();
          }
 
@@ -281,9 +290,11 @@ partial class Inbox
             AdmissionOfTessagesSentToItself _admissionOfTessagesSentToItself = AdmissionOfTessagesSentToItself.NotYetOpen;
             bool _tessagesSentToItselfTakeAPlaceInTheLine = true;
 
-            ///<summary>How many tessages the endpoint sends itself are being admitted: from before their senders' transactions<br/>
-            /// write their rows to those transactions' ends.</summary>
-            internal int AdmissionsOfTessagesSentToItselfInProgress { get; private set; }
+            ///<summary>The admissions of the tessages the endpoint sends itself that are in progress: from before their senders'<br/>
+            /// transactions write their rows to those transactions' ends.</summary>
+            readonly HashSet<AdmissionOfATessageSentToItself> _admissionsOfTessagesSentToItselfInProgress = [];
+
+            internal int AdmissionsOfTessagesSentToItselfInProgress => _admissionsOfTessagesSentToItselfInProgress.Count;
 
             ///<summary>False once the endpoint has begun to stop: a tessage it sends itself then waits for its next start.</summary>
             internal bool TakesTessagesSentToItselfIntoTheLine => _tessagesSentToItselfTakeAPlaceInTheLine && !_dispatchingStopped;
@@ -396,16 +407,26 @@ partial class Inbox
                _admissionOfTessagesSentToItself = AdmissionOfTessagesSentToItself.Open;
             }
 
-            internal void BeginAdmittingATessageSentToItself()
+            internal void BeginAdmittingATessageSentToItself(AdmissionOfATessageSentToItself admission)
             {
                State.Assert(_admissionOfTessagesSentToItself != AdmissionOfTessagesSentToItself.NotYetOpen,
                             () => "The endpoint sent a tommand to itself before it had started. It handles such a tommand in its own inbox, where what its previous process left unhandled must take its place in the line first, being older: send it once the endpoint has started.");
                State.Assert(_admissionOfTessagesSentToItself != AdmissionOfTessagesSentToItself.Closed,
                             () => "The endpoint sent a tommand to itself after its stop had ended. It handles such a tommand in its own inbox, which the endpoint's next process may already own: send it before stopping the endpoint.");
-               AdmissionsOfTessagesSentToItselfInProgress++;
+               _admissionsOfTessagesSentToItselfInProgress.Add(admission);
             }
 
             internal void StopAdmittingTessagesSentToItself() => _admissionOfTessagesSentToItself = AdmissionOfTessagesSentToItself.Closed;
+
+            ///<summary>The units of work the closed admission waits for, each described by what it sent the endpoint.</summary>
+            ///<remarks>The endpoint's stop closes the admission once it has joined every unit of work the endpoint runs itself: its<br/>
+            /// inbox's, and those of the calls it admitted. So a sender whose transaction hasn't ended by then runs in a unit of work<br/>
+            /// the application runs itself.</remarks>
+            internal IReadOnlyList<string> TheUnitsOfWorkTheClosedAdmissionWaitsFor() =>
+            [
+               .._admissionsOfTessagesSentToItselfInProgress.Select(it => $"one that sent it {it.WhatItAdmits}"),
+               ..AFailedMarkIsChanging ? ["an administrative retry of a tessage marked failed"] : Array.Empty<string>()
+            ];
 
             ///<summary>True while a tessage's failed mark changes, together with the line: while a tessage is marked failed and<br/>
             /// released from the line, or a retried tessage is made unhandled again and enqueued. One such change at a time, so<br/>
@@ -437,9 +458,9 @@ partial class Inbox
 
             ///<summary>The sender of a tessage the endpoint sent itself committed: the tessage, if it took a place in the line, may<br/>
             /// be handled, and is in flight until it is.</summary>
-            internal void AdmissionOfATessageSentToItselfCommitted(HandlerExecutionTask? placeInTheLine)
+            internal void AdmissionOfATessageSentToItselfCommitted(AdmissionOfATessageSentToItself admission, HandlerExecutionTask? placeInTheLine)
             {
-               AdmissionsOfTessagesSentToItselfInProgress--;
+               State.Assert(_admissionsOfTessagesSentToItselfInProgress.Remove(admission));
                if(placeInTheLine == null) return;
                placeInTheLine.ItsSenderCommitted();
                if(_workAwaitingItsTime.TryPostpone(placeInTheLine))
@@ -450,9 +471,9 @@ partial class Inbox
 
             ///<summary>The sender of a tessage the endpoint sent itself didn't commit: the tessage's row rolled back with it, and<br/>
             /// its place in the line is withdrawn.</summary>
-            internal void AdmissionOfATessageSentToItselfWithdrawn(HandlerExecutionTask? placeInTheLine)
+            internal void AdmissionOfATessageSentToItselfWithdrawn(AdmissionOfATessageSentToItself admission, HandlerExecutionTask? placeInTheLine)
             {
-               AdmissionsOfTessagesSentToItselfInProgress--;
+               State.Assert(_admissionsOfTessagesSentToItselfInProgress.Remove(admission));
                if(placeInTheLine != null) _tessagesWaitingToExecute.Remove(placeInTheLine);
             }
 

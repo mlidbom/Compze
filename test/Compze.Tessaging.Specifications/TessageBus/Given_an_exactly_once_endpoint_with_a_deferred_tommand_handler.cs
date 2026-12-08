@@ -350,6 +350,40 @@ public abstract partial class Given_an_exactly_once_endpoint_with_a_deferred_tom
       [PCT] public void the_endpoints_next_process_handles_the_step() => HandledStepNumbers.Must().SequenceEqual([1]);
    }
 
+   public class when_it_is_stopped_with_a_cancelled_token_while_a_unit_of_work_the_application_runs_itself_has_sent_it_a_step_and_not_ended : Given_an_exactly_once_endpoint_with_a_deferred_tommand_handler
+   {
+      readonly TaskCompletionSource _theUnitOfWorkMayEnd = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      string _whatTheStopThrew = "";
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         var theStepIsSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+         var unitOfWork = InAUnitOfWorkOfTheEndpointAsync(async it =>
+         {
+            await SendAsync(new DeferredStep(1), it, CancellationToken.None);
+            theStepIsSent.SetResult();
+            await _theUnitOfWorkMayEnd.Task;
+         });
+         await theStepIsSent.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+         _whatTheStopThrew = (await InvokingAsync(() => StopTheEndpointAsync(new CancellationToken(canceled: true))).Must().ThrowAsync<TimeoutException>()).Which.Message;
+
+         _theUnitOfWorkMayEnd.SetResult();
+         await unitOfWork;
+         await AwaitTheEndOfTheStopThatTimedOutAsync();
+         await DisposeHostWithoutWaitingForItsEndpointToBeAtRestAsync();
+
+         async Task AwaitTheEndOfTheStopThatTimedOutAsync() =>
+            (await InvokingAsync(() => _endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(30))).Must().ThrowAsync<TimeoutException>()).Which.Message.Must().Contain("after forced stop");
+      }
+
+      [PCT] public void the_stops_timeout_names_the_step_the_unit_of_work_sent() => _whatTheStopThrew.Must().Contain($"one that sent it the tommand {typeof(DeferredStep).FullName}");
+
+      [PCT] public void and_says_to_stop_that_work_or_wait_for_it_to_end_before_stopping_the_endpoint() =>
+         _whatTheStopThrew.Must().Contain("Stop that work, or wait for it to end, before stopping the endpoint");
+   }
+
    ///<summary>One try of a step's handling, as its handler began it.</summary>
    protected class StepTry(int stepNumber, int tryNumber)
    {

@@ -6,6 +6,7 @@ using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -458,7 +459,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
 
       sealed class TheFilesFolder
       {
-         internal DirectoryInfo Folder { get; } = new(Path.Combine(Path.GetTempPath(), "compze-state-store-in-files", Guid.NewGuid().ToString("N")));
+         internal DirectoryInfo Folder { get; } = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-in-files");
       }
    }
 

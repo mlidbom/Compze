@@ -17,6 +17,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.Typermedia;
 using Compze.DbPool;
 using Compze.Sql.MicrosoftSql.Testing;
@@ -36,7 +37,8 @@ namespace Compze.Tests.SameMachine.EndpointHostProcess;
 
 ///<summary>A standalone process hosting one endpoint, discovered through an<br/>
 /// <see cref="InterprocessEndpointRegistry"/> — the counterpart process the multi-process specifications converse with — or,<br/>
-/// given <see cref="RegistryServerMode"/>, a registry server of the registry across machines. What<br/>
+/// given <see cref="RegistryServerMode"/>, a registry server of the registry across machines, or, given<br/>
+/// <see cref="TestProcessWithATestingHostMode"/>, a test process of a consumer of Compze.Tessaging.Hosting.Testing. What<br/>
 /// the endpoint speaks is the launching specification's choice, passed as the composition argument:<br/>
 /// <see cref="ExactlyOnceTessagingComposition"/> handles <see cref="TommandSentToTheEndpointHostProcess"/> by sending<br/>
 /// <see cref="TommandSentBackToTheSpecificationProcess"/> — proving discovery, exactly-once delivery, and reply across real process<br/>
@@ -130,6 +132,18 @@ public static class Program
    /// ended, followed by the messages of what it stopped on, on one line.</summary>
    public const string EndpointStoppedOnAFailure = "The endpoint stopped on a failure: ";
 
+   ///<summary>The first argument that has the process stand in for a test process of a consumer of Compze.Tessaging.Hosting.Testing: it<br/>
+   /// makes a <see cref="TestingEndpointHost"/>, writes <see cref="TestingHostMade"/>, and exits once its standard input ends, as a test<br/>
+   /// process does once its tests have run, disposing the host first unless the next argument is <see cref="LeavingTheTestingHostUndisposed"/>.</summary>
+   public const string TestProcessWithATestingHostMode = "test-process-with-a-testing-host";
+
+   ///<summary>The argument after <see cref="TestProcessWithATestingHostMode"/> that has the process exit without disposing its testing host,<br/>
+   /// as a test process does whose test never disposed it.</summary>
+   public const string LeavingTheTestingHostUndisposed = "leaving-the-testing-host-undisposed";
+
+   ///<summary>The line a process in <see cref="TestProcessWithATestingHostMode"/> writes once it has made its testing host.</summary>
+   public const string TestingHostMade = "The testing host is made";
+
    public static async Task<int> Main(string[] args)
    {
       try { return await RunAsync(args); }
@@ -148,6 +162,9 @@ public static class Program
       //machinery narrates itself - each delivery, failure, and backoff - so a cross-process failure report tells this side's
       //whole story.
       CompzeLogger.LogLevel = LogLevel.Debug;
+
+      if(args is [TestProcessWithATestingHostMode, .. var testingHostOptions])
+         return await StandInForATestProcessWithATestingHostAsync(leavingItUndisposed: testingHostOptions is [LeavingTheTestingHostUndisposed]);
 
       if(args is [RegistryServerMode, var workDirectoryOfTheServer, var processIdOfTheSpecification, .. var options])
          return await ServeARegistryUntilTheSpecificationProcessEndsAsync(new DirectoryInfo(workDirectoryOfTheServer),
@@ -197,6 +214,18 @@ public static class Program
          }
       }
 
+      return 0;
+   }
+
+   ///<summary>Makes a <see cref="TestingEndpointHost"/>, as a test does, and once standard input ends, exits, as a test process does once<br/>
+   /// its tests have run: with the host disposed, or, when <paramref name="leavingItUndisposed"/>, with the host still open, as a test<br/>
+   /// process does whose test never disposed its host.</summary>
+   static async Task<int> StandInForATestProcessWithATestingHostAsync(bool leavingItUndisposed)
+   {
+      await using var host = TestingEndpointHost.Create(new MicrosoftContainerBuilder(), registrar => registrar.NamedPipeEndpointTransport());
+      await Console.Out.WriteLineAsync(TestingHostMade);
+      while(await Console.In.ReadLineAsync() != null) {}
+      if(leavingItUndisposed) Environment.Exit(0);
       return 0;
    }
 

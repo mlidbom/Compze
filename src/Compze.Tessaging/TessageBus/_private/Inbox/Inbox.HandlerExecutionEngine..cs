@@ -1,3 +1,4 @@
+using System.Transactions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
@@ -54,11 +55,12 @@ partial class Inbox
       internal void StartAdmittingTessagesSentToItself() => _coordinator.StartAdmittingTessagesSentToItself();
 
       ///<summary>Begins admitting a tessage the endpoint sends itself — see <see cref="Coordinator.BeginAdmittingATessageSentToItself"/>.</summary>
-      internal Coordinator.AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself() => _coordinator.BeginAdmittingATessageSentToItself();
+      internal Coordinator.AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself(string whatItAdmits, Transaction sendersTransaction) =>
+         _coordinator.BeginAdmittingATessageSentToItself(whatItAdmits, sendersTransaction);
 
       ///<summary>Refuses the tessages the endpoint sends itself from now on, and waits for those being admitted — see<br/>
       /// <see cref="Coordinator.StopAdmittingTessagesSentToItselfAsync"/>.</summary>
-      internal Task StopAdmittingTessagesSentToItselfAsync() => _coordinator.StopAdmittingTessagesSentToItselfAsync();
+      internal Task StopAdmittingTessagesSentToItselfAsync(Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor) => _coordinator.StopAdmittingTessagesSentToItselfAsync(reportTheUnitsOfWorkItWaitsFor);
 
       ///<summary>Drains the inbox for shutdown and stops handling — see <see cref="Coordinator.DrainAndStopAsync"/>.</summary>
       internal Task DrainAndStopHandlingAsync(CancellationToken cancellationToken) => _coordinator.DrainAndStopAsync(cancellationToken);
@@ -104,7 +106,7 @@ partial class Inbox
 
          await _coordinator.StopAsync().caf();
          //The endpoint's stop refused them already, unless it failed before it could.
-         await _coordinator.StopAdmittingTessagesSentToItselfAsync().caf();
+         await _coordinator.StopAdmittingTessagesSentToItselfAsync(static _ => {}).caf();
          if(_awaitDispatchableTessageLoop != null)
          {
             this.Log().Info("Stopping");
