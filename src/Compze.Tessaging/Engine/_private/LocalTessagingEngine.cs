@@ -1,3 +1,5 @@
+using Compze.Contracts;
+using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Engine._private;
@@ -20,6 +22,8 @@ sealed class LocalTessagingEngine : ILocalTessagingEngine
 
    public async Task StopAsync(CancellationToken cancellationToken = default)
    {
+      State.Assert(!_admission.HasAdmitted(UnitOfWorkId.OfTheAmbientTransaction()),
+                   () => $"{nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)} was called in a unit of work that has published through the engine, so it could never complete: it waits for every such unit of work to commit or roll back before it drains the observers, and this one can't end until the stop has. Stop the engine once the unit of work has ended.");
       var stopped = false;
       try
       {

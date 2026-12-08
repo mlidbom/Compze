@@ -44,6 +44,9 @@ sealed class AdmissionOfUnitsOfWork
       State.Assert(whatStops == null, () => RefusalBy(whatStops!, $"that would execute {tommand.GetType().FullName}"));
    }
 
+   ///<summary>Whether <paramref name="unitOfWork"/> is admitted: it has begun publishing or sending, and not yet committed or rolled back.</summary>
+   internal bool HasAdmitted(UnitOfWorkId? unitOfWork) => unitOfWork != null && _state.Read(it => it.HasAdmitted(unitOfWork));
+
    ///<summary>Closes the admission for the stop of <paramref name="whatStops"/>, then waits, holding no thread, until every unit of work<br/>
    /// it admitted has committed or rolled back.</summary>
    ///<param name="whatStops">What the stop stops, as the messages of the refusals name it, such as an endpoint by its name and id.</param>
@@ -89,6 +92,8 @@ sealed class AdmissionOfUnitsOfWork
       internal string? WhatStops { get; private set; }
 
       internal bool NoneAdmittedBut(UnitOfWorkId? unitOfWork) => _firstTessageOfEachAdmitted.Keys.All(it => it == unitOfWork);
+
+      internal bool HasAdmitted(UnitOfWorkId unitOfWork) => _firstTessageOfEachAdmitted.ContainsKey(unitOfWork);
 
       internal (AdmissionOutcome Outcome, string? WhatStops) Admit(UnitOfWorkId unitOfWork, ITessage tessage)
       {

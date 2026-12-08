@@ -58,4 +58,39 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       [PCT] public void the_tevent_the_held_unit_of_work_published_is_observed_before_the_stop_completes() =>
          _observedWhenTheStopCompleted.Must().SequenceEqual([1]);
    }
+
+   ///<summary>The stop would wait for the unit of work it runs in, which can't end before the stop does.</summary>
+   public class when_the_engine_is_stopped_in_a_unit_of_work_that_has_published_a_tevent : Given_a_container_composing_a_LocalTessagingEngine
+   {
+      readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
+      bool _theStopHadFailedWhenItReturned;
+      string _theStopsFailure = "";
+      int[] _observedOnceNoTessageIsInFlight = [];
+
+      public when_the_engine_is_stopped_in_a_unit_of_work_that_has_published_a_tevent()
+      {
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberedTevent tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
+         Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
+         {
+            unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(1));
+            var stopping = Container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
+            _theStopHadFailedWhenItReturned = stopping.IsFaulted;
+            _theStopsFailure = stopping.Exception?.InnerException?.Message ?? "";
+         });
+      }
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         await Container.RootResolver.Resolve<ILocalTessagingEngine>().AwaitNoTessagesInFlightAsync();
+         _observedOnceNoTessageIsInFlight = [.._observedSequenceNumbers];
+      }
+
+      [PCT] public void the_stop_has_failed_when_it_returns() => _theStopHadFailedWhenItReturned.Must().BeTrue();
+
+      [PCT] public void its_failure_says_that_it_could_never_complete_as_it_would_wait_for_the_unit_of_work_it_runs_in() =>
+         _theStopsFailure.Must().Contain("was called in a unit of work that has published through the engine, so it could never complete");
+
+      [PCT] public void the_engine_goes_on_running_so_the_tevent_the_unit_of_work_committed_is_observed() =>
+         _observedOnceNoTessageIsInFlight.Must().SequenceEqual([1]);
+   }
 }

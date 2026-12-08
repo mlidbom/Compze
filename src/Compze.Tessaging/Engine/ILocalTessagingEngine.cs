@@ -27,6 +27,8 @@ public interface ILocalTessagingEngine
    ///<param name="cancellationToken">Ends the wait before the units of work and the observers have caught up. The engine then has<br/>
    /// not stopped: it goes on publishing, its observers go on observing, and a later stop, or the container's disposal, waits for them.</param>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before every unit of work and observer had caught up.</exception>
+   ///<exception cref="InvalidOperationException">It was called in a unit of work that has published through the engine, which it would<br/>
+   /// wait for, and which can't end before the stop does. It throws at once, and the engine goes on running.</exception>
    Task StopAsync(CancellationToken cancellationToken = default);
 
    ///<summary>Waits, holding no thread, until no tessage is in flight in the engine. Leaves the engine running: such as for<br/>
