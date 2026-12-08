@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.15.1-alpha
 
+- **An `EndpointRegistryServer` started on port 0 binds once more when Windows fails the bind with WSAENOBUFS (10055),** as Compze.Tessaging's TCP endpoints now do: see its changelog. On Windows machines with Hyper-V, about one start in 16,000 failed so.
 - Disposing an `EndpointRegistryServer` just after it started or just after it accepted a participant could throw a `SocketException` on Windows. Once disposal has requested the stop, any failure to accept a connection counts as the stop. Neither `Stopped` nor `DisposeAsync` reports that failure.
 
 ## 0.15.0-alpha
