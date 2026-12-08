@@ -11,7 +11,6 @@ Compze is a .NET framework for building expressive domains through **Teventive p
 - **Entity and identity types** — `EntityId` and the `Entity<>` base class
 - **`Option<T>`** — a value that may be absent: `Some` holding the value, or `None`. Return a value or `Option.None`,
   turn a value that may be null into one with `Option.FromNullable`, and match both cases in an exhaustive switch
-- **Time abstractions** — `IUtcTimeTimeSource`, and the testing time source that overrides it
 - **Configuration** — `IConfigurationParameterProvider`, the extension point a host fills to answer connection-string
   and parameter lookups
 
