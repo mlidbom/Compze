@@ -134,12 +134,19 @@ public static class Program
 
    ///<summary>The first argument that has the process stand in for a test process of a consumer of Compze.Tessaging.Hosting.Testing: it<br/>
    /// makes a <see cref="TestingEndpointHost"/>, writes <see cref="TestingHostMade"/>, and exits once its standard input ends, as a test<br/>
-   /// process does once its tests have run, disposing the host first unless the next argument is <see cref="LeavingTheTestingHostUndisposed"/>.</summary>
+   /// process does once its tests have run, disposing the host first unless an argument after it is <see cref="LeavingTheTestingHostUndisposed"/>.<br/>
+   /// With <see cref="HostingAnEndpointThatBindsItsOwnDatabase"/> after it, the host runs an endpoint meanwhile.</summary>
    public const string TestProcessWithATestingHostMode = "test-process-with-a-testing-host";
 
    ///<summary>The argument after <see cref="TestProcessWithATestingHostMode"/> that has the process exit without disposing its testing host,<br/>
    /// as a test process does whose test never disposed it.</summary>
    public const string LeavingTheTestingHostUndisposed = "leaving-the-testing-host-undisposed";
+
+   ///<summary>The argument after <see cref="TestProcessWithATestingHostMode"/> that has the testing host run an exactly-once endpoint<br/>
+   /// with a tommand runner, in an environment of the test's own that binds the endpoint's database, rather than the host binding<br/>
+   /// it: the database the launching specification shares (<see cref="SharedReservationVariable"/>). Once the endpoint has started,<br/>
+   /// the process writes <see cref="EndpointStartedAt"/> and its address.</summary>
+   public const string HostingAnEndpointThatBindsItsOwnDatabase = "hosting-an-endpoint-that-binds-its-own-database";
 
    ///<summary>The line a process in <see cref="TestProcessWithATestingHostMode"/> writes once it has made its testing host.</summary>
    public const string TestingHostMade = "The testing host is made";
@@ -164,7 +171,8 @@ public static class Program
       CompzeLogger.LogLevel = LogLevel.Debug;
 
       if(args is [TestProcessWithATestingHostMode, .. var testingHostOptions])
-         return await StandInForATestProcessWithATestingHostAsync(leavingItUndisposed: testingHostOptions is [LeavingTheTestingHostUndisposed]);
+         return await StandInForATestProcessWithATestingHostAsync(leavingItUndisposed: testingHostOptions.Contains(LeavingTheTestingHostUndisposed),
+                                                                  hostingAnEndpointThatBindsItsOwnDatabase: testingHostOptions.Contains(HostingAnEndpointThatBindsItsOwnDatabase));
 
       if(args is [RegistryServerMode, var workDirectoryOfTheServer, var processIdOfTheSpecification, .. var options])
          return await ServeARegistryUntilTheSpecificationProcessEndsAsync(new DirectoryInfo(workDirectoryOfTheServer),
@@ -219,11 +227,20 @@ public static class Program
 
    ///<summary>Makes a <see cref="TestingEndpointHost"/>, as a test does, and once standard input ends, exits, as a test process does once<br/>
    /// its tests have run: with the host disposed, or, when <paramref name="leavingItUndisposed"/>, with the host still open, as a test<br/>
-   /// process does whose test never disposed its host.</summary>
-   static async Task<int> StandInForATestProcessWithATestingHostAsync(bool leavingItUndisposed)
+   /// process does whose test never disposed its host. When <paramref name="hostingAnEndpointThatBindsItsOwnDatabase"/>, the host runs an<br/>
+   /// endpoint meanwhile: see <see cref="HostingAnEndpointThatBindsItsOwnDatabase"/>.</summary>
+   static async Task<int> StandInForATestProcessWithATestingHostAsync(bool leavingItUndisposed, bool hostingAnEndpointThatBindsItsOwnDatabase)
    {
-      await using var host = TestingEndpointHost.Create(new MicrosoftContainerBuilder(), registrar => registrar.NamedPipeEndpointTransport());
+      var rootBuilder = new MicrosoftContainerBuilder();
+      if(hostingAnEndpointThatBindsItsOwnDatabase) TheSharedDatabase.JoinItsPool(rootBuilder.Registrar);
+      await using var host = TestingEndpointHost.Create(rootBuilder, registrar => registrar.NamedPipeEndpointTransport());
       await Console.Out.WriteLineAsync(TestingHostMade);
+      if(hostingAnEndpointThatBindsItsOwnDatabase)
+      {
+         var endpoint = host.RegisterEndpoint(new EndpointWithATommandRunner(), new EnvironmentBindingTheSharedDatabase(host.Environment));
+         await host.StartAsync();
+         await Console.Out.WriteLineAsync(EndpointStartedAt + endpoint.Address._assert().NotNull().Uri);
+      }
       while(await Console.In.ReadLineAsync() != null) {}
       if(leavingItUndisposed) Environment.Exit(0);
       return 0;
@@ -353,6 +370,76 @@ public static class Program
       }
    }
 
+   ///<summary>The endpoint a testing host runs for <see cref="HostingAnEndpointThatBindsItsOwnDatabase"/>: it has a handler of tommands<br/>
+   /// run outside a transaction, and so a tommand runner, which takes its lock as the endpoint starts. No tommand is sent to it.</summary>
+   sealed class EndpointWithATommandRunner : ExactlyOnceEndpointDeclaration<EndpointHostProcessEndpointIdentity>
+   {
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<TommandSentToTheEndpointHostProcess>();
+
+      protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
+         registrar.ForTommand<ExternalStepInTheHostProcess, ITommandAttempt>((_, _) => new TommandHandlerResult(), new TommandExecutionPolicy<ExternalStepInTheHostProcess>
+         {
+            CancelTryAfter = TimeSpan.FromMinutes(1),
+            MaximumConcurrentTries = 1,
+            RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
+         });
+   }
+
+   ///<summary>The environment of <see cref="EndpointWithATommandRunner"/>: its testing host's, with Compze's serializer, and the binding of<br/>
+   /// the endpoint's database, which the host was given none of: the database the launching specification shares, whose pool the host's<br/>
+   /// root joins. As a test's environment that binds each endpoint's own database does, it has the host do what it does for the<br/>
+   /// database first.</summary>
+   sealed class EnvironmentBindingTheSharedDatabase : IEndpointEnvironment
+   {
+      readonly IEndpointEnvironment _ofTheHost;
+
+      internal EnvironmentBindingTheSharedDatabase(IEndpointEnvironment ofTheHost) => _ofTheHost = ofTheHost;
+
+      public void Configure(EndpointBuilder endpointBuilder)
+      {
+         _ofTheHost.Configure(endpointBuilder);
+         endpointBuilder.SystemTextJsonSerializer();
+      }
+
+      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
+      {
+         _ofTheHost.ConfigureDomainDatabase(endpointBuilder);
+         endpointBuilder.ConfigurePersistence(registrar => TheSharedDatabase.DeclareAsTheDomainDatabase(registrar));
+      }
+   }
+
+   ///<summary>The database the launching specification shares (<see cref="SharedReservationVariable"/>), on its sql layer<br/>
+   /// (<see cref="SharedReservationSqlLayerVariable"/>), which this process joins through a pool of its own, its connections opened with<br/>
+   /// the settings of <see cref="ConnectionSettingsVariable"/>, if any.</summary>
+   static class TheSharedDatabase
+   {
+      const string Name = "shared-database";
+      static SharedReservation Reservation => SharedReservation.Parse(Environment.GetEnvironmentVariable(SharedReservationVariable)._assert().NotNull());
+      static string? SqlLayer => Environment.GetEnvironmentVariable(SharedReservationSqlLayerVariable);
+      static string ConnectionSettings => Environment.GetEnvironmentVariable(ConnectionSettingsVariable) ?? "";
+
+      ///<summary>Has the root of <paramref name="rootRegistrar"/> and its clones join it, through a pool of their own.</summary>
+      internal static IComponentRegistrar JoinItsPool(IComponentRegistrar rootRegistrar) => SqlLayer switch
+      {
+         "MsSql" => rootRegistrar.MsSqlTestDatabaseSharedByAnotherProcess(Name, Reservation, it => it.ConnectionString = ConnectionSettings),
+         "PgSql" => rootRegistrar.PgSqlTestDatabaseSharedByAnotherProcess(Name, Reservation, it => it.ConnectionString = ConnectionSettings),
+         "MySql" => rootRegistrar.MySqlTestDatabaseSharedByAnotherProcess(Name, Reservation, it => it.ConnectionString = ConnectionSettings),
+         _ => throw UnknownSqlLayer()
+      };
+
+      ///<summary>Declares it the domain database of an endpoint whose container, or its root, joined its pool (<see cref="JoinItsPool"/>).</summary>
+      internal static IComponentRegistrar DeclareAsTheDomainDatabase(IComponentRegistrar registrar) => SqlLayer switch
+      {
+         "MsSql" => registrar.MsSqlDomainDatabase(Name).MsSqlTessagingSqlLayer(),
+         "PgSql" => registrar.PgSqlDomainDatabase(Name).PgSqlTessagingSqlLayer(),
+         "MySql" => registrar.MySqlDomainDatabase(Name).MySqlTessagingSqlLayer(),
+         _ => throw UnknownSqlLayer()
+      };
+
+      static ArgumentOutOfRangeException UnknownSqlLayer() =>
+         new(SharedReservationSqlLayerVariable, SqlLayer, $"Unknown sql layer in {SharedReservationSqlLayerVariable}. Pass MsSql, PgSql or MySql.");
+   }
+
    ///<summary>The database-less composition (<see cref="DatabaselessComposition"/>): guarantee-free distributed Tessaging plus<br/>
    /// distributed Typermedia — handles <see cref="IBestEffortTeventPublishedByTheSpecificationProcess"/> by publishing<br/>
    /// <see cref="BestEffortTeventPublishedByTheEndpointHostProcess"/>, answers <see cref="TueryAskedByTheSpecificationProcess"/>, and<br/>
@@ -427,23 +514,8 @@ public static class Program
          _declareDiscovery(endpointBuilder);
       }
 
-      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
-      {
-         const string sharedDatabase = "shared-database";
-         var sharedReservation = SharedReservation.Parse(Environment.GetEnvironmentVariable(SharedReservationVariable)._assert().NotNull());
-         var sqlLayer = Environment.GetEnvironmentVariable(SharedReservationSqlLayerVariable);
-         var connectionSettings = Environment.GetEnvironmentVariable(ConnectionSettingsVariable) ?? "";
-         endpointBuilder.ConfigurePersistence(registrar => _ = sqlLayer switch
-         {
-            "MsSql" => registrar.MsSqlTestDatabaseSharedByAnotherProcess(sharedDatabase, sharedReservation, it => it.ConnectionString = connectionSettings)
-                                .MsSqlDomainDatabase(sharedDatabase).MsSqlTessagingSqlLayer(),
-            "PgSql" => registrar.PgSqlTestDatabaseSharedByAnotherProcess(sharedDatabase, sharedReservation, it => it.ConnectionString = connectionSettings)
-                                .PgSqlDomainDatabase(sharedDatabase).PgSqlTessagingSqlLayer(),
-            "MySql" => registrar.MySqlTestDatabaseSharedByAnotherProcess(sharedDatabase, sharedReservation, it => it.ConnectionString = connectionSettings)
-                                .MySqlDomainDatabase(sharedDatabase).MySqlTessagingSqlLayer(),
-            _ => throw new ArgumentOutOfRangeException(nameof(sqlLayer), sqlLayer, $"Unknown sql layer in {SharedReservationSqlLayerVariable}. Pass MsSql, PgSql or MySql.")
-         });
-      }
+      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
+         endpointBuilder.ConfigurePersistence(registrar => TheSharedDatabase.DeclareAsTheDomainDatabase(TheSharedDatabase.JoinItsPool(registrar)));
    }
 
    ///<summary>The environment of the database-less composition: the specification's transport, and participation in<br/>

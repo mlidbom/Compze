@@ -70,6 +70,25 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
                                    [TestProcessDirectory.Variable] = directoryOfTheTestProcessThatStartsIt?.FullName
                                 });
 
+   ///<summary>Launches the endpoint host process standing in for a test process of a consumer of Compze.Tessaging.Hosting.Testing whose<br/>
+   /// testing host runs an exactly-once endpoint with a tommand runner, in an environment of the test's own that binds the endpoint's<br/>
+   /// database (<see cref="EndpointHostProcessProgram.HostingAnEndpointThatBindsItsOwnDatabase"/>): the one <paramref name="sharedDatabase"/><br/>
+   /// shares. Its temp folder is <paramref name="temporaryFolder"/>, and the folder of the account running it, where the account's<br/>
+   /// production endpoints keep their files, is <paramref name="accountFolder"/>. See <see cref="AddressOfItsStartedEndpointAsync"/> and<br/>
+   /// <see cref="EndItAsATestProcessEndsAsync"/>.</summary>
+   internal static EndpointHostProcessHandle StartStandingInForATestProcessHostingAnEndpointThatBindsItsOwnDatabase(DirectoryInfo temporaryFolder, DirectoryInfo accountFolder,
+                                                                                                                   SharedReservation sharedDatabase) =>
+      new($"{EndpointHostProcessProgram.TestProcessWithATestingHostMode} {EndpointHostProcessProgram.HostingAnEndpointThatBindsItsOwnDatabase}",
+          accountDirectory: accountFolder,
+          sharedDatabase: sharedDatabase,
+          environmentVariables: new Dictionary<string, string?>
+                                {
+                                   ["TEMP"] = temporaryFolder.FullName,
+                                   ["TMP"] = temporaryFolder.FullName,
+                                   ["TMPDIR"] = temporaryFolder.FullName,
+                                   [TestProcessDirectory.Variable] = null
+                                });
+
    ///<summary>Where the registry server writes its address, for a process that hosts one.</summary>
    readonly DirectoryInfo? _registryServerWritesItsAddressIn;
 

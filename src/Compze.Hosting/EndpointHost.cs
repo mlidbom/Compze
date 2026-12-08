@@ -64,10 +64,14 @@ public class EndpointHost : IEndpointHost
    public BestEffortEndpoint RegisterEndpoint(IBestEffortEndpointDeclaration declaration) => RegisterEndpoint(declaration, Environment);
 
    public ExactlyOnceEndpoint RegisterEndpoint(IExactlyOnceEndpointDeclaration declaration, IEndpointEnvironment environment) =>
-      RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, environment));
+      RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, EnvironmentToBuildIn(environment)));
 
    public BestEffortEndpoint RegisterEndpoint(IBestEffortEndpointDeclaration declaration, IEndpointEnvironment environment) =>
-      RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, environment));
+      RegisterEndpoint(containerBuilder => declaration.Build(containerBuilder, EnvironmentToBuildIn(environment)));
+
+   ///<summary>The environment this host builds an endpoint in, given <paramref name="environmentItIsRegisteredIn"/>: that one itself,<br/>
+   /// unless the host gives every endpoint it hosts something whatever environment it is registered in, by decorating it.</summary>
+   internal virtual IEndpointEnvironment EnvironmentToBuildIn(IEndpointEnvironment environmentItIsRegisteredIn) => environmentItIsRegisteredIn;
 
    bool _isStarted;
    readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.15.9-alpha
 
+- **Internal: the host can build each endpoint in a decorator of the environment it is registered in, whatever that environment is,** which Compze.Tessaging.Hosting.Testing of this release requires, to keep the tommand runner locks of every endpoint it hosts in its folder for tests. Nothing public changes.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.35.0-alpha (was 0.34.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.15.8-alpha

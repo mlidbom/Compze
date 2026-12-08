@@ -22,6 +22,8 @@ await host.StartAsync();
 
 Select the pool on the root before declaring any named database. The production database declaration then draws connection strings from that pool. `DatabaseByEndpointId` uses the endpoint id as its reservation name. Distinct endpoints get distinct databases, and a restarted endpoint reopens its data for as long as that root lives. Supply a custom `configureDomainDatabase` binding for endpoints deliberately sharing a database.
 
+A host created without `configureDomainDatabase` binds no database, and leaves the binding to the environment each exactly-once endpoint is registered in: a decorator of the host's `Environment`, which binds the endpoint's own in its `ConfigureDomainDatabase`. Registering an endpoint that nothing binds a database of fails, naming the missing declaration.
+
 Add the SQL layer and serializer of each persistence feature the declaration uses. A best-effort endpoint only needs its transport and serializers.
 
 The builder overload builds and owns the root. Give the host an already built container to keep the root and its databases across host restarts. Dispose it after the last host. Normal host disposal waits for tessages in flight and surfaces background failures. Use `DisposeWithoutWaitingForEndpointsToBeAtRestAsync()` for a test deliberately leaving work in flight. To wait for discovery among the host's endpoints, call `AwaitEndpointsHaveMetEachOtherAsync()` after starting.
@@ -105,7 +107,7 @@ The ways a connection can fail are Compze's to add, each a `ConnectionFailure` o
 
 A host keeps its files, such as its endpoint registry, in a directory of the test process's own, `Compze/Tests/<process id>` under the temp folder. The test process deletes it, with everything in it, as it exits, so a test run leaves nothing behind in the temp folder; a process that is killed, or crashes, leaves its directory.
 
-The tommand runner locks of its endpoints are the exception: every test process on the machine shares them, in `Compze/Tests/TommandRunners` under the temp folder, so that the next test process takes over an endpoint whose test process was killed while it ran, as when a debugger is stopped. Each process deletes the locks no process holds as it opens the folder first.
+The tommand runner locks of its endpoints are the exception: every test process on the machine shares them, in `Compze/Tests/TommandRunners` under the temp folder, so that the next test process takes over an endpoint whose test process was killed while it ran, as when a debugger is stopped. Each process deletes the locks no process holds as it opens the folder first. The host keeps every endpoint's locks there, whatever environment the endpoint is registered in and however its database is bound: never in `Compze/TommandRunners` in the local application data folder of the account running the tests, where the account's production endpoints keep theirs.
 
 - **A file still open as the process exits can't be deleted on Windows,** such as one of a host that was never disposed. The process deletes the rest, and names what it left on standard error, which VSTest keeps in the run's TRX file.
 - **A process the test process starts inherits the directory** through the environment variable `COMPZE_TEST_PROCESS_DIRECTORY`. Its own testing hosts keep their files there, beside those of the hosts it coordinates with, and it leaves deleting the directory to the test process.
