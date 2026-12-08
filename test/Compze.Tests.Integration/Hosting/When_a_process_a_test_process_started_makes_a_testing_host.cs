@@ -11,14 +11,15 @@ namespace Compze.Tests.Integration.Hosting;
 
 ///<summary>A process standing in for one that a test process of a consumer of Compze.Tessaging.Hosting.Testing starts, such as a process<br/>
 /// hosting an endpoint its tests converse with: it inherits the directory of the test process's files, through the variable<br/>
-/// <see cref="TestProcessDirectory.Variable"/>, makes a testing host, and ends with the host still open, as the test process may well end it.</summary>
+/// <see cref="TestProcessDirectory.Variable"/>, makes a testing host, and ends with the host still open, as the test process may well end it.<br/>
+/// The runtime keeps files of its own in its temp folder, such as its diagnostics sockets on Linux.</summary>
 public class When_a_process_a_test_process_started_makes_a_testing_host : UniversalTestBase
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
    readonly TemporaryDirectory _itsTempFolder = new();
    readonly TemporaryDirectory _directoryOfTheTestProcess = new();
    EndpointHostProcessHandle? _process;
-   IReadOnlyList<string> _filesInItsTempFolderOnceTheHostIsMade = [];
+   IReadOnlyList<string> _namesInItsTempFolderOnceTheHostIsMade = [];
    IReadOnlyList<string> _filesInTheDirectoryOfTheTestProcessOnceTheHostIsMade = [];
 
    EndpointHostProcessHandle Process => _process._assert().NotNull();
@@ -29,7 +30,7 @@ public class When_a_process_a_test_process_started_makes_a_testing_host : Univer
                                                                                           directoryOfTheTestProcessThatStartsIt: _directoryOfTheTestProcess.Directory);
       using var patience = new CancellationTokenSource(Patience);
       await _process.AwaitItsTestingHostMadeAsync(patience.Token);
-      _filesInItsTempFolderOnceTheHostIsMade = FilesIn(_itsTempFolder);
+      _namesInItsTempFolderOnceTheHostIsMade = [.._itsTempFolder.Directory.EnumerateFileSystemInfos().Select(it => it.Name)];
       _filesInTheDirectoryOfTheTestProcessOnceTheHostIsMade = FilesIn(_directoryOfTheTestProcess);
    }
 
@@ -44,7 +45,7 @@ public class When_a_process_a_test_process_started_makes_a_testing_host : Univer
 
    [XF] public void the_directory_of_the_test_process_holds_the_hosts_files() => _filesInTheDirectoryOfTheTestProcessOnceTheHostIsMade.Must().NotBeEmpty();
 
-   [XF] public void its_temp_folder_holds_no_file() => _filesInItsTempFolderOnceTheHostIsMade.Must().BeEmpty();
+   [XF] public void its_temp_folder_holds_no_Compze_folder() => _namesInItsTempFolderOnceTheHostIsMade.Must().Satisfy(names => !names.Contains("Compze"));
 
    public class and_the_process_ends : When_a_process_a_test_process_started_makes_a_testing_host
    {
