@@ -161,9 +161,12 @@ store keeps its taggregates in memory only.</p>
 <p>A load reads, deserializes and restores the taggregates on as many threads as the machine has physical processor cores,
 whichever storage keeps them. A core's second hardware thread, as with hyperthreading, adds little to that work, and
 takes what slack the machine has from everything else running on it. <code>LoadingOnThreads(4)</code>, declared where the store is
-composed, has a load run on at most four threads, and <code>LoadingOnThreads(1)</code> on the thread that loads alone. The indexes
-are built on the thread that loads. A store kept in tables deserializes and restores each row as it arrives, while the
-rest are still being read.</p>
+composed, has a load run on at most four threads, and <code>LoadingOnThreads(1)</code> on the thread that loads alone. A store kept
+in tables deserializes and restores each row as it arrives, while the rest are still being read.</p>
+<p>The indexes are built on the same threads: the key functions run for many taggregates at once, each taggregate's for every
+index of its class, and then each index files the taggregates under their keys, many indexes at once. So, like a restore,
+a key function shares no mutable state with another: whatever its runs share, such as a cache of its own, must be thread
+safe. A key function that only reads its taggregate's state needs nothing more.</p>
 <h2 id="reading-taggregates-and-indexes-from-one-committed-state">Reading taggregates and indexes from one committed state</h2>
 <p>A commit can change several taggregates and move them between index keys. To read values that must agree,
 use <code>IMemoryImageStateStore.ConsistentRead</code>. Here the user's email and the ids filed under it come from the same
