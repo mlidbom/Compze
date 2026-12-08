@@ -13,6 +13,15 @@ namespace Compze.Tessaging._internal.SqlLayer;
 
 interface ITessagingSqlLayer
 {
+   ///<summary>What the endpoint's domain database's engine says, by its own error codes, of a failure in a unit of work.<br/>
+   /// Each engine's Tessaging SQL package contributes one, as a member of the set: an endpoint without a domain database has none.</summary>
+   public interface IDomainDatabaseFailures
+   {
+      ///<summary>Whether <paramref name="failure"/>, or a failure it wraps, says the database rolled its transaction back as the victim<br/>
+      /// of a deadlock: the same work, run again in a new transaction, can succeed.</summary>
+      bool IsDeadlockVictim(Exception failure);
+   }
+
    public interface IOutboxSqlLayer
    {
       ///<summary>Persists the tessage with one dispatching row per receiver, bound at save: a tevent's remembered subscribers,<br/>

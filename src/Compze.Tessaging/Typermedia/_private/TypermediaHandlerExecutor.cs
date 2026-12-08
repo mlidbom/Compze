@@ -3,16 +3,15 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
-using Compze.Tessaging.Engine.Exceptions;
+using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging.Validation._internal;
 using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Typermedia._private;
 
-///<summary>Executes remote tueries in isolated scopes and tommands in fresh units of work. Only the application handler can trigger<br/>
-/// another try. Preparing its result happens before the unit of work commits.</summary>
+///<summary>Executes remote tueries in isolated scopes and tommands in fresh units of work. A tommand's handler is run again only when<br/>
+/// the endpoint's domain database chose its unit of work as a deadlock's victim. Preparing its result happens before the unit of work commits.</summary>
 ///<remarks>Each execution has an asynchronous form, for a request that arrived over the wire or through the asynchronous loopback,<br/>
 /// and a synchronous one, for a synchronous call to a type this endpoint serves itself: it runs the handler on the calling thread,<br/>
 /// and so only a handler registered in its synchronous form, which <see cref="TypermediaLoopback"/> makes sure of first.</remarks>
@@ -20,11 +19,13 @@ class TypermediaHandlerExecutor
 {
    readonly TessageHandlerRoster _roster;
    readonly IScopeFactory _scopeFactory;
+   readonly IReadOnlyList<ITessagingSqlLayer.IDomainDatabaseFailures> _domainDatabaseFailures;
 
-   TypermediaHandlerExecutor(TessageHandlerRoster roster, IScopeFactory scopeFactory)
+   TypermediaHandlerExecutor(TessageHandlerRoster roster, IScopeFactory scopeFactory, IEnumerable<ITessagingSqlLayer.IDomainDatabaseFailures> domainDatabaseFailures)
    {
       _roster = roster;
       _scopeFactory = scopeFactory;
+      _domainDatabaseFailures = [..domainDatabaseFailures];
    }
 
    public object ExecuteTuery(ITuery tuery, RemoteCallLifetime call)
@@ -104,16 +105,17 @@ class TypermediaHandlerExecutor
                return reply;
             });
          }
-         //An invoked handler can itself fail to find a nested handler. Repeating that application work cannot fix its missing registration.
          catch(TypermediaHandlerFailure exception) when(TryTheHandlerAgain(exception, call, ref remainingAttempts))
          {
-            this.Log().Warning(exception, "Tommand handler failed. Retrying.");
+            this.Log().Warning(exception, "The tommand handler's unit of work was a deadlock's victim. Running the handler again.");
          }
       }
    }
 
-   ///<summary>Runs <paramref name="handler"/> as its own unit of work, and when it throws, runs it again in a new one, up to<br/>
-   /// <see cref="MaxAttempts"/> times in all.</summary>
+   ///<summary>Runs <paramref name="handler"/> as its own unit of work, and when the endpoint's domain database chooses that unit of work<br/>
+   /// as a deadlock's victim, runs it again in a new one, up to <see cref="MaxAttempts"/> times in all. Any other failure ends it at once.</summary>
+   ///<remarks>A handler is run again only after a deadlock: whatever it did outside its transaction, such as an email sent, happens<br/>
+   /// again with each run, which a bug the handler meets every time would repeat for nothing.</remarks>
    ///<remarks>A failure after the handler has returned is never retried: preparing the reply must not repeat application work,<br/>
    /// and a commit that the database made can still fail at the caller, such as when the connection drops before the<br/>
    /// acknowledgment arrives. Running the handler again then would commit its effects a second time, and a tommand's<br/>
@@ -134,44 +136,47 @@ class TypermediaHandlerExecutor
                return reply;
             }).caf();
          }
-         //An invoked handler can itself fail to find a nested handler. Repeating that application work cannot fix its missing registration.
          catch(TypermediaHandlerFailure exception) when(TryTheHandlerAgain(exception, call, ref remainingAttempts))
          {
-            this.Log().Warning(exception, "Tommand handler failed. Retrying.");
+            this.Log().Warning(exception, "The tommand handler's unit of work was a deadlock's victim. Running the handler again.");
          }
       }
    }
 
-   ///<summary>Whether the handler's failure <paramref name="exception"/> is tried again: while the call goes on, the handler asked for<br/>
-   /// it, its failure isn't a missing nested handler, and an attempt is left, which this counts down.</summary>
+   ///<summary>Whether the handler's failure <paramref name="exception"/> is tried again: while the call goes on, its unit of work was a<br/>
+   /// deadlock's victim, and an attempt is left, which this counts down.</summary>
    static bool TryTheHandlerAgain(TypermediaHandlerFailure exception, RemoteCallLifetime call, ref int remainingAttempts) =>
-      !call.Token.IsCancellationRequested && exception.RetryHandler && exception.InnerException is not NoHandlerException && --remainingAttempts > 0;
+      !call.Token.IsCancellationRequested && exception.RetryHandler && --remainingAttempts > 0;
 
 #pragma warning disable CA1031 // Carry the actual handler failure across unit-of-work disposal. A commit or rollback failure supersedes it.
-   static TResult RunHandler<TResult>(Func<TResult> handler, CancellationToken token)
+   TResult RunHandler<TResult>(Func<TResult> handler, CancellationToken token)
    {
       token.ThrowIfCancellationRequested();
       TResult result;
       try { result = handler(); }
-      catch(Exception failure) when(!token.IsCancellationRequested) { throw new TypermediaHandlerFailure(failure, retryHandler: failure is not TessageValidator.NullTessageResultException); }
+      catch(Exception failure) when(!token.IsCancellationRequested) { throw new TypermediaHandlerFailure(failure, retryHandler: IsADeadlockVictim(failure)); }
       token.ThrowIfCancellationRequested();
       return result;
    }
 
-   static async Task<TResult> RunHandlerAsync<TResult>(Func<Task<TResult>> handler, CancellationToken token)
+   async Task<TResult> RunHandlerAsync<TResult>(Func<Task<TResult>> handler, CancellationToken token)
    {
       token.ThrowIfCancellationRequested();
       TResult result;
       try { result = await handler().caf(); }
-      catch(Exception failure) when(!token.IsCancellationRequested) { throw new TypermediaHandlerFailure(failure, retryHandler: failure is not TessageValidator.NullTessageResultException); }
+      catch(Exception failure) when(!token.IsCancellationRequested) { throw new TypermediaHandlerFailure(failure, retryHandler: IsADeadlockVictim(failure)); }
       token.ThrowIfCancellationRequested();
       return result;
    }
 #pragma warning restore CA1031
 
+   ///<summary>Whether the endpoint's domain database, when it has one, says <paramref name="failure"/> is a deadlock victim's.</summary>
+   bool IsADeadlockVictim(Exception failure) => _domainDatabaseFailures.Any(it => it.IsDeadlockVictim(failure));
+
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
          Scoped.For<RemoteTypermediaCall, IRemoteTypermediaCall>().CreatedBy(() => new RemoteTypermediaCall()),
          Singleton.For<TypermediaHandlerExecutor>()
-                  .CreatedBy((TessageHandlerRoster roster, IScopeFactory scopeFactory) => new TypermediaHandlerExecutor(roster, scopeFactory)));
+                  .CreatedBy((TessageHandlerRoster roster, IScopeFactory scopeFactory, IComponentSet<ITessagingSqlLayer.IDomainDatabaseFailures> domainDatabaseFailures)
+                                => new TypermediaHandlerExecutor(roster, scopeFactory, domainDatabaseFailures)));
 }
