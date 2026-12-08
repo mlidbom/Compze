@@ -138,6 +138,8 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
       //   this thread, and stalls while the thread pool is busy, when a stop has work left. See
       //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
       var failureToStop = FailureOf(() => StopsThatPrecedeDisposal.RunAsync().WaitUnwrappingException());
+      //review-naming: DisposeComponents and DisposeComponentsAsync, new protected abstract members that a container adapter implements
+      //   instead of overriding Dispose and DisposeAsync (2026-12-08).
       var failureToDispose = FailureOf(DisposeComponents);
       ThrowFailures(failureToStop, failureToDispose);
    }
@@ -153,6 +155,7 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
       _disposalHasBegun = true;
 
       var failureToStop = await FailureOfAsync(StopsThatPrecedeDisposal.RunAsync).caf();
+      //review-naming: DisposeComponentsAsync, as DisposeComponents in Dispose.
       var failureToDispose = await FailureOfAsync(() => DisposeComponentsAsync().AsTask()).caf();
       ThrowFailures(failureToStop, failureToDispose);
    }
