@@ -46,15 +46,15 @@ public class Given_a_memory_image_state_store_holding_a_committed_vocab : Univer
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   ///<summary>What <paramref name="action"/> throws: null when it throws nothing.</summary>
-   static Exception? ThrownBy(Action action)
+   ///<summary>The <typeparamref name="TException"/> that <paramref name="action"/> throws: null when it throws nothing.</summary>
+   static TException? ThrownBy<TException>(Action action) where TException : Exception
    {
       try
       {
          action();
          return null;
       }
-      catch(Exception thrown)
+      catch(TException thrown)
       {
          return thrown;
       }
@@ -74,15 +74,15 @@ public class Given_a_memory_image_state_store_holding_a_committed_vocab : Univer
       readonly Exception? _thrownByTheUnitOfWork;
 
       public when_the_transaction_of_a_unit_of_work_that_created_a_vocab_is_rolled_back_by_its_timeout_before_the_unit_of_work_ends() =>
-         _thrownByTheUnitOfWork = ThrownBy(() => InUnitOfWork(updater =>
+         _thrownByTheUnitOfWork = ThrownBy<TransactionException>(() => InUnitOfWork(updater =>
          {
             StoredVocab.Create(updater, _createdVocab, "nomu");
             Transaction.Current!.Rollback(new TimeoutException("The transaction's timeout passed before it completed."));
-            _thrownCreatingAnotherVocab = ThrownBy(() => StoredVocab.Create(updater, EntityId.New(), "miru"));
-            _thrownGettingTheCommittedVocabForUpdate = ThrownBy(() => updater.GetForUpdate<StoredVocab>(_committedVocab));
-            _thrownReadingTheCreatedVocab = ThrownBy(() => Reader.TryGet<StoredVocab>(_createdVocab, out _));
-            _thrownReadingTheCommittedVocab = ThrownBy(() => Reader.Get<StoredVocab>(_committedVocab));
-            _thrownLookingUpTheCommittedVocabByItsQuestion = ThrownBy(() => VocabsByQuestion.Lookup("taberu"));
+            _thrownCreatingAnotherVocab = ThrownBy<TransactionException>(() => StoredVocab.Create(updater, EntityId.New(), "miru"));
+            _thrownGettingTheCommittedVocabForUpdate = ThrownBy<TransactionException>(() => updater.GetForUpdate<StoredVocab>(_committedVocab));
+            _thrownReadingTheCreatedVocab = ThrownBy<TransactionException>(() => Reader.TryGet<StoredVocab>(_createdVocab, out _));
+            _thrownReadingTheCommittedVocab = ThrownBy<TransactionException>(() => Reader.Get<StoredVocab>(_committedVocab));
+            _thrownLookingUpTheCommittedVocabByItsQuestion = ThrownBy<TransactionException>(() => VocabsByQuestion.Lookup("taberu"));
          }));
 
       [PCT] public void creating_another_vocab_in_it_throws_a_TransactionAbortedException() => _thrownCreatingAnotherVocab.Must().Satisfy(it => it is TransactionAbortedException);
@@ -110,7 +110,7 @@ public class Given_a_memory_image_state_store_holding_a_committed_vocab : Univer
       public when_a_unit_of_work_runs_in_a_transaction_that_a_TransactionScope_of_the_callers_own_began()
       {
          using var callersOwn = new TransactionScope(TransactionScopeOption.Required, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted });
-         _thrownCreatingAVocab = ThrownBy(() => InUnitOfWork(updater => StoredVocab.Create(updater, EntityId.New(), "nomu")));
+         _thrownCreatingAVocab = ThrownBy<InvalidOperationException>(() => InUnitOfWork(updater => StoredVocab.Create(updater, EntityId.New(), "nomu")));
       }
 
       [PCT] public void creating_a_vocab_in_it_throws_an_InvalidOperationException_saying_that_no_ExecuteUnitOfWork_began_the_transaction() =>
