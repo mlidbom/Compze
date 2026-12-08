@@ -4,9 +4,14 @@ All notable changes to Compze.Sql.MicrosoftSql.Testing will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.11.1-alpha
+## 0.12.0-alpha
 
 - **Uses DbPool 0.28.0-alpha.** A test on the DbPool service's own machine logs in to SQL Server as its Windows account, rather than with the password of the service's master login, when the service is of 0.28.0-alpha and its configuration turns on `MicrosoftSqlWindowsAuthenticationOnThisMachine`. SQL Server 2025 checks a password at about sixty times the cost of a Windows login: on one machine Compze's SQL Server suite cost the server 209 s of processor time instead of 558 s. The account needs a login with rights in the pool's databases, such as a sysadmin's: a login the server refuses fails the connection, naming the account, and never falls back to the password. Tests on other machines keep the password. [DbPool release notes](https://github.com/mlidbom/Compze.DbPool/releases/tag/v0.28.0-alpha).
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.28.0-alpha (was 0.26.0-alpha), Compze.DbPool.MicrosoftSql 0.28.0-alpha (was 0.26.0-alpha), Compze.DependencyInjection 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Testing 0.11.0-alpha (was 0.10.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.11.1-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.12.2-alpha (was 0.12.1-alpha), Compze.Sql.Testing 0.10.1-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.11.0-alpha
