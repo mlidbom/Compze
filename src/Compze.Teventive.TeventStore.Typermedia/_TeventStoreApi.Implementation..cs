@@ -81,6 +81,8 @@ public partial class TeventStoreApi
       public class CreateTaggregate<TTaggregate> : StrictlyLocal.Tommands.StrictlyLocalTommand<TTaggregate>
          where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
       {
+         //review-naming: CreateTaggregate, and TommandApi.Create<TTaggregate>() that makes it, which replace AddTaggregate and Add
+         //   (compze-clock-is-timeprovider, 2026-12-08).
          internal CreateTaggregate() {}
 
          internal static void RegisterHandler(ITypermediaTommandHandlerRegistrar registrar) => registrar.ForTommand((CreateTaggregate<TTaggregate> _, ITaggregateStoreUpdater updater) => updater.Create<TTaggregate>());

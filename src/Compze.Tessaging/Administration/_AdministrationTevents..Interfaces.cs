@@ -78,7 +78,11 @@ public interface ITessageMarkedFailed : IAdministrationTevent
    TimeSpan FailingTime { get; }
 
    ///<summary>When the inbox marked the tessage failed, as its administration lists it: <see cref="FailedTessage.MarkedFailedAt"/>.</summary>
-   DateTimeOffset MarkedFailedAt { get; }
+   DateTimeOffset MarkedFailedAt
+   {
+      //review-naming: MarkedFailedAt, was MarkedFailedUtc: a DateTimeOffset at offset zero says Utc itself (compze-clock-is-timeprovider, 2026-12-08).
+      get;
+   }
 
    ///<summary>What the last failed try of the tessage's handling failed with.</summary>
    HandlingFailure LastFailure { get; }
@@ -103,7 +107,8 @@ public interface IAdministrationTeventsMayHaveBeenMissed : IAdministrationTevent
    /// notice covers. For a mark, including one republished on restart, it is the original <see cref="ITessageMarkedFailed.MarkedFailedAt"/>.</summary>
    DateTimeOffset ReadFailedTessagesFrom
    {
-      //review-naming: ReadFailedTessagesFromUtc is the inclusive recovery time, which can precede the overflow during restart replay.
+      //review-naming: ReadFailedTessagesFrom, was ReadFailedTessagesFromUtc: the inclusive recovery time, which can precede the overflow
+      //   during restart replay. A DateTimeOffset at offset zero says Utc itself (compze-clock-is-timeprovider, 2026-12-08).
       get;
    }
 }

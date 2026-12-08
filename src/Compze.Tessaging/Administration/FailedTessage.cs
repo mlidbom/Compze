@@ -45,7 +45,11 @@ public class FailedTessage
    public TimeSpan FailingTime { get; }
 
    ///<summary>When the inbox marked the tessage failed.</summary>
-   public DateTimeOffset MarkedFailedAt { get; }
+   public DateTimeOffset MarkedFailedAt
+   {
+      //review-naming: MarkedFailedAt, was MarkedFailedUtc, as ITessageMarkedFailed.MarkedFailedAt (compze-clock-is-timeprovider, 2026-12-08).
+      get;
+   }
 
    ///<summary>What the last failed try of the tessage's handling failed with.</summary>
    public HandlingFailure LastFailure { get; }
