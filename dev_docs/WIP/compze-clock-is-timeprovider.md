@@ -3,8 +3,22 @@
 Status: decided with Magnus on topic 30163ce11d754287929bd5560febe446 (2026-12-08), and being built, on his go, on branch
 `compze-clock-is-timeprovider`. Built and pushed: the container's default clock (282df5f57), the inbox on it
 (1f86fa106), the document database (8c16a292c), the interners and the endpoint catalog on the machine's time
-(ff9634e7f, 4086bacd6), and Tessaging's public instants as `DateTimeOffset` (eaff9adc4). The whole suite passed on
-threadripper at 1f86fa106. Next: the taggregates, decision 1.
+(ff9634e7f, 4086bacd6), Tessaging's public instants as `DateTimeOffset` (eaff9adc4), the taggregates per decision 1
+(5b7a888f9 to e203c2478), `Compze.Abstractions.Time` deleted (08a90a9e6), and the black-box specification (600bbf8e4).
+The whole suite passed on threadripper at 1f86fa106. Next: the whole suite again, then the release.
+
+How decision 1 was built, beyond what it says:
+
+- **`ITaggregateStoreUpdater.Add` is gone,** and with it `ITaggregate.Commit` and the list of not yet committed tevents
+  every taggregate kept. A store follows a taggregate it created from the start, so nothing needs the tevents a taggregate
+  published before a store knew it. Magnus's `todo:` on `Commit` (2026-11-16) is resolved.
+- **The tevent store declares a class by a factory only.** A registration form, like the memory image state store's, is
+  left for when a tevent store's taggregate needs services of the container.
+- **`TaggregateDependencies` is resolvable from the container:** a memory image state store's registration form needs it.
+  Compze's own unit specifications of taggregates no store keeps build theirs with a container's, whose tevent store
+  keeps no class (`ContainerTaggregateDependencies`), and follow their tevents with `TeventsPublishedBy`.
+- **`SnapshotRoundTrip`'s factory is handed the `TaggregateDependencies`** of the taggregate it copies.
+- **Typermedia's `TommandApi.Add(taggregate)` is `Create<TTaggregate>()`,** a tommand whose result is the new taggregate.
 
 ## The goal
 

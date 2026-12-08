@@ -61,8 +61,7 @@ Coined here:
 | `AssertInvariantsAreMet` | stays synchronous | Runs once the cascade ends, before the hand-out. |
 | The hand-out | **asynchronous form added** | The only part that does I/O or runs participation handlers. |
 | `Taggregate.Publish`, `TeventiveComponent.Publish`, `Tentity.Publish`, `Tentity.CollectionManager.AddByPublishing`, `SharedTomponent.Publish`, `SharedTentity.Publish`, `SharedTentityCollection.AddByPublishing`, and the internal `ITeventiveInternals.PublishInternal`, `ISharedTomponentInternals.PublishInternal`, `ISharedTomponentSlot.PublishInternal` | **each gets an asynchronous twin** | A part's publish reaches the root's; the root's outermost publish hands out. |
-| Creating a taggregate (its static factory and first `Publish`) | stays synchronous | A new taggregate has no store yet: its tevents wait in `_unCommittedTevents` until it is added, so its publish hands out to nobody. |
-| `ITaggregateStoreUpdater.Add` | **`AddAsync` added** | `Add` dispatches the new taggregate's tevents. |
+| Creating a taggregate (`ITaggregateStoreUpdater.Create`) | stays synchronous | Since 2026-12-08 the store creates the empty taggregate and follows its `TeventStream` from the start, so its first publish hands out as any other does: `Add`, `ITaggregate.Commit` and `_unCommittedTevents` are gone (compze-clock-is-timeprovider). |
 | `GetForUpdateAsync`, `TryGetForUpdateAsync` | exist already | Built 2026-11-26. |
 | `TaggregateUnitOfWork.Dispatch` | **`DispatchAsync` added** | Calls `IUnitOfWorkTeventPublisher.PublishAsync`, which exists. |
 
@@ -323,10 +322,10 @@ receivers for as long. That's a cost of long transactions, under either option, 
 Each builds with no warnings and passes, and none breaks a consumer:
 
 1. **The hand-out seam:** the internal hand-out target, both forms; the stores' sessions use it instead of subscribing
-   to `TeventStream`. Settles the `ITaggregate.Commit` `todo:`. No behavior changes. 1 to 2 agent-days.
+   to `TeventStream`. No behavior changes. 1 to 2 agent-days.
 2. **The walking skeleton:** `Taggregate.PublishAsync` and the asynchronous hand-out; `TaggregateUnitOfWork.DispatchAsync`;
    both sessions' asynchronous hand-out, the tevent store keeping its synchronous insert for now;
-   `ITaggregateStoreUpdater.AddAsync`; the single-flow guard and its check at prepare. Specifications: an asynchronous
+   the single-flow guard and its check at prepare. Specifications: an asynchronous
    participation handler that awaits `GetForUpdateAsync` inside a taggregate's publish, with the pool held; the forked
    `WhenAll` refused; an unawaited publish refused at prepare; a failure and a cancellation rolling back; exactly-once
    order across several publishes. 3 to 4 agent-days.
