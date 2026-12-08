@@ -6,10 +6,15 @@ namespace Compze.Tessaging.Engine;
 /// the object its lifecycle is driven through. Resolve it from the container to stop the engine before disposing the container,<br/>
 /// or to wait for its observers.</summary>
 ///<remarks>The engine's one piece of background work is dispatching committed tevents to their observers, off the publishing<br/>
-/// thread. Unless the engine is stopped first, the container's disposal finishes that work: disposal then does a stop's job,<br/>
-/// waits for the observers, and, disposed asynchronously, may go on disposing the rest of the container on whichever thread the<br/>
-/// last observer finished on. <see cref="StopAsync"/> does that job before disposal, so disposal only releases.<br/>
+/// thread. Unless the engine is stopped first, the container's disposal finishes that work: as its first step, while the container<br/>
+/// still begins the scopes the observers run in, disposal does a stop's job and waits for the observers. Disposed synchronously,<br/>
+/// it holds the disposing thread meanwhile; disposed asynchronously, it may go on disposing the rest of the container on whichever<br/>
+/// thread the last observer finished on. <see cref="StopAsync"/> does that job before disposal, so disposal only releases.<br/>
 /// An endpoint composition has no <see cref="ILocalTessagingEngine"/>: an endpoint's own stop stops its engine.</remarks>
+///<remarks>A host that disposes the container's <see cref="IServiceProvider"/> itself, as a generic host given it through<br/>
+/// <c>MicrosoftServiceProviderFactory</c> or <c>CompzeAutofacServiceProviderFactory</c> does, bypasses the container's disposal and<br/>
+/// so its stop. Stop the engine before the host disposes it: what the observers had yet to observe is otherwise dropped, and the<br/>
+/// disposal throws an <see cref="InvalidOperationException"/> that says how many observations were dropped.</remarks>
 public interface ILocalTessagingEngine
 {
    ///<summary>Stops the engine: refuses every unit of work that would begin publishing a tevent from now on, waits for those that<br/>

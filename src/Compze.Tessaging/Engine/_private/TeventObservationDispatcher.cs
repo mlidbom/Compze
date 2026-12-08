@@ -1,6 +1,6 @@
 using Compze.Tessaging.TessageBus._private;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Contracts;
+using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
@@ -28,17 +28,21 @@ namespace Compze.Tessaging.Engine._private;
 /// Created with the engine, stopped before the container tears down — no observation is discarded — because the drain runs<br/>
 /// observers and observers need the container's scopes: the engine's stop, an endpoint's or a plain container's<br/>
 /// (<see cref="ILocalTessagingEngine.StopAsync"/>), first closes the <see cref="AdmissionOfUnitsOfWork"/> and waits for the units<br/>
-/// of work it admitted, then reaches <see cref="StopAsync"/>, after which nothing more can be queued. The container's own disposal<br/>
-/// of this singleton is only the backstop for a composition that never stops its engine.</remarks>
+/// of work it admitted, then reaches <see cref="StopAsync"/>, after which nothing more can be queued. For a composition whose<br/>
+/// engine hasn't stopped when its container is disposed, the container runs that stop as the first step of its disposal: this<br/>
+/// adds it to the container's <see cref="StopsThatPrecedeDisposal"/> as it is created.</remarks>
 ///<remarks>Two kinds of observer have queues here: composed observers, declared at composition, from the<br/>
 /// <see cref="TessageHandlerRoster"/>, whose list never changes, and dynamic observers, created through <see cref="ObserveTevents"/>,<br/>
 /// whose list changes as they are created and disposed. The dynamic list is replaced whole under <see cref="_dynamicObserversMonitor"/>, and read without it, so<br/>
 /// queueing a tevent never waits for an observer being created or disposed. A disposed observer's queue leaves the list once no<br/>
 /// call of the observer is running, so that a drain waits for a call that was running when it was disposed.</remarks>
-sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
+sealed partial class TeventObservationDispatcher : IDisposable
 {
-   static readonly WaitTimeout DrainAtDisposalTimeout = WaitTimeout.Seconds(30);
+   ///<summary>How long a drain waits for each observer's queue to empty, unless told otherwise.</summary>
+   internal static readonly WaitTimeout PatienceWithEachObserverQueue = WaitTimeout.Seconds(30);
+   const string WhatTheContainersDisposalStops = "The Tessaging engine of the container, which the container's disposal stopped";
 
+   readonly AdmissionOfUnitsOfWork _admission;
    readonly IReadOnlyList<ObserverDispatchQueue> _composedObserverQueues;
    readonly bool _isTheEngineOfAnEndpoint;
    readonly IReadOnlyList<Type> _teventTypesSubscribedForDynamicObservers;
@@ -53,15 +57,17 @@ sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
    ///<summary>What <see cref="StopAsync"/> stopped, for the messages that refuse what comes after; null until then.</summary>
    string? _whatStopped;
 
-   internal TeventObservationDispatcher(TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner)
+   internal TeventObservationDispatcher(TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, AdmissionOfUnitsOfWork admission, StopsThatPrecedeDisposal stopsThatPrecedeTheContainersDisposal)
    {
       _scopeFactory = scopeFactory;
       _backgroundExceptionReporter = backgroundExceptionReporter;
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _taskRunner = taskRunner;
+      _admission = admission;
       _composedObserverQueues = [..roster.TeventObserverRegistrations.Select(NewQueueFor)];
       _isTheEngineOfAnEndpoint = roster.IsTheEngineOfAnEndpoint;
       _teventTypesSubscribedForDynamicObservers = roster.TeventTypesSubscribedForDynamicObservers;
+      stopsThatPrecedeTheContainersDisposal.Add(StopTheEngineUnlessItHasStoppedAsync);
    }
 
    ///<summary>Collects <paramref name="wrappedTevent"/>, published in <paramref name="unitOfWork"/>, for its observers: the unit of<br/>
@@ -143,21 +149,23 @@ sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
    ObserverDispatchQueue NewQueueFor(TeventObserverRegistration observer) =>
       new(observer, _scopeFactory, _backgroundExceptionReporter, _tessagesInFlightTracker, _taskRunner);
 
-   ///<summary>Drains every observer queue — no observation is discarded at disposal — holding no thread while it waits. An<br/>
-   /// observer can itself publish (through an Independent* publisher), queueing further observation work on another queue, so<br/>
-   /// draining runs in passes until one full pass finds every queue already empty. A queue that will not drain — a hanging<br/>
-   /// observer — throws on the supplied patience, which defaults to <see cref="DrainAtDisposalTimeout"/>. Cancelling<br/>
-   /// <paramref name="cancellationToken"/> ends only the wait: the observers go on, and a later drain waits for them.</summary>
+   ///<summary>Drains every observer queue, holding no thread while it waits. An observer can itself publish (through an<br/>
+   /// Independent* publisher), queueing further observation work on another queue, so draining runs in passes until one full pass<br/>
+   /// finds every queue already empty. A queue that will not drain — a hanging observer — throws on the supplied patience, which<br/>
+   /// defaults to <see cref="PatienceWithEachObserverQueue"/>. Cancelling <paramref name="cancellationToken"/> ends only the wait:<br/>
+   /// the observers go on, and a later drain waits for them.</summary>
    public async Task DrainAsync(WaitTimeout? patience = null, CancellationToken cancellationToken = default)
    {
       bool anyQueueHadWork;
       do
       {
          anyQueueHadWork = false;
-         foreach(var queue in (IEnumerable<ObserverDispatchQueue>)[.._composedObserverQueues, .._dynamicObserverQueues])
-            anyQueueHadWork |= await queue.AwaitDrainedAsync(patience ?? DrainAtDisposalTimeout, cancellationToken).caf();
+         foreach(var queue in AllQueues())
+            anyQueueHadWork |= await queue.AwaitDrainedAsync(patience ?? PatienceWithEachObserverQueue, cancellationToken).caf();
       } while(anyQueueHadWork);
    }
+
+   IEnumerable<ObserverDispatchQueue> AllQueues() => [.._composedObserverQueues, .._dynamicObserverQueues];
 
    ///<summary>The dispatch's part of the stop of the engine, <paramref name="whatStops"/>, which has closed its<br/>
    /// <see cref="AdmissionOfUnitsOfWork"/> and waited for every unit of work it admitted: waits until the tevents of each that<br/>
@@ -172,24 +180,26 @@ sealed partial class TeventObservationDispatcher : IDisposable, IAsyncDisposable
       _hasStopped = true;
    }
 
-   public async ValueTask DisposeAsync()
+   ///<summary>The engine's stop, which the container runs as the first step of its disposal, while it still begins the scopes the<br/>
+   /// observers run in: for a container disposed without <see cref="ILocalTessagingEngine.StopAsync"/>, or an endpoint whose stop<br/>
+   /// didn't complete, it does what that stop does. Once the engine has stopped, it does nothing.</summary>
+   async Task StopTheEngineUnlessItHasStoppedAsync()
    {
-      //bug: This backstop can dispatch nothing: both containers refuse BeginScope from the moment their disposal begins, before
-      //   they dispose this singleton, so each observation it dispatches fails with ObjectDisposedException, reported to the
-      //   IBackgroundExceptionReporter, and is lost. A plain container disposed without ILocalTessagingEngine.StopAsync, whose
-      //   documentation says its disposal does a stop's job, loses whatever its observers had not observed. An endpoint's stop
-      //   always runs before its container's disposal, so only a plain container meets it. Found 2026-12-08, with the fix that
-      //   made the endpoint's stop close the AdmissionOfUnitsOfWork.
-      await DrainAsync().caf();
+      if(_hasStopped) return;
+      await _admission.CloseAsync(WhatTheContainersDisposalStops, static _ => {}, CancellationToken.None).caf();
+      await StopAsync(WhatTheContainersDisposalStops, PatienceWithEachObserverQueue, CancellationToken.None).caf();
    }
 
-   ///<summary>The backstop for a container disposed synchronously: an endpoint has drained already, so this waits only in a<br/>
-   /// composition without the endpoint's lifecycle.</summary>
+   ///<summary>Disposed by its container after the container has stopped it (<see cref="StopTheEngineUnlessItHasStoppedAsync"/>),<br/>
+   /// it has nothing left to do. It is disposed without that stop only when the container's service provider is disposed directly,<br/>
+   /// as by a host given it through the service provider factory of Compze.DependencyInjection.Microsoft.Extensions.Hosting or<br/>
+   /// Compze.DependencyInjection.Autofac.Extensions.Hosting. The container refuses new scopes from the moment its disposal begins, so<br/>
+   /// it then can't run the observers: it drops what is queued for them, and throws an <see cref="InvalidOperationException"/> that<br/>
+   /// says how many observations it dropped, if any.</summary>
    public void Dispose()
    {
-      //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it
-      //   holds this thread, and stalls while the thread pool is busy. See
-      //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-      DrainAsync().WaitUnwrappingException();
+      if(_hasStopped) return;
+      var observationsDropped = AllQueues().Sum(it => it.End(whenNoCallIsRunning: static () => {}));
+      State.Assert(observationsDropped == 0, () => $"The Tessaging engine's container was disposed before the engine had stopped, and {observationsDropped} tevent observations its observers had yet to make were dropped: the container refuses the scopes they run in once its disposal has begun. A container of Compze's, disposed through {nameof(IDependencyInjectionContainer)}, stops its engine as the first step of its disposal. Disposed through its service provider, as a host does, it does not: stop the engine first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}.");
    }
 }

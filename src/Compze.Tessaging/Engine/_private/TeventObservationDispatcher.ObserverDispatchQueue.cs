@@ -67,11 +67,11 @@ sealed partial class TeventObservationDispatcher
          }
       }
 
-      ///<summary>Ends this queue, for a dynamic observer that was disposed: nothing is queued from now on, and what is queued and<br/>
-      /// not yet taken is dropped, no longer counting as in flight. A call already taken from the queue isn't waited for:<br/>
-      /// <paramref name="whenNoCallIsRunning"/> runs once it has returned, on the pump's thread, or here when no call is running.<br/>
-      /// Ending an ended queue does nothing more.</summary>
-      internal void End(Action whenNoCallIsRunning)
+      ///<summary>Ends this queue, for a dynamic observer that was disposed, or a dispatcher disposed before it stopped: nothing is<br/>
+      /// queued from now on, and what is queued and not yet taken is dropped, no longer counting as in flight. Returns how many<br/>
+      /// observations it dropped. A call already taken from the queue isn't waited for: <paramref name="whenNoCallIsRunning"/> runs<br/>
+      /// once it has returned, on the pump's thread, or here when no call is running. Ending an ended queue does nothing more.</summary>
+      internal int End(Action whenNoCallIsRunning)
       {
          var (dropped, toRunNow) = _state.Update((IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>> Dropped, Action? ToRunNow) (it) =>
          {
@@ -85,6 +85,7 @@ sealed partial class TeventObservationDispatcher
          });
          foreach(var observation in dropped) ReportDispatched(observation);
          toRunNow?.Invoke();
+         return dropped.Count;
       }
 
       ///<summary>True if the queue had work to wait for; on return the queue is empty and its pump stopped (until new work arrives).</summary>

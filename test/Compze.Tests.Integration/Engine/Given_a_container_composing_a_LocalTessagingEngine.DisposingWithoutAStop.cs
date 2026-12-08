@@ -1,0 +1,65 @@
+using System.Collections.Concurrent;
+using Compze.DependencyInjection;
+using Compze.Must;
+using Compze.Tessaging.Engine;
+using Compze.Tessaging.TessageBus;
+using Compze.Tests.Infrastructure.XUnit;
+using Compze.Tests.Integration.InProcess;
+
+#pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
+
+namespace Compze.Tests.Integration.Engine;
+
+///<summary>A container disposed without the engine's stop (<see cref="ILocalTessagingEngine.StopAsync"/>) first: its disposal does the<br/>
+/// stop's job, so every tevent committed before it is observed before the disposal completes, disposed synchronously or asynchronously.</summary>
+public partial class Given_a_container_composing_a_LocalTessagingEngine
+{
+   public abstract class with_an_async_observer_that_still_has_published_tevents_to_observe : Given_a_container_composing_a_LocalTessagingEngine
+   {
+      readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
+      protected IReadOnlyList<int> ObservedWhenTheDisposalCompleted { get; private set; } = [];
+
+      protected with_an_async_observer_that_still_has_published_tevents_to_observe()
+      {
+         ComposeContainerWithEngine(engine => engine
+            .ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent tevent) =>
+             {
+                await Task.Delay(TimeSpan.FromMilliseconds(50));
+                _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
+             })));
+
+         for(var sequenceNumber = 1; sequenceNumber <= 5; sequenceNumber++)
+         {
+            var publishedTevent = new MyNumberedTevent(sequenceNumber);
+            Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(publishedTevent));
+         }
+      }
+
+      protected void RecordWhatWasObservedWhenTheDisposalCompleted() => ObservedWhenTheDisposalCompleted = [.._observedSequenceNumbers];
+
+      public class after_disposing_the_container_asynchronously_without_stopping_the_engine : with_an_async_observer_that_still_has_published_tevents_to_observe
+      {
+         protected override async Task InitializeAsyncInternal()
+         {
+            await Container.DisposeAsync();
+            RecordWhatWasObservedWhenTheDisposalCompleted();
+         }
+
+         [PCT] public void every_tevent_published_before_the_disposal_has_been_observed_when_the_disposal_completes() =>
+            ObservedWhenTheDisposalCompleted.Must().SequenceEqual([1, 2, 3, 4, 5]);
+      }
+
+      public class after_disposing_the_container_synchronously_without_stopping_the_engine : with_an_async_observer_that_still_has_published_tevents_to_observe
+      {
+         protected override Task InitializeAsyncInternal()
+         {
+            Container.Dispose();
+            RecordWhatWasObservedWhenTheDisposalCompleted();
+            return Task.CompletedTask;
+         }
+
+         [PCT] public void every_tevent_published_before_the_disposal_has_been_observed_when_the_disposal_completes() =>
+            ObservedWhenTheDisposalCompleted.Must().SequenceEqual([1, 2, 3, 4, 5]);
+      }
+   }
+}

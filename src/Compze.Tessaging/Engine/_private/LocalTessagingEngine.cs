@@ -1,4 +1,3 @@
-using Compze.Threading;
 using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Engine._private;
@@ -9,7 +8,6 @@ namespace Compze.Tessaging.Engine._private;
 sealed class LocalTessagingEngine : ILocalTessagingEngine
 {
    const string WhatItsStopStops = $"The LocalTessagingEngine of the container ({nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)})";
-   static readonly WaitTimeout PatienceWithEachObserverQueue = WaitTimeout.Seconds(30);
 
    readonly AdmissionOfUnitsOfWork _admission;
    readonly TeventObservationDispatcher _observationDispatcher;
@@ -26,7 +24,7 @@ sealed class LocalTessagingEngine : ILocalTessagingEngine
       try
       {
          await _admission.CloseAsync(WhatItsStopStops, static _ => {}, cancellationToken).caf();
-         await _observationDispatcher.StopAsync(WhatItsStopStops, PatienceWithEachObserverQueue, cancellationToken).caf();
+         await _observationDispatcher.StopAsync(WhatItsStopStops, TeventObservationDispatcher.PatienceWithEachObserverQueue, cancellationToken).caf();
          stopped = true;
       }
       finally
