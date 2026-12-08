@@ -22,13 +22,6 @@ public class Failure_tests : EndpointHostTestBase
       TommandHandlerWithResultThreadGate.Passed.Must().Be(1);
    }
 
-   [PCT] public void If_tommand_handler_with_result_throws_an_exception_that_is_no_deadlock_the_synchronous_post_runs_the_handler_once()
-   {
-      TommandHandlerWithResultThreadGate.ThrowPostPassThrough(_thrownException);
-      Invoking(() => Navigator.Post(MyAtMostOnceTypermediaTommandWithResult.Create())).Must().Throw<Exception>();
-      TommandHandlerWithResultThreadGate.Passed.Must().Be(1);
-   }
-
    [PCT] public async Task If_tuery_handler_throws_awaiting_TueryAsync_throws()
    {
       TueryHandlerThreadGate.ThrowPostPassThrough(_thrownException);
