@@ -28,7 +28,7 @@ static class CompzesJsonSerializerOptions
       var countsFolder = Environment.GetEnvironmentVariable("COMPOSABLE_SERIALIZER_OPTIONS_COUNTS_FOLDER");
       if(countsFolder != null)
          AppDomain.CurrentDomain.ProcessExit += (_, _) => File.WriteAllText(Path.Combine(countsFolder, $"{Environment.ProcessId}.txt"),
-                                                                            $"{Interlocked.Read(ref _optionsBuilt)} {Interlocked.Read(ref _contractsBuilt)} {Environment.CommandLine}");
+                                                                            $"{Interlocked.Read(ref _optionsBuilt)} {Interlocked.Read(ref _contractsBuilt)} {AppContext.BaseDirectory}");
    }
 
    ///<summary>The options for <paramref name="typeMap"/>'s types, with <paramref name="rulesOfTheSerializer"/> applied to each contract among<br/>
