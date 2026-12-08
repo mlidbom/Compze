@@ -1,6 +1,5 @@
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;
-using System.Diagnostics;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
@@ -52,14 +51,13 @@ partial class Inbox
             HandlingFailuresSoFar _failuresSoFar;
 
             ///<summary>When the time that counts toward the failing time of <see cref="_failuresSoFar"/> began: when this<br/>
-            /// execution began or when its last failed try was recorded. A<br/>
-            /// <see cref="Stopwatch"/> timestamp.</summary>
+            /// execution began or when its last failed try was recorded. A timestamp of the <see cref="InboxClock"/>.</summary>
             long _failingClockStartedAt;
             TimeSpan _retryDelayBeforeThisTry;
 
             ///<summary>True once the next try is the one made as the tessage's retries run out: after it fails, the tessage is<br/>
-            /// marked failed, however close to the limit the clock then reads. A wait ends a little early or late by the<br/>
-            /// stopwatch, and the last try is decided, not measured.</summary>
+            /// marked failed, however close to the limit the clock then reads. A wait can end a little early or late by the<br/>
+            /// clock, and the last try is decided, not measured.</summary>
             bool _theNextTryIsTheLast;
 
             internal DateTime? EarliestHandlingTimeUtc { get; private set; }
@@ -95,7 +93,7 @@ partial class Inbox
                   await RunNonTransactionalTryAsync(registration).caf();
                   return;
                }
-               _failingClockStartedAt = Stopwatch.GetTimestamp();
+               _failingClockStartedAt = _coordinator._clock.Timestamp();
                try
                {
                   await HandleTryingAgainWhileItFailsAsync().caf();
@@ -212,14 +210,14 @@ partial class Inbox
             /// acknowledgement failed. A storage exception stops the endpoint with this tessage still at the head.</summary>
             async Task<bool> TryRecordFailedTryAsync(Exception failure)
             {
-               var failuresSoFar = _failuresSoFar.AndAFailedTryAfterFailingFor(_failuresSoFar.FailingTime + _retryDelayBeforeThisTry + Stopwatch.GetElapsedTime(_failingClockStartedAt));
+               var failuresSoFar = _failuresSoFar.AndAFailedTryAfterFailingFor(_failuresSoFar.FailingTime + _retryDelayBeforeThisTry + _coordinator._clock.ElapsedSince(_failingClockStartedAt));
                var details = HandlingFailure.Of(failure);
                _stopping.ThrowIfCancellationRequested();
                if(!await _tessageStorage.TryRecordFailedTryAsync(TransportTessage, details, failuresSoFar.FailingTime, _stopping).caf()) return false;
 
                _failuresSoFar = failuresSoFar;
                _retryDelayBeforeThisTry = TimeSpan.Zero;
-               _failingClockStartedAt = Stopwatch.GetTimestamp();
+               _failingClockStartedAt = _coordinator._clock.Timestamp();
                _coordinator.RecordedFailedTry(this, failure);
                _administrationTevents.PublishTessageTryFailed(AsFailingTessage(), failure);
                return true;
@@ -243,7 +241,7 @@ partial class Inbox
                _coordinator.StartedWaitingToBeTriedAgain();
                try
                {
-                  await Task.Delay(delay, _stopping).caf();
+                  await _coordinator._clock.DelayAsync(delay, _stopping).caf();
                }
                finally
                {

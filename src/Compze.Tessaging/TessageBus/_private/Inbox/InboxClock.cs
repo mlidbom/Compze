@@ -1,34 +1,31 @@
-using Compze.Abstractions.Time;
-using Compze.Abstractions.Time.Testing;
-using Compze.Threading;
+using Compze.Internals.SystemCE;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
-///<summary>The UTC clock for due work and failure records in one endpoint's inbox.</summary>
-sealed class InboxClock
+///<summary>The consumer's clock, the endpoint's <see cref="TimeProvider"/>, as one endpoint's inbox reads it: when scheduled work and<br/>
+/// tries come due, how long a try has run and a tessage has been failing, and when failures happened.</summary>
+///<remarks>A test that registers a fake <see cref="TimeProvider"/>, which it moves, moves all of these: the timers fire as it passes<br/>
+/// the time they were set for.</remarks>
+sealed partial class InboxClock(TimeProvider clock)
 {
-   internal IUtcTimeTimeSource? TimeSource { private get; set; }
-   internal DateTime UtcNow => TimeSource?.UtcNow ?? UtcTimeSource.UtcNow;
-   internal bool SignalsTimeChanges => TimeSource is ManualUtcTimeSource;
+   readonly TimeProvider _clock = clock;
+
+   internal DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
+
+   ///<summary>The time now, truncated to the whole microseconds that every database Compze supports stores, for a time the inbox<br/>
+   /// stores and reads back.</summary>
+   internal DateTime UtcNowToStore => UtcNow.TruncateToMicroseconds();
 
    internal bool HasReached(DateTime? time) => time is {} instant && instant <= UtcNow;
 
-   ///<summary>The dispatch thread can wait indefinitely when no work needs a timed wake. Recheck a production clock
-   /// at least once per minute while work is pending, since a wall-clock correction can make a relative wait too long.</summary>
-   internal WaitTimeout WaitUntil(DateTime? time)
-   {
-      if(time == null) return WaitTimeout.Infinite;
-      var milliseconds = Math.Ceiling((time.Value - UtcNow).TotalMilliseconds);
-      return WaitTimeout.Milliseconds(Math.Clamp(milliseconds, 0, TimeSpan.FromMinutes(1).TotalMilliseconds));
-   }
+   ///<summary>A timestamp to measure time from with <see cref="ElapsedSince"/>.</summary>
+   internal long Timestamp() => _clock.GetTimestamp();
 
-   internal void WakeOnChange(Action wake)
-   {
-      if(TimeSource is ManualUtcTimeSource manual) manual.Changed += wake;
-   }
+   internal TimeSpan ElapsedSince(long timestamp) => _clock.GetElapsedTime(timestamp);
 
-   internal void StopWakingOnChange(Action wake)
-   {
-      if(TimeSource is ManualUtcTimeSource manual) manual.Changed -= wake;
-   }
+   ///<summary>An alarm on this clock that calls <paramref name="ring"/> when the time it is set for has come. It is set for no<br/>
+   /// time yet.</summary>
+   internal Alarm NewAlarm(Action ring) => new(_clock.CreateTimer(_ => ring(), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan));
+
+   internal Task DelayAsync(TimeSpan delay, CancellationToken cancellationToken) => Task.Delay(delay, _clock, cancellationToken);
 }

@@ -47,7 +47,7 @@ sealed partial class AdministrationTeventDispatcher
 
    ///<summary>Publishes that a try of <paramref name="tessage"/> failed with <paramref name="failure"/>: <see cref="ITessageTryFailed"/>.</summary>
    internal void PublishTessageTryFailed(FailingTessage tessage, Exception failure) =>
-      Publish(_clock.UtcNow.TruncateToMicroseconds(), () => TessageTryFailed.Of(_endpointId, tessage, failure));
+      Publish(_clock.UtcNowToStore, () => TessageTryFailed.Of(_endpointId, tessage, failure));
 
    ///<summary>Publishes that <paramref name="tessage"/> was marked failed at <paramref name="markedFailedUtc"/>, its last try having<br/>
    /// failed with <paramref name="lastFailure"/>: <see cref="ITessageMarkedFailed"/>.</summary>

@@ -1,3 +1,4 @@
+using Compze.Threading;
 using Compze.Threading.Tasks;
 using Compze.Contracts;
 using Compze.DependencyInjection;
@@ -65,17 +66,16 @@ partial class Inbox
          {
             while(true)
             {
-               var wakeAt = _implementation.Read(it => it.NextTimedWakeUtc);
                HandlerExecutionTask? ready = null;
-               //Comparing the deadline under the lock closes the gap between reading it and starting the wait.
-               _implementation.TryUpdateWhen(
-                  it => (ready = it.FirstDispatchableTessage()) != null || it.NextTimedWakeUtc != wakeAt || _clock.HasReached(wakeAt),
+               //Work waiting for its time is woken into the ready line by its alarm: see WorkAwaitingItsTime.
+               _implementation.UpdateWhen(
+                  it => (ready = it.FirstDispatchableTessage()) != null,
                   it =>
                   {
                      it.EnqueueDueWork();
-                     if(ready != null && !it.DispatchIfItsTimeHasCome(ready)) ready = null;
+                     if(!it.DispatchIfItsTimeHasCome(ready!)) ready = null;
                   },
-                  _stopping.Token, _clock.WaitUntil(wakeAt));
+                  _stopping.Token, WaitTimeout.Infinite);
                if(ready != null) return ready;
             }
          }
@@ -239,18 +239,20 @@ partial class Inbox
 
          void StoppedWaitingToBeTriedAgain() => _implementation.Update(implementation => implementation.StoppedWaitingToBeTriedAgain());
 
-         internal void StartClock() => _clock.WakeOnChange(WakeForDueWork);
+         ///<summary>From now on, work waiting for its time is woken into the ready line when it comes due by the<br/>
+         /// <see cref="InboxClock"/>.</summary>
+         internal void StartClock() => _implementation.Update(it => it.StartWakingDueWorkWith(WakeForDueWork));
 
          void WakeForDueWork() => _implementation.Update(it => it.EnqueueDueWork());
 
          public void Dispose()
          {
-            _clock.StopWakingOnChange(WakeForDueWork);
+            _implementation.Update(it => it.Dispose());
             _stopTries.Dispose();
             _stopping.Dispose();
          }
 
-         public class NonThreadsafeImplementation(ITessagesInFlightTracker globalStateTracker, EndpointId endpointId, InboxClock clock)
+         public class NonThreadsafeImplementation(ITessagesInFlightTracker globalStateTracker, EndpointId endpointId, InboxClock clock) : IDisposable
          {
             const int MaxConcurrentlyExecutingHandlers = 20;
             readonly ITessagesInFlightTracker _globalStateTracker = globalStateTracker;
@@ -357,7 +359,13 @@ partial class Inbox
                _tessagesWaitingToExecute.Add(execution);
             }
 
-            internal DateTime? NextTimedWakeUtc => TakesTessagesSentToItselfIntoTheLine ? _workAwaitingItsTime.NextTimedWakeUtc : null;
+            internal void StartWakingDueWorkWith(Action wakeForDueWork)
+            {
+               _workAwaitingItsTime.StartWakingWith(wakeForDueWork);
+               EnqueueDueWork();
+            }
+
+            public void Dispose() => _workAwaitingItsTime.Dispose();
 
             internal void EnqueueDueWork()
             {

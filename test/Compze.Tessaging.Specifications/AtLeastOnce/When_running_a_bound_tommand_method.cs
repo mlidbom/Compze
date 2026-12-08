@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Compze.Abstractions.Time.Testing;
+using Microsoft.Extensions.Time.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
@@ -26,7 +26,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
 {
    static readonly TimeSpan Limit = TimeSpan.FromMinutes(2);
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
-   readonly ManualUtcTimeSource _clock = new(new DateTime(2045, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+   readonly FakeTimeProvider _clock = new(new DateTime(2045, 1, 1, 0, 0, 0, DateTimeKind.Utc));
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
       ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
    readonly IThreadGate _bodyGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
@@ -79,7 +79,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
    {
       await _sender.SendAsync(new OutsideStep(2));
       await _entered.Task.WaitAsync(Patience);
-      _clock.UtcNow += Limit;
+      _clock.Advance(Limit);
       await _failed.Task.WaitAsync(Patience);
       _committed.Task.IsCompleted.Must().BeFalse();
       _bodyGate.Open();
@@ -137,7 +137,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
    BoundDependency Bind()
    {
       if(_bindingFails) throw new InvalidOperationException("Cannot construct the outside method's dependency.");
-      if(_advanceTimeDuringBinding) _clock.UtcNow += Limit + Limit;
+      if(_advanceTimeDuringBinding) _clock.Advance(Limit + Limit);
       return new BoundDependency(_bodyGate);
    }
 
@@ -166,7 +166,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       public static string Name => "BoundTommandMethods";
       public static EndpointId Id { get; } = new(Guid.Parse("01ed3da7-bd20-40d2-b998-431cda5ecb0d"));
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.UseInboxTimeSource(_specification._clock);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(_specification._clock));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings()
          .Register(Scoped.For<BoundDependency>().CreatedBy(_specification.Bind), Scoped.For<LoseCommitReply>().CreatedBy(() => new LoseCommitReply()));
 

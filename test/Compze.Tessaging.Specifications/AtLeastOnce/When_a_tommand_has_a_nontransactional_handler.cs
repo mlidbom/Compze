@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Transactions;
-using Compze.Abstractions.Time.Testing;
+using Microsoft.Extensions.Time.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
@@ -27,7 +27,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
    static readonly DateTime Start = new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-   readonly ManualUtcTimeSource _clock = new(Start);
+   readonly FakeTimeProvider _clock = new(Start);
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
       ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
    readonly ConcurrentQueue<(int Step, int Try, int? Previous)> _tries = new();
@@ -101,11 +101,11 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       //The policy decision may still be committing. The next process can finish it from the recorded failure.
       await _host!.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
       await StartHostAsync();
-      _clock.UtcNow = Start.AddMinutes(1).AddTicks(-10);
+      _clock.SetUtcNow(Start.AddMinutes(1).AddTicks(-10));
       await Send(new NumberedExactlyOnceTommand(10));
       await Await(10);
       _tries.ToArray().Must().SequenceEqual([(4, 1, (int?)null)]);
-      _clock.UtcNow = Start.AddMinutes(1);
+      _clock.SetUtcNow(Start.AddMinutes(1));
       await Await(4);
       _tries.ToArray().Must().SequenceEqual([(4, 1, (int?)null), (4, 2, (int?)null)]);
       _remoteResults.ToArray().Must().SequenceEqual([4]);
@@ -116,14 +116,14 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       _waitForStop = true;
       await Send(new OutsideStep(5));
       await Await(-5);
-      _clock.UtcNow = Start.AddMinutes(2).AddSeconds(-1);
+      _clock.SetUtcNow(Start.AddMinutes(2).AddSeconds(-1));
       var stopping = _worker.StopAsync();
       await _attemptCancelled.Task.WaitAsync(Patience);
-      _clock.UtcNow = Start.AddDays(1); //The old try is still in cancellation cleanup.
+      _clock.SetUtcNow(Start.AddDays(1)); //The old try is still in cancellation cleanup.
       _release.TrySetResult();
       await stopping;
       await _host!.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
-      _clock.UtcNow = Start.AddDays(1);
+      _clock.SetUtcNow(Start.AddDays(1));
       _waitForStop = false;
       await StartHostAsync();
       await Await(5);
@@ -146,7 +146,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       _ignoreTimeoutUntilReleased = true;
       await Send(new OutsideStep(6));
       await Await(-6);
-      _clock.UtcNow = Start.AddMinutes(2);
+      _clock.SetUtcNow(Start.AddMinutes(2));
       await _attemptCancelled.Task.WaitAsync(Patience);
       await _tryFailed.Task.WaitAsync(Patience);
       _remoteResults.ToArray().Must().BeEmpty();
@@ -203,7 +203,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
    {
       public static string Name => "OutsideSteps";
       public static EndpointId Id { get; } = new(Guid.Parse("09f7d8f6-6cb2-4775-a87c-cb751ba9e3f2"));
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.UseInboxTimeSource(scenario._clock);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(scenario._clock));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings()
          .Register(Scoped.For<LoseCompletionReplyOnDisposal>().CreatedBy(() => new LoseCompletionReplyOnDisposal()));
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>

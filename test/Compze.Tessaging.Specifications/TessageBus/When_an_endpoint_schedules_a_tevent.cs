@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Compze.Abstractions.Time.Testing;
+using Microsoft.Extensions.Time.Testing;
 using Compze.Contracts.Exceptions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -24,8 +24,8 @@ namespace Compze.Tessaging.Specifications.TessageBus;
 public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
 {
    static readonly DateTime Start = new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-   readonly ManualUtcTimeSource _clock = new(Start);
-   readonly ManualUtcTimeSource _subscriberClock = new(Start);
+   readonly FakeTimeProvider _clock = new(Start);
+   readonly FakeTimeProvider _subscriberClock = new(Start);
    readonly ConcurrentQueue<TessageId> _locallyObserved = new();
    readonly ConcurrentQueue<TessageId> _remotelyObserved = new();
    readonly TaskCompletionSource _publishedTwo = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -74,10 +74,10 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       ScheduleSynchronously(3, Start.AddDays(1));
       await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), due));
       await StartSubscriberAsync();
-      _clock.UtcNow = due; //The manual clock truncates to a microsecond, one tick short.
+      _clock.SetUtcNow(due.AddTicks(-1));
       await InPublishingUnitOfWork(publisher => publisher.PublishAsync(new NumberedExactlyOnceTevent(1)));
       _local.ToArray().Must().SequenceEqual([1]);
-      _clock.UtcNow = due.AddMicroseconds(1);
+      _clock.SetUtcNow(due);
       await _host.DisposeAsync(); //Waits for the publication and the resulting deliveries.
       _local.ToArray().Must().SequenceEqual([1, 2]);
       _remote.ToArray().Must().SequenceEqual([1, 2]);
@@ -93,7 +93,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       })).Must().ThrowAsync<RollBackTheScheduleException>();
       await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), Start.AddMinutes(1)));
       await _host.DisposeAsync();
-      _clock.UtcNow = Start.AddDays(1);
+      _clock.SetUtcNow(Start.AddDays(1));
       _local.ToArray().Must().BeEmpty();
       _remote.ToArray().Must().BeEmpty();
 
@@ -113,7 +113,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       await InPublishingUnitOfWork(async publisher =>
       {
          await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(1), Start.AddMinutes(1));
-         _clock.UtcNow = Start.AddMinutes(2);
+         _clock.SetUtcNow(Start.AddMinutes(2));
          _local.ToArray().Must().BeEmpty();
          _remote.ToArray().Must().BeEmpty();
       });
@@ -129,11 +129,11 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       _duringParticipation = (_, _) =>
       {
          _duringParticipation = null;
-         _clock.UtcNow = Start;
+         _clock.AdjustTime(Start);
          throw new RollBackTheScheduleException();
       };
       await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), due));
-      _clock.UtcNow = due;
+      _clock.SetUtcNow(due);
       await _failedTry.Task.WaitAsync(TimeSpan.FromSeconds(30));
       await _host.DisposeAsync();
       _local.ToArray().Must().BeEmpty();
@@ -142,7 +142,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       BuildHost();
       await _host.StartAsync();
       await _host.AwaitEndpointsHaveMetEachOtherAsync();
-      _clock.UtcNow = due;
+      _clock.SetUtcNow(due);
       await _remoteHandledTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
       await _host.DisposeAsync();
       _local.ToArray().Must().SequenceEqual([2]);
@@ -160,7 +160,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
             await publisher.PublishAtAsync(new NumberedExactlyOnceTevent(number), due.AddDays(1));
       });
       await _host.DisposeAsync();
-      _clock.UtcNow = due;
+      _clock.SetUtcNow(due);
 
       _retryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero);
       _duringParticipation = (tevent, scope) =>
@@ -194,7 +194,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       var deadline = new NumberedExactlyOnceTevent(2);
       await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(deadline, Start.AddDays(1)));
       await _subscriber.StopAsync();
-      _clock.UtcNow = Start.AddDays(1);
+      _clock.SetUtcNow(Start.AddDays(1));
       await _publishedTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
       _remote.ToArray().Must().BeEmpty();
 
@@ -218,7 +218,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       //Only the new advertisement serves this tommand. Its receipt witnesses the publisher learning the renunciation.
       await sender.SendAsync(new NumberedExactlyOnceTommand(1));
       await renounced.Task.WaitAsync(TimeSpan.FromSeconds(30));
-      _clock.UtcNow = Start.AddDays(1);
+      _clock.SetUtcNow(Start.AddDays(1));
       await _publishedTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
       await replacement.StopAsync();
 
@@ -241,11 +241,11 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
          await publisher.PublishAtAsync(first, Start.AddHours(1));
          await publisher.PublishAtAsync(second, Start.AddHours(1));
       });
-      _subscriberClock.UtcNow = Start.AddDays(1);
+      _subscriberClock.SetUtcNow(Start.AddDays(1));
       var ordinary = new NumberedExactlyOnceTevent(4);
       await InPublishingUnitOfWork(publisher => publisher.PublishAsync(ordinary));
       _local.ToArray().Must().SequenceEqual([4]);
-      _clock.UtcNow = Start.AddHours(1);
+      _clock.SetUtcNow(Start.AddHours(1));
       await _host.DisposeAsync();
       _local.Order().ToArray().Must().SequenceEqual([2, 3, 4]);
       _remote.Order().ToArray().Must().SequenceEqual([2, 3, 4]);
@@ -283,7 +283,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       public static string Name => "ScheduledTeventPublisher";
       public static EndpointId Id { get; } = new(Guid.Parse("54a26665-d492-4bfc-aae7-b4b030ddc976"));
       protected override RetryPolicy? RetryPolicy => specification._retryPolicy;
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.UseInboxTimeSource(specification._clock);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(specification._clock));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
          .ForTevent<INumberedExactlyOnceTevent>(specification.Participate);
@@ -310,7 +310,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       public static string Name => "ScheduledTeventSubscriber";
       public static EndpointId Id { get; } = new(Guid.Parse("d24f30ea-d1bc-47cf-8c37-1560bc479527"));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.UseInboxTimeSource(specification._subscriberClock);
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(specification._subscriberClock));
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
          .ForTevent<INumberedExactlyOnceTevent>(tevent => specification._remotelyObserved.Enqueue(tevent.Id));
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle

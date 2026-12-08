@@ -90,7 +90,7 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
 
       var lastFailure = failure.LastFailure;
       var result = _registration.OnGivingUp(tommand, lastFailure)._assert().NotNull();
-      var utc = _runner.Clock.UtcNow.TruncateToMicroseconds();
+      var utc = _runner.Clock.UtcNowToStore;
       await _runner.Journal.CompleteAsync(_input, failure, result, utc).caf();
       _runner.Administration.PublishTessageMarkedFailed(Description(failure), utc, lastFailure);
       return new Outcome(terminalFailure: originalException ?? new InvalidOperationException(lastFailure.ToString()));

@@ -1,12 +1,11 @@
-using System.Diagnostics;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Threading;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
-///<summary>Arbitrates a domain method's return, timeout and endpoint stop. Its clock starts on the invoking thread
-/// after dependencies have been resolved. Timing ends at the winning decision, even if cancellation cleanup runs longer.</summary>
+///<summary>Arbitrates a domain method's return, timeout and endpoint stop. Its time, by the <see cref="InboxClock"/>, starts on the<br/>
+/// invoking thread after dependencies have been resolved. Timing ends at the winning decision, even if cancellation cleanup runs longer.</summary>
 sealed class TommandTryLifetime : IAsyncDisposable
 {
    readonly InboxClock _clock;
@@ -14,12 +13,11 @@ sealed class TommandTryLifetime : IAsyncDisposable
    readonly CancellationToken _stopping;
    readonly CancellationTokenSource _cancel = new();
    readonly CancellationTokenRegistration _stopRegistration;
-   readonly Timer? _timer;
+   readonly InboxClock.Alarm _timeIsUp;
    readonly IMonitor _monitor = IMonitor.New();
    readonly TaskCompletionSource<End> _ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
    Task _notifying = Task.CompletedTask;
    long? _began;
-   DateTime _beganUtc;
 
    internal enum End { Returned, BindingFailed, Stopped, TimedOut }
 
@@ -28,9 +26,7 @@ sealed class TommandTryLifetime : IAsyncDisposable
       _clock = clock;
       _limit = limit;
       _stopping = stopping;
-      if(!clock.SignalsTimeChanges)
-         _timer = new Timer(static owner => ((TommandTryLifetime)owner!).ClockChanged(), this, Timeout.Infinite, Timeout.Infinite);
-      _clock.WakeOnChange(ClockChanged);
+      _timeIsUp = clock.NewAlarm(TimeMayBeUp);
       _stopRegistration = stopping.Register(() => _monitor.Locked(() => Finish(End.Stopped)));
    }
 
@@ -43,9 +39,8 @@ sealed class TommandTryLifetime : IAsyncDisposable
    internal void BeginInvocation() => _monitor.Locked(() =>
    {
       _stopping.ThrowIfCancellationRequested();
-      _began = Stopwatch.GetTimestamp();
-      _beganUtc = _clock.UtcNow;
-      ArmTimer(_limit);
+      _began = _clock.Timestamp();
+      _timeIsUp.SetToRingIn(_limit, LongestAlarm);
    });
 
    ///<summary>Called as the bound method returns or throws, or when preparing to call it failed.</summary>
@@ -57,20 +52,19 @@ sealed class TommandTryLifetime : IAsyncDisposable
       else Finish(TimeSinceInvocationBegan >= _limit ? End.TimedOut : End.Returned);
    });
 
-   TimeSpan TimeSinceInvocationBegan => _began is not {} start ? TimeSpan.Zero :
-      _clock.SignalsTimeChanges ? TimeSpan.FromTicks(Math.Max(0, (_clock.UtcNow - _beganUtc).Ticks)) : Stopwatch.GetElapsedTime(start);
+   TimeSpan TimeSinceInvocationBegan => _began is not {} start ? TimeSpan.Zero : _clock.ElapsedSince(start);
 
-   void ClockChanged() => _monitor.Locked(() =>
+   ///<summary>The longest a timer can be set for, about 24 days: a longer limit sets it again when it rings.</summary>
+   static readonly TimeSpan LongestAlarm = TimeSpan.FromMilliseconds(int.MaxValue);
+
+   void TimeMayBeUp() => _monitor.Locked(() =>
    {
       if(_began == null || _ended.Task.IsCompleted) return;
       if(_stopping.IsCancellationRequested) { Finish(End.Stopped); return; }
       var left = _limit - TimeSinceInvocationBegan;
       if(left <= TimeSpan.Zero) Finish(End.TimedOut);
-      else ArmTimer(left);
+      else _timeIsUp.SetToRingIn(left, LongestAlarm);
    });
-
-   void ArmTimer(TimeSpan remaining) =>
-      _timer?.Change(TimeSpan.FromMilliseconds(Math.Clamp(Math.Ceiling(remaining.TotalMilliseconds), 1, int.MaxValue)), Timeout.InfiniteTimeSpan);
 
    void Finish(End end)
    {
@@ -84,8 +78,7 @@ sealed class TommandTryLifetime : IAsyncDisposable
    public async ValueTask DisposeAsync()
    {
       await _stopRegistration.DisposeAsync().caf();
-      _clock.StopWakingOnChange(ClockChanged);
-      if(_timer != null) await _timer.DisposeAsync().caf();
+      _timeIsUp.Dispose();
       await _monitor.Locked(() => _notifying).caf();
       _cancel.Dispose();
    }

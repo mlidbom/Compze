@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using Compze.Abstractions;
-using Compze.Abstractions.Time.Testing;
+using Microsoft.Extensions.Time.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
@@ -26,7 +26,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
    static readonly DateTime StartTime = new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-   readonly ManualUtcTimeSource _clock = new(StartTime);
+   readonly FakeTimeProvider _clock = new(StartTime);
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
       ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
    readonly EntityId _reload = EntityId.New();
@@ -60,14 +60,14 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
       resumed.Id.Must().NotBe(original.Id);
       await ResumeReloadAsync(resumed, StartTime.AddMinutes(2));
       await _resumedStepEntered.Task.WaitAsync(Patience);
-      _clock.UtcNow = StartTime.AddMinutes(1);
+      _clock.SetUtcNow(StartTime.AddMinutes(1));
       await _deadlines[original.Id].Task.WaitAsync(Patience);
       ReloadState().Must().Be((Reload.Stage.AwaitingStart, 3));
 
       _confirmReceipt.TrySetResult();
       var receipt = await _confirmedReceipt.Task.WaitAsync(Patience);
       (receipt.TommandId, receipt.Number).Must().Be((original.Id, 1));
-      _clock.UtcNow = StartTime.AddMinutes(2);
+      _clock.SetUtcNow(StartTime.AddMinutes(2));
       await _deadlines[resumed.Id].Task.WaitAsync(Patience);
       ReloadState().Must().Be((Reload.Stage.Completed, 4));
       _receiptsForStartsAcceptedByTheHost.Keys.ToArray().Must().SequenceEqual([_reload]);
@@ -144,7 +144,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
       {
-         endpoint.UseInboxTimeSource(_scenario._clock);
+         endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(_scenario._clock));
          endpoint.Registrar.TeventStore(store => store.Taggregate<Reload>());
       }
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>

@@ -1,4 +1,3 @@
-using Compze.Abstractions.Time;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Administration;
@@ -75,7 +74,6 @@ public abstract class EndpointBuilder
 
    readonly List<EndpointId> _peersNotQueuedFor = [];
    readonly AdministrationSettings _administration = new();
-   readonly InboxClock _inboxClock = new();
    readonly List<AdministrationTeventObserver> _administrationTeventObservers = [];
    HandlerAvailabilityPatience _handlerAvailabilityPatience = Compze.Tessaging._private.HandlerAvailability.HandlerAvailabilityPatience.Default;
    bool _handlerAvailabilityPatienceDeclared;
@@ -279,13 +277,6 @@ public abstract class EndpointBuilder
       return this;
    }
 
-   internal void UseInboxTimeSource(IUtcTimeTimeSource timeSource)
-   {
-      AssertStillComposing();
-      Argument.NotNull(timeSource);
-      _inboxClock.TimeSource = timeSource;
-   }
-
    internal void LimitAdministrationTeventQueuesTo(int capacity)
    {
       AssertStillComposing();
@@ -324,7 +315,7 @@ public abstract class EndpointBuilder
                          Singleton.For<EndpointConfiguration>().Instance(Configuration),
                          Singleton.For<EndpointInstance>().CreatedBy((EndpointConfiguration configuration) => EndpointInstance.CreatedNow(configuration.Id)),
                          Singleton.For<AdministrationSettings>().Instance(_administration),
-                         Singleton.For<InboxClock>().Instance(_inboxClock),
+                         Singleton.For<InboxClock>().CreatedBy((TimeProvider clock) => new InboxClock(clock)),
                          Singleton.For<HandlerAvailabilityPatience>().Instance(_handlerAvailabilityPatience),
                          Singleton.For<ITessagesInFlightTracker>().Instance(_tessagesInFlightTracker ?? new NullOpTessagesInFlightTracker()));
 
