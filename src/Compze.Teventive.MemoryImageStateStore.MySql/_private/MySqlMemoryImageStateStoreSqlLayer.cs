@@ -61,6 +61,8 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    public string? TablesLockHolder() => _processLocks.HolderOf(Schema.TablesLock);
 
+   public Task<string?> TablesLockHolderAsync() => _processLocks.HolderOfAsync(Schema.TablesLock);
+
    ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
    public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)
    {

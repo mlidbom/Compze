@@ -17,7 +17,7 @@ sealed class TaggregateTables : ITaggregateTables
    public async Task RunHoldingTheTablesAsync(string purpose, WaitTimeout waitingAtMost, Func<DbConnection, CancellationToken, Task> batch, CancellationToken cancellationToken = default)
    {
       if(!await _sqlLayer.TryRunHoldingTheTablesLockAsync(purpose, waitingAtMost, session => batch(session, cancellationToken), cancellationToken).caf())
-         throw Refusal(purpose, _sqlLayer.TablesLockHolder(), waitingAtMost);
+         throw Refusal(purpose, await _sqlLayer.TablesLockHolderAsync().caf(), waitingAtMost);
    }
 
    ///<summary>The refusal of the batch for <paramref name="purpose"/>, which waited <paramref name="waited"/> for the tables, which another still<br/>

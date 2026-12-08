@@ -49,6 +49,9 @@ interface IMemoryImageStateStoreSqlLayer
    /// when a take is refused.</summary>
    string? TablesLockHolder();
 
+   ///<summary>As <see cref="TablesLockHolder"/>, holding no thread while it reads.</summary>
+   Task<string?> TablesLockHolderAsync();
+
    ///<summary>The names of the tables, their columns and their lock, the same in every database.</summary>
    static class TableSchemaStrings
    {
