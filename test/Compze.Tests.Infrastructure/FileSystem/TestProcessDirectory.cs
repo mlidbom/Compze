@@ -5,7 +5,7 @@ namespace Compze.Tests.Infrastructure.FileSystem;
 ///<summary>The directory, under the temp folder, that holds every file Compze's specifications and their harness make in a test process,<br/>
 /// such as each <see cref="TemporaryDirectory"/>. The process deletes it, with everything in it, as it exits, so that a test run leaves<br/>
 /// nothing behind in the temp folder: a specification needn't delete what it makes there.</summary>
-///<remarks>It is the same directory as that of Compze.Tessaging.Hosting.Testing, which keeps each testing host's files there. That package<br/>
+///<remarks>It is the same directory as that of Compze.Tessaging.Hosting.Testing, which keeps each testing host's endpoint registry there. That package<br/>
 /// can't share its code for it, so each has its own, and they agree through the environment variable <see cref="Variable"/>, which<br/>
 /// names the directory, and by deriving its name alike. A process that finds the variable naming another directory, as a process a<br/>
 /// test starts inherits it, keeps its files in that one, beside those of the test process it coordinates with, and leaves deleting it<br/>

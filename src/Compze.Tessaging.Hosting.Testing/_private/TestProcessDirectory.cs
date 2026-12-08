@@ -2,9 +2,10 @@ using System.Globalization;
 
 namespace Compze.Tessaging.Hosting.Testing._private;
 
-///<summary>The directory, under the temp folder, that holds every file this package makes in a test process, such as each<br/>
-/// <see cref="TestingEndpointHost"/>'s endpoint registry and the tommand runner locks of its endpoints. The process deletes it, with<br/>
-/// everything in it, as it exits, so that a test run leaves nothing behind in the temp folder.</summary>
+///<summary>The directory, under the temp folder, that holds the files this package makes for a test process alone, such as each<br/>
+/// <see cref="TestingEndpointHost"/>'s endpoint registry. The process deletes it, with everything in it, as it exits, so that a test<br/>
+/// run leaves nothing behind in the temp folder. What test processes share is kept outside it, as the tommand runner locks are<br/>
+/// (<see cref="EnvironmentWithoutTheTestingHostsEndpointRegistry"/>).</summary>
 ///<remarks>The environment variable <see cref="Variable"/> names it. A process that finds the variable naming another directory, as a<br/>
 /// process a test starts inherits it, keeps its files in that one, beside those of the test process it coordinates with, and leaves<br/>
 /// deleting it to that process. Compze's specification harness finds its directory through the same variable, so that a test process<br/>
