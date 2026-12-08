@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Transactions;
-using Compze.Abstractions.Time;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -100,7 +99,7 @@ class EndpointProcessLock
       if(entry == null)
       {
          await AssertTheEndpointIdIsNotRegisteredUnderAnotherNameAsync().caf();
-         if(await _catalog.TryInsertEntryAsync(_endpoint.Name, _endpoint.Id, UtcTimeSource.UtcNow).caf()) return;
+         if(await _catalog.TryInsertEntryAsync(_endpoint.Name, _endpoint.Id, DateTime.UtcNow).caf()) return;
          //A racing process created the entry this instant; the identity asserts below still apply to it.
          entry = (await _catalog.GetEntryByNameAsync(_endpoint.Name).caf())._assert().NotNull();
       }

@@ -1,6 +1,5 @@
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tessaging.Endpoints;
-using Compze.Abstractions.Time;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
@@ -45,7 +44,7 @@ public class Given_a_domain_database_remembering_a_crashed_processes_catalog_ent
    {
       var catalog = _rebornEndpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IEndpointCatalogSqlLayer>();
       await catalog.InitAsync();
-      (await catalog.TryInsertEntryAsync(RebornEndpointDeclaration.Name, RebornEndpointDeclaration.Id, utcNow: UtcTimeSource.UtcNow - TimeSpan.FromHours(1))).Must().BeTrue();
+      (await catalog.TryInsertEntryAsync(RebornEndpointDeclaration.Name, RebornEndpointDeclaration.Id, utcNow: DateTime.UtcNow - TimeSpan.FromHours(1))).Must().BeTrue();
 
       var crashedPredecessorHold = await catalog.TryTakeProcessLockAsync(EndpointProcessLock.LockNameOf(RebornEndpointDeclaration.Name), "running the endpoint as the crashed predecessor", _ => {});
       crashedPredecessorHold.Must().NotBeNull();

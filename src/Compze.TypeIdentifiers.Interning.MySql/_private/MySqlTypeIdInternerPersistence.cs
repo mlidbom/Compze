@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Transactions;
-using Compze.Abstractions.Time;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MySql._internal;
 using Compze.Internals.SystemCE.TransactionsCE;
@@ -104,7 +103,7 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
 
       public int InsertType(string fullyQualifiedName, string spelling)
       {
-         var now = UtcTimeSource.UtcNow;
+         var now = DateTime.UtcNow;
          _connection.UseCommand(command =>
             command.SetCommandText($"INSERT INTO {Types.TableName} ({Types.CurrentName}) VALUES (@{Types.CurrentName})")
                    .AddMediumTextParameter(Types.CurrentName, fullyQualifiedName)
@@ -134,12 +133,12 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
          command.SetCommandText($"INSERT INTO {Strings.TableName} ({Strings.TypeString}, {Strings.TypeId}, {Strings.FirstSeenUtc}) VALUES (@{Strings.TypeString}, @{Strings.TypeId}, @{Strings.FirstSeenUtc})")
                 .AddMediumTextParameter(Strings.TypeString, spelling)
                 .AddParameter(Strings.TypeId, typeId)
-                .AddDateTime2Parameter(Strings.FirstSeenUtc, UtcTimeSource.UtcNow)
+                .AddDateTime2Parameter(Strings.FirstSeenUtc, DateTime.UtcNow)
                 .ExecuteNonQuery());
 
       public void RecordName(int typeId, string fullyQualifiedName)
       {
-         var now = UtcTimeSource.UtcNow;
+         var now = DateTime.UtcNow;
          _connection.UseCommand(command =>
             command.SetCommandText($"INSERT INTO {Names.TableName} ({Names.TypeId}, {Names.Seq}, {Names.FullyQualifiedName}, {Names.FirstSeenUtc}) SELECT @{Names.TypeId}, COALESCE(MAX({Names.Seq}), 0) + 1, @{Names.FullyQualifiedName}, @{Names.FirstSeenUtc} FROM {Names.TableName} WHERE {Names.TypeId} = @{Names.TypeId}")
                    .AddParameter(Names.TypeId, typeId)

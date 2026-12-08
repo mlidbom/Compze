@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Transactions;
-using Compze.Abstractions.Time;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.Internals.SystemCE.TransactionsCE;
@@ -110,14 +109,14 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
                                             """)
                            .AddNVarcharMaxParameter(Types.CurrentName, fullyQualifiedName)
                            .AddNVarcharMaxParameter(Strings.TypeString, spelling)
-                           .AddDateTime2Parameter(Strings.FirstSeenUtc, UtcTimeSource.UtcNow)
+                           .AddDateTime2Parameter(Strings.FirstSeenUtc, DateTime.UtcNow)
                            .ExecuteScalar()));
 
       public void AddSpelling(int typeId, string spelling) => _connection.UseCommand(command =>
          command.SetCommandText($"INSERT INTO {Strings.TableName} ({Strings.TypeString}, {Strings.TypeId}, {Strings.FirstSeenUtc}) VALUES (@{Strings.TypeString}, @{Strings.TypeId}, @{Strings.FirstSeenUtc})")
                 .AddNVarcharMaxParameter(Strings.TypeString, spelling)
                 .AddParameter(Strings.TypeId, typeId)
-                .AddDateTime2Parameter(Strings.FirstSeenUtc, UtcTimeSource.UtcNow)
+                .AddDateTime2Parameter(Strings.FirstSeenUtc, DateTime.UtcNow)
                 .ExecuteNonQuery());
 
       public void RecordName(int typeId, string fullyQualifiedName) => _connection.UseCommand(command =>
@@ -128,7 +127,7 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
                                  """)
                 .AddParameter(Names.TypeId, typeId)
                 .AddNVarcharMaxParameter(Names.FullyQualifiedName, fullyQualifiedName)
-                .AddDateTime2Parameter(Names.FirstSeenUtc, UtcTimeSource.UtcNow)
+                .AddDateTime2Parameter(Names.FirstSeenUtc, DateTime.UtcNow)
                 .ExecuteNonQuery());
    }
 }
