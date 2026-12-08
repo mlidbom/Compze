@@ -101,6 +101,13 @@ await using var endpoint = IEndpointThatFailsItsConnections.ListeningOnANamedPip
 
 The ways a connection can fail are Compze's to add, each a `ConnectionFailure` of its own.
 
+## Where a host keeps its files
+
+A host keeps its files, such as its endpoint registry, in a directory of the test process's own, `Compze/Tests/<process id>` under the temp folder. The test process deletes it, with everything in it, as it exits, so a test run leaves nothing behind in the temp folder; a process that is killed, or crashes, leaves its directory.
+
+- **A file still open as the process exits can't be deleted on Windows,** such as one of a host that was never disposed. The process deletes the rest, and names what it left on standard error, which VSTest keeps in the run's TRX file.
+- **A process the test process starts inherits the directory** through the environment variable `COMPZE_TEST_PROCESS_DIRECTORY`. Its own testing hosts keep their files there, beside those of the hosts it coordinates with, and it leaves deleting the directory to the test process.
+
 ## Installation
 
 ```shell
