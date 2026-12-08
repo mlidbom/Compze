@@ -100,8 +100,10 @@ tables reloads the committed state from storage. A read or reload that times out
 
 Compze.Teventive.MemoryImageStateStore.MemoryPack adds a cache that a store starts from: the snapshots of an earlier start,
 kept with MemoryPack, which a start reads far faster than their JSON. Each class's snapshot type must be one MemoryPack
-serializes, such as a `[MemoryPackable]` class. Each class's cache is in parts of at most 1,000 snapshots, which a start
-reads on several threads, and the store writes it anew whenever a start finds it out of date.
+serializes, such as a `[MemoryPackable]` class. A snapshot may hold an `EntityId`, which the cache writes as its GUID:
+mark each such member with MemoryPack's `[MemoryPackAllowSerialize]`, without which MemoryPack's source generator
+refuses it. Each class's cache is in parts of at most 1,000 snapshots, which a start reads on several threads, and the
+store writes it anew whenever a start finds it out of date.
 
 - **Kept in files:** `files => files.StartingFromAMemoryPackCache().FolderOf<User>("users")` keeps the cache in the
   store's own folder. A start reads only the files that are new, or whose length or last write time changed since.

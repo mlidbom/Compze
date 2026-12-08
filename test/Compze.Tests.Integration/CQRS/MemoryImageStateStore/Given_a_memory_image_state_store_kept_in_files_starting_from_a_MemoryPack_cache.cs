@@ -166,6 +166,36 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       }
    }
 
+   public class after_a_store_adds_a_vocab_and_a_synonym_of_it_and_two_more_stores_start_on_the_folder : Given_a_memory_image_state_store_kept_in_files_starting_from_a_MemoryPack_cache
+   {
+      readonly EntityId _synonymId = new(Guid.NewGuid());
+
+      public after_a_store_adds_a_vocab_and_a_synonym_of_it_and_two_more_stores_start_on_the_folder()
+      {
+         StartAStore();
+         InUnitOfWork(taggregates =>
+         {
+            taggregates.Add(CachedVocab.Create(VocabId, "taberu", "to eat"));
+            taggregates.Add(CachedVocab.Create(_synonymId, "kuu", "to eat", synonymOf: VocabId));
+         });
+         StartAStore();
+         VocabSnapshotsReadFromJson.Forget(VocabId.Value);
+         VocabSnapshotsReadFromJson.Forget(_synonymId.Value);
+         StartAStore();
+      }
+
+      [PCT] public void the_last_store_takes_both_vocabs_from_the_cache_reading_neither_ones_file() =>
+         (VocabSnapshotsReadFromJson.TimesReadOf(VocabId.Value) + VocabSnapshotsReadFromJson.TimesReadOf(_synonymId.Value)).Must().Be(0);
+
+      [PCT] public void the_vocab_has_its_id() => Reader.Get<CachedVocab>(VocabId).Id.Must().Be(VocabId);
+
+      [PCT] public void the_vocab_is_a_synonym_of_no_vocab() => Reader.Get<CachedVocab>(VocabId).SynonymOf.Must().BeNull();
+
+      [PCT] public void the_synonym_has_its_id() => Reader.Get<CachedVocab>(_synonymId).Id.Must().Be(_synonymId);
+
+      [PCT] public void the_synonym_is_a_synonym_of_the_vocab() => Reader.Get<CachedVocab>(_synonymId).SynonymOf.Must().Be(VocabId);
+   }
+
    public class composed_to_keep_a_class_whose_snapshot_type_MemoryPack_doesnt_serialize : Given_a_memory_image_state_store_kept_in_files_starting_from_a_MemoryPack_cache
    {
       [PCT] public void fails_naming_the_snapshot_type() =>

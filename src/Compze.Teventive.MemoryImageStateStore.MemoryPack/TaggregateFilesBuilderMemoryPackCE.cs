@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack;
@@ -10,7 +11,8 @@ public static class TaggregateFilesBuilderMemoryPackCE
       ///<summary>Has the store start from a cache of the snapshots its files held at an earlier start, kept with MemoryPack in the<br/>
       /// store's own folder, so that it reads only the files that are new, or whose length or last write time changed since.</summary>
       ///<remarks>Each class's snapshot type must be one MemoryPack serializes, such as a <c>[MemoryPackable]</c> class: asserted where<br/>
-      /// the store is composed. A change to a snapshot type's fields makes the store read every file of the class once, and write<br/>
+      /// the store is composed. The cache writes an <see cref="EntityId"/> the snapshot holds as its <see cref="Guid"/>: mark each<br/>
+      /// <see cref="EntityId"/> member <c>[MemoryPackAllowSerialize]</c>, without which MemoryPack's source generator refuses it. A change to a snapshot type's fields makes the store read every file of the class once, and write<br/>
       /// the cache anew. So does a power loss or a system crash while a store was open on the files, or within a minute of its writing a file,<br/>
       /// for every class, since it can tear a file and leave its length and last write time as they were: see<br/>
       /// <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.</remarks>

@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack;
@@ -11,7 +12,8 @@ public static class TaggregateRowsBuilderMemoryPackCE
       ///<summary>Has the store start from a cache of the snapshots its rows held at an earlier start, kept with MemoryPack in <paramref name="folder"/>,<br/>
       /// so that a start reads each row's id and the hash of its snapshot, and the snapshots of only the rows that are new or changed since.</summary>
       ///<remarks>Each class's snapshot type must be one MemoryPack serializes, such as a <c>[MemoryPackable]</c> class: asserted where the store<br/>
-      /// is composed. <paramref name="folder"/> is the store's own: the cache keeps a file for each class there, named by the class's name in the<br/>
+      /// is composed. The cache writes an <see cref="EntityId"/> the snapshot holds as its <see cref="Guid"/>: mark each <see cref="EntityId"/><br/>
+      /// member <c>[MemoryPackAllowSerialize]</c>, without which MemoryPack's source generator refuses it. <paramref name="folder"/> is the store's own: the cache keeps a file for each class there, named by the class's name in the<br/>
       /// rows, and writes it whole after a start that read any row or found one gone. A change to a snapshot type's fields makes the store read<br/>
       /// every row of the class once, and write the cache anew.<br/>
       /// The database computes each row's hash whenever the row is written, whatever writes it, so a restored backup or a row changed by hand<br/>

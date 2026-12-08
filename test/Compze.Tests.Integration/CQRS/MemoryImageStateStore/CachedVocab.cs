@@ -16,7 +16,11 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
                     ISnapshotable<CachedVocab, CachedVocabSnapshot>
 {
    static readonly TeventRouting<CachedVocab, ICachedVocabTevent> Appliers = DeclareAppliers(it => it
-     .For<ICachedVocabCreated>(static (vocab, tevent) => vocab.Question = tevent.Question)
+     .For<ICachedVocabCreated>(static (vocab, tevent) =>
+      {
+         vocab.Question = tevent.Question;
+         vocab.SynonymOf = tevent.SynonymOf;
+      })
      .For<ICachedVocabMeaningChanged>(static (vocab, tevent) => vocab.Meaning = tevent.Meaning)
      .For<ICachedVocabQuestionChanged>(static (vocab, tevent) => vocab.Question = tevent.Question)
      .For<ICachedVocabDeleted>(static (_, _) => {}));
@@ -26,10 +30,13 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
    public string Question { get; private set; } = "";
    public string Meaning { get; private set; } = "";
 
-   public static CachedVocab Create(EntityId id, string question, string meaning)
+   ///<summary>The vocab whose meaning this one shares, if any.</summary>
+   public EntityId? SynonymOf { get; private set; }
+
+   public static CachedVocab Create(EntityId id, string question, string meaning, EntityId? synonymOf = null)
    {
       var vocab = new CachedVocab();
-      vocab.Publish(new CachedVocabCreated(id, question));
+      vocab.Publish(new CachedVocabCreated(id, question, synonymOf));
       vocab.ChangeMeaning(meaning);
       return vocab;
    }
@@ -40,27 +47,30 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
 
    public void Delete() => Publish(new CachedVocabDeleted());
 
-   public CachedVocabSnapshot TakeSnapshot() => new() { Id = Id.Value, Question = Question, Meaning = Meaning };
+   public CachedVocabSnapshot TakeSnapshot() => new() { Id = Id, Question = Question, Meaning = Meaning, SynonymOf = SynonymOf };
 
    public void RestoreFrom(CachedVocabSnapshot snapshot)
    {
-      RestoreIdentity(new EntityId(snapshot.Id));
+      RestoreIdentity(snapshot.Id);
       Question = snapshot.Question;
       Meaning = snapshot.Meaning;
+      SynonymOf = snapshot.SynonymOf;
    }
 }
 
-///<summary>A <see cref="CachedVocab"/>'s whole state, as its JSON file or row and the MemoryPack cache hold it.</summary>
+///<summary>A <see cref="CachedVocab"/>'s whole state, as its JSON file or row and the MemoryPack cache hold it. Its <see cref="EntityId"/>s are<br/>
+/// marked <see cref="MemoryPackAllowSerializeAttribute"/>, as a consumer marks them, for the cache to write them.</summary>
 [MemoryPackable]
 partial class CachedVocabSnapshot
 {
-   public Guid Id { get; init; }
+   [MemoryPackAllowSerialize] public EntityId Id { get; init; } = null!;
    public string Question { get; init; } = "";
    public string Meaning { get; init; } = "";
+   [MemoryPackAllowSerialize] public EntityId? SynonymOf { get; init; }
 
    ///<summary>Tells <see cref="VocabSnapshotsReadFromJson"/> that the store's serializer has read this snapshot from its JSON: MemoryPack, which<br/>
    /// reads it from a load cache, calls no such method.</summary>
-   [OnDeserialized] void TellTheWatch(StreamingContext _) => VocabSnapshotsReadFromJson.Read(Id);
+   [OnDeserialized] void TellTheWatch(StreamingContext _) => VocabSnapshotsReadFromJson.Read(Id.Value);
 }
 
 ///<summary>The same vocab note, as a later version of the program keeps it: its snapshot has one field more, so a cache written for<br/>
@@ -69,7 +79,11 @@ class CachedVocabWithTags : Taggregate<CachedVocabWithTags, ICachedVocabTevent, 
                             ISnapshotable<CachedVocabWithTags, CachedVocabWithTagsSnapshot>
 {
    static readonly TeventRouting<CachedVocabWithTags, ICachedVocabTevent> Appliers = DeclareAppliers(it => it
-     .For<ICachedVocabCreated>(static (vocab, tevent) => vocab.Question = tevent.Question)
+     .For<ICachedVocabCreated>(static (vocab, tevent) =>
+      {
+         vocab.Question = tevent.Question;
+         vocab.SynonymOf = tevent.SynonymOf;
+      })
      .For<ICachedVocabMeaningChanged>(static (vocab, tevent) => vocab.Meaning = tevent.Meaning)
      .For<ICachedVocabDeleted>(static (_, _) => {}));
 
@@ -77,15 +91,17 @@ class CachedVocabWithTags : Taggregate<CachedVocabWithTags, ICachedVocabTevent, 
 
    string Question { get; set; } = "";
    public string Meaning { get; private set; } = "";
+   EntityId? SynonymOf { get; set; }
    IReadOnlyList<string> Tags { get; set; } = [];
 
-   public CachedVocabWithTagsSnapshot TakeSnapshot() => new() { Id = Id.Value, Question = Question, Meaning = Meaning, Tags = [..Tags] };
+   public CachedVocabWithTagsSnapshot TakeSnapshot() => new() { Id = Id, Question = Question, Meaning = Meaning, SynonymOf = SynonymOf, Tags = [..Tags] };
 
    public void RestoreFrom(CachedVocabWithTagsSnapshot snapshot)
    {
-      RestoreIdentity(new EntityId(snapshot.Id));
+      RestoreIdentity(snapshot.Id);
       Question = snapshot.Question;
       Meaning = snapshot.Meaning;
+      SynonymOf = snapshot.SynonymOf;
       Tags = snapshot.Tags;
    }
 }
@@ -94,9 +110,10 @@ class CachedVocabWithTags : Taggregate<CachedVocabWithTags, ICachedVocabTevent, 
 [MemoryPackable]
 partial class CachedVocabWithTagsSnapshot
 {
-   public Guid Id { get; init; }
+   [MemoryPackAllowSerialize] public EntityId Id { get; init; } = null!;
    public string Question { get; init; } = "";
    public string Meaning { get; init; } = "";
+   [MemoryPackAllowSerialize] public EntityId? SynonymOf { get; init; }
    public List<string> Tags { get; init; } = [];
 }
 
@@ -114,11 +131,13 @@ abstract class CachedVocabTevent : TaggregateTevent, ICachedVocabTevent
 interface ICachedVocabCreated : ICachedVocabTevent, ITaggregateCreatedTevent
 {
    string Question { get; }
+   EntityId? SynonymOf { get; }
 }
 
-class CachedVocabCreated(EntityId id, string question) : CachedVocabTevent(id), ICachedVocabCreated
+class CachedVocabCreated(EntityId id, string question, EntityId? synonymOf = null) : CachedVocabTevent(id), ICachedVocabCreated
 {
    public string Question { get; private set; } = question;
+   public EntityId? SynonymOf { get; private set; } = synonymOf;
 }
 
 interface ICachedVocabMeaningChanged : ICachedVocabTevent

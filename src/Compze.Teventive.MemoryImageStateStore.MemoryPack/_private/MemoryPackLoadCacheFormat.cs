@@ -19,6 +19,10 @@ sealed class MemoryPackLoadCacheFormat : ILoadCacheFormat
 {
    static readonly MethodInfo IsRegistered = typeof(MemoryPackFormatterProvider).GetMethod(nameof(MemoryPackFormatterProvider.IsRegistered))!;
 
+   ///<summary>Registers the formatters of the Compze types a snapshot may hold, before any cache is read or written: each cache is read and<br/>
+   /// written through an instance of this class, and this runs before the first instance is made.</summary>
+   static MemoryPackLoadCacheFormat() => MemoryPackFormatterProvider.Register(EntityIdFormatter.Instance);
+
    ///<summary>What a cache of this format begins with, and one of an earlier format doesn't: such a cache is read as holding nothing, and<br/>
    /// written anew, as one for another shape of the snapshot type is.</summary>
    static ReadOnlySpan<byte> FormatMark => "CzMemImgLoadCache2"u8;

@@ -107,6 +107,8 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
          [PCT] public void it_has_the_vocab_with_its_meaning() => TheVocabsMeaningIn(TheMemoryImage).Must().Be("to eat");
 
+         [PCT] public void it_has_the_vocab_with_its_id() => ReaderOf(TheMemoryImage).Get<CachedVocab>(VocabId).Id.Must().Be(VocabId);
+
          [PCT] public void it_takes_the_vocab_from_the_cache_reading_none_of_its_rows_json() => TimesTheVocabsJsonWasRead.Must().Be(0);
 
          [PCT] public void its_index_finds_the_vocab_by_its_question() =>
@@ -114,6 +116,30 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
          [PCT] public void loading_from_the_tables_again_reports_nothing_changed() =>
             TheStoreOf(TheMemoryImage).LoadFromStorage().Must().Satisfy(it => it.Added.Count == 0 && it.Changed.Count == 0 && it.Removed.Count == 0);
+      }
+
+      public class and_a_unit_of_work_adds_a_synonym_of_the_vocab_and_two_more_memory_images_start : after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts
+      {
+         readonly EntityId _synonymId = new(Guid.NewGuid());
+
+         public and_a_unit_of_work_adds_a_synonym_of_the_vocab_and_two_more_memory_images_start()
+         {
+            InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.Add(CachedVocab.Create(_synonymId, "kuu", "to eat", synonymOf: VocabId)));
+            StartTheNextMemoryImage();
+            VocabSnapshotsReadFromJson.Forget(_synonymId.Value);
+            StartTheNextMemoryImage();
+         }
+
+         CachedVocab TheSynonym => ReaderOf(TheMemoryImage).Get<CachedVocab>(_synonymId);
+
+         [PCT] public void the_last_memory_image_takes_both_vocabs_from_the_cache_reading_neither_ones_row() =>
+            (TimesTheVocabsJsonWasRead + VocabSnapshotsReadFromJson.TimesReadOf(_synonymId.Value)).Must().Be(0);
+
+         [PCT] public void the_vocab_is_a_synonym_of_no_vocab() => ReaderOf(TheMemoryImage).Get<CachedVocab>(VocabId).SynonymOf.Must().BeNull();
+
+         [PCT] public void the_synonym_has_its_id() => TheSynonym.Id.Must().Be(_synonymId);
+
+         [PCT] public void the_synonym_is_a_synonym_of_the_vocab() => TheSynonym.SynonymOf.Must().Be(VocabId);
       }
 
       public class and_a_unit_of_work_changes_the_vocabs_meaning_and_a_third_memory_image_starts : after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts

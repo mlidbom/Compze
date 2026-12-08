@@ -34,12 +34,12 @@ class ThreadRecordingVocab : Taggregate<ThreadRecordingVocab, ICachedVocabTevent
       return vocab;
    }
 
-   public CachedVocabSnapshot TakeSnapshot() => new() { Id = Id.Value, Question = Question, Meaning = Meaning };
+   public CachedVocabSnapshot TakeSnapshot() => new() { Id = Id, Question = Question, Meaning = Meaning };
 
    public void RestoreFrom(CachedVocabSnapshot snapshot)
    {
       _restoringThreads.Restoring();
-      RestoreIdentity(new EntityId(snapshot.Id));
+      RestoreIdentity(snapshot.Id);
       Question = snapshot.Question;
       Meaning = snapshot.Meaning;
    }
