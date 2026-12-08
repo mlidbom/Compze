@@ -37,6 +37,20 @@ public abstract class ComponentRegistration
    internal bool AllowSingletonDependent { get; }
    internal bool AllowScopedDependent { get; }
 
+   ///<summary>Whether the container registered this itself, as the default for a service that nothing else registered, such as<br/>
+   /// <see cref="TimeProvider.System"/> for <see cref="TimeProvider"/>. A clone or a child container doesn't copy it: it decides<br/>
+   /// again when it is built, so that a registration of its own may supply the service instead.</summary>
+   internal bool IsADefaultTheContainerSupplied { get; private init; }
+
+   ///<summary>Registers <see cref="TimeProvider.System"/> as the container's clock, for a container in which nothing registered a<br/>
+   /// <see cref="TimeProvider"/>.</summary>
+   internal static ComponentRegistration TheSystemClockAsTheContainersDefault() =>
+      new ComponentRegistration<TimeProvider>(Lifestyle.Singleton,
+                                              serviceTypes: [typeof(TimeProvider)],
+                                              InstantiationSpec.FromInstance(TimeProvider.System),
+                                              dependencyTypes: [],
+                                              isComponentSetMember: false) { IsADefaultTheContainerSupplied = true };
+
    protected ComponentRegistration(Lifestyle lifestyle,
                                   IEnumerable<Type> serviceTypes,
                                   InstantiationSpec instantiationSpec,

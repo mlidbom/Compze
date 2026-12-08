@@ -57,11 +57,15 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
       var cloneBuilder = CreateConcreteBuilder();
       cloneBuilder.IsClone = true;
 
-      _registrations
+      RegistrationsToCopy()
         .ForEach(action: registration => cloneBuilder.Registrar.Register(registration.CreateCloneRegistration(sourceRootResolver)));
 
       return cloneBuilder;
    }
+
+   ///<summary>The registrations a clone or a child container copies: all but the defaults the container supplied itself, which it<br/>
+   /// supplies again when it is built, unless a registration of its own supplies the service.</summary>
+   IEnumerable<ComponentRegistration> RegistrationsToCopy() => _registrations.Where(it => !it.IsADefaultTheContainerSupplied);
 
    IContainerBuilder IDependencyInjectionContainer.CreateChildContainerBuilder() => CreateChildContainerBuilder();
 
@@ -71,10 +75,10 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
       IRootResolver parentRootResolver = (IRootResolver)this;
       var childBuilder = CreateConcreteBuilder();
 
-      _registrations.Where(it => !it.IsComponentSetMember)
+      RegistrationsToCopy().Where(it => !it.IsComponentSetMember)
                     .ForEach(registration => childBuilder.Registrar.Register(registration.CreateChildRegistration(parentRootResolver)));
 
-      _registrations.Where(it => it.IsComponentSetMember)
+      RegistrationsToCopy().Where(it => it.IsComponentSetMember)
                     .GroupBy(it => it.ServiceTypes.Single())
                     .ForEach(RegisterComponentSetInChild);
 

@@ -26,6 +26,7 @@ public abstract class ContainerBuilder : IContainerBuilder
       _built = true;
       Options = options ?? ContainerOptions.Default;
       AddAssociatedRegistrations();
+      SupplyTheSystemClockUnlessAClockIsRegistered();
       AddComponentSetRegistrations();
       AssertLifeStyleCombinationsAreValid();
       AssertTheRootCanResolveTheServicesResolvedFromIt();
@@ -79,6 +80,14 @@ public abstract class ContainerBuilder : IContainerBuilder
    public IReadOnlyList<ComponentRegistration> RegisteredComponents() => _registeredComponents;
 
    internal bool IsRegistered(Type serviceType) => _registeredComponents.ProvideService(serviceType);
+
+   ///<summary>Every container has a clock: the <see cref="TimeProvider"/> registered in it, or else <see cref="TimeProvider.System"/>.<br/>
+   /// Decided when the container is built, so that a registration of a clock replaces the default wherever it comes among the<br/>
+   /// registrations.</summary>
+   void SupplyTheSystemClockUnlessAClockIsRegistered()
+   {
+      if(!IsRegistered(typeof(TimeProvider))) _registeredComponents.Add([ComponentRegistration.TheSystemClockAsTheContainersDefault()]);
+   }
 
    void AssertLifeStyleCombinationsAreValid() =>
       _registeredComponents.ForEach(consumer =>
