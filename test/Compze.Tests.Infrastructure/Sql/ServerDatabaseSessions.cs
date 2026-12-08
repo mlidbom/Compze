@@ -21,6 +21,15 @@ public static class ServerDatabaseSessions
    ///<summary>Ends only <paramref name="fixtureConnection"/>'s session on the reserved <paramref name="database"/>.</summary>
    public static void EndTheSessionOf(IReservedDatabase database, DbConnection fixtureConnection) => EndSessionsOn(database, fixtureConnection);
 
+   ///<summary>Whether <paramref name="failure"/>, of a command on a connection whose session the server ended, is the driver reporting just that:<br/>
+   /// as when disposing what held the session tries to release a lock on it.</summary>
+   public static bool SayTheServerEndedTheSession(DbException failure) => failure switch
+   {
+      SqlException sqlServer => sqlServer.Class >= 20,
+      PostgresException postgreSql => postgreSql.SqlState == PostgresErrorCodes.AdminShutdown,
+      _ => failure.InnerException is IOException
+   };
+
    static void EndSessionsOn(IReservedDatabase database, DbConnection? fixtureConnection)
    {
       using var control = database.OpenASessionOfItsOwn();
