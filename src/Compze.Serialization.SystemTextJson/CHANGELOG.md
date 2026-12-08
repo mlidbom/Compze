@@ -4,6 +4,10 @@ All notable changes to Compze.Serialization.SystemTextJson will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.23-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.12.0-alpha (was 0.11.0-alpha), Compze.Tessaging 0.34.0-alpha (was 0.33.5-alpha), Compze.Teventive 0.17.0-alpha (was 0.16.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.4.22-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.33.5-alpha (was 0.33.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

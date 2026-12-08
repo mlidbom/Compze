@@ -4,9 +4,13 @@ All notable changes to Compze.Abstractions will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.11.0-alpha
+## 0.12.0-alpha
 
 - **Breaking: the time source is gone:** `IUtcTimeTimeSource`, `DateTimeNowTimeSource`, the static `UtcTimeSource` with its testing override, and `ManualUtcTimeSource`. Compze reads and waits on time through .NET's `TimeProvider`, which a container registers, `TimeProvider.System` when it registers none. A test registers a `FakeTimeProvider`, from Microsoft.Extensions.TimeProvider.Testing, so that its code and Compze's see the same time.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.17.0-alpha (was 0.16.0-alpha), Compze.Internals.SystemCE 0.21.0-internal (was 0.20.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.11.0-alpha
+
 - **`Option.FromNullable(value)` turns a value that may be null into an `Option<T>`:** `None` for null, and `Some` holding the value otherwise. It takes a reference that may be null, such as `string?` or an interface, and a `Nullable<T>`, such as `int?`. Where your own code produces the null, returning an `Option<T>` from there is usually the better fix.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

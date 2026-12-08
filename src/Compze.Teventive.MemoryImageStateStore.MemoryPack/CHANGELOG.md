@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MemoryPack will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.3-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.4.2-alpha
 
 - **A snapshot the cache holds may hold Compze's `EntityId`,** which the cache writes as its GUID. Mark each `EntityId` member, nullable or not, with MemoryPack's `[MemoryPackAllowSerialize]`: MemoryPack's source generator refuses the member without it. The package registers the formatter itself, before any cache is read or written. It writes an `EntityId` as MemoryPack writes a `[MemoryPackable]` class whose one member is the GUID, so a cache written by a formatter of the consumer's own that did the same stays readable.

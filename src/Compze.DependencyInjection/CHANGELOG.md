@@ -4,9 +4,13 @@ All notable changes to Compze.DependencyInjection will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.16.0-alpha
+## 0.17.0-alpha
 
 - **Every container has a clock: the `TimeProvider` registered in it, or else `TimeProvider.System`.** The container decides when it is built, so a registration of your own clock, such as a test's `FakeTimeProvider`, replaces the default wherever it comes among the registrations. A clone or a child container doesn't copy the default: it decides again when it is built, so a test's clone of a suite's container can register its own clock.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.11.0-alpha (was 0.10.0-alpha), Compze.Internals.SystemCE 0.21.0-internal (was 0.20.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.16.0-alpha
+
 - **Breaking: `IComponentRegistrar.TryGetTestingRegistrar<T>()` is gone,** and with it the way a registrar of a consumer's own could answer production wiring with a testing substitute. Nothing in Compze called it. A test composes its components on its root container instead, by calling their published registrations, such as `PgSqlTestDatabases()`, before the production registrations run: [Compze.Tessaging.Hosting.Testing's README](https://github.com/mlidbom/Compze/blob/main/src/Compze.Tessaging.Hosting.Testing/README.md) shows how.
 - **Breaking: a container builder creates its own registrar, and a consumer can no longer supply one.** `ComponentRegistrar` is internal, and `IComponentRegistrar.Clone()` is gone. Of what only a container adapter of your own would use, `ContainerBuilder`'s constructor takes no registrar, `DependencyInjectionContainer`'s constructor takes no source registrar, and `DependencyInjectionContainer.CreateConcreteBuilder()` takes no registrar.
 

@@ -4,10 +4,14 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.33.5-alpha
+## 0.34.0-alpha
 
 - **Breaking: the administration's times are `DateTimeOffset`s, with offset zero:** `FailedTessage.MarkedFailedUtc` and `ITessageMarkedFailed.MarkedFailedUtc` are `MarkedFailedAt`, `IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFromUtc` is `ReadFailedTessagesFrom`, and `EndpointAdministration.FailedTessagesMarkedSince` and `FailedTessagesOf` take a `DateTimeOffset`.
 - **Breaking: an endpoint's inbox runs on the endpoint's clock, the `TimeProvider` in its container, `TimeProvider.System` unless you register one.** When a scheduled tevent comes due, the times of failure marks, the delay before a failed tessage is tried again, how long a tessage has been failing, which a retry policy's time limit is measured against, and a nontransactional tommand handler's try limit all follow it. The delays between tries and the failing time ran on the machine's time before, whatever the inbox's clock. A test that registers Microsoft's `FakeTimeProvider` (Microsoft.Extensions.TimeProvider.Testing) moves them all, and moving it to or past a time something is due at wakes the inbox before the move returns; a test that freezes it holds back a failing tessage's next try until it moves it. Compze's own waits, such as for locks, connections and transport deadlines, stay on the machine's time.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.12.0-alpha (was 0.11.0-alpha), Compze.DependencyInjection 0.17.0-alpha (was 0.16.0-alpha), Compze.Tessaging.Abstractions 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.33.5-alpha
+
 - **A tommand an exactly-once endpoint sends itself can no longer leave the endpoint unable to stop when registering for the end of its sender's transaction fails.** The inbox counted the send among those its stop waits for, and then registered for the end of the sender's transaction, which ends it there. Registering throws when that transaction is already disposed. The send then failed, but the count stayed up, and every later stop of the endpoint waited for it until the 5 seconds a forced stop allows had passed, and kept the endpoint's process lock. Now a failed registration takes the send back off the count before the send throws.
 
 ## 0.33.4-alpha
