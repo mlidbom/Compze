@@ -2,16 +2,17 @@ using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
+using Compze.Teventive.MemoryImageStateStore.Testing;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
-using Xunit;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -53,7 +54,6 @@ public class ExperimentWhenAUnitOfWorksTransactionEndsBeforeItChangesATaggregate
          Transaction.Current!.Rollback(new TimeoutException("The transaction's timeout passed before it completed."));
          StoredVocab.Create(updater, EntityId.New(), "taberu");
       })).Must().Throw<Exception>().Which;
-      TestContext.Current.SendDiagnosticMessage($"THROWN: {thrown}");
       Console.WriteLine($"THROWN: {thrown}");
       thrown.Message.Must().Be("print it");
    }
