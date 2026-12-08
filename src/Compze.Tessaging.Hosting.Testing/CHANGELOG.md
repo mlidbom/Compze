@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.17.6-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.15.5-alpha (was 0.15.4-alpha), Compze.Tessaging 0.33.4-alpha (was 0.33.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.17.5-alpha
 
 - **A test process leaves no files of its testing hosts in the temp folder once it exits: each `TestingEndpointHost`'s endpoint registry is kept in a directory of the test process's own, `Compze/Tests/<process id>` under the temp folder, which the process deletes as it exits.** Before, a host whose disposal never ran, as when its test failed first, left its registry in `Compze/Tests/TestingHostEndpointRegistries` for good. The tommand runner locks stay in `Compze/Tests/TommandRunners`, shared by every test process, so that the next test process takes over an endpoint whose test process was killed while it ran. A file still open as the process exits, such as one of a host that was never disposed, can't be deleted on Windows: the process deletes the rest, and names what it left on standard error, which VSTest keeps in the run's TRX file. A process that is killed, or crashes, leaves its directory behind. A process the test process starts inherits the directory through the environment variable `COMPZE_TEST_PROCESS_DIRECTORY`, keeps its testing hosts' files there, and leaves deleting it to the test process. Once no test process of an earlier version runs on the machine, delete `Compze/Tests/TestingHostEndpointRegistries` under the temp folder: nothing uses it any more.
