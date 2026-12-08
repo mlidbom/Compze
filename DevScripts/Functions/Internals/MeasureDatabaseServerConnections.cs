@@ -143,17 +143,17 @@ sealed class ServersOfADbPoolService
    ///<summary>Each server the service's configuration names and it doesn't own, as the service names it, such as <c>MySQL at localhost:3306</c>.</summary>
    internal IReadOnlyList<string> NotOwned { get; }
 
-   ///<summary>Asks the service at <paramref name="address"/>, by the DbPool service tool that this checkout's tool manifest pins.</summary>
+   ///<summary>Asks the service at <paramref name="address"/>, by the DbPool service tool that this checkout's tool manifest pins, for its<br/>
+   /// status as JSON.</summary>
    internal static ServersOfADbPoolService Read(string address)
    {
-      var status = DbPoolServiceTool("status", "--service", address);
-      //todo:compze: DbPool's status command prints its snapshot only for people to read. Once it can print it as JSON, read the SQL
-      //   instances' engines, servers and whether the service owns them from that, and delete this matching of its text.
-      var instances = Regex.Matches(status, @"^\s+(?<engine>PostgreSQL|MySQL|SQL Server) at (?<address>\S+)\s+(?<owned>yes|no)\s", RegexOptions.Multiline);
-      if(instances.Count == 0) throw new InvalidOperationException($"The DbPool service at {address} named no SQL instance in its status:{Environment.NewLine}{status}");
+      var json = DbPoolServiceTool("status", "--service", address, "--json");
+      var status = JsonSerializer.Deserialize<StatusOfADbPoolService>(json, StatusOfADbPoolService.HowItIsRead)
+                ?? throw new InvalidOperationException($"The DbPool service at {address} printed no status:{Environment.NewLine}{json}");
+      if(status.Instances.Count == 0) throw new InvalidOperationException($"The DbPool service at {address} named no SQL instance in its status:{Environment.NewLine}{json}");
       return new ServersOfADbPoolService(address,
-         [..instances.Where(it => it.Groups["owned"].Value == "yes").Select(it => new MeasuredServer(SqlEngines.Named(it.Groups["engine"].Value), it.Groups["address"].Value))],
-         [..instances.Where(it => it.Groups["owned"].Value == "no").Select(it => $"{it.Groups["engine"].Value} at {it.Groups["address"].Value}")]);
+         [..status.Instances.Where(it => it.IsOwned).Select(it => it.AsMeasuredServer(address))],
+         [..status.Instances.Where(it => !it.IsOwned).Select(it => it.Server)]);
    }
 
    static string DbPoolServiceTool(params string[] arguments)
@@ -182,19 +182,41 @@ sealed class ServersOfADbPoolService
    }
 }
 
+///<summary>What the measurement reads of the JSON that a DbPool service's <c>status --json</c> prints: its SQL instances. The JSON has much<br/>
+/// more, which the service's README lists.</summary>
+sealed class StatusOfADbPoolService
+{
+   internal static readonly JsonSerializerOptions HowItIsRead = new() { Converters = { new JsonStringEnumConverter() } };
+
+   public required IReadOnlyList<SqlInstanceOfADbPoolService> Instances { get; init; }
+}
+
+///<summary>A SQL instance a DbPool service's configuration names, as its <c>status --json</c> prints it.</summary>
+sealed class SqlInstanceOfADbPoolService
+{
+   public required SqlEngine Engine { get; init; }
+
+   ///<summary>The instance as the service names it, such as <c>MySQL at localhost:3306</c>.</summary>
+   public required string Server { get; init; }
+
+   ///<summary>Where the service reaches the instance: <c>host:port</c> for PostgreSQL and MySQL, SQL Server's data source. Null from a service<br/>
+   /// of DbPool 0.28.1-alpha or earlier, which doesn't say.</summary>
+   public string? Address { get; init; }
+
+   ///<summary>Why the service doesn't own the instance, or null when it does.</summary>
+   public string? WhyNotOwned { get; init; }
+
+   internal bool IsOwned => WhyNotOwned is null;
+
+   ///<summary>The instance as the measurement measures it, of the service at <paramref name="serviceAddress"/>.</summary>
+   internal MeasuredServer AsMeasuredServer(string serviceAddress) =>
+      new(Engine, Address ?? throw new InvalidOperationException($"The DbPool service at {serviceAddress} doesn't say where it reaches {Server}, as a service of DbPool 0.28.1-alpha or earlier doesn't: upgrade it."));
+}
+
 enum SqlEngine { PostgreSql, MySql, MicrosoftSql }
 
 static class SqlEngines
 {
-   ///<summary>The engine a DbPool service's status names, as a person names it, such as <c>SQL Server</c>.</summary>
-   internal static SqlEngine Named(string name) => name switch
-   {
-      "PostgreSQL" => SqlEngine.PostgreSql,
-      "MySQL"      => SqlEngine.MySql,
-      "SQL Server" => SqlEngine.MicrosoftSql,
-      _            => throw new ArgumentOutOfRangeException(nameof(name), name, "A DbPool service lends on three engines.")
-   };
-
    internal static string Name(this SqlEngine engine) => engine switch
    {
       SqlEngine.PostgreSql   => "PostgreSQL",
