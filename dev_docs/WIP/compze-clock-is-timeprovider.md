@@ -1,6 +1,7 @@
 # Compze's clock becomes .NET's TimeProvider
 
-Status: designed, awaiting Magnus's decisions on topic 30163ce11d754287929bd5560febe446 (2026-12-08). Nothing is built yet.
+Status: being decided with Magnus on topic 30163ce11d754287929bd5560febe446 (2026-12-08). Decided: decision 1. Nothing
+is built yet.
 
 ## The goal
 
@@ -21,11 +22,13 @@ Compze's own time source goes: `IUtcTimeTimeSource`, `DateTimeNowTimeSource`, th
 | `UtcTimeSource.UtcNow`, `UtcTimeSource.Test` (`TestingTimeSourceAdapter`, `TimeSourceOverride`) | Gone. Nothing static. |
 | `ManualUtcTimeSource` | Gone. A test registers a `FakeTimeProvider`. |
 | `EndpointBuilderCE.UseInboxTimeSource`, `UseFailureMarkTimeSource` (Compze.Tessaging.Hosting.Testing) | Gone. A test registers its `FakeTimeProvider` in the endpoint's `Registrar`. |
-| `ITaggregateTevent.UtcTimeStamp`: stamped at publish from the static | Stamped at publish from the clock of the taggregate's unit of work: [decision 1](#1-how-a-taggregates-tevents-get-their-time). |
+| `ITaggregateTevent.UtcTimeStamp`: stamped at publish from the static | Stamped at publish from the clock the taggregate was built with: [decision 1](#1-how-a-taggregates-tevents-get-their-time). |
+| A taggregate is built with `new` by the consumer's code | Built by the store it goes into, `ITaggregateStoreUpdater.Create<TTaggregate>()`, whose constructor takes a `TaggregateDependencies` (working name) and passes it to `Taggregate`'s. |
 | `PublishAt`, `PublishAtAsync`, `EndpointAdministration.FailedTessagesMarkedSince`, `FailedTessagesOf`, `FailedTessage.MarkedFailedUtc`: `DateTime` with `Kind` `Utc` | Read against the endpoint's `TimeProvider`; `DateTimeOffset` if [decision 4](#4-datetimeoffset-at-the-public-boundary) says so. |
 
-No public Compze sname is added: the consumer's API is the BCL's `TimeProvider` and the container's ordinary
-registration, `Singleton.For<TimeProvider>().Instance(clock)`.
+Added: `TaggregateDependencies`, `ITaggregateInstantiator` and `ITaggregateStoreUpdater.Create`, for decision 1. For the
+clock itself the consumer's API is the BCL's `TimeProvider` and the container's ordinary registration,
+`Singleton.For<TimeProvider>().Instance(clock)`.
 
 ## Decisions
 
@@ -57,7 +60,37 @@ the end of each publish for a taggregate the unit of work holds (it follows `Tev
 store's session at the same two points (`MemoryImageStateStoreSession.Dispatch`). Participation handlers get the tevents
 from there, so they come after the take.
 
-The options:
+**Decided (Magnus, 2026-12-08): every taggregate is built by Compze, which hands it its dependencies through its
+constructor.** Magnus: "to function sanely with time, I reall don't see much other alternative than taggregates using the
+same time source as the application container. And if that is true, then creating 'raw' taggregates, while convenient,
+is inherently unsafe and problematic." And, so that a later dependency needs no such refactoring again, all creation goes
+through one instantiator.
+
+- **Creation goes through the store the taggregate goes into:** `var user = updater.Create<User>(); user.Register(email);`.
+  The store builds the instance from its declaration of the class, and holds it in the unit of work from the start, so
+  its first tevent is stamped by the container's clock and written like any other. Magnus: "for normal usage, taggregates
+  should probably be created by the store they go into, not 'standalone'. The instantiator should be hidden inside the
+  tevent store memory image store etc for most usages".
+- **`ITaggregateInstantiator`** builds the instances: the stores use it, for new taggregates and for those they restore,
+  and a test resolves it from a container to build a taggregate without any store, so that testing a tevent store's
+  taggregate needs no database.
+- **`TaggregateDependencies` (working name): a public sealed class whose members are all internal,** taken by
+  `Taggregate`'s constructor, which each taggregate class's constructor takes and passes on. It holds the clock, and
+  whatever Compze needs later as new members, so that no consumer constructor changes again.
+  - Chosen over a setter or an interface method the store calls after construction: a constructor argument is
+    traceable with Find Usages, as Magnus wants ("I am quite attached to the rule that any usage of a method can be
+    tracked"), and the taggregate has its clock from the moment it exists, with no window without one.
+  - A custom base class deriving from `Taggregate` passes it to its base. One written from scratch can't work with the
+    stores anyway: they rely on `ITaggregateStoreInternals`, which is internal.
+  - **Only Compze makes one:** no public factory. Magnus: "Setting up a container once in a base class is not rocket
+    science, nor does it make the tests slow to any notable degree". So no taggregate exists with any clock but its
+    container's.
+- **Constructors don't publish:** creation is a method on the empty instance. The docs' static factories, such as
+  `User.Register` doing `new User()` and then publishing, change.
+- **The stamp stays usable in appliers:** the taggregate stamps at publish from its clock, truncated to microseconds, so
+  the stored stamp is the one the appliers saw.
+
+The options it was chosen from:
 
 - **A, rejected: the store stamps each tevent as it takes it,** from the `TimeProvider` of its container. The taggregate
   base class would need no clock, and nothing would be ambient.
@@ -68,7 +101,7 @@ The options:
   - It was first recommended for keeping appliers pure, "publish and reload agree only by coincidence". That doesn't
     hold: the stamp is stored and restored with the tevent, so once Compze truncates it to microseconds as it stamps, an
     applier reading it gives the same state at publish and at reload by construction.
-- **B, recommended (2026-12-08): the taggregate stamps at publish, from the clock of the unit of work it publishes in:**
+- **B, rejected for C: the taggregate stamps at publish, from the clock of the unit of work it publishes in:**
   the one it is held by, or else, for a new taggregate, the one `AmbientUnitOfWork` finds from `Transaction.Current`, as
   the taggregate stores already find theirs (`TaggregateUnitsOfWork`). Nothing new is ambient, nothing is passed, and
   appliers keep the stamp.
@@ -85,8 +118,9 @@ The options:
   - Two containers in one transaction (the `todo:` in `TaggregateUnitsOfWork.Begin`) give the new taggregate the clock of
     the container that began the transaction; the check at `Add` refuses it in the other container's store if their
     clocks differ.
-- **C: constructor injection, as before 2025-10-30:** `protected Taggregate(TimeProvider clock)`. compze-owner-rep notes
-  that it goes back on Magnus's own move away from it.
+- **C, chosen in the refined form above: constructor injection, as before 2025-10-30:**
+  `protected Taggregate(TimeProvider clock)`. compze-owner-rep had noted that it goes back on Magnus's own move away
+  from it; the parameter object and creation through the store answer the costs below.
   - Keeps the applier's use, and a unit test passes its fake explicitly.
   - **Costs:** every taggregate class takes a clock and passes it on, and every creation passes one, though most never
     read the time. The tevent store must build the instances it loads through the container, as the memory image state
@@ -194,7 +228,10 @@ whatever it runs next; the awaited code after its first await runs without the o
 2. The inbox on `TimeProvider`: scheduled tevents, failure marks, retries and the try limit. The Tessaging specifications
    move from `ManualUtcTimeSource` to `FakeTimeProvider`; `UseInboxTimeSource` and `UseFailureMarkTimeSource` go.
 3. The document database's write time.
-4. Taggregate stamps, per decision 1; the docs' example.
+4. Taggregates per decision 1, in steps of their own: `ITaggregateInstantiator` and the stores building every instance
+   through it, from one declaration per class; `ITaggregateStoreUpdater.Create`; `TaggregateDependencies` in
+   `Taggregate`'s constructor and the stamp from its clock; the consumers of `new` moved over, the docs' creation
+   examples included.
 5. Interners and the endpoint catalog onto real time.
 6. `Compze.Abstractions.Time` deleted.
 7. `DateTimeOffset` at the boundary, if decided.
