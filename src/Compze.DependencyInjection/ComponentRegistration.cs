@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 
 namespace Compze.DependencyInjection;
@@ -37,10 +38,11 @@ public abstract class ComponentRegistration
    internal bool AllowSingletonDependent { get; }
    internal bool AllowScopedDependent { get; }
 
-   ///<summary>Whether the container registered this itself, as the default for a service that nothing else registered, such as<br/>
-   /// <see cref="TimeProvider.System"/> for <see cref="TimeProvider"/>. A clone or a child container doesn't copy it: it decides<br/>
-   /// again when it is built, so that a registration of its own may supply the service instead.</summary>
-   internal bool IsADefaultTheContainerSupplied { get; private init; }
+   ///<summary>Whether the container registered this itself when it was built: the default for a service that nothing else<br/>
+   /// registered, such as <see cref="TimeProvider.System"/> for <see cref="TimeProvider"/>, or what belongs to the container alone,<br/>
+   /// such as its <see cref="StopsThatPrecedeDisposal"/>. A clone or a child container doesn't copy it: it registers its own when it<br/>
+   /// is built, so that a registration of its own may supply a defaulted service instead.</summary>
+   internal bool IsSuppliedByTheContainerItself { get; private init; }
 
    ///<summary>Registers <see cref="TimeProvider.System"/> as the container's clock, for a container in which nothing registered a<br/>
    /// <see cref="TimeProvider"/>.</summary>
@@ -49,7 +51,16 @@ public abstract class ComponentRegistration
                                               serviceTypes: [typeof(TimeProvider)],
                                               InstantiationSpec.FromInstance(TimeProvider.System),
                                               dependencyTypes: [],
-                                              isComponentSetMember: false) { IsADefaultTheContainerSupplied = true };
+                                              isComponentSetMember: false) { IsSuppliedByTheContainerItself = true };
+
+   ///<summary>Registers <paramref name="stopsThatPrecedeDisposal"/>, the container's own, for the singletons whose stop needs the<br/>
+   /// container to add their stops to as they are created.</summary>
+   internal static ComponentRegistration TheContainersStopsThatPrecedeDisposal(StopsThatPrecedeDisposal stopsThatPrecedeDisposal) =>
+      new ComponentRegistration<StopsThatPrecedeDisposal>(Lifestyle.Singleton,
+                                                          serviceTypes: [typeof(StopsThatPrecedeDisposal)],
+                                                          InstantiationSpec.FromInstance(stopsThatPrecedeDisposal),
+                                                          dependencyTypes: [],
+                                                          isComponentSetMember: false) { IsSuppliedByTheContainerItself = true };
 
    protected ComponentRegistration(Lifestyle lifestyle,
                                   IEnumerable<Type> serviceTypes,

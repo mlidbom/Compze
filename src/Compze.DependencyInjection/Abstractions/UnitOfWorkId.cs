@@ -13,6 +13,9 @@ public sealed class UnitOfWorkId : IEquatable<UnitOfWorkId>
 
    internal UnitOfWorkId(Transaction transaction) => _value = transaction.TransactionInformation.LocalIdentifier;
 
+   ///<summary>The unit of work of the ambient transaction, the one the calling code runs in; null when there is no ambient transaction.</summary>
+   internal static UnitOfWorkId? OfTheAmbientTransaction() => Transaction.Current is {} ambientTransaction ? new UnitOfWorkId(ambientTransaction) : null;
+
    public bool Equals(UnitOfWorkId? other) => other is not null && _value == other._value;
    public override bool Equals(object? obj) => obj is UnitOfWorkId other && Equals(other);
    public override int GetHashCode() => _value.GetHashCode(StringComparison.Ordinal);

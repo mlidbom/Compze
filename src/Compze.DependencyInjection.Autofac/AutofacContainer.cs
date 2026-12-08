@@ -30,9 +30,9 @@ public sealed class AutofacContainer : DependencyInjectionContainer, IRootResolv
 
    IContainer IAutofacContainerInternals.Container => _container;
 
-   public override void Dispose() => _container.Dispose();
+   protected override void DisposeComponents() => _container.Dispose();
 
-   public override async ValueTask DisposeAsync() => await _container.DisposeAsync().caf();
+   protected override async ValueTask DisposeComponentsAsync() => await _container.DisposeAsync().caf();
 
    protected override ContainerBuilder CreateConcreteBuilder() => new AutofacContainerBuilder();
 

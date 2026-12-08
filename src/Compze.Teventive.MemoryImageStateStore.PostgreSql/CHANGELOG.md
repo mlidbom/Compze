@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.PostgreSql will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.4-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.17.2-alpha (was 0.17.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.3-alpha
 
 - **Registers `ITaggregateTables` with the store's SQL layer,** which holds the store's tables in the PostgreSQL domain database for a batch: see Compze.Teventive.MemoryImageStateStore's changelog. Holding them advances the tables' ownership generation on the session that holds their lock, as a memory image's first load does, then runs the batch on that session.

@@ -1,5 +1,7 @@
+using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.DependencyInjection.Extensions.Hosting._internal;
 using Compze.Internals.SystemCE;
 using Compze.Underscore;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,8 +23,13 @@ public class CompzeAutofacServiceProviderFactory(AutofacContainerBuilder builder
               .ContainerBuilder
               ._mutate(it => it.Populate(services));
 
-   public IServiceProvider CreateServiceProvider(global::Autofac.ContainerBuilder containerBuilder) =>
-      _builder.Build(_options)
-              .CastTo<IAutofacContainerInternals>()
-              ._(it => new AutofacServiceProvider(it.Container));
+   ///<summary>Builds the container, and returns the service provider the host is to use: it serves the container's services, and<br/>
+   /// disposing it disposes the container, which first stops what needs the container to stop, such as Compze.Tessaging's engine.</summary>
+   public IServiceProvider CreateServiceProvider(global::Autofac.ContainerBuilder containerBuilder)
+   {
+      var container = _builder.Build(_options);
+      //The AutofacServiceProvider that Populate registers, in CreateBuilder: externally owned, as the container disposes its lifetime scope.
+      var autofacServiceProvider = container.CastTo<IAutofacContainerInternals>().Container.Resolve<IKeyedServiceProvider>();
+      return new ServiceProviderDisposedThroughItsContainer(autofacServiceProvider, container);
+   }
 }

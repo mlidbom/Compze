@@ -81,7 +81,10 @@ Stop the engine before disposing the container:
 [!code-csharp[](in-one-process.cs#stopping_the_engine)]
 
 Stopping waits, holding no thread, for the observers to observe every tevent committed so far, and then refuses new
-publishes. Disposing a container that wasn't stopped stops the engine first.
+publishes. Disposing a container that wasn't stopped stops the engine first, and so does disposing a generic host given
+the container through `MicrosoftServiceProviderFactory` or `CompzeAutofacServiceProviderFactory`. Calling `StopAsync` in
+a unit of work that has published through the engine throws at once: the stop would wait for that unit of work, which
+can't end before the stop does.
 
 ## What a container without endpoints doesn't have
 

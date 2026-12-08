@@ -44,6 +44,9 @@ sealed class AdmissionOfUnitsOfWork
       State.Assert(whatStops == null, () => RefusalBy(whatStops!, $"that would execute {tommand.GetType().FullName}"));
    }
 
+   ///<summary>Whether <paramref name="unitOfWork"/> is admitted: it has begun publishing or sending, and not yet committed or rolled back.</summary>
+   internal bool HasAdmitted(UnitOfWorkId? unitOfWork) => unitOfWork != null && _state.Read(it => it.HasAdmitted(unitOfWork));
+
    ///<summary>Closes the admission for the stop of <paramref name="whatStops"/>, then waits, holding no thread, until every unit of work<br/>
    /// it admitted has committed or rolled back.</summary>
    ///<param name="whatStops">What the stop stops, as the messages of the refusals name it, such as an endpoint by its name and id.</param>
@@ -51,15 +54,17 @@ sealed class AdmissionOfUnitsOfWork
    /// what it first published or sent.</param>
    ///<param name="cancellationToken">Ends the wait. The admission stays closed: a stop that doesn't complete reopens it with<br/>
    /// <see cref="ReopenAfterAStopThatDidNotComplete"/>.</param>
-   internal async Task CloseAsync(string whatStops, Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor, CancellationToken cancellationToken)
+   ///<param name="theUnitOfWorkTheStopRunsIn">The unit of work the stop runs in, if any, which the wait doesn't wait for: it can end only<br/>
+   /// after the stop has.</param>
+   internal async Task CloseAsync(string whatStops, Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor, CancellationToken cancellationToken, UnitOfWorkId? theUnitOfWorkTheStopRunsIn = null)
    {
       var waitingFor = _state.Update(it =>
       {
          it.Close(whatStops);
-         return it.TheUnitsOfWorkAdmitted();
+         return it.TheUnitsOfWorkAdmittedBut(theUnitOfWorkTheStopRunsIn);
       });
       if(waitingFor.Count != 0) reportTheUnitsOfWorkItWaitsFor(waitingFor);
-      await _state.AwaitAsync(it => it.NoneAdmitted, cancellationToken).caf();
+      await _state.AwaitAsync(it => it.NoneAdmittedBut(theUnitOfWorkTheStopRunsIn), cancellationToken).caf();
    }
 
    ///<summary>Undoes the close of one stop that ended before it completed, cancelled or failed: the admission opens again unless<br/>
@@ -86,7 +91,9 @@ sealed class AdmissionOfUnitsOfWork
       ///<summary>What the latest stop that closed the admission stops, while the admission is closed; null while it is open.</summary>
       internal string? WhatStops { get; private set; }
 
-      internal bool NoneAdmitted => _firstTessageOfEachAdmitted.Count == 0;
+      internal bool NoneAdmittedBut(UnitOfWorkId? unitOfWork) => _firstTessageOfEachAdmitted.Keys.All(it => it == unitOfWork);
+
+      internal bool HasAdmitted(UnitOfWorkId unitOfWork) => _firstTessageOfEachAdmitted.ContainsKey(unitOfWork);
 
       internal (AdmissionOutcome Outcome, string? WhatStops) Admit(UnitOfWorkId unitOfWork, ITessage tessage)
       {
@@ -110,7 +117,8 @@ sealed class AdmissionOfUnitsOfWork
          if(--_stopsUnderWay == 0) WhatStops = null;
       }
 
-      ///<summary>The units of work admitted, each described by what it first published or sent.</summary>
-      internal IReadOnlyList<string> TheUnitsOfWorkAdmitted() => [.._firstTessageOfEachAdmitted.Values.Select(it => $"one that {(it is ITevent ? "published the tevent" : "sent the tommand")} {it.GetType().FullName}")];
+      ///<summary>The units of work admitted but <paramref name="unitOfWork"/>, each described by what it first published or sent.</summary>
+      internal IReadOnlyList<string> TheUnitsOfWorkAdmittedBut(UnitOfWorkId? unitOfWork) =>
+         [.._firstTessageOfEachAdmitted.Where(it => it.Key != unitOfWork).Select(it => $"one that {(it.Value is ITevent ? "published the tevent" : "sent the tommand")} {it.Value.GetType().FullName}")];
    }
 }

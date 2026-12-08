@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.17.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.18.0-alpha (was 0.17.1-alpha), Compze.Teventive 0.18.1-alpha (was 0.18.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.17.1-alpha
 
 - **New: `ITaggregateTables.RunHoldingTheTablesAsync(purpose, waitingAtMost, batch)` holds a store's tables in the domain database for a batch of the consumer's own,** such as renaming the name a class is declared with in the rows, and runs it on the database session that holds them: meanwhile no memory image loads the tables, in any process. Each database's SQL layer registers `ITaggregateTables`, so a program that composes only the domain database and the SQL layer holds the tables, with no store and none of the application's taggregate classes. It takes the lock a memory image's first load takes, and records the purpose as the holder, so a first load refused meanwhile names it. It waits at most `waitingAtMost` for the holder, then throws a `TimeoutException` that names the holder, and runs nothing. The connection is the driver's own and takes no part in an ambient transaction. The session is ended after the batch, also when the batch throws, and the batch's exception comes out of the call. Taking the tables also stops a memory image whose session holding them died, and that hasn't noticed yet, from writing them.

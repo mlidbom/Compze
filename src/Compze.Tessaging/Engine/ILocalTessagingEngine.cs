@@ -6,10 +6,15 @@ namespace Compze.Tessaging.Engine;
 /// the object its lifecycle is driven through. Resolve it from the container to stop the engine before disposing the container,<br/>
 /// or to wait for its observers.</summary>
 ///<remarks>The engine's one piece of background work is dispatching committed tevents to their observers, off the publishing<br/>
-/// thread. Unless the engine is stopped first, the container's disposal finishes that work: disposal then does a stop's job,<br/>
-/// waits for the observers, and, disposed asynchronously, may go on disposing the rest of the container on whichever thread the<br/>
-/// last observer finished on. <see cref="StopAsync"/> does that job before disposal, so disposal only releases.<br/>
+/// thread. Unless the engine is stopped first, the container's disposal finishes that work: as its first step, while the container<br/>
+/// still begins the scopes the observers run in, disposal does a stop's job and waits for the observers. Disposed synchronously,<br/>
+/// it holds the disposing thread meanwhile; disposed asynchronously, it may go on disposing the rest of the container on whichever<br/>
+/// thread the last observer finished on. <see cref="StopAsync"/> does that job before disposal, so disposal only releases.<br/>
 /// An endpoint composition has no <see cref="ILocalTessagingEngine"/>: an endpoint's own stop stops its engine.</remarks>
+///<remarks>A generic host given the container through <c>MicrosoftServiceProviderFactory</c> or <c>CompzeAutofacServiceProviderFactory</c><br/>
+/// disposes the container the same way when it is disposed. Only the service provider of the container that underlies Compze's,<br/>
+/// disposed directly, bypasses the container's disposal and so its stop: what the observers had yet to observe is then dropped, and<br/>
+/// the disposal throws an <see cref="InvalidOperationException"/> that says how many observations were dropped.</remarks>
 public interface ILocalTessagingEngine
 {
    ///<summary>Stops the engine: refuses every unit of work that would begin publishing a tevent from now on, waits for those that<br/>
@@ -22,6 +27,8 @@ public interface ILocalTessagingEngine
    ///<param name="cancellationToken">Ends the wait before the units of work and the observers have caught up. The engine then has<br/>
    /// not stopped: it goes on publishing, its observers go on observing, and a later stop, or the container's disposal, waits for them.</param>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before every unit of work and observer had caught up.</exception>
+   ///<exception cref="InvalidOperationException">It was called in a unit of work that has published through the engine, which it would<br/>
+   /// wait for, and which can't end before the stop does. It throws at once, and the engine goes on running.</exception>
    Task StopAsync(CancellationToken cancellationToken = default);
 
    ///<summary>Waits, holding no thread, until no tessage is in flight in the engine. Leaves the engine running: such as for<br/>
