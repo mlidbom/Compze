@@ -27,6 +27,12 @@ public class SequencedBestEffortTevent : ISequencedBestEffortTevent
    public int SequenceNumber { get; set; }
 }
 
+///<summary>An at-least-once tommand whose handler is nontransactional: an endpoint that handles one holds a tommand runner lock while it runs.</summary>
+public sealed class MyAtLeastOnceTommandHandledOutsideTheDatabase : IAtLeastOnceTommand
+{
+   public TessageId Id { get; } = TessageId.New();
+}
+
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
 class AssemblyTypeMapper : IAssemblyTypeMapper
 {
@@ -37,7 +43,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<MyExactlyOnceTommandWhoseAdmissionIsTheOpenTransactionsWrite>("2fafd23c-e4cf-4fa4-8d2a-0b7917ca090c")
             .Map<MyExactlyOnceTommandItsSenderHasNotMarkedAsReceived>("a488b337-289b-4f19-9adc-fa121de6b1af")
             .Map<ISequencedBestEffortTevent>("9f31c0a7-6b2e-4854-a1d9-38e7052bc46f")
-            .Map<SequencedBestEffortTevent>("2e8b56c3-1a94-4d07-b3f8-5c60d729ae13");
+            .Map<SequencedBestEffortTevent>("2e8b56c3-1a94-4d07-b3f8-5c60d729ae13")
+            .Map<MyAtLeastOnceTommandHandledOutsideTheDatabase>("645a64b0-9909-4f4b-946c-af8ceba92736");
 }
 
 static class TessagingInternalSpecificationTypeMappings

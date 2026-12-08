@@ -2,23 +2,28 @@ using Compze.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Threading;
 using Compze.Threading.Interprocess;
+using Compze.Threading.ResourceAccess;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
 ///<summary>The persistent machine-local directory in which all processes recovering this worker take its OS lock: a<br/>
 /// <see cref="RunnerLock"/> for each endpoint and store, beside the domain's own lock and its id.<br/>
 /// Testing hosts use their test-data directory so throwaway database identities leave no lock files in a deployer's account.</summary>
-///<remarks>A runner lock's files are deleted as its endpoint's generation closes cleanly, and every open of the domain deletes those<br/>
-/// that endpoints left behind, as when their process died: otherwise a file is left for every store an endpoint ever ran with, and<br/>
-/// creating a file in a folder of millions takes a tenth of a second.</remarks>
+///<remarks>A process's first open of the domain deletes the files of every runner lock that no one holds: those of the endpoints that<br/>
+/// stopped, and of those whose process died. Otherwise a file is left for every store an endpoint ever ran with, and creating a file in<br/>
+/// a folder of millions takes a tenth of a second.</remarks>
 ///<remarks>Deleting a lock file while another process opens it could let two processes hold it at once: one holding the deleted file,<br/>
 /// and one holding the file created anew at its path. So the domain's own lock, whose file is never deleted, serializes them: a runner<br/>
-/// lock is taken only under it, and its files deleted only under it, once no one holds the lock.</remarks>
+/// lock is taken only under it, and its files deleted only under it, once no one holds the lock. Releasing a runner lock needs no<br/>
+/// domain lock, so an endpoint's stop never waits for other endpoints' starts.</remarks>
 sealed partial class TommandRunnerLockDomain(DirectoryInfo? testingDirectory = null)
 {
-   const string DomainLockFileName = "lock-domain.lock";
+   internal const string DomainLockFileName = "lock-domain.lock";
    const string RunnerLockExtension = ".lock";
    static readonly TimeSpan PauseBeforeTryingAgain = TimeSpan.FromMilliseconds(50);
+   ///<summary>The folders of the domains this process has opened, and so has deleted the unheld runner locks of: each only at its first open,<br/>
+   /// so that a start holds the domain lock only briefly, however many endpoints run.</summary>
+   static readonly IThreadShared<HashSet<string>> SweptByThisProcess = IThreadShared.New(new HashSet<string>(StringComparer.Ordinal));
    readonly DirectoryInfo? _testingDirectory = testingDirectory;
 
    internal DirectoryInfo Directory()
@@ -38,13 +43,13 @@ sealed partial class TommandRunnerLockDomain(DirectoryInfo? testingDirectory = n
       OperatingSystem.IsWindows() ? Microsoft.Win32.Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Cryptography", "MachineGuid", null) as string
       : OperatingSystem.IsLinux() && File.Exists("/etc/machine-id") ? (await File.ReadAllTextAsync("/etc/machine-id", cancellationToken).caf()).Trim() : null;
 
-   ///<summary>Returns the domain's id, which the domain gets the first time it is opened, and deletes the files of every<br/>
-   /// <see cref="RunnerLock"/> that no one holds: those left behind by endpoints that are gone.</summary>
+   ///<summary>Returns the domain's id, which the domain gets the first time it is opened. This process's first open of the domain also<br/>
+   /// deletes the files of every <see cref="RunnerLock"/> that no one holds: those left behind by endpoints that are gone.</summary>
    internal async Task<Guid> OpenAsync(CancellationToken cancellationToken)
    {
       var directory = Directory();
       using var domainLock = await TakeTheDomainLockAsync(directory, "opening the tommand runner lock domain", cancellationToken).caf();
-      foreach(var runnerLock in RunnerLocksIn(directory)) runnerLock.DeleteUnlessHeld();
+      if(!SweptByThisProcess.Locked(it => it.Contains(directory.FullName))) DeleteTheRunnerLocksNoOneHolds(directory);
       return await ReadOrCreateIdAsync(directory, cancellationToken).caf();
    }
 
@@ -61,6 +66,13 @@ sealed partial class TommandRunnerLockDomain(DirectoryInfo? testingDirectory = n
          }
          await Task.Delay(PauseBeforeTryingAgain, cancellationToken).caf();
       }
+   }
+
+   ///<summary>Called under the domain lock, so this process's opens of the domain sweep it once, one at a time.</summary>
+   static void DeleteTheRunnerLocksNoOneHolds(DirectoryInfo directory)
+   {
+      foreach(var runnerLock in RunnerLocksIn(directory)) runnerLock.DeleteUnlessHeld();
+      SweptByThisProcess.Locked(it => it.Add(directory.FullName));
    }
 
    static IReadOnlyList<RunnerLock> RunnerLocksIn(DirectoryInfo directory) =>

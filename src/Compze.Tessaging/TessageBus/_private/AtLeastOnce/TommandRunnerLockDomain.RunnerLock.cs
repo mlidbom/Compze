@@ -1,5 +1,4 @@
 using Compze.Contracts;
-using Compze.Threading.Tasks;
 using Compze.Threading;
 using Compze.Threading.Interprocess;
 
@@ -8,8 +7,7 @@ namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 sealed partial class TommandRunnerLockDomain
 {
    ///<summary>The OS lock on the outside work of one endpoint and store: the one process on the machine that holds it runs that work.<br/>
-   /// Its file, and the description its holder writes beside it, are deleted as it is released after a clean close, or by the next<br/>
-   /// open of the domain after its holder's process died.</summary>
+   /// Its file, and the description its holder writes beside it, are deleted by a process's first open of the domain once no one holds it.</summary>
    internal sealed class RunnerLock
    {
       readonly FileInfo _file;
@@ -30,28 +28,12 @@ sealed partial class TommandRunnerLockDomain
          return _hold != null;
       }
 
-      ///<summary>Releases the lock and leaves its files, for the next open of the domain to delete.</summary>
+      ///<summary>Releases the lock and leaves its files, for a later process's first open of the domain to delete. Takes no domain lock,<br/>
+      /// so that an endpoint's stop never waits for other endpoints' starts.</summary>
       internal void Release()
       {
          _hold?.Dispose();
          _hold = null;
-      }
-
-      ///<summary>Releases the lock and deletes its files.</summary>
-      internal async Task ReleaseAndDeleteAsync()
-      {
-         try
-         {
-            using(await TakeTheDomainLockAsync(_file.Directory!, $"deleting the tommand runner lock {_file.Name}", CancellationToken.None).caf())
-            {
-               Release();
-               DeleteTheFiles();
-            }
-         }
-         finally
-         {
-            Release();
-         }
       }
 
       ///<summary>Called under the domain lock, so no one can take the lock between finding it free and deleting its files.</summary>

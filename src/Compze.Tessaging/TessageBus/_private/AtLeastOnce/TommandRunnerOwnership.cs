@@ -67,7 +67,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       State.Assert(owner?.Generation == _generation, () => $"This process no longer owns endpoint {_endpointId}'s tommand runner generation {_generation}.");
    }
 
-   ///<summary>Closes the generation, then releases the runner lock and deletes its files.</summary>
+   ///<summary>Closes the generation, then releases the runner lock.</summary>
    internal async Task CloseAfterJoiningAsync()
    {
       if(_runnerLock is not {} runnerLock) return;
@@ -77,7 +77,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
          State.Assert(owner.Generation == _generation);
          await WriteAsync(owner.Closed(), false, CancellationToken.None).caf();
       }).caf();
-      await runnerLock.ReleaseAndDeleteAsync().caf();
+      runnerLock.Release();
       HeldByThisProcess.Locked(it => it.Remove(runnerLock));
       _runnerLock = null;
    }
