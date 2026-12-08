@@ -151,8 +151,9 @@ public abstract partial class Endpoint
 
          static string WaitingForTheUnitsOfWorkAdmitted(IReadOnlyList<string> unitsOfWork) =>
             $"waiting for units of work that began publishing or sending through it to end: {string.Join("; ", unitsOfWork)}. The stop refuses any "
-          + "other that would begin, and waits for these, so that what they commit is observed, and written before it gives up its process lock. "
-          + "Stop the work that runs through the endpoint, or wait for it to end, before stopping the endpoint";
+          + "other that would begin, and waits for these, so that what they commit is observed, and written before it gives up its process lock, "
+          + $"such as units of work that the application runs itself through {nameof(Typermedia.IIndependentLocalTypermediaNavigator)}. "
+          + "Stop that work, or wait for it to end, before stopping the endpoint";
 
          async Task PhaseAsync(string description, Func<Task> phase)
          {

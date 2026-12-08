@@ -32,7 +32,7 @@ sealed class AdmissionOfUnitsOfWork
    internal void Admit(IUnitOfWorkResolver unitOfWork, ITessage tessage)
    {
       var (outcome, whatStops) = _state.Update(it => it.Admit(unitOfWork.Id, tessage));
-      State.Assert(outcome != AdmissionOutcome.Refused, () => RefusalBy(whatStops!, $"that would begin {Describe(tessage)}"));
+      State.Assert(outcome != AdmissionOutcome.Refused, () => RefusalBy(whatStops!, $"that would begin {(tessage is ITevent ? "publishing the tevent" : "sending the tommand")} {tessage.GetType().FullName}"));
       if(outcome == AdmissionOutcome.AdmittedNow) unitOfWork.OnCompleted(() => _state.Update(it => it.Release(unitOfWork.Id)));
    }
 
@@ -65,8 +65,6 @@ sealed class AdmissionOfUnitsOfWork
    ///<summary>Undoes the close of one stop that ended before it completed, cancelled or failed: the admission opens again unless<br/>
    /// another stop is under way, or one has completed.</summary>
    internal void ReopenAfterAStopThatDidNotComplete() => _state.Update(it => it.Reopen());
-
-   static string Describe(ITessage tessage) => $"{(tessage is ITevent ? "publishing" : "sending")} {tessage.GetType().FullName}";
 
    static string RefusalBy(string whatStops, string whatItRefuses) =>
       $"{whatStops} has stopped, or is stopping, so it refuses a unit of work {whatItRefuses}, and the unit of work rolls back. A unit of work that "
@@ -113,6 +111,6 @@ sealed class AdmissionOfUnitsOfWork
       }
 
       ///<summary>The units of work admitted, each described by what it first published or sent.</summary>
-      internal IReadOnlyList<string> TheUnitsOfWorkAdmitted() => [.._firstTessageOfEachAdmitted.Values.Select(it => $"one {Describe(it)}")];
+      internal IReadOnlyList<string> TheUnitsOfWorkAdmitted() => [.._firstTessageOfEachAdmitted.Values.Select(it => $"one that {(it is ITevent ? "published the tevent" : "sent the tommand")} {it.GetType().FullName}")];
    }
 }

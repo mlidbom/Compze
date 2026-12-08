@@ -58,21 +58,22 @@ static class UnitOfWorkTommandSenderRegistrar
       _contextGuard.EnsureAccessValid();
       AssertCanSend(tommand);
       cancellationToken.ThrowIfCancellationRequested();
-      var unitOfWork = TheAdmittedUnitOfWorkSending(tommand);
       //The consistency law, as for SendAsync.
       if(_roster.DefersTheHandlingOf(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
+         AdmitTheUnitOfWorkSending(tommand);
          _inbox.AdmitTommandSentToItself(tommand);
       }
       else if(_roster.HandlesTommand(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
-         _executor.ExecuteTommandHandler(tommand, unitOfWork, SynchronousCall.Send);
+         _executor.ExecuteTommandHandler(tommand, AdmitTheUnitOfWorkSending(tommand), SynchronousCall.Send);
       }
       else
       {
          TessageInspector.AssertValidToSendRemote(tommand);
+         AdmitTheUnitOfWorkSending(tommand);
          _outbox.SendTransactionally(tommand, cancellationToken);
       }
    }
@@ -82,30 +83,32 @@ static class UnitOfWorkTommandSenderRegistrar
       Argument.NotNull(tommand);
       _contextGuard.EnsureAccessValid();
       AssertCanSend(tommand);
-      var unitOfWork = TheAdmittedUnitOfWorkSending(tommand);
       //The consistency law: in-boundary is immediate and transactional, unless the handler's registration defers it. Because
       //the roster is fixed per endpoint instance, a given tommand type is always-inline or never-inline for this endpoint -
       //there is no per-send lottery.
       if(_roster.DefersTheHandlingOf(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
+         AdmitTheUnitOfWorkSending(tommand);
          await _inbox.AdmitTommandSentToItselfAsync(tommand, cancellationToken).caf();
       }
       else if(_roster.HandlesTommand(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
-         await _executor.ExecuteTommandHandlerAsync(tommand, unitOfWork, cancellationToken).caf();
+         await _executor.ExecuteTommandHandlerAsync(tommand, AdmitTheUnitOfWorkSending(tommand), cancellationToken).caf();
       }
       else
       {
          TessageInspector.AssertValidToSendRemote(tommand);
+         AdmitTheUnitOfWorkSending(tommand);
          await _outbox.SendTransactionallyAsync(tommand, cancellationToken).caf();
       }
    }
 
-   ///<summary>The caller's unit of work, which sends <paramref name="tommand"/>, admitted by the engine's<br/>
-   /// <see cref="AdmissionOfUnitsOfWork"/>, which refuses it once the endpoint's stop has begun.</summary>
-   IUnitOfWorkResolver TheAdmittedUnitOfWorkSending(IAtLeastOnceTommand tommand)
+   ///<summary>Admits the caller's unit of work, which sends <paramref name="tommand"/>, to the engine's<br/>
+   /// <see cref="AdmissionOfUnitsOfWork"/>, which refuses it once the endpoint's stop has begun, and returns it. Called once the<br/>
+   /// tommand is valid to send, so that a send that breaks a transaction policy says so first.</summary>
+   IUnitOfWorkResolver AdmitTheUnitOfWorkSending(IAtLeastOnceTommand tommand)
    {
       var unitOfWork = UnitOfWorkResolver.From(_scopeResolver);
       _admission.Admit(unitOfWork, tommand);
