@@ -30,20 +30,22 @@ static class UnitOfWorkTommandSenderRegistrar
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Scoped.For<IUnitOfWorkTommandSender>()
-                                  .CreatedBy((TessageHandlerRoster roster, TessageHandlerExecutor executor, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
-                                                => new UnitOfWorkTommandSender(roster, executor, outbox, inbox, scopeResolver)));
+                                  .CreatedBy((TessageHandlerRoster roster, TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
+                                                => new UnitOfWorkTommandSender(roster, executor, admission, outbox, inbox, scopeResolver)));
 
    readonly TessageHandlerRoster _roster;
    readonly TessageHandlerExecutor _executor;
+   readonly AdmissionOfUnitsOfWork _admission;
    readonly IOutbox _outbox;
    readonly IInbox _inbox;
    readonly IScopeResolver _scopeResolver;
    readonly IUsageGuard _contextGuard;
 
-   public UnitOfWorkTommandSender(TessageHandlerRoster roster, TessageHandlerExecutor executor, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
+   public UnitOfWorkTommandSender(TessageHandlerRoster roster, TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, IOutbox outbox, IInbox inbox, IScopeResolver scopeResolver)
    {
       _roster = roster;
       _executor = executor;
+      _admission = admission;
       _outbox = outbox;
       _inbox = inbox;
       _scopeResolver = scopeResolver;
@@ -60,16 +62,18 @@ static class UnitOfWorkTommandSenderRegistrar
       if(_roster.DefersTheHandlingOf(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
+         AdmitTheUnitOfWorkSending(tommand);
          _inbox.AdmitTommandSentToItself(tommand);
       }
       else if(_roster.HandlesTommand(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
-         _executor.ExecuteTommandHandler(tommand, UnitOfWorkResolver.From(_scopeResolver), SynchronousCall.Send);
+         _executor.ExecuteTommandHandler(tommand, AdmitTheUnitOfWorkSending(tommand), SynchronousCall.Send);
       }
       else
       {
          TessageInspector.AssertValidToSendRemote(tommand);
+         AdmitTheUnitOfWorkSending(tommand);
          _outbox.SendTransactionally(tommand, cancellationToken);
       }
    }
@@ -85,19 +89,32 @@ static class UnitOfWorkTommandSenderRegistrar
       if(_roster.DefersTheHandlingOf(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
+         AdmitTheUnitOfWorkSending(tommand);
          await _inbox.AdmitTommandSentToItselfAsync(tommand, cancellationToken).caf();
       }
       else if(_roster.HandlesTommand(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
-         await _executor.ExecuteTommandHandlerAsync(tommand, UnitOfWorkResolver.From(_scopeResolver), cancellationToken).caf();
+         await _executor.ExecuteTommandHandlerAsync(tommand, AdmitTheUnitOfWorkSending(tommand), cancellationToken).caf();
       }
       else
       {
          TessageInspector.AssertValidToSendRemote(tommand);
+         AdmitTheUnitOfWorkSending(tommand);
          await _outbox.SendTransactionallyAsync(tommand, cancellationToken).caf();
       }
    }
+
+   ///<summary>Admits the caller's unit of work, which sends <paramref name="tommand"/>, to the engine's<br/>
+   /// <see cref="AdmissionOfUnitsOfWork"/>, which refuses it once the endpoint's stop has begun, and returns it. Called once the<br/>
+   /// tommand is valid to send, so that a send that breaks a transaction policy says so first.</summary>
+   IUnitOfWorkResolver AdmitTheUnitOfWorkSending(IAtLeastOnceTommand tommand)
+   {
+      var unitOfWork = UnitOfWorkResolver.From(_scopeResolver);
+      _admission.Admit(unitOfWork, tommand);
+      return unitOfWork;
+   }
+
    static void AssertCanSend(IAtLeastOnceTommand tommand) =>
       State.Assert(tommand is IExactlyOnceTommand || tommand is not IMustBeHandledTransactionally,
                    () => $"{tommand.GetType()} requires transactional handling and must declare {nameof(IExactlyOnceTommand)}.");

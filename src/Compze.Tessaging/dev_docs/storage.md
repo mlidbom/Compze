@@ -110,8 +110,10 @@ live holder's lease went stale and a claimant legitimately split the endpoint ac
   for, which process, on which machine, and since when. Advisory bookkeeping for the refusal message and
   administration; the lock itself is the enforcement, so a crashed process's lingering record blocks
   nothing.
-- **Released at disposal**, after the observation drain — once nothing in the process writes to the domain
-  database.
+- **Released at the stop**, last: after the stop has closed the engine to units of work that would begin publishing or
+  sending, joined those that began before, and drained the observers — once nothing in the process publishes or sends
+  to the domain database. A unit of work that would begin publishing or sending after the close is refused, so it rolls
+  back, and an outbox row is never written after the endpoint's next process has loaded its backlog.
 - Every catalog act runs with the ambient transaction suppressed — the lock is its own act, never part of
   a business transaction. No clock synchronization is assumed: nothing about the lock is a timestamp.
 

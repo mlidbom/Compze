@@ -73,6 +73,14 @@ public interface IEndpoint : IAsyncDisposable
    /// that resumes on thread-pool threads, so a disposal that has to stop first disposes the container on whichever thread<br/>
    /// that work resumed on. Stopping first, then disposing from the thread that owns those components, begins the<br/>
    /// container's disposal on that thread instead, without awaiting anything before it.</remarks>
+   ///<remarks>Once its inbox has drained, the stop closes the endpoint to every unit of work that would begin publishing a tevent<br/>
+   /// or sending a tommand through it, and waits for those that began before to commit or roll back: what they commit is observed,<br/>
+   /// and written before the endpoint gives up its process lock. From then on, such a unit of work is refused with an<br/>
+   /// <see cref="InvalidOperationException"/> naming the endpoint, at the publish or the send, so it rolls back; a strictly local<br/>
+   /// tommand through <see cref="Compze.Tessaging.Typermedia.IIndependentLocalTypermediaNavigator"/> is refused before its handler runs.<br/>
+   /// So stop the work that runs through the endpoint, or let it end, before stopping the endpoint: the stop waits for a unit of work<br/>
+   /// that has begun publishing or sending, however long it takes, within the 30 seconds below. The container still resolves and<br/>
+   /// runs tueries.</remarks>
    ///<remarks>The whole endpoint has 30 seconds to drain. Cancelling <paramref name="cancellationToken"/> or a fatal<br/>
    /// failure ends the grace period early, signals active calls and inbox tries, and stops new inbox dispatch. If the work<br/>
    /// still owns resources five seconds later, the attempt throws <see cref="TimeoutException"/> naming the phase.<br/>

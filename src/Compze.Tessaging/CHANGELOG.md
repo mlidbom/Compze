@@ -4,6 +4,13 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.35.0-alpha
+
+- **Breaking: once an engine's stop has begun, a unit of work that would begin publishing a tevent or sending a tommand through it is refused, at the publish or the send, with an `InvalidOperationException` that names what stopped, and rolls back.** An endpoint's stop, `IEndpoint.StopAsync` or its disposal, closes the endpoint to such units of work once its inbox has drained, and waits for those that began before to commit or roll back, before it drains the observers and releases its process lock. `ILocalTessagingEngine.StopAsync` does the same for a plain container's engine, which refused a publish only once its stop had completed. Before, a unit of work that the application ran itself through a stopped endpoint's container, such as a tommand through `IIndependentLocalTypermediaNavigator`, committed. Its caller then got a `router is stopped` failure although its work had committed, so a caller that tried again did the work twice. Its observers observed it, or, if the container's disposal had begun, lost it, with an `ObjectDisposedException` thrown at the disposal. And an exactly-once endpoint could write an outbox row after its next process had loaded its backlog, which held that process's delivery to the row's subscribers until it reconnected to them.
+- **Breaking: `IIndependentLocalTypermediaNavigator` refuses a tommand before its handler runs, once the engine's stop has begun.** A tuery still runs.
+- **Breaking: an observer, or a loopback tommand, that would begin publishing or sending while the stop drains the observers is refused too.** The observer's failure is reported as any observer's is. So stop the work that runs through an endpoint, or let it end, before stopping the endpoint: the stop waits, within its 30 seconds, for a unit of work that has begun publishing or sending.
+- **A tevent or tommand that a unit of work commits to the outbox after the endpoint's stop has stopped its router no longer fails the unit of work after its commit:** it waits in the outbox, and the endpoint's next start delivers it.
+
 ## 0.34.1-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.17.1-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

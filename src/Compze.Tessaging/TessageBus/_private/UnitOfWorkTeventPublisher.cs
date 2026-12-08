@@ -32,20 +32,22 @@ static class UnitOfWorkTeventPublisherRegistrar
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Scoped.For<IUnitOfWorkTeventPublisher>()
-                                  .CreatedBy((TessageHandlerExecutor executor, TeventObservationDispatcher observationDispatcher, IComponentSet<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IComponentSet<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
-                                                => new UnitOfWorkTeventPublisher(executor, observationDispatcher, exactlyOnceDeliveryLegs, bestEffortDeliveryLegs, teventTypeClosures, scopeResolver)))
+                                  .CreatedBy((TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, TeventObservationDispatcher observationDispatcher, IComponentSet<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IComponentSet<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
+                                                => new UnitOfWorkTeventPublisher(executor, admission, observationDispatcher, exactlyOnceDeliveryLegs, bestEffortDeliveryLegs, teventTypeClosures, scopeResolver)))
                   .Register(TeventTypeClosures.RegisterWith);
 
    readonly TessageHandlerExecutor _executor;
+   readonly AdmissionOfUnitsOfWork _admission;
    readonly TeventObservationDispatcher _observationDispatcher;
    readonly IExactlyOnceTeventDeliveryLeg? _exactlyOnceDeliveryLeg;
    readonly IBestEffortTeventDeliveryLeg? _bestEffortDeliveryLeg;
    readonly TeventTypeClosures _teventTypeClosures;
    readonly IScopeResolver _scopeResolver;
 
-   UnitOfWorkTeventPublisher(TessageHandlerExecutor executor, TeventObservationDispatcher observationDispatcher, IEnumerable<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IEnumerable<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
+   UnitOfWorkTeventPublisher(TessageHandlerExecutor executor, AdmissionOfUnitsOfWork admission, TeventObservationDispatcher observationDispatcher, IEnumerable<IExactlyOnceTeventDeliveryLeg> exactlyOnceDeliveryLegs, IEnumerable<IBestEffortTeventDeliveryLeg> bestEffortDeliveryLegs, TeventTypeClosures teventTypeClosures, IScopeResolver scopeResolver)
    {
       _executor = executor;
+      _admission = admission;
       _observationDispatcher = observationDispatcher;
       _exactlyOnceDeliveryLeg = exactlyOnceDeliveryLegs.SingleOrDefault();
       _bestEffortDeliveryLeg = bestEffortDeliveryLegs.SingleOrDefault();
@@ -73,15 +75,15 @@ static class UnitOfWorkTeventPublisherRegistrar
       if(remoteDelivery != null) await remoteDelivery.DeliverAsync(cancellationToken).caf();
    }
 
-   ///<summary>The caller's unit of work, which <paramref name="wrappedTevent"/> is published within: asserted to exist, and the engine<br/>
-   /// asserted not to have stopped.</summary>
+   ///<summary>The caller's unit of work, which <paramref name="wrappedTevent"/> is published within: asserted to exist, and admitted by<br/>
+   /// the engine's <see cref="AdmissionOfUnitsOfWork"/>, which refuses it once the engine's stop has begun.</summary>
    IUnitOfWorkResolver UnitOfWorkToPublishWithin(IPublisherTevent<ITevent> wrappedTevent)
    {
       State.Assert(Transaction.Current != null,
                    () => $"{nameof(IUnitOfWorkTeventPublisher)} publishes within the caller's unit of work, and there is no ambient transaction — no unit of work to publish within. Run the caller through ExecuteUnitOfWork, or publish through {nameof(IIndependentTeventPublisher)}, which runs each publish as its own unit of work.");
-      State.Assert(!_observationDispatcher.HasStopped,
-                   () => $"The LocalTessagingEngine has stopped ({nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}), so it publishes no more tevents: no observer would observe {wrappedTevent.Tevent.GetType().FullName}. Publish before stopping the engine.");
-      return UnitOfWorkResolver.From(_scopeResolver);
+      var unitOfWork = UnitOfWorkResolver.From(_scopeResolver);
+      _admission.Admit(unitOfWork, wrappedTevent.Tevent);
+      return unitOfWork;
    }
 
    ///<summary>Observation observes committed facts only: the tevent is queued for its observers, with the rest of this unit of work's<br/>

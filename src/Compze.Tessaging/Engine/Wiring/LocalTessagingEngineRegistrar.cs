@@ -40,7 +40,7 @@ public static class LocalTessagingEngineRegistrar
       //device. (An endpoint composition declares the tracker its testing host hands it instead.)
       @this.Register(Singleton.For<ITessagesInFlightTracker>().Instance(new NullOpTessagesInFlightTracker()));
       @this.RegisterLocalTessagingEngineCore(engineBuilder.HandlerRegistrations);
-      @this.Register(Singleton.For<ILocalTessagingEngine>().CreatedBy((TeventObservationDispatcher observationDispatcher) => new LocalTessagingEngine(observationDispatcher)));
+      @this.Register(Singleton.For<ILocalTessagingEngine>().CreatedBy((AdmissionOfUnitsOfWork admission, TeventObservationDispatcher observationDispatcher) => new LocalTessagingEngine(admission, observationDispatcher)));
       return @this.UnitOfWorkTeventPublisher()
                   .IndependentTeventPublisher()
                   .LocalTypermediaNavigatorSession()

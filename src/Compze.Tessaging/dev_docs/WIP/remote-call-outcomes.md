@@ -107,8 +107,9 @@ serialization errors retain their own diagnostics.
 Remote admission closes first, before retraction. The gate covers discovery, best-effort dispatch, exactly-once
 inbox receipt and remote typermedia. Each request either acquires admission or gets the stopping refusal.
 Loopback stays available through the inbox, administration-tevent and observation drains, so the endpoint can
-complete the work it already owns. Then close loopback admission, join its remaining executions and release the
-process lock. If a stopping phase throws, its cleanup still closes and drains loopback before disposal. A later
+complete the work it already owns. Before the observation drain, though, the stop closes the engine to units of work
+that would begin publishing or sending: a loopback tommand whose handler would begin to then is refused, as any such
+unit of work is. Then close loopback admission, join its remaining executions and release the process lock. If a stopping phase throws, its cleanup still closes and drains loopback before disposal. A later
 loopback call gets the same stopping refusal.
 
 1. Retract the address. Keep the transport serving refusals while admitted work drains. Requests already read on

@@ -3,6 +3,7 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
+using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.TessageTypes;
 using JetBrains.Annotations;
 
@@ -18,16 +19,21 @@ static class IndependentLocalTypermediaNavigatorRegistrar
 /// (<c>ExecuteUnitOfWork</c>) and each tuery in its own fresh transactionless scope (<c>ExecuteInIsolatedScope</c>), delegating<br/>
 /// the execution itself to the <see cref="ILocalTypermediaNavigatorSession"/> of the context it begins — after asserting<br/>
 /// that the caller stands outside any ambient transaction, so an independent execution can never silently join a caller's<br/>
-/// unit of work.</summary>
+/// unit of work, and, for a tommand, that the engine's <see cref="AdmissionOfUnitsOfWork"/> would admit its unit of work.</summary>
 [UsedImplicitly] class IndependentLocalTypermediaNavigator : IIndependentLocalTypermediaNavigator
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<IIndependentLocalTypermediaNavigator>()
-                                     .CreatedBy((IScopeFactory scopeFactory) => new IndependentLocalTypermediaNavigator(scopeFactory)));
+                                     .CreatedBy((IScopeFactory scopeFactory, AdmissionOfUnitsOfWork admission) => new IndependentLocalTypermediaNavigator(scopeFactory, admission)));
 
    readonly IScopeFactory _scopeFactory;
+   readonly AdmissionOfUnitsOfWork _admission;
 
-   IndependentLocalTypermediaNavigator(IScopeFactory scopeFactory) => _scopeFactory = scopeFactory;
+   IndependentLocalTypermediaNavigator(IScopeFactory scopeFactory, AdmissionOfUnitsOfWork admission)
+   {
+      _scopeFactory = scopeFactory;
+      _admission = admission;
+   }
 
    public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery, CancellationToken cancellationToken = default) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
    {
@@ -38,6 +44,7 @@ static class IndependentLocalTypermediaNavigatorRegistrar
    public TResult Execute<TResult>(IStrictlyLocalTommand<TResult> tommand, CancellationToken cancellationToken = default) where TResult : class
    {
       AssertNoAmbientTransaction();
+      _admission.AssertAdmitsANewUnitOfWorkExecuting(tommand);
       return _scopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var result = unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand, cancellationToken);
@@ -49,6 +56,7 @@ static class IndependentLocalTypermediaNavigatorRegistrar
    public void Execute(IStrictlyLocalTommand tommand, CancellationToken cancellationToken = default)
    {
       AssertNoAmbientTransaction();
+      _admission.AssertAdmitsANewUnitOfWorkExecuting(tommand);
       _scopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().Execute(tommand, cancellationToken);
@@ -65,6 +73,7 @@ static class IndependentLocalTypermediaNavigatorRegistrar
    public async Task<TResult> ExecuteAsync<TResult>(IStrictlyLocalTommand<TResult> tommand, CancellationToken cancellationToken = default) where TResult : class
    {
       AssertNoAmbientTransaction();
+      _admission.AssertAdmitsANewUnitOfWorkExecuting(tommand);
       return await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
          var result = await unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tommand, cancellationToken).caf();
@@ -76,6 +85,7 @@ static class IndependentLocalTypermediaNavigatorRegistrar
    public async Task ExecuteAsync(IStrictlyLocalTommand tommand, CancellationToken cancellationToken = default)
    {
       AssertNoAmbientTransaction();
+      _admission.AssertAdmitsANewUnitOfWorkExecuting(tommand);
       await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
          await unitOfWork.Resolve<ILocalTypermediaNavigatorSession>().ExecuteAsync(tommand, cancellationToken).caf();

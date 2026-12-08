@@ -404,12 +404,15 @@ class TessagingRouter : ITessagingRouter, IDisposable
                    : [];
       });
 
+   public ITessagingInboxConnection? LiveConnectionToHandlerForACommittedTommand(Type tommandType) =>
+      _monitor.Read(() => _stopped ? null : _tommandHandlerRoutes.GetValueOrDefault(tommandType));
+
    //Read despite the cache fill below: this monitor's read lock is exclusive, so the fill is safe, and a cache fill changes no
    //state a condition wait watches, so it must not wake the waiters the way an update-lock release would.
-   public IReadOnlyList<ITessagingInboxConnection> SubscriberConnectionsFor(IPublisherTevent<IRemotableTevent> wrappedTevent) =>
+   public IReadOnlyList<ITessagingInboxConnection> SubscriberConnectionsForACommittedTevent(IPublisherTevent<IRemotableTevent> wrappedTevent) =>
       _monitor.Read(() =>
       {
-         AssertNotStopped();
+         if(_stopped) return [];
          var wrapperTeventType = wrappedTevent.GetType();
          if(_teventSubscriberRouteCache.TryGetValue(wrapperTeventType, out var cached)) return cached;
 

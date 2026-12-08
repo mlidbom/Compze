@@ -37,10 +37,19 @@ interface ITessagingRouter
     ///<summary>Whether a live connection to the endpoint currently exists — the router's definition of the peer being up,<br/>
     /// which the internal specifications observe to script downtime and return deterministically.</summary>
     bool HasLiveConnectionTo(EndpointId endpointId);
-    ///<summary>The connections to every endpoint whose advertised tevent subscriptions match <paramref name="wrappedTevent"/>. Advertised subscriptions are wrapper<br/>
-    /// types, so matching is against the wrapper — pure type assignability. Which delivery leg the tevent travels to a matched subscriber is not routing's concern:<br/>
-    /// the published tevent's own type decides that (see <see cref="IUnitOfWorkTeventPublisher"/>).</summary>
-    IReadOnlyList<ITessagingInboxConnection> SubscriberConnectionsFor(IPublisherTevent<IRemotableTevent> wrappedTevent);
+    ///<summary>The live connection to the endpoint whose current advertisement handles <paramref name="tommandType"/>, to enqueue on a<br/>
+    /// tommand that a unit of work has just committed to the outbox: as <see cref="LiveConnectionToHandlerFor"/>, but none once the<br/>
+    /// router has stopped, and never throwing. The tommand then waits in the outbox for the backlog that the endpoint's next start<br/>
+    /// loads, since the commit has happened, and nothing may fail the unit of work after it.</summary>
+    ITessagingInboxConnection? LiveConnectionToHandlerForACommittedTommand(Type tommandType);
+
+    ///<summary>The connections to every endpoint whose advertised tevent subscriptions match <paramref name="wrappedTevent"/>, to<br/>
+    /// enqueue on a tevent that a unit of work has just committed to the outbox. None once the router has stopped, and never throwing:<br/>
+    /// the tevent then waits in the outbox for the backlog that the endpoint's next start loads, since the commit has happened, and<br/>
+    /// nothing may fail the unit of work after it. Advertised subscriptions are wrapper types, so matching is against the wrapper —<br/>
+    /// pure type assignability. Which delivery leg the tevent travels to a matched subscriber is not routing's concern: the published<br/>
+    /// tevent's own type decides that (see <see cref="IUnitOfWorkTeventPublisher"/>).</summary>
+    IReadOnlyList<ITessagingInboxConnection> SubscriberConnectionsForACommittedTevent(IPublisherTevent<IRemotableTevent> wrappedTevent);
 
     ///<summary>The live routes for the typermedia tessage type <paramref name="tessageType"/>: every connected endpoint whose<br/>
     /// current advertisement handles it. Request/response routes liveness-only, and interpreting the count is the asker's<br/>
