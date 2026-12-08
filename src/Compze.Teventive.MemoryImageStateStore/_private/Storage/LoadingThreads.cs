@@ -8,7 +8,8 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 
 ///<summary>The threads a memory image state store loads on: the thread that loads, and as many more as make at most <see cref="AtMost"/>,<br/>
 /// started for each piece of work a load hands them and ended with it. The storages hand them what turns what they read into restored<br/>
-/// taggregates, such as each file to read, deserialize and restore, each row as a query reads it, and the parts of a load cache to read and write.</summary>
+/// taggregates, such as each file to read, deserialize and restore, each row as a query reads it, and the parts of a load cache to read and write.<br/>
+/// The store hands them the building of its indexes: the keys of each taggregate restored, and the filing of each index.</summary>
 ///<remarks>The work is split into batches, which each thread takes one after another until none is left, so that a thread whose items happen<br/>
 /// to be quick takes more of them. Work of one batch runs on the thread that loads alone, starting no thread. The threads are started for the<br/>
 /// work, rather than taken from the thread pool, so that a pool that other work keeps busy doesn't slow a load, and they run with none of the<br/>
@@ -21,6 +22,9 @@ sealed class LoadingThreads
 
    ///<summary>How many parts of a load cache a thread takes at a time: one, since each holds many taggregates.</summary>
    internal const int LoadCachePartsPerBatch = 1;
+
+   ///<summary>How many indexes a thread files at a time: one, since each files many taggregates.</summary>
+   internal const int IndexesPerBatch = 1;
 
    ///<summary>Refuses fewer than one thread.</summary>
    internal LoadingThreads(int atMost)
@@ -41,6 +45,15 @@ sealed class LoadingThreads
                      },
                      itemsPerBatch,
                      work);
+
+   ///<summary>Does <paramref name="work"/> for each of <paramref name="items"/>, done in batches of <paramref name="itemsPerBatch"/>, as<br/>
+   /// <see cref="Each{TItem,TResult}"/> does: work that gives no result, such as one that keeps it in a place of its own for each item.</summary>
+   internal void Each<TItem>(IReadOnlyList<TItem> items, int itemsPerBatch, Action<TItem> work) =>
+      Each(items, itemsPerBatch, item =>
+      {
+         work(item);
+         return true;
+      });
 
    ///<summary>What <paramref name="work"/> gives for each item that <paramref name="read"/> hands over as it reads it, in the order read, done in<br/>
    /// batches of <paramref name="itemsPerBatch"/>: such as each row a query returns, as it arrives. <paramref name="read"/> runs on the thread<br/>

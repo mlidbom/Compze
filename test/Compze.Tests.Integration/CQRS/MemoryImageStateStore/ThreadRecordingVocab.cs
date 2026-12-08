@@ -6,7 +6,7 @@ using Compze.Teventive.Taggregates.BaseClasses;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 #pragma warning disable CA1812 //Uninstantiated class (used via reflection)
 
-///<summary>A vocab note, much reduced, whose restore tells <see cref="RestoringThreads"/>, a service of the container, the thread it runs on:<br/>
+///<summary>A vocab note, much reduced, whose restore tells <see cref="RecordedThreads"/>, a service of the container, the thread it runs on:<br/>
 /// for specifications of the threads a memory image state store loads on. Its snapshot is a <see cref="CachedVocabSnapshot"/>, which<br/>
 /// MemoryPack serializes, so a store kept in files may start from a MemoryPack cache of it.</summary>
 class ThreadRecordingVocab : Taggregate<ThreadRecordingVocab, ICachedVocabTevent, CachedVocabTevent, ICachedVocabTevent<ICachedVocabTevent>, CachedVocabTevent<CachedVocabTevent>>,
@@ -19,14 +19,14 @@ class ThreadRecordingVocab : Taggregate<ThreadRecordingVocab, ICachedVocabTevent
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   readonly RestoringThreads _restoringThreads;
+   readonly RecordedThreads _restoringThreads;
 
-   internal ThreadRecordingVocab(RestoringThreads restoringThreads) => _restoringThreads = restoringThreads;
+   internal ThreadRecordingVocab(RecordedThreads restoringThreads) => _restoringThreads = restoringThreads;
 
    string Question { get; set; } = "";
    public string Meaning { get; private set; } = "";
 
-   public static ThreadRecordingVocab Create(RestoringThreads restoringThreads, EntityId id, string question, string meaning)
+   public static ThreadRecordingVocab Create(RecordedThreads restoringThreads, EntityId id, string question, string meaning)
    {
       var vocab = new ThreadRecordingVocab(restoringThreads);
       vocab.Publish(new CachedVocabCreated(id, question));
@@ -38,7 +38,7 @@ class ThreadRecordingVocab : Taggregate<ThreadRecordingVocab, ICachedVocabTevent
 
    public void RestoreFrom(CachedVocabSnapshot snapshot)
    {
-      _restoringThreads.Restoring();
+      _restoringThreads.Record();
       RestoreIdentity(snapshot.Id);
       Question = snapshot.Question;
       Meaning = snapshot.Meaning;

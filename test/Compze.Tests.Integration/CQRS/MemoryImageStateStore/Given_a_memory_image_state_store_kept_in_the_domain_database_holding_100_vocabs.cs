@@ -17,7 +17,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>A memory image state store keeping 100 vocabs in the tables of a domain database of the current test's persistence layer, loading on at<br/>
 /// most four threads: more vocabs than a loading thread takes at a time. A unit of work of the first memory image added them, each with a meaning<br/>
-/// of its own. Each vocab's restore tells the container's <see cref="RestoringThreads"/> the thread it runs on.</summary>
+/// of its own. Each vocab's restore tells the container's <see cref="RecordedThreads"/> the thread it runs on.</summary>
 public class Given_a_memory_image_state_store_kept_in_the_domain_database_holding_100_vocabs : UniversalTestBase
 {
    const string DomainDatabase = "memory-image-state-store-loading-threads";
@@ -35,8 +35,8 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_holdin
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
-      builder.Registrar.Register(Singleton.For<RestoringThreads>().CreatedBy(() => new RestoringThreads()));
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((RestoringThreads threads) => new ThreadRecordingVocab(threads)))
+      builder.Registrar.Register(Singleton.For<RecordedThreads>().CreatedBy(() => new RecordedThreads()));
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(TrackedTransient.For<ThreadRecordingVocab>().CreatedBy((RecordedThreads threads) => new ThreadRecordingVocab(threads)))
                                                                                                    .LoadingOnThreads(4)
                                                                                                    .StoredInTheDomainDatabase(rows => rows.ClassNamed<ThreadRecordingVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});
@@ -49,7 +49,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_holdin
       });
    }
 
-   static RestoringThreads RestoringThreadsOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<RestoringThreads>();
+   static RecordedThreads RestoringThreadsOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<RecordedThreads>();
 
    ///<summary>Each vocab's id with its meaning, as the memory image started last holds them, in the order of the ids.</summary>
    IReadOnlyList<string> MeaningsOfTheVocabs =>
@@ -70,7 +70,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_holdin
       {
          _theMemoryImage.Dispose();
          _theMemoryImage = _composition.CloneAndBuild();
-         RestoringThreadsOf(_theMemoryImage).BeginRecording(eachRestoreWaitsForOneOnAnotherThread: true);
+         RestoringThreadsOf(_theMemoryImage).BeginRecording(eachWaitsForOneOnAnotherThread: true);
          _theMemoryImage.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
       }
 

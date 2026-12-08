@@ -27,6 +27,8 @@ class Note : Taggregate<Note, INoteTevent, NoteTevent, INoteTevent<INoteTevent>,
 
    public static Note Empty() => new();
 
+   public NoteContent Content => _content;
+
    public NoteSnapshot TakeSnapshot() => new(Id, _content);
 
    public void RestoreFrom(NoteSnapshot snapshot)

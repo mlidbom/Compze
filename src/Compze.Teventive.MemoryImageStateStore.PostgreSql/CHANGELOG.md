@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.PostgreSql will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.0-alpha
 
 - **Each row holds the hash of its snapshot,** `SnapshotHash`, SHA-256 of the snapshot's text, which the database computes as it writes the row, whatever writes it. PostgreSQL computes it through a function the schema creates, `MemoryImageSnapshotHash`. A table created by an earlier version gets the column at the first start of this version, which computes the hash of every row it holds: a one-time rewrite of the table.

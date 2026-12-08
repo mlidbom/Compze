@@ -5,15 +5,17 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Threading;
 using static Compze.Contracts.Contract;
 
-namespace Compze.Teventive.MemoryImageStateStore._private;
+namespace Compze.Teventive.MemoryImageStateStore._private.Indexes;
 
 ///<summary>What the memory image state store needs of each of its indexes: to file what it loads, to compute, when a unit of work prepares, how<br/>
 /// the unit of work's taggregates are to be filed, which runs the consumer's function from state to keys and so may fail, and to<br/>
 /// apply that when the unit of work commits, which can't fail.</summary>
 interface ITaggregateIndexMaintenance
 {
-   ///<summary>Builds the replacement index for a reload. The returned action installs it once every index was successfully built.</summary>
-   Action PrepareToFileExactly(IEnumerable<ITaggregate> committedTaggregates);
+   ///<summary>Begins the replacement of this index that a load builds, to file exactly <paramref name="loaded"/>: every taggregate the load<br/>
+   /// restored.</summary>
+   IIndexReplacement BeginReplacement(IReadOnlyList<ITaggregate> loaded);
+
    IPreparedIndexChange Prepare(IReadOnlyList<(EntityId Id, ITaggregate? NewState)> changedTaggregates);
 }
 
@@ -23,7 +25,7 @@ interface IPreparedIndexChange
    void Apply();
 }
 
-sealed class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTaggregate, TKey>, ITaggregateIndexMaintenance
+sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTaggregate, TKey>, ITaggregateIndexMaintenance
    where TTaggregate : class, ITaggregate where TKey : notnull
 {
    readonly TaggregateMemoryImageStateStore _store;
@@ -32,7 +34,7 @@ sealed class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTaggregate, 
    //Read without a lock: a key's array is replaced whole when a commit changes it, never changed in place, so a lookup outside a
    //unit of work returns it as it is, allocating nothing.
    volatile ConcurrentDictionary<TKey, ITaggregateReference<TTaggregate>[]> _committedReferencesByKey = new(); //Replaced whole when the store loads everything.
-   readonly IMonitor _filingMonitor = IMonitor.New(); //Serializes the commits' changes to the arrays, each of which reads a key's array and replaces it.
+   readonly IMonitor _filingMonitor = IMonitor.New();                                                          //Serializes the commits' changes to the arrays, each of which reads a key's array and replaces it.
 
    internal TaggregateIndex(TaggregateMemoryImageStateStore store, Func<TTaggregate, IEnumerable<TKey>> keysOf)
    {
@@ -57,18 +59,10 @@ sealed class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTaggregate, 
       //performance: Recomputes the keys of every copy the unit of work holds at each lookup, so a lookup costs in proportion
       //   to the copies held: 54 to 58 µs with 1,000. Keep each copy's keys, recomputed only when it publishes (the-taggregate-store.md).
       return [..committed.Where(it => !session.Holds(it.Id)),
-          ..session.HeldInstancesOf<TTaggregate>().Where(it => _keysOf(it).Contains(key)).Select(it => _store.Reference<TTaggregate>(it.Id))];
+                ..session.HeldInstancesOf<TTaggregate>().Where(it => _keysOf(it).Contains(key)).Select(it => _store.Reference<TTaggregate>(it.Id))];
    }
 
-   public Action PrepareToFileExactly(IEnumerable<ITaggregate> committedTaggregates)
-   {
-      var referencesByKey = new ConcurrentDictionary<TKey, ITaggregateReference<TTaggregate>[]>(
-         committedTaggregates.OfType<TTaggregate>()
-                             .SelectMany(taggregate => KeysOf(taggregate).Select(key => (Key: key, taggregate.Id)))
-                             .GroupBy(it => it.Key, it => _store.Reference<TTaggregate>(it.Id))
-                             .Select(group => KeyValuePair.Create(group.Key, group.ToArray())));
-      return () => _committedReferencesByKey = referencesByKey;
-   }
+   public IIndexReplacement BeginReplacement(IReadOnlyList<ITaggregate> loaded) => new Replacement(this, loaded);
 
    ///<summary>The keys each changed taggregate leaves and gains. The index keeps no record of a taggregate's keys: those it leaves are<br/>
    /// the keys of its committed instance, which stays the old one until the commit, and which no other unit of work can commit<br/>

@@ -8,6 +8,7 @@ using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._private;
 using Compze.Teventive.MemoryImageStateStore._private.Files;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
+using Compze.Teventive.MemoryImageStateStore._private.Indexes;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Teventive.MemoryImageStateStore._private.Tables;
 using Compze.Teventive.MemoryImageStateStore.Testing;
@@ -125,8 +126,9 @@ public sealed class MemoryImageStateStoreBuilder
    ///<remarks>An index is known by its taggregate class and key type, as the container resolves it, so a class has at most one index<br/>
    /// by each key type: two indexes of one class need key types of their own. Declaring a second throws.<br/>
    /// <paramref name="keysOf"/> gives keys from the taggregate's own state alone, the same each time for the same state, and changes<br/>
-   /// nothing, since it runs on instances other threads read at the same time. What a lookup costs, and what a lookup during a commit<br/>
-   /// can find, is in <see cref="ITaggregateIndex{TTaggregate,TKey}"/>'s documentation.</remarks>
+   /// nothing, since it runs on instances other threads read at the same time. A load runs it for many taggregates at once, on its<br/>
+   /// threads (<see cref="LoadingOnThreads"/>), so whatever it shares with its other runs, such as a cache of its own, must be thread safe.<br/>
+   /// What a lookup costs, and what a lookup during a commit can find, is in <see cref="ITaggregateIndex{TTaggregate,TKey}"/>'s documentation.</remarks>
    public MemoryImageStateStoreBuilder Index<TTaggregate, TKey>(Func<TTaggregate, IEnumerable<TKey>> keysOf) where TTaggregate : class, ITaggregate where TKey : notnull
    {
       State.Assert(_indexTypes.Add((typeof(TTaggregate), typeof(TKey))),
@@ -266,14 +268,16 @@ public sealed class MemoryImageStateStoreBuilder
    }
 
    ///<summary>Has each load run on at most <paramref name="atMost"/> threads, the thread that loads included: the threads that read what the storage<br/>
-   /// holds, deserialize each snapshot and restore each taggregate from it. Without it, a load runs on as many threads as the machine has<br/>
+   /// holds, deserialize each snapshot and restore each taggregate from it, then build the indexes. Without it, a load runs on as many threads as the machine has<br/>
    /// physical cores (<see cref="EnvironmentCE.extension(Environment).PhysicalCoreCount"/>), not hardware threads<br/>
    /// (<see cref="Environment.ProcessorCount"/>): the second hardware thread of a core adds little to such work, while it takes what slack the<br/>
    /// machine has from everything else running on it. Fewer than one is refused.</summary>
    ///<remarks>For an application that shares its machine with work that a burst of load at its start would slow, fewer threads, down to one,<br/>
    /// which loads on the thread that loads alone. More threads where a measurement on the machine shows that they shorten the load.</remarks>
-   ///<remarks>A load of fewer taggregates than one thread takes at a time runs on the thread that loads alone, whatever is declared, and<br/>
-   /// building the indexes runs on it too. The threads are started for each load, and end with it.</remarks>
+   ///<remarks>The indexes are built on the threads in two steps: first, the key functions run for many taggregates at once, each<br/>
+   /// taggregate's for every index of its class; then many indexes at once file the taggregates under the keys, each index on one thread.<br/>
+   /// A load of fewer taggregates than one thread takes at a time runs on the thread that loads alone, whatever is declared, and so do<br/>
+   /// the key functions of its indexes. The threads are started for each piece of work, and end with it.</remarks>
    public MemoryImageStateStoreBuilder LoadingOnThreads(int atMost)
    {
       //review-naming: LoadingOnThreads, and its parameter atMost.
@@ -327,7 +331,7 @@ public sealed class MemoryImageStateStoreBuilder
    {
       var classes = DeclaredClasses(resolver);
       var storage = _storage?.Invoke(resolver, classes) ?? NoStorage.Instance;
-      return new(unitsOfWork, classes, _indexes, storage);
+      return new(unitsOfWork, classes, _indexes, storage, LoadingThreads);
    }
 
    IReadOnlyList<SnapshotableTaggregateClass> DeclaredClasses(IRootResolver resolver) => [.._taggregateClasses.Values.Select(declare => declare(resolver))];

@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.16.0-alpha
+
+- **A load builds the indexes on its loading threads too,** no longer on the thread that loads alone: the key functions run for many taggregates at once, each taggregate's for every index of its class, and then the indexes file the taggregates under their keys, many indexes at once. A reload builds them the same way. In Compze's measurement on a machine of 16 cores, 80,000 notes in 18 indexes like JAStudio's loaded from their files in 2.10 s instead of 3.35 s: building the indexes took about 0.4 s instead of about 1.7 s.
+- **Breaking for an index key function that shares mutable state:** a load now runs a key function for many taggregates at the same time, as it runs their restores. Whatever its runs share, such as a cache of its own, must be thread safe. A key function that only reads its taggregate's state, as the documentation has always asked, needs no change.
+
 ## 0.15.0-alpha
 
 - **A store kept in tables can start from a load cache:** a package of its own plugs one in, such as Compze.Teventive.MemoryImageStateStore.MemoryPack's `rows.StartingFromAMemoryPackCache(folder)`. A start then reads each row's id and the hash of its snapshot, takes from the cache each snapshot it holds with that hash, and reads only the other rows. The database computes each row's hash whenever the row is written, whatever writes it, so a row restored from a backup or changed by hand is read, never taken from the cache as it was. In Compze's measurement of a store of 8,400 rows in PostgreSQL, about 42 M characters of JSON, loaded on 16 cores, a start from a cache holding every row took 0.20 s instead of 0.57 s over the network, and 0.31 s instead of 0.65 s from a database on the same machine, and one missing the 100 rows changed since it was written 0.24 s and 0.43 s. A start whose cache holds nothing reads every row and writes the cache: 0.63 s and 0.76 s.

@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MemoryPack will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.4.0-alpha
 
 - **`TaggregateRowsBuilder.StartingFromAMemoryPackCache(DirectoryInfo folder)`** has a store kept in a database's tables start from a MemoryPack cache in `folder`, a folder of the store's own: `rows.StartingFromAMemoryPackCache(new DirectoryInfo(cacheFolder)).ClassNamed<VocabNote>("vocab")`. A start reads each row's id and the hash of its snapshot, and the snapshots of only the rows that are new, or whose hash changed since. The cache keeps a file for each class, named by its name in the rows, and writes it whole, flushed to the disk, after a start that read anything it didn't hold or found something gone. Each class's snapshot type must be one MemoryPack serializes, as for the files' cache.

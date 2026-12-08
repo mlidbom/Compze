@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
 using Compze.Contracts;
+using Compze.Teventive.MemoryImageStateStore._private.Indexes;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.Taggregates._internal;
@@ -28,14 +29,15 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    internal TaggregateMemoryImageStateStore(TaggregateUnitsOfWork unitsOfWork,
                                  IEnumerable<SnapshotableTaggregateClass> declaredClasses,
                                  IEnumerable<Func<TaggregateMemoryImageStateStore, ITaggregateIndexMaintenance>> indexes,
-                                 ITaggregateStorage storage)
+                                 ITaggregateStorage storage,
+                                 LoadingThreads loadingThreads)
    {
       _unitsOfWork = unitsOfWork;
       _declaredClasses = declaredClasses.ToDictionary(it => it.Class);
       TaggregateClasses = [.._declaredClasses.Keys];
       Storage = storage;
       Indexes = [..indexes.Select(createIndex => createIndex(this))];
-      Committed = new CommittedTaggregates(Indexes);
+      Committed = new CommittedTaggregates(Indexes, loadingThreads);
    }
 
    ///<summary>Refuses every use from now on, then releases the storage, and with it the storage's lock, for the next memory image to take,<br/>
