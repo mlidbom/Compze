@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using Compze.Contracts;
 using Compze.Hosting.AcrossMachines._private;
 using Compze.Internals.Logging;
 using Compze.Threading.Tasks;
@@ -25,7 +26,7 @@ namespace Compze.Hosting.AcrossMachines;
 /// when it fails to accept a connection: <see cref="Stopped"/> tells its owner.</remarks>
 public sealed class EndpointRegistryServer : IAsyncDisposable
 {
-   readonly TcpListener _listener;
+   readonly Socket _listeningSocket;
    readonly CancellationTokenSource _stopping = new();
    readonly IAwaitableThreadShared<NamedRegistries> _registries = IAwaitableThreadShared.New(new NamedRegistries());
    int _disposalStarted;
@@ -37,9 +38,8 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
 
    EndpointRegistryServer(IPEndPoint listenAt)
    {
-      _listener = new TcpListener(listenAt);
-      _listener.Start();
-      ListensAt = (IPEndPoint)_listener.LocalEndpoint;
+      _listeningSocket = TcpListeningSocket.StartListeningAt(listenAt);
+      ListensAt = (IPEndPoint)_listeningSocket.LocalEndPoint._assert().NotNull();
       Stopped = Task.Run(ServeUntilStoppedAsync).Unwrap();
    }
 
@@ -70,7 +70,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
       }
       finally
       {
-         _listener.Dispose();
+         _listeningSocket.Dispose();
          _stopping.Dispose();
       }
    }
@@ -85,7 +85,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
       await accepting.caf(ConfigureAwaitOptions.SuppressThrowing);
 
       await _stopping.CancelAsync().caf(); //Ends serving every participant, also when accepting ended on a failure rather than on disposal.
-      _listener.Stop(); //Refuses connections from here on, rather than queue them for a server that accepts no more.
+      _listeningSocket.Dispose(); //Refuses connections from here on, rather than queue them for a server that accepts no more.
       var everythingTheServerRan = Task.WhenAll([accepting, ..participantsBeingServed]);
       await everythingTheServerRan.caf(ConfigureAwaitOptions.SuppressThrowing);
 
@@ -101,7 +101,7 @@ public sealed class EndpointRegistryServer : IAsyncDisposable
          Socket connectedSocket;
          try
          {
-            connectedSocket = await TcpConnection.AcceptSkippingResetConnectionsAsync(_listener.Server, _stopping.Token).caf();
+            connectedSocket = await TcpConnection.AcceptSkippingResetConnectionsAsync(_listeningSocket, _stopping.Token).caf();
          }
 #pragma warning disable CA1031 // Once disposal has requested the stop, any exception from the accept ends the loop.
          catch(Exception) when(_stopping.IsCancellationRequested)

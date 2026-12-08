@@ -38,10 +38,8 @@ sealed class TcpConnectionListener : IConnectionListener
    public void StartListening(Action<Stream> serveConnection)
    {
       State.Assert(_listeningSocket is null);
-      _listeningSocket = new Socket(_listenOn.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
       //Port 0 asks the operating system for a free port, so every server start listens at a fresh address.
-      _listeningSocket.Bind(new IPEndPoint(_listenOn, port: 0));
-      _listeningSocket.Listen();
+      _listeningSocket = TcpListeningSocket.StartListeningAt(new IPEndPoint(_listenOn, port: 0));
       _address = TcpAddress.CreateAddressOfServerListeningAt((IPEndPoint)_listeningSocket.LocalEndPoint._assert().NotNull());
       _acceptLoop = _taskRunner.RunAsync($"Accepting connections at {_address.Uri}", () => AcceptLoopAsync(serveConnection));
    }
@@ -59,7 +57,7 @@ sealed class TcpConnectionListener : IConnectionListener
    public async ValueTask DisposeAsync()
    {
       await StopListeningAsync().caf();
-      //Also closes a socket that was created but never came to listen, because binding it or listening on it failed.
+      //Also closes a listening socket whose accept loop never started, because StartListening failed after the socket listened.
       _listeningSocket?.Dispose();
       _cancellationSource.Dispose();
    }

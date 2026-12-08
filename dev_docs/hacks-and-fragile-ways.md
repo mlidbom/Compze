@@ -29,6 +29,21 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
 - **Could replace it:** nothing documented, as of the .NET 11 SDK: the SDK hashes the defines and the language version,
   not the features.
 
+### `windows-port-tracker-fails-a-random-port`: binding a listener to a random port once more
+
+- **Does:** when a bind to port 0 fails with `SocketError.NoBufferSpaceAvailable` (WSAENOBUFS, 10055), binds a new socket
+  once more. `src/Compze.Tessaging/_internal/Transport/Tcp/TcpListeningSocket.cs`, which the TCP transport's listener and
+  Compze.Hosting's `EndpointRegistryServer` start listening with.
+- **Works around:** a defect in Windows' flow steering engine (`fse.sys`) when its port tracker is on
+  (`PortTrackerEnabledMode=2`), as it is with Hyper-V. When Windows picks the random port 65535, the number wraps to 0, the
+  tracker rejects it, and the bind fails as if the ports had run out. Measured on Magnus's machine, 2026-12-08: 13 failures
+  in about 290,000 binds to port 0, about the 1 in 16,384 the wrap predicts, while 15,000 ports were free. The analysis is
+  on topic 234f21448098458793ffdcbd0790bdeb, the fix on topic 11e2ab9ec1e248e89d998b015f8566a4.
+- **Depends on:** the defect failing one random pick, not the next: the second bind picks another port.
+- **Fails:** a real shortage of ports fails the second bind too, and the start fails with that bind's exception, as
+  without the workaround. Each retry logs a line at the information level.
+- **Could replace it:** nothing on our side; Windows fixing the defect makes the retry never fire.
+
 ### Recognising SqlClient cancellation before a command is sent
 
 SqlClient 6.1.3's `SQL.OperationCancelled()` creates a plain `InvalidOperationException` with no public
