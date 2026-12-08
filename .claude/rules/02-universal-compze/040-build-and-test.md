@@ -64,6 +64,8 @@ there rather than a throwaway project. A size that must not grow is specified as
 - Default active combinations: `MySql:Microsoft` with each transport: `NamedPipes` and `Tcp`, the fastest of the server
   layers in a run of the suite on each, 2026-12-05. CI tests every pair of pluggable components:
   `.github/scripts/lib/CiTestJobs.ps1` says how.
+- What the DbPool service lends right now, and to which process: `compze-dbpool-service status`, or
+  `compze-dbpool-service status --service threadripper:7531` for threadripper's.
 
 ## Testing policy
 
