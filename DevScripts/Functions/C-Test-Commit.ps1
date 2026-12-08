@@ -133,6 +133,7 @@ function C-Test-Commit {
             # Display iteration summary
             Show-TestIterationSummary -IterationNumber $i -TotalIterations $Iterations -Failed $result.Failed -Passed $result.Succeeded -Skipped $result.Skipped -Total $result.Executed -CumulativeFailures $totalFailures -ElapsedSeconds $result.ElapsedSeconds
             Show-OutputOfCrashedTestProcesses -TestAssemblyRuns $result.TestAssemblyRuns
+            Show-FilesTestProcessesLeftBehind -TestAssemblyRuns $result.TestAssemblyRuns
 
             # Check for FailureText if specified
             if ($FailureText) {
