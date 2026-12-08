@@ -15,3 +15,6 @@
 # lines. .github/scripts/lib/UnreleasedChanges.ps1 reads the file.
 
 Compze.DependencyInjection.Autofac.Extensions.Hosting fd9e0996ea232097316e8ee83e0f6b3a9e526a79 A comment only: a bug: comment in CompzeAutofacServiceProviderFactory.CreateBuilder, on the populated services that Autofac still disposes.
+Compze.Tessaging 190bbc37e3fb2b6cd414efaa84fa7bd0932cb570 Comments only: review-naming comments removed after Magnus approved the names.
+Compze.Teventive 190bbc37e3fb2b6cd414efaa84fa7bd0932cb570 Comments only: review-naming comments removed after Magnus approved the names.
+Compze.Teventive.TeventStore.Typermedia 190bbc37e3fb2b6cd414efaa84fa7bd0932cb570 Comments only: review-naming comments removed after Magnus approved the names.
