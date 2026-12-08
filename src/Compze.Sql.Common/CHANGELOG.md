@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.16.1-alpha
 
+- Internal: finds a database driver's own failures inside the failures that wrap them, for Compze's SQL packages. Nothing changes for consumers.
 - **Internal, for Compze.Teventive.MemoryImageStateStore's SQL packages: taking a process lock can run a step on the session that holds it, before the hold is handed out.** Nothing a consumer of this package sees changed.
 
 ## 0.16.0-alpha

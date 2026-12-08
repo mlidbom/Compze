@@ -20,4 +20,8 @@ interface ITeventStoreSqlLayer
    void UpdateEffectiveVersions(IReadOnlyList<VersionSpecification> versions);
 
    TeventNeighborhood LoadTeventNeighborHood(TessageId teventId);
+
+   ///<summary>Whether <paramref name="failure"/>, or a failure it wraps, says the database rolled its transaction back as the victim of a<br/>
+   /// deadlock, by the database's own error code: the same work, run again in a new transaction, can succeed.</summary>
+   bool IsDeadlockVictim(Exception failure);
 }

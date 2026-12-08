@@ -1,4 +1,5 @@
 using Compze.Internals.SystemCE;
+using Compze.Sql.Common._internal;
 using Npgsql;
 
 namespace Compze.Sql.PostgreSql._internal;
@@ -10,5 +11,10 @@ static class SqlExceptions
    {
       const int PrimaryKeyViolationSqlErrorNumber = 23505;
       public static bool IsPrimaryKeyViolation(PostgresException e) => e.SqlState == PrimaryKeyViolationSqlErrorNumber.ToStringInvariant();
+
+      ///<summary>Whether <paramref name="failure"/>, or a failure it wraps, says PostgreSQL rolled its transaction back as the victim of a<br/>
+      /// deadlock, SQLSTATE 40P01 (<see cref="PostgresErrorCodes.DeadlockDetected"/>): the same work, run again in a new transaction, can succeed.</summary>
+      internal static bool IsDeadlockVictim(Exception failure) =>
+         DriverFailures.In<PostgresException>(failure).Any(it => it.SqlState == PostgresErrorCodes.DeadlockDetected);
    }
 }
