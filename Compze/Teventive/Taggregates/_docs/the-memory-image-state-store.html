@@ -206,8 +206,10 @@ not the machine losing its power.</li>
 <h2 id="starting-from-a-cache">Starting from a cache</h2>
 <p>Compze.Teventive.MemoryImageStateStore.MemoryPack adds a cache that a store starts from: the snapshots of an earlier start,
 kept with MemoryPack, which a start reads far faster than their JSON. Each class's snapshot type must be one MemoryPack
-serializes, such as a <code>[MemoryPackable]</code> class. Each class's cache is in parts of at most 1,000 snapshots, which a start
-reads on several threads, and the store writes it anew whenever a start finds it out of date.</p>
+serializes, such as a <code>[MemoryPackable]</code> class. A snapshot may hold an <code>EntityId</code>, which the cache writes as its GUID:
+mark each such member with MemoryPack's <code>[MemoryPackAllowSerialize]</code>, without which MemoryPack's source generator
+refuses it. Each class's cache is in parts of at most 1,000 snapshots, which a start reads on several threads, and the
+store writes it anew whenever a start finds it out of date.</p>
 <ul>
 <li><strong>Kept in files:</strong> <code>files =&gt; files.StartingFromAMemoryPackCache().FolderOf&lt;User&gt;(&quot;users&quot;)</code> keeps the cache in the
 store's own folder. A start reads only the files that are new, or whose length or last write time changed since.</li>
