@@ -2,7 +2,6 @@ using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging.TessageBus.AtLeastOnce;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.Contracts;
-using Compze.Internals.SystemCE.TransactionsCE;
 using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -147,10 +146,8 @@ static class InboxRegistrar
       var transaction = Transaction.Current._assert().NotNull();
       this.Log().Debug($"Admitting tommand {tommand.Id} ({tommand.GetType().Name}), sent by the endpoint to itself, to be handled once its sender commits");
 
-      var admission = _handlerExecutionEngine.BeginAdmittingATessageSentToItself(WhatItsAdmissionAdmits(tommand));
-      //Registered before the row is written, so the admission ends however the sender's transaction does.
-      transaction.OnCommittedSuccessfully(admission.ItsSenderCommitted);
-      transaction.OnCompletedWithoutCommitting(admission.ItsSenderDidNotCommit);
+      //Begun before the row is written, so the admission ends however the sender's transaction does.
+      var admission = _handlerExecutionEngine.BeginAdmittingATessageSentToItself(WhatItsAdmissionAdmits(tommand), transaction);
 
       //The handler gets the tommand as its row holds it, as it would after a restart, never the instance the sender holds.
       return (admission, new TransportTessage.InComing(_serializer.SerializeTessage(tommand), _typeMap.GetId(tommand.GetType()).CanonicalString, tommand.Id, _typeMap, _serializer));

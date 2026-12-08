@@ -1,3 +1,4 @@
+using System.Transactions;
 using Compze.Threading.Tasks;
 using Compze.Contracts;
 using Compze.DependencyInjection;
@@ -134,13 +135,14 @@ partial class Inbox
          /// endpoint's previous process left unhandled, which must have its place in the line first, being older.</summary>
          internal void StartAdmittingTessagesSentToItself() => _implementation.Update(implementation => implementation.StartAdmittingTessagesSentToItself());
 
-         ///<summary>Begins admitting a tessage the endpoint sends itself, <paramref name="whatItAdmits"/> — see<br/>
-         /// <see cref="AdmissionOfATessageSentToItself"/>. Throws before the admission opens (<see cref="StartAdmittingTessagesSentToItself"/>),<br/>
-         /// and once it has closed (<see cref="StopAdmittingTessagesSentToItselfAsync"/>).</summary>
-         internal AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself(string whatItAdmits)
+         ///<summary>Begins admitting a tessage the endpoint sends itself, <paramref name="whatItAdmits"/>, which <paramref name="sendersTransaction"/><br/>
+         /// writes, and which ends as that transaction does — see <see cref="AdmissionOfATessageSentToItself"/>. Throws before the admission<br/>
+         /// opens (<see cref="StartAdmittingTessagesSentToItself"/>), and once it has closed (<see cref="StopAdmittingTessagesSentToItselfAsync"/>).</summary>
+         internal AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself(string whatItAdmits, Transaction sendersTransaction)
          {
             var admission = new AdmissionOfATessageSentToItself(this, whatItAdmits);
             _implementation.Update(implementation => implementation.BeginAdmittingATessageSentToItself(admission));
+            admission.EndAsItsSendersTransactionDoes(sendersTransaction);
             return admission;
          }
 

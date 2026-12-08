@@ -1,3 +1,4 @@
+using System.Transactions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
@@ -54,7 +55,8 @@ partial class Inbox
       internal void StartAdmittingTessagesSentToItself() => _coordinator.StartAdmittingTessagesSentToItself();
 
       ///<summary>Begins admitting a tessage the endpoint sends itself — see <see cref="Coordinator.BeginAdmittingATessageSentToItself"/>.</summary>
-      internal Coordinator.AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself(string whatItAdmits) => _coordinator.BeginAdmittingATessageSentToItself(whatItAdmits);
+      internal Coordinator.AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself(string whatItAdmits, Transaction sendersTransaction) =>
+         _coordinator.BeginAdmittingATessageSentToItself(whatItAdmits, sendersTransaction);
 
       ///<summary>Refuses the tessages the endpoint sends itself from now on, and waits for those being admitted — see<br/>
       /// <see cref="Coordinator.StopAdmittingTessagesSentToItselfAsync"/>.</summary>
