@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.1-alpha
 
+- **Uses DbPool 0.28.0-alpha,** whose client tells the DbPool service whether a test runs on Windows, so that a service can have SQL Server tests on its own machine log in as their Windows accounts. Nothing changes for MySQL. [DbPool release notes](https://github.com/mlidbom/Compze.DbPool/releases/tag/v0.28.0-alpha).
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.12.1-alpha (was 0.12.0-alpha), Compze.Sql.Testing 0.10.1-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.11.0-alpha
