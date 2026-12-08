@@ -1,15 +1,20 @@
 using Compze.Abstractions.Serialization._internal;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.TypeIdentifiers;
 
 namespace Compze.Serialization.SystemTextJson._private.DocumentDb;
 
-class SystemTextJsonDocumentDbSerializer : CompzesSystemTextJsonSerializer, IDocumentDbSerializer
+class SystemTextJsonDocumentDbSerializer : IDocumentDbSerializer
 {
-   internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
-      => registrar.Register(Singleton.For<IDocumentDbSerializer>()
-                                     .CreatedBy((ITypeMap typeMap) => new SystemTextJsonDocumentDbSerializer(typeMap)));
+   readonly CompzesSystemTextJsonSerializer _serializer;
 
-   SystemTextJsonDocumentDbSerializer(ITypeMap typeMap) : base(CompzesJsonSerializerOptions.For(typeMap)) {}
+   internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
+      => registrar.Register(CompzesSystemTextJsonSerializer.RegisterTheOneTheContainersSerializersShare)
+                  .Register(Singleton.For<IDocumentDbSerializer>()
+                                     .CreatedBy((CompzesSystemTextJsonSerializer serializer) => new SystemTextJsonDocumentDbSerializer(serializer)));
+
+   SystemTextJsonDocumentDbSerializer(CompzesSystemTextJsonSerializer serializer) => _serializer = serializer;
+
+   public string Serialize(object instance) => _serializer.Serialize(instance);
+   public object Deserialize(Type type, string json) => _serializer.Deserialize(type, json);
 }

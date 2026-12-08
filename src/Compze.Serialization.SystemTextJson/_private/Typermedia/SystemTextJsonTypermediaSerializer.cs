@@ -4,7 +4,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia._internal;
 using Compze.Teventive.Taggregates.Tevents;
-using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Serialization.SystemTextJson._private.Typermedia;
@@ -18,10 +17,11 @@ class SystemTextJsonTypermediaSerializer : ITypermediaSerializer
         .RequireMappedTypesFromAssemblyContaining<EntityId>()
         .RequireMappedTypesFromAssemblyContaining<IExactlyOnceTevent>()
         .RequireMappedTypesFromAssemblyContaining<ITaggregateTevent>()
+        .Register(CompzesSystemTextJsonSerializer.RegisterTheOneTheContainersSerializersShare)
         .Register(Singleton.For<ITypermediaSerializer>()
-                           .CreatedBy((ITypeMap typeMap) => new SystemTextJsonTypermediaSerializer(typeMap)));
+                           .CreatedBy((CompzesSystemTextJsonSerializer serializer) => new SystemTextJsonTypermediaSerializer(serializer)));
 
-   SystemTextJsonTypermediaSerializer(ITypeMap typeMap) => _serializer = new CompzesSystemTextJsonSerializer(CompzesJsonSerializerOptions.For(typeMap));
+   SystemTextJsonTypermediaSerializer(CompzesSystemTextJsonSerializer serializer) => _serializer = serializer;
 
    public string SerializeTessage(ITypermediaTessage tessage) => _serializer.Serialize(tessage);
    public ITypermediaTessage DeserializeTessage(Type tessageType, string json) => (ITypermediaTessage)_serializer.Deserialize(tessageType, json);
