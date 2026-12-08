@@ -17,7 +17,8 @@ Four of the five serializers build identical options: only the tevent store's ad
 
 ## The benchmark
 
-`SerializerOptionsSharedAcrossContainersBenchmarks`, on threadripper with the machine to itself, BenchmarkDotNet in-process.
+`SerializerOptionsSharedAcrossContainersBenchmarks` of commit a527032d, now `ContainerStartAndFirstSerializationsBenchmarks`
+without the comparison, on threadripper with the machine to itself, BenchmarkDotNet in-process.
 A container with all five serializers resolved, and in the second case one note written and read through the snapshot
 serializer (both shapes), the document serializer and the Typermedia serializer. Processor time is the whole process's,
 per container: the garbage collector and the JIT included.

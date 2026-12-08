@@ -12,21 +12,17 @@ using Compze.TypeIdentifiers.DependencyInjection;
 namespace Compze.Tests.Benchmarks.Serialization;
 
 ///<summary>What a container's start and its first serializations cost, as in a test that composes a container of its own: each of the five<br/>
-/// serializers Compze's System.Text.Json serializer registers resolved, and a note written and read through three of them. Measured with options<br/>
-/// of each serializer's own, as today, and with the options shared across containers whose type maps hold the same mappings:<br/>
-/// <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *SharedAcrossContainers*</c>.</summary>
-///<remarks>System.Text.Json builds a type's contract, and Compze's serializer compiles the setters of its private members, once in each<br/>
-/// options instance: with options of their own, every container does it all again.</remarks>
+/// serializers Compze's System.Text.Json serializer registers resolved, and a note written and read through three of them:<br/>
+/// <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *ContainerStartAndFirstSerializations*</c>.</summary>
+///<remarks>System.Text.Json builds a type's contract, and Compze's serializer compiles the setters of a type's private members, once in each<br/>
+/// <see cref="System.Text.Json.JsonSerializerOptions"/> instance: every container that builds its own does it all again. What sharing the options<br/>
+/// across containers would save is in dev_docs/Misc-Exploration/serializer-options-shared-across-containers.md.</remarks>
 ///<remarks>BenchmarkDotNet measures the time of the thread that runs the benchmark. What the rest of the process spends meanwhile, such as the<br/>
-/// garbage collector and the JIT, is in the processor time each case prints when it ends, per container, with the methods compiled and the<br/>
-/// time the JIT took.</remarks>
+/// garbage collector and the JIT, is in the processor time each benchmark prints when it ends, per container, with the methods compiled and<br/>
+/// the time the JIT took.</remarks>
 [MemoryDiagnoser]
-public class SerializerOptionsSharedAcrossContainersBenchmarks
+public class ContainerStartAndFirstSerializationsBenchmarks
 {
-   [Params(false, true)] public bool OptionsSharedAcrossContainers { get; set; }
-
-   static readonly Type SharedOptions = typeof(SystemTextJsonSerializerRegistrar).Assembly.GetType("Compze.Serialization.SystemTextJson._private.CompzesJsonSerializerOptions", throwOnError: true)!;
-
    static readonly Type SnapshotSerializer = TheType("Compze.Teventive.Taggregates._internal.ITaggregateSnapshotSerializer, Compze.Teventive");
    static readonly Type DocumentDbSerializer = TheType("Compze.Abstractions.Serialization._internal.IDocumentDbSerializer, Compze.Abstractions");
    static readonly Type TypermediaSerializer = TheType("Compze.Tessaging.Typermedia._internal.ITypermediaSerializer, Compze.Tessaging");
@@ -49,36 +45,24 @@ public class SerializerOptionsSharedAcrossContainersBenchmarks
    long _methodsCompiledAtTheStart;
    TimeSpan _compilationTimeAtTheStart;
 
-   [GlobalSetup] public void ChooseTheOptionsAndStartCounting()
+   [GlobalSetup] public void StartCounting()
    {
       CompzeLogger.LogLevel = LogLevel.Warning;
-      SharedOptions.GetProperty("SharedAcrossContainers", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, OptionsSharedAcrossContainers);
-      SharedOptions.GetMethod("ForgetTheSharedOptions", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null);
       _snapshotKeptInPrivateMembers = KeptInPrivateMembers.SnapshotOf(_snapshot);
 
       _containers = 0;
       _processorTimeAtTheStart = Process.GetCurrentProcess().TotalProcessorTime;
       _methodsCompiledAtTheStart = JitInfo.GetCompiledMethodCount();
       _compilationTimeAtTheStart = JitInfo.GetCompilationTime();
-      _builtAtTheStart = WhatThisProcessBuilt();
    }
-
-   (long Options, long Contracts) _builtAtTheStart;
-
-   static (long Options, long Contracts) WhatThisProcessBuilt() =>
-      ((long, long))SharedOptions.GetMethod("WhatThisProcessBuilt", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, null)!;
 
    [GlobalCleanup] public void ReportWhatEachContainerCostTheProcess()
    {
       var processorTime = Process.GetCurrentProcess().TotalProcessorTime - _processorTimeAtTheStart;
       var methodsCompiled = JitInfo.GetCompiledMethodCount() - _methodsCompiledAtTheStart;
       var compilationTime = JitInfo.GetCompilationTime() - _compilationTimeAtTheStart;
-      var built = WhatThisProcessBuilt();
-      Console.WriteLine($"// Shared across containers: {OptionsSharedAcrossContainers}. Over {_containers} containers, per container: "
-                      + $"processor time {processorTime.TotalMicroseconds / _containers:F0} µs, methods compiled {(double)methodsCompiled / _containers:F1}, "
-                      + $"compilation time {compilationTime.TotalMicroseconds / _containers:F0} µs, options built {(double)(built.Options - _builtAtTheStart.Options) / _containers:F2}, "
-                      + $"contracts built {(double)(built.Contracts - _builtAtTheStart.Contracts) / _containers:F1}.");
-      SharedOptions.GetProperty("SharedAcrossContainers", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, false);
+      Console.WriteLine($"// Over {_containers} containers, per container: processor time {processorTime.TotalMicroseconds / _containers:F0} µs, "
+                      + $"methods compiled {(double)methodsCompiled / _containers:F1}, compilation time {compilationTime.TotalMicroseconds / _containers:F0} µs.");
    }
 
    ///<summary>Composes a container with every serializer and resolves each, serializing nothing.</summary>
