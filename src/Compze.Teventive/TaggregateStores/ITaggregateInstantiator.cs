@@ -6,9 +6,6 @@ namespace Compze.Teventive.TaggregateStores;
 /// logic: it builds the taggregate as its store would, touching no database.</remarks>
 public interface ITaggregateInstantiator
 {
-   //review-naming: ITaggregateInstantiator, Magnus's name in the design, and its Create<TTaggregate>(), as ITaggregateStoreUpdater.Create
-   //   (compze-clock-is-timeprovider, 2026-12-08).
-
    ///<summary>A new, empty <typeparamref name="TTaggregate"/>, built as its declaration says. It has published nothing, so it has no id<br/>
    /// until it publishes the tevent that creates it.</summary>
    TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate;

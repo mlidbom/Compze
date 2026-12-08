@@ -9,8 +9,6 @@ namespace Compze.Teventive.Taggregates.BaseClasses;
 ///<remarks>What Compze needs of a taggregate later becomes a member of this class, so no taggregate's constructor changes for it.</remarks>
 public sealed class TaggregateDependencies
 {
-   //review-naming: TaggregateDependencies, the design's working name for what Compze hands every taggregate it builds
-   //   (compze-clock-is-timeprovider, 2026-12-08).
    internal TaggregateDependencies(TimeProvider clock) => Clock = clock;
 
    ///<summary>The container's clock, which stamps the taggregate's tevents.</summary>
