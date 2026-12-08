@@ -37,7 +37,9 @@ function Invoke-BuildWithValidation {
     
     # What the build writes is captured: left in the pipeline, it became part of what this function returns, and the
     # caller's test of the result read the non-empty array as success, so the tests ran after a failed build.
-    $buildOutput = @(C-Build -NoBuild:$NoBuild -Clean:$Clean -FullGitReset:$FullGitReset)
+    # -ErrorAction Continue: where errors stop the script, as in a run on threadripper, C-Build's own report of the failure
+    # would otherwise end this function before it shows the build's errors.
+    $buildOutput = @(C-Build -NoBuild:$NoBuild -Clean:$Clean -FullGitReset:$FullGitReset -ErrorAction Continue)
     $buildExitCode = $LASTEXITCODE
 
     # Handle -WhatIf for FullGitReset (returns early after showing what would be deleted)
