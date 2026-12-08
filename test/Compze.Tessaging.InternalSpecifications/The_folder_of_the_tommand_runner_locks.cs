@@ -8,6 +8,7 @@ using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus.AtLeastOnce;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
@@ -26,7 +27,7 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
 {
    const int ManyEndpoints = 10;
    static readonly TimeSpan WellWithinAStopsTimeLimit = TimeSpan.FromSeconds(10);
-   readonly DirectoryInfo _folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "Compze", "Tests", "TommandRunnerLockFolders", Guid.NewGuid().ToString("N")));
+   readonly DirectoryInfo _folder = TestProcessDirectory.Subdirectory("TommandRunnerLockFolders").CreateSubdirectory(Guid.NewGuid().ToString("N"));
    readonly List<TestingEndpointHost> _hosts = [];
 
    protected override async Task DisposeAsyncInternal()

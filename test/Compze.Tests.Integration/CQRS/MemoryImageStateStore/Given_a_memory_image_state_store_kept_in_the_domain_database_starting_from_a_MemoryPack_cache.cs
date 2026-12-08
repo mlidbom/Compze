@@ -4,6 +4,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.Testing;
+using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.MemoryImageStateStore.MemoryPack;
 using Compze.Tests.Infrastructure.Matrix;
@@ -27,7 +28,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
    ///<summary>The memory images on a database whose schema is set up as <paramref name="schemas"/> says.</summary>
    protected Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas)
-      : this(schemas, new DirectoryInfo(Path.Combine(Path.GetTempPath(), "compze-memory-image-rows-cache", Guid.NewGuid().ToString("N")))) {}
+      : this(schemas, TestProcessDirectory.NotYetCreatedDirectoryIn("compze-memory-image-rows-cache")) {}
 
    Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas, DirectoryInfo cacheFolder)
       : base(schemas, store => store.Taggregate(() => new CachedVocab())

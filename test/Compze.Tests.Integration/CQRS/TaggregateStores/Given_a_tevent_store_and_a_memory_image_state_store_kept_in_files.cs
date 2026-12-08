@@ -2,6 +2,7 @@ using System.Transactions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -25,7 +26,7 @@ namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 /// them.</summary>
 public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files : UniversalTestBase
 {
-   readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-tevent-store-and-state-store-in-files", Guid.NewGuid().ToString("N")));
+   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-tevent-store-and-state-store-in-files");
    readonly EntityId _userId = EntityId.New();
    readonly EntityId _vocabId = new(Guid.NewGuid());
    bool _filesAreAcceptingNonAtomicCommitsWithADatabase;

@@ -1,6 +1,7 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -26,7 +27,7 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
 {
    const int Vocabs = 2_500;
 
-   readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-loading-threads", Guid.NewGuid().ToString("N")));
+   readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-loading-threads");
    readonly IDependencyInjectionContainer _store;
    readonly IReadOnlyList<EntityId> _vocabIds = [..Enumerable.Range(0, Vocabs).Select(_ => new EntityId(Guid.NewGuid()))];
    readonly RecordedThreads _keyFunctionThreads = new();
