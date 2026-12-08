@@ -10,13 +10,6 @@
   <ItemGroup>
     <PackageReference Include="Npgsql" Version="9.0.4" />
   </ItemGroup>
-  <!-- Compze.Abstractions — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
-    <PackageReference Include="Compze.Abstractions" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
-    <ProjectReference Include="..\Compze.Abstractions\Compze.Abstractions.csproj" />
-  </ItemGroup>
   <!-- Compze.Sql.Common — flex reference -->
   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
     <PackageReference Include="Compze.Sql.Common" Version="*-*" />

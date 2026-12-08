@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.5.2-alpha
 
+- **No longer depends on Compze.Abstractions,** which nothing in it uses any more: the times it stores with a type's first sighting are the machine's. Nothing a consumer sees changed.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.1-alpha (was 0.16.0-alpha), Compze.Sql.MicrosoftSql 0.12.2-alpha (was 0.12.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.5.1-alpha
