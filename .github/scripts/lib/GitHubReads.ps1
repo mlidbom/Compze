@@ -1,5 +1,5 @@
 # Reads from GitHub through gh that are repeated when GitHub's API answers with a server error. On 2026-12-07 it answered
-# an HTTP 502 to a read of C-Run-FullCI's and one of C-Wait-ForReleaseToFinishPublishing's, ending each wait while the run
+# an HTTP 502 to a read of C-Verify-ReleaseCommit's and one of C-Wait-ForReleaseToFinishPublishing's, ending each wait while the run
 # went on; the same read succeeded when repeated. Any other failure throws at once.
 #
 # DevScripts dot-sources this file into an interactive PowerShell session, so nothing in it may call exit.
