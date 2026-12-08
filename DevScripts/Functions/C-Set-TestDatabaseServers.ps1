@@ -2,17 +2,27 @@
 function C-Set-TestDatabaseServers {
     <#
     .SYNOPSIS
-    Chooses the machine whose SQL Server, PostgreSQL and MySQL a DbPool service on this machine owns: this one, or another
+    Chooses the machine whose SQL Server, PostgreSQL and MySQL the master connection string variables name: this one, or another
 
     .DESCRIPTION
-    The tests reserve their SQL Server, PostgreSQL and MySQL databases from the DbPool service that each test project's build
-    property CompzeDbPoolService names, as Compze's Directory.Build.props does, or from one on this machine at port 7531
-    without it. A service on this machine and the DbPool service's own specifications own the servers
-    that three user environment variables name:
+    Three user environment variables name a SQL Server, a PostgreSQL and a MySQL, by their master connection strings:
 
         COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING
         COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING
         COMPOSABLE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING
+
+    What uses the servers they name, or this machine's with the development credentials where they aren't set:
+
+    - a DbPool service started from DbPool's build by DbPool's C-Start-DbPoolService, and DbPool's own specifications;
+    - DbPool's C-Measure-SqlServerCost;
+    - Compze's LoadingFromTablesBenchmarks, and the exploration script dev_docs/Misc-Exploration/sql-server-ddl-capacity.cs.
+
+    They don't choose the servers Compze's tests use. The tests reserve their databases from the DbPool service that each
+    test project's build property CompzeDbPoolService names, as Compze's Directory.Build.targets does, or from one on this
+    machine at port 7531 without it. An installed DbPool service, a Windows service or a logon task, owns the servers that
+    its own configuration.json names, the file it was installed with, and reads none of these variables.
+    compze-dbpool-service status shows which servers the service on this machine owns, and with --service threadripper:7531
+    another machine's.
 
     With -Computer, all three name that machine's servers, with the development credentials CI uses as well, sa for SQL
     Server, postgres and root, each with the password Development!1. A name is resolved to its IPv4 address, which is what
@@ -20,7 +30,7 @@ function C-Set-TestDatabaseServers {
     nothing is changed unless all three servers let this machine in. The logins are made by LogInToTestDatabaseServers.cs,
     beside this command, which dotnet run builds the first time.
 
-    With -ThisMachine, the three variables are removed, so a service on this machine owns the servers on this machine.
+    With -ThisMachine, the three variables are removed, so that what uses them uses the servers on this machine.
 
     The variables are set for the user and for this PowerShell session. Processes already running keep what they had:
     restart Rider, and with it NCrunch, and other terminals, for them to follow.
@@ -38,13 +48,13 @@ function C-Set-TestDatabaseServers {
     'C' changes only the language of the server's messages, to PostgreSQL's own English; error codes, sorting and
     formatting stay the same. On Linux, such as CI's containers, the lookup doesn't happen, so it changes nothing there.
 
-    Without either switch, it shows which servers a DbPool service on this machine owns now.
+    Without either switch, it shows which servers the variables name now.
 
     .PARAMETER Computer
-    The machine whose servers a DbPool service on this machine is to own, by name or IPv4 address, such as threadripper
+    The machine whose servers the variables are to name, by name or IPv4 address, such as threadripper
 
     .PARAMETER ThisMachine
-    A DbPool service on this machine is to own this machine's servers
+    The variables are to be removed, so that what uses them uses this machine's servers
 
     .EXAMPLE
     C-Set-TestDatabaseServers -Computer threadripper
@@ -54,7 +64,7 @@ function C-Set-TestDatabaseServers {
 
     .EXAMPLE
     C-Set-TestDatabaseServers
-    Shows which servers a DbPool service on this machine owns now
+    Shows which servers the variables name now
     #>
     [CmdletBinding(DefaultParameterSetName = 'Show')]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]

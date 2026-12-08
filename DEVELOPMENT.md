@@ -35,7 +35,9 @@ databases to the test processes of every machine that uses it.
 
 Install the DbPool service, a .NET tool, and run it, as its [README](https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.Service/README.md)
 says. DbPool's repository, [mlidbom/Compze.DbPool](https://github.com/mlidbom/Compze.DbPool), has the commands that start one from its build and
-upgrade an installed one. It owns the servers these environment variables name, or this machine's with the development credentials when they aren't set:
+upgrade an installed one. An installed service owns the servers its configuration file names, as the README says. One that
+DbPool's `C-Start-DbPoolService` starts from DbPool's build owns the servers these environment variables name, or this machine's
+with the development credentials when they aren't set:
 
 ```
 COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Data Source=localhost;Initial Catalog=master;Integrated Security=True;TrustServerCertificate=True;
@@ -59,7 +61,7 @@ A test project names the address of its service, the machine's name and the port
 ```
 
 Without it, the tests look for a service on this machine at port 7531. `C-Set-TestDatabaseServers -Computer <machine>` points
-the master connection strings above at that machine's servers, for a service on this machine to own;
+the master connection strings above at that machine's servers, for a service started from DbPool's build to own;
 `C-Set-TestDatabaseServers -ThisMachine` removes them.
 
 ### Test Databases
