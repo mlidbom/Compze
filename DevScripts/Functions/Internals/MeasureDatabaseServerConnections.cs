@@ -148,7 +148,7 @@ sealed class ServersOfADbPoolService
    internal static ServersOfADbPoolService Read(string address)
    {
       var json = DbPoolServiceTool("status", "--service", address, "--json");
-      var status = JsonSerializer.Deserialize<StatusOfADbPoolService>(json, StatusOfADbPoolService.HowItIsRead)
+      var status = JsonSerializer.Deserialize(json, StatusJsonContext.Default.StatusOfADbPoolService)
                 ?? throw new InvalidOperationException($"The DbPool service at {address} printed no status:{Environment.NewLine}{json}");
       if(status.Instances.Count == 0) throw new InvalidOperationException($"The DbPool service at {address} named no SQL instance in its status:{Environment.NewLine}{json}");
       return new ServersOfADbPoolService(address,
@@ -186,10 +186,13 @@ sealed class ServersOfADbPoolService
 /// more, which the service's README lists.</summary>
 sealed class StatusOfADbPoolService
 {
-   internal static readonly JsonSerializerOptions HowItIsRead = new() { Converters = { new JsonStringEnumConverter() } };
-
    public required IReadOnlyList<SqlInstanceOfADbPoolService> Instances { get; init; }
 }
+
+///<summary>Reads <see cref="StatusOfADbPoolService"/>, its engines by name, as the service writes them.</summary>
+[JsonSourceGenerationOptions(UseStringEnumConverter = true)]
+[JsonSerializable(typeof(StatusOfADbPoolService))]
+sealed partial class StatusJsonContext : JsonSerializerContext;
 
 ///<summary>A SQL instance a DbPool service's configuration names, as its <c>status --json</c> prints it.</summary>
 sealed class SqlInstanceOfADbPoolService
