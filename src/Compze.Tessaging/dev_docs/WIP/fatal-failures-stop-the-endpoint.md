@@ -163,5 +163,6 @@ The original endpoint makes no attempt to infer commit or rollback from an excep
 
 ## Open
 
-- The swallowed-exceptions review still lists T11 for the named-pipe server and T12 for typermedia handler retries.
+- The swallowed-exceptions review's T11 and T12 are fixed: a failure that ends serving a connection is fatal, unless the
+  connection itself ended (`ConnectionEnded`), and a typermedia tommand's handler is run again only after a deadlock.
 - A container with the LocalTessagingEngine alone has no lifecycle to stop: a fatal failure there is logged and collected.
