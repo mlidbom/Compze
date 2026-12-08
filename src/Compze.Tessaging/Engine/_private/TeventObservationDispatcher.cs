@@ -191,13 +191,16 @@ sealed partial class TeventObservationDispatcher : IDisposable
    }
 
    ///<summary>Disposed by its container after the container has stopped it (<see cref="StopTheEngineUnlessItHasStoppedAsync"/>),<br/>
-   /// it has nothing left to do. It is disposed without that stop only when the container's service provider is disposed directly,<br/>
-   /// as by a host given it through the service provider factory of Compze.DependencyInjection.Microsoft.Extensions.Hosting or<br/>
-   /// Compze.DependencyInjection.Autofac.Extensions.Hosting. The container refuses new scopes from the moment its disposal begins, so<br/>
-   /// it then can't run the observers: it drops what is queued for them, and throws an <see cref="InvalidOperationException"/> that<br/>
-   /// says how many observations it dropped, if any.</summary>
+   /// it has nothing left to do. It is disposed unstopped only when that stop failed, such as on an observer that hangs, or when the<br/>
+   /// container's service provider is disposed directly, as by a host given it through the service provider factory of<br/>
+   /// Compze.DependencyInjection.Microsoft.Extensions.Hosting or Compze.DependencyInjection.Autofac.Extensions.Hosting. The container<br/>
+   /// refuses new scopes from the moment its disposal begins, so it then can't run the observers: it drops what is queued for them,<br/>
+   /// and throws an <see cref="InvalidOperationException"/> that says how many observations it dropped, if any.</summary>
    public void Dispose()
    {
+      //bug: Disposed unstopped, it leaves the AdmissionOfUnitsOfWork open: a unit of work that commits afterwards queues its tevents
+      //   on the ended queues, which drop them silently. Only code that runs units of work while a host disposes the service
+      //   provider meets it. Closing the admission here, and refusing what is queued after, would make it loud. (Found 2026-12-08.)
       if(_hasStopped) return;
       var observationsDropped = AllQueues().Sum(it => it.End(whenNoCallIsRunning: static () => {}));
       State.Assert(observationsDropped == 0, () => $"The Tessaging engine's container was disposed before the engine had stopped, and {observationsDropped} tevent observations its observers had yet to make were dropped: the container refuses the scopes they run in once its disposal has begun. A container of Compze's, disposed through {nameof(IDependencyInjectionContainer)}, stops its engine as the first step of its disposal. Disposed through its service provider, as a host does, it does not: stop the engine first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}.");
