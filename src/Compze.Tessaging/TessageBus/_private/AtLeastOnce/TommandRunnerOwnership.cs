@@ -5,8 +5,6 @@ using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.SqlLayer;
-using Compze.Threading;
-using Compze.Threading.Interprocess;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
@@ -19,9 +17,9 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
    readonly TommandRunnerLockDomain _lockDomain = lockDomain;
    readonly EndpointId _endpointId = endpointId;
    readonly Guid _generation = Guid.NewGuid();
-   IProcessLockHold? _hold;
+   TommandRunnerLockDomain.RunnerLock? _runnerLock;
    //A failed stop can leave a writer alive. Only a joined close or process death releases its OS hold.
-   static readonly IThreadShared<HashSet<IProcessLockHold>> HeldByThisProcess = IThreadShared.New(new HashSet<IProcessLockHold>());
+   static readonly IThreadShared<HashSet<TommandRunnerLockDomain.RunnerLock>> HeldByThisProcess = IThreadShared.New(new HashSet<TommandRunnerLockDomain.RunnerLock>());
 
    internal Guid Generation => _generation;
 
@@ -36,10 +34,9 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       }).caf();
 
       var directory = _lockDomain.Directory();
-      var domain = await TommandRunnerLockDomain.ReadIdAsync(directory, cancellationToken).caf();
+      var domain = await _lockDomain.OpenAsync(cancellationToken).caf();
       var machine = await TommandRunnerLockDomain.MachineIdAsync(cancellationToken).caf();
-      var processLock = IProcessLock.New(new FileInfo(Path.Combine(directory.FullName, $"{_endpointId}-{initial.StoreId:N}.lock")));
-      var hold = await processLock.TakeAsync($"running at-least-once tommands of endpoint {_endpointId}", WaitTimeout.Infinite, cancellationToken).caf();
+      var runnerLock = await _lockDomain.TakeRunnerLockAsync($"{_endpointId}-{initial.StoreId:N}", $"running at-least-once tommands of endpoint {_endpointId}", cancellationToken).caf();
       try
       {
          await TransactionScopeCe.ExecuteAsync(async () =>
@@ -53,12 +50,12 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
                "Complete a clean endpoint stop there before moving it. If that host was lost, verify externally that its work has ended before administrative recovery.");
             await WriteAsync(owner.Opened(domain, machine, _generation), false, cancellationToken).caf();
          }).caf();
-         _hold = hold;
-         HeldByThisProcess.Locked(it => it.Add(hold));
+         _runnerLock = runnerLock;
+         HeldByThisProcess.Locked(it => it.Add(runnerLock));
       }
       catch
       {
-         hold.Dispose();
+         runnerLock.Release();
          throw;
       }
    }
@@ -70,18 +67,19 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       State.Assert(owner?.Generation == _generation, () => $"This process no longer owns endpoint {_endpointId}'s tommand runner generation {_generation}.");
    }
 
+   ///<summary>Closes the generation, then releases the runner lock and deletes its files.</summary>
    internal async Task CloseAfterJoiningAsync()
    {
-      if(_hold == null) return;
+      if(_runnerLock is not {} runnerLock) return;
       await TransactionScopeCe.ExecuteAsync(async () =>
       {
          var owner = (await ReadLockedAsync(CancellationToken.None).caf())._assert().NotNull();
          State.Assert(owner.Generation == _generation);
          await WriteAsync(owner.Closed(), false, CancellationToken.None).caf();
       }).caf();
-      _hold.Dispose();
-      HeldByThisProcess.Locked(it => it.Remove(_hold));
-      _hold = null;
+      await runnerLock.ReleaseAndDeleteAsync().caf();
+      HeldByThisProcess.Locked(it => it.Remove(runnerLock));
+      _runnerLock = null;
    }
 
    async Task<Ownership?> ReadLockedAsync(CancellationToken cancellationToken) =>

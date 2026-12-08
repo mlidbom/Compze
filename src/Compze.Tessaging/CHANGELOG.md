@@ -4,8 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.33.1-alpha
-
+- **An endpoint with nontransactional at-least-once tommand handlers deletes its tommand runner lock file, and the holder description beside it, when it stops cleanly; and every start of such an endpoint deletes those that no process holds.** Every start left a file `<endpoint id>-<store id>.lock` and its `.holder` in `Compze/TommandRunners` under the account's local application data, one per store an endpoint ever ran with. A machine that ran many, such as one running specifications, gathered millions, and an endpoint's start then took tens of seconds. A lock file is now taken and deleted only under the folder's `lock-domain.lock`, so that no process can hold a deleted lock file while another holds the one created anew at its path. `lock-domain.lock` and `lock-domain.id` are never deleted. A process of an earlier version takes its lock file without `lock-domain.lock`: run no earlier version on the machine alongside this one.
 - **An endpoint that listens over TCP binds its listener once more when Windows fails the bind to a free port with WSAENOBUFS (10055).** On Windows machines whose port tracker is on, as it is with Hyper-V, about one such bind in 16,000 failed so while thousands of ports were free, and the endpoint failed to start. A real shortage of ports still fails the start, with the second bind's failure. Each such retry logs a line at the information level.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.21.0-internal (was 0.20.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
