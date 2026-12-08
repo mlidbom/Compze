@@ -4,9 +4,12 @@ All notable changes to Compze.Serialization.SystemTextJson will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.4.25-alpha
+## 0.4.26-alpha
 
 - **A container's serializers share their System.Text.Json options:** the Tessaging, Typermedia, document db and taggregate snapshot serializers of a container use one options instance, so System.Text.Json builds each type's contract once in the container rather than once in each serializer. The tevent store's serializer keeps its own. In a benchmark of a container that writes and reads a note through three of them, its first serializations took half the processor time and 40% less memory.
+
+## 0.4.25-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.35.0-alpha (was 0.34.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.4.24-alpha
