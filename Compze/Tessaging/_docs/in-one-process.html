@@ -185,7 +185,10 @@ reaction that should happen only once the change has committed, and should never
 <pre><code class="lang-csharp">await container.RootResolver.Resolve&lt;ILocalTessagingEngine&gt;().StopAsync();
 </code></pre>
 <p>Stopping waits, holding no thread, for the observers to observe every tevent committed so far, and then refuses new
-publishes. Disposing a container that wasn't stopped stops the engine first.</p>
+publishes. Disposing a container that wasn't stopped stops the engine first, and so does disposing a generic host given
+the container through <code>MicrosoftServiceProviderFactory</code> or <code>CompzeAutofacServiceProviderFactory</code>. Calling <code>StopAsync</code> in
+a unit of work that has published through the engine throws at once: the stop would wait for that unit of work, which
+can't end before the stop does.</p>
 <h2 id="what-a-container-without-endpoints-doesnt-have">What a container without endpoints doesn't have</h2>
 <p>A tevent published in a container with no endpoint reaches the handlers in that container, and only them. Sending an
 exactly-once tommand takes an exactly-once <a href="endpoints.html">endpoint</a>: <code>IUnitOfWorkTommandSender</code> and
