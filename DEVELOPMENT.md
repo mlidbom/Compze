@@ -43,8 +43,11 @@ COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Host=localhost
 COMPOSABLE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Server=localhost;Database=mysql;Uid=root;Pwd=Development!1;
 ```
 
-A PostgreSQL server on Windows wants `lc_messages = 'C'`, as the service's
-[README](https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.Service/README.md) says, and C-Set-TestDatabaseServers' help.
+The servers want settings a production server doesn't have, which the service's
+[README](https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.Service/README.md) explains: commits that don't
+wait for the disk, room for 2,000 connections, and on Windows PostgreSQL's `lc_messages = 'C'`. DbPool's development command
+`C-Set-TestDatabaseServerSettings [-Computer <machine>]` gives a machine's servers all of them. CI's servers keep
+production's settings.
 
 #### Using a service on another machine
 
