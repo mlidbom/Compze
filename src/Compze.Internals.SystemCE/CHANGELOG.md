@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.21.0-internal
 
+- **`TransactionScopeCe.ExecuteAsync(action, timeout)` rolls its transaction back at the timeout outside the `ExecutionContext` of the unit of work,** as .NET's own timeout does: the handlers of the transaction's completion, which that rollback runs, no longer find the aborted transaction ambient.
 - **`Environment.PhysicalCoreCount`,** with `using Compze.Internals.SystemCE;`: the number of physical processor cores the process can run on, counting each core once however many hardware threads it runs, as with hyperthreading, where .NET's `Environment.ProcessorCount` counts every hardware thread. Never more than `Environment.ProcessorCount`, which also counts a limit on the process's share of the processors, such as a container's. Read once from the operating system: on Windows, Linux and macOS. Elsewhere, or on a Linux without the processor topology under /sys, it is `Environment.ProcessorCount`.
 
 ## 0.20.1-internal

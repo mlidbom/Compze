@@ -18,9 +18,13 @@ public abstract class When_a_unit_of_work_given_a_timeout_of_a_second_runs_on_pa
 
    TransactionStatus _statusOfItsTransactionAsTheActionEnded;
    Exception? _whatTheUnitOfWorkThrew;
+   string? _transactionAmbientInTheHandlerOfItsTransactionsCompletion;
 
    protected TransactionStatus StatusOfItsTransactionAsTheActionEnded => _statusOfItsTransactionAsTheActionEnded;
    protected Exception? WhatTheUnitOfWorkThrew => _whatTheUnitOfWorkThrew;
+
+   ///<summary>The local identifier of the transaction ambient in a handler of the unit of work's transaction's completion: null for none.</summary>
+   protected string? TransactionAmbientInTheHandlerOfItsTransactionsCompletion => _transactionAmbientInTheHandlerOfItsTransactionsCompletion;
 
    ///<summary>Runs the unit of work, with <paramref name="whileItsTransactionIsActive"/> started inside it, before it waits.</summary>
    protected async Task RunTheUnitOfWorkAsync(Func<Task> whileItsTransactionIsActive)
@@ -31,7 +35,11 @@ public abstract class When_a_unit_of_work_given_a_timeout_of_a_second_runs_on_pa
          {
             var transaction = Transaction.Current!;
             var theTransactionHasEnded = IThreadGate.NewOpen(HowLongTheActionWaitsForItsTransactionToEnd, "TheTransactionHasEnded");
-            transaction.TransactionCompleted += (_, _) => theTransactionHasEnded.AwaitPassThrough();
+            transaction.TransactionCompleted += (_, _) =>
+            {
+               _transactionAmbientInTheHandlerOfItsTransactionsCompletion = Transaction.Current?.TransactionInformation.LocalIdentifier;
+               theTransactionHasEnded.AwaitPassThrough();
+            };
             var meanwhile = whileItsTransactionIsActive();
             await theTransactionHasEnded.TryAwaitPassedThroughCountEqualToAsync(1, HowLongTheActionWaitsForItsTransactionToEnd);
             await meanwhile;
@@ -50,6 +58,7 @@ public abstract class When_a_unit_of_work_given_a_timeout_of_a_second_runs_on_pa
 
       [XF] public void its_transaction_is_rolled_back_at_its_timeout() => StatusOfItsTransactionAsTheActionEnded.Must().Be(TransactionStatus.Aborted);
       [XF] public void it_throws_a_TransactionAbortedException_caused_by_a_TimeoutException() => WhatTheUnitOfWorkThrew.Must().Satisfy(it => it is TransactionAbortedException { InnerException: TimeoutException });
+      [XF] public void the_handlers_of_its_transactions_completion_find_no_ambient_transaction() => TransactionAmbientInTheHandlerOfItsTransactionsCompletion.Must().BeNull();
    }
 
    ///<summary>What loses a transaction's timeout in .NET 11.0.0, by dotnet/runtime#136986's reproduction: for a second and a half,<br/>

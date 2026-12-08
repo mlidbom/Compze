@@ -13,6 +13,9 @@ namespace Compze.Internals.SystemCE.TransactionsCE._private;
 ///<remarks>Disposing it before the transaction completes keeps it from rolling back what then completes. Disposing it waits for a<br/>
 /// rollback already begun, so a rollback always comes before the transaction's commit, never during it: .NET rolls back an<br/>
 /// active transaction, and does nothing to one already aborted.</remarks>
+///<remarks>Its rollback runs outside the <see cref="ExecutionContext"/> of the unit of work that created it, as the rollback of<br/>
+/// .NET's own timeout does, on the one timer that serves every transaction: the handlers of the transaction's completion, which the<br/>
+/// rollback runs, don't find the aborted transaction ambient.</remarks>
 sealed class TransactionTimeoutTimer : IDisposable
 {
    //todo: delete this type, and its use in TransactionScopeCe.ExecuteAsync, once Compze targets a .NET release with the fix of
@@ -28,7 +31,13 @@ sealed class TransactionTimeoutTimer : IDisposable
    {
       _transaction = transaction;
       _timeout = timeout;
-      _timer = new Timer(_ => RollBackTheTransaction(), null, timeout, Timeout.InfiniteTimeSpan);
+      _timer = OutsideTheExecutionContextOfItsCreator(() => new Timer(_ => RollBackTheTransaction(), null, timeout, Timeout.InfiniteTimeSpan));
+   }
+
+   static Timer OutsideTheExecutionContextOfItsCreator(Func<Timer> create)
+   {
+      if(ExecutionContext.IsFlowSuppressed()) return create();
+      using(ExecutionContext.SuppressFlow()) return create();
    }
 
    ///<summary>A timer that rolls <paramref name="transaction"/> back once the timeout .NET gives a transaction created with<br/>
