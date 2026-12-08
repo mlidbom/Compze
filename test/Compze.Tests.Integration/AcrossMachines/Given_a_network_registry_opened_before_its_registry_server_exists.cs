@@ -1,11 +1,11 @@
 using System.Net;
-using System.Net.Sockets;
 using Compze.Hosting.AcrossMachines;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tests.Infrastructure;
 using Compze.xUnitBDD;
+using Compze.Tests.Infrastructure.Net;
 
 // ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -52,12 +52,11 @@ public class Given_a_network_registry_opened_before_its_registry_server_exists :
       [XF] public void a_registry_opened_on_the_same_name_lists_the_address() => _registryOpenedOnceTheServerListens!.AddressesListedOnceTheyAre(_address).Must().SequenceEqual([_address]);
    }
 
-   ///<summary>An address on loopback with a port that was free a moment ago: the operating system picked it for a socket<br/>
+   ///<summary>An address on loopback with a port that was free a moment ago: the operating system picked it for a listener<br/>
    /// that is closed again.</summary>
    static IPEndPoint ALoopbackAddressNothingListensAt()
    {
-      using var socketGivenAFreePort = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-      socketGivenAFreePort.Bind(new IPEndPoint(IPAddress.Loopback, port: 0));
-      return (IPEndPoint)socketGivenAFreePort.LocalEndPoint!;
+      using var listenerGivenAFreePort = TcpListenerOnAFreePort.StartOnLoopback();
+      return (IPEndPoint)listenerGivenAFreePort.LocalEndpoint;
    }
 }

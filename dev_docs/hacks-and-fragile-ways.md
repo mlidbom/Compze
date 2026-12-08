@@ -33,7 +33,9 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
 
 - **Does:** when a bind to port 0 fails with `SocketError.NoBufferSpaceAvailable` (WSAENOBUFS, 10055), binds a new socket
   once more. `src/Compze.Tessaging/_internal/Transport/Tcp/TcpListeningSocket.cs`, which the TCP transport's listener and
-  Compze.Hosting's `EndpointRegistryServer` start listening with.
+  Compze.Hosting's `EndpointRegistryServer` start listening with. The specifications' stand-ins retry the same way, since
+  they can't reach Compze's internals: `test/Compze.Tests.Infrastructure/Net/TcpListenerOnAFreePort.cs`, and the ASP.NET
+  Core server of `When_a_compze_container_is_used_as_service_provider_for_AspNetCore`, around Kestrel's bind.
 - **Works around:** a defect in Windows' flow steering engine (`fse.sys`) when its port tracker is on
   (`PortTrackerEnabledMode=2`), as it is with Hyper-V. When Windows picks the random port 65535, the number wraps to 0, the
   tracker rejects it, and the bind fails as if the ports had run out. Measured on Magnus's machine, 2026-12-08: 13 failures

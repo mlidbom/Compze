@@ -1,9 +1,9 @@
 using System.IO.Pipes;
-using System.Net;
 using System.Net.Sockets;
 using Compze.Threading.Tasks;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tests.Infrastructure.Net;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
@@ -37,8 +37,7 @@ public sealed class PeerWithholdingItsAnswer : IAsyncDisposable
                                              new EndpointAddress(new Uri($"compze.pipe://localhost/{pipeName}")));
       }
 
-      var listener = new TcpListener(IPAddress.Loopback, 0);
-      listener.Start();
+      var listener = TcpListenerOnAFreePort.StartOnLoopback();
       return new PeerWithholdingItsAnswer(null, listener, new EndpointAddress(new Uri($"compze.tcp://{listener.LocalEndpoint}/")));
    }
 

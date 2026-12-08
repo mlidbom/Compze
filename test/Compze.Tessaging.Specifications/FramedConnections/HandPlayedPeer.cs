@@ -1,8 +1,8 @@
 using System.Buffers.Binary;
 using System.IO.Pipes;
-using System.Net;
 using System.Net.Sockets;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tests.Infrastructure.Net;
 
 namespace Compze.Tessaging.Specifications.FramedConnections;
 
@@ -71,10 +71,8 @@ abstract class HandPlayedPeer : IAsyncDisposable
    ///<summary>A socket listening on the loopback address, and the connection it accepted last.</summary>
    sealed class OnTcp : HandPlayedPeer
    {
-      readonly TcpListener _listener = new(IPAddress.Loopback, port: 0);
+      readonly TcpListener _listener = TcpListenerOnAFreePort.StartOnLoopback();
       NetworkStream? _connection;
-
-      internal OnTcp() => _listener.Start();
 
       internal override EndpointAddress Address => new(new Uri($"compze.tcp://{_listener.LocalEndpoint}"));
 

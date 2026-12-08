@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Text;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.FramedConnections;
+using Compze.Tests.Infrastructure.Net;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
@@ -24,8 +25,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       }
       else
       {
-         _tcp = new TcpListener(IPAddress.Loopback, 0);
-         _tcp.Start();
+         _tcp = TcpListenerOnAFreePort.StartOnLoopback();
          Address = new(new Uri($"compze.tcp://{_tcp.LocalEndpoint}"));
       }
       _listening = ListenAsync();

@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using Compze.DependencyInjection.Specifications.Infrastructure;
 using Compze.Must;
 
@@ -40,7 +41,25 @@ class AspNetCoreTestServer : IAsyncDisposable
       _client = client;
    }
 
+   ///<summary>Starts a server on the loopback address, at a port the operating system picks.</summary>
+   ///<remarks>When Windows fails Kestrel's bind with <see cref="SocketError.NoBufferSpaceAvailable"/> (WSAENOBUFS, 10055), starts<br/>
+   /// another server once more, as Compze.Tests.Infrastructure's <see cref="Compze.Tests.Infrastructure.Net.TcpListenerOnAFreePort"/><br/>
+   /// does for a <see cref="TcpListener"/>, which says why.</remarks>
    public static async Task<AspNetCoreTestServer> StartAsync()
+   {
+      try
+      {
+         return await StartOnceAsync();
+      }
+      catch(SocketException bindFailure) when(bindFailure.SocketErrorCode == SocketError.NoBufferSpaceAvailable)
+      {
+         //hack: Windows' port tracker fails a bind to port 0 whose random pick is 65535 with WSAENOBUFS: here Kestrel's bind to
+         //   127.0.0.1:0. See windows-port-tracker-fails-a-random-port in dev_docs/hacks-and-fragile-ways.md.
+         return await StartOnceAsync();
+      }
+   }
+
+   static async Task<AspNetCoreTestServer> StartOnceAsync()
    {
       var compzeBuilder = DependencyInjectionContainerFactory.CreateContainerBuilder();
 
@@ -63,7 +82,15 @@ class AspNetCoreTestServer : IAsyncDisposable
          return $"{svc1.Id}|{svc2!.Id}";
       });
 
-      await app.StartAsync();
+      try
+      {
+         await app.StartAsync();
+      }
+      catch //Resource cleanup, not handling: a server that failed to start is disposed of, and the failure goes on.
+      {
+         await app.DisposeAsync();
+         throw;
+      }
 
       var url = app.Urls.First();
       var client = new HttpClient { BaseAddress = new Uri(url) };

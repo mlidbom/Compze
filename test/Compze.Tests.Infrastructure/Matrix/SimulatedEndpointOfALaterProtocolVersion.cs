@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using Compze.Threading.Tasks;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tests.Infrastructure.Net;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
@@ -75,15 +76,11 @@ public abstract class SimulatedEndpointOfALaterProtocolVersion : IAsyncDisposabl
    ///<summary>Listens on the loopback address, and answers each client that connects, one at a time.</summary>
    abstract class ListeningOnASocket : SimulatedEndpointOfALaterProtocolVersion
    {
-      readonly TcpListener _listener = new(IPAddress.Loopback, port: 0);
+      readonly TcpListener _listener = TcpListenerOnAFreePort.StartOnLoopback();
       readonly CancellationTokenSource _disposing = new();
       readonly Task _answeringClients;
 
-      protected ListeningOnASocket()
-      {
-         _listener.Start();
-         _answeringClients = Task.Run(AnswerEachClientThatConnectsAsync);
-      }
+      protected ListeningOnASocket() => _answeringClients = Task.Run(AnswerEachClientThatConnectsAsync);
 
       protected IPEndPoint ListensAt => (IPEndPoint)_listener.LocalEndpoint;
 
