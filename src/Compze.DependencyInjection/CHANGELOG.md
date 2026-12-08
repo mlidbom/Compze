@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.17.1-alpha
 
+- **A container stops the singletons whose stop needs it, such as Compze.Tessaging's engine, as the first step of its disposal,** while it still begins scopes. It then disposes its components, also when a stop failed, and throws the failures afterwards.
+- **Breaking, for a container adapter of your own: `DependencyInjectionContainer.Dispose()` and `DisposeAsync()` can no longer be overridden.** Implement `DisposeComponents()` and `DisposeComponentsAsync()` instead, which the container calls once, after those stops.
 - **Internal, for Compze.Teventive: the unit of work that began a transaction is found from the transaction until `ExecuteUnitOfWork` returns,** also after the transaction has aborted, as when the unit of work outlives its timeout. Compze.Teventive then tells a unit of work whose transaction has aborted from a transaction that no `ExecuteUnitOfWork` began. Nothing a consumer of this package sees changed.
 
 ## 0.17.0-alpha

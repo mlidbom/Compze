@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.8.0-alpha
 
+- **Implements Compze.DependencyInjection's `DisposeComponents()` and `DisposeComponentsAsync()`,** so that disposing the container first stops the singletons whose stop needs it.
 - **Breaking: `AutofacContainerBuilder` takes no registrar:** create it with `new AutofacContainerBuilder()`. It creates its own, as Compze.DependencyInjection no longer lets a consumer supply a registrar of its own, nor ask it for a testing registrar.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
