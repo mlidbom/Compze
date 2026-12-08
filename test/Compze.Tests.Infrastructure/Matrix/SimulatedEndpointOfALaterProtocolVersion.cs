@@ -98,7 +98,7 @@ public abstract class SimulatedEndpointOfALaterProtocolVersion : IAsyncDisposabl
             catch(Exception) when(_disposing.IsCancellationRequested) { return; }
 #pragma warning restore CA1031
 
-            using var connection = new NetworkStream(client, ownsSocket: true);
+            await using var connection = new NetworkStream(client, ownsSocket: true);
             NoteThatAClientConnected();
             try
             {
