@@ -1,5 +1,5 @@
 using System.Transactions;
-using Compze.DependencyInjection._internal;
+using Compze.DependencyInjection._private;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.TransactionsCE;
@@ -23,34 +23,30 @@ public static class IScopeFactoryUnitOfWorkRunner
       /// database calls for seconds, on Linux only. There, run such work with <see cref="ExecuteUnitOfWorkAsync{TResult}"/>.</remarks>
       public TResult ExecuteUnitOfWork<TResult>([InstantHandle]Func<IUnitOfWorkResolver, TResult> function)
       {
-         using var scope = @this.BeginScope();
-         var beginsATransaction = Transaction.Current == null;
-         return TransactionScopeCe.Execute(() => function(UnitOfWorkIn(scope, beginsATransaction)));
+         using var run = new RunOfAUnitOfWork(@this);
+         return TransactionScopeCe.Execute(() => function(run.UnitOfWorkInItsTransaction()));
       }
 
       ///<summary>Runs <paramref name="action"/> as its own unit of work — see <see cref="ExecuteUnitOfWork{TResult}"/>.</summary>
       public void ExecuteUnitOfWork([InstantHandle]Action<IUnitOfWorkResolver> action)
       {
-         using var scope = @this.BeginScope();
-         var beginsATransaction = Transaction.Current == null;
-         TransactionScopeCe.Execute(() => action(UnitOfWorkIn(scope, beginsATransaction)));
+         using var run = new RunOfAUnitOfWork(@this);
+         TransactionScopeCe.Execute(() => action(run.UnitOfWorkInItsTransaction()));
       }
 
       ///<summary>Runs <paramref name="function"/> as its own unit of work — the async form of <see cref="ExecuteUnitOfWork{TResult}"/>:<br/>
       /// the ambient transaction flows across the function's awaits, so the whole async execution commits or rolls back as one.</summary>
       public async Task<TResult> ExecuteUnitOfWorkAsync<TResult>([InstantHandle]Func<IUnitOfWorkResolver, Task<TResult>> function)
       {
-         using var scope = @this.BeginScope();
-         var beginsATransaction = Transaction.Current == null;
-         return await TransactionScopeCe.ExecuteAsync(async () => await function(UnitOfWorkIn(scope, beginsATransaction)).caf()).caf();
+         using var run = new RunOfAUnitOfWork(@this);
+         return await TransactionScopeCe.ExecuteAsync(async () => await function(run.UnitOfWorkInItsTransaction()).caf()).caf();
       }
 
       ///<summary>Runs <paramref name="action"/> as its own unit of work — see <see cref="ExecuteUnitOfWorkAsync{TResult}"/>.</summary>
       public async Task ExecuteUnitOfWorkAsync([InstantHandle]Func<IUnitOfWorkResolver, Task> action)
       {
-         using var scope = @this.BeginScope();
-         var beginsATransaction = Transaction.Current == null;
-         await TransactionScopeCe.ExecuteAsync(async () => await action(UnitOfWorkIn(scope, beginsATransaction)).caf()).caf();
+         using var run = new RunOfAUnitOfWork(@this);
+         await TransactionScopeCe.ExecuteAsync(async () => await action(run.UnitOfWorkInItsTransaction()).caf()).caf();
       }
 
       ///<summary>Runs <paramref name="action"/> as its own unit of work, whose transaction times out after<br/>
@@ -58,9 +54,8 @@ public static class IScopeFactoryUnitOfWorkRunner
       /// which handles a tessage in the transaction timeout its handler's registration chose.</summary>
       internal async Task ExecuteUnitOfWorkAsync([InstantHandle]Func<IUnitOfWorkResolver, Task> action, TimeSpan transactionTimeout)
       {
-         using var scope = @this.BeginScope();
-         var beginsATransaction = Transaction.Current == null;
-         await TransactionScopeCe.ExecuteAsync(async () => await action(UnitOfWorkIn(scope, beginsATransaction)).caf(), transactionTimeout).caf();
+         using var run = new RunOfAUnitOfWork(@this);
+         await TransactionScopeCe.ExecuteAsync(async () => await action(run.UnitOfWorkInItsTransaction()).caf(), transactionTimeout).caf();
       }
 
       ///<summary>Runs <paramref name="function"/> in a fresh <see cref="IScope"/> with no transaction of its own — the async<br/>
@@ -94,14 +89,5 @@ public static class IScopeFactoryUnitOfWorkRunner
          using var scope = @this.BeginScope();
          action(scope.Resolver);
       }
-   }
-
-   ///<summary>The unit of work of <paramref name="scope"/> and the ambient transaction. When it began the transaction, it is found<br/>
-   /// from the transaction alone until the transaction completes: see <see cref="AmbientUnitOfWork"/>.</summary>
-   static IUnitOfWorkResolver UnitOfWorkIn(IScope scope, bool beganTheTransaction)
-   {
-      var unitOfWork = UnitOfWorkResolver.From(scope.Resolver);
-      if(beganTheTransaction) AmbientUnitOfWork.Began(unitOfWork);
-      return unitOfWork;
    }
 }
