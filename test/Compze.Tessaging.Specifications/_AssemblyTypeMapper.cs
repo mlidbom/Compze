@@ -40,8 +40,6 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<TessageBus.TeventWhoseSetterFails>("a09f7961-4552-4581-9e97-ecfb7ee8b7b3")
             .Map<AtLeastOnce.OutsideStep>("39318d9c-0f20-4e8a-b860-87d34469670b")
             .Map<AtLeastOnce.SynchronousOutsideStep>("24beb107-37e4-4d29-b233-77cf4eb6b948")
-            .Map<When_many_busy_exactly_once_endpoints_are_stopped_at_once.StepOfAChain>("7354d497-c20c-4e9c-a65d-f464ca231a22")
-            .Map<When_many_busy_exactly_once_endpoints_are_stopped_at_once.Ping>("e7f45f23-9ae9-44ec-b938-cc90a3874d5d")
             .Map<NumberedExactlyOnceTommand>("5c9e1f74-3a28-4b6d-9e05-b7d41a26c83f")
             .Map<INumberedExactlyOnceTevent>("d4a91c6e-2f57-4b38-8e0d-93c5b17a6f24")
             .Map<NumberedExactlyOnceTevent>("0b7f3e5a-9d26-4c81-a4e3-6f12c8d95b70")
