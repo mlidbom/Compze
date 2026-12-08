@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Autofac;
@@ -14,64 +15,65 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.InProcess;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.Engine;
 
 ///<summary>A generic host given the container through the service provider factory of Compze.DependencyInjection.Microsoft.Extensions.Hosting<br/>
-/// or Compze.DependencyInjection.Autofac.Extensions.Hosting disposes the service provider that the factory created, itself. That<br/>
-/// bypasses the container's disposal, and with it the stop of the engine that the container runs first<br/>
-/// (<see cref="ILocalTessagingEngine"/>), so what the observers had yet to observe is dropped: never silently.</summary>
+/// or Compze.DependencyInjection.Autofac.Extensions.Hosting disposes the container as the host is disposed, and the container stops the<br/>
+/// engine first (<see cref="ILocalTessagingEngine"/>), as when it is disposed itself.</summary>
 public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngine : UniversalTestBase
 {
-   public class when_the_host_disposes_its_service_provider_without_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe : Given_a_generic_host_whose_container_composes_a_LocalTessagingEngine
+   public class after_the_host_has_run_and_is_disposed_without_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe : Given_a_generic_host_whose_container_composes_a_LocalTessagingEngine
    {
-      readonly IServiceProvider _hostsServiceProvider;
-      InvalidOperationException? _failureOfTheDisposal;
+      readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
+      readonly IHost _host;
+      IReadOnlyList<int> _observedWhenTheDisposalCompleted = [];
 
-      public when_the_host_disposes_its_service_provider_without_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe()
+      public after_the_host_has_run_and_is_disposed_without_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe()
       {
          var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-         //Each observation takes a second, so the disposal finds at least four of the five still queued.
-         builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent _) => await Task.Delay(TimeSpan.FromSeconds(1)))));
-         _hostsServiceProvider = TheServiceProviderAHostGetsFromTheFactoryOf(builder);
+         builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent tevent) =>
+         {
+            await Task.Delay(TimeSpan.FromMilliseconds(50));
+            _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
+         })));
+         var hostBuilder = new HostBuilder();
+         UseTheContainerAsTheServiceProviderOf(hostBuilder, builder);
+         _host = hostBuilder.Build();
+      }
 
-         var scopeFactory = _hostsServiceProvider.GetRequiredService<IScopeFactory>();
+      protected override async Task InitializeAsyncInternal()
+      {
+         await _host.StartAsync();
+         var scopeFactory = _host.Services.GetRequiredService<IScopeFactory>();
          for(var sequenceNumber = 1; sequenceNumber <= 5; sequenceNumber++)
          {
             var publishedTevent = new MyNumberedTevent(sequenceNumber);
             scopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(publishedTevent));
          }
+
+         await _host.StopAsync();
+         await ((IAsyncDisposable)_host).DisposeAsync();
+         _observedWhenTheDisposalCompleted = [.._observedSequenceNumbers];
       }
 
-      protected override async Task InitializeAsyncInternal()
-      {
-         try
-         {
-            await ((IAsyncDisposable)_hostsServiceProvider).DisposeAsync();
-         }
-         catch(InvalidOperationException failure)
-         {
-            _failureOfTheDisposal = failure;
-         }
-      }
-
-      [PCT] public void the_disposal_throws_saying_that_tevent_observations_the_observer_had_yet_to_make_were_dropped() =>
-         _failureOfTheDisposal.Must().NotBeNull().Actual.Message.Must().Contain("tevent observations its observers had yet to make were dropped");
+      [PCT] public void every_tevent_published_before_the_disposal_has_been_observed_when_the_disposal_completes() =>
+         _observedWhenTheDisposalCompleted.Must().SequenceEqual([1, 2, 3, 4, 5]);
    }
 
-   ///<summary>What a generic host does with the factory: it hands the factory the host's services, and gets the service provider it uses.</summary>
-   static IServiceProvider TheServiceProviderAHostGetsFromTheFactoryOf(IContainerBuilder builder)
+   static void UseTheContainerAsTheServiceProviderOf(IHostBuilder hostBuilder, IContainerBuilder builder)
    {
       switch(builder)
       {
          case MicrosoftContainerBuilder microsoftBuilder:
-            var microsoftFactory = new MicrosoftServiceProviderFactory(microsoftBuilder);
-            return microsoftFactory.CreateServiceProvider(microsoftFactory.CreateBuilder(new ServiceCollection()));
+            hostBuilder.UseServiceProviderFactory(new MicrosoftServiceProviderFactory(microsoftBuilder));
+            break;
          case AutofacContainerBuilder autofacBuilder:
-            var autofacFactory = new CompzeAutofacServiceProviderFactory(autofacBuilder);
-            return autofacFactory.CreateServiceProvider(autofacFactory.CreateBuilder(new ServiceCollection()));
+            hostBuilder.UseServiceProviderFactory(new CompzeAutofacServiceProviderFactory(autofacBuilder));
+            break;
          default:
             throw new ArgumentOutOfRangeException(nameof(builder), builder.GetType().FullName, "A container builder of no adapter that this specification knows.");
       }

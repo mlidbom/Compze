@@ -7,6 +7,10 @@
     <CompzeTestsReadTheOutputFolderOf>Compze.Tests.SameMachine.EndpointHostProcess</CompzeTestsReadTheOutputFolderOf>
   </PropertyGroup>
   <ItemGroup>
+    <!-- For a generic host, as an application hosts a container through Compze's service provider factories. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
   </ItemGroup>
   <ItemGroup>

@@ -9,5 +9,5 @@ public interface IMicrosoftBuilderInternals
 
 public interface IMicrosoftContainerInternals
 {
-   IServiceProvider ServiceProvider { get; }
+   IKeyedServiceProvider ServiceProvider { get; }
 }

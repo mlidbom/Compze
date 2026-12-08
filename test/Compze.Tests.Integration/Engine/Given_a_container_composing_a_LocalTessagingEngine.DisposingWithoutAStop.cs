@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
+using Compze.DependencyInjection.Autofac;
+using Compze.DependencyInjection.Microsoft;
 using Compze.Must;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.TessageBus;
@@ -62,6 +64,46 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          [PCT] public void every_tevent_published_before_the_disposal_has_been_observed_when_the_disposal_completes() =>
             ObservedWhenTheDisposalCompleted.Must().SequenceEqual([1, 2, 3, 4, 5]);
       }
+   }
+
+   ///<summary>The service provider of the container that underlies Compze's, disposed directly, bypasses Compze's container and so the<br/>
+   /// engine's stop: what the observers had yet to observe is dropped, never silently.</summary>
+   public class when_the_service_provider_of_the_underlying_container_is_disposed_directly_while_an_async_observer_still_has_published_tevents_to_observe : Given_a_container_composing_a_LocalTessagingEngine
+   {
+      InvalidOperationException? _failureOfTheDisposal;
+
+      public when_the_service_provider_of_the_underlying_container_is_disposed_directly_while_an_async_observer_still_has_published_tevents_to_observe()
+      {
+         //Each observation takes a second, so the disposal finds at least four of the five still queued.
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent _) => await Task.Delay(TimeSpan.FromSeconds(1)))));
+         for(var sequenceNumber = 1; sequenceNumber <= 5; sequenceNumber++)
+         {
+            var publishedTevent = new MyNumberedTevent(sequenceNumber);
+            Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(publishedTevent));
+         }
+      }
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         try
+         {
+            await TheServiceProviderOfTheUnderlyingContainer().DisposeAsync();
+         }
+         catch(InvalidOperationException failure)
+         {
+            _failureOfTheDisposal = failure;
+         }
+      }
+
+      IAsyncDisposable TheServiceProviderOfTheUnderlyingContainer() => Container switch
+      {
+         IMicrosoftContainerInternals microsoft => (IAsyncDisposable)microsoft.ServiceProvider,
+         IAutofacContainerInternals autofac     => autofac.Container,
+         _                                      => throw new ArgumentOutOfRangeException(nameof(Container), Container.GetType().FullName, "A container of no adapter that this specification knows.")
+      };
+
+      [PCT] public void the_disposal_throws_saying_that_tevent_observations_the_observers_had_yet_to_make_were_dropped() =>
+         _failureOfTheDisposal.Must().NotBeNull().Actual.Message.Must().Contain("tevent observations its observers had yet to make were dropped");
    }
 
    ///<summary>The disposal's stop can't wait for the unit of work it runs in, which ends only after the disposal has.</summary>

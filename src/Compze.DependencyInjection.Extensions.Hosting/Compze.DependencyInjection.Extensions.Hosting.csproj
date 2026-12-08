@@ -7,5 +7,14 @@
     <Description>Hosting integration interface for Compze dependency injection containers.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Compze.DependencyInjection.Microsoft.Extensions.Hosting" />
+    <InternalsVisibleTo Include="Compze.DependencyInjection.Autofac.Extensions.Hosting" />
+  </ItemGroup>
+  <!-- Compze.DependencyInjection — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
+    <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
+    <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
   </ItemGroup>
 </Project>

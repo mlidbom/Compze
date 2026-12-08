@@ -48,7 +48,7 @@ public sealed class MicrosoftContainer : DependencyInjectionContainer, IRootReso
 #pragma warning restore VSTHRD002
    }
 
-   IServiceProvider IMicrosoftContainerInternals.ServiceProvider => _serviceProvider;
+   IKeyedServiceProvider IMicrosoftContainerInternals.ServiceProvider => _serviceProvider;
 
    protected override void DisposeComponents()
    {
