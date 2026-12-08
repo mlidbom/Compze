@@ -90,11 +90,8 @@ partial class Outbox : IOutbox
          //A connection registers its routes before starting delivery. Its stream reads the backlog before sending its
          //first head. A commit that missed the route is in that read; one that sees the route can enqueue now.
          //If both offer the row, the stream collapses them by sequence. Deliver only to the subscribers it was saved for.
-         //bug: When the endpoint's stop stops the router between the save and the commit, SubscriberConnectionsFor throws here,
-         //   after the commit, asserting the router isn't stopped. The caller's unit of work then fails although the tevent is
-         //   in the outbox and is delivered at the next start, so a caller that retries publishes it twice. Seen on 2026-12-03,
-         //   when a receiver's fatal stop stopped its host's other endpoints while a specification published to it.
-         _tessagingRouter.SubscriberConnectionsFor(wrappedTevent)
+         //A commit after the endpoint's stop has stopped the router finds no connection: the row waits for the next start.
+         _tessagingRouter.SubscriberConnectionsForACommittedTevent(wrappedTevent)
                          .Where(connection => subscriberIds.Contains(connection.EndpointInformation.Id))
                          .ForEach(connection =>
                           {
@@ -137,9 +134,8 @@ partial class Outbox : IOutbox
       {
          //Registration precedes delivery start and the stream's backlog read. A commit that missed the route is
          //in that read; a commit that sees it enqueues now. Both offers collapse by sequence on the bound receiver.
-         //bug: When the endpoint's stop stops the router between the save and the commit, LiveConnectionToHandlerFor throws
-         //   here, after the commit, as SubscriberConnectionsFor does for a published tevent: see the EnqueueAtTheCommitOf of a tevent.
-         var liveConnection = _tessagingRouter.LiveConnectionToHandlerFor(tommand.GetType());
+         //A commit after the endpoint's stop has stopped the router finds no connection: the row waits for the next start.
+         var liveConnection = _tessagingRouter.LiveConnectionToHandlerForACommittedTommand(tommand.GetType());
          if(liveConnection == null || !liveConnection.EndpointInformation.Id.Equals(receiverId)) return;
          this.Log().Debug($"OnCommittedSuccessfully: Delivering tommand {tommand.Id} to endpoint {receiverId}");
          liveConnection.EnqueueForExactlyOnceDelivery(saved.AtSequence(assignedSequenceNumbers[receiverId]));

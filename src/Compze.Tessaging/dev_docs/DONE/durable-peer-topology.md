@@ -10,7 +10,7 @@ holes, one much worse than the other:
 
 1. **A silent data-loss hole inside the exactly-once claim.** Exactly-once tevent fan-out is decided by the
    live route tables at publish time (`Outbox.PublishTransactionally` →
-   `ITessagingRouter.SubscriberConnectionsFor`). A subscriber that is down when the tevent is published —
+   `ITessagingRouter.SubscriberConnectionsForACommittedTevent`). A subscriber that is down when the tevent is published —
    a routine rolling restart is enough — is simply absent from the persisted delivery set, and never
    receives the tevent. The durable *delivery* half is built right (undelivered rows wait in the outbox's
    storage and the recovery stream delivers them in send order when the endpoint returns), but the durable
