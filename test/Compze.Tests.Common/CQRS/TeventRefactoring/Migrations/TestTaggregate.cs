@@ -64,7 +64,7 @@ namespace Compze.Tests.Common.CQRS.TeventRefactoring.Migrations
 
       public void Publish(params TestTaggregateTevent[] tevents) => tevents.ForEach(base.Publish);
 
-      TestTaggregate() {}
+      public TestTaggregate() {}
 
       TestTaggregate(params TestTaggregateTevent[] tevents) : this()
       {

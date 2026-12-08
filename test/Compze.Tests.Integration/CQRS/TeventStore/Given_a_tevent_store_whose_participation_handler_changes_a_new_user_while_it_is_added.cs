@@ -36,7 +36,7 @@ public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user
                                                                     _userTheHandlerGot.ChangeEmail("changed@example.com");
                                                                  })
                                                                 .ForTevent((IUserTevent it) => _receivedByTheHandlers.Add(it.GetType().Name))),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate<User>());
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(() => new User()));
 
       _userAdded.Register("registered@example.com", "password", _userId);
       _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Add(_userAdded));

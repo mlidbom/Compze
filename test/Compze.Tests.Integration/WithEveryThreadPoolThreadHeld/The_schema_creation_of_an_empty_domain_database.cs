@@ -48,7 +48,7 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
              .DummyConfigurationParameterProvider()
              .LocalTessagingEngine(_ => {});
       builder.Registrar.DocumentDb();
-      builder.Registrar.TeventStore(store => store.Taggregate<CQRS.User>());
+      builder.Registrar.TeventStore(store => store.Taggregate(() => new CQRS.User()));
       _container = builder.Build();
       _container.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase).Reserve();
    }

@@ -30,14 +30,15 @@ public class TeventStoreRegistrationBuilder
       _teventStore = teventStore;
    }
 
-   ///<summary>Declares that the tevent store keeps <typeparamref name="TTaggregate"/>, and its typermedia handlers for it — save,<br/>
-   /// get-for-update, the readonly-copy tueries, and the history tuery — into the endpoint's one engine: a store integration is a<br/>
-   /// handler contributor like any other, declaring through the same surface as the application's own handlers.</summary>
-   public TeventStoreRegistrationBuilder HandleTaggregate<TTaggregate, TTevent>()
+   ///<summary>Declares that the tevent store keeps <typeparamref name="TTaggregate"/>, whose new, empty instances <paramref name="createEmpty"/><br/>
+   /// builds, and its typermedia handlers for it — save, get-for-update, the readonly-copy tueries, and the history tuery — into the<br/>
+   /// endpoint's one engine: a store integration is a handler contributor like any other, declaring through the same surface as the<br/>
+   /// application's own handlers.</summary>
+   public TeventStoreRegistrationBuilder HandleTaggregate<TTaggregate, TTevent>(Func<TTaggregate> createEmpty)
       where TTaggregate : class, ITaggregate<TTevent>
       where TTevent : class, ITaggregateTeventWithIdentity
    {
-      _teventStore.Taggregate<TTaggregate>();
+      _teventStore.Taggregate(createEmpty);
       _registerTypermediaHandlers(TeventStoreApi.RegisterHandlersForTaggregate<TTaggregate, TTevent>);
       return this;
    }

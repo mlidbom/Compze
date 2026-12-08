@@ -44,7 +44,7 @@ public class AccountManagementDomainEndpointDeclaration : ExactlyOnceEndpointDec
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {
       endpoint.RegisterTeventStore()
-              .HandleTaggregate<Account, IAccountTevent>();
+              .HandleTaggregate<Account, IAccountTevent>(() => new Account());
 
       endpoint.RegisterDocumentDb()
               .HandleDocumentType<TeventStoreApi.TueryApi.TaggregateLink<Account>>();

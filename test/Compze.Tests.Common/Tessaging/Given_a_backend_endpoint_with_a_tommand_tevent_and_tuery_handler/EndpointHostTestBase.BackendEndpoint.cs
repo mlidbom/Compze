@@ -76,6 +76,6 @@ public abstract partial class EndpointHostTestBase
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
          endpoint.RegisterTeventStore()
-                 .HandleTaggregate<MyTaggregate, IMyTaggregateTevent>();
+                 .HandleTaggregate<MyTaggregate, IMyTaggregateTevent>(() => new MyTaggregate());
    }
 }

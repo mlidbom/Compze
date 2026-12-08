@@ -74,7 +74,7 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   User() {}
+   internal User() {}
 
    public string Email { get; private set; } = "";
 
@@ -145,7 +145,7 @@ static class TaggregateStoresExample
                       .PgSqlTeventStoreSqlLayer()
                       .SystemTextJsonTeventStoreSerializer()
                       .RequireMappedTypesFromAssemblyContaining<User>()
-                      .TeventStore(store => store.Taggregate<User>())
+                      .TeventStore(store => store.Taggregate(() => new User()))
                       .LocalTessagingEngine(UserHandlers.Declare);
 
       var container = containerBuilder.Build();

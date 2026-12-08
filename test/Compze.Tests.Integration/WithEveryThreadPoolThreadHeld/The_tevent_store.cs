@@ -35,7 +35,7 @@ public class The_tevent_store : UniversalTestBase
    protected The_tevent_store()
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate<User>());
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(() => new User()));
       _container.ExecuteUnitOfWork(unitOfWork => User.Register(unitOfWork.TaggregateStoreUpdater(), RegisteredEmail, "password", _userId));
    }
 

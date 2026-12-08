@@ -48,8 +48,8 @@ public static class MemoryImageStateStoreRegistrar
       builder.AssertDeclarationsFitTogether();
       @this.Register(Singleton.For<IMemoryImageStateStore, TaggregateMemoryImageStateStore>()
                               .ResolvingFromTheRoot(builder.ClassesResolvedFromTheRoot)
-                              .CreatedBy((TaggregateUnitsOfWork unitsOfWork, IRootResolver resolver) => builder.Build(unitsOfWork, resolver)));
-      @this.RegisterTaggregateStore<TaggregateMemoryImageStateStore>();
+                              .CreatedBy((TaggregateUnitsOfWork unitsOfWork, IRootResolver resolver, TaggregateInstantiator instantiator) => builder.Build(unitsOfWork, resolver, instantiator)));
+      @this.RegisterTaggregateStore<TaggregateMemoryImageStateStore>(builder.ClassDeclarations);
       return @this;
    }
 }

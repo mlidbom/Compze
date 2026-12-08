@@ -24,7 +24,7 @@ public class Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mappin
 
    protected Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mapping() =>
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate<UserWithNoTypeMapping>());
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(() => new UserWithNoTypeMapping()));
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
 

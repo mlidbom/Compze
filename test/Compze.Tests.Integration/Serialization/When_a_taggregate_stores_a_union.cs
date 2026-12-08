@@ -146,7 +146,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    {
       _teventDatabaseReservation ??= TeventDatabaseReservation();
       var builder = _teventDatabaseReservation.CreateCloneContainerBuilder();
-      builder.Registrar.CurrentTestsStandaloneStorage(TeventDatabase).TeventStore(store => store.Taggregate<Delivery>()).LocalTessagingEngine(_ => {});
+      builder.Registrar.CurrentTestsStandaloneStorage(TeventDatabase).TeventStore(store => store.Taggregate(() => new Delivery())).LocalTessagingEngine(_ => {});
       return builder.Build();
 
       static IDependencyInjectionContainer TeventDatabaseReservation()

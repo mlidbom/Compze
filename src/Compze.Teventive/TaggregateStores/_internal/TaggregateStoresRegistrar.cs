@@ -11,15 +11,20 @@ static class TaggregateStoresRegistrar
 {
    ///<summary>Makes <typeparamref name="TStore"/>, registered as a singleton by the store's own registrar, one of the container's<br/>
    /// taggregate stores.</summary>
-   internal static void RegisterTaggregateStore<TStore>(this IComponentRegistrar registrar) where TStore : class, ITaggregateStore
+   ///<remarks><paramref name="classDeclarations"/> gives the declarations of the classes the store keeps, which may be declared until<br/>
+   /// the container is built: it is called when the container's <see cref="ITaggregateInstantiator"/> is.</remarks>
+   internal static void RegisterTaggregateStore<TStore>(this IComponentRegistrar registrar, Func<IEnumerable<TaggregateClassDeclaration>> classDeclarations) where TStore : class, ITaggregateStore
    {
       if(!registrar.IsRegistered<TaggregateUnitsOfWork>()) RegisterWhatTheStoresShare(registrar);
-      registrar.Register(Singleton.ForSet<ITaggregateStore>().CreatedBy((TStore store) => store));
+      registrar.Register(Singleton.ForSet<ITaggregateStore>().CreatedBy((TStore store) => store),
+                         Singleton.ForSet<TaggregateClassDeclarationsOfAStore>().CreatedBy(() => new TaggregateClassDeclarationsOfAStore(classDeclarations())));
    }
 
    static void RegisterWhatTheStoresShare(IComponentRegistrar registrar) =>
       registrar.Register(
          Singleton.For<TaggregateUnitsOfWork>().CreatedBy(() => new TaggregateUnitsOfWork()),
+         Singleton.For<ITaggregateInstantiator, TaggregateInstantiator>()
+                  .CreatedBy((IRootResolver resolver, IComponentSet<TaggregateClassDeclarationsOfAStore> stores) => new TaggregateInstantiator(resolver, stores)),
          Singleton.For<TaggregateStoreRouting>().CreatedBy((IComponentSet<ITaggregateStore> stores) => new TaggregateStoreRouting(stores)),
          Singleton.For<ITaggregateStoreReader, ITaggregateStoreBulkReader, TaggregateStoreReader>().CreatedBy((TaggregateStoreRouting routing) => new TaggregateStoreReader(routing)),
          Scoped.For<ITaggregateStoreUpdater>().CreatedBy((TaggregateStoreRouting routing, TaggregateUnitsOfWork unitsOfWork, TaggregateStoreReader reader) => new TaggregateStoreUpdater(routing, unitsOfWork, reader)));

@@ -70,7 +70,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
       //The tevent store's components without its typermedia surface: this experiment reads and saves through the store
       //abstractions directly, so only the store registration itself is declared - the general Declare override's job.
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
-         endpoint.Registrar.TeventStore(store => store.Taggregate<UserTaggregate>().Taggregate<UserRegistrarTaggregate>());
+         endpoint.Registrar.TeventStore(store => store.Taggregate(() => new UserTaggregate()).Taggregate(() => new UserRegistrarTaggregate()));
    }
 
    protected override async Task InitializeAsyncInternal()
@@ -155,7 +155,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
          return registrar;
       }
 
-      UserRegistrarTaggregate() {}
+      internal UserRegistrarTaggregate() {}
 
       internal static RegisterUserResult RegisterUser(IRemotableTypermediaNavigator navigator) => UserRegistrarTommand.RegisterUserTypermediaTommand.Create().PostOn(navigator);
    }
@@ -167,7 +167,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
 
       protected override TeventRouting TeventAppliers => Appliers;
 
-      UserTaggregate() {}
+      internal UserTaggregate() {}
 
       internal static UserTaggregate Register(UserRegistrarTommand.RegisterUserTypermediaTommand typermediaTommand)
       {

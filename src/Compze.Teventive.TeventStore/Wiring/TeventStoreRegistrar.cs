@@ -54,10 +54,11 @@ public static class TeventStoreRegistrar
       registrar.Register(TaggregateTypeValidator.RegisterWith, TeventCache.RegisterWith);
       registrar.Register(
          Singleton.For<TaggregateTeventStore>()
-                  .CreatedBy((_private.TeventStore teventStore, TaggregateUnitsOfWork unitsOfWork, ITaggregateTypeValidator validator) => builder.Build(teventStore, unitsOfWork, validator)),
+                  .CreatedBy((_private.TeventStore teventStore, TaggregateUnitsOfWork unitsOfWork, ITaggregateTypeValidator validator, TaggregateInstantiator instantiator) =>
+                                builder.Build(teventStore, unitsOfWork, validator, instantiator)),
          Singleton.For<ITeventStoreReader>()
                   .CreatedBy((TaggregateTeventStore store) => new TeventStoreReader(store)));
-      registrar.RegisterTaggregateStore<TaggregateTeventStore>();
+      registrar.RegisterTaggregateStore<TaggregateTeventStore>(builder.ClassDeclarations);
       return registrar;
    }
 }

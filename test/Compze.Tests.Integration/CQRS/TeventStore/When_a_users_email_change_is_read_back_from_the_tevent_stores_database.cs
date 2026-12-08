@@ -27,7 +27,7 @@ public class When_a_users_email_change_is_read_back_from_the_tevent_stores_datab
    protected When_a_users_email_change_is_read_back_from_the_tevent_stores_database()
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate<UserChangingItsEmailWithAnyTevent>());
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(() => new UserChangingItsEmailWithAnyTevent()));
       _container.ExecuteUnitOfWork(unitOfWork =>
       {
          var user = new UserChangingItsEmailWithAnyTevent();

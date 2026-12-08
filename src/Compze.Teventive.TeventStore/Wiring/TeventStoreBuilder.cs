@@ -13,22 +13,28 @@ namespace Compze.Teventive.TeventStore.Wiring;
 public sealed class TeventStoreBuilder
 {
    readonly Dictionary<Type, Action<ITaggregateTypeValidator>> _taggregateClasses = new();
+   readonly List<TaggregateClassDeclaration> _classDeclarations = [];
 
    internal TeventStoreBuilder() {}
 
-   ///<summary>Declares that the store keeps <typeparamref name="TTaggregate"/>, which it builds from its history through its<br/>
-   /// parameterless constructor, public or not.</summary>
-   public TeventStoreBuilder Taggregate<TTaggregate>() where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
+   ///<summary>Declares that the store keeps <typeparamref name="TTaggregate"/>, whose new, empty instances <paramref name="createEmpty"/><br/>
+   /// builds: each one the store builds from a history, and each one created new.</summary>
+   public TeventStoreBuilder Taggregate<TTaggregate>(Func<TTaggregate> createEmpty) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
    {
       State.Assert(!_taggregateClasses.ContainsKey(typeof(TTaggregate)), () => $"{typeof(TTaggregate).FullName} is declared twice for the tevent store.");
       _taggregateClasses.Add(typeof(TTaggregate), validator => validator.AssertIsValid<TTaggregate>());
+      _classDeclarations.Add(TaggregateClassDeclaration.BuiltBy(createEmpty));
       return this;
    }
 
-   ///<summary>The store, keeping the classes declared by now, each of them checked by <paramref name="validator"/>.</summary>
-   internal TaggregateTeventStore Build(_private.TeventStore teventStore, TaggregateUnitsOfWork unitsOfWork, ITaggregateTypeValidator validator)
+   ///<summary>The declarations of the classes declared by now.</summary>
+   internal IEnumerable<TaggregateClassDeclaration> ClassDeclarations() => _classDeclarations;
+
+   ///<summary>The store, keeping the classes declared by now, each of them checked by <paramref name="validator"/>, and building their<br/>
+   /// instances through <paramref name="instantiator"/>.</summary>
+   internal TaggregateTeventStore Build(_private.TeventStore teventStore, TaggregateUnitsOfWork unitsOfWork, ITaggregateTypeValidator validator, TaggregateInstantiator instantiator)
    {
       foreach(var assertIsValid in _taggregateClasses.Values) assertIsValid(validator);
-      return new TaggregateTeventStore(teventStore, unitsOfWork, [.._taggregateClasses.Keys]);
+      return new TaggregateTeventStore(teventStore, unitsOfWork, [.._taggregateClasses.Keys], instantiator);
    }
 }

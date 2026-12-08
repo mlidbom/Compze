@@ -41,7 +41,7 @@ public class The_tevent_store_none_has_used_that_sixty_four_units_of_work_add_us
 
    public The_tevent_store_none_has_used_that_sixty_four_units_of_work_add_users_to_at_once() =>
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate<User>());
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(() => new User()));
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 

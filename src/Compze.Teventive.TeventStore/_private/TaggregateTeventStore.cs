@@ -2,7 +2,6 @@ using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.LinqCE;
-using Compze.Internals.SystemCE.ReflectionCE;
 using Compze.Teventive._internal;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.TaggregateStores._internal;
@@ -21,11 +20,13 @@ sealed class TaggregateTeventStore : ITaggregateStore
 {
    readonly TaggregateUnitsOfWork _unitsOfWork;
    readonly IReadOnlyDictionary<Type, Type> _teventsByClass;
+   readonly TaggregateInstantiator _instantiator;
 
-   internal TaggregateTeventStore(TeventStore teventStore, TaggregateUnitsOfWork unitsOfWork, IReadOnlyList<Type> taggregateClasses)
+   internal TaggregateTeventStore(TeventStore teventStore, TaggregateUnitsOfWork unitsOfWork, IReadOnlyList<Type> taggregateClasses, TaggregateInstantiator instantiator)
    {
       TeventStore = teventStore;
       _unitsOfWork = unitsOfWork;
+      _instantiator = instantiator;
       TaggregateClasses = taggregateClasses;
       _teventsByClass = taggregateClasses.ToDictionary(it => it, TeventsOf);
    }
@@ -96,7 +97,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
    {
       var taggregateClass = ClassToBuildAs(typeof(TTaggregate));
       AssertIsAHistoryOf(taggregateClass, typeof(TTaggregate), history);
-      var taggregate = (TTaggregate)Constructor.CreateInstance(taggregateClass);
+      var taggregate = (TTaggregate)_instantiator.NewInstanceOf(taggregateClass);
       taggregate.LoadFromHistory(history);
       return taggregate;
    }

@@ -35,7 +35,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
                                                  registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                  configureContainer: register => register.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
                                                                                                                     .StoredInJsonFiles(_folder, DeclareFiles)),
-                                                 declareTeventStoreTaggregates: store => store.Taggregate<User>());
+                                                 declareTeventStoreTaggregates: store => store.Taggregate(() => new User()));
 
    void DeclareFiles(TaggregateFilesBuilder files)
    {

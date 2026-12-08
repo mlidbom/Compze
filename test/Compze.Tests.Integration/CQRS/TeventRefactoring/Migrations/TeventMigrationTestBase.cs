@@ -181,7 +181,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
 
    protected static IDependencyInjectionContainer CreateContainerForTeventStoreType(Func<IReadOnlyList<ITeventMigration>> migrationsFactory)
    {
-      var container = TestEnv.DIContainer.CreateContainerForTesting(registrar => registrar.RequireIntegrationTestTypeMappings(), register => register.TeventStoreForFlexibleTesting(migrationsFactory, store => store.Taggregate<TestTaggregate>()));
+      var container = TestEnv.DIContainer.CreateContainerForTesting(registrar => registrar.RequireIntegrationTestTypeMappings(), register => register.TeventStoreForFlexibleTesting(migrationsFactory, store => store.Taggregate(() => new TestTaggregate())));
 
       return container;
    }

@@ -26,7 +26,8 @@ namespace Compze.Teventive.MemoryImageStateStore;
 public sealed class MemoryImageStateStoreBuilder
 {
    readonly IComponentRegistrar _registrar;
-   readonly Dictionary<Type, Func<IRootResolver, SnapshotableTaggregateClass>> _taggregateClasses = new();
+   readonly Dictionary<Type, Func<TaggregateInstantiator, SnapshotableTaggregateClass>> _taggregateClasses = new();
+   readonly List<TaggregateClassDeclaration> _classDeclarations = [];
    readonly Dictionary<Type, Type> _snapshotTypes = new();
    readonly List<Type> _classesResolvedFromTheRoot = [];
    readonly List<Func<TaggregateMemoryImageStateStore, ITaggregateIndexMaintenance>> _indexes = [];
@@ -53,7 +54,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// So a restore must not share mutable state with another's, such as a cache or a table in a static field, unless that state is thread safe.</remarks>
    public MemoryImageStateStoreBuilder Taggregate<TTaggregate, TSnapshot>(Func<ISnapshotable<TTaggregate, TSnapshot>> createEmpty)
       where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot> =>
-      Declare<TTaggregate, TSnapshot>(_ => SnapshotableTaggregateClass.For(createEmpty));
+      Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration.BuiltBy(() => (TTaggregate)createEmpty()));
 
    ///<summary>Declares that the store keeps the taggregate class that <paramref name="registration"/>, a registration of the container,<br/>
    /// builds new, empty instances of: for a class whose instances need services of the container, as many as its constructor takes,<br/>
@@ -84,7 +85,7 @@ public sealed class MemoryImageStateStoreBuilder
    MemoryImageStateStoreBuilder DeclareRegistered<TTaggregate, TSnapshot>(ComponentRegistration<TTaggregate> registration)
       where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
    {
-      var declared = Declare<TTaggregate, TSnapshot>(resolver => SnapshotableTaggregateClass.For(resolver.Resolve<TTaggregate>));
+      var declared = Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration.ResolvedFromTheRoot<TTaggregate>());
       _registrar.Register(registration);
       _classesResolvedFromTheRoot.Add(typeof(TTaggregate));
       return declared;
@@ -113,13 +114,18 @@ public sealed class MemoryImageStateStoreBuilder
       return snapshotables[0].GenericTypeArguments[1];
    }
 
-   MemoryImageStateStoreBuilder Declare<TTaggregate, TSnapshot>(Func<IRootResolver, SnapshotableTaggregateClass> declare)
+   MemoryImageStateStoreBuilder Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration declaration)
+      where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
    {
       State.Assert(!_taggregateClasses.ContainsKey(typeof(TTaggregate)), () => $"{typeof(TTaggregate).FullName} is declared twice for the memory image state store.");
-      _taggregateClasses.Add(typeof(TTaggregate), declare);
+      _taggregateClasses.Add(typeof(TTaggregate), instantiator => SnapshotableTaggregateClass.For<TTaggregate, TSnapshot>(() => instantiator.Create<TTaggregate>()));
+      _classDeclarations.Add(declaration);
       _snapshotTypes.Add(typeof(TTaggregate), typeof(TSnapshot));
       return this;
    }
+
+   ///<summary>The declarations of the classes declared by now.</summary>
+   internal IEnumerable<TaggregateClassDeclaration> ClassDeclarations() => _classDeclarations;
 
    ///<summary>Declares an <see cref="ITaggregateIndex{TTaggregate,TKey}"/>, which files each <typeparamref name="TTaggregate"/> under the<br/>
    /// keys <paramref name="keysOf"/> gives from its state. The container then resolves it.</summary>
@@ -202,8 +208,8 @@ public sealed class MemoryImageStateStoreBuilder
                                                                 LoadingThreads));
       _registrar.Register(Singleton.For<ITaggregateJsonFiles, TaggregateJsonFiles>()
                                    .ResolvingFromTheRoot(servicesTheFolderIsFoundWith)
-                                   .CreatedBy((IRootResolver resolver, ITaggregateSnapshotSerializer serializer) =>
-                                                 new TaggregateJsonFiles(folderWith(resolver), files.Declarations, new SnapshotJson(serializer, DeclaredClasses(resolver)))));
+                                   .CreatedBy((IRootResolver resolver, ITaggregateSnapshotSerializer serializer, TaggregateInstantiator instantiator) =>
+                                                 new TaggregateJsonFiles(folderWith(resolver), files.Declarations, new SnapshotJson(serializer, DeclaredClasses(instantiator)))));
       if(files.IsOnAFileSystemInMemory)
          _registrar.Register(files.FileSystemInMemoryOfAnotherContainer is {} anotherContainers
                                 ? Singleton.For<IFileSystemInMemory, FileSystemInMemory>().Instance(anotherContainers)
@@ -327,12 +333,13 @@ public sealed class MemoryImageStateStoreBuilder
       State.Assert(namedButNotKept.None(), () => $"Names in the rows are declared for {string.Join(", ", namedButNotKept)}, which the memory image state store isn't declared to keep.");
    }
 
-   internal TaggregateMemoryImageStateStore Build(TaggregateUnitsOfWork unitsOfWork, IRootResolver resolver)
+   ///<summary>The store, keeping the classes declared, and building their instances through <paramref name="instantiator"/>.</summary>
+   internal TaggregateMemoryImageStateStore Build(TaggregateUnitsOfWork unitsOfWork, IRootResolver resolver, TaggregateInstantiator instantiator)
    {
-      var classes = DeclaredClasses(resolver);
+      var classes = DeclaredClasses(instantiator);
       var storage = _storage?.Invoke(resolver, classes) ?? NoStorage.Instance;
       return new(unitsOfWork, classes, _indexes, storage, LoadingThreads);
    }
 
-   IReadOnlyList<SnapshotableTaggregateClass> DeclaredClasses(IRootResolver resolver) => [.._taggregateClasses.Values.Select(declare => declare(resolver))];
+   IReadOnlyList<SnapshotableTaggregateClass> DeclaredClasses(TaggregateInstantiator instantiator) => [.._taggregateClasses.Values.Select(declare => declare(instantiator))];
 }

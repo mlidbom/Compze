@@ -38,7 +38,7 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
    protected Given_a_tevent_store_holding_a_user()
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate<User>());
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(() => new User()));
       InUnitOfWork(taggregates => User.Register(taggregates, "registered@example.com", "password", _userId));
    }
 
