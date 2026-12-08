@@ -1,0 +1,203 @@
+# Compze's clock becomes .NET's TimeProvider
+
+Status: designed, awaiting Magnus's decisions on topic 30163ce11d754287929bd5560febe446 (2026-12-08). Nothing is built yet.
+
+## The goal
+
+A consumer hands Compze one clock: the `TimeProvider` in the container. Their tests register a `FakeTimeProvider`
+(Microsoft.Extensions.TimeProvider.Testing), and their code and Compze's see the same time: moving it makes a scheduled
+tevent come due, and stamps tevents with the moved time.
+
+Compze's own time source goes: `IUtcTimeTimeSource`, `DateTimeNowTimeSource`, the static `UtcTimeSource` with
+`TestingTimeSourceAdapter`, and `ManualUtcTimeSource`, all in `src/Compze.Abstractions/Time`. They do less than the BCL's
+`TimeProvider`, which gives timestamps and timers too, and which `Task.Delay`, `CancellationTokenSource` and
+`PeriodicTimer` accept.
+
+## The public API, before and after
+
+| Before | After |
+|---|---|
+| `IUtcTimeTimeSource`, `DateTimeNowTimeSource` | Gone. Compze's components take `TimeProvider` from the container. |
+| `UtcTimeSource.UtcNow`, `UtcTimeSource.Test` (`TestingTimeSourceAdapter`, `TimeSourceOverride`) | Gone. Nothing static. |
+| `ManualUtcTimeSource` | Gone. A test registers a `FakeTimeProvider`. |
+| `EndpointBuilderCE.UseInboxTimeSource`, `UseFailureMarkTimeSource` (Compze.Tessaging.Hosting.Testing) | Gone. A test registers its `FakeTimeProvider` in the endpoint's `Registrar`. |
+| `ITaggregateTevent.UtcTimeStamp`: stamped at publish from the static | Stamped by the taggregate store as it takes the tevent, from its container's clock: [decision 1](#1-how-a-taggregates-tevents-get-their-time). |
+| `PublishAt`, `PublishAtAsync`, `EndpointAdministration.FailedTessagesMarkedSince`, `FailedTessagesOf`, `FailedTessage.MarkedFailedUtc`: `DateTime` with `Kind` `Utc` | Read against the endpoint's `TimeProvider`; `DateTimeOffset` if [decision 4](#4-datetimeoffset-at-the-public-boundary) says so. |
+
+No public Compze sname is added: the consumer's API is the BCL's `TimeProvider` and the container's ordinary
+registration, `Singleton.For<TimeProvider>().Instance(clock)`.
+
+## Decisions
+
+### 1. How a taggregate's tevents get their time
+
+**Today:** `Taggregate.PublishCore` stamps each tevent from the static `UtcTimeSource`, and `TaggregateTevent`'s
+initializer stamps every tevent at construction. Both run in the consumer's domain code, where there is no container.
+
+**History:** until 2025-10-30 (commit `cc8c344c2`, "checkpoint", no reason recorded) `Taggregate` took an
+`IUtcTimeTimeSource` in its constructor, the container registered one, and `TeventStoreUpdater` overwrote each
+taggregate's with the container's (`ITaggregate.SetTimeSource`) when it saved or loaded it. The sample's `Account()`
+passed `new DateTimeNowTimeSource()`. So even then the store's clock won, and the constructor's covered only the tevents a
+new taggregate published before it was saved: with real time, in practice.
+
+**Dependency injection for taggregates today:** the memory image state store builds every instance it restores through
+the container, when the class is declared with a `TrackedTransient` registration taking singleton services
+(`Given_a_memory_image_state_store_keeping_vocabs_built_with_two_services_of_the_container`). The tevent store builds them
+with their parameterless constructor (`TaggregateTeventStore`: `Constructor.CreateInstance`). New ones are built by the
+consumer's code.
+
+**Who reads the stamp:** nothing in Compze decides anything by it. The tevent stores write it to a column of its own and
+set it from the row when they load; the migrations copy it to the tevents they insert or replace. Consumers may read it
+anywhere, and our own published example reads it in an applier:
+`.For<IAnimalTevent.IBorn>(static (animal, born) => animal.TimeOfBirth = born.UtcTimeStamp)`
+(`src/Compze.Teventive/Taggregates/_docs/taggregate-inheritance.cs`, and `AnimalTaggregate` in Compze.Tests.Unit).
+
+**Where the stores take tevents:** `TeventStoreSession.WriteAndDispatch`, at `Add` for a new taggregate's tevents, and at
+the end of each publish for a taggregate the unit of work holds (it follows `TeventStream`); the memory image state
+store's session at the same two points (`MemoryImageStateStoreSession.Dispatch`). Participation handlers get the tevents
+from there, so they come after the take.
+
+The options:
+
+- **A, recommended: the store stamps each tevent as it takes it,** from the `TimeProvider` of its container, truncated to
+  whole microseconds. The taggregate base class needs no clock, and nothing is ambient. All tevents a take hands over get
+  the same stamp.
+  - **Gives up: an applier, and the taggregate's own tevent handlers, can't read the stamp the first time,** at publish.
+    Reading it before the store has stamped it throws, saying that the stamp is the time the store took the tevent and
+    that a time the domain logic needs goes in the tevent itself. Reading it while loading from history works, as the
+    stored stamp is set before the tevent is applied; so a consumer who reads it in an applier finds out at the first
+    publish of any test.
+  - Our `TimeOfBirth` example changes: `Born` carries the time of birth, which the code that publishes it gets from its
+    own clock.
+  - Event stores generally work like this, as far as I know: EventStoreDB and Marten stamp an event when they append it,
+    and recommend a time the domain needs as part of the event. I haven't checked their current documentation.
+- **B: the taggregate stamps at publish, from the clock of the unit of work it publishes in:** the one it is held by, or
+  else the one `AmbientUnitOfWork` finds from `Transaction.Current`.
+  - Keeps the applier's use.
+  - **Gives up: one clock everywhere.** Outside a unit of work there is no container, so it falls back to real time: a
+    test that creates a taggregate before its unit of work, or a unit test of a taggregate, gets real time silently, the
+    disaster this work removes, on a smaller scale. Failing loudly instead would forbid unit tests of taggregates without
+    a container. And two containers in one transaction (the `todo:` in `TaggregateUnitsOfWork.Begin`) make the clock
+    ambiguous.
+- **C: constructor injection, as before 2025-10-30:** `protected Taggregate(TimeProvider clock)`.
+  - Keeps the applier's use, and a unit test passes its fake explicitly.
+  - **Costs:** every taggregate class takes a clock and passes it on, and every creation passes one, though most never
+    read the time. The tevent store must build the instances it loads through the container, as the memory image state
+    store does, so every taggregate class is declared with a registration. A taggregate created with a different clock
+    than its container's diverges silently, as the sample's did.
+
+### 2. Where the clock is wired: the container, `TimeProvider.System` by default
+
+Every Compze component that reads the consumer's clock takes `TimeProvider` from its container. A container in which
+nothing registers a `TimeProvider` gives `TimeProvider.System`; the consumer's registration, wherever it comes in the
+registrations, replaces it.
+
+- **Why the container decides it at build:** Compze's container refuses a second registration of a service, so a
+  component that registered `TimeProvider.System` itself would collide with the consumer's, depending on the order.
+  ASP.NET Core does the same with Microsoft's container, whose later registration wins: `AddAuthentication` calls
+  `TryAddSingleton(TimeProvider.System)`. Compze's `ContainerBuilder` already adds registrations at build, the component
+  sets', in the same way.
+- **A testing container cloned from a suite root** must not inherit the root's default as a registration of its own, or a
+  test couldn't register its fake: the clone decides again at its own build.
+- **Cost:** Compze.DependencyInjection knows the BCL's clock. The alternative: an endpoint registers
+  `TimeProvider.System` unless its declaration registered one, and a plain container that holds a component needing the
+  clock must register one itself, or its build fails.
+
+Today `IUtcTimeTimeSource` is wired in one place: `EndpointBuilder.UseInboxTimeSource` sets `InboxClock.TimeSource`,
+which a specification's `ManualUtcTimeSource` fills. `InboxClock` takes the container's `TimeProvider` instead.
+
+### 3. Which times go through the consumer's clock
+
+The line: **what is stored with the consumer's data, and when the consumer's work comes due, goes through their clock;
+Compze's own machinery stays on real time.** A test that freezes its clock then can't freeze a lock wait or a connect
+timeout that must fire.
+
+| Time | Today | After |
+|---|---|---|
+| A taggregate tevent's stamp | static `UtcTimeSource` | consumer's clock ([decision 1](#1-how-a-taggregates-tevents-get-their-time)) |
+| A document's write time (`DocumentDb`, `WriteRow`) | static | consumer's clock. No API reads it, but it is stored with the consumer's documents. |
+| When a scheduled tevent comes due (`PublishAt`) | `InboxClock` | consumer's clock |
+| A failure mark's time, and the tuery `FailedTessagesMarkedSince` | `InboxClock` | consumer's clock |
+| The delay before a failed tessage is tried again (`Task.Delay`) | real time | consumer's clock |
+| How long a tessage has been failing, which the retry policy's time limit is measured against | `Stopwatch` | consumer's clock |
+| A non-transactional tommand's try limit (`CancelTryAfter`, `TommandTryLifetime`) | `InboxClock`, or `Stopwatch` and a `Timer` | consumer's clock |
+| The interners' `FirstSeenUtc` | static | real time: it describes Compze's type map, not the consumer's data |
+| The endpoint catalog's entry time (`EndpointProcessLock`) | static | real time |
+| The outbox's `LastAttemptTime` | `DateTime.UtcNow` | real time, unchanged |
+| Handler availability patience, transport deadlines (`RemoteCallDeadline`), lock waits, keepalives, connect timeouts, transaction timeouts | real time | real time, unchanged |
+
+- **Cost: a test that freezes its fake clock also holds back a failing handler's next try,** until it moves the clock.
+  That is what makes a retry policy testable at all: a policy that gives up after an hour can be specified by moving the
+  clock an hour, where today the specification would wait the hour.
+- Compze's own specifications that use the default clock are unaffected.
+
+### 4. `DateTimeOffset` at the public boundary
+
+`TimeProvider.GetUtcNow()` returns a `DateTimeOffset`. Compze's public instants are `DateTime`s whose `Kind` must be
+`Utc`: `UtcTimeStamp`, `PublishAt`'s `earliestHandlingTimeUtc`, `FailedTessagesMarkedSince`, `FailedTessagesOf`,
+`FailedTessage.MarkedFailedUtc`.
+
+- **Recommended: `DateTimeOffset` for each.** A consumer passes `clock.GetUtcNow().AddHours(1)` as it is, an instant
+  can't be given in the wrong kind, and the `Kind` assertions go. `ITaggregateTevent` has carried a `todo` asking for this
+  since before this work. The SQL layers go on storing UTC `DateTime`s, converting at their boundary. `Utc` leaves the
+  snames, which become `review-naming:` choices.
+- **Cost:** more breaking change in the same releases: Teventive, Tessaging.Abstractions and Tessaging's administration.
+
+### 5. Truncating to whole microseconds
+
+MySQL and PostgreSQL keep microseconds. `ManualUtcTimeSource` and the frozen test source truncate to them, so that a value
+in memory equals the value read back; the production source doesn't, so a tevent's stamp in memory can differ from the
+stored one by less than a microsecond.
+
+- **Compze truncates where it stamps or stores a time, never in the clock:** the tevent stamp, the document write time,
+  the failure mark, a scheduled tevent's due time. With any `TimeProvider`, what is in memory equals what is read back.
+- Most of the `FrozenAtUtcNow()` calls in Compze's specifications exist only to make stamps compare equal; they go, and
+  the comparisons hold without them.
+
+### 6. The code that reads real time directly, and the `Task.Delay` calls
+
+Every direct reading of real time in `src` is machinery, so it stays on real time; none moves to the consumer's clock.
+
+- `DateTime.UtcNow`, `DateTime.Now` or `DateTimeOffset.Now`/`UtcNow`: `ConsoleLogBackend`, `PollAwaitExtensions`,
+  `DatabaseProcessLockHolder`, `TestingEndpointHost`, the three outbox SQL layers, `RemoteCallDeadline`,
+  `RemoteCallLifetime`, `TransportRequestHandlerMap`, `FileSystemInMemory`, `FilesOnDisk`, `TeventStore.PersistMigrations`.
+- `Task.Delay`: the retry delay in `QueuedTessage` moves to the consumer's clock (decision 3). `TommandRunnerLockDomain`,
+  `SubscriptionNotificationRetry`, `DatabaseServerProcessLocks`, `DatabaseProcessLockSession`, `TestingEndpointHost`,
+  `TimeAsserter` and `PollAwaitExtensions` stay on real time.
+
+### 7. The inbox's clock machinery gets simpler
+
+`InboxClock` special-cases `ManualUtcTimeSource` (`SignalsTimeChanges`, its `Changed` event), and `TommandTryLifetime`
+and the coordinator keep a real-time path beside it: a `Timer` and `Stopwatch` against real time, a manual clock's event
+otherwise, and a timed wait rechecked each minute. With `TimeProvider` there is one path: the timers come from
+`TimeProvider.CreateTimer`, elapsed time from `GetTimestamp`/`GetElapsedTime`, and the coordinator arms a timer for the
+earliest due work. `FakeTimeProvider.Advance` and `SetUtcNow` fire the timers that came due before they return, so moving
+the clock still wakes the inbox at once, as moving a `ManualUtcTimeSource` does today.
+
+### 8. A bug the move removes
+
+`TestingTimeSourceAdapter.TimeSourceOverride.RunAsync` keeps its override in a `ThreadLocal`. After an await that resumes
+on another thread, it restores the previous override on that thread, and the first thread keeps the frozen time for
+whatever it runs next; the awaited code after its first await runs without the override. Found by reading the code
+(compze-owner-rep), not reproduced. It goes with the static.
+
+## Build steps, each building and passing
+
+1. The container's default `TimeProvider`, with specifications.
+2. The inbox on `TimeProvider`: scheduled tevents, failure marks, retries and the try limit. The Tessaging specifications
+   move from `ManualUtcTimeSource` to `FakeTimeProvider`; `UseInboxTimeSource` and `UseFailureMarkTimeSource` go.
+3. The document database's write time.
+4. Taggregate stamps, per decision 1; the docs' example.
+5. Interners and the endpoint catalog onto real time.
+6. `Compze.Abstractions.Time` deleted.
+7. `DateTimeOffset` at the boundary, if decided.
+8. The black-box specification: a consumer's `FakeTimeProvider` moves the time for their code and Compze's, a scheduled
+   tevent coming due and a tevent stamped with the moved time. Docs (`_docs/scheduled-tevents.md`, the taggregate pages),
+   READMEs and changelogs.
+
+## To check while building
+
+- A taggregate tevent that a consumer publishes by hand through `IUnitOfWorkTeventPublisher.Publish`, past any store,
+  would reach the serializer unstamped under option A. Whether that is a use to support or to refuse loudly.
+- That `FakeTimeProvider` fires due timer callbacks on the thread that moves it, before `Advance` returns, as its source
+  reads.
