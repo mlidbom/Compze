@@ -21,7 +21,7 @@ Compze's own time source goes: `IUtcTimeTimeSource`, `DateTimeNowTimeSource`, th
 | `UtcTimeSource.UtcNow`, `UtcTimeSource.Test` (`TestingTimeSourceAdapter`, `TimeSourceOverride`) | Gone. Nothing static. |
 | `ManualUtcTimeSource` | Gone. A test registers a `FakeTimeProvider`. |
 | `EndpointBuilderCE.UseInboxTimeSource`, `UseFailureMarkTimeSource` (Compze.Tessaging.Hosting.Testing) | Gone. A test registers its `FakeTimeProvider` in the endpoint's `Registrar`. |
-| `ITaggregateTevent.UtcTimeStamp`: stamped at publish from the static | Stamped by the taggregate store as it takes the tevent, from its container's clock: [decision 1](#1-how-a-taggregates-tevents-get-their-time). |
+| `ITaggregateTevent.UtcTimeStamp`: stamped at publish from the static | Stamped at publish from the clock of the taggregate's unit of work: [decision 1](#1-how-a-taggregates-tevents-get-their-time). |
 | `PublishAt`, `PublishAtAsync`, `EndpointAdministration.FailedTessagesMarkedSince`, `FailedTessagesOf`, `FailedTessage.MarkedFailedUtc`: `DateTime` with `Kind` `Utc` | Read against the endpoint's `TimeProvider`; `DateTimeOffset` if [decision 4](#4-datetimeoffset-at-the-public-boundary) says so. |
 
 No public Compze sname is added: the consumer's API is the BCL's `TimeProvider` and the container's ordinary
@@ -59,27 +59,34 @@ from there, so they come after the take.
 
 The options:
 
-- **A, recommended: the store stamps each tevent as it takes it,** from the `TimeProvider` of its container, truncated to
-  whole microseconds. The taggregate base class needs no clock, and nothing is ambient. All tevents a take hands over get
-  the same stamp.
-  - **Gives up: an applier, and the taggregate's own tevent handlers, can't read the stamp the first time,** at publish.
-    Reading it before the store has stamped it throws, saying that the stamp is the time the store took the tevent and
-    that a time the domain logic needs goes in the tevent itself. Reading it while loading from history works, as the
-    stored stamp is set before the tevent is applied; so a consumer who reads it in an applier finds out at the first
-    publish of any test.
-  - Our `TimeOfBirth` example changes: `Born` carries the time of birth, which the code that publishes it gets from its
-    own clock.
-  - Event stores generally work like this, as far as I know: EventStoreDB and Marten stamp an event when they append it,
-    and recommend a time the domain needs as part of the event. I haven't checked their current documentation.
-- **B: the taggregate stamps at publish, from the clock of the unit of work it publishes in:** the one it is held by, or
-  else the one `AmbientUnitOfWork` finds from `Transaction.Current`.
-  - Keeps the applier's use.
-  - **Gives up: one clock everywhere.** Outside a unit of work there is no container, so it falls back to real time: a
-    test that creates a taggregate before its unit of work, or a unit test of a taggregate, gets real time silently, the
-    disaster this work removes, on a smaller scale. Failing loudly instead would forbid unit tests of taggregates without
-    a container. And two containers in one transaction (the `todo:` in `TaggregateUnitsOfWork.Begin`) make the clock
-    ambiguous.
-- **C: constructor injection, as before 2025-10-30:** `protected Taggregate(TimeProvider clock)`.
+- **A, rejected: the store stamps each tevent as it takes it,** from the `TimeProvider` of its container. The taggregate
+  base class would need no clock, and nothing would be ambient.
+  - **Gives up the stamp inside the taggregate:** an applier, and the taggregate's own tevent handlers, can't read it at
+    publish, so a time the domain needs goes in the tevent itself: a second time, the same as the stamp nearly always.
+    Magnus, 2026-12-08: "The domain must manage a separate time that is 99.999% of the time the exact same time that the
+    store would stamp? and the timstamp on the tevent is unusable in the taggregate itself". compze-owner-rep agreed.
+  - It was first recommended for keeping appliers pure, "publish and reload agree only by coincidence". That doesn't
+    hold: the stamp is stored and restored with the tevent, so once Compze truncates it to microseconds as it stamps, an
+    applier reading it gives the same state at publish and at reload by construction.
+- **B, recommended (2026-12-08): the taggregate stamps at publish, from the clock of the unit of work it publishes in:**
+  the one it is held by, or else, for a new taggregate, the one `AmbientUnitOfWork` finds from `Transaction.Current`, as
+  the taggregate stores already find theirs (`TaggregateUnitsOfWork`). Nothing new is ambient, nothing is passed, and
+  appliers keep the stamp.
+  - **Outside any unit of work** there is no container. The ways to handle it:
+    - **Real time, and a store refuses at `Add` a taggregate whose tevents another clock stamped,** saying to create it
+      inside the unit of work. Recommended. Every stored tevent is stamped by its own container's clock, guaranteed, and a
+      unit test of a taggregate needs no container. **Cost:** such a test can't control the taggregate's time; to, it runs
+      the taggregate in a container's unit of work.
+    - **Fail loudly at publish.** The same guarantee, more strictly. **Cost:** every unit test of a taggregate needs a
+      container's unit of work, which makes plain in-memory domain tests heavy.
+    - **A clock scope a test sets, flowing with the async flow (`AsyncLocal`), real time when none is set.** A unit test
+      controls the time without a container. **Cost:** a static public API again, a second way of giving Compze a clock
+      beside the container, and the check at `Add` is still needed for a scope that differs from the container's clock.
+  - Two containers in one transaction (the `todo:` in `TaggregateUnitsOfWork.Begin`) give the new taggregate the clock of
+    the container that began the transaction; the check at `Add` refuses it in the other container's store if their
+    clocks differ.
+- **C: constructor injection, as before 2025-10-30:** `protected Taggregate(TimeProvider clock)`. compze-owner-rep notes
+  that it goes back on Magnus's own move away from it.
   - Keeps the applier's use, and a unit test passes its fake explicitly.
   - **Costs:** every taggregate class takes a clock and passes it on, and every creation passes one, though most never
     read the time. The tevent store must build the instances it loads through the container, as the memory image state
@@ -197,7 +204,5 @@ whatever it runs next; the awaited code after its first await runs without the o
 
 ## To check while building
 
-- A taggregate tevent that a consumer publishes by hand through `IUnitOfWorkTeventPublisher.Publish`, past any store,
-  would reach the serializer unstamped under option A. Whether that is a use to support or to refuse loudly.
 - That `FakeTimeProvider` fires due timer callbacks on the thread that moves it, before `Advance` returns, as its source
   reads.
