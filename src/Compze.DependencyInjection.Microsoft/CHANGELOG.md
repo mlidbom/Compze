@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 - **The service provider no longer disposes the `MicrosoftContainer` that owns it:** the container's own services are registered as instances, so disposing the container disposes the provider, never the other way around, as in Compze.DependencyInjection.Autofac. A host that disposes the provider it got from `MicrosoftServiceProviderFactory` so leaves the container undisposed, and a resolve through it fails with the provider's `ObjectDisposedException`.
 - **Implements Compze.DependencyInjection's `DisposeComponents()` and `DisposeComponentsAsync()`,** so that disposing the container first stops the singletons whose stop needs it.
+- **Breaking: `IMicrosoftContainerInternals.ServiceProvider` is an `IKeyedServiceProvider`,** which the service provider it returns always was. Code that read it as an `IServiceProvider` compiles as before.
 - **Breaking: `MicrosoftContainerBuilder` takes no registrar:** create it with `new MicrosoftContainerBuilder()`. It creates its own, as Compze.DependencyInjection no longer lets a consumer supply a registrar of its own, nor ask it for a testing registrar.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

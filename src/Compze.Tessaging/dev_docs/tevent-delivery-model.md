@@ -249,8 +249,9 @@ The observation contract — the fine print a subscriber accepts by dropping to 
 - **Never discarded.** The testing host's at-rest wait covers the observation queues — a test cannot pass
   with observation work in flight — and an endpoint's disposal drains them (after listening stops, while the
   container still serves the observers their scopes). A plain container's disposal stops its engine first, while it
-  still begins scopes. Only a host that disposes the container's service provider itself bypasses that: the queues
-  are then dropped, and the disposal throws, saying how many observations.
+  still begins scopes, and a generic host given it through Compze's service provider factories disposes it that way.
+  Only the underlying container's service provider, disposed directly, bypasses that: the queues are then dropped, and
+  the disposal throws, saying how many observations.
 
 Administration tevents (`IAdministrationTevent`) are outside this ladder: Compze publishes them about an endpoint
 itself, they may tell of a unit of work that rolled back, a full queue drops them and says so, and they are observed
