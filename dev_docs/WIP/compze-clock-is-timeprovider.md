@@ -1,6 +1,6 @@
 # Compze's clock becomes .NET's TimeProvider
 
-Status: being decided with Magnus on topic 30163ce11d754287929bd5560febe446 (2026-12-08). Decided: decision 1. Nothing
+Status: being decided with Magnus on topic 30163ce11d754287929bd5560febe446 (2026-12-08). Decided: decisions 1 and 4. Nothing
 is built yet.
 
 ## The goal
@@ -178,7 +178,10 @@ timeout that must fire.
 `Utc`: `UtcTimeStamp`, `PublishAt`'s `earliestHandlingTimeUtc`, `FailedTessagesMarkedSince`, `FailedTessagesOf`,
 `FailedTessage.MarkedFailedUtc`.
 
-- **Recommended: `DateTimeOffset` for each.** A consumer passes `clock.GetUtcNow().AddHours(1)` as it is, an instant
+- **Decided (Magnus, 2026-12-08): `DateTimeOffset` for each.** Magnus: "I would assume that when Microsoft finally
+  provided an abstraction for this, they spent a lot of time making sure it was the right one". Compze converts every
+  instant it takes to offset zero, so that what it gives back serializes the same as what it was given, whatever offset
+  the consumer used. A consumer passes `clock.GetUtcNow().AddHours(1)` as it is, an instant
   can't be given in the wrong kind, and the `Kind` assertions go. `ITaggregateTevent` has carried a `todo` asking for this
   since before this work. The SQL layers go on storing UTC `DateTime`s, converting at their boundary. `Utc` leaves the
   snames, which become `review-naming:` choices.
