@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <Version>0.17.6-alpha</Version>
+    <Version>0.17.7-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
     <Description>Hosts test endpoints on a shared root with explicit transport and persistence, private discovery and tracking of tessages in flight.</Description>
