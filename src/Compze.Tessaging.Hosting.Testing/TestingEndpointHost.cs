@@ -12,14 +12,13 @@ using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging.Hosting.Testing._private;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
-using Compze.Underscore;
 
 namespace Compze.Tessaging.Hosting.Testing;
 
 ///<summary>
 /// The endpoint host tests use: an <see cref="EndpointHost"/> plus the per-tier test wiring that hands each registered
 /// endpoint its test concerns at construction — the host's one tessages-in-flight tracker, the transport and serializers the test selected,
-/// the declared domain database (exactly-once tier), and participation in the host's endpoint
+/// the declared domain database (exactly-once tier), the folder of the tommand runner locks of tests, and participation in the host's endpoint
 /// registry: a real interprocess registry, the same announce/discover pipeline a production same-machine suite runs, private
 /// to this host and deleted with it. An endpoint that should discover as its production composition has it discover runs in
 /// <see cref="EnvironmentWithoutItsEndpointRegistry"/>, decorated with that discovery, instead.
@@ -63,8 +62,9 @@ public class TestingEndpointHost : EndpointHost
 
    ///<summary>Everything <see cref="EndpointHost.Environment"/> gives each endpoint of this host but a place in the host's private<br/>
    /// endpoint registry: the host's tracker of tessages in flight, which its disposal waits on, the transport, and an exactly-once<br/>
-   /// endpoint's domain database. For an endpoint that discovers as its production composition has it discover, such as through<br/>
-   /// a registry of another application's, which the host's endpoints must not announce themselves to.</summary>
+   /// endpoint's domain database, when the host was given a binding of it. For an endpoint that discovers as its production<br/>
+   /// composition has it discover, such as through a registry of another application's, which the host's endpoints must not<br/>
+   /// announce themselves to.</summary>
    ///<remarks>An endpoint built in it as it is discovers nothing, and the host's other endpoints don't find it. So decorate it with<br/>
    /// the endpoint's own discovery, as the production composition decorates its production environment: an<br/>
    /// <see cref="IEndpointEnvironment"/> that delegates to this one, then declares the discovery, such as<br/>
@@ -81,9 +81,16 @@ public class TestingEndpointHost : EndpointHost
       }
    }
 
+   ///<summary>Keeps the tommand runner locks of every endpoint this host builds in the folder of the tommand runner locks of tests,<br/>
+   /// whatever environment the endpoint is registered in, and however its domain database is bound: never in the folder of the<br/>
+   /// account running the tests, which the account's production endpoints use.</summary>
+   internal override IEndpointEnvironment EnvironmentToBuildIn(IEndpointEnvironment environmentItIsRegisteredIn) =>
+      new EnvironmentWithTheTommandRunnerLocksOfTests(environmentItIsRegisteredIn);
+
    ///<summary>Builds and owns the root whose registrations its endpoints clone. Register the chosen serializers on
    /// <paramref name="rootBuilder"/>. Supply the transport registration for each endpoint and, when hosting an
-   /// exactly-once endpoint, declare its database through <paramref name="configureDomainDatabase"/>.</summary>
+   /// exactly-once endpoint, declare its database through <paramref name="configureDomainDatabase"/>, unless the environment the
+   /// endpoint is registered in binds it.</summary>
    ///<remarks>Use <see cref="DatabaseByEndpointId"/> to reserve by endpoint id. Each id then keeps its own data across
    /// host restarts on the same live root. Disposing an owning host also releases the root's reservations.</remarks>
    public static TestingEndpointHost Create(IContainerBuilder rootBuilder, Action<IComponentRegistrar> registerTransport,
@@ -95,7 +102,8 @@ public class TestingEndpointHost : EndpointHost
 
    ///<summary>Hosts endpoints on clones of a caller-owned root. Disposing this host leaves the root and its database
    /// reservations available to the next host. <see cref="DatabaseByEndpointId"/> binds each endpoint to the reservation
-   /// keyed by its id, so rebuilding the same endpoint on that root reopens its database.</summary>
+   /// keyed by its id, so rebuilding the same endpoint on that root reopens its database. Without
+   /// <paramref name="configureDomainDatabase"/>, the environment an exactly-once endpoint is registered in binds its database.</summary>
    public static TestingEndpointHost Create(IDependencyInjectionContainer rootContainer, Action<IComponentRegistrar> registerTransport,
                                             Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase = null) =>
       new(rootContainer, ownsRootContainer: false, registerTransport, configureDomainDatabase);

@@ -31,11 +31,15 @@ public class When_a_testing_host_serves_a_pure_client_without_a_database
       (await client.Navigator.GetAsync(new GetTheAnswerTuery())).AnsweredBy.Must().Be(AnsweringEndpointDeclaration.Name);
    }
 
-   [XF] public async Task adding_an_exactly_once_endpoint_identifies_the_missing_host_database_binding()
+   ///<summary>The host was given no binding of its endpoints' databases, so it leaves the binding to the environment an endpoint is<br/>
+   /// registered in: its own binds none.</summary>
+   [XF] public async Task adding_an_exactly_once_endpoint_that_nothing_binds_a_database_of_fails_naming_the_missing_declaration()
    {
-      await using var host = TestingEndpointHost.Create(new MicrosoftContainerBuilder(), registrar => registrar.NamedPipeEndpointTransport());
+      var builder = new MicrosoftContainerBuilder();
+      builder.Registrar.SystemTextJsonTessagingSerializer().SystemTextJsonTypermediaSerializer();
+      await using var host = TestingEndpointHost.Create(builder, registrar => registrar.NamedPipeEndpointTransport());
       Action addEndpoint = () => host.RegisterEndpoint(new DurableEndpointDeclaration());
-      addEndpoint.Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("configureDomainDatabase");
+      addEndpoint.Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("The endpoint declares no domain database");
    }
 
    sealed class DurableEndpointDeclaration : ExactlyOnceEndpointDeclaration<DurableEndpointDeclaration>, IEndpointIdentity
