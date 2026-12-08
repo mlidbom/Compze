@@ -4,10 +4,14 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.18.2-alpha
+## 0.18.3-alpha
 
 - **Fixed: a `TestingEndpointHost` keeps the tommand runner locks of every endpoint it hosts in `Compze/Tests/TommandRunners` under the temp folder, whatever environment the endpoint is registered in and however its database is bound.** Before, it set that folder only as it bound an endpoint's database, through `configureDomainDatabase`. An endpoint whose own environment bound its database, without the host's, took its locks in `Compze/TommandRunners` in the local application data folder of the account running the tests: the folder the account's production endpoints use, whose lock every such test process on the machine then waited for.
 - **A host created without `configureDomainDatabase` accepts an exactly-once endpoint whose environment binds its database.** Before, it refused every exactly-once endpoint, even one whose environment, a decorator of the host's, bound the database itself. An endpoint that nothing binds a database of still fails as it is registered, now with the endpoint's own message: "The endpoint declares no domain database", rather than one naming `configureDomainDatabase`.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.15.10-alpha (was 0.15.9-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.18.2-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.15.9-alpha (was 0.15.8-alpha), Compze.Tessaging 0.35.0-alpha (was 0.34.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.18.1-alpha
