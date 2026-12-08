@@ -1,11 +1,15 @@
 # Compze's clock becomes .NET's TimeProvider
 
-Status: decided with Magnus on topic 30163ce11d754287929bd5560febe446 (2026-12-08), and being built, on his go, on branch
-`compze-clock-is-timeprovider`. Built and pushed: the container's default clock (282df5f57), the inbox on it
-(1f86fa106), the document database (8c16a292c), the interners and the endpoint catalog on the machine's time
-(ff9634e7f, 4086bacd6), Tessaging's public instants as `DateTimeOffset` (eaff9adc4), the taggregates per decision 1
+Status: done. Decided with Magnus on topic 30163ce11d754287929bd5560febe446 (2026-12-08), built on his go, and released
+from main 640879832 (Create Releases run 48025576227, 2026-12-08). Built: the container's default clock (282df5f57),
+the inbox on it (1f86fa106), the document database (8c16a292c), the interners and the endpoint catalog on the machine's
+time (ff9634e7f, 4086bacd6), Tessaging's public instants as `DateTimeOffset` (eaff9adc4), the taggregates per decision 1
 (5b7a888f9 to e203c2478), `Compze.Abstractions.Time` deleted (08a90a9e6), and the black-box specification (600bbf8e4).
-The whole suite passed on threadripper at 1f86fa106. Next: the whole suite again, then the release.
+The same day Magnus approved the public snames chosen in the work, on the same topic: "I think those will all do for
+now". They are `TaggregateDependencies`, `ITaggregateInstantiator.Create<TTaggregate>()`, Typermedia's
+`TommandApi.Create<TTaggregate>()` and `CreateTaggregate<TTaggregate>`, `MarkedFailedAt`, `ReadFailedTessagesFrom`,
+`PublishAt`'s `earliestHandlingTime`, `FailedTessagesMarkedSince` and `FailedTessagesOf`'s `markedSince`, and
+`UtcTimeStamp`, kept.
 
 How decision 1 was built, beyond what it says:
 
