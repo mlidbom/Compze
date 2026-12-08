@@ -17,6 +17,9 @@ interface ITaggregateStoreSession
    /// null where it returns false. See <see cref="ITaggregateStoreUpdater.GetForUpdateAsync{TTaggregate}"/>.</summary>
    Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
+   ///<summary>As <see cref="ITaggregateStoreUpdater.Create{TTaggregate}"/>, for a class this store keeps.</summary>
+   TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate;
+
    ///<summary>As <see cref="ITaggregateStoreUpdater.Add"/>, for a taggregate of a class this store keeps.</summary>
    void Add(ITaggregate taggregate);
 

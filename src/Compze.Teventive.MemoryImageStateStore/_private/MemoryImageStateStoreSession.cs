@@ -16,7 +16,7 @@ using static Compze.Contracts.Contract;
 namespace Compze.Teventive.MemoryImageStateStore._private;
 
 ///<summary>The memory image state store's part of one unit of work: the private copies of the taggregates it got for update, the new ones it<br/>
-/// added, and the locks of all of them. The tevents the copies publish go to the unit of work, which dispatches them as each<br/>
+/// created or added, and the locks of all of them. The tevents the copies publish go to the unit of work, which dispatches them as each<br/>
 /// publish cascade ends, inside the transaction. A copy that publishes an <see cref="ITaggregateDeletedTevent"/> is deleted: the<br/>
 /// unit of work no longer finds it, and the commit takes it out of the store. When the transaction prepares, this session prepares the storage's<br/>
 /// write and the indexes' changes, and at the commit it makes the copies the committed instances.</summary>
@@ -25,6 +25,9 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    readonly TaggregateMemoryImageStateStore _store;
    readonly TaggregateUnitOfWork _unitOfWork;
    readonly Dictionary<EntityId, HeldTaggregate> _heldTaggregates = new();
+
+   ///<summary>The taggregates this unit of work created, each held by its id from the tevent that creates it on.</summary>
+   readonly List<ITaggregate> _createdTaggregates = [];
    readonly HashSet<Type> _classesHeld = [];
    readonly HashSet<EntityId> _idsLockedForUpdate = [];
    readonly List<IDisposable> _teventStreamSubscriptions = [];
@@ -103,6 +106,31 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       return AsRequested<TTaggregate>(copy);
    }
 
+   public TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate
+   {
+      _store.AssertCanChangeStore();
+      _store.AssertNoCommitInDoubt();
+      var taggregate = (TTaggregate)_store.DeclaredClassOf(typeof(TTaggregate)).NewInstance();
+      _createdTaggregates.Add(taggregate);
+      ((ITaggregateStoreInternals)taggregate).UnitOfWork = _unitOfWork;
+      HeldTaggregate? held = null;
+      //Held by its id, which its first tevent gave it, before that tevent is dispatched, so that a handler that gets it meanwhile gets
+      //this instance.
+      _teventStreamSubscriptions.Add(taggregate.TeventStream.Subscribe(tevent => Dispatch(tevent, publishedBy: held ??= HoldTheCreated(taggregate))));
+      return taggregate;
+   }
+
+   ///<summary>Holds <paramref name="taggregate"/>, created in this unit of work, by the id its first tevent gave it, with its lock.</summary>
+   HeldTaggregate HoldTheCreated(ITaggregate taggregate)
+   {
+      State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), () => $"Taggregate {taggregate.Id} is already in this unit of work.");
+      HoldUpdateLock(taggregate.Id);
+      State.Assert(_store.Committed.InstanceOf(taggregate.Id) == null, () => $"The memory image state store already holds a taggregate {taggregate.Id}.");
+      var held = new HeldTaggregate(taggregate, isNew: true);
+      Hold(held, followingItsTeventStream: false);
+      return held;
+   }
+
    public void Add(ITaggregate taggregate)
    {
       _store.AssertCanChangeStore();
@@ -178,8 +206,8 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
 
    public void AssertNoPublishHasFailed()
    {
-      var failed = _heldTaggregates.Values.FirstOrDefault(it => ((ITaggregateStoreInternals)it.Taggregate).APublishHasFailed);
-      State.Assert(failed == null, () => $"A publish failed on {failed!.Taggregate.GetType().Name} {failed.Taggregate.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
+      var failed = _heldTaggregates.Values.Select(it => it.Taggregate).Concat(_createdTaggregates).FirstOrDefault(it => ((ITaggregateStoreInternals)it).APublishHasFailed);
+      State.Assert(failed == null, () => $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
    }
 
    public void Prepare()
@@ -214,7 +242,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    {
       _preparedWrite?.Complete();
       _teventStreamSubscriptions.ForEach(it => it.Dispose());
-      foreach(var held in _heldTaggregates.Values) ((ITaggregateStoreInternals)held.Taggregate).UnitOfWork = null;
+      foreach(var held in _heldTaggregates.Values.Select(it => it.Taggregate).Concat(_createdTaggregates)) ((ITaggregateStoreInternals)held).UnitOfWork = null;
    }
 
    ///<summary>A taggregate this unit of work holds: a copy got for update, or a new one added.</summary>

@@ -93,6 +93,14 @@ sealed class TaggregateTeventStore : ITaggregateStore
       return taggregate;
    }
 
+   ///<summary>A new, empty <typeparamref name="TTaggregate"/>, built by the declaration of its class.</summary>
+   internal TTaggregate NewInstance<TTaggregate>() where TTaggregate : class, ITaggregate
+   {
+      State.Assert(TaggregateClasses.Contains(typeof(TTaggregate)),
+                   () => $"The tevent store keeps no {typeof(TTaggregate).FullName}: it keeps {string.Join(", ", TaggregateClasses.Select(it => it.FullName))}. Create a taggregate as the class declared where the store is composed.");
+      return (TTaggregate)_instantiator.NewInstanceOf(typeof(TTaggregate));
+   }
+
    TTaggregate Built<TTaggregate>(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate
    {
       var taggregateClass = ClassToBuildAs(typeof(TTaggregate));

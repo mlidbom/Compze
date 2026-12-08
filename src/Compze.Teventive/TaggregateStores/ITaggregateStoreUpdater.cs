@@ -61,6 +61,14 @@ public interface ITaggregateStoreUpdater : ITaggregateStoreReader
    /// that keeps <typeparamref name="TTaggregate"/> holds no taggregate <paramref name="id"/>. The unit of work holds its lock either way.</summary>
    Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
+   ///<summary>A new, empty <typeparamref name="TTaggregate"/>, built as the store that keeps the class is declared to build it, which this<br/>
+   /// unit of work holds from the start: <c>var user = updater.Create&lt;User&gt;(); user.Register(email);</c> The tevent that creates it,<br/>
+   /// its first, gives it its id, and from then on the unit of work gets it by its id, as a taggregate it got for update. Like every<br/>
+   /// tevent the unit of work's taggregates publish, it is dispatched when its publish cascade ends, and the taggregate goes into the<br/>
+   /// store when the unit of work commits. One that publishes nothing goes nowhere.</summary>
+   ///<remarks><typeparamref name="TTaggregate"/> is the class itself, as declared, not a base class of it.</remarks>
+   TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate;
+
    ///<summary>Adds <paramref name="taggregate"/>, new and not yet in any store, to the store that keeps its class when this unit<br/>
    /// of work commits. The tevents it has published are dispatched now, in the order published.</summary>
    ///<remarks>Throws for an instance whose tevents an earlier add has taken, as in a unit of work that then rolled back: those tevents<br/>

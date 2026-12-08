@@ -10,8 +10,8 @@ using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.TeventStore._private;
 
-///<summary>The tevent store's part of one unit of work: the taggregates it got for update or added, each built from its history once<br/>
-/// for the unit of work. Each tevent they publish is written to the tevent store as its taggregate hands it out, inside the unit of<br/>
+///<summary>The tevent store's part of one unit of work: the taggregates it got for update, each built from its history once for the<br/>
+/// unit of work, and those it created or added. Each tevent they publish is written to the tevent store as its taggregate hands it out, inside the unit of<br/>
 /// work's transaction, and then dispatched. The database commits or rolls back the writes with the transaction, so this session has<br/>
 /// nothing to prepare or commit itself. A taggregate that publishes an <see cref="ITaggregateDeletedTevent"/> is deleted: its history,<br/>
 /// which ends with that tevent, is kept, and the unit of work no longer finds it.</summary>
@@ -20,6 +20,9 @@ sealed class TeventStoreSession : ITaggregateStoreSession
    readonly TaggregateTeventStore _store;
    readonly TaggregateUnitOfWork _unitOfWork;
    readonly Dictionary<EntityId, ITaggregate> _heldTaggregates = new();
+
+   ///<summary>The taggregates this unit of work created, each held by its id from the tevent that creates it on.</summary>
+   readonly List<ITaggregate> _createdTaggregates = [];
    readonly HashSet<EntityId> _deletedTaggregates = [];
    readonly List<IDisposable> _teventStreamSubscriptions = [];
 
@@ -69,6 +72,29 @@ sealed class TeventStoreSession : ITaggregateStoreSession
       Hold(id, taggregate);
       FollowTheTeventStreamOf(taggregate);
       return taggregate;
+   }
+
+   public TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate
+   {
+      var taggregate = _store.NewInstance<TTaggregate>();
+      _createdTaggregates.Add(taggregate);
+      ((ITaggregateStoreInternals)taggregate).UnitOfWork = _unitOfWork;
+      var isHeld = false;
+      _teventStreamSubscriptions.Add(taggregate.TeventStream.Subscribe(tevent =>
+      {
+         //Held by its id, which its first tevent gave it, before that tevent is written and dispatched, so that a handler that gets it
+         //meanwhile gets this instance.
+         if(!isHeld) HoldTheCreated(taggregate);
+         isHeld = true;
+         WriteAndDispatch([WithIdentity(tevent)]);
+      }));
+      return taggregate;
+   }
+
+   void HoldTheCreated(ITaggregate taggregate)
+   {
+      State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), () => $"Taggregate {taggregate.Id} is already in this unit of work.");
+      _heldTaggregates.Add(taggregate.Id, taggregate);
    }
 
    public void Add(ITaggregate taggregate)
@@ -124,7 +150,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
 
    public void AssertNoPublishHasFailed()
    {
-      var failed = _heldTaggregates.Values.FirstOrDefault(it => ((ITaggregateStoreInternals)it).APublishHasFailed);
+      var failed = _heldTaggregates.Values.Concat(_createdTaggregates).FirstOrDefault(it => ((ITaggregateStoreInternals)it).APublishHasFailed);
       State.Assert(failed == null, () => $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
    }
 
@@ -137,6 +163,6 @@ sealed class TeventStoreSession : ITaggregateStoreSession
    public void Complete()
    {
       _teventStreamSubscriptions.ForEach(it => it.Dispose());
-      foreach(var held in _heldTaggregates.Values) ((ITaggregateStoreInternals)held).UnitOfWork = null;
+      foreach(var held in _heldTaggregates.Values.Concat(_createdTaggregates)) ((ITaggregateStoreInternals)held).UnitOfWork = null;
    }
 }

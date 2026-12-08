@@ -44,6 +44,14 @@ sealed class SnapshotableTaggregateClass
 
    internal object TakeSnapshot(ITaggregate taggregate) => _takeSnapshot(taggregate);
 
+   ///<summary>A new, empty instance, as the class's declaration builds it.</summary>
+   internal ITaggregate NewInstance()
+   {
+      var instance = _createEmpty();
+      State.Assert(instance.GetType() == Class, () => $"The factory declared for {Class.FullName} built a {instance.GetType().FullName}. Declare each taggregate class with a factory of its own.");
+      return instance;
+   }
+
    ///<summary>A new instance, holding the state <paramref name="snapshot"/> holds of the taggregate <paramref name="id"/>.</summary>
    internal ITaggregate Restore(EntityId id, object snapshot)
    {
@@ -57,8 +65,7 @@ sealed class SnapshotableTaggregateClass
    /// as a unit of work's, can't add entities to it without their tevents.</summary>
    internal ITaggregate Restore(object snapshot)
    {
-      var restored = _createEmpty();
-      State.Assert(restored.GetType() == Class, () => $"The factory declared for {Class.FullName} built a {restored.GetType().FullName}. Declare each taggregate class with a factory of its own.");
+      var restored = NewInstance();
       _restoreFrom(restored, snapshot);
       State.Assert(restored.Version > 0, () => $"{Class.FullName}.{nameof(ISnapshotable<,>.RestoreFrom)} gave the instance no id. It must call RestoreIdentity first.");
       ((ITaggregateStoreInternals)restored).EndTheRestore();
