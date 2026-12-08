@@ -4,9 +4,12 @@ All notable changes to Compze.DependencyInjection will be documented in this fil
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.17.0-alpha
+## 0.17.1-alpha
 
 - **Internal, for Compze.Teventive: the unit of work that began a transaction is found from the transaction until `ExecuteUnitOfWork` returns,** also after the transaction has aborted, as when the unit of work outlives its timeout. Compze.Teventive then tells a unit of work whose transaction has aborted from a transaction that no `ExecuteUnitOfWork` began. Nothing a consumer of this package sees changed.
+
+## 0.17.0-alpha
+
 - **Every container has a clock: the `TimeProvider` registered in it, or else `TimeProvider.System`.** The container decides when it is built, so a registration of your own clock, such as a test's `FakeTimeProvider`, replaces the default wherever it comes among the registrations. A clone or a child container doesn't copy the default: it decides again when it is built, so a test's clone of a suite's container can register its own clock.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.11.0-alpha (was 0.10.0-alpha), Compze.Internals.SystemCE 0.21.0-internal (was 0.20.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

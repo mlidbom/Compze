@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.34.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.17.1-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.34.0-alpha
 
 - **Breaking: the administration's times are `DateTimeOffset`s, with offset zero:** `FailedTessage.MarkedFailedUtc` and `ITessageMarkedFailed.MarkedFailedUtc` are `MarkedFailedAt`, `IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFromUtc` is `ReadFailedTessagesFrom`, and `EndpointAdministration.FailedTessagesMarkedSince` and `FailedTessagesOf` take a `DateTimeOffset`.

@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.18.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.15.8-alpha (was 0.15.7-alpha), Compze.Tessaging 0.34.1-alpha (was 0.34.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.18.0-alpha
 
 - **Breaking: `UseInboxTimeSource` and `UseFailureMarkTimeSource` are gone.** Register the endpoint's clock in its container instead, such as Microsoft's `FakeTimeProvider` from Microsoft.Extensions.TimeProvider.Testing: `endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(clock))`. It governs everything they did, and the delays between tries too.

@@ -4,11 +4,15 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.17.0-alpha
+## 0.18.0-alpha
 
 - **Behavior change: reading or changing taggregates in a unit of work whose transaction has aborted throws a `TransactionAbortedException`.** A read used to return the committed taggregates, so that the unit of work no longer saw what it had changed itself, and a change threw a `StateAssertionFailedException` saying, wrongly, that the transaction was begun elsewhere. A unit of work's transaction aborts before the unit of work ends when the unit of work outlives the transaction's timeout, 45 seconds unless it was given another, or when something rolls the transaction back. Nothing the unit of work changed commits then, and the exception says so.
 - **Changing taggregates in an ambient transaction that no `ExecuteUnitOfWork` began throws a `StateAssertionFailedException` that says so,** such as in a transaction that a `TransactionScope` of the caller's own began, which a unit of work run inside it joins.
 - **Since 0.17.0-alpha, a new taggregate's tevents reach their handlers as each of its publishes ends, which that release's notes left out.** `Add` dispatched all of a new taggregate's tevents together, once it was fully built. A taggregate from `Create` is dispatched as each of its publishes ends, as one already in the store always was. So a handler of a creation tevent sees the taggregate only as far as it is built at that tevent, and a handler that reads a new taggregate's whole state may need to handle the creation's last tevent instead.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.17.1-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.17.0-alpha
+
 - **Breaking: `ITaggregate.Commit` is gone,** with the list of not yet committed tevents every taggregate kept. A store follows each taggregate's tevents on `TeventStream` from its creation, so nothing needs the tevents a taggregate published before a store knew it. Code that read a taggregate's tevents through it follows `TeventStream` from before the taggregate publishes them.
 - **Breaking: Compze builds every taggregate, and hands it a `TaggregateDependencies` through its constructor.** `Taggregate`'s constructor takes it, and each taggregate class's constructor takes it and passes it on: `public User(TaggregateDependencies dependencies) : base(dependencies) {}`. Only Compze makes one: a store builds each taggregate by the factory or registration it is declared with, and hands it the container's. It holds what Compze gives a taggregate, such as its clock, so that no taggregate's constructor changes again for what Compze needs later.
 - **`ITaggregateInstantiator`, resolved from the container, builds a taggregate as its store would,** for one that goes into no store, such as in a test of a taggregate's own logic: `instantiator.Create<User>()`. It touches no database.
