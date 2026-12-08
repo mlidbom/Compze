@@ -4,9 +4,14 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.15.1-alpha
+## 0.15.2-alpha
 
 - **An `EndpointRegistryServer` started on port 0 binds once more when Windows fails the bind with WSAENOBUFS (10055),** as Compze.Tessaging's TCP endpoints now do: see its changelog. On Windows machines with Hyper-V, about one start in 16,000 failed so.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.21.0-internal (was 0.20.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.33.1-alpha (was 0.33.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.15.1-alpha
+
 - Disposing an `EndpointRegistryServer` just after it started or just after it accepted a participant could throw a `SocketException` on Windows. Once disposal has requested the stop, any failure to accept a connection counts as the stop. Neither `Stopped` nor `DisposeAsync` reports that failure.
 
 ## 0.15.0-alpha

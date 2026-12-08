@@ -4,9 +4,13 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.33.0-alpha
+## 0.33.1-alpha
 
 - **An endpoint that listens over TCP binds its listener once more when Windows fails the bind to a free port with WSAENOBUFS (10055).** On Windows machines whose port tracker is on, as it is with Hyper-V, about one such bind in 16,000 failed so while thousands of ports were free, and the endpoint failed to start. A real shortage of ports still fails the start, with the second bind's failure. Each such retry logs a line at the information level.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.21.0-internal (was 0.20.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.33.0-alpha
+
 - **An endpoint's disposal throws what its stop failed on only when disposal stopped the endpoint.** A failure that `IEndpoint.StopAsync` threw, or a fatal failure the endpoint stopped on by itself, which `IEndpoint.Stopped` reports, is no longer thrown again when the endpoint is disposed. Disposal still throws what nothing else reports: a failure releasing the endpoint's resources, failures on background threads, a fatal failure reported after the endpoint stopped, and what the stop failed on after `Stopped` reported a fatal failure while work was still running. A disposal that finds the stop's work still running after the stop timed out throws that timeout, as before. An owner that never awaits `Stopped` no longer learns at disposal of a fatal failure the endpoint stopped on: the endpoint logs it as Critical.
 - **Internal: an endpoint tells whether it stopped on a fatal failure of its own,** which Compze.Tessaging.Hosting.Testing's `AwaitFatalStopOfAsync` awaits, and whose failure its host's disposal throws when no test awaited it.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
