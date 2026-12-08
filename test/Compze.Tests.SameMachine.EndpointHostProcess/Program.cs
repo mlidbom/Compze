@@ -229,11 +229,13 @@ public static class Program
    /// its tests have run: with the host disposed, or, when <paramref name="leavingItUndisposed"/>, with the host still open, as a test<br/>
    /// process does whose test never disposed its host. When <paramref name="hostingAnEndpointThatBindsItsOwnDatabase"/>, the host runs an<br/>
    /// endpoint meanwhile: see <see cref="HostingAnEndpointThatBindsItsOwnDatabase"/>.</summary>
+   ///<remarks>The host's endpoints speak TCP on the loopback address. A named pipe on Linux is a socket file in the temp folder, and<br/>
+   /// the specifications give this process a temp folder of their own, whose path makes the socket's longer than a socket's may be.</remarks>
    static async Task<int> StandInForATestProcessWithATestingHostAsync(bool leavingItUndisposed, bool hostingAnEndpointThatBindsItsOwnDatabase)
    {
       var rootBuilder = new MicrosoftContainerBuilder();
       if(hostingAnEndpointThatBindsItsOwnDatabase) TheSharedDatabase.JoinItsPool(rootBuilder.Registrar);
-      await using var host = TestingEndpointHost.Create(rootBuilder, registrar => registrar.NamedPipeEndpointTransport());
+      await using var host = TestingEndpointHost.Create(rootBuilder, registrar => registrar.TcpEndpointTransport(listenOn: IPAddress.Loopback));
       await Console.Out.WriteLineAsync(TestingHostMade);
       if(hostingAnEndpointThatBindsItsOwnDatabase)
       {
