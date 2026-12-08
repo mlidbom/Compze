@@ -139,6 +139,19 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents.OrderTevent>("6a3c9f15-e8b2-4d70-b146-5f0d2a8e7c93")
          .Map<WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents.OrderTevent.Placed>("e1b75d2c-4f09-4a83-9d6e-3c8a1f0b5e47")
          .MapOpenGeneric(typeof(WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents.IOrderTevent<>), "7d0f3b86-a2c5-4e19-8b73-e5a9c4d2f061")
-         .MapOpenGeneric(typeof(WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents.OrderTevent<>), "b8c26e04-7f1a-4d35-a9e8-2d6b0c7f4a19");
+         .MapOpenGeneric(typeof(WithEveryThreadPoolThreadHeld.The_publishing_of_a_taggregates_exactly_once_tevents.OrderTevent<>), "b8c26e04-7f1a-4d35-a9e8-2d6b0c7f4a19")
+         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.Subscription>("0174c3cf-ce6b-4034-9d70-9a984948e1d0")
+         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.ISubscriptionTevent>("78cd63a4-3bbc-409e-8a67-f7c41e5677f4")
+         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.ISubscriptionTevent.IStarted>("cff161eb-d3ff-4ebb-98c9-39200a9d4e17")
+         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.ISubscriptionTevent.IExpired>("1c1b4846-e2aa-4018-a19a-9bc1cf14c9bd")
+         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.SubscriptionTevent>("a2cb2a58-d797-4080-92e0-21a0f6863cd0")
+         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.SubscriptionTevent.Started>("4e222a3f-0e56-4848-9c8e-cdedf3e49082")
+         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.SubscriptionTevent.Expired>("2d7dd794-dbeb-4779-8bc4-7e036a8fce0a")
+         .MapOpenGeneric(typeof(Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.ISubscriptionTevent<>), "65d29436-5482-497b-ac05-8f496a43d762")
+         .MapOpenGeneric(typeof(Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.SubscriptionTevent<>), "ce3b992f-bdc4-4601-96dd-b346d27fa006")
+         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.ISubscriptionTermTevent>("bdb62f14-2696-41f5-83fa-46c144258b38")
+         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.ISubscriptionTermTevent.IEnded>("fe17cedc-b706-4347-a92a-77e9c09e46b8")
+         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.SubscriptionTermTevent>("5980be96-d495-4685-91c3-c9785697249d")
+         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.SubscriptionTermTevent.Ended>("cb0f41e9-dca6-4ce5-9462-74e892610a11");
    }
 }
