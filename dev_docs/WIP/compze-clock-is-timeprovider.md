@@ -1,7 +1,10 @@
 # Compze's clock becomes .NET's TimeProvider
 
-Status: being decided with Magnus on topic 30163ce11d754287929bd5560febe446 (2026-12-08). Decided: decisions 1 and 4. Nothing
-is built yet.
+Status: decided with Magnus on topic 30163ce11d754287929bd5560febe446 (2026-12-08), and being built, on his go, on branch
+`compze-clock-is-timeprovider`. Built and pushed: the container's default clock (282df5f57), the inbox on it
+(1f86fa106), the document database (8c16a292c), the interners and the endpoint catalog on the machine's time
+(ff9634e7f, 4086bacd6), and Tessaging's public instants as `DateTimeOffset` (eaff9adc4). The whole suite passed on
+threadripper at 1f86fa106. Next: the taggregates, decision 1.
 
 ## The goal
 
@@ -129,6 +132,9 @@ The options it was chosen from:
 
 ### 2. Where the clock is wired: the container, `TimeProvider.System` by default
 
+**Decided (2026-12-08):** recommended to Magnus, who gave his go to build it; compze-owner-rep agreed: "That
+Compze.DependencyInjection knows .NET's own clock costs nothing that matters."
+
 Every Compze component that reads the consumer's clock takes `TimeProvider` from its container. A container in which
 nothing registers a `TimeProvider` gives `TimeProvider.System`; the consumer's registration, wherever it comes in the
 registrations, replaces it.
@@ -210,6 +216,11 @@ Every direct reading of real time in `src` is machinery, so it stays on real tim
   `TimeAsserter` and `PollAwaitExtensions` stay on real time.
 
 ### 7. The inbox's clock machinery gets simpler
+
+**As built:** `InboxClock` wraps the container's `TimeProvider`. Its `Alarm` rings to the tick, never sooner than a tick
+from when it is set, so that a fake clock moved to the very tick something is due at rings it, and never on the thread
+that sets it. Specifications rewind with `FakeTimeProvider.AdjustTime`, which moves the time without firing timers, as
+a correction of the machine's clock does; they move forward with `SetUtcNow` and `Advance`, which fire them.
 
 `InboxClock` special-cases `ManualUtcTimeSource` (`SignalsTimeChanges`, its `Changed` event), and `TommandTryLifetime`
 and the coordinator keep a real-time path beside it: a `Timer` and `Stopwatch` against real time, a manual clock's event
