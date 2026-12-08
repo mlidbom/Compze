@@ -3,16 +3,19 @@
 #:package MySqlConnector@2.6.1
 #:property NuGetAuditMode=direct
 
-// Arguments: <log.csv> <interval ms> <workload> [--count-server-work]
-// Samples the clients on the three DbPool servers into the CSV while the workload runs. With --count-server-work it also
-// writes <log>.summary.json and prints <log>.summary.md: the physical connections each server started, the most clients it had at once,
-// and the processor time its processes and the whole machine used, for a server on this machine: PostgreSQL's by the
-// kind of process, a client's connection, an autovacuum worker or another.
+// Arguments: <log.csv> <interval ms> <workload> <the DbPool service's address> [--count-server-work]
+// Samples into the CSV, while the workload runs, the clients on each SQL server that the DbPool service at the address owns, as its
+// status command names them. With --count-server-work it also writes <log>.summary.json and prints <log>.summary.md: the physical
+// connections each server started, the most clients it had at once, and, for a server on this machine, the processor time its
+// processes used, PostgreSQL's by the kind of process: a client's connection, an autovacuum worker or another. A server on another
+// machine gets no figures of its processes, and the summary says so: this machine can't read them.
 
 using System.ComponentModel;
 using System.Data.Common;
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -21,57 +24,17 @@ using Microsoft.Data.SqlClient;
 using MySqlConnector;
 using Npgsql;
 
-var postgresConnectionString = Environment.GetEnvironmentVariable("COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")
-                            ?? "Host=localhost;Database=postgres;Username=postgres;Password=Development!1;";
-using var postgres = new NpgsqlConnection(postgresConnectionString);
-using var mysql = new MySqlConnection(Environment.GetEnvironmentVariable("COMPOSABLE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")
-                                   ?? "Server=localhost;Database=mysql;Uid=root;Pwd=Development!1;");
-using var sqlServer = new SqlConnection(Environment.GetEnvironmentVariable("COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")
-                                     ?? "Data Source=localhost;Initial Catalog=master;Integrated Security=True;TrustServerCertificate=True;");
-var observers = new[]
-{
-   new ServerObserver("PostgreSQL", "postgres.exe", postgres, """
-      SELECT datname, CASE WHEN state LIKE 'idle%' THEN 1 ELSE 0 END FROM pg_stat_activity
-      WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()
-      """,
-      //Each session established: pg_stat_database forgets the sessions of a database dropped since.
-      """
-      SELECT coalesce(sum(sessions), 0)::bigint, coalesce(sum(sessions) FILTER (WHERE datname ILIKE 'compze_dbpool_%'), 0)::bigint
-      FROM pg_stat_database
-      """,
-      //On Windows, PostgreSQL writes its WAL with each write durable (wal_sync_method = open_datasync), so its fsyncs tell nothing.
-      new DurableWrites("SELECT wal_bytes::bigint FROM pg_stat_wal", "MB of WAL", 1048576)),
-   new ServerObserver("MySQL", "mysqld.exe", mysql, """
-      SELECT PROCESSLIST_DB, CASE WHEN PROCESSLIST_COMMAND = 'Sleep' THEN 1 ELSE 0 END FROM performance_schema.threads
-      WHERE TYPE = 'FOREGROUND' AND PROCESSLIST_ID IS NOT NULL AND PROCESSLIST_ID <> CONNECTION_ID()
-        AND PROCESSLIST_COMMAND <> 'Daemon'
-      """,
-      //Each connection attempt, by any client to any database.
-      "SELECT CAST(VARIABLE_VALUE AS SIGNED), NULL FROM performance_schema.global_status WHERE VARIABLE_NAME = 'Connections'",
-      //What bounds MySQL in the tests: each fsync of InnoDB's data files and redo log, and of the binary log.
-      new DurableWrites("""
-         SELECT CAST(SUM(COUNT_MISC) AS SIGNED) FROM performance_schema.file_summary_by_event_name
-         WHERE EVENT_NAME IN ('wait/io/file/innodb/innodb_data_file', 'wait/io/file/innodb/innodb_log_file', 'wait/io/file/sql/binlog')
-         """, "fsyncs")),
-   new ServerObserver("SQL Server", "sqlservr.exe", sqlServer, """
-      SELECT DB_NAME(database_id), CASE WHEN status IN ('sleeping','dormant') THEN 1 ELSE 0 END
-      FROM sys.dm_exec_sessions WHERE is_user_process = 1 AND session_id <> @@SPID
-      """,
-      //Each login, by any client to any database: a connection taken from a client's pool logs in no more.
-      """
-      SELECT cntr_value, NULL FROM sys.dm_os_performance_counters
-      WHERE counter_name = 'Logins/sec' AND object_name LIKE '%General Statistics%'
-      """,
-      new DurableWrites("SELECT cntr_value FROM sys.dm_os_performance_counters WHERE counter_name = 'Log Flushes/sec' AND instance_name = '_Total'",
-                        "log flushes"))
-};
+var dbPoolService = ServersOfADbPoolService.Read(args[3]);
+var observers = dbPoolService.Owned.Select(ServerObserver.Of).ToArray();
 var countServerWork = args.Contains("--count-server-work");
 using var log = new StreamWriter(args[0]) { AutoFlush = true };
-log.WriteLine("Utc,Server,Idle,Active,DbPoolIdle,DbPoolActive");
+log.WriteLine("Utc,Server,Idle,Active,DbPoolIdle,DbPoolActive,ServerAddress,Machine");
 foreach(var observer in observers) observer.Open();
 
-using var postgresProcessKinds = countServerWork ? new PostgreSqlProcessKinds(postgresConnectionString) : null;
-using var processors = countServerWork ? new ServerProcessesProcessorTime(observers.Select(it => it.ProgramName)) : null;
+var serversOnThisMachine = observers.Where(it => it.Server.Machine.IsThisMachine).ToArray();
+var postgreSqlOnThisMachine = serversOnThisMachine.SingleOrDefault(it => it.Server.Engine == SqlEngine.PostgreSql);
+using var postgresProcessKinds = countServerWork && postgreSqlOnThisMachine != null ? new PostgreSqlProcessKinds(postgreSqlOnThisMachine.Server.MasterConnectionString) : null;
+using var processors = countServerWork && serversOnThisMachine.Length != 0 ? new ServerProcessesProcessorTime(serversOnThisMachine.Select(it => it.ProgramName)) : null;
 var machineBusyAtStart = MachineProcessorTime.Busy();
 var startedAt = DateTime.UtcNow;
 if(countServerWork)
@@ -106,21 +69,21 @@ void WriteTheSummary()
 {
    var endedAt = DateTime.UtcNow;
    var machineBusy = MachineProcessorTime.Busy() - machineBusyAtStart;
-   processors!.Stop();
-   postgresProcessKinds!.Stop();
-   var measurement = new DatabaseServerMeasurement((endedAt - startedAt).TotalSeconds, workload.ExitCode,
+   processors?.Stop();
+   postgresProcessKinds?.Stop();
+   var measurement = new DatabaseServerMeasurement((endedAt - startedAt).TotalSeconds, workload.ExitCode, dbPoolService.Address, Environment.MachineName,
       observers.Select(it => it.MeasureWork(processors)).ToArray());
    var summary = new StringWriter(CultureInfo.InvariantCulture);
    summary.WriteLine(FormattableString.Invariant($"Measured {startedAt:yyyy-MM-dd HH:mm:ss} to {endedAt:HH:mm:ss} UTC, {measurement.RunSeconds:0} s; the workload exited with {measurement.ExitCode}."));
+   summary.WriteLine($"The servers measured are those the DbPool service at {dbPoolService.Address} owns, as its status named them.");
+   foreach(var notOwned in dbPoolService.NotOwned) summary.WriteLine($"It doesn't own {notOwned}, so it lends nothing there: not measured.");
    summary.WriteLine();
-   summary.WriteLine("| Server | Physical connections started | On DbPool databases | Most clients at once (idle + active) | Most on DbPool databases at once | Server processes started | Server processor-s | Durable writes |");
-   summary.WriteLine("|---|---:|---:|---:|---:|---:|---:|---:|");
+   summary.WriteLine("| Server | Machine | Physical connections started | On DbPool databases | Most clients at once (idle + active) | Most on DbPool databases at once | Server processes started | Server processor-s | Durable writes |");
+   summary.WriteLine("|---|---|---:|---:|---:|---:|---:|---:|---:|");
    foreach(var server in measurement.Servers) summary.WriteLine(server.TableRow());
    WritePostgreSqlsProcessesByKind(summary);
    summary.WriteLine();
-   summary.WriteLine(FormattableString.Invariant($"The whole machine kept its processors busy for {machineBusy.TotalSeconds:0} processor-s, the workload's and the servers' included."));
-   summary.WriteLine(FormattableString.Invariant(
-      $"Server processes were read {processors.Reads} times, every {processors.MeanMillisecondsBetweenReads:0.0} ms on average: each process's time is what it had used when last read, so a process that exited counts without its last few milliseconds."));
+   WhatThisMachinesProcessorsDid(summary, machineBusy);
    summary.WriteLine("PostgreSQL's connections are pg_stat_database's sessions, which forget a database dropped during the run; MySQL's are its Connections status, every attempt by any client; SQL Server's are its logins, by any client.");
    summary.WriteLine("Durable writes are the whole server's, by every client and its own background work: PostgreSQL's WAL written, MySQL's fsyncs of InnoDB's files and the binary log, SQL Server's log flushes.");
 
@@ -130,12 +93,25 @@ void WriteTheSummary()
    Console.WriteLine(summary.ToString());
 }
 
+void WhatThisMachinesProcessorsDid(TextWriter summary, TimeSpan machineBusy)
+{
+   var serversElsewhere = observers.Except(serversOnThisMachine).Select(it => it.Server.ToString()).ToArray();
+   summary.WriteLine(FormattableString.Invariant($"This machine, {Environment.MachineName}, kept its processors busy for {machineBusy.TotalSeconds:0} processor-s, the workload's included")
+                   + (serversOnThisMachine.Length != 0 ? $", and that of {string.Join(" and ", serversOnThisMachine.Select(it => it.Server))}." : "."));
+   if(serversElsewhere.Length != 0)
+      summary.WriteLine($"It doesn't include the work of {string.Join(" and ", serversElsewhere)}, on other machines, whose processes this machine can't read.");
+   if(processors != null)
+      summary.WriteLine(FormattableString.Invariant(
+         $"Server processes on this machine were read {processors.Reads} times, every {processors.MeanMillisecondsBetweenReads:0.0} ms on average: each process's time is what it had used when last read, so a process that exited counts without its last few milliseconds."));
+}
+
 void WritePostgreSqlsProcessesByKind(TextWriter summary)
 {
+   if(postgresProcessKinds == null) return;
    var processes = processors!.ProcessesOf("postgres.exe");
    if(processes.Count == 0) return;
    summary.WriteLine();
-   summary.WriteLine("| PostgreSQL's processes, by kind | Processes | Processor-s |");
+   summary.WriteLine($"| The processes of {postgreSqlOnThisMachine!.Server}, by kind | Processes | Processor-s |");
    summary.WriteLine("|---|---:|---:|");
    var sampled = processes.Select(process => (process, backend: process.ExistedAtStart ? null : postgresProcessKinds!.BackendOf(process.ProcessId, process.CreatedUtc))).ToArray();
    var byKind = sampled.GroupBy(it => it.process.ExistedAtStart ? "running before the workload: the postmaster, its background processes, the measurement's own connections"
@@ -147,13 +123,183 @@ void WritePostgreSqlsProcessesByKind(TextWriter summary)
    PostgreSqlBackend.WriteLockRelatedStatements(summary, sampled.Select(it => it.backend).OfType<PostgreSqlBackend>());
 }
 
-///<summary>What a server's own counter says of the writes it made durable, the cost that bounds a server on a slow disk.</summary>
-sealed record DurableWrites(string CounterQuery, string Unit, long CounterUnitsPerReportedUnit = 1);
+///<summary>The SQL servers a DbPool service lends from, as its <c>status</c> command names them: those it owns, which a workload that<br/>
+/// borrows from it uses, and those its configuration names that it doesn't own, where it lends nothing.</summary>
+sealed class ServersOfADbPoolService
+{
+   ServersOfADbPoolService(string address, IReadOnlyList<MeasuredServer> owned, IReadOnlyList<string> notOwned)
+   {
+      Address = address;
+      Owned = owned;
+      NotOwned = notOwned;
+   }
 
-sealed class DatabaseServerMeasurement(double runSeconds, int exitCode, ServerWork[] servers)
+   ///<summary>Where its pools reach the service, as a test project's build property <c>CompzeDbPoolService</c> names it, such as<br/>
+   /// <c>threadripper:7531</c>.</summary>
+   internal string Address { get; }
+
+   internal IReadOnlyList<MeasuredServer> Owned { get; }
+
+   ///<summary>Each server the service's configuration names and it doesn't own, as the service names it, such as <c>MySQL at localhost:3306</c>.</summary>
+   internal IReadOnlyList<string> NotOwned { get; }
+
+   ///<summary>Asks the service at <paramref name="address"/>, by the DbPool service tool that this checkout's tool manifest pins.</summary>
+   internal static ServersOfADbPoolService Read(string address)
+   {
+      var status = DbPoolServiceTool("status", "--service", address);
+      //todo:compze: DbPool's status command prints its snapshot only for people to read. Once it can print it as JSON, read the SQL
+      //   instances' engines, servers and whether the service owns them from that, and delete this matching of its text.
+      var instances = Regex.Matches(status, @"^\s+(?<engine>PostgreSQL|MySQL|SQL Server) at (?<address>\S+)\s+(?<owned>yes|no)\s", RegexOptions.Multiline);
+      if(instances.Count == 0) throw new InvalidOperationException($"The DbPool service at {address} named no SQL instance in its status:{Environment.NewLine}{status}");
+      return new ServersOfADbPoolService(address,
+         [..instances.Where(it => it.Groups["owned"].Value == "yes").Select(it => new MeasuredServer(SqlEngines.Named(it.Groups["engine"].Value), it.Groups["address"].Value))],
+         [..instances.Where(it => it.Groups["owned"].Value == "no").Select(it => $"{it.Groups["engine"].Value} at {it.Groups["address"].Value}")]);
+   }
+
+   static string DbPoolServiceTool(params string[] arguments)
+   {
+      RunInThisCheckout("dotnet", "tool", "restore");
+      return RunInThisCheckout(["dotnet", "tool", "run", "compze-dbpool-service", ..arguments]);
+   }
+
+   ///<summary>Runs a command in the folder of this program's source file, where <c>dotnet tool</c> finds the checkout's tool manifest,<br/>
+   /// and returns what it printed.</summary>
+   static string RunInThisCheckout(params string[] commandLine)
+   {
+      var start = new ProcessStartInfo(commandLine[0])
+      {
+         UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+         WorkingDirectory = (string)AppContext.GetData("EntryPointFileDirectoryPath")!
+      };
+      foreach(var argument in commandLine.Skip(1)) start.ArgumentList.Add(argument);
+      using var process = Process.Start(start)!;
+      var errors = process.StandardError.ReadToEndAsync();
+      var output = process.StandardOutput.ReadToEnd();
+      process.WaitForExit();
+      if(process.ExitCode != 0)
+         throw new InvalidOperationException($"'{string.Join(' ', commandLine)}' failed with exit code {process.ExitCode}:{Environment.NewLine}{output}{errors.Result}");
+      return output;
+   }
+}
+
+enum SqlEngine { PostgreSql, MySql, MicrosoftSql }
+
+static class SqlEngines
+{
+   ///<summary>The engine a DbPool service's status names, as a person names it, such as <c>SQL Server</c>.</summary>
+   internal static SqlEngine Named(string name) => name switch
+   {
+      "PostgreSQL" => SqlEngine.PostgreSql,
+      "MySQL"      => SqlEngine.MySql,
+      "SQL Server" => SqlEngine.MicrosoftSql,
+      _            => throw new ArgumentOutOfRangeException(nameof(name), name, "A DbPool service lends on three engines.")
+   };
+
+   internal static string Name(this SqlEngine engine) => engine switch
+   {
+      SqlEngine.PostgreSql   => "PostgreSQL",
+      SqlEngine.MySql        => "MySQL",
+      SqlEngine.MicrosoftSql => "SQL Server",
+      _                      => throw new ArgumentOutOfRangeException(nameof(engine), engine, "A DbPool service lends on three engines.")
+   };
+}
+
+///<summary>A SQL server that a DbPool service owns, where the measurement logs in with the development credentials, those CI's servers have<br/>
+/// too: <c>postgres</c>, <c>root</c> and <c>sa</c>, each with the password <c>Development!1</c>, and the Windows account of whoever<br/>
+/// measures at a SQL Server on this machine, as the DbPool service's own configuration does by default.</summary>
+sealed class MeasuredServer
+{
+   const string DevelopmentPassword = "Development!1";
+
+   internal MeasuredServer(SqlEngine engine, string address)
+   {
+      Engine = engine;
+      Address = address;
+      Machine = ServerMachine.OfHost(HostOf(engine, address));
+   }
+
+   internal SqlEngine Engine { get; }
+
+   ///<summary>Where the service reaches the server, as it names it: <c>host:port</c> for PostgreSQL and MySQL, SQL Server's data source,<br/>
+   /// such as <c>localhost</c>.</summary>
+   internal string Address { get; }
+
+   internal ServerMachine Machine { get; }
+
+   internal string MasterConnectionString => Engine switch
+   {
+      SqlEngine.PostgreSql => new NpgsqlConnectionStringBuilder { Host = HostOf(Engine, Address), Port = PortOf(Address), Database = "postgres", Username = "postgres", Password = DevelopmentPassword }.ConnectionString,
+      SqlEngine.MySql => new MySqlConnectionStringBuilder { Server = HostOf(Engine, Address), Port = (uint)PortOf(Address), Database = "mysql", UserID = "root", Password = DevelopmentPassword }.ConnectionString,
+      SqlEngine.MicrosoftSql when Machine.IsThisMachine => new SqlConnectionStringBuilder { DataSource = Address, InitialCatalog = "master", IntegratedSecurity = true, TrustServerCertificate = true }.ConnectionString,
+      SqlEngine.MicrosoftSql => new SqlConnectionStringBuilder { DataSource = Address, InitialCatalog = "master", UserID = "sa", Password = DevelopmentPassword, TrustServerCertificate = true }.ConnectionString,
+      _ => throw new ArgumentOutOfRangeException(nameof(Engine), Engine, "A DbPool service lends on three engines.")
+   };
+
+   ///<summary>The server as the DbPool service names it, such as <c>PostgreSQL at 192.168.0.11:5432</c>.</summary>
+   public override string ToString() => $"{Engine.Name()} at {Address}";
+
+   static string HostOf(SqlEngine engine, string address) => engine == SqlEngine.MicrosoftSql ? HostOfDataSource(address) : address[..address.LastIndexOf(':')];
+
+   static int PortOf(string address) => int.Parse(address[(address.LastIndexOf(':') + 1)..], CultureInfo.InvariantCulture);
+
+   ///<summary>The machine of a SQL Server data source, such as <c>tcp:192.168.0.11,1433</c> or <c>.\SQLEXPRESS</c>.</summary>
+   static string HostOfDataSource(string dataSource)
+   {
+      var host = Regex.Replace(dataSource, "^(tcp|np|lpc):", "", RegexOptions.IgnoreCase).Split('\\', ',')[0];
+      return host is "." or "(local)" or "(localdb)" ? "localhost" : host;
+   }
+}
+
+///<summary>The machine a <see cref="MeasuredServer"/> runs on: this one, whose processes the measurement can read, or another.</summary>
+sealed class ServerMachine
+{
+   ServerMachine(string name, bool isThisMachine)
+   {
+      Name = name;
+      IsThisMachine = isThisMachine;
+   }
+
+   ///<summary>This machine's name, or the host the DbPool service reaches the other machine at, such as <c>192.168.0.11</c>.</summary>
+   internal string Name { get; }
+
+   internal bool IsThisMachine { get; }
+
+   ///<summary>This machine when <paramref name="host"/> resolves to a loopback address or to one of this machine's own addresses.</summary>
+   internal static ServerMachine OfHost(string host)
+   {
+      var thisMachinesAddresses = NetworkInterface.GetAllNetworkInterfaces().SelectMany(it => it.GetIPProperties().UnicastAddresses).Select(it => it.Address).ToHashSet();
+      return Dns.GetHostAddresses(host).Any(it => IPAddress.IsLoopback(it) || thisMachinesAddresses.Contains(it))
+                ? new ServerMachine(Environment.MachineName, isThisMachine: true)
+                : new ServerMachine(host, isThisMachine: false);
+   }
+}
+
+///<summary>What a server's own counter says of the writes it made durable, the cost that bounds a server on a slow disk.</summary>
+sealed class DurableWrites
+{
+   internal DurableWrites(string counterQuery, string unit, long counterUnitsPerReportedUnit = 1)
+   {
+      CounterQuery = counterQuery;
+      Unit = unit;
+      CounterUnitsPerReportedUnit = counterUnitsPerReportedUnit;
+   }
+
+   internal string CounterQuery { get; }
+   internal string Unit { get; }
+   internal long CounterUnitsPerReportedUnit { get; }
+}
+
+sealed class DatabaseServerMeasurement(double runSeconds, int exitCode, string dbPoolService, string measuredOn, ServerWork[] servers)
 {
    public double RunSeconds { get; } = runSeconds;
    public int ExitCode { get; } = exitCode;
+
+   ///<summary>The address of the DbPool service whose servers were measured, such as <c>threadripper:7531</c>.</summary>
+   public string DbPoolService { get; } = dbPoolService;
+
+   ///<summary>The name of the machine the measurement ran on, whose processes it could read.</summary>
+   public string MeasuredOn { get; } = measuredOn;
+
    public ServerWork[] Servers { get; } = servers;
 }
 
@@ -163,7 +309,16 @@ sealed partial class MeasurementJsonContext : JsonSerializerContext;
 ///<summary>One server's counters and sampled peaks during a workload, before rounding them for display.</summary>
 sealed class ServerWork
 {
+   ///<summary>The server's engine, such as <c>PostgreSQL</c>.</summary>
    public required string Server { get; init; }
+
+   ///<summary>Where the DbPool service reaches the server, as it names it, such as <c>192.168.0.11:5432</c>.</summary>
+   public required string ServerAddress { get; init; }
+
+   ///<summary>The name of the machine that measured, when the server runs on it; else the host the server is reached at.</summary>
+   public required string Machine { get; init; }
+
+   public required bool OnThisMachine { get; init; }
    public long ConnectionsStarted { get; init; }
    public long? ConnectionsStartedOnDbPoolDatabases { get; init; }
    public int MostClients { get; init; }
@@ -172,31 +327,88 @@ sealed class ServerWork
    public int MostDbPoolClients { get; init; }
    public int? ServerProcessesStarted { get; init; }
    public double? ServerProcessorSeconds { get; init; }
+
+   ///<summary>Why <see cref="ServerProcessesStarted"/> and <see cref="ServerProcessorSeconds"/> weren't measured, or null when they were.</summary>
+   public string? WhyServerProcessesWerentMeasured { get; init; }
+
    public double DurableWrites { get; init; }
    public required string DurableWriteUnit { get; init; }
 
    internal string TableRow() => FormattableString.Invariant(
-      $"| {Server} | {ConnectionsStarted} | {ConnectionsStartedOnDbPoolDatabases?.ToString(CultureInfo.InvariantCulture) ?? "not counted"} | {MostClients} ({IdleAtMostClients} + {ActiveAtMostClients}) | {MostDbPoolClients} | {ServerProcessesStarted?.ToString(CultureInfo.InvariantCulture) ?? "not on this machine"} | {ServerProcessorSeconds:0} | {DurableWrites:0} {DurableWriteUnit} |");
+      $"| {Server} at {ServerAddress} | {(OnThisMachine ? "this one" : "another")}, {Machine} | {ConnectionsStarted} | {ConnectionsStartedOnDbPoolDatabases?.ToString(CultureInfo.InvariantCulture) ?? "not counted"} | {MostClients} ({IdleAtMostClients} + {ActiveAtMostClients}) | {MostDbPoolClients} | {ServerProcessesStarted?.ToString(CultureInfo.InvariantCulture) ?? $"not measured: {WhyServerProcessesWerentMeasured}"} | {ServerProcessorSeconds?.ToString("0", CultureInfo.InvariantCulture) ?? "not measured"} | {DurableWrites:0} {DurableWriteUnit} |");
 }
 
 ///<summary>One database server: samples its clients, and counts the physical connections it starts and the writes it makes durable.</summary>
-sealed class ServerObserver(string server, string programName, DbConnection connection, string clientsQuery, string connectionsStartedQuery, DurableWrites durableWrites)
+sealed class ServerObserver
 {
+   readonly DbConnection _connection;
+   readonly string _clientsQuery;
+   readonly string _connectionsStartedQuery;
+   readonly DurableWrites _durableWrites;
    long _connectionsStartedAtStart;
    long? _connectionsStartedOnDbPoolDatabasesAtStart;
    long _durableWritesAtStart;
 
-   internal string Server => server;
+   ServerObserver(MeasuredServer server, string programName, DbConnection connection, string clientsQuery, string connectionsStartedQuery, DurableWrites durableWrites)
+   {
+      Server = server;
+      ProgramName = programName;
+      _connection = connection;
+      _clientsQuery = clientsQuery;
+      _connectionsStartedQuery = connectionsStartedQuery;
+      _durableWrites = durableWrites;
+   }
+
+   internal static ServerObserver Of(MeasuredServer server) => server.Engine switch
+   {
+      SqlEngine.PostgreSql => new ServerObserver(server, "postgres.exe", new NpgsqlConnection(server.MasterConnectionString), """
+         SELECT datname, CASE WHEN state LIKE 'idle%' THEN 1 ELSE 0 END FROM pg_stat_activity
+         WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()
+         """,
+         //Each session established: pg_stat_database forgets the sessions of a database dropped since.
+         """
+         SELECT coalesce(sum(sessions), 0)::bigint, coalesce(sum(sessions) FILTER (WHERE datname ILIKE 'compze_dbpool_%'), 0)::bigint
+         FROM pg_stat_database
+         """,
+         //On Windows, PostgreSQL writes its WAL with each write durable (wal_sync_method = open_datasync), so its fsyncs tell nothing.
+         new DurableWrites("SELECT wal_bytes::bigint FROM pg_stat_wal", "MB of WAL", 1048576)),
+      SqlEngine.MySql => new ServerObserver(server, "mysqld.exe", new MySqlConnection(server.MasterConnectionString), """
+         SELECT PROCESSLIST_DB, CASE WHEN PROCESSLIST_COMMAND = 'Sleep' THEN 1 ELSE 0 END FROM performance_schema.threads
+         WHERE TYPE = 'FOREGROUND' AND PROCESSLIST_ID IS NOT NULL AND PROCESSLIST_ID <> CONNECTION_ID()
+           AND PROCESSLIST_COMMAND <> 'Daemon'
+         """,
+         //Each connection attempt, by any client to any database.
+         "SELECT CAST(VARIABLE_VALUE AS SIGNED), NULL FROM performance_schema.global_status WHERE VARIABLE_NAME = 'Connections'",
+         //What bounds MySQL in the tests: each fsync of InnoDB's data files and redo log, and of the binary log.
+         new DurableWrites("""
+            SELECT CAST(SUM(COUNT_MISC) AS SIGNED) FROM performance_schema.file_summary_by_event_name
+            WHERE EVENT_NAME IN ('wait/io/file/innodb/innodb_data_file', 'wait/io/file/innodb/innodb_log_file', 'wait/io/file/sql/binlog')
+            """, "fsyncs")),
+      SqlEngine.MicrosoftSql => new ServerObserver(server, "sqlservr.exe", new SqlConnection(server.MasterConnectionString), """
+         SELECT DB_NAME(database_id), CASE WHEN status IN ('sleeping','dormant') THEN 1 ELSE 0 END
+         FROM sys.dm_exec_sessions WHERE is_user_process = 1 AND session_id <> @@SPID
+         """,
+         //Each login, by any client to any database: a connection taken from a client's pool logs in no more.
+         """
+         SELECT cntr_value, NULL FROM sys.dm_os_performance_counters
+         WHERE counter_name = 'Logins/sec' AND object_name LIKE '%General Statistics%'
+         """,
+         new DurableWrites("SELECT cntr_value FROM sys.dm_os_performance_counters WHERE counter_name = 'Log Flushes/sec' AND instance_name = '_Total'",
+                           "log flushes")),
+      _ => throw new ArgumentOutOfRangeException(nameof(server), server.Engine, "A DbPool service lends on three engines.")
+   };
+
+   internal MeasuredServer Server { get; }
 
    ///<summary>The file name of the server's program, whose processes do its work on the machine it runs on.</summary>
-   internal string ProgramName => programName;
+   internal string ProgramName { get; }
 
    internal int MostClients { get; private set; }
    internal int IdleAtMostClients { get; private set; }
    internal int ActiveAtMostClients { get; private set; }
    internal int MostDbPoolClients { get; private set; }
 
-   internal void Open() => connection.Open();
+   internal void Open() => _connection.Open();
 
    internal void ReadConnectionsStartedAtStart()
    {
@@ -204,13 +416,18 @@ sealed class ServerObserver(string server, string programName, DbConnection conn
       _durableWritesAtStart = ReadDurableWrites();
    }
 
-   internal ServerWork MeasureWork(ServerProcessesProcessorTime processors)
+   ///<summary>The server's work since <see cref="ReadConnectionsStartedAtStart"/>; with its processes' when it runs on this machine, whose<br/>
+   /// server processes <paramref name="processors"/> read.</summary>
+   internal ServerWork MeasureWork(ServerProcessesProcessorTime? processors)
    {
       var connections = ReadConnectionsStarted();
-      var processes = processors.Of(ProgramName);
+      var processes = Server.Machine.IsThisMachine ? processors!.Of(ProgramName) : default;
       return new ServerWork
       {
-         Server = Server,
+         Server = Server.Engine.Name(),
+         ServerAddress = Server.Address,
+         Machine = Server.Machine.Name,
+         OnThisMachine = Server.Machine.IsThisMachine,
          ConnectionsStarted = connections.All - _connectionsStartedAtStart,
          ConnectionsStartedOnDbPoolDatabases = connections.OnDbPoolDatabases - _connectionsStartedOnDbPoolDatabasesAtStart,
          MostClients = MostClients,
@@ -219,22 +436,25 @@ sealed class ServerObserver(string server, string programName, DbConnection conn
          MostDbPoolClients = MostDbPoolClients,
          ServerProcessesStarted = processes.Seen ? processes.Started : null,
          ServerProcessorSeconds = processes.Seen ? processes.ProcessorTime.TotalSeconds : null,
-         DurableWrites = (double)(ReadDurableWrites() - _durableWritesAtStart) / durableWrites.CounterUnitsPerReportedUnit,
-         DurableWriteUnit = durableWrites.Unit
+         WhyServerProcessesWerentMeasured = !Server.Machine.IsThisMachine ? "on another machine"
+                                          : !processes.Seen ? $"no {ProgramName} ran in session 0, where services run"
+                                          : null,
+         DurableWrites = (double)(ReadDurableWrites() - _durableWritesAtStart) / _durableWrites.CounterUnitsPerReportedUnit,
+         DurableWriteUnit = _durableWrites.Unit
       };
    }
 
    long ReadDurableWrites()
    {
-      using var command = connection.CreateCommand();
-      command.CommandText = durableWrites.CounterQuery;
+      using var command = _connection.CreateCommand();
+      command.CommandText = _durableWrites.CounterQuery;
       return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
    }
 
    (long All, long? OnDbPoolDatabases) ReadConnectionsStarted()
    {
-      using var command = connection.CreateCommand();
-      command.CommandText = connectionsStartedQuery;
+      using var command = _connection.CreateCommand();
+      command.CommandText = _connectionsStartedQuery;
       using var reader = command.ExecuteReader();
       reader.Read();
       return (Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture), reader.IsDBNull(1) ? null : Convert.ToInt64(reader.GetValue(1), CultureInfo.InvariantCulture));
@@ -243,8 +463,8 @@ sealed class ServerObserver(string server, string programName, DbConnection conn
    internal void Sample(TextWriter log)
    {
       var sampledAt = DateTime.UtcNow;
-      using var command = connection.CreateCommand();
-      command.CommandText = clientsQuery;
+      using var command = _connection.CreateCommand();
+      command.CommandText = _clientsQuery;
       using var reader = command.ExecuteReader();
       int idle = 0, active = 0, dbPoolIdle = 0, dbPoolActive = 0;
       while(reader.Read())
@@ -263,7 +483,7 @@ sealed class ServerObserver(string server, string programName, DbConnection conn
 
       if(idle + active > MostClients) (MostClients, IdleAtMostClients, ActiveAtMostClients) = (idle + active, idle, active);
       MostDbPoolClients = Math.Max(MostDbPoolClients, dbPoolIdle + dbPoolActive);
-      log.WriteLine(FormattableString.Invariant($"{sampledAt:O},{server},{idle},{active},{dbPoolIdle},{dbPoolActive}"));
+      log.WriteLine(FormattableString.Invariant($"{sampledAt:O},{Server.Engine.Name()},{idle},{active},{dbPoolIdle},{dbPoolActive},{Server.Address},{Server.Machine.Name}"));
    }
 }
 
