@@ -1,3 +1,4 @@
+using System.Transactions;
 using Compze.Tessaging.TessageBus._private;
 using Compze.Contracts;
 using Compze.DependencyInjection._internal;
@@ -56,6 +57,8 @@ sealed partial class TeventObservationDispatcher : IDisposable
    volatile bool _hasStopped;
    ///<summary>What <see cref="StopAsync"/> stopped, for the messages that refuse what comes after; null until then.</summary>
    string? _whatStopped;
+   ///<summary>The unit of work <see cref="StopAsync"/> ran in, which it couldn't wait for; null when it ran in none.</summary>
+   UnitOfWorkId? _theUnitOfWorkTheStopDidNotWaitFor;
 
    internal TeventObservationDispatcher(TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, AdmissionOfUnitsOfWork admission, StopsThatPrecedeDisposal stopsThatPrecedeTheContainersDisposal)
    {
@@ -92,8 +95,17 @@ sealed partial class TeventObservationDispatcher : IDisposable
 
       if(teventsOfANewUnitOfWork == null) return;
       //The list is captured, not looked up. The unit of work leaves the collection after its tevents are queued, as StopAsync needs.
-      unitOfWork.OnCommittedSuccessfully(() => QueueCommittedTevents(teventsOfANewUnitOfWork));
+      unitOfWork.OnCommittedSuccessfully(() => QueueTheCommittedTeventsOf(unitOfWork.Id, teventsOfANewUnitOfWork));
       unitOfWork.OnCompleted(() => _teventsOfUncommittedUnitsOfWork.Update(it => it.Remove(unitOfWork.Id)));
+   }
+
+   ///<summary>Queues <paramref name="committedTevents"/>, the tevents that <paramref name="unitOfWork"/> committed. Refuses them when<br/>
+   /// <paramref name="unitOfWork"/> is the one the stop ran in, which it didn't wait for, and which committed after it.</summary>
+   void QueueTheCommittedTeventsOf(UnitOfWorkId unitOfWork, IReadOnlyList<IPublisherTevent<ITevent>> committedTevents)
+   {
+      State.Assert(!(_hasStopped && unitOfWork == _theUnitOfWorkTheStopDidNotWaitFor),
+                   () => $"{_whatStopped} has stopped, and no observer will observe the {committedTevents[0].Tevent.GetType().FullName} that this unit of work committed afterwards. The stop ran in this unit of work, so it couldn't wait for it to end, as when a unit of work disposes its own container. Let the unit of work end before stopping the engine or disposing its container.");
+      QueueCommittedTevents(committedTevents);
    }
 
    ///<summary>Queues <paramref name="wrappedTevent"/> — a committed fact that arrived alone, with no unit of work known to this<br/>
@@ -171,23 +183,30 @@ sealed partial class TeventObservationDispatcher : IDisposable
    /// <see cref="AdmissionOfUnitsOfWork"/> and waited for every unit of work it admitted: waits until the tevents of each that<br/>
    /// committed are queued, drains every queue, then marks the dispatch stopped. From then on nothing can be queued, and an<br/>
    /// observer created is refused. <paramref name="patience"/> bounds the wait for each queue to drain. A stop whose<br/>
-   /// <paramref name="cancellationToken"/> is cancelled before then leaves the dispatch running.</summary>
-   public async Task StopAsync(string whatStops, WaitTimeout patience, CancellationToken cancellationToken)
+   /// <paramref name="cancellationToken"/> is cancelled before then leaves the dispatch running. It doesn't wait for<br/>
+   /// <paramref name="theUnitOfWorkTheStopRunsIn"/>, which can end only after the stop has.</summary>
+   public async Task StopAsync(string whatStops, WaitTimeout patience, CancellationToken cancellationToken, UnitOfWorkId? theUnitOfWorkTheStopRunsIn = null)
    {
-      await _teventsOfUncommittedUnitsOfWork.AwaitAsync(it => it.Count == 0, cancellationToken, patience).caf();
+      await _teventsOfUncommittedUnitsOfWork.AwaitAsync(it => it.Keys.All(unitOfWork => unitOfWork == theUnitOfWorkTheStopRunsIn), cancellationToken, patience).caf();
       await DrainAsync(patience, cancellationToken).caf();
       _whatStopped = whatStops;
+      _theUnitOfWorkTheStopDidNotWaitFor = theUnitOfWorkTheStopRunsIn;
       _hasStopped = true;
    }
 
    ///<summary>The engine's stop, which the container runs as the first step of its disposal, while it still begins the scopes the<br/>
    /// observers run in: for a container disposed without <see cref="ILocalTessagingEngine.StopAsync"/>, or an endpoint whose stop<br/>
    /// didn't complete, it does what that stop does. Once the engine has stopped, it does nothing.</summary>
+   ///<remarks>A container disposed in a unit of work of its own, as when its owner disposes it while that work still runs, can't<br/>
+   /// wait for that unit of work, which ends only after the disposal: the stop waits for every other. The unit of work then commits<br/>
+   /// or rolls back after the container is disposed. If it commits, the commit throws afterwards, since no observer can observe its<br/>
+   /// tevents any more.</remarks>
    async Task StopTheEngineUnlessItHasStoppedAsync()
    {
       if(_hasStopped) return;
-      await _admission.CloseAsync(WhatTheContainersDisposalStops, static _ => {}, CancellationToken.None).caf();
-      await StopAsync(WhatTheContainersDisposalStops, PatienceWithEachObserverQueue, CancellationToken.None).caf();
+      var theUnitOfWorkTheDisposalRunsIn = Transaction.Current is {} ambientTransaction ? new UnitOfWorkId(ambientTransaction) : null;
+      await _admission.CloseAsync(WhatTheContainersDisposalStops, static _ => {}, CancellationToken.None, theUnitOfWorkTheDisposalRunsIn).caf();
+      await StopAsync(WhatTheContainersDisposalStops, PatienceWithEachObserverQueue, CancellationToken.None, theUnitOfWorkTheDisposalRunsIn).caf();
    }
 
    ///<summary>Disposed by its container after the container has stopped it (<see cref="StopTheEngineUnlessItHasStoppedAsync"/>),<br/>

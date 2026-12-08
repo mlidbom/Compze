@@ -5,6 +5,7 @@ using Compze.Tessaging.Engine;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.InProcess;
+using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -61,5 +62,29 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          [PCT] public void every_tevent_published_before_the_disposal_has_been_observed_when_the_disposal_completes() =>
             ObservedWhenTheDisposalCompleted.Must().SequenceEqual([1, 2, 3, 4, 5]);
       }
+   }
+
+   ///<summary>The disposal's stop can't wait for the unit of work it runs in, which ends only after the disposal has.</summary>
+   public class when_a_unit_of_work_that_has_published_a_tevent_disposes_the_container_and_then_commits : Given_a_container_composing_a_LocalTessagingEngine
+   {
+      readonly Exception _failureOfTheUnitOfWork;
+      bool _theDisposalCompletedInTheUnitOfWork;
+
+      public when_a_unit_of_work_that_has_published_a_tevent_disposes_the_container_and_then_commits()
+      {
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberedTevent _) => {})));
+         _failureOfTheUnitOfWork = Invoking(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
+                                   {
+                                      unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(1));
+                                      Container.Dispose();
+                                      _theDisposalCompletedInTheUnitOfWork = true;
+                                   }))
+                                  .Must().Throw<Exception>().Which;
+      }
+
+      [PCT] public void the_disposal_completes_without_waiting_for_the_unit_of_work() => _theDisposalCompletedInTheUnitOfWork.Must().BeTrue();
+
+      [PCT] public void the_units_of_work_commit_throws_saying_that_no_observer_will_observe_its_tevent() =>
+         _failureOfTheUnitOfWork.Message.Must().Contain("no observer will observe");
    }
 }
