@@ -115,11 +115,11 @@ resource holds the tueries and tommands that go on from it, such as the next pag
 <li><strong>Pages hold at most 100 failed tessages, oldest mark first.</strong> Ties follow inbox admission order. Follow each page's
 <code>Next</code> tuery until it is null. A retry that fails again moves to its new mark time, so it can appear twice during one
 traversal. A best-effort endpoint has no inbox and returns an empty page.</li>
-<li><strong>Start at a UTC mark time</strong> with <code>EndpointAdministration.FailedTessagesMarkedSince(utc)</code>. The time is inclusive.
+<li><strong>Start at a mark time</strong> with <code>EndpointAdministration.FailedTessagesMarkedSince(time)</code>. The time is inclusive.
 The inbox takes a mark's time before its transaction commits. A poller starting from its last observed timestamp can
 skip a mark with an earlier time that commits later. To follow marks as they happen, observe <code>ITessageMarkedFailed</code>
-and recover from <code>IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFromUtc</code>.</li>
-<li><strong>Read the application tessage</strong> with <code>EndpointAdministration.FailedTessagesOf&lt;TTessage&gt;(markedSinceUtc)</code>. The time is
+and recover from <code>IAdministrationTeventsMayHaveBeenMissed.ReadFailedTessagesFrom</code>.</li>
+<li><strong>Read the application tessage</strong> with <code>EndpointAdministration.FailedTessagesOf&lt;TTessage&gt;(markedSince)</code>. The time is
 optional. The endpoint selects matching tessages, including derived types, before it takes a page. Each entry's
 <code>Tessage</code> is deserialized by the endpoint. For a publisher tevent it is the wrapped tevent. If a matching stored body
 cannot be deserialized, the typed read fails. Reading a typed page from an endpoint that does not own its inbox first
@@ -161,14 +161,14 @@ tevents</em>. Only Compze publishes them. An endpoint declares their observers b
        })
       .ForTevent((ITessageMarkedFailed&lt;IExactlyOnceTommand&gt; marked, IScopeResolver _) =&gt;
        {
-          Console.WriteLine($&quot;Gave up on the tommand {marked.Tessage.GetType().Name} {marked.TessageId} at {marked.MarkedFailedUtc}&quot;);
+          Console.WriteLine($&quot;Gave up on the tommand {marked.Tessage.GetType().Name} {marked.TessageId} at {marked.MarkedFailedAt}&quot;);
           return Task.CompletedTask;
        })
       .ForTevent(async (IAdministrationTeventsMayHaveBeenMissed missed, IScopeResolver scope) =&gt;
        {
           var navigator = scope.Resolve&lt;ITessagingAdministration&gt;().ThisEndpoint;
           //The stored metadata remains readable even when a failed body cannot be deserialized or validated.
-          var tuery = EndpointAdministration.FailedTessagesMarkedSince(missed.ReadFailedTessagesFromUtc);
+          var tuery = EndpointAdministration.FailedTessagesMarkedSince(missed.ReadFailedTessagesFrom);
           while(tuery != null)
           {
              var page = await navigator.GetAsync(tuery);
@@ -189,7 +189,7 @@ safe to hear of a mark more than once.</li>
 itself, so that an observer of the marks of one kind of tommand gets only those. For a tevent, the tessage is the tevent
 itself. A tessage whose body can't be deserialized comes only untyped.</li>
 <li><strong><code>IAdministrationTeventsMayHaveBeenMissed</code>:</strong> some administration tevents were dropped on their way. An observer that
-keeps anything from them reads from <code>ReadFailedTessagesFromUtc</code>, passing it to <code>FailedTessagesMarkedSince</code> or
+keeps anything from them reads from <code>ReadFailedTessagesFrom</code>, passing it to <code>FailedTessagesMarkedSince</code> or
 <code>FailedTessagesOf&lt;TTessage&gt;</code>. The notice includes the original mark time of a dropped mark republished on restart.</li>
 </ul>
 <p>Administration tevents are not application tevents, and are not observed with <code>ObserveTevents</code>:</p>

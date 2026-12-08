@@ -96,7 +96,9 @@ version. This page composes it for the <code>User</code> of <a href="taggregate-
 <li><strong>Tevents with an identity of their own.</strong> It keeps each tevent by its <code>Id</code>, which <code>ITaggregateTeventWithIdentity</code>
 declares, and which <code>TaggregateTeventWithIdentity</code> gives each tevent as it is created. A class whose tevents don't have
 one can't be declared for the tevent store: it doesn't compile.</li>
-<li><strong>A parameterless constructor, public or not.</strong> It builds each instance through it, and then applies the history.</li>
+<li><strong>A function that builds an empty instance,</strong> declared where the store is composed, handed the container's
+<code>TaggregateDependencies</code>: <code>dependencies =&gt; new User(dependencies)</code>. The store builds each instance through it, the
+ones it applies a history to and the ones a unit of work creates.</li>
 <li><strong>Mapped types,</strong> as <a href="#composing-it">Composing it</a> shows.</li>
 </ul>
 <h2 id="what-it-asks-of-tevent-classes">What it asks of tevent classes</h2>
@@ -124,7 +126,7 @@ containerBuilder.Registrar
                 .PgSqlTeventStoreSqlLayer()
                 .SystemTextJsonTeventStoreSerializer()
                 .RequireMappedTypesFromAssemblyContaining&lt;User&gt;()
-                .TeventStore(store =&gt; store.Taggregate&lt;User&gt;())
+                .TeventStore(store =&gt; store.Taggregate(dependencies =&gt; new User(dependencies)))
                 .LocalTessagingEngine(UserHandlers.Declare);
 
 var container = containerBuilder.Build();
@@ -161,7 +163,8 @@ assembly maps them, in the class it declares with <code>[assembly: AssemblyTypeM
 tevent, as an open generic type. A store that keeps a class with a type unmapped fails at its first use,
 naming the type.</p>
 <ul>
-<li><strong><code>TeventStore</code> declares the classes the store keeps:</strong> <code>store =&gt; store.Taggregate&lt;User&gt;()</code>.</li>
+<li><strong><code>TeventStore</code> declares the classes the store keeps,</strong> each by the function that builds empty instances of it:
+<code>store =&gt; store.Taggregate(dependencies =&gt; new User(dependencies))</code>.</li>
 <li><strong>The LocalTessagingEngine</strong> delivers the users' tevents to the handlers <code>UserHandlers.Declare</code> declares: see
 <a href="taggregate-stores.html#where-the-tevents-go">Where the tevents go</a>.</li>
 </ul>

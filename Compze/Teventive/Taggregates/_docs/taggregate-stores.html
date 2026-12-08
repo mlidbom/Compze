@@ -160,7 +160,7 @@ interface IUserTevent&lt;out T&gt; : ITaggregateTevent&lt;T&gt; where T : IUserT
 
 class UserTevent&lt;T&gt;(T tevent) : TaggregateTevent&lt;T&gt;(tevent), IUserTevent&lt;T&gt; where T : IUserTevent;
 </code></pre>
-<p>The user itself adds a factory of empty users, and its snapshot:</p>
+<p>The user itself adds its snapshot, and a factory of empty users, for the memory image state store's page:</p>
 <pre><code class="lang-csharp">class User : Taggregate&lt;User, IUserTevent, UserTevent, IUserTevent&lt;IUserTevent&gt;, UserTevent&lt;UserTevent&gt;&gt;,
              ISnapshotable&lt;User, UserSnapshot&gt;
 {
@@ -169,20 +169,15 @@ class UserTevent&lt;T&gt;(T tevent) : TaggregateTevent&lt;T&gt;(tevent), IUserTe
 
    protected override TeventRouting TeventAppliers =&gt; Appliers;
 
-   User() {}
+   public User(TaggregateDependencies dependencies) : base(dependencies) {}
 
    public string Email { get; private set; } = &quot;&quot;;
 
-   public static User Register(string email)
-   {
-      var user = new User();
-      user.Publish(new UserTevent.Registered(EntityId.New(), email));
-      return user;
-   }
+   public void Register(string email) =&gt; Publish(new UserTevent.Registered(EntityId.New(), email));
 
    public void ChangeEmail(string email) =&gt; Publish(new UserTevent.ChangedEmail(email));
 
-   public static User Empty() =&gt; new();
+   public static User Empty(TaggregateDependencies dependencies) =&gt; new(dependencies);
 
    public UserSnapshot TakeSnapshot() =&gt; new(Id, Email);
 
@@ -204,11 +199,11 @@ class UserSnapshot(EntityId id, string email)
 <p>Each store's page composes it into a container: <a href="the-tevent-store.html">the tevent store</a> and <a href="the-memory-image-state-store.html">the memory image state store</a>. The rest of this page works the same with either.</p>
 <h2 id="units-of-work">Units of work</h2>
 <p>A unit of work changes taggregates through an <code>ITaggregateStoreUpdater</code>, which it resolves from the
-<code>IUnitOfWorkResolver</code> that <code>ExecuteUnitOfWork</code> gives it. Adding a user:</p>
+<code>IUnitOfWorkResolver</code> that <code>ExecuteUnitOfWork</code> gives it. Creating a user:</p>
 <pre><code class="lang-csharp">var userId = container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =&gt;
 {
-   var user = User.Register(&quot;ada@example.com&quot;);
-   unitOfWork.Resolve&lt;ITaggregateStoreUpdater&gt;().Add(user); //Prints &quot;Welcome, ada@example.com!&quot; before it returns.
+   var user = unitOfWork.Resolve&lt;ITaggregateStoreUpdater&gt;().Create&lt;User&gt;();
+   user.Register(&quot;ada@example.com&quot;); //Prints &quot;Welcome, ada@example.com!&quot; before it returns.
    return user.Id;
 });
 </code></pre>
@@ -220,7 +215,10 @@ class UserSnapshot(EntityId id, string email)
 });
 </code></pre>
 <ul>
-<li><strong><code>Add</code></strong> adds a new taggregate to the store that keeps its class, when the unit of work commits.</li>
+<li><strong><code>Create&lt;User&gt;()</code></strong> gives the unit of work a new, empty user, built as the store that keeps the class is told to build
+one where it is composed. The unit of work holds it from the start. The tevent that creates it, here <code>Registered</code>,
+gives it its id, and the user goes into the store when the unit of work commits. One that publishes nothing goes
+nowhere.</li>
 <li><strong><code>GetForUpdate&lt;User&gt;(userId)</code></strong> gives the unit of work its own instance of the user, which it may change. No other
 unit of work sees the changes before this one commits, and another that gets the same user for update waits until this
 one completes. It throws an <code>ArgumentOutOfRangeException</code> if no store holds the user.</li>
@@ -241,7 +239,7 @@ the publish, before any handler runs. See <a href="../../../Tessaging/_docs/in-o
 <li><strong>A taggregate is deleted</strong> by publishing a tevent that implements <code>ITaggregateDeletedTevent</code>, from one of its own
 methods. From then on the unit of work no longer finds it, and when the unit of work commits, the taggregate leaves
 its store. The tevent store keeps its history.</li>
-<li><strong><code>ExecuteUnitOfWork</code>, or <code>ExecuteUnitOfWorkAsync</code>, begins the transaction.</strong> <code>Add</code>, <code>GetForUpdate</code> and
+<li><strong><code>ExecuteUnitOfWork</code>, or <code>ExecuteUnitOfWorkAsync</code>, begins the transaction.</strong> <code>Create</code>, <code>GetForUpdate</code> and
 <code>TryGetForUpdate</code> throw outside a transaction, and inside one that something else began, such as a <code>TransactionScope</code>
 of the caller's own.</li>
 </ul>
@@ -278,7 +276,7 @@ keeps that class.</li>
 <code>InvalidOperationException</code>. The memory image state store gives every reader the one instance it holds; the tevent
 store builds a new instance at each read.</li>
 <li><strong>Inside a unit of work, it gives the unit of work's own instance</strong> of a taggregate the unit of work has got for update
-or added. So a unit of work reads its own changes, and doesn't find a taggregate it has deleted.</li>
+or created. So a unit of work reads its own changes, and doesn't find a taggregate it has deleted.</li>
 <li><strong><code>Get</code> throws an <code>ArgumentOutOfRangeException</code></strong> for an id that no store holds; <code>TryGet</code> returns false.</li>
 <li><strong><code>ITaggregateStoreBulkReader.ReferencesToAll&lt;User&gt;()</code></strong> gives a reference, as below, to every user, in no particular
 order. It is a scan of every user the store holds.</li>
@@ -318,8 +316,6 @@ were composed with above:</p>
 that published it returns, on the same thread, in the unit of work's transaction. The handlers participate in the
 change, as <a href="../../../Tessaging/_docs/in-one-process.html#what-publishing-does">What publishing does</a> explains: what they
 do commits, or rolls back, with it.</li>
-<li><strong>A new taggregate's tevents reach them as it is added.</strong> <code>Add</code> dispatches the tevents the taggregate published before
-it, in the order published.</li>
 <li><strong>A handler that throws fails the publish,</strong> and the unit of work rolls back.</li>
 <li><strong>A handler takes what it needs</strong> from the unit of work, such as its <code>ITaggregateStoreUpdater</code>, to change other
 taggregates in the same unit of work.</li>

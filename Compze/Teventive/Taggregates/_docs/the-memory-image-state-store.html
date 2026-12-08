@@ -98,7 +98,9 @@ user's own choosing. <code>RestoreFrom</code> gives that state to a new, empty i
 <code>RestoreIdentity</code>. Restoring applies no tevents.</li>
 <li><strong>The whole state in the snapshot.</strong> The store copies a taggregate through its snapshot each time a unit of work gets
 it for update, so what the snapshot misses is lost at the next change.</li>
-<li><strong>A function that builds an empty instance,</strong> declared where the store is composed: <code>User.Empty</code>.</li>
+<li><strong>A function that builds an empty instance,</strong> declared where the store is composed, handed the container's
+<code>TaggregateDependencies</code>: <code>User.Empty</code>. The store builds each instance through it, the ones it restores and the ones a
+unit of work creates.</li>
 <li><strong>A restore that shares no mutable state with another.</strong> A load restores many taggregates at the same time, on several
 threads: the function that builds an empty instance, the constructor and <code>RestoreFrom</code> run for different users at once.
 Whatever they share, such as a cache in a static field or in a service, must be thread safe.</li>
@@ -123,7 +125,9 @@ var container = containerBuilder.Build();
 container.RootResolver.Resolve&lt;IMemoryImageStateStore&gt;().LoadFromStorage();
 </code></pre>
 <ul>
-<li><p><strong><code>Taggregate(User.Empty)</code></strong> declares a class the store keeps, by the function that builds empty instances of it.</p>
+<li><p><strong><code>Taggregate(User.Empty)</code></strong> declares a class the store keeps, by the function that builds empty instances of it.
+A class whose instances need services of the container is declared by a registration instead, which takes the
+<code>TaggregateDependencies</code> as any other service: <code>TrackedTransient.For&lt;User&gt;().CreatedBy((TaggregateDependencies dependencies, Dictionary dictionary) =&gt; new User(dependencies, dictionary))</code>.</p>
 </li>
 <li><p><strong><code>StoredInJsonFiles</code></strong> keeps a file for each taggregate, in a folder of its class's own, which
 <code>files =&gt; files.FolderOf&lt;User&gt;(&quot;users&quot;)</code> declares: a user's file is

@@ -141,12 +141,14 @@ class DogTevent&lt;T&gt;(T tevent) : AnimalTevent&lt;T&gt;(tevent), IDogTevent&l
 <pre><code class="lang-csharp">abstract class Animal :
    Taggregate&lt;Animal, IAnimalTevent, AnimalTevent, IAnimalTevent&lt;IAnimalTevent&gt;, AnimalTevent&lt;AnimalTevent&gt;&gt;
 {
+   protected Animal(TaggregateDependencies dependencies) : base(dependencies) {}
+
    protected static readonly TeventRouting&lt;Animal, IAnimalTevent&gt; AnimalAppliers = DeclareAppliers(it =&gt; it
      .For&lt;IAnimalTevent.IBorn&gt;(static (animal, born) =&gt; animal.TimeOfBirth = born.UtcTimeStamp));
 
-   public DateTime TimeOfBirth { get; private set; }
+   public DateTimeOffset TimeOfBirth { get; private set; }
 
-   protected void PublishBirth() =&gt; Publish(new AnimalTevent.Born(EntityId.New()));
+   public void RegisterBirth() =&gt; Publish(new AnimalTevent.Born(EntityId.New()));
 }
 </code></pre>
 <p><code>Cat</code> and <code>Dog</code> each extend <code>Animal</code>'s routing, so <code>Animal</code>'s applier applies their births too, and each names its own wrapper class. That is all it takes for a cat's birth to be published as an <code>ICatTevent&lt;IAnimalTevent.IBorn&gt;</code>, and a dog's as an <code>IDogTevent&lt;IAnimalTevent.IBorn&gt;</code>:</p>
@@ -157,14 +159,7 @@ class DogTevent&lt;T&gt;(T tevent) : AnimalTevent&lt;T&gt;(tevent), IDogTevent&l
 
    protected override Type WrapperTeventImplementation =&gt; typeof(CatTevent&lt;&gt;);
 
-   Cat() {}
-
-   public static Cat RegisterBirth()
-   {
-      var cat = new Cat();
-      cat.PublishBirth();
-      return cat;
-   }
+   public Cat(TaggregateDependencies dependencies) : base(dependencies) {}
 }
 
 class Dog : Animal
@@ -174,14 +169,7 @@ class Dog : Animal
 
    protected override Type WrapperTeventImplementation =&gt; typeof(DogTevent&lt;&gt;);
 
-   Dog() {}
-
-   public static Dog RegisterBirth()
-   {
-      var dog = new Dog();
-      dog.PublishBirth();
-      return dog;
-   }
+   public Dog(TaggregateDependencies dependencies) : base(dependencies) {}
 }
 </code></pre>
 <p>A kind of animal with tevents of its own declares their appliers in the lambda it hands <code>Extend</code>. <code>Animal</code>'s appliers apply each tevent first.</p>

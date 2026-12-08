@@ -87,16 +87,25 @@
         <article data-uid="">
 <h1 id="scheduled-tevents">Scheduled tevents</h1>
 
-<p>A scheduled tevent lets an exactly-once endpoint publish a fact once a UTC instant has passed. For example, an
+<p>A scheduled tevent lets an exactly-once endpoint publish a fact once an instant has passed. For example, an
 order can record its payment deadline and schedule a tevent for that instant in the same unit of work.</p>
-<pre><code class="lang-csharp">publisher.PublishAt(new PaymentDeadlineElapsed(order.Id), order.PaymentDeadlineUtc);
+<pre><code class="lang-csharp">publisher.PublishAt(new PaymentDeadlineElapsed(order.Id), order.PaymentDeadline);
 </code></pre>
-<p>Here <code>publisher</code> is the scoped <code>IUnitOfWorkTeventPublisher</code>. Pass a bare <code>IExactlyOnceTevent</code> and a
-<code>DateTime</code> whose <code>Kind</code> is <code>Utc</code>. Use <code>PublishAtAsync</code> to await the scheduling write. Its cancellation token
+<p>Here <code>publisher</code> is the scoped <code>IUnitOfWorkTeventPublisher</code>. Pass a bare <code>IExactlyOnceTevent</code> and the
+<code>DateTimeOffset</code> it is due at. Use <code>PublishAtAsync</code> to await the scheduling write. Its cancellation token
 applies to that write. The caller's transaction commits the order and the schedule together, or rolls both back.</p>
 <p>The publishing endpoint keeps the schedule in its durable inbox. Waiting occupies no handling slot or database
 connection. The specified time is the earliest publication time. If the endpoint is busy, publication can be
 later. If it is down, restarting it with the same identity and database recovers the schedule.</p>
+<p>The endpoint tells when a schedule is due by its clock: the <code>TimeProvider</code> registered in its container, or
+<code>TimeProvider.System</code> when none is. A test registers Microsoft's <code>FakeTimeProvider</code>, from the package
+Microsoft.Extensions.TimeProvider.Testing, and moves it. Moving it to the due time, or past it, makes the publication
+due before the move returns, and the test's own code reads the same time:</p>
+<pre><code class="lang-csharp">var clock = new FakeTimeProvider(new DateTimeOffset(2031, 1, 1, 0, 0, 0, TimeSpan.Zero));
+endpoint.Registrar.Register(Singleton.For&lt;TimeProvider&gt;().Instance(clock));
+//...
+clock.Advance(TimeSpan.FromHours(1));
+</code></pre>
 <p>When due, a new unit of work publishes the tevent with the ordinary publisher wrapper. Local participation, the
 outbox writes for the subscribers the publisher remembers then, and completion of the schedule commit together.
 A subscriber that joined after scheduling can receive the tevent. A remembered subscriber that is offline receives

@@ -177,24 +177,18 @@ the user's id, counts as one of the user's changes, and is wrapped in the user's
 
    protected override TeventRouting TeventAppliers =&gt; Appliers;
 
-   User() =&gt; Profile = new Profile(this);
+   public User(TaggregateDependencies dependencies) : base(dependencies) =&gt; Profile = new Profile(this);
 
    public string Email { get; private set; } = &quot;&quot;;
    public Profile Profile { get; }
 
-   public static User Register(string email)
-   {
-      var user = new User();
-      user.Publish(new UserTevent.Registered(EntityId.New(), email));
-      return user;
-   }
+   public void Register(string email) =&gt; Publish(new UserTevent.Registered(EntityId.New(), email));
 }
 </code></pre>
 <p>The user constructs its profile with itself, and routes the profile's tevents to it with <code>Component</code>: every tevent
 assignable to the profile's root tevent interface reaches the profile, which applies it through its own routing.</p>
 <h2 id="using-it">Using it</h2>
-<pre><code class="lang-csharp">var user = User.Register(&quot;ada@example.com&quot;);
-user.Profile.Rename(&quot;Ada Lovelace&quot;);
+<pre><code class="lang-csharp">user.Profile.Rename(&quot;Ada Lovelace&quot;);
 //user.Profile.Name is now &quot;Ada Lovelace&quot;, and user.Version is 2: the profile's tevent is the user's.
 </code></pre>
 <p>A tomponent can hold tomponents and <a href="tentities.html">tentities</a> of its own, declared and routed the same way.</p>

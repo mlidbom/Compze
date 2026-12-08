@@ -193,7 +193,7 @@ class Bundle : Taggregate&lt;Bundle, IBundleTevent, BundleTevent, IBundleTevent&
 
    protected override TeventRouting TeventAppliers =&gt; Appliers;
 
-   Bundle()
+   public Bundle(TaggregateDependencies dependencies) : base(dependencies)
    {
       Price = new Price(Slots.Price.In(this));
       Reviews = new SharedTentityCollection&lt;Review, IReviewTevent, IReviewTevent.IWritten&gt;(Slots.Reviews.In(this));
@@ -203,12 +203,7 @@ class Bundle : Taggregate&lt;Bundle, IBundleTevent, BundleTevent, IBundleTevent&
    public Price Price { get; }
    public SharedTentityCollection&lt;Review, IReviewTevent, IReviewTevent.IWritten&gt; Reviews { get; }
 
-   public static Bundle Create(string name)
-   {
-      var bundle = new Bundle();
-      bundle.Publish(new BundleTevent.Created(EntityId.New(), name));
-      return bundle;
-   }
+   public void Create(string name) =&gt; Publish(new BundleTevent.Created(EntityId.New(), name));
 
    public Review AddReview(int stars) =&gt; Reviews.AddByPublishing(new ReviewTevent.Written(EntityId.New(), stars));
 }

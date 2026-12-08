@@ -146,16 +146,11 @@ class UserTevent&lt;T&gt;(T tevent) : TaggregateTevent&lt;T&gt;(tevent), IUserTe
 
    protected override TeventRouting TeventAppliers =&gt; Appliers;
 
-   User() {}
+   public User(TaggregateDependencies dependencies) : base(dependencies) {}
 
    public string Email { get; private set; } = &quot;&quot;;
 
-   public static User Register(string email)
-   {
-      var user = new User();
-      user.Publish(new UserTevent.Registered(EntityId.New(), email));
-      return user;
-   }
+   public void Register(string email) =&gt; Publish(new UserTevent.Registered(EntityId.New(), email));
 
    public void ChangeEmail(string email) =&gt; Publish(new UserTevent.ChangedEmail(email));
 }
@@ -163,6 +158,11 @@ class UserTevent&lt;T&gt;(T tevent) : TaggregateTevent&lt;T&gt;(tevent), IUserTe
 <ul>
 <li><strong>It derives from <code>Taggregate&lt;...&gt;</code>.</strong> The five type arguments are the taggregate's own class, its root tevent
 interface and the class implementing it, and its wrapper tevent interface and the class implementing that.</li>
+<li><strong>Its constructor takes the <code>TaggregateDependencies</code> that Compze hands it, and passes them on.</strong> Compze builds every
+taggregate, and hands it what it needs, such as the clock that stamps its tevents. A taggregate goes into a store,
+which builds it as it is declared to: see <a href="taggregate-stores.html">taggregate stores</a>.</li>
+<li><strong>It is created empty.</strong> <code>Register</code> publishes the tevent that creates it, <code>Registered</code>, which gives it its id. Its
+constructor publishes nothing.</li>
 <li><strong>It declares its tevent routing once, for the class,</strong> with <code>DeclareAppliers</code>, keeps it in a static field, and
 returns it from its override of the protected <code>TeventAppliers</code> property. Every user shares it.</li>
 <li><strong><code>For&lt;T&gt;</code> routes every tevent assignable to <code>T</code> to an applier.</strong> Here registering and changing the email both reach
@@ -175,12 +175,18 @@ first time it is used: a taggregate whose state can change other than by its tev
 <li><strong>A tevent that reaches no applier is an error.</strong> A taggregate's routing can let some go with <code>IgnoreUnhandled</code>.</li>
 </ul>
 <h2 id="using-it">Using it</h2>
-<pre><code class="lang-csharp">var user = User.Register(&quot;ada@example.com&quot;);
+<p>A unit of work creates a user through the store that keeps users, as <a href="taggregate-stores.html">taggregate stores</a> shows,
+and uses it:</p>
+<pre><code class="lang-csharp">var user = taggregates.Create&lt;User&gt;();
+user.Register(&quot;ada@example.com&quot;);
 user.ChangeEmail(&quot;ada.lovelace@example.com&quot;);
 //user.Email is now &quot;ada.lovelace@example.com&quot;, and user.Version is 2.
 </code></pre>
 <p>Publishing a tevent applies it at once. The user's <code>Version</code> counts its changes: 1 when it is created, and one more for
 each tevent it publishes.</p>
+<p>Each tevent is stamped when it is published, with <code>UtcTimeStamp</code>: the time by the clock of the container that built the
+taggregate, its <code>TimeProvider</code>, in whole microseconds. An applier may read it. A test that registers a
+<code>FakeTimeProvider</code> in the container controls it.</p>
 <h2 id="where-its-tevents-go">Where its tevents go</h2>
 <p>Taggregates are kept by a <a href="taggregate-stores.html">taggregate store</a>. A taggregate that a store keeps
 publishes its tevents to the handlers of <a href="../../../Tessaging/_docs/in-one-process.html">Tessaging</a> right after each

@@ -197,7 +197,7 @@ class ProductSalePriceTevent&lt;T&gt;(T tevent) : ProductTevent, IProductSalePri
 <p>Its five type arguments are the owner's class, the owner's tevent root and the class implementing it, the shared tomponent's tevent root, and the adopting wrapper tevent closed over that root.</p>
 <p>The slots are static: declared once, shared by every product, and costing a product nothing. Keep them in a nested static class, such as <code>Slots</code>. The runtime then creates them before they are first used, wherever the routing that uses them is written. Declared beside the routing in the owner's class itself, a slot would have to be written above it, since a class's static fields are initialized in the order written.</p>
 <p>The product constructs each price with its slot in this product: <code>Slots.ListPrice.In(this)</code>.</p>
-<pre><code class="lang-csharp">Product()
+<pre><code class="lang-csharp">public Product(TaggregateDependencies dependencies) : base(dependencies)
 {
    ListPrice = new Price(Slots.ListPrice.In(this));
    SalePrice = new Price(Slots.SalePrice.In(this));
@@ -224,8 +224,7 @@ protected override TeventRouting TeventAppliers =&gt; Appliers;
 <li>A tevent that reaches no applier is an error, unless the routing lets it go with <code>IgnoreUnhandled</code>.</li>
 </ul>
 <p>So when the list price changes,</p>
-<pre><code class="lang-csharp">var product = Product.Create(&quot;Teapot&quot;);
-product.ListPrice.ChangeTo(25m);
+<pre><code class="lang-csharp">product.ListPrice.ChangeTo(25m);
 </code></pre>
 <p>the list price slot wraps the change in a <code>ProductListPriceTevent&lt;&gt;</code>, the product publishes that as its own tevent, the product's routing routes it through the list price slot back to the list price, and the list price's applier sets its <code>Amount</code>. The sale price never sees it.</p>
 <p>The mistakes that are easy to make are loud:</p>
