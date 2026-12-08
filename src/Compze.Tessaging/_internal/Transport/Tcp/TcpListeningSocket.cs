@@ -42,7 +42,7 @@ static class TcpListeningSocket
       {
          return NewSocketBoundTo(address);
       }
-      catch(SocketException bindFailure) when(address.Port == 0 && bindFailure.SocketErrorCode == SocketError.NoBufferSpaceAvailable)
+      catch(SocketException bindFailure) when(MayBeTheWindowsPortTrackerDefect(bindFailure))
       {
          //hack: Windows' port tracker (fse.sys, on with Hyper-V) fails a bind to port 0 whose random pick is 65535, which wraps
          //   to 0, with WSAENOBUFS. See windows-port-tracker-fails-a-random-port in dev_docs/hacks-and-fragile-ways.md, and
@@ -50,6 +50,9 @@ static class TcpListeningSocket
          CompzeLogger.For(typeof(TcpListeningSocket)).Info($"Windows failed a bind to a free port of {address.Address} with WSAENOBUFS, which its port tracker's defect does about once in 16,000 such binds. Binding once more.");
          return NewSocketBoundTo(address);
       }
+
+      bool MayBeTheWindowsPortTrackerDefect(SocketException bindFailure) =>
+         address.Port == 0 && bindFailure.SocketErrorCode == SocketError.NoBufferSpaceAvailable;
    }
 
    static Socket NewSocketBoundTo(IPEndPoint address)
