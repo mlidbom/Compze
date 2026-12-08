@@ -77,8 +77,8 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
    }
 
    static void KeepingVocabsSentencesAndDecks(MemoryImageStateStoreBuilder store) =>
-      store.Taggregate(() => new StoredVocab())
-           .Taggregate(() => new StoredSentence())
+      store.Taggregate(dependencies => new StoredVocab(dependencies))
+           .Taggregate(dependencies => new StoredSentence(dependencies))
            .Taggregate(StoredDeck.Empty)
            .Index<StoredVocab, string>(it => [it.Question])
            .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.14.2-alpha
 
+- **Breaking: a class the store keeps is declared with a factory of empty instances, handed the container's `TaggregateDependencies`:** `store.Taggregate(dependencies => new User(dependencies))`, not `store.Taggregate<User>()`. The store builds every instance through it, those it applies a history to and those a unit of work creates, and no longer calls a parameterless constructor by reflection.
+- **A unit of work creates a taggregate with `ITaggregateStoreUpdater.Create<TTaggregate>()`,** which replaces `Add`: see Compze.Teventive's changelog.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.11.0-alpha (was 0.10.0-alpha), Compze.Tessaging 0.33.0-alpha (was 0.32.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.16.2-alpha (was 0.16.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

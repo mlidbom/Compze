@@ -8,5 +8,5 @@ interface IMutableTaggregateTevent : ITaggregateTevent
 {
    void SetTaggregateIdInternal(EntityId taggregateId);
    void SetTaggregateVersionInternal(int taggregateVersion);
-   void SetUtcTimeStampInternal(DateTime utcTimeStamp);
+   void SetUtcTimeStampInternal(DateTimeOffset utcTimeStamp);
 }

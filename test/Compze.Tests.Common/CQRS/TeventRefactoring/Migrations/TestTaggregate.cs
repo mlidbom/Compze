@@ -65,11 +65,12 @@ namespace Compze.Tests.Common.CQRS.TeventRefactoring.Migrations
 
       public void Publish(params TestTaggregateTevent[] tevents) => tevents.ForEach(base.Publish);
 
-      public TestTaggregate() {}
+      public TestTaggregate(TaggregateDependencies dependencies) : base(dependencies) {}
 
-      ///<summary>A new taggregate, in no store, that has published a tevent of each of the <paramref name="tevents"/> types: see<br/>
-      /// <see cref="PublishTeventsOfTypes"/>.</summary>
-      public static TestTaggregate FromTevents(EntityId? id, IEnumerable<Type> tevents) => new TestTaggregate().PublishTeventsOfTypes(id, tevents);
+      ///<summary>A new taggregate, in no store, built with <paramref name="dependencies"/>, that has published a tevent of each of the<br/>
+      /// <paramref name="tevents"/> types: see <see cref="PublishTeventsOfTypes"/>.</summary>
+      public static TestTaggregate FromTevents(TaggregateDependencies dependencies, EntityId? id, IEnumerable<Type> tevents) =>
+         new TestTaggregate(dependencies).PublishTeventsOfTypes(id, tevents);
 
       ///<summary>A new taggregate, created in <paramref name="taggregates"/>, that has published a tevent of each of the <paramref name="tevents"/><br/>
       /// types: see <see cref="PublishTeventsOfTypes"/>.</summary>

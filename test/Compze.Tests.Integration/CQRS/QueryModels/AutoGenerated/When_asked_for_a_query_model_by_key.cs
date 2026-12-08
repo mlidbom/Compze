@@ -25,7 +25,7 @@ public class When_asked_for_a_query_model_by_key : UniversalTestBase
    {
       _container = TestEnv.DIContainer.CreateContainerForTesting(registrar => registrar.RequireIntegrationTestTypeMappings(), register =>
       {
-         register.TeventStore(store => store.Taggregate(() => new MyAccount()));
+         register.TeventStore(store => store.Taggregate(dependencies => new MyAccount(dependencies)));
          register.Register(
             Scoped.For<IQueryModelReader, IVersioningQueryModelReader>().CreatedBy((AccountQueryModelGenerator queryModelGenerator) => new QueryModelGeneratingQueryModelReader([queryModelGenerator])),
             Scoped.For<AccountQueryModelGenerator>().CreatedBy((ITeventStoreReader teventStoreReader) => new AccountQueryModelGenerator(teventStoreReader))

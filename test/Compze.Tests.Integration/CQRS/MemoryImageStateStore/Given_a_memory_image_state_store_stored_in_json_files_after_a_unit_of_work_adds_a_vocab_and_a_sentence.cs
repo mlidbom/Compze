@@ -1,3 +1,4 @@
+using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -29,8 +30,8 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
    Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(bool onAFileSystemInMemory)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
-                                                 .Taggregate(() => new StoredSentence())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
+                                                 .Taggregate(dependencies => new StoredSentence(dependencies))
                                                  .StoredInJsonFiles(_folder, files =>
                                                   {
                                                      if(onAFileSystemInMemory) files.OnAFileSystemInMemory();
@@ -191,11 +192,11 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
          Invoking(() => JsonFiles.PathOf(ADerivedVocabAsATaggregate)).Must().Throw<Exception>().Which.Message.Must().Contain(typeof(DerivedStoredVocab).FullName!);
 
       ///<summary>A new <see cref="StoredDeck"/>, a class the store doesn't keep, as an <see cref="ITaggregate"/>.</summary>
-      static ITaggregate ADeckAsATaggregate
+      ITaggregate ADeckAsATaggregate
       {
          get
          {
-            var deck = StoredDeck.Empty();
+            var deck = StoredDeck.Empty(TheContainersTaggregateDependencies);
             deck.PublishCreated(new EntityId(Guid.NewGuid()));
             return deck;
          }
@@ -203,19 +204,23 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
       ///<summary>A new <see cref="DerivedStoredVocab"/>, of a class derived from <see cref="StoredVocab"/>, which the store keeps, as an<br/>
       /// <see cref="ITaggregate"/>.</summary>
-      static ITaggregate ADerivedVocabAsATaggregate => DerivedStoredVocab.Create(new EntityId(Guid.NewGuid()));
+      ITaggregate ADerivedVocabAsATaggregate => DerivedStoredVocab.Create(TheContainersTaggregateDependencies, new EntityId(Guid.NewGuid()));
+
+      TaggregateDependencies TheContainersTaggregateDependencies => _container.RootResolver.Resolve<TaggregateDependencies>();
 
       ///<summary>A vocab of a class derived from <see cref="StoredVocab"/>: a store keeps exactly the classes declared for it, so a store<br/>
       /// that keeps <see cref="StoredVocab"/> doesn't keep this one.</summary>
       sealed class DerivedStoredVocab : StoredVocab
       {
+         public DerivedStoredVocab(TaggregateDependencies dependencies) : base(dependencies) {}
+
          static readonly TeventRouting<DerivedStoredVocab, IStoredVocabTevent> DerivedAppliers = Appliers.Extend<DerivedStoredVocab>(_ => {});
 
          protected override TeventRouting TeventAppliers => DerivedAppliers;
 
-         internal static DerivedStoredVocab Create(EntityId id)
+         internal static DerivedStoredVocab Create(TaggregateDependencies dependencies, EntityId id)
          {
-            var vocab = new DerivedStoredVocab();
+            var vocab = new DerivedStoredVocab(dependencies);
             vocab.PublishCreated(id, "taberu");
             return vocab;
          }

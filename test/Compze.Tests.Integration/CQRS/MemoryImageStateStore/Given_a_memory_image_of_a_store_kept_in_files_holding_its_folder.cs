@@ -45,7 +45,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
    IDependencyInjectionContainer StartAMemoryImage(WaitTimeout waitingForAnotherMemoryImageToReleaseTheStorage)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                            .WaitingForAnotherMemoryImageToReleaseTheStorage(waitingForAnotherMemoryImageToReleaseTheStorage)
                                                            .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});

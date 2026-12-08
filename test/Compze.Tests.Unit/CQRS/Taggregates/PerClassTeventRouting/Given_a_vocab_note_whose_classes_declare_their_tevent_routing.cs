@@ -1,3 +1,4 @@
+using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Abstractions;
 using Compze.Contracts.Exceptions;
 using Compze.Must;
@@ -121,6 +122,8 @@ public class Given_a_vocab_note_whose_classes_declare_their_tevent_routing
       ///<summary>A note class, since a routing is declared through the base class of the class it routes.</summary>
       abstract class NoteDeclaringRoutings : Note
       {
+         protected NoteDeclaringRoutings(TaggregateDependencies dependencies) : base(dependencies) {}
+
          internal static List<string> DeclareAHandlerThatCapturesALocal()
          {
             var namesRenamedTo = new List<string>();

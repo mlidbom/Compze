@@ -31,7 +31,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store =>
       {
-         store.Taggregate(() => new StoredVocab()).Taggregate(() => new StoredSentence())
+         store.Taggregate(dependencies => new StoredVocab(dependencies)).Taggregate(dependencies => new StoredSentence(dependencies))
               .StoredInJsonFiles(_folder, files => files.OnAFileSystemInMemory()
                                                         .FolderOf<StoredVocab>("vocab")
                                                         .FolderOf<StoredSentence>("sentences"));

@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
@@ -120,7 +121,7 @@ class Product : Taggregate<Product, IProductTevent, ProductTevent, IProductTeven
    #endregion
 
    #region ProductConstructor
-   Product()
+   public Product(TaggregateDependencies dependencies) : base(dependencies)
    {
       ListPrice = new Price(Slots.ListPrice.In(this));
       SalePrice = new Price(Slots.SalePrice.In(this));
@@ -131,20 +132,16 @@ class Product : Taggregate<Product, IProductTevent, ProductTevent, IProductTeven
    public Price SalePrice { get; }
    #endregion
 
-   public static Product Create(string name)
-   {
-      var product = new Product();
-      product.Publish(new ProductTevent.Created(EntityId.New(), name));
-      return product;
-   }
+   public void Create(string name) => Publish(new ProductTevent.Created(EntityId.New(), name));
 }
 
 class Examples
 {
-   public void ChangeTheListPrice()
+   public void ChangeTheListPrice(ITaggregateStoreUpdater taggregates)
    {
+      var product = taggregates.Create<Product>();
+      product.Create("Teapot");
       #region ChangeTheListPrice
-      var product = Product.Create("Teapot");
       product.ListPrice.ChangeTo(25m);
       #endregion
    }
@@ -274,7 +271,7 @@ class Bundle : Taggregate<Bundle, IBundleTevent, BundleTevent, IBundleTevent<IBu
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   Bundle()
+   public Bundle(TaggregateDependencies dependencies) : base(dependencies)
    {
       Price = new Price(Slots.Price.In(this));
       Reviews = new SharedTentityCollection<Review, IReviewTevent, IReviewTevent.IWritten>(Slots.Reviews.In(this));
@@ -284,12 +281,7 @@ class Bundle : Taggregate<Bundle, IBundleTevent, BundleTevent, IBundleTevent<IBu
    public Price Price { get; }
    public SharedTentityCollection<Review, IReviewTevent, IReviewTevent.IWritten> Reviews { get; }
 
-   public static Bundle Create(string name)
-   {
-      var bundle = new Bundle();
-      bundle.Publish(new BundleTevent.Created(EntityId.New(), name));
-      return bundle;
-   }
+   public void Create(string name) => Publish(new BundleTevent.Created(EntityId.New(), name));
 
    public Review AddReview(int stars) => Reviews.AddByPublishing(new ReviewTevent.Written(EntityId.New(), stars));
 }

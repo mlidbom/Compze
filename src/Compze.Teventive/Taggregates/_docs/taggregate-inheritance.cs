@@ -42,12 +42,14 @@ class DogTevent<T>(T tevent) : AnimalTevent<T>(tevent), IDogTevent<T> where T : 
 abstract class Animal :
    Taggregate<Animal, IAnimalTevent, AnimalTevent, IAnimalTevent<IAnimalTevent>, AnimalTevent<AnimalTevent>>
 {
+   protected Animal(TaggregateDependencies dependencies) : base(dependencies) {}
+
    protected static readonly TeventRouting<Animal, IAnimalTevent> AnimalAppliers = DeclareAppliers(it => it
      .For<IAnimalTevent.IBorn>(static (animal, born) => animal.TimeOfBirth = born.UtcTimeStamp));
 
-   public DateTime TimeOfBirth { get; private set; }
+   public DateTimeOffset TimeOfBirth { get; private set; }
 
-   protected void PublishBirth() => Publish(new AnimalTevent.Born(EntityId.New()));
+   public void RegisterBirth() => Publish(new AnimalTevent.Born(EntityId.New()));
 }
 #endregion
 
@@ -59,14 +61,7 @@ class Cat : Animal
 
    protected override Type WrapperTeventImplementation => typeof(CatTevent<>);
 
-   Cat() {}
-
-   public static Cat RegisterBirth()
-   {
-      var cat = new Cat();
-      cat.PublishBirth();
-      return cat;
-   }
+   public Cat(TaggregateDependencies dependencies) : base(dependencies) {}
 }
 
 class Dog : Animal
@@ -76,14 +71,7 @@ class Dog : Animal
 
    protected override Type WrapperTeventImplementation => typeof(DogTevent<>);
 
-   Dog() {}
-
-   public static Dog RegisterBirth()
-   {
-      var dog = new Dog();
-      dog.PublishBirth();
-      return dog;
-   }
+   public Dog(TaggregateDependencies dependencies) : base(dependencies) {}
 }
 #endregion
 

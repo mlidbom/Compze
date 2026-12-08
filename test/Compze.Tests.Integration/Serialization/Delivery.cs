@@ -20,6 +20,8 @@ sealed class CrossBorderRoute : IDomesticRoute, IInternationalRoute;
 class Delivery : Taggregate<Delivery, IDeliveryTevent, DeliveryTevent, ITaggregateTevent<IDeliveryTevent>, TaggregateTevent<DeliveryTevent>>,
                  ISnapshotable<Delivery, DeliverySnapshot>
 {
+   public Delivery(TaggregateDependencies dependencies) : base(dependencies) {}
+
    static readonly TeventRouting<Delivery, IDeliveryTevent> Appliers =
       DeclareAppliers(it => it.For<IDeliveryBooked>(static (delivery, booked) => delivery.ShipTo = booked.ShipTo));
    protected override TeventRouting TeventAppliers => Appliers;

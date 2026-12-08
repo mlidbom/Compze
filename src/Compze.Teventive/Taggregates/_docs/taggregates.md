@@ -37,6 +37,11 @@ Only the tevent that creates a user is given its id. Every other tevent gets it 
 
 * **It derives from `Taggregate<...>`.** The five type arguments are the taggregate's own class, its root tevent
   interface and the class implementing it, and its wrapper tevent interface and the class implementing that.
+* **Its constructor takes the `TaggregateDependencies` that Compze hands it, and passes them on.** Compze builds every
+  taggregate, and hands it what it needs, such as the clock that stamps its tevents. A taggregate goes into a store,
+  which builds it as it is declared to: see [taggregate stores](taggregate-stores.md).
+* **It is created empty.** `Register` publishes the tevent that creates it, `Registered`, which gives it its id. Its
+  constructor publishes nothing.
 * **It declares its tevent routing once, for the class,** with `DeclareAppliers`, keeps it in a static field, and
   returns it from its override of the protected `TeventAppliers` property. Every user shares it.
 * **`For<T>` routes every tevent assignable to `T` to an applier.** Here registering and changing the email both reach
@@ -50,10 +55,17 @@ Only the tevent that creates a user is given its id. Every other tevent gets it 
 
 ## Using it
 
+A unit of work creates a user through the store that keeps users, as [taggregate stores](taggregate-stores.md) shows,
+and uses it:
+
 [!code-csharp[](taggregates.cs#using)]
 
 Publishing a tevent applies it at once. The user's `Version` counts its changes: 1 when it is created, and one more for
 each tevent it publishes.
+
+Each tevent is stamped when it is published, with `UtcTimeStamp`: the time by the clock of the container that built the
+taggregate, its `TimeProvider`, in whole microseconds. An applier may read it. A test that registers a
+`FakeTimeProvider` in the container controls it.
 
 ## Where its tevents go
 Taggregates are kept by a [taggregate store](taggregate-stores.md). A taggregate that a store keeps

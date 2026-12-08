@@ -19,9 +19,9 @@ class AnimalTaggregate : Taggregate<AnimalTaggregate, IAnimalTevent, AnimalTeven
 
    protected override Type WrapperTeventImplementation => typeof(AnimalTevent<AnimalTevent>);
 
-   protected AnimalTaggregate() {}
+   protected AnimalTaggregate(TaggregateDependencies dependencies) : base(dependencies) {}
 
-   DateTime TimeOfBirth { get; set; }
+   DateTimeOffset TimeOfBirth { get; set; }
 
    protected void RegisterBirthProtected() => Publish(new AnimalTevent.Born(EntityId.New()));
 
@@ -40,18 +40,18 @@ class CatTaggregate : AnimalTaggregate, ISnapshotable<CatTaggregate, AnimalSnaps
 
    protected override TeventRouting TeventAppliers => CatAppliers;
 
-   CatTaggregate(){}
+   CatTaggregate(TaggregateDependencies dependencies) : base(dependencies){}
    protected override Type WrapperTeventImplementation => typeof(CatTevent<CatTevent>);
 
    public static CatTaggregate RegisterBirth()
    {
-      var cat = new CatTaggregate();
+      var cat = new CatTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
       cat.RegisterBirthProtected();
       return cat;
    }
 
    ///<summary>A new, empty instance, to restore from a snapshot.</summary>
-   internal static CatTaggregate Empty() => new();
+   internal static CatTaggregate Empty(TaggregateDependencies dependencies) => new(dependencies);
 
    public AnimalSnapshot TakeSnapshot() => TakeAnimalSnapshot();
    public void RestoreFrom(AnimalSnapshot snapshot) => RestoreAnimalFrom(snapshot);
@@ -63,12 +63,12 @@ class DogTaggregate : AnimalTaggregate
 
    protected override TeventRouting TeventAppliers => DogAppliers;
 
-   DogTaggregate(){}
+   DogTaggregate(TaggregateDependencies dependencies) : base(dependencies){}
    protected override Type WrapperTeventImplementation => typeof(DogTevent<DogTevent>);
 
    public static DogTaggregate RegisterBirth()
    {
-      var dog = new DogTaggregate();
+      var dog = new DogTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
       dog.RegisterBirthProtected();
       return dog;
    }

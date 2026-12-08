@@ -21,7 +21,7 @@ class StoredDeck : Taggregate<StoredDeck, IStoredDeckTevent, StoredDeckTevent, I
 
    readonly StoredCard.ICollectionManager _cards;
 
-   StoredDeck() => _cards = StoredCard.CreateSelfManagingCollection(this);
+   StoredDeck(TaggregateDependencies dependencies) : base(dependencies) => _cards = StoredCard.CreateSelfManagingCollection(this);
 
    public IReadOnlyEntityCollection<StoredCard> Cards => _cards.Entities;
 
@@ -36,7 +36,7 @@ class StoredDeck : Taggregate<StoredDeck, IStoredDeckTevent, StoredDeckTevent, I
    public void PublishCreated(EntityId id) => Publish(new StoredDeckTevent.Created(id));
 
    ///<summary>A new, empty instance, to restore from a snapshot.</summary>
-   internal static StoredDeck Empty() => new();
+   internal static StoredDeck Empty(TaggregateDependencies dependencies) => new(dependencies);
 
    public StoredCard AddCard(string text) => _cards.AddByPublishing(new StoredDeckTevent.Card.Added(EntityId.New(), text));
 

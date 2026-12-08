@@ -19,6 +19,8 @@ public interface ITaggregateTevent : ITevent
    /// that a memory image state store keeps counts from 1 again at each load, so across loads two of its tevents can carry the same.</remarks>
    int TaggregateVersion { get; }
    EntityId TaggregateId { get; }
-   //Todo:Consider using DateTimeOffset instead of DateTime for the timestamp in tevents. DateTime is fragile and requires every bit of code that deals with it in composable to remember to translate dates to UTC. Even if it does comparison of datetimes is incorrect if we ever compare with a  non-utc value. All of these problems disappear with DateTimeOffset.
-   DateTime UtcTimeStamp { get; }
+   ///<summary>When the taggregate published this tevent, at offset zero, by the clock of the container that built the taggregate, in<br/>
+   /// whole microseconds: the precision every database a tevent store keeps tevents in stores. It is set when the tevent is published,<br/>
+   /// before any applier runs, so an applier may read it.</summary>
+   DateTimeOffset UtcTimeStamp { get; }
 }

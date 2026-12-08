@@ -1,3 +1,4 @@
+using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -24,7 +25,7 @@ public class Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mappin
 
    protected Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mapping() =>
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate(() => new UserWithNoTypeMapping()));
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new UserWithNoTypeMapping(dependencies)));
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
 
@@ -39,6 +40,8 @@ public class Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mappin
    ///<summary>A <see cref="User"/> by another class, which the integration specifications' type mappings leave out.</summary>
    class UserWithNoTypeMapping : User
    {
+      public UserWithNoTypeMapping(TaggregateDependencies dependencies) : base(dependencies) {}
+
       static readonly TeventRouting<UserWithNoTypeMapping, IUserTevent> UserWithNoTypeMappingAppliers = Appliers.Extend<UserWithNoTypeMapping>(_ => {});
       protected override TeventRouting TeventAppliers => UserWithNoTypeMappingAppliers;
    }

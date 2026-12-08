@@ -131,7 +131,7 @@ namespace Compze.Teventive.TeventStore._private;
       ((IMutableTaggregateTevent)wrappedTevent.Tevent).SetTaggregateIdInternal(teventDataRowRow.TaggregateId);
       ((IMutableTaggregateTevent)wrappedTevent.Tevent).SetTaggregateVersionInternal(teventDataRowRow.TaggregateVersion);
       ((IMutableTaggregateTeventWithIdentity)wrappedTevent.Tevent).SetTessageIdInternal(teventDataRowRow.TeventId);
-      ((IMutableTaggregateTevent)wrappedTevent.Tevent).SetUtcTimeStampInternal(teventDataRowRow.UtcTimeStamp);
+      ((IMutableTaggregateTevent)wrappedTevent.Tevent).SetUtcTimeStampInternal(new DateTimeOffset(teventDataRowRow.UtcTimeStamp.Ticks, TimeSpan.Zero));
       return wrappedTevent;
    }
 

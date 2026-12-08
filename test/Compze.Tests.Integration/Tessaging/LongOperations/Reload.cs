@@ -17,7 +17,7 @@ public sealed class Reload : Taggregate<Reload, IReloadTevent, ReloadTevent, IRe
    protected override TeventRouting TeventAppliers => Appliers;
    internal Stage Current { get; private set; }
    TessageId AwaitedStart { get; set; } = null!;
-   internal Reload() {}
+   internal Reload(TaggregateDependencies dependencies) : base(dependencies) {}
 
    internal static Reload Begin(ITaggregateStoreUpdater taggregates, EntityId id, TessageId start)
    {

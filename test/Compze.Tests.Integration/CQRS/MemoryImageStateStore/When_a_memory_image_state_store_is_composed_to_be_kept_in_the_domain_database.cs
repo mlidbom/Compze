@@ -19,8 +19,8 @@ public class When_a_memory_image_state_store_is_composed_to_be_kept_in_the_domai
 
    public class keeping_vocabs_and_sentences_with_a_name_declared_only_for_the_vocabs : When_a_memory_image_state_store_is_composed_to_be_kept_in_the_domain_database
    {
-      readonly Exception _thrown = TheFailureComposing(store => store.Taggregate(() => new StoredVocab())
-                                                                     .Taggregate(() => new StoredSentence())
+      readonly Exception _thrown = TheFailureComposing(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
+                                                                     .Taggregate(dependencies => new StoredSentence(dependencies))
                                                                      .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")));
 
       [PCT] public void it_fails_naming_the_sentence_class_that_has_no_name() => _thrown.Message.Must().Contain(typeof(StoredSentence).FullName!);
@@ -28,8 +28,8 @@ public class When_a_memory_image_state_store_is_composed_to_be_kept_in_the_domai
 
    public class declaring_the_same_name_for_the_vocabs_and_the_sentences : When_a_memory_image_state_store_is_composed_to_be_kept_in_the_domain_database
    {
-      readonly Exception _thrown = TheFailureComposing(store => store.Taggregate(() => new StoredVocab())
-                                                                     .Taggregate(() => new StoredSentence())
+      readonly Exception _thrown = TheFailureComposing(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
+                                                                     .Taggregate(dependencies => new StoredSentence(dependencies))
                                                                      .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("note")
                                                                                                                      .ClassNamed<StoredSentence>("note")));
 

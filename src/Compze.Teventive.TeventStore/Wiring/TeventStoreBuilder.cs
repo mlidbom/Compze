@@ -1,3 +1,4 @@
+using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Contracts;
 using Compze.Teventive._internal;
 using Compze.Teventive.TaggregateStores._internal;
@@ -18,8 +19,9 @@ public sealed class TeventStoreBuilder
    internal TeventStoreBuilder() {}
 
    ///<summary>Declares that the store keeps <typeparamref name="TTaggregate"/>, whose new, empty instances <paramref name="createEmpty"/><br/>
-   /// builds: each one the store builds from a history, and each one created new.</summary>
-   public TeventStoreBuilder Taggregate<TTaggregate>(Func<TTaggregate> createEmpty) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
+   /// builds, handed the container's <see cref="TaggregateDependencies"/>: each one the store builds from a history, and each one<br/>
+   /// created new. Such as <c>store.Taggregate(dependencies =&gt; new User(dependencies))</c>.</summary>
+   public TeventStoreBuilder Taggregate<TTaggregate>(Func<TaggregateDependencies, TTaggregate> createEmpty) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
    {
       State.Assert(!_taggregateClasses.ContainsKey(typeof(TTaggregate)), () => $"{typeof(TTaggregate).FullName} is declared twice for the tevent store.");
       _taggregateClasses.Add(typeof(TTaggregate), validator => validator.AssertIsValid<TTaggregate>());

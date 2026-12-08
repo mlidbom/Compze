@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -121,28 +122,24 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
 
    readonly Address.ICollectionManager _addresses;
 
-   User() => _addresses = Address.CreateSelfManagingCollection(this);
+   public User(TaggregateDependencies dependencies) : base(dependencies) => _addresses = Address.CreateSelfManagingCollection(this);
 
    public string Email { get; private set; } = "";
    public IReadOnlyEntityCollection<Address> Addresses => _addresses.Entities;
 
    public Address AddAddress(string street) => _addresses.AddByPublishing(new UserTevent.Address.Added(EntityId.New(), street));
 
-   public static User Register(string email)
-   {
-      var user = new User();
-      user.Publish(new UserTevent.Registered(EntityId.New(), email));
-      return user;
-   }
+   public void Register(string email) => Publish(new UserTevent.Registered(EntityId.New(), email));
 }
 #endregion
 
 static class TentitiesExample
 {
-   internal static (User user, string streetAfterMoving, int addressesBeforeRemoving) Run()
+   internal static (User user, string streetAfterMoving, int addressesBeforeRemoving) Run(ITaggregateStoreUpdater taggregates)
    {
+      var user = taggregates.Create<User>();
+      user.Register("ada@example.com");
       #region using
-      var user = User.Register("ada@example.com");
       var home = user.AddAddress("12 Marylebone Road");
       home.MoveTo("1 St James's Square");
       //home.Street is now "1 St James's Square", and user.Addresses[home.Id] is home.

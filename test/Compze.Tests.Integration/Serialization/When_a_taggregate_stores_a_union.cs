@@ -137,7 +137,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    IDependencyInjectionContainer Snapshots()
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
-      builder.Registrar.RequireIntegrationTestTypeMappings().SystemTextJsonTaggregateSnapshotSerializer().LocalTessagingEngine(_ => {}).MemoryImageStateStore(store => store.Taggregate(() => new Delivery())
+      builder.Registrar.RequireIntegrationTestTypeMappings().SystemTextJsonTaggregateSnapshotSerializer().LocalTessagingEngine(_ => {}).MemoryImageStateStore(store => store.Taggregate(dependencies => new Delivery(dependencies))
          .StoredInJsonFiles(_folder.Directory, files => files.FolderOf<Delivery>("deliveries")));
       return builder.Build();
    }
@@ -146,7 +146,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    {
       _teventDatabaseReservation ??= TeventDatabaseReservation();
       var builder = _teventDatabaseReservation.CreateCloneContainerBuilder();
-      builder.Registrar.CurrentTestsStandaloneStorage(TeventDatabase).TeventStore(store => store.Taggregate(() => new Delivery())).LocalTessagingEngine(_ => {});
+      builder.Registrar.CurrentTestsStandaloneStorage(TeventDatabase).TeventStore(store => store.Taggregate(dependencies => new Delivery(dependencies))).LocalTessagingEngine(_ => {});
       return builder.Build();
 
       static IDependencyInjectionContainer TeventDatabaseReservation()

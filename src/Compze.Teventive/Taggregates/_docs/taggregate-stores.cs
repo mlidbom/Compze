@@ -74,7 +74,7 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   internal User() {}
+   public User(TaggregateDependencies dependencies) : base(dependencies) {}
 
    public string Email { get; private set; } = "";
 
@@ -82,7 +82,7 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
 
    public void ChangeEmail(string email) => Publish(new UserTevent.ChangedEmail(email));
 
-   public static User Empty() => new();
+   public static User Empty(TaggregateDependencies dependencies) => new(dependencies);
 
    public UserSnapshot TakeSnapshot() => new(Id, Email);
 
@@ -140,7 +140,7 @@ static class TaggregateStoresExample
                       .PgSqlTeventStoreSqlLayer()
                       .SystemTextJsonTeventStoreSerializer()
                       .RequireMappedTypesFromAssemblyContaining<User>()
-                      .TeventStore(store => store.Taggregate(() => new User()))
+                      .TeventStore(store => store.Taggregate(dependencies => new User(dependencies)))
                       .LocalTessagingEngine(UserHandlers.Declare);
 
       var container = containerBuilder.Build();

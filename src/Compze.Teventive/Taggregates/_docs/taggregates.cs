@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -58,16 +59,11 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   User() {}
+   public User(TaggregateDependencies dependencies) : base(dependencies) {}
 
    public string Email { get; private set; } = "";
 
-   public static User Register(string email)
-   {
-      var user = new User();
-      user.Publish(new UserTevent.Registered(EntityId.New(), email));
-      return user;
-   }
+   public void Register(string email) => Publish(new UserTevent.Registered(EntityId.New(), email));
 
    public void ChangeEmail(string email) => Publish(new UserTevent.ChangedEmail(email));
 }
@@ -75,10 +71,11 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
 
 static class TaggregatesExample
 {
-   internal static User Run()
+   internal static User Run(ITaggregateStoreUpdater taggregates)
    {
       #region using
-      var user = User.Register("ada@example.com");
+      var user = taggregates.Create<User>();
+      user.Register("ada@example.com");
       user.ChangeEmail("ada.lovelace@example.com");
       //user.Email is now "ada.lovelace@example.com", and user.Version is 2.
       #endregion

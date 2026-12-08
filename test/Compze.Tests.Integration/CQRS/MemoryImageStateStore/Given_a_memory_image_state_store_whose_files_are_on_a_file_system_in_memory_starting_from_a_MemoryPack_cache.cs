@@ -38,7 +38,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    IDependencyInjectionContainer StartAStore(Func<TaggregateFilesBuilder, TaggregateFilesBuilder> onAFileSystemInMemory)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new CachedVocab())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new CachedVocab(dependencies))
                                                  .StoredInJsonFiles(_folder, files => onAFileSystemInMemory(files.StartingFromAMemoryPackCache())
                                                                                                 .FolderOf<CachedVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});

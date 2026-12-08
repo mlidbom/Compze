@@ -1,3 +1,4 @@
+using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.TaggregateStores._internal;
 
 namespace Compze.Teventive._internal;
@@ -21,6 +22,9 @@ interface ITaggregateStoreInternals
 
    ///<summary>From now on, publishing on this instance throws.</summary>
    void MakeReadOnly();
+
+   ///<summary>What Compze handed this instance when it built it, for building others like it.</summary>
+   TaggregateDependencies Dependencies { get; }
 
    ///<summary>Whether an exception has escaped a publish on this instance.</summary>
    bool APublishHasFailed { get; }

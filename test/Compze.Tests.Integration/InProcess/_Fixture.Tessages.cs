@@ -59,5 +59,5 @@ class MyTaggregateTevent : ITaggregateTevent
 {
    public int TaggregateVersion => 1;
    public EntityId TaggregateId { get; } = EntityId.New();
-   public DateTime UtcTimeStamp { get; } = DateTime.UtcNow;
+   public DateTimeOffset UtcTimeStamp { get; } = DateTimeOffset.UtcNow;
 }

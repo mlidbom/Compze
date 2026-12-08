@@ -80,7 +80,7 @@ public class Given_exactly_once_endpoints_joining_one_empty_domain_database_at_o
    {
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(() => new CQRS.User()));
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new CQRS.User(dependencies)));
    }
 
    class FirstJoinerDeclaration : JoinerDeclaration<FirstJoinerDeclaration>, IEndpointIdentity

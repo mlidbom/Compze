@@ -145,7 +145,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
       {
          endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(_scenario._clock));
-         endpoint.Registrar.TeventStore(store => store.Taggregate(() => new Reload()));
+         endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new Reload(dependencies)));
       }
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand<StartForReload, ITommandAttempt>(_scenario.StartOutsideAsync, new TommandExecutionPolicy<StartForReload>

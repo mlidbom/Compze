@@ -18,7 +18,7 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
 {
    public class a_composite_taggregate_with_state_in_its_component_its_nested_component_and_entities_at_every_level
    {
-      readonly CompositeTaggregate _taggregate = WithStateInEveryPart(new CompositeTaggregate("the root", EntityId.New()));
+      readonly CompositeTaggregate _taggregate = WithStateInEveryPart(new CompositeTaggregate(ContainerTaggregateDependencies.WithTheSystemClock, "the root", EntityId.New()));
 
       [XF] public void loses_nothing() => SnapshotRoundTrip.DifferencesBetweenItAndItsCopy(_taggregate, CompositeTaggregate.Empty).Must().BeEmpty();
    }
@@ -58,14 +58,14 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
    public static class adding_a_restored_entity
    {
       [XF] public static void to_a_taggregate_created_by_publishing_throws() =>
-         Invoking(() => new CompositeTaggregate("the root", EntityId.New()).AddARestoredEntityOutsideARestore()).Must().Throw<StateAssertionFailedException>();
+         Invoking(() => new CompositeTaggregate(ContainerTaggregateDependencies.WithTheSystemClock, "the root", EntityId.New()).AddARestoredEntityOutsideARestore()).Must().Throw<StateAssertionFailedException>();
 
       [XF] public static void to_a_shared_tentity_collection_of_a_taggregate_created_by_publishing_throws() =>
          Invoking(() => ProjectTaggregate.Create().Checklist.AddWhileRestoring(EntityId.New())).Must().Throw<StateAssertionFailedException>();
 
       [XF] public static void to_a_restored_taggregate_after_its_first_publish_throws()
       {
-         var project = ProjectTaggregate.Empty();
+         var project = ProjectTaggregate.Empty(ContainerTaggregateDependencies.WithTheSystemClock);
          project.RestoreFrom(ProjectTaggregate.Create().TakeSnapshot());
          project.AddChecklistItem("written after the restore");
 

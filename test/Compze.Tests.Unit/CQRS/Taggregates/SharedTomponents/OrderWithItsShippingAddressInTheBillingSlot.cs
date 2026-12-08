@@ -29,7 +29,7 @@ class OrderWithItsShippingAddressInTheBillingSlot : Taggregate<OrderWithItsShipp
    public PostalAddress ShippingAddress { get; }
    public PostalAddress BillingAddress { get; }
 
-   OrderWithItsShippingAddressInTheBillingSlot()
+   OrderWithItsShippingAddressInTheBillingSlot(TaggregateDependencies dependencies) : base(dependencies)
    {
       ShippingAddress = new PostalAddress(Slots.Billing.In(this));
       BillingAddress = new PostalAddress(Slots.Billing.In(this));
@@ -37,14 +37,14 @@ class OrderWithItsShippingAddressInTheBillingSlot : Taggregate<OrderWithItsShipp
 
    public static OrderWithItsShippingAddressInTheBillingSlot Create()
    {
-      var order = new OrderWithItsShippingAddressInTheBillingSlot();
+      var order = new OrderWithItsShippingAddressInTheBillingSlot(ContainerTaggregateDependencies.WithTheSystemClock);
       order.Publish(new OrderTevent.Created(EntityId.New()));
       return order;
    }
 
    public static OrderWithItsShippingAddressInTheBillingSlot LoadFromHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history)
    {
-      var order = new OrderWithItsShippingAddressInTheBillingSlot();
+      var order = new OrderWithItsShippingAddressInTheBillingSlot(ContainerTaggregateDependencies.WithTheSystemClock);
       ((ITaggregate)order).LoadFromHistory(history);
       return order;
    }

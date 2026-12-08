@@ -1,3 +1,4 @@
+using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -27,7 +28,7 @@ public class When_a_users_email_change_is_read_back_from_the_tevent_stores_datab
    protected When_a_users_email_change_is_read_back_from_the_tevent_stores_database()
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate(() => new UserChangingItsEmailWithAnyTevent()));
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new UserChangingItsEmailWithAnyTevent(dependencies)));
       _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Create<UserChangingItsEmailWithAnyTevent>().Register("registered@example.com", "password", _userId));
    }
 
@@ -76,6 +77,8 @@ public class When_a_users_email_change_is_read_back_from_the_tevent_stores_datab
    ///<summary>A <see cref="User"/> that changes its email with whichever tevent it is given.</summary>
    internal class UserChangingItsEmailWithAnyTevent : User
    {
+      public UserChangingItsEmailWithAnyTevent(TaggregateDependencies dependencies) : base(dependencies) {}
+
       static readonly TeventRouting<UserChangingItsEmailWithAnyTevent, IUserTevent> UserChangingItsEmailWithAnyTeventAppliers = Appliers.Extend<UserChangingItsEmailWithAnyTevent>(_ => {});
       protected override TeventRouting TeventAppliers => UserChangingItsEmailWithAnyTeventAppliers;
 

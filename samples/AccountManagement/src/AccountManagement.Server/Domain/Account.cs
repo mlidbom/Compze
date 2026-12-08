@@ -30,7 +30,7 @@ class Account : Taggregate<Account, IAccountTevent, AccountTevent, IAccountTeven
 
    //No public constructors please. Taggregates are created through domain verbs.
    //Expose named factory methods that ensure the instance is valid instead. See register method below.
-   internal Account() {}
+   internal Account(TaggregateDependencies dependencies) : base(dependencies) {}
 
    //Ensure that the state of the instance is sane. If not throw an exception.
    //Called after every call to Publish.

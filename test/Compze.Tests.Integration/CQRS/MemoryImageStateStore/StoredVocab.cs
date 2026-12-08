@@ -40,10 +40,10 @@ class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTeven
    public VocabReadings? Readings { get; }
 
    ///<summary>A vocab with nothing of the container in it, as the domain makes a new one.</summary>
-   public StoredVocab() {}
+   public StoredVocab(TaggregateDependencies dependencies) : base(dependencies) {}
 
    ///<summary>A vocab built with two services of the container, as a memory image state store declared with a registration builds one.</summary>
-   public StoredVocab(VocabDictionary dictionary, VocabReadings readings)
+   public StoredVocab(TaggregateDependencies dependencies, VocabDictionary dictionary, VocabReadings readings) : base(dependencies)
    {
       Dictionary = dictionary;
       Readings = readings;

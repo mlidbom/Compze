@@ -6,12 +6,12 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.InheritingTaggregate;
 /// round-trip check needs.</summary>
 class AnimalSnapshot
 {
-   public AnimalSnapshot(EntityId id, DateTime timeOfBirth)
+   public AnimalSnapshot(EntityId id, DateTimeOffset timeOfBirth)
    {
       Id = id;
       TimeOfBirth = timeOfBirth;
    }
 
    public EntityId Id { get; }
-   public DateTime TimeOfBirth { get; }
+   public DateTimeOffset TimeOfBirth { get; }
 }

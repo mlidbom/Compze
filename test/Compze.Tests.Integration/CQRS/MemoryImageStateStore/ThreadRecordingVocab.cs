@@ -22,7 +22,7 @@ class ThreadRecordingVocab : Taggregate<ThreadRecordingVocab, ICachedVocabTevent
 
    readonly RecordedThreads _restoringThreads;
 
-   internal ThreadRecordingVocab(RecordedThreads restoringThreads) => _restoringThreads = restoringThreads;
+   internal ThreadRecordingVocab(TaggregateDependencies dependencies, RecordedThreads restoringThreads) : base(dependencies) => _restoringThreads = restoringThreads;
 
    string Question { get; set; } = "";
    public string Meaning { get; private set; } = "";

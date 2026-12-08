@@ -1,5 +1,4 @@
 using Compze.Abstractions;
-using Compze.Abstractions.Time;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.ReactiveCE;
 using Compze.Tessaging.TessageTypes;
@@ -26,12 +25,16 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
 {
    static Taggregate() => TaggregateTypeValidator<TTaggregate, TTaggregateTeventImplementation, TTaggregateTevent>.AssertStaticStructureIsValid();
 
-   ///<summary>Only <typeparamref name="TTaggregate"/> constructs its base class.</summary>
-   protected Taggregate()
+   ///<summary>Only <typeparamref name="TTaggregate"/> constructs its base class, passing on the <paramref name="dependencies"/> Compze hands it.</summary>
+   protected Taggregate(TaggregateDependencies dependencies)
    {
+      Argument.NotNull(dependencies);
+      _dependencies = dependencies;
       // ReSharper disable once VirtualMemberCallInConstructor The routing is a table in a static field, and the assertion that the class declares its own must run at construction.
       TeventHandlers?.AssertDeclaredForTheClassOf(this);
    }
+
+   readonly TaggregateDependencies _dependencies;
 
    protected virtual Type WrapperTeventImplementation => typeof(TWrapperTeventImplementation);
 
@@ -125,7 +128,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
       using(ScopedChange.Enter(() => _reentrancyLevel++, () => _reentrancyLevel--))
       {
          ((IMutableTaggregateTevent)tevent).SetTaggregateVersionInternal(Version + 1);
-         ((IMutableTaggregateTevent)tevent).SetUtcTimeStampInternal(UtcTimeSource.UtcNow);
+         ((IMutableTaggregateTevent)tevent).SetUtcTimeStampInternal(TimeStampOfATeventPublishedNow());
          if(Version == 0)
          {
             if(tevent is not ITaggregateCreatedTevent) throw new Exception($"The first published tevent {tevent.GetType()} did not implement {nameof(ITaggregateCreatedTevent)}. The first tevent an taggregate publishes must always implement {nameof(ITaggregateCreatedTevent)}.");
@@ -151,6 +154,10 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
 
       return tevent;
    }
+
+   ///<summary>The time now, by the clock of the container that built this taggregate, cut to whole microseconds, the precision every<br/>
+   /// database a tevent store keeps tevents in stores: so the time an applier reads is the time the store gives back.</summary>
+   DateTimeOffset TimeStampOfATeventPublishedNow() => new(_dependencies.Clock.GetUtcNow().UtcDateTime.TruncateToMicroseconds());
 
    ///<summary>Hands the tevents of the ended publish cascades to the observers of <see cref="ITaggregate.TeventStream"/>, one at a time, in<br/>
    /// the order published, until none is left. Called by a publish that an observer makes on this taggregate, it returns at once: the<br/>
@@ -197,6 +204,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    void ITaggregateStoreInternals.EndTheRestore() => _isBeingRestored = false;
    bool ITeventiveInATaggregate.ItsTaggregateIsBeingRestored => _isBeingRestored && !_isReadOnly;
    bool ITaggregateStoreInternals.APublishHasFailed => _aPublishHasFailed;
+   TaggregateDependencies ITaggregateStoreInternals.Dependencies => _dependencies;
    void ITaggregateStoreInternals.ContinueVersion(int version) => Version = version;
 
    IObservable<ITaggregateTevent<ITaggregateTevent>> ITaggregate.TeventStream => _teventStream;

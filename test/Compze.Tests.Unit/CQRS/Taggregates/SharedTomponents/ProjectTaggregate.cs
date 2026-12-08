@@ -62,23 +62,23 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
    /// snapshot loses nothing.</summary>
    readonly bool _restoreLeavesOutTheChecklist;
 
-   ProjectTaggregate(bool restoreLeavesOutTheChecklist = false)
+   ProjectTaggregate(TaggregateDependencies dependencies, bool restoreLeavesOutTheChecklist = false) : base(dependencies)
    {
       _restoreLeavesOutTheChecklist = restoreLeavesOutTheChecklist;
       Checklist = new SharedTentityCollection<ChecklistItem, IChecklistItemTevent, IChecklistItemTevent.Added>(Slots.Checklist.In(this));
    }
 
    ///<summary>A new, empty instance, to restore from a snapshot.</summary>
-   internal static ProjectTaggregate Empty() => new();
+   internal static ProjectTaggregate Empty(TaggregateDependencies dependencies) => new(dependencies);
 
    internal static ProjectTaggregate CreateWhoseRestoreLeavesOutItsChecklist()
    {
-      var project = new ProjectTaggregate(restoreLeavesOutTheChecklist: true);
+      var project = new ProjectTaggregate(ContainerTaggregateDependencies.WithTheSystemClock, restoreLeavesOutTheChecklist: true);
       project.Publish(new ProjectTevent.Created(EntityId.New()));
       return project;
    }
 
-   internal static ProjectTaggregate EmptyWhoseRestoreLeavesOutItsChecklist() => new(restoreLeavesOutTheChecklist: true);
+   internal static ProjectTaggregate EmptyWhoseRestoreLeavesOutItsChecklist(TaggregateDependencies dependencies) => new(dependencies, restoreLeavesOutTheChecklist: true);
 
    public ProjectSnapshot TakeSnapshot() => new(Id, [..Checklist.Select(it => it.TakeSnapshot())]);
 
@@ -93,14 +93,14 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
 
    public static ProjectTaggregate Create()
    {
-      var project = new ProjectTaggregate();
+      var project = new ProjectTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
       project.Publish(new ProjectTevent.Created(EntityId.New()));
       return project;
    }
 
    public static ProjectTaggregate LoadFromHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history)
    {
-      var project = new ProjectTaggregate();
+      var project = new ProjectTaggregate(ContainerTaggregateDependencies.WithTheSystemClock);
       ((ITaggregate)project).LoadFromHistory(history);
       return project;
    }

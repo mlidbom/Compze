@@ -30,7 +30,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
       : this(schemas, new DirectoryInfo(Path.Combine(Path.GetTempPath(), "compze-memory-image-rows-cache", Guid.NewGuid().ToString("N")))) {}
 
    Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache(TestDatabaseSchemas schemas, DirectoryInfo cacheFolder)
-      : base(schemas, store => store.Taggregate(() => new CachedVocab())
+      : base(schemas, store => store.Taggregate(dependencies => new CachedVocab(dependencies))
                                     .Index<CachedVocab, string>(it => [it.Question])
                                     .StoredInTheDomainDatabase(rows => rows.StartingFromAMemoryPackCache(cacheFolder).ClassNamed<CachedVocab>("vocab"))) =>
       _cacheFolder = cacheFolder;

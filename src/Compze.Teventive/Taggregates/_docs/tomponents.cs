@@ -1,3 +1,4 @@
+using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -88,26 +89,22 @@ class User : Taggregate<User, IUserTevent, UserTevent, IUserTevent<IUserTevent>,
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   User() => Profile = new Profile(this);
+   public User(TaggregateDependencies dependencies) : base(dependencies) => Profile = new Profile(this);
 
    public string Email { get; private set; } = "";
    public Profile Profile { get; }
 
-   public static User Register(string email)
-   {
-      var user = new User();
-      user.Publish(new UserTevent.Registered(EntityId.New(), email));
-      return user;
-   }
+   public void Register(string email) => Publish(new UserTevent.Registered(EntityId.New(), email));
 }
 #endregion
 
 static class TomponentsExample
 {
-   internal static User Run()
+   internal static User Run(ITaggregateStoreUpdater taggregates)
    {
+      var user = taggregates.Create<User>();
+      user.Register("ada@example.com");
       #region using
-      var user = User.Register("ada@example.com");
       user.Profile.Rename("Ada Lovelace");
       //user.Profile.Name is now "Ada Lovelace", and user.Version is 2: the profile's tevent is the user's.
       #endregion

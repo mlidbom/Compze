@@ -30,7 +30,7 @@ public class Allocating_a_book
       _snapshot = _book.TakeSnapshot();
    }
 
-   [XF] public void an_empty_book_allocates_at_most_1_600_bytes() => ManagedAllocation.BytesAllocatedBy(() => new Book(_services)).Must().BeLessThanOrEqualTo(1_600);
+   [XF] public void an_empty_book_allocates_at_most_1_600_bytes() => ManagedAllocation.BytesAllocatedBy(() => new Book(ContainerTaggregateDependencies.WithTheSystemClock, _services)).Must().BeLessThanOrEqualTo(1_600);
 
    [XF] public void a_copy_restored_from_a_snapshot_allocates_at_most_2_100_bytes() => ManagedAllocation.BytesAllocatedBy(RestoredCopy).Must().BeLessThanOrEqualTo(2_100);
 
@@ -45,7 +45,7 @@ public class Allocating_a_book
 
    Book RestoredCopy()
    {
-      var copy = new Book(_services);
+      var copy = new Book(ContainerTaggregateDependencies.WithTheSystemClock, _services);
       copy.RestoreFrom(_snapshot);
       return copy;
    }

@@ -24,26 +24,26 @@ class CompositeTaggregate : Taggregate<CompositeTaggregate, ICompositeTaggregate
    /// check that a snapshot loses nothing.</summary>
    readonly bool _restoreLeavesOutTheEntities;
 
-   CompositeTaggregate(bool restoreLeavesOutTheEntities = false)
+   CompositeTaggregate(TaggregateDependencies dependencies, bool restoreLeavesOutTheEntities = false) : base(dependencies)
    {
       _restoreLeavesOutTheEntities = restoreLeavesOutTheEntities;
       Component = new Component(this);
       _entities = RemovableEntity.CreateSelfManagingCollection(this);
    }
 
-   public CompositeTaggregate(string name, EntityId id) : this() => Publish(new CompositeTaggregateTevent.Created(id, name));
+   public CompositeTaggregate(TaggregateDependencies dependencies, string name, EntityId id) : this(dependencies) => Publish(new CompositeTaggregateTevent.Created(id, name));
 
    ///<summary>A new, empty instance, to restore from a snapshot.</summary>
-   internal static CompositeTaggregate Empty() => new();
+   internal static CompositeTaggregate Empty(TaggregateDependencies dependencies) => new(dependencies);
 
    internal static CompositeTaggregate CreateWhoseRestoreLeavesOutItsEntities(string name, EntityId id)
    {
-      var taggregate = new CompositeTaggregate(restoreLeavesOutTheEntities: true);
+      var taggregate = new CompositeTaggregate(ContainerTaggregateDependencies.WithTheSystemClock, restoreLeavesOutTheEntities: true);
       taggregate.Publish(new CompositeTaggregateTevent.Created(id, name));
       return taggregate;
    }
 
-   internal static CompositeTaggregate EmptyWhoseRestoreLeavesOutItsEntities() => new(restoreLeavesOutTheEntities: true);
+   internal static CompositeTaggregate EmptyWhoseRestoreLeavesOutItsEntities(TaggregateDependencies dependencies) => new(dependencies, restoreLeavesOutTheEntities: true);
 
    public CompositeTaggregateSnapshot TakeSnapshot() => new(Id, Name, Component.TakeSnapshot(), [..Entities.Select(it => it.TakeSnapshot())]);
 

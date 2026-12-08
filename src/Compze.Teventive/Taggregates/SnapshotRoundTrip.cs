@@ -1,3 +1,5 @@
+using Compze.Teventive._internal;
+using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates._internal;
 using Compze.Teventive.Taggregates._private;
 
@@ -22,9 +24,13 @@ public static class SnapshotRoundTrip
    /// unit of work's copy: a line naming its path from the taggregate, and its value in each. None when the snapshot loses nothing,<br/>
    /// so a specification asserts that the list is empty, and a tool that checks many taggregates reports what it finds.</summary>
    ///<param name="taggregate">An instance of the class to check, with state in every field it has, and in every part.</param>
-   ///<param name="createEmpty">Builds a new, empty instance of the class, as the store that keeps it is told to.</param>
+   ///<param name="createEmpty">Builds a new, empty instance of the class, as the store that keeps it is told to, handed the<br/>
+   /// <see cref="TaggregateDependencies"/> <paramref name="taggregate"/> was built with.</param>
    public static IReadOnlyList<string> DifferencesBetweenItAndItsCopy<TTaggregate, TSnapshot>(TTaggregate taggregate,
-                                                                             Func<ISnapshotable<TTaggregate, TSnapshot>> createEmpty)
-      where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot> =>
-      TaggregateStateComparison.DifferencesBetween(taggregate, SnapshotableTaggregateClass.For(createEmpty).CopyOf(taggregate));
+                                                                             Func<TaggregateDependencies, ISnapshotable<TTaggregate, TSnapshot>> createEmpty)
+      where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
+   {
+      var dependencies = ((ITaggregateStoreInternals)taggregate).Dependencies;
+      return TaggregateStateComparison.DifferencesBetween(taggregate, SnapshotableTaggregateClass.For(() => createEmpty(dependencies)).CopyOf(taggregate));
+   }
 }

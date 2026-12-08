@@ -14,6 +14,7 @@ using Compze.Teventive.MemoryImageStateStore._private.Tables;
 using Compze.Teventive.MemoryImageStateStore.Testing;
 using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.Taggregates;
+using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates._internal;
 using Compze.Threading;
 using static Compze.Contracts.Contract;
@@ -46,19 +47,21 @@ public sealed class MemoryImageStateStoreBuilder
    internal MemoryImageStateStoreBuilder(IComponentRegistrar registrar) => _registrar = registrar;
 
    ///<summary>Declares that the store keeps the taggregate class that <paramref name="createEmpty"/> builds new, empty instances of,<br/>
-   /// for the store to restore from snapshots. The class and its snapshot type are inferred from the instances it builds.</summary>
+   /// handed the container's <see cref="TaggregateDependencies"/>, for the store to restore from snapshots and to create:<br/>
+   /// <c>store.Taggregate(dependencies =&gt; new Vocab(dependencies))</c>. The class and its snapshot type are inferred from the instances it builds.</summary>
    ///<remarks>A factory, not a parameterless constructor, so that the taggregates can be handed what they need. To hand them services<br/>
    /// of the container, use <see cref="Taggregate{TTaggregate}(ComponentRegistration{TTaggregate})"/>.</remarks>
    ///<remarks><b>A load restores many taggregates at once,</b> on several threads (<see cref="LoadingOnThreads"/>): <paramref name="createEmpty"/>,<br/>
    /// and the class's constructor and <see cref="ISnapshotable{TSelf,TSnapshot}.RestoreFrom"/>, run for different taggregates at the same time.<br/>
    /// So a restore must not share mutable state with another's, such as a cache or a table in a static field, unless that state is thread safe.</remarks>
-   public MemoryImageStateStoreBuilder Taggregate<TTaggregate, TSnapshot>(Func<ISnapshotable<TTaggregate, TSnapshot>> createEmpty)
+   public MemoryImageStateStoreBuilder Taggregate<TTaggregate, TSnapshot>(Func<TaggregateDependencies, ISnapshotable<TTaggregate, TSnapshot>> createEmpty)
       where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot> =>
-      Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration.BuiltBy(() => (TTaggregate)createEmpty()));
+      Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration.BuiltBy(dependencies => (TTaggregate)createEmpty(dependencies)));
 
    ///<summary>Declares that the store keeps the taggregate class that <paramref name="registration"/>, a registration of the container,<br/>
    /// builds new, empty instances of: for a class whose instances need services of the container, as many as its constructor takes,<br/>
-   /// such as <c>store.Taggregate(TrackedTransient.For&lt;VocabNote&gt;().CreatedBy((Dictionary dictionary, Readings readings) =&gt; new VocabNote(dictionary, readings)))</c>.<br/>
+   /// besides the <see cref="TaggregateDependencies"/> it resolves as any other service, such as<br/>
+   /// <c>store.Taggregate(TrackedTransient.For&lt;VocabNote&gt;().CreatedBy((TaggregateDependencies dependencies, Dictionary dictionary) =&gt; new VocabNote(dependencies, dictionary)))</c>.<br/>
    /// The snapshot type is found from the class's <see cref="ISnapshotable{TSelf,TSnapshot}"/>.</summary>
    ///<remarks>The store registers <paramref name="registration"/>, and resolves a new instance from the container's root each time it<br/>
    /// restores one: each taggregate at the load and at a reload, and each copy a unit of work gets for update. So the services are the<br/>

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.9.0-alpha
 
+- **Breaking: `HandleTaggregate<TTaggregate, TTevent>` takes the factory of empty instances the tevent store declares the class with,** handed the container's `TaggregateDependencies`: `HandleTaggregate<User, IUserTevent>(dependencies => new User(dependencies))`.
+- **Breaking: `TommandApi.Add(taggregate)` becomes `TommandApi.Create<TTaggregate>()`,** a tommand whose result is a new, empty taggregate that the unit of work holds, as `ITaggregateStoreUpdater.Create` gives.
 - **Breaking:** `TeventStoreApi.RegisterHandlersForTaggregate` takes `ITypermediaHandlerRegistrar`. It can still be passed directly to `RegisterTypermediaHandlers`.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.8.0-alpha (was 0.6.0-alpha), Compze.Tessaging 0.19.0-alpha (was 0.17.0-alpha), Compze.Teventive 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

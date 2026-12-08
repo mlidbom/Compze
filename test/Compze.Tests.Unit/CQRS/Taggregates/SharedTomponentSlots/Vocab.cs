@@ -75,7 +75,7 @@ class Vocab : Taggregate<Vocab, IVocabTevent, VocabTevent, IVocabTevent<IVocabTe
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   Vocab()
+   Vocab(TaggregateDependencies dependencies) : base(dependencies)
    {
       Related = new RelatedVocab(this);
       SeeAlso = new WordSet(Slots.SeeAlso.In(this));
@@ -87,14 +87,14 @@ class Vocab : Taggregate<Vocab, IVocabTevent, VocabTevent, IVocabTevent<IVocabTe
 
    public static Vocab Create(string question)
    {
-      var vocab = new Vocab();
+      var vocab = new Vocab(ContainerTaggregateDependencies.WithTheSystemClock);
       vocab.Publish(new VocabTevent.Created(EntityId.New(), question));
       return vocab;
    }
 
    public static Vocab LoadFromHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history)
    {
-      var vocab = new Vocab();
+      var vocab = new Vocab(ContainerTaggregateDependencies.WithTheSystemClock);
       ((ITaggregate)vocab).LoadFromHistory(history);
       return vocab;
    }

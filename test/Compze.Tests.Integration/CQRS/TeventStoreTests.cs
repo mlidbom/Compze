@@ -14,7 +14,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions;
-using Compze.Abstractions.Time;
+using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations.Tevents;
 
@@ -30,9 +30,9 @@ public class TeventStoreTests : UniversalTestBase
       [.. committedTevents.Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>()];
 
    ///<summary>A new <see cref="TestTaggregate"/> that has published <paramref name="teventCount"/> tevents: the <see cref="Ec1"/> that creates it, then<br/>
-   /// <see cref="E1"/>s. Published with the time frozen, so that their time stamps have the microsecond precision that every supported database keeps.</summary>
-   static TestTaggregate ATaggregateThatPublished(int teventCount) =>
-      UtcTimeSource.Test.FrozenAtUtcNow().Run(() => TestTaggregate.FromTevents(null, [typeof(Ec1), .. Enumerable.Repeat(typeof(E1), teventCount - 1)]));
+   /// <see cref="E1"/>s.</summary>
+   TestTaggregate ATaggregateThatPublished(int teventCount) =>
+      TestTaggregate.FromTevents(_container.RootResolver.Resolve<TaggregateDependencies>(), null, [typeof(Ec1), .. Enumerable.Repeat(typeof(E1), teventCount - 1)]);
 
    static void SaveTheTeventsOf(ITaggregate taggregate, ITeventStore teventStore) =>
       taggregate.Commit(committed => teventStore.SaveSingleTaggregateTevents(WithIdentity(committed)));
@@ -98,7 +98,7 @@ public class TeventStoreTests : UniversalTestBase
    {
       var teventStore = scope.TeventStore();
 
-      var user = new User();
+      var user = new User(_container.RootResolver.Resolve<TaggregateDependencies>());
       user.Register("email@email.se", "password", EntityId.New());
 
       using(new TransactionScope())
@@ -116,7 +116,7 @@ public class TeventStoreTests : UniversalTestBase
    {
       using var container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings());
 
-      var user = new User();
+      var user = new User(container.RootResolver.Resolve<TaggregateDependencies>());
       {
          using var scope = container.BeginScope();
          var teventStore = scope.Resolver.TeventStore();

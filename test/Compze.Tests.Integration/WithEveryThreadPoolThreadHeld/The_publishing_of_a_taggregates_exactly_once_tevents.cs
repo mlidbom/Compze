@@ -54,7 +54,7 @@ public class The_publishing_of_a_taggregates_exactly_once_tevents : UniversalTes
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(() => new Order()));
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new Order(dependencies)));
    }
 
    public interface IOrderTevent : ITaggregateTeventWithIdentity, IExactlyOnceTevent
@@ -80,7 +80,7 @@ public class The_publishing_of_a_taggregates_exactly_once_tevents : UniversalTes
 
       protected override TeventRouting TeventAppliers => Appliers;
 
-      internal Order() {}
+      internal Order(TaggregateDependencies dependencies) : base(dependencies) {}
 
       internal static Order Place(ITaggregateStoreUpdater taggregates, EntityId id)
       {

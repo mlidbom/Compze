@@ -28,7 +28,7 @@ public class The_tevent_store_with_a_migration_that_replaces_a_stored_tevent : T
 
    public The_tevent_store_with_a_migration_that_replaces_a_stored_tevent()
    {
-      _container = CreateContainerForTeventStoreType(() => _migrations);
+      _container = CreateContainerForTeventStoreType(() => _migrations, TimeProvider.System);
       _container.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), _taggregateId, EnumerableCE.OfTypes<Ec1, E1>()));
       _migrations = [Replace<E1>.With<E5>()];
    }

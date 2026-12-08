@@ -17,7 +17,7 @@ class Note : Taggregate<Note, INoteTevent, NoteTevent, INoteTevent<INoteTevent>,
 
    NoteContent _content = null!;
 
-   Note() {}
+   Note(TaggregateDependencies dependencies) : base(dependencies) {}
 
    public static Note Create(ITaggregateStoreUpdater taggregates, NoteContent content)
    {
@@ -26,7 +26,7 @@ class Note : Taggregate<Note, INoteTevent, NoteTevent, INoteTevent<INoteTevent>,
       return note;
    }
 
-   public static Note Empty() => new();
+   public static Note Empty(TaggregateDependencies dependencies) => new(dependencies);
 
    public NoteContent Content => _content;
 

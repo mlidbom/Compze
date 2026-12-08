@@ -130,7 +130,7 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => _specification.RegisterTheParticipationHandler(handle);
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(() => new Order()));
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new Order(dependencies)));
    }
 
    public interface IOrderTevent : ITaggregateTeventWithIdentity, IExactlyOnceTevent
@@ -156,7 +156,7 @@ public abstract class When_a_taggregate_publishes_an_exactly_once_tevent : Unive
 
       protected override TeventRouting TeventAppliers => Appliers;
 
-      internal Order() {}
+      internal Order(TaggregateDependencies dependencies) : base(dependencies) {}
 
       internal static Order Place(ITaggregateStoreUpdater taggregates, EntityId id)
       {

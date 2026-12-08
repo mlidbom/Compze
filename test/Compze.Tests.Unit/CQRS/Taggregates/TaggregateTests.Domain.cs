@@ -10,6 +10,8 @@ namespace Compze.Tests.Unit.CQRS.Taggregates;
 
 class User : Taggregate<User,IUserTevent, UserTevent, IUserTevent<IUserTevent>, UserTevent<UserTevent>>
 {
+   public User(TaggregateDependencies dependencies) : base(dependencies) {}
+
    static readonly TeventRouting<User, IUserTevent> Appliers = DeclareAppliers(it => it
      .For<IUserRegistered>(static (user, tevent) =>
       {

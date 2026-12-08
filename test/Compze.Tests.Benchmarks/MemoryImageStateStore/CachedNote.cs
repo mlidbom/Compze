@@ -30,7 +30,7 @@ class CachedNote : Taggregate<CachedNote, ICachedNoteTevent, CachedNoteTevent, I
    string _answer = "";
    List<CachedNoteSentence> _sentences = [];
 
-   CachedNote() {}
+   CachedNote(TaggregateDependencies dependencies) : base(dependencies) {}
 
    ///<summary>The note numbered <paramref name="noteIndex"/>, with text of its own.</summary>
    public static CachedNote Numbered(ITaggregateStoreUpdater taggregates, int noteIndex)
@@ -43,7 +43,7 @@ class CachedNote : Taggregate<CachedNote, ICachedNoteTevent, CachedNoteTevent, I
       return note;
    }
 
-   public static CachedNote Empty() => new();
+   public static CachedNote Empty(TaggregateDependencies dependencies) => new(dependencies);
 
    public void ChangeAnswer(string answer) => Publish(new CachedNoteTevent.AnswerChanged(answer));
 

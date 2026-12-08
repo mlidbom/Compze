@@ -28,7 +28,7 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
       builder.Registrar.SystemTextJsonTaggregateSnapshotSerializer()
                        .LocalTessagingEngine(_ => {})
-               .MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
+               .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                     .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
       _container = builder.Build();
       _vocab = _container.ScopeFactory.ExecuteUnitOfWork(scope => StoredVocab.Create(scope.Resolve<ITaggregateStoreUpdater>(), EntityId.New(), "食べる \"taberu\"\n🍚"));
@@ -46,9 +46,9 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
       Invoking(() => _files.TaggregateFromFileText(typeof(StoredVocab), FileWithMember("Misspelled", "to eat").ToJsonString()))
         .Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Misspelled")]""");
 
-   static StoredVocab AVocabInNoStore(EntityId id, string question)
+   StoredVocab AVocabInNoStore(EntityId id, string question)
    {
-      var vocab = new StoredVocab();
+      var vocab = _container.RootResolver.Resolve<ITaggregateInstantiator>().Create<StoredVocab>();
       vocab.PublishCreated(id, question);
       return vocab;
    }

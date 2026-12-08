@@ -86,7 +86,7 @@ public sealed class MyTaggregate : Taggregate<MyTaggregate, IMyTaggregateTevent,
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   internal MyTaggregate() {}
+   internal MyTaggregate(TaggregateDependencies dependencies) : base(dependencies) {}
 
    internal void Update() => Publish(new MyTaggregateTevent.Updated());
 

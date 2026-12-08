@@ -16,10 +16,10 @@ public class TeventStoreTeventSerializerTests : SerializerTest
          test2: "Test2",
          taggregateId: EntityId.New(),
          taggregateVersion: 2,
-         utcTimeStamp: DateTime.UtcNow + 1.Minutes());
+         utcTimeStamp: DateTimeOffset.UtcNow + 1.Minutes());
 
       var teventWithOnlySubclassValues = new TestTevent("Test1", "Test2");
-      ((IMutableTaggregateTevent)teventWithOnlySubclassValues).SetUtcTimeStampInternal(DateTime.MinValue);
+      ((IMutableTaggregateTevent)teventWithOnlySubclassValues).SetUtcTimeStampInternal(DateTimeOffset.MinValue);
 
       var teventWithAllValuesJson = TeventSerializer.Serialize(new TaggregateTevent<TestTevent>(teventWithAllValuesSet));
       var teventWithOnlySubclassValuesJson = TeventSerializer.Serialize(new TaggregateTevent<TestTevent>(teventWithOnlySubclassValues));
@@ -35,7 +35,7 @@ public class TeventStoreTeventSerializerTests : SerializerTest
                                         """);
       teventWithAllValuesJson.Must().Be(teventWithOnlySubclassValuesJson);
 
-      roundTripped.Must(serialization: it => it.ExcludeMember(tevent => tevent.UtcTimeStamp) //Timestamp is defaulted in the constructor used by serialization.
+      roundTripped.Must(serialization: it => it.ExcludeMember(tevent => tevent.UtcTimeStamp) //The tevent store stores the time stamp apart from the tevent.
                                                .ExcludeMember(tevent => tevent.Id))
                   .DeepEqual(teventWithOnlySubclassValues);
    }
@@ -53,7 +53,7 @@ public class TeventStoreTeventSerializerTests : SerializerTest
          string test2,
          int taggregateVersion,
          EntityId taggregateId,
-         DateTime utcTimeStamp) : base(taggregateId)
+         DateTimeOffset utcTimeStamp) : base(taggregateId)
       {
          Test1 = test1;
          Test2 = test2;

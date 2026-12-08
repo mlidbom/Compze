@@ -18,7 +18,7 @@ class Root : Taggregate<Root, IRootTevent, RootTevent, IRootTevent<IRootTevent>,
    readonly RemovableEntity.ICollectionManager _entities;
    public Component Component { get; private set; }
 
-   public Root(string name)
+   public Root(TaggregateDependencies dependencies, string name) : base(dependencies)
    {
       Component = new Component(this);
       _entities = RemovableEntity.CreateSelfManagingCollection(this);

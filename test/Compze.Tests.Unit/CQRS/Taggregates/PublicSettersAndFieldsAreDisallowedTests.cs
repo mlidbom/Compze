@@ -89,6 +89,8 @@ public class PublicSettersAndFieldsAreDisallowedTests : UniversalTestBase
 
    class Root : Taggregate<Root, IRootTevent, RootTevent, IRootTevent<IRootTevent>, RootTevent<RootTevent>>
    {
+      public Root(TaggregateDependencies dependencies) : base(dependencies) {}
+
       ///<summary>Never read: the type validator refuses the class before any instance of it is constructed.</summary>
       protected override TeventRouting TeventAppliers => null!;
 
@@ -127,7 +129,7 @@ public class PublicSettersAndFieldsAreDisallowedTests : UniversalTestBase
 
    [XF] public void Trying_to_create_instance_of_taggregate_throws_and_lists_all_broken_types_in_exception()
    {
-      Invoking(() => new Root())
+      Invoking(() => new Root(ContainerTaggregateDependencies.WithTheSystemClock))
         .Must().Throw<Exception>()
         .Which.InnerException!
         .Message.Must()

@@ -1,3 +1,4 @@
+using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Teventive.TaggregateStores._private;
@@ -23,8 +24,10 @@ static class TaggregateStoresRegistrar
    static void RegisterWhatTheStoresShare(IComponentRegistrar registrar) =>
       registrar.Register(
          Singleton.For<TaggregateUnitsOfWork>().CreatedBy(() => new TaggregateUnitsOfWork()),
+         Singleton.For<TaggregateDependencies>().CreatedBy((TimeProvider clock) => new TaggregateDependencies(clock)),
          Singleton.For<ITaggregateInstantiator, TaggregateInstantiator>()
-                  .CreatedBy((IRootResolver resolver, IComponentSet<TaggregateClassDeclarationsOfAStore> stores) => new TaggregateInstantiator(resolver, stores)),
+                  .CreatedBy((IRootResolver resolver, TaggregateDependencies dependencies, IComponentSet<TaggregateClassDeclarationsOfAStore> stores) =>
+                                new TaggregateInstantiator(resolver, dependencies, stores)),
          Singleton.For<TaggregateStoreRouting>().CreatedBy((IComponentSet<ITaggregateStore> stores) => new TaggregateStoreRouting(stores)),
          Singleton.For<ITaggregateStoreReader, ITaggregateStoreBulkReader, TaggregateStoreReader>().CreatedBy((TaggregateStoreRouting routing) => new TaggregateStoreReader(routing)),
          Scoped.For<ITaggregateStoreUpdater>().CreatedBy((TaggregateStoreRouting routing, TaggregateUnitsOfWork unitsOfWork, TaggregateStoreReader reader) => new TaggregateStoreUpdater(routing, unitsOfWork, reader)));

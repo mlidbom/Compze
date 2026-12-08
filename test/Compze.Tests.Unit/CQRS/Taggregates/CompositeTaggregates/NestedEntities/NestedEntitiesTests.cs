@@ -15,12 +15,12 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.NestedEntities
 public class NestedEntitiesTests : UniversalTestBase
 {
    [XF]
-   public void ConstructorWorks() => new Root("root").Name.Must().Be("root");
+   public void ConstructorWorks() => new Root(ContainerTaggregateDependencies.WithTheSystemClock, "root").Name.Must().Be("root");
 
    [XF]
    public void Createing_nested_entities_works_and_tevents_dispatch_correctly()
    {
-      var root = new Root("root");
+      var root = new Root(ContainerTaggregateDependencies.WithTheSystemClock, "root");
 
       var entity1 = root.AddEntity("entity1");
       entity1.Name.Must().Be("entity1");
@@ -60,7 +60,7 @@ public class NestedEntitiesTests : UniversalTestBase
 
    [XF]
    public void ComponentPropertiesAreSetCorrectly() {
-      var root = new Root("root");
+      var root = new Root(ContainerTaggregateDependencies.WithTheSystemClock, "root");
 
       var component = root.Component;
       component.Name.Must().BeNullOrEmpty();
@@ -72,7 +72,7 @@ public class NestedEntitiesTests : UniversalTestBase
    [XF]
    public void EntityNestedInComponentWorks()
    {
-      var root = new Root("root").Component;
+      var root = new Root(ContainerTaggregateDependencies.WithTheSystemClock, "root").Component;
 
       var entity1 = root.AddEntity("entity1");
       entity1.Name.Must().Be("entity1");
@@ -114,7 +114,7 @@ public class NestedEntitiesTests : UniversalTestBase
    [XF]
    public void EntityNestedInEntityWorks()
    {
-      var root = new Root("root").AddEntity("RootEntityName");
+      var root = new Root(ContainerTaggregateDependencies.WithTheSystemClock, "root").AddEntity("RootEntityName");
 
       var entity1 = root.AddEntity("entity1");
       entity1.Name.Must().Be("entity1");

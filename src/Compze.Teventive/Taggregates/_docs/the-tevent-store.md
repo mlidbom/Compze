@@ -10,7 +10,9 @@ version. This page composes it for the `User` of [Taggregate stores](taggregate-
 - **Tevents with an identity of their own.** It keeps each tevent by its `Id`, which `ITaggregateTeventWithIdentity`
   declares, and which `TaggregateTeventWithIdentity` gives each tevent as it is created. A class whose tevents don't have
   one can't be declared for the tevent store: it doesn't compile.
-- **A parameterless constructor, public or not.** It builds each instance through it, and then applies the history.
+- **A function that builds an empty instance,** declared where the store is composed, handed the container's
+  `TaggregateDependencies`: `dependencies => new User(dependencies)`. The store builds each instance through it, the
+  ones it applies a history to and the ones a unit of work creates.
 - **Mapped types,** as [Composing it](#composing-it) shows.
 
 ## What it asks of tevent classes
@@ -53,7 +55,8 @@ as after a restart.
   The mapped types are every interface and class of the taggregate's tevent hierarchy, and the class of its wrapper
   tevent, as an open generic type. A store that keeps a class with a type unmapped fails at its first use,
   naming the type.
-- **`TeventStore` declares the classes the store keeps:** `store => store.Taggregate<User>()`.
+- **`TeventStore` declares the classes the store keeps,** each by the function that builds empty instances of it:
+  `store => store.Taggregate(dependencies => new User(dependencies))`.
 - **The LocalTessagingEngine** delivers the users' tevents to the handlers `UserHandlers.Declare` declares: see
   [Where the tevents go](taggregate-stores.md#where-the-tevents-go).
 

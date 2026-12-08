@@ -16,6 +16,8 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTevent, ICachedVocabTevent<ICachedVocabTevent>, CachedVocabTevent<CachedVocabTevent>>,
                     ISnapshotable<CachedVocab, CachedVocabSnapshot>
 {
+   public CachedVocab(TaggregateDependencies dependencies) : base(dependencies) {}
+
    static readonly TeventRouting<CachedVocab, ICachedVocabTevent> Appliers = DeclareAppliers(it => it
      .For<ICachedVocabCreated>(static (vocab, tevent) =>
       {
@@ -79,6 +81,8 @@ partial class CachedVocabSnapshot
 class CachedVocabWithTags : Taggregate<CachedVocabWithTags, ICachedVocabTevent, CachedVocabTevent, ICachedVocabTevent<ICachedVocabTevent>, CachedVocabTevent<CachedVocabTevent>>,
                             ISnapshotable<CachedVocabWithTags, CachedVocabWithTagsSnapshot>
 {
+   public CachedVocabWithTags(TaggregateDependencies dependencies) : base(dependencies) {}
+
    static readonly TeventRouting<CachedVocabWithTags, ICachedVocabTevent> Appliers = DeclareAppliers(it => it
      .For<ICachedVocabCreated>(static (vocab, tevent) =>
       {

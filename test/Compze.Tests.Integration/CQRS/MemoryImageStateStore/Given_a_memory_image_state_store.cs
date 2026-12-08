@@ -41,7 +41,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       _registrar = builder.Registrar;
       builder.Registrar.RequireIntegrationTestTypeMappings();
       register?.Invoke(builder.Registrar);
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(declare ?? (store => store.Taggregate(() => new StoredVocab()).Taggregate(() => new StoredSentence())));
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(declare ?? (store => store.Taggregate(dependencies => new StoredVocab(dependencies)).Taggregate(dependencies => new StoredSentence(dependencies))));
       builder.Registrar.LocalTessagingEngine(engine =>
       {
          if(participation != null) engine.RegisterTessageBusHandlers(handle => participation(handle.BestEffortTevents));
@@ -366,7 +366,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
 
       public when_a_unit_of_work_gets_for_update_a_class_no_store_keeps()
       {
-         Compose(declare: store => store.Taggregate(() => new StoredVocab()));
+         Compose(declare: store => store.Taggregate(dependencies => new StoredVocab(dependencies)));
          _exception = Invoking(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredSentence>(VocabId))).Must().Throw<Exception>().Which;
       }
 
@@ -379,7 +379,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       readonly Exception _thrown;
 
       public when_the_vocab_class_is_declared_with_a_registration_that_is_a_singleton() =>
-         _thrown = Invoking(() => Compose(declare: store => store.Taggregate(Singleton.For<StoredVocab>().CreatedBy(() => new StoredVocab())))).Must().Throw<Exception>().Which;
+         _thrown = Invoking(() => Compose(declare: store => store.Taggregate(Singleton.For<StoredVocab>().CreatedBy((TaggregateDependencies dependencies) => new StoredVocab(dependencies))))).Must().Throw<Exception>().Which;
 
       [PCT] public void the_exception_names_the_class() => _thrown.Message.Must().Contain(typeof(StoredVocab).FullName!);
       [PCT] public void the_exception_says_the_registration_must_be_a_tracked_transient() => _thrown.Message.Must().Contain("the registration must be a TrackedTransient");
@@ -390,7 +390,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       readonly Exception _thrown;
 
       public when_a_class_that_is_IDisposable_is_declared_with_a_registration() =>
-         _thrown = Invoking(() => Compose(declare: store => store.Taggregate(TrackedTransient.For<DisposableVocab>().CreatedBy(() => new DisposableVocab())))).Must().Throw<Exception>().Which;
+         _thrown = Invoking(() => Compose(declare: store => store.Taggregate(TrackedTransient.For<DisposableVocab>().CreatedBy((TaggregateDependencies dependencies) => new DisposableVocab(dependencies))))).Must().Throw<Exception>().Which;
 
       [PCT] public void the_exception_names_the_class() => _thrown.Message.Must().Contain(typeof(DisposableVocab).FullName!);
       [PCT] public void the_exception_says_it_is_IDisposable() => _thrown.Message.Must().Contain("is IDisposable");
@@ -400,6 +400,8 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       sealed class DisposableVocab : Taggregate<DisposableVocab, IStoredVocabTevent, StoredVocabTevent, IStoredVocabTevent<IStoredVocabTevent>, StoredVocabTevent<StoredVocabTevent>>,
                                      ISnapshotable<DisposableVocab, StoredVocabSnapshot>, IDisposable
       {
+         public DisposableVocab(TaggregateDependencies dependencies) : base(dependencies) {}
+
          static readonly TeventRouting<DisposableVocab, IStoredVocabTevent> Appliers = DeclareAppliers(it => it.IgnoreUnhandled<IStoredVocabTevent>());
 
          protected override TeventRouting TeventAppliers => Appliers;
@@ -419,7 +421,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public when_the_vocab_class_is_declared_with_a_registration_whose_factory_takes_a_scoped_service() =>
          _thrown = Invoking(() => Compose(register: registrar => registrar.Register(Scoped.For<VocabDictionary>().CreatedBy(() => new VocabDictionary()),
                                                                                   Singleton.For<VocabReadings>().CreatedBy(() => new VocabReadings())),
-                                          declare: store => store.Taggregate(TrackedTransient.For<StoredVocab>().CreatedBy((VocabDictionary dictionary, VocabReadings readings) => new StoredVocab(dictionary, readings)))))
+                                          declare: store => store.Taggregate(TrackedTransient.For<StoredVocab>().CreatedBy((TaggregateDependencies dependencies, VocabDictionary dictionary, VocabReadings readings) => new StoredVocab(dependencies, dictionary, readings)))))
                   .Must().Throw<Exception>().Which;
 
       [PCT] public void building_the_container_fails_naming_the_scoped_service() => _thrown.Message.Must().Contain($"takes {typeof(VocabDictionary).FullName}, which is Scoped");
@@ -433,7 +435,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public when_the_vocab_class_is_declared_with_a_registration_whose_factory_takes_a_tracked_transient_that_takes_a_scoped_service() =>
          _thrown = Invoking(() => Compose(register: registrar => registrar.Register(Scoped.For<VocabDictionary>().CreatedBy(() => new VocabDictionary()),
                                                                                   TrackedTransient.For<VocabReadings>().CreatedBy((VocabDictionary _) => new VocabReadings())),
-                                          declare: store => store.Taggregate(TrackedTransient.For<StoredVocab>().CreatedBy((VocabReadings readings) => new StoredVocab(new VocabDictionary(), readings)))))
+                                          declare: store => store.Taggregate(TrackedTransient.For<StoredVocab>().CreatedBy((TaggregateDependencies dependencies, VocabReadings readings) => new StoredVocab(dependencies, new VocabDictionary(), readings)))))
                   .Must().Throw<Exception>().Which;
 
       [PCT] public void building_the_container_fails_naming_the_tracked_transient_and_the_scoped_service_it_takes() =>
@@ -447,7 +449,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
 
       public when_the_store_is_stored_in_json_files_in_the_folder_a_scoped_service_gives() =>
          _thrown = Invoking(() => Compose(register: registrar => registrar.Register(Scoped.For<TheFilesFolder>().CreatedBy(() => new TheFilesFolder())),
-                                          declare: store => store.Taggregate(() => new StoredVocab())
+                                          declare: store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                                  .StoredInJsonFiles((TheFilesFolder it) => it.Folder, files => files.FolderOf<StoredVocab>("vocab"))))
                   .Must().Throw<Exception>().Which;
 
@@ -629,8 +631,8 @@ public class Given_a_memory_image_state_store : UniversalTestBase
    {
       public when_the_store_has_an_index_of_every_taggregate_and_an_index_of_the_vocabs_by_keys_of_one_type()
       {
-         Compose(declare: store => store.Taggregate(() => new StoredVocab())
-                                        .Taggregate(() => new StoredSentence())
+         Compose(declare: store => store.Taggregate(dependencies => new StoredVocab(dependencies))
+                                        .Taggregate(dependencies => new StoredSentence(dependencies))
                                         .Index<ITaggregate, string>(taggregate => [taggregate.GetType().Name])
                                         .Index<StoredVocab, string>(vocab => [vocab.Question]));
          InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
@@ -648,7 +650,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       readonly Exception _thrown;
 
       public when_the_store_is_declared_with_two_indexes_of_the_vocabs_by_keys_of_one_type() =>
-         _thrown = Invoking(() => Compose(declare: store => store.Taggregate(() => new StoredVocab())
+         _thrown = Invoking(() => Compose(declare: store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                                  .Index<StoredVocab, string>(vocab => [vocab.Question])
                                                                  .Index<StoredVocab, string>(vocab => [vocab.Meaning])))
                   .Must().Throw<Exception>().Which;
@@ -668,13 +670,14 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          Compose(participation: handle => handle.ForTevent((IStoredVocabMeaningChanged _) => {}));
          InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
          var committed = CommittedVocab(VocabId);
+         var instantiator = Container.RootResolver.Resolve<ITaggregateInstantiator>();
 
          var report = new List<string>
          {
             Measure("an empty unit of work", _ => Container.ScopeFactory.ExecuteUnitOfWork(_ => {})),
             Measure("a unit of work that gets one vocab for update and changes it", iteration => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning(iteration.ToString(CultureInfo.InvariantCulture)))),
-            Measure("copying a vocab through its snapshot", _ => new StoredVocab().RestoreFrom(committed.TakeSnapshot())),
-            Measure("a new vocab, created by its creation tevent", _ => new StoredVocab().PublishCreated(new EntityId(Guid.NewGuid()), "taberu"))
+            Measure("copying a vocab through its snapshot", _ => instantiator.Create<StoredVocab>().RestoreFrom(committed.TakeSnapshot())),
+            Measure("a new vocab, created by its creation tevent", _ => instantiator.Create<StoredVocab>().PublishCreated(new EntityId(Guid.NewGuid()), "taberu"))
          };
          File.AppendAllLines(reportFile, report);
       }

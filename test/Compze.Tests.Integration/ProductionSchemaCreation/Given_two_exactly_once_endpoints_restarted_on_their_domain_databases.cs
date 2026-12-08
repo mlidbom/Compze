@@ -105,7 +105,7 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((ReplyToTheFirst _) => _replyHandlerGate.AwaitPassThroughAsync());
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(() => new CQRS.User()));
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new CQRS.User(dependencies)));
    }
 
    ///<summary>Handles <see cref="TommandToTheSecond"/>.</summary>

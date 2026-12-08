@@ -33,7 +33,7 @@ class Book : Taggregate<Book, IBookTevent, BookTevent, IBookTevent<IBookTevent>,
    readonly Dictionary<string, int> _starsByReader = [];
    readonly LazyCE<string> _heading;
 
-   public Book(BookServices services)
+   public Book(TaggregateDependencies dependencies, BookServices services) : base(dependencies)
    {
       _services = services;
       Chapters = new BookChapters(this);
@@ -51,7 +51,7 @@ class Book : Taggregate<Book, IBookTevent, BookTevent, IBookTevent<IBookTevent>,
 
    public static Book Create(BookServices services, string title, string author)
    {
-      var book = new Book(services);
+      var book = new Book(ContainerTaggregateDependencies.WithTheSystemClock, services);
       book.Publish(new BookTevent.Created(EntityId.New(), title, author));
       return book;
    }

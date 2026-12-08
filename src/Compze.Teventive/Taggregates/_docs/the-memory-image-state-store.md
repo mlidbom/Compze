@@ -12,7 +12,9 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
   `RestoreIdentity`. Restoring applies no tevents.
 - **The whole state in the snapshot.** The store copies a taggregate through its snapshot each time a unit of work gets
   it for update, so what the snapshot misses is lost at the next change.
-- **A function that builds an empty instance,** declared where the store is composed: `User.Empty`.
+- **A function that builds an empty instance,** declared where the store is composed, handed the container's
+  `TaggregateDependencies`: `User.Empty`. The store builds each instance through it, the ones it restores and the ones a
+  unit of work creates.
 - **A restore that shares no mutable state with another.** A load restores many taggregates at the same time, on several
   threads: the function that builds an empty instance, the constructor and `RestoreFrom` run for different users at once.
   Whatever they share, such as a cache in a static field or in a service, must be thread safe.
@@ -27,6 +29,9 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
 [!code-csharp[](taggregate-stores.cs#composing-the-memory-image-state-store)]
 
 - **`Taggregate(User.Empty)`** declares a class the store keeps, by the function that builds empty instances of it.
+  A class whose instances need services of the container is declared by a registration instead, which takes the
+  `TaggregateDependencies` as any other service: `TrackedTransient.For<User>().CreatedBy((TaggregateDependencies
+  dependencies, Dictionary dictionary) => new User(dependencies, dictionary))`.
 - **`StoredInJsonFiles`** keeps a file for each taggregate, in a folder of its class's own, which
   `files => files.FolderOf<User>("users")` declares: a user's file is
   `users/<the first two hex digits of its id>/<its id>.json`. It holds the snapshot as Compze's serializer writes it:

@@ -13,6 +13,8 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 class StoredSentence : Taggregate<StoredSentence, IStoredSentenceTevent, StoredSentenceTevent, IStoredSentenceTevent<IStoredSentenceTevent>, StoredSentenceTevent<StoredSentenceTevent>>,
                        ISnapshotable<StoredSentence, StoredSentenceSnapshot>
 {
+   public StoredSentence(TaggregateDependencies dependencies) : base(dependencies) {}
+
    static readonly TeventRouting<StoredSentence, IStoredSentenceTevent> Appliers = DeclareAppliers(it => it
      .For<IStoredSentenceCreated>(static (sentence, tevent) => sentence.Text = tevent.Text));
 

@@ -1,3 +1,4 @@
+using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -22,10 +23,11 @@ namespace Compze.Tests.Integration.CQRS.TeventStore;
 public class Given_a_user_saved_through_ITeventStore : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings());
-   readonly User _user = new();
+   readonly User _user;
 
    protected Given_a_user_saved_through_ITeventStore()
    {
+      _user = new User(_container.RootResolver.Resolve<TaggregateDependencies>());
       _user.Register("registered@example.com", "password", EntityId.New());
       SaveTheUsersNewTeventsThroughITeventStore();
    }

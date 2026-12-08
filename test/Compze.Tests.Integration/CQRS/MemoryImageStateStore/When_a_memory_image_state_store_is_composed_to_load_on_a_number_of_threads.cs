@@ -13,7 +13,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 public class When_a_memory_image_state_store_is_composed_to_load_on_a_number_of_threads
 {
    static void Compose(Action<MemoryImageStateStoreBuilder> declare) =>
-      TestEnv.DIContainer.CreateTestingContainerBuilder().Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => declare(store.Taggregate(() => new StoredVocab())));
+      TestEnv.DIContainer.CreateTestingContainerBuilder().Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => declare(store.Taggregate(dependencies => new StoredVocab(dependencies))));
 
    [PCT] public void zero_threads_are_refused_naming_the_number() =>
       Invoking(() => Compose(store => store.LoadingOnThreads(0))).Must().Throw<ArgumentException>().Which.Message.Must().Contain("0 were declared");

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.16.0-alpha
 
+- **Breaking: the factory a class is declared with is handed the container's `TaggregateDependencies`:** `store.Taggregate(dependencies => new Vocab(dependencies))`. A class declared by a registration takes them as any other service: `TrackedTransient.For<Vocab>().CreatedBy((TaggregateDependencies dependencies, Dictionary dictionary) => new Vocab(dependencies, dictionary))`. The store builds every instance by the declaration, those a unit of work creates included.
+- **A unit of work creates a taggregate with `ITaggregateStoreUpdater.Create<TTaggregate>()`,** which replaces `Add`: see Compze.Teventive's changelog.
 - **A load builds the indexes on its loading threads too,** no longer on the thread that loads alone: the key functions run for many taggregates at once, each taggregate's for every index of its class, and then the indexes file the taggregates under their keys, many indexes at once. A reload builds them the same way. In Compze's measurement on a machine of 16 cores, 80,000 notes in 18 indexes like JAStudio's loaded from their files in 2.10 s instead of 3.35 s: building the indexes took about 0.4 s instead of about 1.7 s.
 - **Breaking for an index key function that shares mutable state:** a load now runs a key function for many taggregates at the same time, as it runs their restores. Whatever its runs share, such as a cache of its own, must be thread safe. A key function that only reads its taggregate's state, as the documentation has always asked, needs no change.
 

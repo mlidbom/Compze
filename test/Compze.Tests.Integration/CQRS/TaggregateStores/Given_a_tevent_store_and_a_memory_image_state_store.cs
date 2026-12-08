@@ -30,8 +30,8 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
 
    protected Given_a_tevent_store_and_a_memory_image_state_store() =>
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             configureContainer: register => register.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab()).Taggregate(() => new StoredSentence()).Taggregate(StoredDeck.Empty)),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate(() => new User()).Taggregate(() => new TestTaggregate()));
+                                                             configureContainer: register => register.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies)).Taggregate(dependencies => new StoredSentence(dependencies)).Taggregate(StoredDeck.Empty)),
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)).Taggregate(dependencies => new TestTaggregate(dependencies)));
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
 

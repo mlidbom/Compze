@@ -144,7 +144,7 @@ class Note : Taggregate<Note, INoteTevent, NoteTevent, INoteTevent<INoteTevent>,
    protected override TeventRouting TeventAppliers => NoteAppliers;
    protected override TeventRouting TeventHandlers => NoteHandlers;
 
-   protected Note() {}
+   protected Note(TaggregateDependencies dependencies) : base(dependencies) {}
 
    public string Name { get; private set; } = "";
 
@@ -184,7 +184,7 @@ class VocabNote : Note
    readonly VocabSense.ICollectionManager _senses;
    readonly VocabExample.ICollectionManager _examples;
 
-   VocabNote()
+   VocabNote(TaggregateDependencies dependencies) : base(dependencies)
    {
       Forms = new FormsComponent(this);
       _senses = VocabSense.CreateSelfManagingCollection(this);
@@ -208,14 +208,14 @@ class VocabNote : Note
 
    public static VocabNote Create()
    {
-      var vocab = new VocabNote();
+      var vocab = new VocabNote(ContainerTaggregateDependencies.WithTheSystemClock);
       vocab.PublishCreated();
       return vocab;
    }
 
    public static VocabNote LoadFromHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history)
    {
-      var vocab = new VocabNote();
+      var vocab = new VocabNote(ContainerTaggregateDependencies.WithTheSystemClock);
       ((ITaggregate)vocab).LoadFromHistory(history);
       return vocab;
    }

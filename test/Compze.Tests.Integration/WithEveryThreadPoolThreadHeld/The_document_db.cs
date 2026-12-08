@@ -30,7 +30,7 @@ public class The_document_db : UniversalTestBase
    const string NewNameOfTheDog = "Fido the second";
 
    readonly IDependencyInjectionContainer _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                                                                    declareTeventStoreTaggregates: store => store.Taggregate(() => new CQRS.User()));
+                                                                                                    declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new CQRS.User(dependencies)));
    readonly Dog _dog = new() { Name = "Fido" };
    readonly EntityId _userId = EntityId.New();
 

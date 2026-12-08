@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Transactions;
 using Compze.Abstractions;
-using Compze.Abstractions.Time;
 using JetBrains.Annotations;
 using Compze.Tests.Infrastructure.Matrix;
 using static Compze.Hosting.Testing.Wiring.ContainerCloner;
@@ -48,7 +47,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
       //The user's tevents declare no delivery guarantee, so the spy subscribes synchronously to every taggregate tevent.
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              composeEngine: engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((ITaggregateTevent tevent) => _teventSpy.Receive(tevent))),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate(() => new User()));
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)));
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
@@ -336,28 +335,24 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    [PCT]
    public void TeventsArePublishedImmediatelyOnTaggregateChanges()
    {
-      //Published with the time frozen, so that their time stamps have the microsecond precision that every supported database keeps.
-      UtcTimeSource.Test.FrozenAtUtcNow().Run(() =>
+      UseInTransactionalScope(session =>
       {
-         UseInTransactionalScope(session =>
-         {
-            RegisterUsers(session, 1.Through(3));
-            _teventSpy.DispatchedTessages.Count().Must().Be(6);
-         });
+         RegisterUsers(session, 1.Through(3));
+         _teventSpy.DispatchedTessages.Count().Must().Be(6);
+      });
 
-         UseInTransactionalScope(session =>
-         {
-            _teventSpy.DispatchedTessages.Count().Must().Be(6);
-            RegisterUsers(session, 4.Through(6));
-            _teventSpy.DispatchedTessages.Count().Must().Be(12);
-         });
+      UseInTransactionalScope(session =>
+      {
+         _teventSpy.DispatchedTessages.Count().Must().Be(6);
+         RegisterUsers(session, 4.Through(6));
+         _teventSpy.DispatchedTessages.Count().Must().Be(12);
+      });
 
-         UseInTransactionalScope(session =>
-         {
-            _teventSpy.DispatchedTessages.Count().Must().Be(12);
-            RegisterUsers(session, 7.Through(9));
-            _teventSpy.DispatchedTessages.Count().Must().Be(18);
-         });
+      UseInTransactionalScope(session =>
+      {
+         _teventSpy.DispatchedTessages.Count().Must().Be(12);
+         RegisterUsers(session, 7.Through(9));
+         _teventSpy.DispatchedTessages.Count().Must().Be(18);
       });
 
       _container.ExecuteUnitOfWork(unitOfWork =>

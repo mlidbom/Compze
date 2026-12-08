@@ -43,8 +43,8 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          FolderWasResolved = true;
          return new TheFilesFolder(_folder);
       }));
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(() => new StoredVocab())
-                                                 .Taggregate(() => new StoredSentence())
+      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
+                                                 .Taggregate(dependencies => new StoredSentence(dependencies))
                                                  .Index<StoredVocab, string>(vocab => [vocab.Question])
                                                  .StoredInJsonFiles((TheFilesFolder it) => it.Folder, files => files.OnAFileSystemInMemory()
                                                                                                                          .FolderOf<StoredVocab>("vocab")
