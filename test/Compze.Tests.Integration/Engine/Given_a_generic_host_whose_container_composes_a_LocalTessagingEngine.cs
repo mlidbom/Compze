@@ -28,7 +28,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
    public class when_the_host_disposes_its_service_provider_without_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe : Given_a_generic_host_whose_container_composes_a_LocalTessagingEngine
    {
       readonly IServiceProvider _hostsServiceProvider;
-      Exception? _failureOfTheDisposal;
+      InvalidOperationException? _failureOfTheDisposal;
 
       public when_the_host_disposes_its_service_provider_without_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe()
       {
@@ -51,7 +51,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
          {
             await ((IAsyncDisposable)_hostsServiceProvider).DisposeAsync();
          }
-         catch(Exception failure)
+         catch(InvalidOperationException failure)
          {
             _failureOfTheDisposal = failure;
          }
