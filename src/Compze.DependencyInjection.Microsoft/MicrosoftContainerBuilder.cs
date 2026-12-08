@@ -67,23 +67,19 @@ public sealed class MicrosoftContainerBuilder : ContainerBuilder, IMicrosoftBuil
       }
    }
 
-   protected override DependencyInjectionContainer BuildInternal()
-   {
-      // Auto-register intrinsic container types via closures that will be filled after build
-      MicrosoftContainer? builtContainer = null;
-      // ReSharper disable AccessToModifiedClosure
-      _services.AddSingleton<IDependencyInjectionContainer>(_ => builtContainer!);
-      _services.AddSingleton<IRootResolver>(_ => builtContainer!);
-      _services.AddSingleton<IScopeFactory>(_ => builtContainer!);
-      _services.AddSingleton(_ => builtContainer!);
-      // ReSharper restore AccessToModifiedClosure
-
-      var serviceProvider = _services.BuildServiceProvider(new ServiceProviderOptions
+   protected override DependencyInjectionContainer BuildInternal() =>
+      new MicrosoftContainer(RegisteredComponents(), container =>
       {
-         ValidateScopes = !Options.AllowScopedResolutionFromRoot
+         //Registered as instances, which the service provider never disposes: disposing the container disposes the service
+         //provider, never the other way around, as in the Autofac adapter.
+         _services.AddSingleton<IDependencyInjectionContainer>(container);
+         _services.AddSingleton<IRootResolver>(container);
+         _services.AddSingleton<IScopeFactory>(container);
+         _services.AddSingleton(container);
+         return _services.BuildServiceProvider(new ServiceProviderOptions
+         {
+            ValidateScopes = !Options.AllowScopedResolutionFromRoot
+         });
       });
-      builtContainer = new MicrosoftContainer(serviceProvider, RegisteredComponents());
-      return builtContainer;
-   }
    IServiceCollection IMicrosoftBuilderInternals.ServiceCollection => _services;
 }

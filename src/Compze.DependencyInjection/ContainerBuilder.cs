@@ -2,6 +2,7 @@ using System.Reflection;
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.LinqCE;
+using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection._private;
 
 namespace Compze.DependencyInjection;
@@ -27,12 +28,15 @@ public abstract class ContainerBuilder : IContainerBuilder
       Options = options ?? ContainerOptions.Default;
       AddAssociatedRegistrations();
       SupplyTheSystemClockUnlessAClockIsRegistered();
+      var stopsThatPrecedeDisposal = SupplyItsStopsThatPrecedeDisposal();
       AddComponentSetRegistrations();
       AssertLifeStyleCombinationsAreValid();
       AssertTheRootCanResolveTheServicesResolvedFromIt();
       AssertNoSingularDependenciesOnComponentSetTypes();
       RegisterInContainer([.._registeredComponents]);
-      return BuildInternal();
+      var container = BuildInternal();
+      container.StopsThatPrecedeDisposal = stopsThatPrecedeDisposal;
+      return container;
    }
 
    void AddAssociatedRegistrations()
@@ -87,6 +91,15 @@ public abstract class ContainerBuilder : IContainerBuilder
    void SupplyTheSystemClockUnlessAClockIsRegistered()
    {
       if(!IsRegistered(typeof(TimeProvider))) _registeredComponents.Add([ComponentRegistration.TheSystemClockAsTheContainersDefault()]);
+   }
+
+   ///<summary>Every container has <see cref="StopsThatPrecedeDisposal"/> of its own, registered in it for the singletons whose stop<br/>
+   /// needs it to add their stops to.</summary>
+   StopsThatPrecedeDisposal SupplyItsStopsThatPrecedeDisposal()
+   {
+      var stopsThatPrecedeDisposal = new StopsThatPrecedeDisposal();
+      _registeredComponents.Add([ComponentRegistration.TheContainersStopsThatPrecedeDisposal(stopsThatPrecedeDisposal)]);
+      return stopsThatPrecedeDisposal;
    }
 
    void AssertLifeStyleCombinationsAreValid() =>

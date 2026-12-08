@@ -1,7 +1,11 @@
+using System.Runtime.ExceptionServices;
 using Compze.Contracts;
+using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 
 namespace Compze.DependencyInjection;
 
@@ -65,7 +69,7 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
 
    ///<summary>The registrations a clone or a child container copies: all but the defaults the container supplied itself, which it<br/>
    /// supplies again when it is built, unless a registration of its own supplies the service.</summary>
-   IEnumerable<ComponentRegistration> RegistrationsToCopy() => _registrations.Where(it => !it.IsADefaultTheContainerSupplied);
+   IEnumerable<ComponentRegistration> RegistrationsToCopy() => _registrations.Where(it => !it.IsSuppliedByTheContainerItself);
 
    IContainerBuilder IDependencyInjectionContainer.CreateChildContainerBuilder() => CreateChildContainerBuilder();
 
@@ -115,6 +119,85 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
 
    protected abstract ContainerBuilder CreateConcreteBuilder();
 
-   public abstract void Dispose();
-   public abstract ValueTask DisposeAsync();
+   ///<summary>The stops this container runs as the first step of its disposal: set by the <see cref="ContainerBuilder"/> that built it.</summary>
+   internal StopsThatPrecedeDisposal StopsThatPrecedeDisposal { private get; set; } = null!;
+
+   bool _disposalHasBegun;
+
+   ///<summary>Disposes the container, as <see cref="IDependencyInjectionContainer"/> says. First, while it still begins scopes, it stops<br/>
+   /// the singletons whose stop needs it, such as a Tessaging engine that has tevents left for its observers to observe, and waits<br/>
+   /// for them, holding this thread. Disposing a disposed container does nothing.</summary>
+   ///<remarks>A failure to stop doesn't keep the components from being disposed: it is thrown afterwards, with the failures to<br/>
+   /// dispose them, if any, in an <see cref="AggregateException"/>.</remarks>
+   public void Dispose()
+   {
+      if(_disposalHasBegun) return;
+      _disposalHasBegun = true;
+
+      //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it holds
+      //   this thread, and stalls while the thread pool is busy, when a stop has work left. See
+      //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
+      var failureToStop = FailureOf(() => StopsThatPrecedeDisposal.RunAsync().WaitUnwrappingException());
+      var failureToDispose = FailureOf(DisposeComponents);
+      ThrowFailures(failureToStop, failureToDispose);
+   }
+
+   ///<summary>Disposes the container, as <see cref="IDependencyInjectionContainer"/> says. First, while it still begins scopes, it stops<br/>
+   /// the singletons whose stop needs it, such as a Tessaging engine that has tevents left for its observers to observe, and awaits<br/>
+   /// them: it may then go on disposing on the thread that the last of them completed on. Disposing a disposed container does nothing.</summary>
+   ///<remarks>A failure to stop doesn't keep the components from being disposed: it is thrown afterwards, with the failures to<br/>
+   /// dispose them, if any, in an <see cref="AggregateException"/>.</remarks>
+   public async ValueTask DisposeAsync()
+   {
+      if(_disposalHasBegun) return;
+      _disposalHasBegun = true;
+
+      var failureToStop = await FailureOfAsync(StopsThatPrecedeDisposal.RunAsync).caf();
+      var failureToDispose = await FailureOfAsync(() => DisposeComponentsAsync().AsTask()).caf();
+      ThrowFailures(failureToStop, failureToDispose);
+   }
+
+   ///<summary>Disposes every component the container created, as <see cref="IDependencyInjectionContainer"/> says: called once, by<br/>
+   /// <see cref="Dispose"/>, after the stops that precede it.</summary>
+   protected abstract void DisposeComponents();
+
+   ///<summary>Disposes every component the container created, as <see cref="IDependencyInjectionContainer"/> says: called once, by<br/>
+   /// <see cref="DisposeAsync"/>, after the stops that precede it.</summary>
+   protected abstract ValueTask DisposeComponentsAsync();
+
+   static Exception? FailureOf(Action action)
+   {
+      try
+      {
+         action();
+         return null;
+      }
+#pragma warning disable CA1031 // The components are disposed even when the stops fail, and every failure is thrown once they have been.
+      catch(Exception failure)
+#pragma warning restore CA1031
+      {
+         return failure;
+      }
+   }
+
+   static async Task<Exception?> FailureOfAsync(Func<Task> action)
+   {
+      try
+      {
+         await action().caf();
+         return null;
+      }
+#pragma warning disable CA1031 // The components are disposed even when the stops fail, and every failure is thrown once they have been.
+      catch(Exception failure)
+#pragma warning restore CA1031
+      {
+         return failure;
+      }
+   }
+
+   static void ThrowFailures(Exception? failureToStop, Exception? failureToDispose)
+   {
+      if(failureToStop != null && failureToDispose != null) throw new AggregateException(failureToStop, failureToDispose);
+      if((failureToStop ?? failureToDispose) is {} failure) ExceptionDispatchInfo.Throw(failure);
+   }
 }

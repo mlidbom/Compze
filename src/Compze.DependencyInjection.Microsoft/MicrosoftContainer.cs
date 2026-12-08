@@ -10,9 +10,11 @@ public sealed class MicrosoftContainer : DependencyInjectionContainer, IRootReso
    readonly ServiceProvider _serviceProvider;
    bool _isDisposed;
 
-   internal MicrosoftContainer(ServiceProvider serviceProvider, IReadOnlyList<ComponentRegistration> registrations)
+   ///<summary>Creates the container, whose <see cref="ServiceProvider"/> <paramref name="buildTheServiceProviderServing"/> builds,<br/>
+   /// given the container to serve as the container's own services.</summary>
+   internal MicrosoftContainer(IReadOnlyList<ComponentRegistration> registrations, Func<MicrosoftContainer, ServiceProvider> buildTheServiceProviderServing)
       : base(registrations) =>
-      _serviceProvider = serviceProvider;
+      _serviceProvider = buildTheServiceProviderServing(this);
 
    protected override MicrosoftContainerBuilder CreateCloneContainerBuilder() => (MicrosoftContainerBuilder)base.CreateCloneContainerBuilder();
 
@@ -48,26 +50,20 @@ public sealed class MicrosoftContainer : DependencyInjectionContainer, IRootReso
 
    IServiceProvider IMicrosoftContainerInternals.ServiceProvider => _serviceProvider;
 
-   public override void Dispose()
+   protected override void DisposeComponents()
    {
-      if(!_isDisposed)
-      {
-         _isDisposed = true;
-         //todo:urgent: blocks on DisposeAsync. Decided 2026-11-14: a synchronous Dispose throws here instead, as
-         //   dev_docs/TODO/container-disposal-of-async-only-components.md says (Magnus, 2026-11-24).
+      _isDisposed = true;
+      //todo:urgent: blocks on DisposeAsync. Decided 2026-11-14: a synchronous Dispose throws here instead, as
+      //   dev_docs/TODO/container-disposal-of-async-only-components.md says (Magnus, 2026-11-24).
 #pragma warning disable VSTHRD002 // A synchronous Dispose of a component that is only asynchronously disposable.
-         _serviceProvider.DisposeAsync().AsTask().GetAwaiter().GetResult();
+      _serviceProvider.DisposeAsync().AsTask().GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
-      }
    }
 
-   public override async ValueTask DisposeAsync()
+   protected override async ValueTask DisposeComponentsAsync()
    {
-      if(!_isDisposed)
-      {
-         _isDisposed = true;
-         await _serviceProvider.DisposeAsync().caf();
-      }
+      _isDisposed = true;
+      await _serviceProvider.DisposeAsync().caf();
    }
 
    protected override ContainerBuilder CreateConcreteBuilder() => new MicrosoftContainerBuilder();
