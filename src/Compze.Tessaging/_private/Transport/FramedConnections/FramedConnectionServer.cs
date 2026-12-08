@@ -2,6 +2,7 @@ using Compze.Contracts;
 using Compze.Internals.Logging;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Threading;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
@@ -9,20 +10,25 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 ///<summary>Serves the duplex connections the transport's <see cref="IConnectionListener"/> accepts, and groups them by<br/>
 /// client instance. A reconnect shares the same execution window as work on the old connection until that work<br/>
 /// actually ends, and supersedes the old connection when the server still holds it.</summary>
+///<remarks>Each connection is served by a task of the endpoint's <see cref="ITaskRunner"/>, so a failure that ends serving it,<br/>
+/// other than the connection's own end (<see cref="ConnectionEnded"/>) and a malformed frame, is the endpoint's fatal failure<br/>
+/// (<see cref="FatalFailures"/>): the endpoint stops on it, rather than go on with the failure seen by no one.</remarks>
 sealed class FramedConnectionServer : IAsyncDisposable
 {
    readonly IConnectionListener _listener;
    readonly TransportRequestHandlerMap _handlers;
+   readonly ITaskRunner _taskRunner;
    readonly Dictionary<Guid, ServerPeer> _peers = new();
    readonly CancellationTokenSource _cancellationSource = new();
    readonly IMonitor _monitor = IMonitor.New();
    readonly HashSet<Task> _connectionReaders = [];
    bool _listening;
 
-   public FramedConnectionServer(IConnectionListener listener, TransportRequestHandlerMap handlers)
+   public FramedConnectionServer(IConnectionListener listener, TransportRequestHandlerMap handlers, ITaskRunner taskRunner)
    {
       _listener = listener;
       _handlers = handlers;
+      _taskRunner = taskRunner;
    }
 
    ///<summary>The address clients connect to. Read it once <see cref="StartAsync"/> has run: a transport whose address is<br/>
@@ -68,7 +74,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
    {
       var readToEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       _monitor.Locked(() => _connectionReaders.Add(readToEnd.Task));
-      _ = ServeConnectionThenDisposeAsync(connection, readToEnd);
+      _taskRunner.Run($"Serving a connection at {Address.Uri}", () => ServeConnectionThenDisposeAsync(connection, readToEnd));
    }
 
    async Task ServeConnectionThenDisposeAsync(Stream connection, TaskCompletionSource readToEnd)
@@ -122,9 +128,9 @@ sealed class FramedConnectionServer : IAsyncDisposable
       {
          this.Log().Warning(malformed, "Closed a connection with an invalid protocol frame.");
       }
-      catch(OperationCanceledException) {} //Stopping: in-flight conversations are interrupted by our own cancellation token.
+      catch(OperationCanceledException) {} //Stopping interrupts in-flight conversations through our own cancellation token. Over a pipe, closing the connection under a read cancels the read too.
       catch(ObjectDisposedException) {} //A failed reply closes its connection, and so does a newer connection of its client instance.
-      catch(IOException) {} //The client vanished mid-conversation: its process ended, or over TCP its machine or the network between them went away. A peer disappearing is a real runtime condition no server can prevent; the client side is the one that observes and handles the failure.
+      catch(IOException ended) when(ConnectionEnded.Explains(ended)) {} //The client closed or vanished mid-conversation, or the server closed the connection. The client side is the one that observes and handles the failure.
    }
 
    ///<summary>Logs that a client of another version of the protocol was refused, for whoever deploys the two, and tells the<br/>

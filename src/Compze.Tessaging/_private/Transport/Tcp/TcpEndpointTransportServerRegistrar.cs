@@ -19,5 +19,5 @@ static class TcpEndpointTransportServerRegistrar
          : registrar.Register(TransportRequestHandlerMap.RegisterWith)
                     .Register(
                        Singleton.For<IEndpointTransportServer>()
-                                .CreatedBy((TransportRequestHandlerMap handlerMap, ITaskRunner taskRunner) => new FramedConnectionEndpointTransportServer(new TcpConnectionListener(listenOn, taskRunner), handlerMap)));
+                                .CreatedBy((TransportRequestHandlerMap handlerMap, ITaskRunner taskRunner) => new FramedConnectionEndpointTransportServer(new TcpConnectionListener(listenOn, taskRunner), handlerMap, taskRunner)));
 }
