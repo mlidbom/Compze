@@ -4,6 +4,10 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.15.3-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.33.2-alpha (was 0.33.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.15.2-alpha
 
 - **An `EndpointRegistryServer` started on port 0 binds once more when Windows fails the bind with WSAENOBUFS (10055),** as Compze.Tessaging's TCP endpoints now do: see its changelog. On Windows machines with Hyper-V, about one start in 16,000 failed so.
