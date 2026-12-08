@@ -12,13 +12,16 @@ namespace Compze.Tessaging.Engine;
 /// An endpoint composition has no <see cref="ILocalTessagingEngine"/>: an endpoint's own stop stops its engine.</remarks>
 public interface ILocalTessagingEngine
 {
-   ///<summary>Stops the engine: waits, holding no thread, until every tevent committed so far has been observed by every<br/>
-   /// observer that observes it, including what the observers themselves publish meanwhile. From then on the engine refuses<br/>
-   /// to publish tevents, since no observer would observe them. Disposes nothing: dispose the container afterwards as usual.<br/>
-   /// Stopping a stopped engine does nothing more.</summary>
-   ///<param name="cancellationToken">Ends the wait before the observers have caught up. The engine then has not stopped: it<br/>
-   /// goes on publishing, its observers go on observing, and a later stop, or the container's disposal, waits for them.</param>
-   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before every observer had caught up.</exception>
+   ///<summary>Stops the engine: refuses every unit of work that would begin publishing a tevent from now on, waits for those that<br/>
+   /// began before to commit or roll back, then waits, holding no thread, until every tevent committed has been observed by every<br/>
+   /// observer that observes it. A refused unit of work gets an <see cref="InvalidOperationException"/> at the publish, so it rolls<br/>
+   /// back, and so does a unit of work that would begin publishing once the engine has stopped, since no observer would observe what<br/>
+   /// it publishes. Disposes nothing: dispose the container afterwards as usual. Stopping a stopped engine does nothing more.</summary>
+   ///<remarks>An observer that publishes while the stop waits for the observers is refused too: its failure is reported as any<br/>
+   /// observer's is.</remarks>
+   ///<param name="cancellationToken">Ends the wait before the units of work and the observers have caught up. The engine then has<br/>
+   /// not stopped: it goes on publishing, its observers go on observing, and a later stop, or the container's disposal, waits for them.</param>
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before every unit of work and observer had caught up.</exception>
    Task StopAsync(CancellationToken cancellationToken = default);
 
    ///<summary>Waits, holding no thread, until no tessage is in flight in the engine. Leaves the engine running: such as for<br/>

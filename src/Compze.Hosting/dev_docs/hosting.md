@@ -209,8 +209,9 @@ endpoints join one domain database (the whole story:
   crash recovery needs no waiting and no manual cleanup — while a claimant finding the lock held has proof
   of a live holder and fails its start loud, immediately
   (`EndpointAlreadyRunningInAnotherProcessException`, naming the holder); no pause, however long, can make a
-  live holder look dead. The lock is released at disposal, after the observation drain, once nothing in the
-  process writes to the domain database.
+  live holder look dead. The lock is released last in the endpoint's stop, after the stop has closed the engine to
+  units of work that would begin publishing or sending, joined those that began before, and drained the observers:
+  once nothing in the process publishes or sends to the domain database.
 
 Because endpoints start in parallel under the host, several endpoints' first boot against one fresh domain
 database creates the shared schemas concurrently — schema creation therefore serializes under the engine's

@@ -160,8 +160,9 @@ partial class Outbox : IOutbox
    public async Task StopAsync()
    {
       State.Assert(_running);
-      //bug: An application-owned unit of work can save and commit an outbox row after the successor loaded its
-      //   backlog. Close admission to new saves and join transactions already admitted before giving up ownership.
+      //A unit of work may still save and commit rows after this: the endpoint's stop closes the engine's admission of units of
+      //work, which refuses every send or publish that would begin, and joins those admitted, before it gives up its process
+      //lock. So every row is written before the endpoint's next process loads its backlog.
       _running = false;
       this.Log().Info("Stopped");
       await Task.CompletedTask.caf();

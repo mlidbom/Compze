@@ -56,6 +56,9 @@ public abstract partial class Endpoint
 
       internal void Start() => _ = FinishAsync();
 
+      ///<summary>The endpoint, as the refusals of what comes after its stop name it.</summary>
+      string WhatItsStopStops => $"Endpoint '{_endpoint._configuration.Name}' ({_endpoint.Id})";
+
       async Task FinishAsync()
       {
          var work = Task.Run(() => TransactionScopeCe.SuppressAmbientAsync(RunPhasesAsync));
@@ -128,7 +131,8 @@ public abstract partial class Endpoint
             await PhaseAsync("stopping its transport", _endpoint.StopListeningAsync).caf();
             await PhaseAsync("draining its inbox", () => _endpoint.DrainTheInboxAsync(_abortDrain.Token)).caf();
             await PhaseAsync("draining administration tevents", () => _endpoint.ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync()).caf();
-            await PhaseAsync("draining tevent observers", () => _endpoint.ServiceLocator.Resolve<TeventObservationDispatcher>().DrainAsync(WaitTimeout.Infinite)).caf();
+            await PhaseAsync("closing it to units of work that would begin publishing or sending", () => _endpoint.ServiceLocator.Resolve<AdmissionOfUnitsOfWork>().CloseAsync(WhatItsStopStops, unitsOfWork => ReportStopPhase(WaitingForTheUnitsOfWorkAdmitted(unitsOfWork)), CancellationToken.None)).caf();
+            await PhaseAsync("draining tevent observers", () => _endpoint.ServiceLocator.Resolve<TeventObservationDispatcher>().StopAsync(WhatItsStopStops, WaitTimeout.Infinite, CancellationToken.None)).caf();
          }
          finally
          {
@@ -144,6 +148,11 @@ public abstract partial class Endpoint
          if(failures.Count != 0) throw new AggregateException(failures);
 
          void ReportStopPhase(string description) => _timeline.Began(description);
+
+         static string WaitingForTheUnitsOfWorkAdmitted(IReadOnlyList<string> unitsOfWork) =>
+            $"waiting for units of work that began publishing or sending through it to end: {string.Join("; ", unitsOfWork)}. The stop refuses any "
+          + "other that would begin, and waits for these, so that what they commit is observed, and written before it gives up its process lock. "
+          + "Stop the work that runs through the endpoint, or wait for it to end, before stopping the endpoint";
 
          async Task PhaseAsync(string description, Func<Task> phase)
          {

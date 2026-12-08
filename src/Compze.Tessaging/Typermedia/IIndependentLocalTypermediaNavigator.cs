@@ -17,6 +17,9 @@ namespace Compze.Tessaging.Typermedia;
 /// runs no handler. A tommand's unit of work commits only if the token is still uncancelled once the handler has returned,<br/>
 /// so a cancelled call rolls back what its handler did, even when the handler ignored the token. A cancelled call throws<br/>
 /// <see cref="OperationCanceledException"/>.</remarks>
+///<remarks>Once the engine's stop has begun, an endpoint's (<see cref="Endpoints.IEndpoint.StopAsync"/>) or a plain container's<br/>
+/// (<see cref="Engine.ILocalTessagingEngine.StopAsync"/>), a tommand is refused before its handler runs, with an<br/>
+/// <see cref="InvalidOperationException"/> that names what stopped: nothing commits through a stopped engine. A tuery still runs.</remarks>
 ///<remarks>The synchronous <c>Execute</c> runs only a handler registered in its synchronous form, as<br/>
 /// <see cref="ILocalTypermediaNavigatorSession"/>'s does: one registered in its asynchronous form makes it throw an<br/>
 /// <see cref="InvalidOperationException"/> before the handler runs. <c>ExecuteAsync</c> runs either form.</remarks>
