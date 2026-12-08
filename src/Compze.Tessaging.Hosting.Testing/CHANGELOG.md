@@ -4,9 +4,12 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.17.4-alpha
+## 0.17.5-alpha
 
 - **A test process leaves no files in the temp folder once it exits: each `TestingEndpointHost`'s endpoint registry, and the tommand runner locks of its endpoints with nontransactional at-least-once tommand handlers, are kept in a directory of the test process's own, `Compze/Tests/<process id>` under the temp folder, which the process deletes as it exits.** Before, a host whose disposal never ran, as when its test failed first, left its registry in `Compze/Tests/TestingHostEndpointRegistries` for good, and every test process's tommand runner locks were kept in `Compze/Tests/TommandRunners`. A file still open as the process exits, such as one of a host that was never disposed, can't be deleted on Windows: the process deletes the rest, and names what it left on standard error, which VSTest keeps in the run's TRX file. A process that is killed, or crashes, leaves its directory behind. A process the test process starts inherits the directory through the environment variable `COMPZE_TEST_PROCESS_DIRECTORY`, keeps its testing hosts' files there, and leaves deleting it to the test process. Since each test process now has a tommand runner lock folder of its own, a test database that outlives its test process, rather than one a test pool resets, can hold an endpoint's tommand runner left open by a test process that was killed, which the next test process won't take over, as on another machine. Once no test process of an earlier version runs on the machine, delete `Compze/Tests/TestingHostEndpointRegistries` and `Compze/Tests/TommandRunners` under the temp folder: nothing uses them any more.
+
+## 0.17.4-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.15.4-alpha (was 0.15.3-alpha), Compze.Tessaging 0.33.3-alpha (was 0.33.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.17.3-alpha
