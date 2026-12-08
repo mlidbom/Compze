@@ -2,6 +2,7 @@ using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Teventive.TaggregateStores._private;
 
 namespace Compze.Teventive.TaggregateStores._internal;
 
