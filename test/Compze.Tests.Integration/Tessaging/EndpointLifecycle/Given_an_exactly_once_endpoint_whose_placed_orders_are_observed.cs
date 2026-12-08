@@ -109,13 +109,14 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
          await _gateAfterPlacingAnOrder.AwaitQueueLengthEqualToAsync(1);
 
          var stopping = _endpoint.StopAsync();
+         var observedWhenTheStopCompleted = stopping.ContinueWith(_ => _observerGate.Passed, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
          //Time enough for a stop that didn't wait for the unit of work to complete.
          _theStopCompletedWhileTheUnitOfWorkWasHeld = await stopping.CompletesWithinAsync(TimeSpan.FromMilliseconds(500));
          _gateAfterPlacingAnOrder.Open();
 
          _failureOfTheUnitOfWork = await FailureOf(placing);
          await stopping;
-         _observedWhenTheStopCompleted = _observerGate.Passed;
+         _observedWhenTheStopCompleted = await observedWhenTheStopCompleted;
       }
 
       static async Task<Exception?> FailureOf(Task task)

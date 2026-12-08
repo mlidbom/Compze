@@ -38,6 +38,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          await _gateAfterPublishing.AwaitQueueLengthEqualToAsync(1);
 
          var stopping = Container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
+         var observedWhenTheStopCompleted = stopping.ContinueWith(_ => _observedSequenceNumbers.ToArray(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
          //Time enough for a stop that didn't wait for the unit of work to complete.
          _theStopCompletedWhileTheUnitOfWorkWasHeld = await stopping.CompletesWithinAsync(TimeSpan.FromMilliseconds(500));
          try { Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(2))); }
@@ -46,7 +47,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _gateAfterPublishing.Open();
          await publishing;
          await stopping;
-         _observedWhenTheStopCompleted = [.._observedSequenceNumbers];
+         _observedWhenTheStopCompleted = await observedWhenTheStopCompleted;
       }
 
       [PCT] public void the_stop_does_not_complete_while_the_unit_of_work_is_held() => _theStopCompletedWhileTheUnitOfWorkWasHeld.Must().BeFalse();
