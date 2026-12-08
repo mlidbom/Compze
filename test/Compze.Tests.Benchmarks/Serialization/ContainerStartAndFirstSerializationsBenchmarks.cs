@@ -66,10 +66,11 @@ public class ContainerStartAndFirstSerializationsBenchmarks
    }
 
    ///<summary>Composes a container with every serializer and resolves each, serializing nothing.</summary>
-   [Benchmark] public int StartAContainer()
+   [Benchmark] public object[] StartAContainer()
    {
       using var container = AContainerWithEverySerializer();
-      return EverySerializer.Count(it => container.RootResolver.Resolve(it) != null);
+      var resolver = container.RootResolver;
+      return [..EverySerializer.Select(resolver.Resolve)];
    }
 
    ///<summary>Composes a container with every serializer, resolves each, and writes and reads a note: its snapshot, in each of the two shapes<br/>
