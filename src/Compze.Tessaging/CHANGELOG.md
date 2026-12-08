@@ -4,9 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.33.2-alpha
+## 0.33.3-alpha
 
 - **An endpoint's stop no longer waits for other endpoints that use the tommand runner lock folder: a stop only releases its lock file, and each process deletes the lock files no process holds once, as it starts its first endpoint with nontransactional at-least-once tommand handlers.** In 0.33.2-alpha a stop deleted its lock file under the folder's `lock-domain.lock`, and every start held that lock while it went through the whole folder. With dozens of endpoints starting and stopping at once in one process, stops waited for the starts past the 5 seconds a forced stop allows, and failed. Now the folder holds at most the lock files of the endpoints started since a process last started its first, and a process's later starts hold `lock-domain.lock` only to take their own lock file. When the folder is large, as on a machine where an earlier version left many files, a process's first start is slow once, while it deletes them, and other processes' starts wait for it; stops never wait.
+
+## 0.33.2-alpha
+
 - **An endpoint with nontransactional at-least-once tommand handlers deletes its tommand runner lock file, and the holder description beside it, when it stops cleanly; and every start of such an endpoint deletes those that no process holds.** Every start left a file `<endpoint id>-<store id>.lock` and its `.holder` in `Compze/TommandRunners` under the account's local application data, one per store an endpoint ever ran with. A machine that ran many, such as one running specifications, gathered millions, and an endpoint's start then took tens of seconds. A lock file is now taken and deleted only under the folder's `lock-domain.lock`, so that no process can hold a deleted lock file while another holds the one created anew at its path. `lock-domain.lock` and `lock-domain.id` are never deleted. A process of an earlier version takes its lock file without `lock-domain.lock`: run no earlier version on the machine alongside this one.
 
 ## 0.33.1-alpha
