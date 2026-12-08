@@ -76,8 +76,8 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    /// it holds may not be on the disk yet.</summary>
    IDisposable TakeTheStoresLock()
    {
-      var theLock = _files.TryTakeTheStoresLock(_jsonFiles.OwnFolder, StorageHeldByAnotherMemoryImage.PurposeOfTheLock(_jsonFiles.Folder), _waitForTheFiles)
-                 ?? throw StorageHeldByAnotherMemoryImage.Refusal(_jsonFiles.Folder, _files.HolderOfTheStoresLock(_jsonFiles.OwnFolder), _waitForTheFiles);
+      var theLock = _files.TryTakeTheStoresLock(_jsonFiles.OwnFolder, StorageHeldByAnother.PurposeOfTheLock(_jsonFiles.Folder), _waitForTheFiles)
+                 ?? throw StorageHeldByAnother.Refusal(_jsonFiles.Folder, _files.HolderOfTheStoresLock(_jsonFiles.OwnFolder), _waitForTheFiles);
       return new Disposable(() =>
       {
          try

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.16.1-alpha
 
+- **Internal, for Compze.Teventive.MemoryImageStateStore's SQL packages: a process lock can be held for a step that runs on the session that holds it, and released after it,** the session then ended rather than given back to its pool. Nothing a consumer of this package sees changed.
 - **Internal, for Compze.Teventive.MemoryImageStateStore's SQL packages: taking a process lock can run a step on the session that holds it, before the hold is handed out.** Nothing a consumer of this package sees changed.
 
 ## 0.16.0-alpha

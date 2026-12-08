@@ -59,6 +59,24 @@ and .MySql have the others. The rows are written in the unit of work's database 
 with whatever else the unit of work writes to the database. Declared with no storage, with only `Taggregate(...)`, the
 store keeps its taggregates in memory only.
 
+### Holding the tables for a batch
+
+A change to the rows themselves, such as renaming the name a class is declared with, must run while no memory image
+holds them. `ITaggregateTables.RunHoldingTheTablesAsync` holds the tables with the lock a memory image's first load
+takes, and runs the batch on the database session that holds the lock. The container needs only the domain database and
+the store's SQL layer, which registers `ITaggregateTables`: no store, and none of the application's taggregates.
+
+[!code-csharp[](taggregate-stores.cs#tables-held-for-a-batch)]
+
+- **It waits for the holder,** at most as long as it is told. A memory image or batch that still holds the tables then
+  makes it throw a `TimeoutException` that names that holder, and the batch doesn't run.
+- **Meanwhile a memory image's first load waits for the batch,** if it is declared to wait, and is refused if not. Its
+  `TimeoutException` names what the batch holds the tables for, its process and its machine.
+- **The batch has the session to itself.** The connection is the driver's own, such as an `NpgsqlConnection`, and takes
+  no part in any ambient transaction: the batch begins its own. If the session dies, the lock goes with it, and so do
+  the batch's later commands. The session is ended after the batch, also when the batch throws, and the exception
+  comes out of the call.
+
 ## Loading on several threads
 
 A load reads, deserializes and restores the taggregates on as many threads as the machine has physical processor cores,
@@ -91,12 +109,18 @@ If a callback holds up installation of an irrevocable commit past the lock timeo
 the process stops with the lock diagnostic. The transaction has already committed. On restart, a store kept in files or
 tables reloads the committed state from storage. A read or reload that times out waiting for the monitor throws.
 
+So never take, inside the callback, a lock that a unit of work may hold while it commits, such as a lock of the
+application's own that its code holds around each unit of work. The commit waits for the callback to return, the
+callback waits for the lock the committing thread holds, and the process stops. Such a lock often hides in a class
+that wraps the store and locks around every read as well as around its units of work: inside the callback, read the
+store directly.
+
 ## Its limits
 
 - **One memory image at a time.** Its first load takes the storage's lock, and holds it until the container is disposed.
   A second memory image's first load throws a `TimeoutException` that names the holder.
   `WaitingForAnotherMemoryImageToReleaseTheStorage(...)` has it wait for the holder instead, for a hand-over between
-  processes.
+  processes. A batch holding the tables keeps memory images out the same way.
 - **Files and a database don't commit as one.** A unit of work that writes the store's files and holds a database
   connection, such as the tevent store's, is refused, and rolls back: a crash between the two commits would lose the
   files' change. Where that loss is acceptable, `files.AcceptingNonAtomicCommitsWithADatabase()` declares it.

@@ -29,6 +29,16 @@ interface IDatabaseProcessLocks
    ///<summary>As <see cref="TryTake(string,string,WaitTimeout,Action{Exception})"/>, holding no thread while it waits.</summary>
    Task<IDatabaseProcessLockHold?> TryTakeAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld);
 
+   ///<summary>Takes the lock named <paramref name="lockName"/> for <paramref name="purpose"/>, as <see cref="TryTakeAsync"/> does, runs<br/>
+   /// <paramref name="whileHeld"/> on the database session that holds it, then releases it: whether it ran, false when another holder still<br/>
+   /// held the lock once <paramref name="waitTimeout"/> had passed. <paramref name="cancellationToken"/> cancels the wait. For work that<br/>
+   /// must run while no one else holds the lock, and die with it: if the session dies, the lock is gone, and so is <paramref name="whileHeld"/>'s<br/>
+   /// connection.</summary>
+   ///<remarks><paramref name="whileHeld"/> has the session to itself: nothing else runs a command on it, such as a ping to keep it alive.<br/>
+   /// The session enlists in no transaction, the ambient one included: <paramref name="whileHeld"/> begins its own on it. If<br/>
+   /// <paramref name="whileHeld"/> throws, the lock is released as the session ends, and the exception comes out of this call.</remarks>
+   Task<bool> TryRunHoldingAsync(string lockName, string purpose, WaitTimeout waitTimeout, Func<DbConnection, Task> whileHeld, CancellationToken cancellationToken);
+
    ///<summary>Who last recorded itself as the holder of the lock named <paramref name="lockName"/>: what it holds it for, which process it<br/>
    /// is, on which machine, and since when, such as <c>for running the endpoint Orders, by process 4242 (Orders.Host) on SERVER7, since<br/>
    /// 2026-11-26 10:15:00 +01:00</c>. Null if no holder has recorded itself yet, as when another took the lock this instant.</summary>

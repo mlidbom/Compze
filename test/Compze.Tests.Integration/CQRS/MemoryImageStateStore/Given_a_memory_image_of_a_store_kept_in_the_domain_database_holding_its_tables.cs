@@ -184,8 +184,8 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       public and_the_second_is_declared_to_wait_for_nothing() : base(WaitTimeout.Zero) =>
          _refusal = Invoking(() => ReaderOf(TheSecond).TryGet<StoredVocab>(VocabId, out _)).Must().Throw<TimeoutException>().Which;
 
-      [PCT] public void the_seconds_first_use_fails_saying_another_memory_image_uses_the_tables() =>
-         _refusal.Message.Must().Contain("The memory image state store kept in the domain database's tables is used by another memory image");
+      [PCT] public void the_seconds_first_use_fails_saying_another_holds_the_tables() =>
+         _refusal.Message.Must().Contain("The memory image state store kept in the domain database's tables is held by another");
 
       [PCT] public void the_refusal_names_the_process_holding_the_tables_its_machine_and_since_when() =>
          _refusal.Message.Must().Contain(TheHolderAsItRecordsItself).Contain($") on {Environment.MachineName}, since ");

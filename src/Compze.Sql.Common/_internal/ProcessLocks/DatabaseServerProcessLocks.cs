@@ -112,12 +112,38 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       }
    }
 
-   public async Task<IDatabaseProcessLockHold?> TryTakeAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld)
+   public async Task<IDatabaseProcessLockHold?> TryTakeAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld) =>
+      await SessionThatTookTheLockAsync(lockName, purpose, waitTimeout, CancellationToken.None).caf() is {} session
+         ? TheHoldOfTheLockOn(session, lockName, onLostWhileHeld)
+         : null;
+
+   ///<remarks>The session is never given back to its driver pool, as <paramref name="whileHeld"/> may leave anything on it, such as a<br/>
+   /// setting, a temporary table or a lock of its own: it is thrown away. Should <paramref name="whileHeld"/> throw, the session's end<br/>
+   /// releases the lock, as the release itself might fail on what <paramref name="whileHeld"/> left behind.</remarks>
+   public async Task<bool> TryRunHoldingAsync(string lockName, string purpose, WaitTimeout waitTimeout, Func<DbConnection, Task> whileHeld, CancellationToken cancellationToken)
+   {
+      if(await SessionThatTookTheLockAsync(lockName, purpose, waitTimeout, cancellationToken).caf() is not {} session) return false;
+      try
+      {
+         await whileHeld(session).caf();
+         await ReleaseAsync(session, lockName).caf();
+         return true;
+      }
+      finally
+      {
+         await _sessionsThatHoldLocks.ThrowAwayAsync(session).caf();
+      }
+   }
+
+   ///<summary>A session of the sessions that hold locks that has taken the lock named <paramref name="lockName"/> for <paramref name="purpose"/>,<br/>
+   /// and recorded this process as its holder: or null if another holder still holds it when <paramref name="waitTimeout"/> has passed.<br/>
+   /// <paramref name="cancellationToken"/> cancels the wait.</summary>
+   async Task<TConnection?> SessionThatTookTheLockAsync(string lockName, string purpose, WaitTimeout waitTimeout, CancellationToken cancellationToken)
    {
       DatabaseProcessLockHolder.AssertIsALockName(lockName);
       var holder = DatabaseProcessLockHolder.ThisProcessTakingItFor(purpose);
       EnsureTheHolderTableExists();
-      var session = await _sessionsThatHoldLocks.OpenAsync(CancellationToken.None).caf();
+      var session = await _sessionsThatHoldLocks.OpenAsync(cancellationToken).caf();
       var isHandedOut = false;
       var mayHoldTheLock = false;
       try
@@ -126,15 +152,15 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          while(!await TriedToTakeAsync().caf())
          {
             if(TimeLeftToWait(waited, waitTimeout) is not {} timeLeft) return null;
-            await Task.Delay(timeLeft < PollInterval ? timeLeft : PollInterval).caf();
+            await Task.Delay(timeLeft < PollInterval ? timeLeft : PollInterval, cancellationToken).caf();
          }
 
-         //On the session that now holds the lock, before the hold is handed out: for whoever is refused the lock afterwards, the lock and
-         //its recorded holder are one fact.
+         //On the session that now holds the lock, before it is handed out: for whoever is refused the lock afterwards, the lock and its
+         //recorded holder are one fact.
          var record = RecordTheHolderCommand(session, lockName, holder);
-         await using(record.caf()) await record.ExecuteNonQueryAsync().caf();
-         isHandedOut = true; //The hold owns the session now: it holds the lock by holding the session.
-         return TheHoldOfTheLockOn(session, lockName, onLostWhileHeld);
+         await using(record.caf()) await record.ExecuteNonQueryAsync(cancellationToken).caf();
+         isHandedOut = true; //The caller owns the session now: it holds the lock by holding the session.
+         return session;
       }
       finally
       {
@@ -152,10 +178,21 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          await using(attempt.caf())
          {
             SetUpTheTry(attempt, lockName);
-            var taken = WasTaken(await attempt.ExecuteScalarAsync().caf(), lockName);
+            var taken = WasTaken(await attempt.ExecuteScalarAsync(cancellationToken).caf(), lockName);
             mayHoldTheLock = taken;
             return taken;
          }
+      }
+   }
+
+   ///<summary>Releases the lock named <paramref name="lockName"/>, which <paramref name="session"/> holds.</summary>
+   async Task ReleaseAsync(TConnection session, string lockName)
+   {
+      var release = session.CreateCommand();
+      await using(release.caf())
+      {
+         SetUpTheRelease(release, lockName);
+         await release.ExecuteNonQueryAsync().caf();
       }
    }
 

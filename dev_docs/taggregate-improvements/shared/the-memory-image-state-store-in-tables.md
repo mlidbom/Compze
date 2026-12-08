@@ -85,7 +85,7 @@ storage holds it until disposed.** The lock is the one an exactly-once endpoint 
   from a driver pool of its own, outside any unit of work, and pings every 30 seconds. So no pause loses a live holder its lock, and a dead holder's
   is free at once.
 - **A second memory image is refused at its first load,** in another process, on another machine, or in another container
-  of the same process, since no lock is reentrant: a `TimeoutException` saying the tables are used by another memory image,
+  of the same process, since no lock is reentrant: a `TimeoutException` saying the tables are held by another,
   held for what, by which process, on which machine, and since when, as the holder recorded itself, and how to declare a
   wait. A first load that fails takes nothing, and the next use tries again.
 - **`WaitingForAnotherMemoryImageToReleaseTheStorage(atMost)`** has the first load wait for the holder to release the lock,
@@ -102,6 +102,15 @@ storage holds it until disposed.** The lock is the one an exactly-once endpoint 
   the generation. Its first load includes every write the former holder committed. The former holder's later writes
   fail, including deletes and `WriteAllToStorage`. Before handover, a write may still commit in the interval between
   session loss and the keepalive detecting it.
+- **A batch can hold the tables instead of a memory image** (`ITaggregateTables.RunHoldingTheTablesAsync`, 2026-12-09), for a
+  change to the rows, such as a conversion: the tooling converts a home's databases at an upgrade so. It takes the same
+  lock, recording the batch's purpose as the holder, and advances the generation as a first load does, so a former holder
+  whose session died writes nothing beside it. Then it runs the batch on the lock's session, through
+  `IDatabaseProcessLocks.TryRunHoldingAsync`, before any keepalive starts, so nothing else runs a command on the session.
+  Afterwards it releases the lock and ends the session, never pooling it: the batch may leave anything on it. If the
+  batch throws, ending the session releases the lock. Each engine's SQL-layer registration registers `ITaggregateTables`,
+  apart from `IMemoryImageStateStore`: the lock covers the database whatever classes it keeps, so a program converting
+  the tables composes the domain database and the SQL layer, not the store and its taggregates.
 - **Disposing releases the lock only once no write can still land** (2026-11-27), for files and tables alike, through the
   storages' shared `StorageLock`: every load, write of everything anew, and unit of work's write is a use of the storage, a
   unit of work's from its preparing until its transaction has completed. Disposing refuses every use that begins after it,

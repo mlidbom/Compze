@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Compze.Abstractions;
 using Compze.Threading;
 
@@ -29,21 +30,32 @@ interface IMemoryImageStateStoreSqlLayer
    /// holding admission until the transaction ends.</summary>
    void Write(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted);
 
-   ///<summary>Takes the domain database's process lock named <paramref name="lockName"/> for <paramref name="purpose"/>, waiting at most<br/>
-   /// <paramref name="waitTimeout"/> for another holder to release it, and returns the hold, whose disposal releases it: or null if another<br/>
-   /// holder still holds it. Before returning, advances the ownership generation on the session holding the lock and gives it to<br/>
-   /// <paramref name="onGenerationTaken"/>. <paramref name="onLostWhileHeld"/> reports the lock lost without being released, as when its session dies.<br/>
-   /// The database package's process lock, which an exactly-once endpoint takes too, under another name.</summary>
-   IDisposable? TryTakeTablesLock(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken);
+   ///<summary>Takes the domain database's process lock on the tables, <see cref="TableSchemaStrings.TablesLock"/>, for <paramref name="purpose"/>,<br/>
+   /// waiting at most <paramref name="waitTimeout"/> for another holder to release it, and returns the hold, whose disposal releases it: or<br/>
+   /// null if another holder still holds it. Before returning, advances the ownership generation on the session holding the lock and gives<br/>
+   /// it to <paramref name="onGenerationTaken"/>. <paramref name="onLostWhileHeld"/> reports the lock lost without being released, as when its<br/>
+   /// session dies. The database package's process lock, which an exactly-once endpoint takes too, under another name.</summary>
+   IDisposable? TryTakeTablesLock(string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken);
 
-   ///<summary>Who holds the process lock named <paramref name="lockName"/>, as it recorded itself: what for, which process, on which machine,<br/>
-   /// and since when; null when it took the lock this instant and hasn't recorded itself yet, or when its record is gone, as with tables<br/>
-   /// emptied while it held the lock. Read when a take is refused.</summary>
-   string? ProcessLockHolder(string lockName);
+   ///<summary>Takes the tables' lock for <paramref name="purpose"/>, as <see cref="TryTakeTablesLock"/> does, advancing the ownership generation<br/>
+   /// on its session, runs <paramref name="batch"/> on that session, then releases the lock: whether it ran, false when another holder still<br/>
+   /// held the lock once <paramref name="waitTimeout"/> had passed. <paramref name="cancellationToken"/> cancels the wait.<br/>
+   /// <paramref name="batch"/> has the session to itself, which enlists in no transaction. The session is ended afterwards, not pooled; if<br/>
+   /// <paramref name="batch"/> throws, ending it releases the lock, and the exception comes out of this call.</summary>
+   Task<bool> TryRunHoldingTheTablesLockAsync(string purpose, WaitTimeout waitTimeout, Func<DbConnection, Task> batch, CancellationToken cancellationToken);
 
-   ///<summary>The names of the tables and their columns, the same in every database.</summary>
+   ///<summary>Who holds the tables' lock, as it recorded itself: what for, which process, on which machine, and since when; null when it took<br/>
+   /// the lock this instant and hasn't recorded itself yet, or when its record is gone, as with tables emptied while it held the lock. Read<br/>
+   /// when a take is refused.</summary>
+   string? TablesLockHolder();
+
+   ///<summary>The names of the tables, their columns and their lock, the same in every database.</summary>
    static class TableSchemaStrings
    {
+      ///<summary>The name of the domain database's process lock on the tables, which the memory image using them holds, or a batch run<br/>
+      /// holding them: one for the database, whichever taggregate classes the tables keep.</summary>
+      internal const string TablesLock = "Compze.Teventive.MemoryImageStateStore";
+
       internal const string TaggregateTable = "MemoryImageStateStoreTaggregate";
       internal const string Ownership = "MemoryImageStateStoreOwnership";
       internal const string Generation = nameof(Generation);
