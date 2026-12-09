@@ -1,6 +1,7 @@
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
+using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Threading;
 using Compze.Threading.Tasks;
@@ -55,22 +56,32 @@ sealed partial class LocalTessagingEngine
    });
 
    ///<summary>Starts the engine's one stop, recording what started it, unless it was already started, then awaits it.<br/>
-   /// Cancelling <paramref name="cancellationToken"/> forces the stop. A stop this starts doesn't wait for<br/>
-   /// <paramref name="theUnitOfWorkTheStopRunsIn"/>, which can end only after the stop has, as when a container is disposed in a unit<br/>
-   /// of work of its own.</summary>
-   internal async Task StartOrJoinTheStopAsync(StopStarter starter, CancellationToken cancellationToken, UnitOfWorkId? theUnitOfWorkTheStopRunsIn = null)
+   /// Cancelling <paramref name="cancellationToken"/> forces the stop. A stop a disposal starts doesn't wait for the unit of work the<br/>
+   /// disposal runs in, if any (<see cref="TheUnitOfWorkTheDisposalRunsIn"/>).</summary>
+   internal async Task StartOrJoinTheStopAsync(StopStarter starter, CancellationToken cancellationToken)
    {
       var stopping = _stopRequests.Locked(() =>
       {
          if(_stopping != null) return _stopping;
          _wire?.OnStopRequested();
-         _stopping = new Stopping(this, starter, theUnitOfWorkTheStopRunsIn);
+         _stopping = new Stopping(this, starter, starter == StopStarter.Disposal ? TheUnitOfWorkTheDisposalRunsIn() : null);
          _stopping.Start();
          return _stopping;
       });
       var force = cancellationToken.Register(stopping.Force);
       try { await stopping.Attempt.caf(); }
       finally { await force.DisposeAsync().caf(); }
+   }
+
+   ///<summary>The unit of work a disposal runs in, if any, as when its owner disposes a container or an endpoint while that work still<br/>
+   /// runs: a stop the disposal starts can't wait for it, since it ends only after the disposal. If it has published or sent through<br/>
+   /// the engine, its commit is refused (<see cref="RefusalOfTheCommitOfTheUnitOfWorkTheStopRunsIn"/>), so it rolls back: nothing<br/>
+   /// commits through the engine after its stop has begun.</summary>
+   UnitOfWorkId? TheUnitOfWorkTheDisposalRunsIn()
+   {
+      var unitOfWork = UnitOfWorkId.OfTheAmbientTransaction();
+      if(Admission.HasAdmitted(unitOfWork)) new RefusalOfTheCommitOfTheUnitOfWorkTheStopRunsIn(WhatItsStopStops).EnsureEnlistedInAnyAmbientTransaction();
+      return unitOfWork;
    }
 
    async Task StopOnTheFirstFatalFailureAsync()
@@ -126,4 +137,21 @@ sealed partial class LocalTessagingEngine
 
    ///<summary>Disposed by its container: it no longer stops on a fatal failure.</summary>
    public void Dispose() => _disposed.TrySetResult();
+
+   ///<summary>Refuses the commit of the unit of work a disposal's stop runs in, which has published or sent through the engine: it is<br/>
+   /// enlisted in that unit of work's transaction, whose commit asks it, before the transaction's databases commit, whether the<br/>
+   /// transaction may commit. So the unit of work rolls back, with an exception that says why.</summary>
+   sealed class RefusalOfTheCommitOfTheUnitOfWorkTheStopRunsIn : VolatileTransactionParticipant
+   {
+      readonly string _whatTheStopStops;
+
+      internal RefusalOfTheCommitOfTheUnitOfWorkTheStopRunsIn(string whatTheStopStops) => _whatTheStopStops = whatTheStopStops;
+
+      protected override void OnPrepare() =>
+         throw new InvalidOperationException($"{_whatTheStopStops} was disposed in this unit of work, which has published or sent through it, so its stop couldn't wait for the unit of work, which rolls back: nothing commits through it once its stop has begun. Dispose it once the unit of work has ended.");
+
+      protected override void OnCommit() {}
+
+      protected override void OnRollback() {}
+   }
 }

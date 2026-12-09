@@ -74,7 +74,7 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
    /// <paramref name="theCall"/> is what asked for the stop, and <paramref name="whatItStops"/> what it stops, as its failure names them.</summary>
    internal void AssertCanBeStoppedFrom(UnitOfWorkId? unitOfWork, string theCall, string whatItStops) =>
       State.Assert(!Admission.HasAdmitted(unitOfWork),
-                   () => $"{theCall} was called in a unit of work that has published or sent through {whatItStops}, so it could never complete: it waits for every such unit of work to commit or roll back, and this one can't end until the stop has. Stop it once the unit of work has ended.");
+                   () => $"{theCall} was called in a unit of work that has published or sent through {whatItStops}, so it could never complete: it waits for every such unit of work to commit or roll back, and this one can't end until the stop has. Call it once the unit of work has ended.");
 
    ///<summary>The engine's first phase of a stop: refuses every unit of work that would begin publishing or sending from now on, then<br/>
    /// waits, holding no thread, until every unit of work it admitted before has committed or rolled back, but<br/>
@@ -89,16 +89,15 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
    ///<summary>The engine's stop, which the container runs as the first step of its disposal, while it still begins the scopes the<br/>
    /// observers run in: it starts the stop, unless it has begun, and awaits it.</summary>
    ///<remarks>A container disposed in a unit of work of its own, as when its owner disposes it while that work still runs, can't<br/>
-   /// wait for that unit of work, which ends only after the disposal: a stop the disposal starts waits for every other. The unit of<br/>
-   /// work then commits or rolls back after the container is disposed. If it commits, the commit throws afterwards, since no observer<br/>
-   /// can observe its tevents any more.</remarks>
+   /// wait for that unit of work, which ends only after the disposal: a stop the disposal starts waits for every other. If that unit<br/>
+   /// of work has published through the engine, it rolls back at its commit.</remarks>
    ///<remarks>An endpoint stops itself before it disposes its container, and its disposal reports what the stop failed on. In a plain<br/>
    /// container, this throws what only a disposal reports: all the stop failed on when the disposal started it, else what the stop<br/>
    /// failed on after <see cref="Stopped"/> reported a fatal failure, and the fatal failures reported after the stop. A stop still<br/>
    /// waiting after its final join throws its <see cref="TimeoutException"/>, and the container disposes its components all the same.</remarks>
    async Task StopForTheContainersDisposalAsync()
    {
-      var stopping = StartOrJoinTheStopAsync(StopStarter.Disposal, CancellationToken.None, _wire == null ? UnitOfWorkId.OfTheAmbientTransaction() : null);
+      var stopping = StartOrJoinTheStopAsync(StopStarter.Disposal, CancellationToken.None);
       await stopping.caf(ConfigureAwaitOptions.SuppressThrowing);
       if(_wire != null) return;
       if(!StoppingFinished.IsCompleted)

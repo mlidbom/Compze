@@ -304,8 +304,14 @@ public abstract partial class Endpoint : IEndpoint
    }
 
    ///<summary>Stops the endpoint as disposal does, the endpoint's own or its host's: a stop this starts is disposal's, so<br/>
-   /// disposal throws what that stop fails on (<see cref="ThrowWhatDisposalFailedOn"/>).</summary>
-   internal Task StopForDisposalAsync() => _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.Disposal, CancellationToken.None);
+   /// disposal throws what that stop fails on (<see cref="ThrowWhatDisposalFailedOn"/>). In a unit of work that has published or sent<br/>
+   /// through the endpoint, which the stop would wait for, it throws at once, so the disposal disposes nothing: the endpoint owns its<br/>
+   /// container, and disposes none of it under work that still runs.</summary>
+   internal async Task StopForDisposalAsync()
+   {
+      _engine.AssertCanBeStoppedFrom(UnitOfWorkId.OfTheAmbientTransaction(), nameof(IAsyncDisposable.DisposeAsync), $"endpoint '{_configuration.Name}' ({Id})");
+      await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.Disposal, CancellationToken.None).caf();
+   }
 
    ///<summary>True once the endpoint has stopped on a fatal failure of its own machinery, which started its stop: no call reports<br/>
    /// what it stopped on, only <see cref="Stopped"/> does.</summary>

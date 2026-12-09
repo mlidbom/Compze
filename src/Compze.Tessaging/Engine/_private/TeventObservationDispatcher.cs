@@ -53,8 +53,6 @@ sealed partial class TeventObservationDispatcher : IDisposable
    volatile bool _hasStopped;
    ///<summary>What <see cref="StopAsync"/> stopped, for the messages that refuse what comes after; null until then.</summary>
    string? _whatStopped;
-   ///<summary>The unit of work <see cref="StopAsync"/> ran in, which it couldn't wait for; null when it ran in none.</summary>
-   UnitOfWorkId? _theUnitOfWorkTheStopDidNotWaitFor;
    ///<summary>Whether <see cref="Dispose"/> found the dispatch not stopped, and so ended its queues: nothing can be queued since.</summary>
    volatile bool _wasDisposedUnstopped;
 
@@ -92,17 +90,8 @@ sealed partial class TeventObservationDispatcher : IDisposable
 
       if(teventsOfANewUnitOfWork == null) return;
       //The list is captured, not looked up. The unit of work leaves the collection after its tevents are queued, as StopAsync needs.
-      unitOfWork.OnCommittedSuccessfully(() => QueueTheCommittedTeventsOf(unitOfWork.Id, teventsOfANewUnitOfWork));
+      unitOfWork.OnCommittedSuccessfully(() => QueueCommittedTevents(teventsOfANewUnitOfWork));
       unitOfWork.OnCompleted(() => _teventsOfUncommittedUnitsOfWork.Update(it => it.Remove(unitOfWork.Id)));
-   }
-
-   ///<summary>Queues <paramref name="committedTevents"/>, the tevents that <paramref name="unitOfWork"/> committed. Refuses them when<br/>
-   /// <paramref name="unitOfWork"/> is the one the stop ran in, which it didn't wait for, and which committed after it.</summary>
-   void QueueTheCommittedTeventsOf(UnitOfWorkId unitOfWork, IReadOnlyList<IPublisherTevent<ITevent>> committedTevents)
-   {
-      State.Assert(!(_hasStopped && unitOfWork == _theUnitOfWorkTheStopDidNotWaitFor),
-                   () => $"{_whatStopped} has stopped, and no observer will observe the {committedTevents[0].Tevent.GetType().FullName} that this unit of work committed afterwards. The stop ran in this unit of work, so it couldn't wait for it to end, as when a unit of work disposes its own container. Let the unit of work end before stopping the engine or disposing its container.");
-      QueueCommittedTevents(committedTevents);
    }
 
    ///<summary>Queues <paramref name="wrappedTevent"/> — a committed fact that arrived alone, with no unit of work known to this<br/>
@@ -193,7 +182,6 @@ sealed partial class TeventObservationDispatcher : IDisposable
       await _teventsOfUncommittedUnitsOfWork.AwaitAsync(it => it.Keys.All(unitOfWork => unitOfWork == theUnitOfWorkTheStopRunsIn)).caf();
       await DrainAsync(WaitTimeout.Infinite).caf();
       _whatStopped = whatStops;
-      _theUnitOfWorkTheStopDidNotWaitFor = theUnitOfWorkTheStopRunsIn;
       _hasStopped = true;
    }
 
