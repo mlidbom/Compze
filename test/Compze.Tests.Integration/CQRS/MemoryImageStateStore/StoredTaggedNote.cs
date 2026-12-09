@@ -18,7 +18,7 @@ class StoredTaggedNote : Taggregate<StoredTaggedNote, IStoredTaggedNoteTevent, S
    public StoredTaggedNote(TaggregateDependencies dependencies) : base(dependencies) {}
 
    static readonly TeventRouting<StoredTaggedNote, IStoredTaggedNoteTevent> Appliers = DeclareAppliers(it => it
-     .For<IStoredTaggedNoteCreated>(static (note, tevent) =>
+     .For<IStoredTaggedNoteTevent.ICreated>(static (note, tevent) =>
       {
          note.Tags = tevent.Tags;
          note.TagsDeclaredAsAReadOnlyList = tevent.Tags;
@@ -55,7 +55,13 @@ class StoredTaggedNoteSnapshot(EntityId id, ListWithValueEquality<string> tags, 
 }
 
 interface IStoredTaggedNoteTevent<out T> : ITaggregateTevent<T> where T : IStoredTaggedNoteTevent;
-interface IStoredTaggedNoteTevent : ITaggregateTevent;
+interface IStoredTaggedNoteTevent : ITaggregateTevent
+{
+   interface ICreated : IStoredTaggedNoteTevent, ITaggregateCreatedTevent
+   {
+      ListWithValueEquality<string> Tags { get; }
+   }
+}
 
 [UsedImplicitly] //Built by reflection, around each tevent the taggregate publishes.
 class StoredTaggedNoteTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IStoredTaggedNoteTevent<T> where T : IStoredTaggedNoteTevent;
@@ -64,12 +70,7 @@ abstract class StoredTaggedNoteTevent : TaggregateTevent, IStoredTaggedNoteTeven
    protected StoredTaggedNoteTevent(EntityId taggregateId) : base(taggregateId) {}
 }
 
-interface IStoredTaggedNoteCreated : IStoredTaggedNoteTevent, ITaggregateCreatedTevent
-{
-   ListWithValueEquality<string> Tags { get; }
-}
-
-class StoredTaggedNoteCreated(EntityId id, ListWithValueEquality<string> tags) : StoredTaggedNoteTevent(id), IStoredTaggedNoteCreated
+class StoredTaggedNoteCreated(EntityId id, ListWithValueEquality<string> tags) : StoredTaggedNoteTevent(id), IStoredTaggedNoteTevent.ICreated
 {
    public ListWithValueEquality<string> Tags { get; private set; } = tags;
 }
