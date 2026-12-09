@@ -4,9 +4,12 @@ All notable changes to Compze.Serialization.SystemTextJson will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.5.0-alpha
+## 0.6.0-alpha
 
 - **What it writes ends its lines in LF on every system,** not in the running system's `Environment.NewLine`: a document, snapshot or tevent stored on Windows now has the same bytes as one stored on Linux. Until now, on Windows, the lines of its indented JSON ended in CRLF. What was stored with CRLF reads as before: JSON takes either between its tokens.
+
+## 0.5.0-alpha
+
 - **A `List<T>`, `HashSet<T>` or `Dictionary<TKey, TValue>` behind the BCL's collection interface it is read back as, such as `IReadOnlyList<T>`, and the list a collection expression makes for the list interface it is declared as, `[]` included, are written as System.Text.Json writes them, with no `$type`, so their item types need no mapping.** Until now each was written with its `$type`, which needed its item types mapped: a memory image row holding an `IReadOnlyList` of an enum that no type mapper maps failed its unit of work. Each reads back as a value of the type written, and a collection expression's list as the `List<T>` of the same items, as before. Any other collection behind an interface keeps its `$type` and reads back as its own type: an array, an immutable collection, a collection of the consumer's own, and a collection expression whose items are of a type derived from the declared item type. What was stored with a `$type` reads as before, and earlier versions read what this one writes. An `Array.Empty<T>()` behind a list interface is taken for the empty collection expression the compiler makes it for, and reads back as an empty `List<T>`, not an array.
 
 ## 0.4.33-alpha
