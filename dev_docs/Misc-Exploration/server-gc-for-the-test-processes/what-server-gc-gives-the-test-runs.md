@@ -1,8 +1,10 @@
 # What server GC gives Compze's test runs
 
 **On a 32-processor machine, whole-suite runs took 4% less wall time on server GC, at the same processor time and a
-third more peak memory. On CI's 4-processor runners, no change showed beyond the runners' own variation.** Measured
-2026-12-09, at 28165875a, which runs the test processes on server GC (Directory.Build.targets), and f680a6858.
+third more peak memory. On CI's 4-processor runners, no change showed beyond the runners' own variation.** So the test
+processes stay on workstation GC: CI is Compze's gate, and where its whole suites run. Measured 2026-12-09, on the branch
+compze-suites-on-server-gc, whose commits 28165875a to 97ef47ef3 ran the test processes on server GC from
+Directory.Build.targets.
 
 The idea came from the tooling's suites, whose hub lost 14% of its processor time waiting for the one heap's allocation
 lock, and took about 8% less processor time and a third less wall time on server GC (topic
@@ -33,7 +35,7 @@ which reaches the test processes and the processes they start, and overrides the
 
 ## CI
 
-C-Compare-CiTestTimes, for two full CI runs on server GC against the five latest full runs of the same 14 jobs on
+C-Compare-CiTestTimes, for three full CI runs on server GC against the five latest full runs of the same 14 jobs on
 workstation GC (48231751779, 48222211502, 48218859358, 48206678923, 48204229302). Seconds of the tests, summed over the
 jobs, against the sum of each job's median; the builds, which the GC doesn't change, show how fast the run's runners
 were.
@@ -42,8 +44,12 @@ were.
 |---|---|---|---|---|
 | 48234352834 | 1,053 s against 1,201 s, -12% | -7% | 1,062 s against 1,026 s, +4% | +2% |
 | 48235777105 | 1,173 s against 1,201 s, -2% | -1% | 1,068 s against 1,026 s, +4% | +7% |
+| 48238059044 | 1,249 s against 1,201 s, +4% | +22% | 1,083 s against 1,026 s, +6% | +5% |
 
-A single job's test time varies by 15 to 20% between full runs of the same code, so two runs show no change either way.
+A single job's test time varies by 15 to 20% between full runs of the same code. The Linux tests moved with their builds,
+so with the runners' speed. The Windows tests took 4 to 6% longer in all three runs, but their builds did too, 2 to 7%:
+a small loss can't be told from slower runners.
+
 The first run failed one Tessaging specification on Windows; the failure is unexplained, and handed to compze-owner-rep
 as a hunt of its own.
 

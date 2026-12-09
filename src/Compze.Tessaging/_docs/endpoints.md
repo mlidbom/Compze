@@ -139,10 +139,6 @@ Application code outside any handler reaches an endpoint's components through it
 above does. The host is a convenience: an endpoint's declaration can build it without one, with
 `Build(containerBuilder, environment)`, and the endpoint starts and stops itself.
 
-A process that hosts busy endpoints should consider .NET's server garbage collector, which ASP.NET Core applications get
-by default, and other applications with `<ServerGarbageCollection>true</ServerGarbageCollection>` in their project file:
-see [Workstation and server garbage collection](https://learn.microsoft.com/dotnet/standard/garbage-collection/workstation-server-gc).
-
 ## The lifecycle
 
 - **Starting** runs three phases in order: the endpoint *listens* on a new address, *announces* the address, and starts

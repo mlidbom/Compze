@@ -1,7 +1,7 @@
 # Measures what server GC gives Compze's test runs: whole-suite runs of dotnet test on the default combinations, as
-# C-Run-TestRun runs it, alternating the test processes on server GC, as Directory.Build.targets sets them, and on
-# workstation GC, through DOTNET_gcServer=0 in the test processes' environment, which overrides their runtimeconfig.json.
-# One build serves both, so nothing but the GC differs. Run from the repository's root, on a machine of its own:
+# C-Run-TestRun runs it, alternating the test processes on server GC and on workstation GC, through DOTNET_gcServer in
+# their environment, which overrides their runtimeconfig.json and reaches the processes they start. One build serves
+# both, so nothing but the GC differs. Run from the repository's root, on a machine of its own:
 #
 #   pwsh $HOME/.claude/src/run-on-threadripper.ps1 -Checkout <this checkout> -Alone -Command 'dev_docs/Misc-Exploration/server-gc-for-the-test-processes/measure-on-threadripper.ps1'
 #
@@ -43,7 +43,7 @@ $sampler = Start-ThreadJob -ArgumentList $modulePath, $samplesPath, $stopPath, $
 $test = 'dotnet test Compze.AllProjects.slnx --no-build -m:8'
 try {
     $comparison = C-Compare-Commands -CommandLines @{
-        server      = "$test -- xUnit.MaxParallelThreads=8"
+        server      = "$test -e DOTNET_gcServer=1 -- xUnit.MaxParallelThreads=8"
         workstation = "$test -e DOTNET_gcServer=0 -- xUnit.MaxParallelThreads=8"
     } -OutputDirectory $outputDirectory -UndisturbedRuns $UndisturbedRuns -MaxOtherCoresBusy ([Environment]::ProcessorCount) -WarmUpRuns 1 -IncludeFailedRuns -TimeLimitMinutes 90
 } finally {
