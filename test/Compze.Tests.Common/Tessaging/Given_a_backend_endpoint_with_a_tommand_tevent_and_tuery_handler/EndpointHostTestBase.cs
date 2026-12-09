@@ -20,7 +20,6 @@ using Compze.Tessaging.Typermedia;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 #pragma warning disable CA1724  // Type names should not match namespaces
-#pragma warning disable CA1715  // Interfaces should start with I
 
 namespace Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 

@@ -12,7 +12,6 @@ using Compze.Tessaging.Typermedia;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 #pragma warning disable CA1724  // Type names should not match namespaces
-#pragma warning disable CA1715  // Interfaces should start with I
 #pragma warning  disable CA1812 // Avoid uninstantiated internal classes # used via reflection
 #pragma warning  disable CA1812 // Avoid uninstantiated internal classes # used via reflection
 

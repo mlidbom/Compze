@@ -1,7 +1,6 @@
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;
 
-#pragma warning disable CA1715 // Nested tevent interfaces follow the semantic events naming convention
 
 namespace Compze.Tests.Unit.CQRS.Taggregates.SnapshotRoundTrips;
 

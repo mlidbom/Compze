@@ -12,9 +12,7 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 
 interface IOrderTevent : ITaggregateTevent
 {
-#pragma warning disable CA1715 // Nested tevent interface follows semantic events naming convention (compze.net/Compze/Teventive/Taggregates/_docs/tevent-naming.html)
    interface Created : IOrderTevent, ITaggregateCreatedTevent;
-#pragma warning restore CA1715
 
    ///<summary>The adopting wrapper tevent of the order's SHIPPING address slot: an <see cref="IOrderTevent"/> that adopts an<br/>
    /// <see cref="IPostalAddressTevent"/> into the order's tevent hierarchy and identifies WHICH postal-address member published it.</summary>

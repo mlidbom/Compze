@@ -13,9 +13,7 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 
 interface IProjectTevent : ITaggregateTevent
 {
-#pragma warning disable CA1715 // Nested tevent interface follows semantic events naming convention (compze.net/Compze/Teventive/Taggregates/_docs/tevent-naming.html)
    interface Created : IProjectTevent, ITaggregateCreatedTevent;
-#pragma warning restore CA1715
 
    ///<summary>The adopting wrapper tevent of the project's checklist slot: an <see cref="IProjectTevent"/> that adopts an<br/>
    /// <see cref="IChecklistItemTevent"/> into the project's tevent hierarchy. The whole checklist - every <see cref="ChecklistItem"/> in it -<br/>

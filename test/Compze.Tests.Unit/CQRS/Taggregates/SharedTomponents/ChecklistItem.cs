@@ -11,14 +11,12 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 /// Every tevent states the <see cref="ISharedTentityTevent.EntityId"/> of the item it belongs to as ordinary domain data.</summary>
 interface IChecklistItemTevent : ISharedTentityTevent
 {
-#pragma warning disable CA1715 // Nested tevent interface follows semantic events naming convention (compze.net/Compze/Teventive/Taggregates/_docs/tevent-naming.html)
    interface Added : IChecklistItemTevent
    {
       string Title { get; }
    }
 
    interface Completed : IChecklistItemTevent;
-#pragma warning restore CA1715
 }
 
 class ChecklistItemTevent(EntityId entityId) : IChecklistItemTevent
