@@ -23,4 +23,4 @@ whose log is missing or stale, as after building an older commit, is named and l
 `C-Build -Clean`. In a checkout on an older main, MSBuild's line is all there is: use `C-Build -Clean` there.
 
 **How to apply:** after the last code edit before a commit, run `C-Build` and check its last line, then `C-Test -NoBuild`
-or `C-Test`. Related: [[write-tool-lf-breaks-exact-message-specs]].
+or `C-Test`. Related: [[lf-checkouts-and-the-platform-newline]].

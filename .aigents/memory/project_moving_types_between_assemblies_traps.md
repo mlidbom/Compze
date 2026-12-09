@@ -14,7 +14,7 @@ Found 2026-07-19, when the tessaging types were extracted from Compze.Abstractio
   assembly.** It still compiles, and fails only at runtime, with `Missing type mappings for: ...`. After any
   cross-assembly move, grep every `MapTypesFromAssemblyContaining` and check which assembly each exemplar is in now.
 - **A whole-namespace rename is a safe textual replace:** the declaration, the usings and the qualified references move
-  together, far cheaper than moving type by type. Write the files so that their CRLF is kept.
+  together, far cheaper than moving type by type.
 - **Deciding whether a file needs a using by "does the type's name appear" misses two cases:** `cref=` in doc comments
   (CS1574), and call sites of extension methods, where the declaring type's name never appears (CS1061).
 - **`C-Create-Project` reformatted the whole target `.slnx`,** indentation and line endings, and put the project at the
