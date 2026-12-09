@@ -90,6 +90,24 @@ public sealed partial class ScenarioPackage
    public void ReferencePackagePrivately(string id, string version) =>
       AddItem(new XElement("PackageReference", new XAttribute("Include", id), new XAttribute("Version", version), new XAttribute("PrivateAssets", "all")));
 
+   /// <summary>
+   /// Adds a project of the package's own beside it that is no package, <c>src/&lt;PackageId&gt;.Analyzers</c>, stating no version, and<br/>
+   /// references it with all its assets private, as Compze.Teventive references its analyzers' project to pack them: a project its<br/>
+   /// package doesn't depend on.
+   /// </summary>
+   public void ReferencePrivatelyAProjectThatIsNoPackage()
+   {
+      var project = $"{Id}.Analyzers";
+      _repository.WriteFile($"src/{project}/{project}.csproj",
+                            """<Project Sdk="Microsoft.NET.Sdk">""",
+                            "  <PropertyGroup>",
+                            "    <TargetFramework>netstandard2.0</TargetFramework>",
+                            "    <IsPackable>false</IsPackable>",
+                            "  </PropertyGroup>",
+                            "</Project>");
+      AddItem(new XElement("ProjectReference", new XAttribute("Include", $@"..\{project}\{project}.csproj"), new XAttribute("ReferenceOutputAssembly", "false"), new XAttribute("PrivateAssets", "all")));
+   }
+
    /// <summary>Stops referencing <paramref name="id"/>, whether as a project or as a package.</summary>
    public void StopReferencing(string id) =>
       ChangeProject(project => project.Descendants()
