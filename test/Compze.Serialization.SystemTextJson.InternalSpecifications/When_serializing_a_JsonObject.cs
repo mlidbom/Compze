@@ -4,7 +4,7 @@ namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 
 public class When_serializing_a_JsonObject : SerializerTest
 {
-   const string Stored = """
+   static readonly string Stored = """
                          {
                            "Data": {
                              "$type": "consumer data",
@@ -18,13 +18,13 @@ public class When_serializing_a_JsonObject : SerializerTest
                              ]
                            }
                          }
-                         """;
+                         """.ReplaceLineEndings();
 
-   const string WithNull = """
+   static readonly string WithNull = """
                            {
                              "Data": null
                            }
-                           """;
+                           """.ReplaceLineEndings();
 
    static JsonObject Data() =>
       JsonNode.Parse("""{"$type":"consumer data","nested":[{"when":"2030-01-02T03:04:05.000+01:00","number":1.234567890123456789012345678901e+32},true,null]}""")!.AsObject();

@@ -8,14 +8,14 @@ namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 /// own type. A value written as a single value, such as a number or a text, has no room for a <c>$type</c>, so it is refused when written.</summary>
 public class When_serializing_values_behind_a_member_declared_as_object : SerializerTest
 {
-   const string ADogAsWritten = """
+   static readonly string ADogAsWritten = """
                                 {
                                   "Thing": {
                                     "$type": "0b6f4c39-3e0e-4f3b-a5d6-7a9e0c4f6d21, 0",
                                     "Name": "Rex"
                                   }
                                 }
-                                """;
+                                """.ReplaceLineEndings();
 
    [XF] public void an_object_is_written_with_its_type_id() =>
       DocumentSerializer.Serialize(new HoldsAThing { Thing = new Dog { Name = "Rex" } }).Must().Be(ADogAsWritten);

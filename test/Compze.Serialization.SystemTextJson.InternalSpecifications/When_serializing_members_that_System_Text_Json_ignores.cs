@@ -15,7 +15,7 @@ public class When_serializing_members_that_System_Text_Json_ignores : Serializer
             {
               "Word": "taberu"
             }
-            """);
+            """.ReplaceLineEndings());
 
    [XF] public void those_left_out_only_when_null_or_default_are_written_when_they_hold_something_else() =>
       new Root("taberu", "to eat", 3)
@@ -27,7 +27,7 @@ public class When_serializing_members_that_System_Text_Json_ignores : Serializer
               "Meaning": "to eat",
               "Count": 3
             }
-            """);
+            """.ReplaceLineEndings());
 
    class Root(string word, string? meaning, int count)
    {

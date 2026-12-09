@@ -43,7 +43,7 @@ namespace Compze.Serialization.SystemTextJson.InternalSpecifications
                         }
                       ]
                     }
-                    """);
+                    """.ReplaceLineEndings());
 
       [XF] public void RoundTrippedObjectIsIdenticalToOriginal()
       {

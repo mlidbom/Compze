@@ -12,7 +12,7 @@ public class When_serializing_with_a_consumers_System_Text_Json_converter : Seri
                                                                     {
                                                                       "Count": "5"
                                                                     }
-                                                                    """);
+                                                                    """.ReplaceLineEndings());
 
    [XF] public void a_converter_on_a_type_writes_its_own_format() =>
       DocumentSerializer.Serialize(new Count(5)).Must().Be("5");
@@ -22,7 +22,7 @@ public class When_serializing_with_a_consumers_System_Text_Json_converter : Seri
                                                                              [
                                                                                5
                                                                              ]
-                                                                             """);
+                                                                             """.ReplaceLineEndings());
 
    [XF] public void an_ignored_member_does_not_require_its_converter() =>
       DocumentSerializer.Serialize(new IgnoredMeasurement()).Must().Be("{}");

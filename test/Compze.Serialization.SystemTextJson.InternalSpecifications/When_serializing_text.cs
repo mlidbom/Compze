@@ -12,7 +12,7 @@ public class When_serializing_text : SerializerTest
                                                                                   {
                                                                                     "Text": "{{TextNeedingNoEscapes}}"
                                                                                   }
-                                                                                  """);
+                                                                                  """.ReplaceLineEndings());
 
    [XF] public void the_quote_the_backslash_control_characters_and_line_separators_are_escaped() =>
       DocumentSerializer.Serialize(new HoldsText($"quote:\" backslash:\\ tab:\t newline:\n bell:\a next line:{(char)0x85} line separator:{(char)0x2028}"))
@@ -20,7 +20,7 @@ public class When_serializing_text : SerializerTest
                                    {
                                      "Text": "quote:\" backslash:\\ tab:\t newline:\n bell:\u0007 next line:\u0085 line separator:\u2028"
                                    }
-                                   """);
+                                   """.ReplaceLineEndings());
 
    [XF] public void text_reads_back_as_it_was_written() =>
       DocumentSerializer.Deserialize<HoldsText>(DocumentSerializer.Serialize(new HoldsText(TextNeedingNoEscapes + "quote:\" tab:\t"))).Text

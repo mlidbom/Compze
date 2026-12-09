@@ -7,7 +7,7 @@ namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 /// members it has no member for, and writes them back as they were stored.</summary>
 public class When_a_type_keeps_the_stored_members_it_doesnt_have : SerializerTest
 {
-   const string StoredWithMembersTheTypeDoesntHave = """
+   static readonly string StoredWithMembersTheTypeDoesntHave = """
                                                      {
                                                        "Total": 100,
                                                        "Discount": 30,
@@ -20,7 +20,7 @@ public class When_a_type_keeps_the_stored_members_it_doesnt_have : SerializerTes
                                                          "City": "Kobe"
                                                        }
                                                      }
-                                                     """;
+                                                     """.ReplaceLineEndings();
 
    [XF] public void they_are_read_into_its_extension_data() =>
       DocumentSerializer.Deserialize<OrderKeepingWhatItDoesntHave>(StoredWithMembersTheTypeDoesntHave).Kept.Keys.Order().ToList().Must().SequenceEqual(["Address", "Discount", "Lines", "Note"]);
@@ -40,7 +40,7 @@ public class When_a_type_keeps_the_stored_members_it_doesnt_have : SerializerTes
                                                                                                                          "Total": 100,
                                                                                                                          "Note": "gift"
                                                                                                                        }
-                                                                                                                       """);
+                                                                                                                       """.ReplaceLineEndings());
 
    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] public class OrderKeepingWhatItDoesntHave
    {

@@ -32,7 +32,7 @@ public class TeventStoreTeventSerializerTests : SerializerTest
                                             "Test2": "Test2"
                                           }
                                         }
-                                        """);
+                                        """.ReplaceLineEndings());
       teventWithAllValuesJson.Must().Be(teventWithOnlySubclassValuesJson);
 
       roundTripped.Must(serialization: it => it.ExcludeMember(tevent => tevent.UtcTimeStamp) //The tevent store stores the time stamp apart from the tevent.

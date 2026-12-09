@@ -22,7 +22,7 @@ public class When_a_member_uses_JsonPropertyName : SerializerTest
           {
             "emailAddress": "ada@example.org"
           }
-          """);
+          """.ReplaceLineEndings());
 
    [XF] public void the_CLR_spelling_is_refused_as_an_unknown_stored_member() =>
       Invoking(() => DocumentSerializer.Deserialize<Account>("""{ "AccountLabel": "old" }""")).Must().Throw<Exception>()

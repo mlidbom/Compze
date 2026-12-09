@@ -10,7 +10,7 @@ namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 /// written, rather than stored to fail when read.</summary>
 public class When_serializing_values_behind_an_interface_that_arent_written_as_objects : SerializerTest
 {
-   const string AHerdAsWritten = """
+   static readonly string AHerdAsWritten = """
                                  {
                                    "Herd": {
                                      "$type": "46c0a264-ef13-4def-927c-95994eef52f7, 0",
@@ -21,7 +21,7 @@ public class When_serializing_values_behind_an_interface_that_arent_written_as_o
                                      ]
                                    }
                                  }
-                                 """;
+                                 """.ReplaceLineEndings();
 
    [XF] public void a_collection_is_written_as_its_items_values_beside_its_type_id() =>
       DocumentSerializer.Serialize(new HoldsAHerd { Herd = new Pack { new() { Name = "Rex" } } }).Must().Be(AHerdAsWritten);
