@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.TeventStore.MicrosoftSql will be documen
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.19-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.TypeIdentifiers.Interning.MicrosoftSql 0.6.1-alpha (was 0.5.2-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.2-alpha (was 0.16.1-alpha), Compze.Sql.MicrosoftSql 0.12.3-alpha (was 0.12.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.18-alpha
 
 - Internal: says whether a failure is a deadlock victim's, by SQL Server's error 1205, for the tevent store's migrations. Nothing changes for consumers.

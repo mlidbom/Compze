@@ -4,6 +4,11 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.16.2-alpha
+
+- **Internal, for Compze.Teventive.MemoryImageStateStore's SQL packages: a process lock can be held for a step that runs on the session that holds it, and released after it,** the session then ended rather than given back to its pool. Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.18.0-alpha (was 0.16.0-alpha), Compze.Internals.SystemCE 0.21.1-internal (was 0.20.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.16.1-alpha
 
 - Internal: finds a database driver's own failures inside the failures that wrap them, for Compze's SQL packages. Nothing changes for consumers.

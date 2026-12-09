@@ -7,6 +7,7 @@ using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Sql.PostgreSql._internal;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 using Compze.Threading;
+using Compze.Threading.Tasks;
 using Schema = Compze.Teventive.MemoryImageStateStore._internal.SqlLayer.IMemoryImageStateStoreSqlLayer.TableSchemaStrings;
 
 namespace Compze.Teventive.MemoryImageStateStore.PostgreSql._private;
@@ -30,8 +31,15 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _processLocks = processLocks;
    }
 
-   public IDisposable? TryTakeTablesLock(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken) =>
-      _processLocks.TryTake(lockName, purpose, waitTimeout, onLostWhileHeld, session => onGenerationTaken(TakeOwnership(session)));
+   public IDisposable? TryTakeTablesLock(string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken) =>
+      _processLocks.TryTake(Schema.TablesLock, purpose, waitTimeout, onLostWhileHeld, session => onGenerationTaken(TakeOwnership(session)));
+
+   public Task<bool> TryRunHoldingTheTablesLockAsync(string purpose, WaitTimeout waitTimeout, Func<DbConnection, Task> batch, CancellationToken cancellationToken) =>
+      _processLocks.TryRunHoldingAsync(Schema.TablesLock, purpose, waitTimeout, async session =>
+      {
+         await TakeOwnershipAsync(session).caf();
+         await batch(session).caf();
+      }, cancellationToken);
 
    const string AdmissionLockKey = "hashtextextended('Compze.MemoryImageStateStore.Write', 0)";
 
@@ -39,12 +47,23 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    /// after every admitted write, and the same session holds the tables' process lock while it advances the generation.</summary>
    static long TakeOwnership(DbConnection session)
    {
-      using var command = session.CreateCommand();
-      command.CommandText = $"SELECT nextval('{Schema.Ownership}') FROM pg_advisory_xact_lock({AdmissionLockKey})";
+      using var command = TakeOwnershipCommand(session);
       return (long)command.ExecuteScalar()!;
    }
 
-   public string? ProcessLockHolder(string lockName) => _processLocks.HolderOf(lockName);
+   ///<summary><see cref="TakeOwnership"/>, holding no thread while it waits for the admitted writes.</summary>
+   static async Task TakeOwnershipAsync(DbConnection session)
+   {
+      var command = TakeOwnershipCommand(session);
+      await using(command.caf()) await command.ExecuteScalarAsync().caf();
+   }
+
+   static DbCommand TakeOwnershipCommand(DbConnection session) =>
+      session.CreateCommand().SetCommandText($"SELECT nextval('{Schema.Ownership}') FROM pg_advisory_xact_lock({AdmissionLockKey})");
+
+   public string? TablesLockHolder() => _processLocks.HolderOf(Schema.TablesLock);
+
+   public Task<string?> TablesLockHolderAsync() => _processLocks.HolderOfAsync(Schema.TablesLock);
 
    public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)
    {

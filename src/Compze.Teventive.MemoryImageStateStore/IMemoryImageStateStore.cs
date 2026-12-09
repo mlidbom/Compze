@@ -34,6 +34,13 @@ public interface IMemoryImageStateStore
    ///<remarks>If a callback prevents installation of an irrevocable commit for <see cref="LockTimeout.Default"/>, the process stops
    /// with the lock's diagnostic: the transaction has committed and the memory image can no longer safely serve reads.
    /// An ordinary read that times out waiting for the lock throws.</remarks>
+   ///<remarks><b>Never take, inside the callback, a lock that a unit of work may hold while it commits,</b> such as a lock of the<br/>
+   /// application's own that its code holds around each of its units of work. A commit that has committed in its transaction waits for<br/>
+   /// the read to end before it installs its changes, while the read waits for the lock that the committing thread holds: neither can<br/>
+   /// go on, and after <see cref="LockTimeout.Default"/> the process stops, as above.<br/>
+   /// Such a lock is easy to miss, as it often hides behind what looks like a plain read: a class that wraps the store's taggregates,<br/>
+   /// and takes its lock for every read as well as for each of its units of work, deadlocks so when read inside the callback.<br/>
+   /// Inside the callback, read the store directly.</remarks>
    TResult ConsistentRead<TResult>(Func<TResult> read);
 
    ///<summary>Loads every taggregate from the storage, and replaces the committed taggregates with what it loaded: the store's first<br/>

@@ -7,6 +7,7 @@ using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Sql.MySql._internal;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 using Compze.Threading;
+using Compze.Threading.Tasks;
 using MySqlConnector;
 using Schema = Compze.Teventive.MemoryImageStateStore._internal.SqlLayer.IMemoryImageStateStoreSqlLayer.TableSchemaStrings;
 
@@ -27,23 +28,40 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _processLocks = processLocks;
    }
 
-   public IDisposable? TryTakeTablesLock(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken) =>
-      _processLocks.TryTake(lockName, purpose, waitTimeout, onLostWhileHeld, session => onGenerationTaken(TakeOwnership(session)));
+   public IDisposable? TryTakeTablesLock(string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken) =>
+      _processLocks.TryTake(Schema.TablesLock, purpose, waitTimeout, onLostWhileHeld, session => onGenerationTaken(TakeOwnership(session)));
+
+   public Task<bool> TryRunHoldingTheTablesLockAsync(string purpose, WaitTimeout waitTimeout, Func<DbConnection, Task> batch, CancellationToken cancellationToken) =>
+      _processLocks.TryRunHoldingAsync(Schema.TablesLock, purpose, waitTimeout, async session =>
+      {
+         await TakeOwnershipAsync(session).caf();
+         await batch(session).caf();
+      }, cancellationToken);
 
    const string FromOwnedTables = $"FROM {Schema.Ownership} WHERE Slot = 1 AND {Schema.Generation} = @expectedGeneration FOR SHARE";
 
+   const string TakeOwnershipSql = $"""
+      INSERT INTO {Schema.Ownership} (Slot, {Schema.Generation}) VALUES (1, 1)
+      ON DUPLICATE KEY UPDATE {Schema.Generation} = {Schema.Generation} + 1;
+      SELECT {Schema.Generation} FROM {Schema.Ownership} WHERE Slot = 1;
+      """;
+
    static long TakeOwnership(DbConnection session)
    {
-      using var command = session.CreateCommand();
-      command.CommandText = $"""
-         INSERT INTO {Schema.Ownership} (Slot, {Schema.Generation}) VALUES (1, 1)
-         ON DUPLICATE KEY UPDATE {Schema.Generation} = {Schema.Generation} + 1;
-         SELECT {Schema.Generation} FROM {Schema.Ownership} WHERE Slot = 1;
-         """;
+      using var command = session.CreateCommand().SetCommandText(TakeOwnershipSql);
       return (long)command.ExecuteScalar()!;
    }
 
-   public string? ProcessLockHolder(string lockName) => _processLocks.HolderOf(lockName);
+   ///<summary><see cref="TakeOwnership"/>, holding no thread while it waits for the admitted writes.</summary>
+   static async Task TakeOwnershipAsync(DbConnection session)
+   {
+      var command = session.CreateCommand().SetCommandText(TakeOwnershipSql);
+      await using(command.caf()) await command.ExecuteScalarAsync().caf();
+   }
+
+   public string? TablesLockHolder() => _processLocks.HolderOf(Schema.TablesLock);
+
+   public Task<string?> TablesLockHolderAsync() => _processLocks.HolderOfAsync(Schema.TablesLock);
 
    ///<remarks>The locking read, whose locks last until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
    public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)

@@ -16,16 +16,14 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Tables;
 ///<remarks>Composed with <see cref="MemoryImageStateStoreBuilder.StoredInTheDomainDatabase"/>. The SQL is the domain database's<br/>
 /// <see cref="IMemoryImageStateStoreSqlLayer"/>, which a package of its own registers, such as Compze.Teventive.MemoryImageStateStore.PostgreSql's.</remarks>
 ///<remarks>One memory image at a time uses a database's tables: the first load takes the domain database's process lock<br/>
-/// <see cref="TheTablesLockName"/>, and the storage holds it until disposed, with a <see cref="StorageLock"/>. Should the database session<br/>
-/// holding it die, another memory image may take the tables. Its first load waits for this one's admitted writes. From handover onward<br/>
-/// this one's generation is stale and the database refuses its writes, even before its keepalive reports the session lost.</remarks>
+/// <see cref="IMemoryImageStateStoreSqlLayer.TableSchemaStrings.TablesLock"/>, and the storage holds it until disposed, with a<br/>
+/// <see cref="StorageLock"/>. Should the database session holding it die, another memory image may take the tables. Its first load waits<br/>
+/// for this one's admitted writes. From handover onward this one's generation is stale and the database refuses its writes, even before<br/>
+/// its keepalive reports the session lost.</remarks>
 sealed class TaggregateTableStorage : ITaggregateStorage
 {
-   ///<summary>The name of the domain database's process lock that the memory image using its tables holds: one for the database, whichever<br/>
-   /// taggregate classes the store keeps.</summary>
-   const string TheTablesLockName = "Compze.Teventive.MemoryImageStateStore";
-
-   const string WhereItIsKept = "the domain database's tables";
+   ///<summary>Where the store is kept, as the store's messages name it.</summary>
+   internal const string WhereItIsKept = "the domain database's tables";
 
    readonly IMemoryImageStateStoreSqlLayer _sqlLayer;
    readonly SnapshotJson _snapshotJson;
@@ -121,8 +119,8 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    ///<summary>Takes the domain database's process lock on the tables, for the first load, waiting at most as long as declared for another<br/>
    /// memory image to release it, or throws that memory image's refusal.</summary>
    IDisposable TakeTheTablesLock() =>
-      _sqlLayer.TryTakeTablesLock(TheTablesLockName, StorageHeldByAnotherMemoryImage.PurposeOfTheLock(WhereItIsKept), _waitForTheTables, RecordThatTheTablesLockWasLost, generation => _ownershipGeneration = generation)
-   ?? throw StorageHeldByAnotherMemoryImage.Refusal(WhereItIsKept, _sqlLayer.ProcessLockHolder(TheTablesLockName), _waitForTheTables);
+      _sqlLayer.TryTakeTablesLock(StorageHeldByAnother.PurposeOfTheLock(WhereItIsKept), _waitForTheTables, RecordThatTheTablesLockWasLost, generation => _ownershipGeneration = generation)
+   ?? throw StorageHeldByAnother.Refusal(WhereItIsKept, _sqlLayer.TablesLockHolder(), _waitForTheTables);
 
    void RecordThatTheTablesLockWasLost(Exception sessionDeath)
    {

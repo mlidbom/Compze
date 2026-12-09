@@ -17,6 +17,7 @@ using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.TeventStore.PostgreSql.Wiring;
 using Compze.Teventive.TeventStore.Wiring;
+using Compze.Threading;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
 
@@ -183,6 +184,29 @@ static class TaggregateStoresExample
       var container = containerBuilder.Build();
       container.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
       return container;
+   }
+
+   internal static async Task ConvertTheTables()
+   {
+      #region tables-held-for-a-batch
+      IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
+      containerBuilder.Registrar
+                      .JSonAppConfigFileConfigurationParameterProvider()
+                      .PgSqlDomainDatabase("Users")
+                      .PgSqlMemoryImageStateStoreSqlLayer();
+      await using var container = containerBuilder.Build();
+
+      await container.RootResolver.Resolve<ITaggregateTables>()
+                     .RunHoldingTheTablesAsync("renaming the class name \"member\" to \"user\"", WaitTimeout.Seconds(75), async (session, cancellation) =>
+                      {
+                         await using var transaction = await session.BeginTransactionAsync(cancellation);
+                         await using var command = session.CreateCommand();
+                         command.Transaction = transaction;
+                         command.CommandText = "UPDATE MemoryImageStateStoreTaggregate SET ClassName = 'user' WHERE ClassName = 'member'";
+                         await command.ExecuteNonQueryAsync(cancellation);
+                         await transaction.CommitAsync(cancellation);
+                      });
+      #endregion
    }
 
    internal static EntityId Add(IDependencyInjectionContainer container)

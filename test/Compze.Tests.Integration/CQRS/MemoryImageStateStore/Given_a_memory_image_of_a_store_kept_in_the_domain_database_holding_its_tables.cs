@@ -118,19 +118,12 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       {
          //The server ended this connection. The driver can report that when disposal tries to release its session lock.
          try { DisposeTheFirst(); }
-         catch(DbException failure) when(TheDriverReportedTheSessionEnded(failure))
+         catch(DbException failure) when(ServerDatabaseSessions.SayTheServerEndedTheSession(failure))
          {
             _theFirstIsDisposed = true;
          }
          await base.DisposeAsyncInternal();
       }
-
-      static bool TheDriverReportedTheSessionEnded(DbException failure) => failure switch
-      {
-         Microsoft.Data.SqlClient.SqlException sqlServer => sqlServer.Class >= 20,
-         Npgsql.PostgresException postgreSql => postgreSql.SqlState == Npgsql.PostgresErrorCodes.AdminShutdown,
-         _ => failure.InnerException is IOException
-      };
 
       [PCT] public async Task handover_waits_for_an_admitted_write_and_loads_its_commit()
       {
@@ -191,8 +184,8 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       public and_the_second_is_declared_to_wait_for_nothing() : base(WaitTimeout.Zero) =>
          _refusal = Invoking(() => ReaderOf(TheSecond).TryGet<StoredVocab>(VocabId, out _)).Must().Throw<TimeoutException>().Which;
 
-      [PCT] public void the_seconds_first_use_fails_saying_another_memory_image_uses_the_tables() =>
-         _refusal.Message.Must().Contain("The memory image state store kept in the domain database's tables is used by another memory image");
+      [PCT] public void the_seconds_first_use_fails_saying_another_holds_the_tables() =>
+         _refusal.Message.Must().Contain("The memory image state store kept in the domain database's tables is held by another");
 
       [PCT] public void the_refusal_names_the_process_holding_the_tables_its_machine_and_since_when() =>
          _refusal.Message.Must().Contain(TheHolderAsItRecordsItself).Contain($") on {Environment.MachineName}, since ");

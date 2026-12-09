@@ -13,10 +13,12 @@ public static class PgSqlMemoryImageStateStoreRegistrar
 {
    ///<summary>Registers, for a memory image state store composed with <see cref="MemoryImageStateStoreBuilder.StoredInTheDomainDatabase"/>, the SQL of its<br/>
    /// tables in the PostgreSQL domain database this container declares, with <c>PgSqlDomainDatabase(...)</c>, and contributes the<br/>
-   /// tables to the database's schema.</summary>
+   /// tables to the database's schema. The container then resolves <see cref="ITaggregateTables"/>, which holds the tables for a batch,<br/>
+   /// with or without a store composed.</summary>
    public static IComponentRegistrar PgSqlMemoryImageStateStoreSqlLayer(this IComponentRegistrar registrar) =>
       registrar.PgSqlDatabaseProcessLocks()
                .PgSqlSchemaContribution(Layer.SchemaCreationStatements)
                .Register(Singleton.For<IMemoryImageStateStoreSqlLayer>()
-                                  .CreatedBy((IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new Layer(connectionPool, schemaManager, processLocks)));
+                                  .CreatedBy((IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new Layer(connectionPool, schemaManager, processLocks)))
+               .TaggregateTablesOverTheSqlLayer();
 }

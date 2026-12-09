@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MySql will be docu
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.0-alpha
+
+- **Registers `ITaggregateTables` with the store's SQL layer,** which holds the store's tables in the MySQL domain database for a batch: see Compze.Teventive.MemoryImageStateStore's changelog. Holding them advances the tables' ownership generation on the session that holds their lock, as a memory image's first load does, then runs the batch on that session.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.2-alpha (was 0.16.1-alpha), Compze.Sql.MySql 0.12.2-alpha (was 0.12.1-alpha), Compze.Teventive.MemoryImageStateStore 0.18.0-alpha (was 0.17.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.4-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.17.2-alpha (was 0.17.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
