@@ -4,13 +4,16 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.23.0-internal
+## 0.24.0-internal
 
 - **`StartsWithOrdinal(char)`, `EndsWithOrdinal(char)` and `LastIndexOfOrdinal(char)`, on `string`,** with `using Compze.Internals.SystemCE;`: .NET's methods of those names with `StringComparison.Ordinal`. .NET 11 added `StartsWith`, `EndsWith` and `LastIndexOf` of a char with a `StringComparison`, so the analyzer now asks for one on the bare calls.
 - **`IndexOfOrdinal(char, int startIndex)` and `IndexOfOrdinal(string, int startIndex)`, on `string`:** .NET's `IndexOf` of those with `StringComparison.Ordinal`, the search starting at `startIndex`.
 - **Breaking: `GetHashcodeOrdinal` is renamed `GetHashCodeOrdinal`,** as .NET spells `GetHashCode`. A package built against the old name, such as Compze.DocumentDb 0.10.0-alpha and earlier, throws `MissingMethodException` beside this version: upgrade it with this one.
 - **`LinkedListCE.AddBefore` and `LinkedListCE.Replace` name the argument that is null** in the `ArgumentNullException` they throw, which named none.
 - **`TypeCE.Implements<T>()` of a `T` that is no interface says so:** it throws Compze.Contracts' `ArgumentAssertionFailedException`, an `ArgumentException`, naming the failed condition, where its `ArgumentException` held only the text `TImplemented`.
+
+## 0.23.0-internal
+
 - **Ordinal comparisons that ignore case, on `string`,** with `using Compze.Internals.SystemCE;`: `EqualsOrdinalIgnoreCase`, `ContainsOrdinalIgnoreCase`, `StartsWithOrdinalIgnoreCase` and `EndsWithOrdinalIgnoreCase`, each as .NET's method of that name with `StringComparison.OrdinalIgnoreCase`. `EqualsOrdinalIgnoreCase` takes a nullable string on both sides, as `string.Equals(a, b, StringComparison.OrdinalIgnoreCase)` does: two nulls are equal, a null and a string are not, and it may be called on a null.
 - **`IndexOfOrdinal(string)`,** beside `IndexOfOrdinal(char)`: .NET's `IndexOf(string)` compares by the current culture's rules.
 - **Each of the `*Ordinal` helpers on `string` has a doc comment,** which says how it compares.

@@ -4,9 +4,13 @@ All notable changes to Compze.Serialization.SystemTextJson will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.6.0-alpha
+## 0.6.1-alpha
 
 - Internal: compares through Compze.Internals.SystemCE's ordinal helpers. Nothing changes for consumers.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.40.1-alpha (was 0.40.0-alpha), Compze.Teventive 0.20.1-alpha (was 0.20.0-alpha), Compze.TypeIdentifiers 0.8.1-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.6.0-alpha
+
 - **What it writes ends its lines in LF on every system,** not in the running system's `Environment.NewLine`: a document, snapshot or tevent stored on Windows now has the same bytes as one stored on Linux. Until now, on Windows, the lines of its indented JSON ended in CRLF. What was stored with CRLF reads as before: JSON takes either between its tokens.
 
 ## 0.5.0-alpha

@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.MySql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.12.6-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.13.1-alpha (was 0.13.0-alpha), Compze.Sql.Testing 0.11.6-alpha (was 0.11.5-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.12.5-alpha
 
 - The readme says that a domain database declared with its connection string, such as `MySqlDomainDatabase("Hub", connectionString)`, gets the test database reserved for its name too, and never uses the string.
