@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.17.1-alpha
 
+- Internal: SQL that is constant is declared so, and comparisons go through Compze.Internals.SystemCE's ordinal helpers. Nothing changes for consumers.
 - Internal: registers a named domain database from a connection string its declaration was given, as well as from application configuration, for Compze's other Sql packages. Nothing changes for consumers.
 
 ## 0.17.0-alpha

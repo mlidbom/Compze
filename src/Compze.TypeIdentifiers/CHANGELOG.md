@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.8.0-alpha
 
+- Internal: compares through Compze.Internals.SystemCE's ordinal helpers. Nothing changes for consumers.
 - **`TypeMapBuilder.Build()` gives one map for equal declarations:** where a map whose mappings, retired GUIDs and stable-named assemblies all equal the builder's is in use in the process, `Build()` returns that map rather than a new one. Maps of equal declarations answer every question alike, so what is built for a map, such as Compze's serializer's System.Text.Json options, is built once for every container that declares the same. The maps are held weakly: one that nothing uses any longer is collected, and lets go of the types it maps, so that an assembly loaded to be unloaded again, such as a plugin's, still can be. A stable spelling read in a contextual reflection context (`AssemblyLoadContext.EnterContextualReflection`) now resolves in that context, also where the map read it before in another: as a plugin's context loads its own copy of an assembly, or fails to load it.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.21.1-internal (was 0.20.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

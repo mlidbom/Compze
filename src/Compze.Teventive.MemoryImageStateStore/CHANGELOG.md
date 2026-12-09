@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.20.0-alpha
 
+- Internal: compares through Compze.Internals.SystemCE's ordinal helpers. Nothing changes for consumers.
 - **New: `ITaggregateTables.RunHoldingTheTablesAsync<TResult>(purpose, waitingAtMost, batch)` returns what its batch returns,** such as what a conversion of the rows did, once the tables are released: a caller no longer keeps the batch's result in a variable of its own. Otherwise it holds the tables as the overload whose batch returns nothing does.
 
 ## 0.19.0-alpha

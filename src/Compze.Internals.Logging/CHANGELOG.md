@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.0-alpha
 
+- Internal: compares through Compze.Internals.SystemCE's ordinal helpers. Nothing changes for consumers.
 - **Breaking: Compze's log lines go to standard error unless the host chooses another backend.** `CompzeLogger.Backend` starts as `ILogBackend.StandardError`, which writes each line as the console backend did, to standard error instead of standard output. Log lines are a program's diagnostics: on standard output they came between a console program's result, such as the JSON a script reads from it. A program that wants them on standard output assigns `CompzeLogger.Backend = ILogBackend.StandardOutput;` at startup.
 - **Breaking: `ILogBackend.Console` is now `ILogBackend.StandardOutput`,** which names the stream it writes to.
 - **Fixed: an error logged with an exception labels the exception's message `Message:` again,** where a rename had made it `Tessage:`.
