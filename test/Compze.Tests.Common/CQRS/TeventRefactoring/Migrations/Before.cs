@@ -9,8 +9,10 @@ public class Before<TTevent> : TeventMigration<ITestTaggregateTevent>
 {
    readonly IEnumerable<Type> _insert;
 
+#pragma warning disable CA1000 //rationale:violation-approved:Magnus-2026-12-09: The test DSL reads as a sentence: Before<E1>.Insert<E3>() is "before E1, insert E3".
    public static Before<TTevent> Insert<T1>() => new(EnumerableCE.OfTypes<T1>());
    public static Before<TTevent> Insert<T1, T2>() => new(EnumerableCE.OfTypes<T1, T2>());
+#pragma warning restore CA1000
 
    Before(IEnumerable<Type> insert) : base(Guid.Parse("0533D2E4-DE78-4751-8CAE-3343726D635B"), "Before", "Long description of Before") => _insert = insert;
 

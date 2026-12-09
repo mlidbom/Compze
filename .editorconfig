@@ -63,9 +63,6 @@ dotnet_diagnostic.CA1303.severity = none # Take literal strings for messages fro
 #Not sure about this one, marker interfaces can be quite useful, but I guess they are exceptions....
 #dotnet_diagnostic.CA1040.severity = none #Avoid empty interfaces
 
-#Turned on, once what they find is fixed
-dotnet_diagnostic.CA1000.severity = none #Do not declare static members on generic types
-
 #Theoretically, maybe, valid, but not worth the effort.
 dotnet_diagnostic.CA2201.severity = none # Maybe, In principle one should create a new specific Exception every place where one throws one. But unless there is reason to believe that catching that specific exception is meaningful.....
 dotnet_diagnostic.VSTHRD003.severity = none # Avoid awaiting foreign tasks: it guards against deadlocks with Visual Studio's JoinableTaskFactory main-thread scheduler, which Compze doesn't use. Awaiting the task of a TaskCompletionSource or a gate is how Compze's async code waits (Magnus, 2026-11-24).
