@@ -68,7 +68,7 @@ on:
         required: false
         default: ""
       operating-systems:
-        description: "Operating systems, of Linux, Windows. Windows runs PgSql only. Empty: both."
+        description: "Operating systems, of Linux, Windows. Windows runs PgSql and MsSql. Empty: both."
         required: false
         default: ""
       test-filter:
@@ -203,7 +203,6 @@ jobs:
       COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "true"
-      COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING: ${{ matrix.persistence == 'MsSql' && 'Data Source=localhost;Initial Catalog=master;User Id=sa;Password=Development!1;TrustServerCertificate=True;' || '' }}
 
     steps:
       - uses: actions/checkout@v7
@@ -228,7 +227,8 @@ jobs:
           dumps-artifact-label: ${{ matrix['dumps-artifact-label'] }}
           pluggable-components: ${{ matrix.combinations }}
 
-  # Windows coverage, on the PostgreSQL that GitHub's Windows image has installed: .github/scripts/lib/CiTestJobs.ps1 says why.
+  # Windows coverage, on the PostgreSQL and the SQL Server LocalDB that GitHub's Windows image has installed:
+  # .github/scripts/lib/CiTestJobs.ps1 says why.
   # A separate job rather than an os matrix axis so the services block above stays off Windows entirely: GitHub's service
   # containers can't run on a Windows runner.
   build-and-test-windows:
@@ -258,6 +258,9 @@ jobs:
       - if: matrix.persistence == 'PgSql'
         uses: ./.github/actions/postgresql-on-windows
 
+      - if: matrix.persistence == 'MsSql'
+        uses: ./.github/actions/sql-server-on-windows
+
       - name: Build and Test
         uses: ./.github/actions/build-and-test
         with:
@@ -266,3 +269,8 @@ jobs:
           test-projects: ${{ matrix.test-projects }}
           dumps-artifact-label: ${{ matrix['dumps-artifact-label'] }}
           pluggable-components: ${{ matrix.combinations }}
+
+      - name: SQL Server LocalDB's log
+        if: always() && matrix.persistence == 'MsSql'
+        shell: pwsh
+        run: .github/scripts/Show-SqlServerLocalDbLog.ps1

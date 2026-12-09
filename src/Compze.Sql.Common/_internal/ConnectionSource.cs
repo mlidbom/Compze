@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;
@@ -61,7 +62,32 @@ abstract class ConnectionSource<TConnection, TSettings> : ConnectionSource
 
    ///<summary><see cref="Open"/>, for a caller that awaits it: a test database pool's reservation, a call across the network, holds no thread of<br/>
    /// the caller's.</summary>
-   internal abstract Task<TConnection> OpenAsync(CancellationToken cancellationToken);
+   ///<remarks>A lookup of the server's host name that <paramref name="cancellationToken"/> cancels throws an <see cref="OperationCanceledException"/><br/>
+   /// for it, also where .NET reports the cancelled lookup as a <see cref="SocketException"/>: see <see cref="IsACancelledNameLookup"/>.</remarks>
+   internal async Task<TConnection> OpenAsync(CancellationToken cancellationToken)
+   {
+      try
+      {
+         return await OpenCoreAsync(cancellationToken).caf();
+      }
+      //hack: .NET on Windows can report a name lookup that a cancellation ended as a SocketException rather than as a cancellation. See
+      //   windows-cancelled-name-lookup-is-a-socket-exception in dev_docs/hacks-and-fragile-ways.md.
+      catch(SocketException failure) when(cancellationToken.IsCancellationRequested && IsACancelledNameLookup(failure))
+      {
+         throw new OperationCanceledException(failure.Message, failure, cancellationToken);
+      }
+   }
+
+   ///<summary>Opens a connection the way this source does, for <see cref="OpenAsync"/>, which reports a cancelled name lookup as a cancellation.</summary>
+   protected abstract Task<TConnection> OpenCoreAsync(CancellationToken cancellationToken);
+
+   ///<summary>Whether <paramref name="failure"/> is Windows' WSA_E_CANCELLED, 10111: how Windows ends a name lookup that a cancellation ended.</summary>
+   ///<remarks>.NET reports it as a cancellation, unless the cancellation came just as the lookup started: then .NET ends the lookup before it<br/>
+   /// knows which cancellation token ended it, and reports the error as it is, a <see cref="SocketException"/>.</remarks>
+   static bool IsACancelledNameLookup(SocketException failure) => failure.SocketErrorCode == WsaECancelled;
+
+   ///<summary>Windows' WSA_E_CANCELLED, which <see cref="SocketError"/> has no member for: see <see cref="IsACancelledNameLookup"/>.</summary>
+   const SocketError WsaECancelled = (SocketError)10111;
 
    ///<summary>The settings of its connections that this process knows: all of them for a connection string the application configured, and,<br/>
    /// for a database a test database pool lends, those Compze set. A setting it doesn't know is the driver's default.</summary>

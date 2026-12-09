@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.PostgreSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.4-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.4-alpha (was 0.16.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.11.3-alpha
 
 - Internal: recognizes the failure of a transaction PostgreSQL rolled back as a deadlock's victim, SQLSTATE 40P01, also inside the failures that wrap it, for Compze's other PostgreSQL packages. Nothing changes for consumers.

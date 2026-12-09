@@ -78,11 +78,12 @@ but how a connection is listened for and opened it shares with the TCP transport
 - **Framing** (`ExchangeFraming`): the version 3 wire. After a handshake, each frame is a request, a response or
   a cancellation, and carries the id of its exchange. Since 2026-12-02; see
   [multiplexed-named-pipe-transport](../../../Compze.Tessaging/dev_docs/WIP/multiplexed-named-pipe-transport.md).
-- **Concurrency**: the server keeps a fixed set of listening instances (`max(2 × processor count, 8)`) ready
-  to accept. Each accepts a connection, hands it off to be served on its own task, and at once accepts the
-  next. The client keeps one connection to each peer (`ClientConnection`), which carries many exchanges at
-  once: at most 64 are outstanding from one client to one peer, and a call beyond that waits, under its own
-  deadline and cancellation, without holding a thread.
+- **Concurrency**: the server keeps a fixed set of four listening instances ready to accept. Each accepts a
+  connection, hands it off to be served on its own task, and at once accepts the next. The client keeps one
+  connection to each peer (`ClientConnection`), which carries many exchanges at once: at most 64 are
+  outstanding from one client to one peer, and a call beyond that waits, under its own deadline and
+  cancellation, without holding a thread. So a peer is connected to about once per client, and a few
+  instances are enough: a client that finds them all taken waits until one is free.
 - **Security**: pipes are created `CurrentUserOnly` — only processes running as the same user can connect.
 - **Failures**: a response carries one of a fixed set of outcomes, which the client turns into the result or
   into an exception that says whether the handler can have run

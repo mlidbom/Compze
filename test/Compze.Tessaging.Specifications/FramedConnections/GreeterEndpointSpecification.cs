@@ -14,8 +14,8 @@ using Compze.TypeIdentifiers;
 namespace Compze.Tessaging.Specifications.FramedConnections;
 
 ///<summary>A running endpoint that answers each <see cref="GreetingTuery"/> with the name it carries, for specifications<br/>
-/// that play a client of it by hand. They are skipped when the current test's transport is not a framed-connection<br/>
-/// transport: there is no connection to play.</summary>
+/// of the connections that clients open to it, whether real clients or clients played by hand<br/>
+/// (<see cref="HandPlayedClientConnection"/>).</summary>
 public abstract class GreeterEndpointSpecification : UniversalTestBase
 {
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();

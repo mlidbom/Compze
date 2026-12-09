@@ -46,6 +46,28 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
   without the workaround. Each retry logs a line at the information level.
 - **Could replace it:** nothing on our side; Windows fixing the defect makes the retry never fire.
 
+### `windows-cancelled-name-lookup-is-a-socket-exception`: a connection open cancelled as it looks up the server's name
+
+- **Does:** turns a `SocketException` whose `SocketErrorCode` is WSA_E_CANCELLED (10111), which `SocketError` has no
+  member for, into an `OperationCanceledException` for the caller's token, while that token is cancelled.
+  `ConnectionSource.OpenAsync`, in `src/Compze.Sql.Common/_internal/ConnectionSource.cs`, through which every asynchronous
+  open of every engine goes.
+- **Works around:** a race in .NET's name lookup on Windows (`NameResolutionPal.Windows.cs`, .NET 11). When the token is
+  cancelled between `GetAddrInfoExW` starting the lookup and .NET registering for the token's cancellation, the
+  registration runs the cancellation at once: `GetAddrInfoExCancel` ends the lookup, and its completion runs before the
+  registration is stored. The completion then sees no cancelled token, and reports WSA_E_CANCELLED as a `SocketException`
+  instead of an `OperationCanceledException`. Npgsql 9.0.4 lets it through as it is. CI caught it on 2026-12-09, run
+  48192462491, attempt 1: an endpoint stopping by force stopped on a fatal failure instead, as its outbox's backlog load
+  opened a connection.
+- **The other drivers:** MySqlConnector 2.6.1 looks the name up the same way, and turns any failure to connect while its
+  caller's token is cancelled into an `OperationCanceledException` itself. SqlClient 6.1.3 looks it up in its native
+  network library on Windows, and with the synchronous `Dns.GetHostAddresses` in its managed one.
+- **Depends on:** .NET reporting the race as a `SocketException` with that code, raw, and the driver letting it through.
+- **Fails:** if .NET or a driver reports the race another way, such as wrapped, an endpoint whose stop cancels an open
+  stops on a fatal failure again, as before the workaround.
+- **Could replace it:** nothing on our side; a .NET whose completion knows the cancelled token in this race makes the
+  workaround never fire.
+
 ### Recognising SqlClient cancellation before a command is sent
 
 SqlClient 6.1.3's `SQL.OperationCancelled()` creates a plain `InvalidOperationException` with no public
