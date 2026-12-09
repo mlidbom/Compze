@@ -116,9 +116,9 @@ sealed partial class TeventObservationDispatcher : IDisposable
    public bool AnyTeventObserversFor(Type wrapperTeventType) =>
       _composedObserverQueues.Any(it => it.Observes(wrapperTeventType)) || _dynamicObserverQueues.Any(it => it.Observes(wrapperTeventType));
 
-   ///<summary>Creates the observers <paramref name="observe"/> declares, observing from now on, until the returned object is<br/>
-   /// disposed: <see cref="IDynamicTeventObservers.ObserveTevents"/>.</summary>
-   public IDisposable ObserveTevents(Action<ITeventObservationRegistrar> observe)
+   ///<summary>Creates the observers <paramref name="observe"/> declares, observing from now on, until the returned object ends<br/>
+   /// them: <see cref="IDynamicTeventObservers.ObserveTevents"/>.</summary>
+   public IDynamicTeventObservation ObserveTevents(Action<ITeventObservationRegistrar> observe)
    {
       State.Assert(!_hasStopped, () => $"{_whatStopped} has stopped, so it publishes no more tevents: an observer created now would observe nothing. Create observers before stopping it.");
       List<TeventObserverRegistration> observers = [];
@@ -135,7 +135,11 @@ sealed partial class TeventObservationDispatcher : IDisposable
    /// dropping what is queued on it, until that call has returned, so that <see cref="DrainAsync"/> waits for it.</summary>
    void EndDynamicObservation(IReadOnlyList<ObserverDispatchQueue> queues)
    {
-      foreach(var queue in queues) queue.End(whenNoCallIsRunning: () => _dynamicObserversMonitor.Locked(() => _dynamicObserverQueues = [.._dynamicObserverQueues.Where(it => it != queue)]));
+      foreach(var queue in queues)
+      {
+         queue.End();
+         queue.AfterItsLastCall(() => _dynamicObserversMonitor.Locked(() => _dynamicObserverQueues = [.._dynamicObserverQueues.Where(it => it != queue)]));
+      }
    }
 
    ObserverDispatchQueue NewQueueFor(TeventObserverRegistration observer) =>
@@ -188,7 +192,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
    {
       if(_hasStopped) return;
       _wasDisposedUnstopped = true;
-      var observationsDropped = AllQueues().Sum(it => it.End(whenNoCallIsRunning: static () => {}));
+      var observationsDropped = AllQueues().Sum(it => it.End());
       State.Assert(observationsDropped == 0, () => $"{WasDisposedUnstopped}, and {observationsDropped} tevent observations its observers had yet to make were dropped: the container refuses the scopes they run in once its disposal has begun. {StopTheEngineBeforeTheContainersServiceProviderIsDisposed}");
    }
 
