@@ -22,8 +22,8 @@ public sealed class LocalTessagingEngineBuilder
 {
    internal TessageHandlerRegistrations HandlerRegistrations { get; }
 
-   ///<summary>The builder of a plain container's engine, or, if <paramref name="isTheEngineOfAnEndpoint"/>, of an endpoint's.</summary>
-   internal LocalTessagingEngineBuilder(bool isTheEngineOfAnEndpoint = false) => HandlerRegistrations = new TessageHandlerRegistrations(isTheEngineOfAnEndpoint);
+   ///<summary>The builder of a container's engine: a plain container's, or an endpoint's.</summary>
+   internal LocalTessagingEngineBuilder() => HandlerRegistrations = new TessageHandlerRegistrations();
 
    ///<summary>Declares handlers for the TessageBus kinds — tevents and exactly-once tommands — through the<br/>
    /// <see cref="ITessageBusHandlerRegistrar"/>; the tessage's own type carries its guarantee, locality, and synchrony.</summary>

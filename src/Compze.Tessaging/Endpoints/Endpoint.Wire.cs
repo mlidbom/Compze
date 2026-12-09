@@ -1,5 +1,8 @@
 using Compze.DependencyInjection;
 using Compze.Tessaging.Administration._private.Tevents;
+using Compze.Contracts;
+using Compze.Tessaging.Engine.HandlerRegistration;
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 using Compze.Threading.Tasks;
@@ -13,8 +16,13 @@ public abstract partial class Endpoint
    sealed class Wire : IWireOfTheEngine
    {
       readonly Endpoint _endpoint;
+      readonly IReadOnlyList<Type> _teventTypesSubscribedForDynamicObservers;
 
-      internal Wire(Endpoint endpoint) => _endpoint = endpoint;
+      internal Wire(Endpoint endpoint)
+      {
+         _endpoint = endpoint;
+         _teventTypesSubscribedForDynamicObservers = endpoint.ServiceLocator.Resolve<TessageHandlerRoster>().TeventTypesSubscribedForDynamicObservers;
+      }
 
       public string WhatItsStopStops => $"Endpoint '{_endpoint._configuration.Name}' ({_endpoint.Id})";
 
@@ -25,6 +33,13 @@ public abstract partial class Endpoint
       public void OnTheFinalJoinExpired() => _endpoint._requestHandlers.CloseLoopbackAdmission();
 
       public string DescribeWhatItStillHolds(IReadOnlyList<Exception> fatalFailures) => _endpoint.DescribeProcessLock(fatalFailures);
+
+      ///<summary>Asserts that <paramref name="observer"/>, a dynamic observer, observes only tevents the endpoint subscribed to for its<br/>
+      /// dynamic observers with <see cref="EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>: of what no handler or composed<br/>
+      /// observer subscribes to, its peers send it only those.</summary>
+      public void AssertADynamicObserverMissesNothingItsPeersPublish(TeventObserverRegistration observer) =>
+         State.Assert(_teventTypesSubscribedForDynamicObservers.Any(observer.ObservesOnlyTeventsCompatibleWith),
+                      () => $"{observer.SubscribedTeventType.FullName} isn't subscribed to for dynamic observers in this endpoint, so a dynamic observer of it is refused, even if only this endpoint's own process publishes it. An endpoint asks its peers for the tevent types it subscribes to only when it starts, and nothing can tell that no peer publishes this one: the observer would observe the tevents published in its own process and, silently, none of those other endpoints publish. Subscribe to it, or to a tevent type it is compatible with, where the endpoint is composed: endpoint.{nameof(EndpointBuilder.SubscribeForDynamicObservers)}<{observer.SubscribedTeventType.Name}>().");
 
       ///<summary>Retracts the address, stops sending and listening, and drains what the endpoint accepted, then runs the engine's own<br/>
       /// phases, then drains its loopback executions and settles process ownership: an exactly-once endpoint releases its process lock<br/>

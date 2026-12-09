@@ -41,8 +41,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
    internal static readonly WaitTimeout PatienceWithEachObserverQueue = WaitTimeout.Seconds(30);
 
    readonly IReadOnlyList<ObserverDispatchQueue> _composedObserverQueues;
-   readonly bool _isTheEngineOfAnEndpoint;
-   readonly IReadOnlyList<Type> _teventTypesSubscribedForDynamicObservers;
+   readonly Action<TeventObserverRegistration> _assertADynamicObserverMissesNothing;
    readonly IScopeFactory _scopeFactory;
    readonly IBackgroundExceptionReporter _backgroundExceptionReporter;
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
@@ -56,15 +55,17 @@ sealed partial class TeventObservationDispatcher : IDisposable
    ///<summary>Whether <see cref="Dispose"/> found the dispatch not stopped, and so ended its queues: nothing can be queued since.</summary>
    volatile bool _wasDisposedUnstopped;
 
-   internal TeventObservationDispatcher(TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner)
+   ///<summary>The dispatch of the engine that creates it, whose <paramref name="assertADynamicObserverMissesNothing"/> it asks, as it<br/>
+   /// creates a dynamic observer, whether that observer would observe every tevent it subscribes to, wherever those are published:<br/>
+   /// the <see cref="LocalTessagingEngine"/> asks its wire, if it has one.</summary>
+   internal TeventObservationDispatcher(TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, Action<TeventObserverRegistration> assertADynamicObserverMissesNothing)
    {
       _scopeFactory = scopeFactory;
       _backgroundExceptionReporter = backgroundExceptionReporter;
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _taskRunner = taskRunner;
       _composedObserverQueues = [..roster.TeventObserverRegistrations.Select(NewQueueFor)];
-      _isTheEngineOfAnEndpoint = roster.IsTheEngineOfAnEndpoint;
-      _teventTypesSubscribedForDynamicObservers = roster.TeventTypesSubscribedForDynamicObservers;
+      _assertADynamicObserverMissesNothing = assertADynamicObserverMissesNothing;
    }
 
 
@@ -122,20 +123,12 @@ sealed partial class TeventObservationDispatcher : IDisposable
       State.Assert(!_hasStopped, () => $"{_whatStopped} has stopped, so it publishes no more tevents: an observer created now would observe nothing. Create observers before stopping it.");
       List<TeventObserverRegistration> observers = [];
       HandlerRegistrar.RunCallback<TeventObservationRegistrar>(new(observers.Add), observe);
-      if(_isTheEngineOfAnEndpoint) observers.ForEach(AssertSubscribedForDynamicObservers);
+      observers.ForEach(_assertADynamicObserverMissesNothing);
 
       IReadOnlyList<ObserverDispatchQueue> queues = [..observers.Select(NewQueueFor)];
       _dynamicObserversMonitor.Locked(() => _dynamicObserverQueues = [.._dynamicObserverQueues, ..queues]);
       return new DynamicObservation(this, queues);
    }
-
-   ///<summary>Asserts that <paramref name="observer"/>, a dynamic observer in an endpoint, observes only tevents the endpoint<br/>
-   /// subscribed to for its dynamic observers with <see cref="Endpoints.EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>:<br/>
-   /// of what no handler or composed observer subscribes to, its peers send it only those. A plain container has no other<br/>
-   /// endpoints, and asserts nothing.</summary>
-   void AssertSubscribedForDynamicObservers(TeventObserverRegistration observer) =>
-      State.Assert(_teventTypesSubscribedForDynamicObservers.Any(observer.ObservesOnlyTeventsCompatibleWith),
-                   () => $"{observer.SubscribedTeventType.FullName} isn't subscribed to for dynamic observers in this endpoint, so a dynamic observer of it is refused, even if only this endpoint's own process publishes it. An endpoint asks its peers for the tevent types it subscribes to only when it starts, and nothing can tell that no peer publishes this one: the observer would observe the tevents published in its own process and, silently, none of those other endpoints publish. Subscribe to it, or to a tevent type it is compatible with, where the endpoint is composed: endpoint.{nameof(Endpoints.EndpointBuilder.SubscribeForDynamicObservers)}<{observer.SubscribedTeventType.Name}>().");
 
    ///<summary>Ends the dynamic observers of <paramref name="queues"/>: no tevent is queued for them any more, and what was queued and<br/>
    /// not yet taken is dropped. Doesn't wait for a call already running: a queue with one stays in <see cref="_dynamicObserverQueues"/>,<br/>

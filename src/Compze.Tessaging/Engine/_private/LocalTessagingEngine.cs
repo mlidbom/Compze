@@ -4,6 +4,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Engine.HandlerRegistration;
+using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Threading.Tasks;
@@ -35,7 +36,7 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
    {
       _fatalFailures = fatalFailures;
       Admission = new AdmissionOfUnitsOfWork();
-      ObservationDispatcher = new TeventObservationDispatcher(roster, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner);
+      ObservationDispatcher = new TeventObservationDispatcher(roster, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, AssertADynamicObserverMissesNothing);
       stopsThatPrecedeTheContainersDisposal.Add(StopForTheContainersDisposalAsync);
       StoppingOnTheFirstFatalFailure = StopOnTheFirstFatalFailureAsync();
    }
@@ -75,6 +76,10 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
    internal void AssertCanBeStoppedFrom(UnitOfWorkId? unitOfWork, string theCall, string whatItStops) =>
       State.Assert(!Admission.HasAdmitted(unitOfWork),
                    () => $"{theCall} was called in a unit of work that has published or sent through {whatItStops}, so it could never complete: it waits for every such unit of work to commit or roll back, and this one can't end until the stop has. Call it once the unit of work has ended.");
+
+   ///<summary>Asserts that <paramref name="observer"/>, a dynamic observer about to be created, would observe every tevent it subscribes<br/>
+   /// to, wherever those are published. A plain container's engine has every tevent published through it; an endpoint's asks its wire.</summary>
+   void AssertADynamicObserverMissesNothing(TeventObserverRegistration observer) => _wire?.AssertADynamicObserverMissesNothingItsPeersPublish(observer);
 
    ///<summary>The engine's first phase of a stop: refuses every unit of work that would begin publishing or sending from now on, then<br/>
    /// waits, holding no thread, until every unit of work it admitted before has committed or rolled back, but<br/>

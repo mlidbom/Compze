@@ -63,7 +63,7 @@ public abstract class EndpointBuilder
    //   avoid it. (website-and-docs, 2026-11-24)
 
    readonly IContainerBuilder _containerBuilder;
-   readonly LocalTessagingEngineBuilder _engine = new(isTheEngineOfAnEndpoint: true);
+   readonly LocalTessagingEngineBuilder _engine = new();
 
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];

@@ -1,3 +1,5 @@
+using Compze.Tessaging.Engine.HandlerRegistration._private;
+
 namespace Compze.Tessaging.Engine._private;
 
 ///<summary>What an endpoint adds to its engine, as the engine's stop sees it: an identity and a wire, which the engine's one stop takes<br/>
@@ -27,4 +29,8 @@ interface IWireOfTheEngine
    ///<summary>What the wire still holds while the stop's work runs, given the <paramref name="fatalFailures"/> reported, for the failure<br/>
    /// that reports a fatal failure meanwhile: such as whether an exactly-once endpoint still holds its process lock.</summary>
    string DescribeWhatItStillHolds(IReadOnlyList<Exception> fatalFailures);
+
+   ///<summary>Asserts that <paramref name="observer"/>, a dynamic observer about to be created, would observe the tevents it subscribes<br/>
+   /// to that other endpoints publish, not only those published in its own process.</summary>
+   void AssertADynamicObserverMissesNothingItsPeersPublish(TeventObserverRegistration observer);
 }

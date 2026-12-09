@@ -20,7 +20,6 @@ namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 sealed class TessageHandlerRegistrations
 {
    readonly IMonitor _monitor = IMonitor.New();
-   readonly bool _isTheEngineOfAnEndpoint;
    bool _rosterIsBuilt;
 
    readonly List<TeventHandlerRegistration> _teventHandlers = [];
@@ -32,9 +31,6 @@ sealed class TessageHandlerRegistrations
    readonly List<Type> _subscribedTeventTypes = [];
    readonly List<Type> _teventTypesSubscribedForDynamicObservers = [];
 
-   ///<summary>The registrations of a plain container's engine, or, if <paramref name="isTheEngineOfAnEndpoint"/>, of an endpoint's:<br/>
-   /// an engine given identity and a wire, which receives tevents from other endpoints.</summary>
-   internal TessageHandlerRegistrations(bool isTheEngineOfAnEndpoint) => _isTheEngineOfAnEndpoint = isTheEngineOfAnEndpoint;
 
    ///<summary>Registers a participation handler for tevents compatible with <typeparamref name="TTevent"/>: see<br/>
    /// <see cref="TeventHandlerRegistration"/>. A tevent runs its handlers in the order they were registered, whatever types they<br/>
@@ -135,7 +131,6 @@ sealed class TessageHandlerRegistrations
       _rosterIsBuilt = true;
       return new TessageHandlerRoster(teventHandlers: [.._teventHandlers],
                                       teventObservers: [.._teventObservers],
-                                      isTheEngineOfAnEndpoint: _isTheEngineOfAnEndpoint,
                                       teventTypesSubscribedForDynamicObservers: [.._teventTypesSubscribedForDynamicObservers],
                                       nonTransactionalTommands: new Dictionary<Type, NonTransactionalTommandRegistration>(_nonTransactionalTommands),
                                       voidTommandHandlers: new Dictionary<Type, VoidTommandHandlerRegistration>(_voidTommandHandlers),
