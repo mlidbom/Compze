@@ -187,6 +187,9 @@ each tevent it publishes.</p>
 <p>Each tevent is stamped when it is published, with <code>UtcTimeStamp</code>: the time by the clock of the container that built the
 taggregate, its <code>TimeProvider</code>, in whole microseconds. An applier may read it. A test that registers a
 <code>FakeTimeProvider</code> in the container controls it.</p>
+<p>A taggregate reads the time by the same clock with its protected <code>UtcNow</code>, for a time of its own that a tevent records,
+such as when a lease it grants expires: <code>Publish(new Granted(id, expiresAt: UtcNow + term))</code>. It is in whole microseconds
+too, so a tevent published at that moment has that very time as its <code>UtcTimeStamp</code>.</p>
 <h2 id="where-its-tevents-go">Where its tevents go</h2>
 <p>Taggregates are kept by a <a href="taggregate-stores.html">taggregate store</a>. A taggregate that a store keeps
 publishes its tevents to the handlers of <a href="../../../Tessaging/_docs/in-one-process.html">Tessaging</a> right after each
