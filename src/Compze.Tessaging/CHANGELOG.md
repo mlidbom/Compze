@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.37.1-alpha
+
+- **An endpoint over named pipes starts and stops with less work: it keeps 4 listening instances of its pipe ready for clients to connect to, where it kept 2 for each processor, and at least 8.** A client keeps one connection to an endpoint and shares it among all its calls, so a few instances are enough. On Windows, the clients of a burst beyond 4 wait a moment for an instance to be free, as those beyond the old count always did. On other systems, where .NET's pipes are Unix domain sockets, a burst waits in the socket's queue whatever the count.
+
 ## 0.37.0-alpha
 
 - **An endpoint stops on a fatal failure when serving a connection fails on anything but the connection's own end or a malformed frame.** Before, such a failure ended the conversation and nothing saw it: the client saw its connection close, and the endpoint logged nothing. An I/O failure counts as the connection's end only by its error code: the client closed the connection or vanished, or the endpoint closed it itself.

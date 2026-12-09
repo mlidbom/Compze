@@ -12,12 +12,20 @@ namespace Compze.Tessaging._private.Transport.NamedPipes;
 ///<remarks>A fixed set of listening instances stays ready to accept: a pipe accepts one connection per instance, so each<br/>
 /// instance that accepts a connection hands it off to be served and is at once replaced by a new instance. No instance ever<br/>
 /// waits on a handler, so every one of them stays ready to accept even under a burst of clients.</remarks>
+///<remarks>A few instances are enough (<see cref="ListeningInstanceCount"/>). A client keeps one connection to an endpoint and<br/>
+/// sends all its calls over it (<see cref="FramedConnectionEndpointTransportClient"/>), so an endpoint is connected to about<br/>
+/// once per client, and an instance is taken only for the moment a connection is being made. A client that finds every<br/>
+/// instance taken waits until one is free (<see cref="NamedPipeConnectionOpener"/>), so a burst of clients is accepted a few<br/>
+/// at a time. On systems other than Windows, .NET's pipes are Unix domain sockets: there the clients of a burst wait in the<br/>
+/// listening socket's queue, as over TCP, whatever the number of instances.</remarks>
 ///<remarks>Each instance's loop is a task of the endpoint's <see cref="ITaskRunner"/>, so a failure that ends one other than the<br/>
 /// stop is the endpoint's fatal failure (<see cref="FatalFailures"/>): the endpoint stops at once, with that failure, rather than<br/>
 /// go on with one listening instance fewer, unnoticed, until it accepts no connection at all.</remarks>
 sealed class NamedPipeConnectionListener : IConnectionListener
 {
-   static readonly int ListeningInstanceCount = Math.Max(Environment.ProcessorCount * 2, 8);
+   ///<summary>How many listening instances wait for clients at once. Each costs an endpoint work at its start and at its<br/>
+   /// stop, where each one's wait is cancelled.</summary>
+   const int ListeningInstanceCount = 4;
 
    readonly ITaskRunner _taskRunner;
    readonly string _pipeName = NamedPipeAddress.NewUniquePipeName();
