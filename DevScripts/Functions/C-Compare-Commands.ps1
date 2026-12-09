@@ -47,6 +47,7 @@ function C-Compare-Commands {
     - UndisturbedRuns: how many undisturbed runs it had
     - MedianSeconds, MinimumSeconds: the wall time of its undisturbed runs
     - MedianProcessorSeconds: the processor time of its undisturbed runs' work, CommandProcessorSeconds
+    - MedianPeakJobMemoryMegabytes: the peak memory of its undisturbed runs' work, PeakJobMemoryMegabytes
     - DisturbedRuns: how many of its runs were disturbed and didn't count
     - Runs: each of its runs, in the order they ran, the disturbed ones included: what C-Measure-Command measured, with
       Undisturbed, whether the run counted, and Log, the file its output went to
@@ -116,12 +117,14 @@ function C-Compare-Commands {
         $undisturbed = Get-UndisturbedRuns $name
         $seconds = @($undisturbed.ElapsedSeconds | Sort-Object)
         $processorSeconds = @($undisturbed.CommandProcessorSeconds | Sort-Object)
+        $peakJobMemory = @($undisturbed.PeakJobMemoryMegabytes | Sort-Object)
         [pscustomobject]@{
             Name                   = $name
             UndisturbedRuns        = $undisturbed.Count
             MedianSeconds          = if ($seconds.Count) { $seconds[[math]::Floor($seconds.Count / 2)] } else { $null }
             MinimumSeconds         = if ($seconds.Count) { $seconds[0] } else { $null }
             MedianProcessorSeconds = if ($processorSeconds.Count) { $processorSeconds[[math]::Floor($processorSeconds.Count / 2)] } else { $null }
+            MedianPeakJobMemoryMegabytes = if ($peakJobMemory.Count) { $peakJobMemory[[math]::Floor($peakJobMemory.Count / 2)] } else { $null }
             DisturbedRuns          = $runs[$name].Count - $undisturbed.Count
             Runs                   = $runs[$name].ToArray()
         }

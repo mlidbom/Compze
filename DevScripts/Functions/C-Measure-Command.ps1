@@ -2,7 +2,7 @@
 function C-Measure-Command {
     <#
     .SYNOPSIS
-    Runs a command line and measures its wall time, the processor time of its work, and the processor time the rest of the machine used meanwhile
+    Runs a command line and measures its wall time, the processor time and the peak memory of its work, and the processor time the rest of the machine used meanwhile
 
     .DESCRIPTION
     For timing on a machine that other work shares, such as other sessions' builds and test runs: a run during which the
@@ -45,6 +45,9 @@ function C-Measure-Command {
     - CompilerServerProcessorSeconds: the part of CommandProcessorSeconds that the compiler servers outside the job used
     - OtherProcessorSeconds: the processor time the rest of the machine used meanwhile
     - OtherAverageCoresBusy: OtherProcessorSeconds divided by ElapsedSeconds: how many cores the rest of the machine kept busy, on average
+    - PeakJobMemoryMegabytes: the most memory the command's processes had committed at once, all of them together: their
+      private memory, as Windows counts it against the commit limit. The compiler servers outside the job aren't counted
+    - PeakProcessMemoryMegabytes: the most memory any one of the command's processes had committed
     - LogicalProcessors: the machine's logical processors
     - ExitCode: the command's exit code
 
@@ -82,6 +85,8 @@ function C-Measure-Command {
         CompilerServerProcessorSeconds = [math]::Round($measurement.CompilerServerProcessorSeconds, 1)
         OtherProcessorSeconds          = [math]::Round($measurement.OtherProcessorSeconds, 1)
         OtherAverageCoresBusy          = [math]::Round($measurement.OtherProcessorSeconds / $measurement.ElapsedSeconds, 2)
+        PeakJobMemoryMegabytes         = [math]::Round($measurement.PeakJobMemoryBytes / 1MB)
+        PeakProcessMemoryMegabytes     = [math]::Round($measurement.PeakProcessMemoryBytes / 1MB)
         LogicalProcessors              = [Environment]::ProcessorCount
         ExitCode                       = $measurement.ExitCode
     }
