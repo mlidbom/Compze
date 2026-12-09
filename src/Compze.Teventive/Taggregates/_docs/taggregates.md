@@ -8,7 +8,8 @@ This page writes one: a `User`, which publishes user tevents like those of the p
 
 ## Its tevents
 A taggregate's tevents are rooted in an interface of its own, which inherits `ITaggregateTevent`, the interface every
-taggregate's tevents implement. They are nested as on the [tevent naming](tevent-naming.md) page:
+taggregate's tevents implement. They are nested as on the [tevent naming](tevent-naming.md) page, and keep to
+[the structure of a taggregate's tevents](tevent-structure.md):
 
 [!code-csharp[](taggregates.cs#tevents)]
 

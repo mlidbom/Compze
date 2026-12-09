@@ -23,7 +23,7 @@ class Delivery : Taggregate<Delivery, IDeliveryTevent, DeliveryTevent, ITaggrega
    public Delivery(TaggregateDependencies dependencies) : base(dependencies) {}
 
    static readonly TeventRouting<Delivery, IDeliveryTevent> Appliers =
-      DeclareAppliers(it => it.For<IDeliveryBooked>(static (delivery, booked) => delivery.ShipTo = booked.ShipTo));
+      DeclareAppliers(it => it.For<IDeliveryTevent.IBooked>(static (delivery, booked) => delivery.ShipTo = booked.ShipTo));
    protected override TeventRouting TeventAppliers => Appliers;
    public Destination ShipTo { get; private set; }
 
@@ -49,10 +49,12 @@ sealed class DeliverySnapshot(EntityId id, Destination destination)
    public Destination ShipTo { get; } = destination;
 }
 
-interface IDeliveryTevent : ITaggregateTeventWithIdentity;
+interface IDeliveryTevent : ITaggregateTeventWithIdentity
+{
+   interface IBooked : IDeliveryTevent, ITaggregateCreatedTevent { Destination ShipTo { get; } }
+}
 abstract class DeliveryTevent(EntityId id) : TaggregateTeventWithIdentity(id), IDeliveryTevent;
-interface IDeliveryBooked : IDeliveryTevent, ITaggregateCreatedTevent { Destination ShipTo { get; } }
-sealed class DeliveryBooked(EntityId id, Destination shipTo) : DeliveryTevent(id), IDeliveryBooked
+sealed class DeliveryBooked(EntityId id, Destination shipTo) : DeliveryTevent(id), IDeliveryTevent.IBooked
 {
    readonly Destination _shipTo = shipTo;
    public Destination ShipTo => _shipTo;

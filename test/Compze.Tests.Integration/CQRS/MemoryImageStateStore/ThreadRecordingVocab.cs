@@ -14,9 +14,9 @@ class ThreadRecordingVocab : Taggregate<ThreadRecordingVocab, ICachedVocabTevent
                              ISnapshotable<ThreadRecordingVocab, CachedVocabSnapshot>
 {
    static readonly TeventRouting<ThreadRecordingVocab, ICachedVocabTevent> Appliers = DeclareAppliers(it => it
-     .For<ICachedVocabCreated>(static (vocab, tevent) => vocab.Question = tevent.Question)
-     .For<ICachedVocabMeaningChanged>(static (vocab, tevent) => vocab.Meaning = tevent.Meaning)
-     .For<ICachedVocabDeleted>(static (_, _) => {}));
+     .For<ICachedVocabTevent.ICreated>(static (vocab, tevent) => vocab.Question = tevent.Question)
+     .For<ICachedVocabTevent.IMeaningChanged>(static (vocab, tevent) => vocab.Meaning = tevent.Meaning)
+     .For<ICachedVocabTevent.IDeleted>(static (_, _) => {}));
 
    protected override TeventRouting TeventAppliers => Appliers;
 

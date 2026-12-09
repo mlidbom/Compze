@@ -5,10 +5,20 @@
        and MySQL the machines here test against. Not in CI, which runs a service of its own and can't reach threadripper, nor in a
        project that names its own. Only test projects, which Microsoft.NET.Test.Sdk marks by the time this file is read, and the
        programs a specification runs in processes of their own, which IsProcessOfASpecification marks, since they join the databases
-       their specification's pool shares: a packable project or tool keeps it out of its runtimeconfig.json. -->
+       their specification's pool shares: a packable project or tool keeps it out of its runtimeconfig.json. By threadripper's
+       address, as the master connection strings name its servers: its name resolves through mDNS, which at times took longer
+       than the 5 seconds the client gives a connect. -->
   <PropertyGroup Condition="('$(IsTestProject)' == 'true' Or '$(IsProcessOfASpecification)' == 'true') And '$(GITHUB_ACTIONS)' != 'true' And '$(CompzeDbPoolService)' == ''">
-    <CompzeDbPoolService>threadripper:7531</CompzeDbPoolService>
+    <CompzeDbPoolService>192.168.0.11:7531</CompzeDbPoolService>
   </PropertyGroup>
+  <!-- The analyzers of the structure of a taggregate's tevents, which Compze.Teventive's package gives its consumers' compilers, in
+       every project of the repository that takes Compze.Teventive by a project reference, as a consumer's takes them from the
+       package: Compze's own code, its samples and its specifications keep to the structure too. A project that takes Compze.Teventive
+       as a package has them from the package. Not in Compze.Teventive, whose package packs them, nor in the analyzers' own project. -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true' And '$(MSBuildProjectName)' != 'Compze.Teventive' And '$(MSBuildProjectName)' != 'Compze.Teventive.Analyzers'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Teventive.Analyzers/Compze.Teventive.Analyzers.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
+  </ItemGroup>
   <!-- Local dev pack: append timestamp suffix to avoid NuGet cache staleness.
        Set CompzeLocalPackSuffix via /p:CompzeLocalPackSuffix=dev.TIMESTAMP from C-Pack.
        This runs in .targets (after project evaluation) so $(Version) has the real project version.

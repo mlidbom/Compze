@@ -7,7 +7,7 @@
 # such as Directory.Build.props and CompzePackagesFromOtherRepositories.props. For each target framework: the framework,
 # the PackageReference items, the FrameworkReference items, but those the SDK defines implicitly and the PackageReferences
 # whose PrivateAssets are all, which pack leaves out of the nuspec, and the ProjectReference items, each with the version
-# its project file states, which pack gives the dependency.
+# its project file states, which pack gives the dependency, but those whose PrivateAssets are all, which pack leaves out too.
 #
 # A dependency that a ProjectReference gives at both revisions isn't compared: its version is the referenced package's
 # own, which that package's release raises, and a release of one package changes no other. One that a ProjectReference
@@ -229,8 +229,10 @@ $ShippedDependenciesTargets = @'
       <CompzeShippedDependency Include="$(TargetFramework)" Kind="TargetFramework" TargetFramework="$(TargetFramework)" />
       <CompzeShippedDependency Include="@(PackageReference)" Condition="'%(PackageReference.IsImplicitlyDefined)' != 'true' And '%(PackageReference.PrivateAssets)' != 'all'" Kind="PackageReference" TargetFramework="$(TargetFramework)" />
       <CompzeShippedDependency Include="@(FrameworkReference)" Condition="'%(FrameworkReference.IsImplicitlyDefined)' != 'true'" Kind="FrameworkReference" TargetFramework="$(TargetFramework)" />
-      <!-- By its project file's full path: a project under src is the package of its file name, src/<PackageId>/<PackageId>.csproj. -->
-      <CompzeShippedDependency Include="@(ProjectReference->'%(FullPath)')" Kind="ProjectReference" TargetFramework="$(TargetFramework)" />
+      <!-- By its project file's full path: a project under src is the package of its file name, src/<PackageId>/<PackageId>.csproj.
+           Not one whose PrivateAssets are all, which pack leaves out of the nuspec too, such as the analyzers' project that
+           Compze.Teventive packs, and that Directory.Build.targets gives every project as its analyzer. -->
+      <CompzeShippedDependency Include="@(ProjectReference->'%(FullPath)')" Condition="'%(ProjectReference.PrivateAssets)' != 'all'" Kind="ProjectReference" TargetFramework="$(TargetFramework)" />
     </ItemGroup>
   </Target>
 </Project>

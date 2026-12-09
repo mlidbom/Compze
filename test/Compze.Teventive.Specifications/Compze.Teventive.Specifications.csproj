@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
+  </ItemGroup>
+  <!-- What the specifications of the analyzers that Compze.Teventive's package gives its consumers' compilers compile consumer code
+       with, beside the specifications: the package's analyzers' assembly, and the .NET SDK's code-quality analyzers, which every build
+       of this project runs too, CA1715, CA1034 and CA1812 among them. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CompzeCopyTheSdksCodeQualityAnalyzersBesideTheSpecifications" AfterTargets="CopyFilesToOutputDirectory">
+    <Copy SourceFiles="@(Analyzer)" DestinationFolder="$(OutDir)SdkCodeQualityAnalyzers" SkipUnchangedFiles="true" Condition="'%(Analyzer.Filename)' == 'Microsoft.CodeAnalysis.NetAnalyzers' Or '%(Analyzer.Filename)' == 'Microsoft.CodeAnalysis.CSharp.NetAnalyzers'">
+      <Output TaskParameter="CopiedFiles" ItemName="FileWrites" />
+    </Copy>
+  </Target>
+  <!-- Compze.Teventive — flex reference -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
+    <PackageReference Include="Compze.Teventive" Version="*-*" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
+    <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
+  </ItemGroup>
+</Project>

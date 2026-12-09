@@ -12,22 +12,28 @@ namespace Website.Teventive.Taggregates
    namespace NoCollision
    {
       #region IUserCreated
-      interface IUserRegistered : IUserTevent, ITaggregateCreatedTevent;
-      interface IUserChangedEmail : IUserTevent;
+      interface IUserTevent : ITaggregateTevent
+      {
+         interface IRegistered : IUserTevent, ITaggregateCreatedTevent;
+         interface IChangedEmail : IUserTevent;
+      }
       #endregion
    }
 
    namespace NoCollision1
    {
       #region IUserEmailTeventsNaive
-      interface IUserRegistered : IUserTevent, ITaggregateCreatedTevent
+      interface IUserTevent : ITaggregateTevent
       {
-         Email Email { get; }
-      }
+         interface IRegistered : IUserTevent, ITaggregateCreatedTevent
+         {
+            Email Email { get; }
+         }
 
-      interface IUserChangedEmail : IUserTevent
-      {
-         Email Email { get; }
+         interface IChangedEmail : IUserTevent
+         {
+            Email Email { get; }
+         }
       }
       #endregion
    }
@@ -35,13 +41,19 @@ namespace Website.Teventive.Taggregates
    namespace NoCollision2
    {
       #region IUserEmailTeventsWorking
-      interface IUserEmailPropertyUpdated : IUserTevent
+      interface IUserTevent : ITaggregateTevent
       {
-         Email Email { get; }
-      }
+         interface IPropertyUpdated : IUserTevent
+         {
+            interface IEmail : IPropertyUpdated
+            {
+               Email Email { get; }
+            }
+         }
 
-      interface IUserRegistered : IUserEmailPropertyUpdated, ITaggregateCreatedTevent;
-      interface IUserChangedEmail : IUserEmailPropertyUpdated;
+         interface IRegistered : IUserTevent, ITaggregateCreatedTevent, IPropertyUpdated.IEmail;
+         interface IChangedEmail : IUserTevent, IPropertyUpdated.IEmail;
+      }
       #endregion
 
       class Examples
@@ -52,7 +64,7 @@ namespace Website.Teventive.Taggregates
 
             #region EmailPropertyUpdatedListener
             registrar
-              .ForTevent<IUserEmailPropertyUpdated>(emailUpdated => WriteLine($"User: {emailUpdated.TaggregateId} Email: {emailUpdated.Email}"));
+              .ForTevent<IUserTevent.IPropertyUpdated.IEmail>(emailUpdated => WriteLine($"User: {emailUpdated.TaggregateId} Email: {emailUpdated.Email}"));
             #endregion
          }
       }

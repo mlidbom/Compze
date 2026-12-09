@@ -17,7 +17,7 @@ class Shelf : Taggregate<Shelf, IShelfTevent, ShelfTevent, IShelfTevent<IShelfTe
    public Shelf(TaggregateDependencies dependencies) : base(dependencies) {}
 
    static readonly TeventRouting<Shelf, IShelfTevent> Appliers = DeclareAppliers(it => it
-     .For<IShelfStocked>(static (shelf, stocked) => shelf.Contents = stocked.Contents));
+     .For<IShelfTevent.IStocked>(static (shelf, stocked) => shelf.Contents = stocked.Contents));
 
    protected override TeventRouting TeventAppliers => Appliers;
 
@@ -80,7 +80,13 @@ sealed class Novel : Book;
 sealed class Crate<T> : List<T>;
 
 interface IShelfTevent<out T> : ITaggregateTevent<T> where T : IShelfTevent;
-interface IShelfTevent : ITaggregateTevent;
+interface IShelfTevent : ITaggregateTevent
+{
+   interface IStocked : IShelfTevent, ITaggregateCreatedTevent
+   {
+      ShelfContents Contents { get; }
+   }
+}
 
 [UsedImplicitly] //Built by reflection, around each tevent the taggregate publishes.
 class ShelfTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IShelfTevent<T> where T : IShelfTevent;
@@ -90,12 +96,7 @@ abstract class ShelfTevent : TaggregateTevent, IShelfTevent
    protected ShelfTevent(EntityId taggregateId) : base(taggregateId) {}
 }
 
-interface IShelfStocked : IShelfTevent, ITaggregateCreatedTevent
-{
-   ShelfContents Contents { get; }
-}
-
-class ShelfStocked(EntityId id, ShelfContents contents) : ShelfTevent(id), IShelfStocked
+class ShelfStocked(EntityId id, ShelfContents contents) : ShelfTevent(id), IShelfTevent.IStocked
 {
    public ShelfContents Contents { get; } = contents;
 }

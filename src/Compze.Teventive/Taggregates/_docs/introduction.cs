@@ -9,7 +9,12 @@ using static System.Console;
 namespace Website.Teventive.Taggregates
 {
    #region IUserTevent
-   interface IUserTevent : ITaggregateTevent;
+   interface IUserTevent : ITaggregateTevent
+   {
+      interface ICreated : IUserTevent, ITaggregateCreatedTevent;
+      interface IRegistered : ICreated;
+      interface IImported : IRegistered;
+   }
    #endregion
 
    namespace Introduction
@@ -27,7 +32,7 @@ namespace Website.Teventive.Taggregates
          {
             int TaggregateVersion { get; }
             EntityId TaggregateId { get; }
-            DateTime UtcTimeStamp { get; }
+            DateTimeOffset UtcTimeStamp { get; }
          }
          #endregion
 
@@ -35,12 +40,6 @@ namespace Website.Teventive.Taggregates
          public interface ITaggregateCreatedTevent : ITaggregateTevent;
          #endregion
       }
-
-      #region UserTevents1
-      interface IUserCreated : IUserTevent, ITaggregateCreatedTevent;
-      interface IUserRegistered : IUserCreated;
-      interface IUserImported : IUserRegistered;
-      #endregion
 
       class Examples
       {
@@ -51,8 +50,8 @@ namespace Website.Teventive.Taggregates
             #region UserTeventRegistration
             registrar
               .ForTevent<IUserTevent>(userTevent => WriteLine($"User: {userTevent.TaggregateId} something happened"))
-              .ForTevent<IUserRegistered>(userRegistered => WriteLine($"User: {userRegistered.TaggregateId} registered"))
-              .ForTevent<IUserImported>(userImported => WriteLine($"User: {userImported.TaggregateId} imported"));
+              .ForTevent<IUserTevent.IRegistered>(registered => WriteLine($"User: {registered.TaggregateId} registered"))
+              .ForTevent<IUserTevent.IImported>(imported => WriteLine($"User: {imported.TaggregateId} imported"));
             #endregion
          }
       }

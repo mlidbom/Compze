@@ -13,3 +13,5 @@ The name says where the tevent belongs: `IUserTevent.IProfile.IPropertyUpdated.I
 [!code-csharp[](tevent-naming.cs#Unhelpful)]
 
 Only the root interface ends in `Tevent`; the levels below it don't repeat it. They may drop the `I` as well: `IUserTevent.Profile.PropertyUpdated.Name`.
+
+A taggregate's tevents keep to this naming, and more: see [the structure of a taggregate's tevents](tevent-structure.md), whose analyzers warn of each deviation from it.

@@ -27,7 +27,7 @@ When we design tevents like that, a listener like this ...
 [!code-csharp[](property-updated-tevents.cs#EmailPropertyUpdatedListener)]
 ... will never need to change throughout the whole lifetime of the system. It will be called whenever a user's email is updated. Period.
 
-Likewise, listeners that care about when users are registered will listen to `IUserRegistered` and receive the same benefits. No matter how many new ways of registering users we add, no matter how many new subtypes of `IUserRegistered` are added. That code will always be called and does not need to change.
+Likewise, listeners that care about when users are registered will listen to `IUserTevent.IRegistered` and receive the same benefits. No matter how many new ways of registering users we add, no matter how many new subtypes of `IUserTevent.IRegistered` are added. That code will always be called and does not need to change.
 
 #### A tevent declares all it means
-A listener that cares only about data cares about one part of what a tevent means. That registering a user sets the user's `Email` is part of what `IUserRegistered` means, so `IUserRegistered` declares it, by implementing `IUserEmailPropertyUpdated`. A tevent that leaves part of its meaning undeclared is what made the listeners above so hard to keep right.
+A listener that cares only about data cares about one part of what a tevent means. That registering a user sets the user's `Email` is part of what `IUserTevent.IRegistered` means, so `IUserTevent.IRegistered` declares it, by implementing `IUserTevent.IPropertyUpdated.IEmail`. A tevent that leaves part of its meaning undeclared is what made the listeners above so hard to keep right.

@@ -19,14 +19,14 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
    public CachedVocab(TaggregateDependencies dependencies) : base(dependencies) {}
 
    static readonly TeventRouting<CachedVocab, ICachedVocabTevent> Appliers = DeclareAppliers(it => it
-     .For<ICachedVocabCreated>(static (vocab, tevent) =>
+     .For<ICachedVocabTevent.ICreated>(static (vocab, tevent) =>
       {
          vocab.Question = tevent.Question;
          vocab.SynonymOf = tevent.SynonymOf;
       })
-     .For<ICachedVocabMeaningChanged>(static (vocab, tevent) => vocab.Meaning = tevent.Meaning)
-     .For<ICachedVocabQuestionChanged>(static (vocab, tevent) => vocab.Question = tevent.Question)
-     .For<ICachedVocabDeleted>(static (_, _) => {}));
+     .For<ICachedVocabTevent.IMeaningChanged>(static (vocab, tevent) => vocab.Meaning = tevent.Meaning)
+     .For<ICachedVocabTevent.IQuestionChanged>(static (vocab, tevent) => vocab.Question = tevent.Question)
+     .For<ICachedVocabTevent.IDeleted>(static (_, _) => {}));
 
    protected override TeventRouting TeventAppliers => Appliers;
 
@@ -84,13 +84,13 @@ class CachedVocabWithTags : Taggregate<CachedVocabWithTags, ICachedVocabTevent, 
    public CachedVocabWithTags(TaggregateDependencies dependencies) : base(dependencies) {}
 
    static readonly TeventRouting<CachedVocabWithTags, ICachedVocabTevent> Appliers = DeclareAppliers(it => it
-     .For<ICachedVocabCreated>(static (vocab, tevent) =>
+     .For<ICachedVocabTevent.ICreated>(static (vocab, tevent) =>
       {
          vocab.Question = tevent.Question;
          vocab.SynonymOf = tevent.SynonymOf;
       })
-     .For<ICachedVocabMeaningChanged>(static (vocab, tevent) => vocab.Meaning = tevent.Meaning)
-     .For<ICachedVocabDeleted>(static (_, _) => {}));
+     .For<ICachedVocabTevent.IMeaningChanged>(static (vocab, tevent) => vocab.Meaning = tevent.Meaning)
+     .For<ICachedVocabTevent.IDeleted>(static (_, _) => {}));
 
    protected override TeventRouting TeventAppliers => Appliers;
 
@@ -123,7 +123,26 @@ partial class CachedVocabWithTagsSnapshot
 }
 
 interface ICachedVocabTevent<out T> : ITaggregateTevent<T> where T : ICachedVocabTevent;
-interface ICachedVocabTevent : ITaggregateTevent;
+interface ICachedVocabTevent : ITaggregateTevent
+{
+   interface ICreated : ICachedVocabTevent, ITaggregateCreatedTevent
+   {
+      string Question { get; }
+      EntityId? SynonymOf { get; }
+   }
+
+   interface IMeaningChanged : ICachedVocabTevent
+   {
+      string Meaning { get; }
+   }
+
+   interface IQuestionChanged : ICachedVocabTevent
+   {
+      string Question { get; }
+   }
+
+   interface IDeleted : ICachedVocabTevent, ITaggregateDeletedTevent;
+}
 
 [UsedImplicitly] //Built by reflection, around each tevent the taggregate publishes.
 class CachedVocabTevent<T>(T tevent) : TaggregateTevent<T>(tevent), ICachedVocabTevent<T> where T : ICachedVocabTevent;
@@ -133,38 +152,20 @@ abstract class CachedVocabTevent : TaggregateTevent, ICachedVocabTevent
    protected CachedVocabTevent(EntityId taggregateId) : base(taggregateId) {}
 }
 
-interface ICachedVocabCreated : ICachedVocabTevent, ITaggregateCreatedTevent
-{
-   string Question { get; }
-   EntityId? SynonymOf { get; }
-}
-
-class CachedVocabCreated(EntityId id, string question, EntityId? synonymOf = null) : CachedVocabTevent(id), ICachedVocabCreated
+class CachedVocabCreated(EntityId id, string question, EntityId? synonymOf = null) : CachedVocabTevent(id), ICachedVocabTevent.ICreated
 {
    public string Question { get; private set; } = question;
    public EntityId? SynonymOf { get; private set; } = synonymOf;
 }
 
-interface ICachedVocabMeaningChanged : ICachedVocabTevent
-{
-   string Meaning { get; }
-}
-
-class CachedVocabMeaningChanged(string meaning) : CachedVocabTevent, ICachedVocabMeaningChanged
+class CachedVocabMeaningChanged(string meaning) : CachedVocabTevent, ICachedVocabTevent.IMeaningChanged
 {
    public string Meaning { get; private set; } = meaning;
 }
 
-interface ICachedVocabQuestionChanged : ICachedVocabTevent
-{
-   string Question { get; }
-}
-
-class CachedVocabQuestionChanged(string question) : CachedVocabTevent, ICachedVocabQuestionChanged
+class CachedVocabQuestionChanged(string question) : CachedVocabTevent, ICachedVocabTevent.IQuestionChanged
 {
    public string Question { get; private set; } = question;
 }
 
-interface ICachedVocabDeleted : ICachedVocabTevent, ITaggregateDeletedTevent;
-
-class CachedVocabDeleted : CachedVocabTevent, ICachedVocabDeleted;
+class CachedVocabDeleted : CachedVocabTevent, ICachedVocabTevent.IDeleted;

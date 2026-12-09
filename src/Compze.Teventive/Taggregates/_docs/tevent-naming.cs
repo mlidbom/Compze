@@ -31,37 +31,12 @@ namespace Website.Teventive.Taggregates
             registrar.ForTevent<IName>(updated => WriteLine($"The name of something is now {updated}"));
             #endregion
 
-            #region helpful
-            registrar
-              .ForTevent<UserTevent.Profile.PropertyUpdated.IName>(clarity => WriteLine($"Ahh: {clarity.Name}"));
-            #endregion
-
             #region helpful2
             registrar
               .ForTevent<IUserTevent.IProfile.IPropertyUpdated.IName>(updated => WriteLine($"The profile's name is now {updated.Name}"));
             #endregion
          }
       }
-
-      #region nested-tevents
-      partial class UserTevent
-      {
-         internal interface IUserTevent : ITaggregateTevent;
-
-         internal static partial class Profile
-         {
-            internal interface IProfileTevent : IUserTevent;
-
-            internal partial class PropertyUpdated
-            {
-               internal interface IName : IProfileTevent
-               {
-                  string Name { get; }
-               }
-            }
-         }
-      }
-      #endregion
 
       #region nested-tevents2
       interface IUserTevent : ITaggregateTevent

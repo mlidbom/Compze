@@ -3,7 +3,6 @@ using Compze.Teventive.Taggregates.Tevents;
 
 // ReSharper disable MemberHidesStaticFromOuterClass
 // ReSharper disable InconsistentNaming
-#pragma warning disable CA1715 //The naming without I is very much a thought out design
 
 namespace AccountManagement.Domain.Tevents;
 
@@ -28,16 +27,16 @@ public interface IAccountTevent : ITaggregateTeventWithIdentity, IExactlyOnceTev
    public interface UserChangedPassword :
       PropertyUpdated.Password;
 
-   public static class PropertyUpdated
+   public interface PropertyUpdated : IAccountTevent
    {
-      public interface Password : IAccountTevent
+      public interface Password : PropertyUpdated
       {
-         Passwords.Password Password { get; /* Never add a setter! */ }
+         new Passwords.Password Password { get; /* Never add a setter! */ }
       }
 
-      public interface Email : IAccountTevent
+      public interface Email : PropertyUpdated
       {
-         Domain.Email Email { get; /* Never add a setter! */ }
+         new Domain.Email Email { get; /* Never add a setter! */ }
       }
    }
 

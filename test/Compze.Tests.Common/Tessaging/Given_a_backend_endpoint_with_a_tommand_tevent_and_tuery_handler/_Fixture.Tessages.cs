@@ -12,7 +12,6 @@ using Compze.Tessaging.Typermedia;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 #pragma warning disable CA1724  // Type names should not match namespaces
-#pragma warning disable CA1715  // Interfaces should start with I
 #pragma warning  disable CA1812 // Avoid uninstantiated internal classes # used via reflection
 #pragma warning  disable CA1812 // Avoid uninstantiated internal classes # used via reflection
 
@@ -28,8 +27,14 @@ public class MyAtMostOnceTypermediaTommandWithResult : Remotable.AtMostOnce.AtMo
 
 public class MyTueryResult;
 public class MyTuery : Remotable.NonTransactional.Tueries.Tuery<MyTueryResult>;
-class MyExactlyOnceTevent : TaggregateTeventWithIdentity, IMyExactlyOnceTevent;
-interface IMyExactlyOnceTevent : ITaggregateTeventWithIdentity, IExactlyOnceTevent;
+///<summary>An exactly-once tevent of no taggregate's, which specifications publish through <see cref="Compze.Tessaging.TessageBus.IUnitOfWorkTeventPublisher"/><br/>
+/// and <see cref="Compze.Tessaging.TessageBus.IIndependentTeventPublisher"/> themselves: only a taggregate publishes its own tevents.</summary>
+public class MyExactlyOnceTevent : IMyExactlyOnceTevent
+{
+   public TessageId Id { get; private set; } = TessageId.New();
+}
+
+public interface IMyExactlyOnceTevent : IExactlyOnceTevent;
 public class MyExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 
 ///<summary>An exactly-once tommand whose handler lives on the Remote endpoint (<see cref="MyExactlyOnceTommand"/>'s lives on the<br/>
