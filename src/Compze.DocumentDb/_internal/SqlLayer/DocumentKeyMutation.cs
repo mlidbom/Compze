@@ -46,7 +46,9 @@ sealed class DocumentKeyMutation
    /// waits for a free pool thread. <c>PgSqlDocumentDbSqlLayer</c> sends the mutation and the lookup as two commands.</remarks>
    internal static Result Execute(DbCommand command, string affectedRows)
    {
+#pragma warning disable CA2100 //review: The document db's sql layers wrote the command's SQL and pass affectedRows as a constant, such as @@ROWCOUNT: every value is a parameter, and the type ids are integers it formats.
       command.CommandText = $"{command.CommandText}; SELECT {affectedRows}; SELECT {Schema.ValueTypeId} FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id}";
+#pragma warning restore CA2100
       using var reader = command.ExecuteReader();
       if(!reader.Read()) throw new InvalidOperationException("The document mutation did not return its affected row count.");
       var changed = Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture) > 0;

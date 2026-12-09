@@ -179,7 +179,9 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
          {
             if(needsAdmission)
             {
+#pragma warning disable CA2100 //review: Puts the ownership check, built from constants, before the SQL the command already has, which this sql layer wrote: every value is a parameter.
                command.CommandText = CheckOwnership + command.CommandText;
+#pragma warning restore CA2100
                command.AddParameter("expectedGeneration", ownershipGeneration);
                needsAdmission = false;
             }
