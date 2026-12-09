@@ -6,12 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.2-alpha
 
+- Internal: recognizes the failure of a transaction PostgreSQL rolled back as a deadlock's victim, SQLSTATE 40P01, also inside the failures that wrap it, for Compze's other PostgreSQL packages. Nothing changes for consumers.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.2-alpha (was 0.16.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.11.1-alpha
 
-- Internal: recognizes the failure of a transaction PostgreSQL rolled back as a deadlock's victim, SQLSTATE 40P01, also inside the failures that wrap it, for Compze's other PostgreSQL packages. Nothing changes for consumers.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.1-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.11.0-alpha
