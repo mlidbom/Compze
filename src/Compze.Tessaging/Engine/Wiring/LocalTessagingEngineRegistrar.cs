@@ -28,7 +28,7 @@ public static class LocalTessagingEngineRegistrar
    ///<remarks>The engine requires the type identity it needs where its core registers — local dispatch routes by<br/>
    /// <see cref="Type"/> and needs no mappings, but the persistent stores and endpoints that ride the engine do. A container<br/>
    /// whose domain types are persisted or transmitted declares them the same way, next to the components that need them.</remarks>
-   public static IComponentRegistrar LocalTessagingEngine(this IComponentRegistrar @this, Action<LocalTessagingEngineBuilder> build)
+   public static IComponentRegistrar LocalTessagingEngine(this IComponentRegistrar @this, Action<ILocalTessagingEngineBuilder> build)
    {
       State.Assert(!@this.IsRegistered<TessageHandlerRoster>(),
                    () => "This container already composes its LocalTessagingEngine — exactly one engine per container. Declare everything in the one composition block instead of composing a second engine.");
