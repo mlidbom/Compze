@@ -38,14 +38,22 @@ An observer takes up to two more parameters, resolved from its scope.
 ## Dynamic observers
 
 Some observers come and go while the application runs, such as one for each open view. `IDynamicTeventObservers`
-creates them, and disposing what it returns ends them:
+creates them, and returns an `IDynamicTeventObservation`, which ends them:
 
 [!code-csharp[](observing-tevents.cs#dynamic_observer)]
 
-A dynamic observer observes the tevents committed after `ObserveTevents` returns. Disposing it drops what is queued
-for it and not yet started, and doesn't wait for a call that is already running, so a view disposed on its UI thread
-can't deadlock with an observer that waits for that thread. Waiting for the observers, below, and stopping the engine or
-the endpoint still wait for that call.
+A dynamic observer observes the tevents committed after `ObserveTevents` returns. Either way of ending it drops what is
+queued for it and not yet started:
+
+- **Disposing doesn't wait** for a call that is already running, so a view disposed on its UI thread can't deadlock
+  with an observer that waits for that thread. Waiting for the observers, below, and stopping the engine or the
+  endpoint still wait for that call.
+- **`EndAsync` waits,** holding no thread, until no call of the observer's is running. It is for an observer whose
+  call publishes, which must be done before the engine or the endpoint stops: once a stop has begun, it refuses every
+  publication, an observer's too. Its task completes on the thread that runs the end of that call, so a synchronous
+  callback may block on it. Called from inside the observer's own call, it throws, since it would wait for itself.
+
+[!code-csharp[](observing-tevents.cs#ending_a_dynamic_observer_that_publishes)]
 
 ## Waiting for the observers
 

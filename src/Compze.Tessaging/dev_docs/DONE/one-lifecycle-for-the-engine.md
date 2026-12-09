@@ -1,7 +1,8 @@
 # One lifecycle for Tessaging's engine
 
-**Status:** design, put to Magnus on topic `75a97c7ab84e4c1a8f71ec067c4f88c6` (2026-12-09). Nothing is built until he
-answers.
+**Status:** built, 2026-12-09, on the branch `one-lifecycle-for-the-tessaging-engine`, after Magnus's go on topic
+`75a97c7ab84e4c1a8f71ec067c4f88c6`. Built as designed, with one refinement, guarantee 7 for an endpoint, and the as-built
+notes in [As built](#as-built).
 
 ## The headline
 
@@ -99,6 +100,9 @@ engine as they are.
    It does so only when the engine has admitted that unit of work. No other unit of work pays for it. The unit of work's
    existing hooks, `OnCommittedSuccessfully` and `OnCompleted`, can't do it: they run on `TransactionCompleted`, after
    the outcome. So nothing commits through an engine after its stop, by construction.
+   **For an endpoint, as built:** its disposal in such a unit of work throws at once and disposes nothing, as its
+   `StopAsync` does (guarantee 6). Going ahead would dispose the endpoint's container under work that still uses it,
+   its database connection included. A plain container's disposal can't decline, so there the unit of work rolls back.
 8. **A dead observer queue ends itself.** An observer queue whose pump dies of a fatal failure, after the task runner has
    reported it (`afterReportingFailure`), drops what was queued for it and stops counting as busy, so every drain and
    every stop completes. The fatal failure names the observer and how many observations were dropped.
@@ -114,7 +118,7 @@ engine as they are.
 | **Cancelling `StopAsync`** | Ends the wait and undoes the stop: the engine goes on publishing. | Forces the stop, which goes on. | Forces it, for both (guarantees 1 and 3). |
 | **`StopAsync` in a unit of work that has published** | Throws at once, and the engine runs on. | Waits out the grace and the join, 35 seconds, and throws `TimeoutException`, the stop then completing once the unit of work ends. | Throws at once, for both (guarantee 6). |
 | **Disposal without a stop** | The container's disposal runs the engine's stop first, then disposes its components whatever the stop's outcome. | The endpoint's disposal stops it first, and declines to dispose the container while the stop's work still runs: dispose again once it has ended. | Both go through the one stop. The difference that stays is true to what owns the container: an endpoint owns its container and can decline to dispose it. A plain container always disposes, so what the stop didn't finish within its bound is dropped and thrown, as today. |
-| **Disposal in a unit of work that has published** | Not waited for: it commits, then its commit throws, its tevents never observed. | Waited for: 35 seconds, then `TimeoutException`, having disposed nothing. | Not waited for, and it rolls back at its commit (guarantee 7), for both. |
+| **Disposal in a unit of work that has published** | Not waited for: it commits, then its commit throws, its tevents never observed. | Waited for: 35 seconds, then `TimeoutException`, having disposed nothing. | A plain container: not waited for, and it rolls back at its commit (guarantee 7). An endpoint: throws at once, having disposed nothing, as its `StopAsync` does. |
 | **Forced stop and the 5-second join** | None. | Yes. | Both (guarantee 3). |
 | **A fatal failure** | Logged as "the endpoint stops", and kept: nothing stops. A dead observer queue fails the next stop or wait 30 seconds later, without the cause. | The endpoint stops, forced, and `Stopped` faults. A dead observer queue never drains: the stop's work never ends, `Stopped` faults with work still running, and an exactly-once endpoint keeps its process lock until the process exits. | Both stop, forced (guarantee 9). A dead queue ends itself, so the stop completes, and the process lock is released (guarantee 8). |
 | **The testing host's tracker against the null one** | `NullOpTessagesInFlightTracker`. | The testing host's, or the null one. | Not a lifecycle difference: the engine reports its observation bookkeeping to whatever tracker its composition has. `RegisterLocalTessagingEngineCore` takes the tracker as a parameter, rather than each composition registering it first and the core relying on that. |
@@ -205,7 +209,7 @@ public interface ILocalTessagingEngine
 - **Changed public behavior:** cancelling `ILocalTessagingEngine.StopAsync` forces the stop rather than undoing it, and a
   stop that overruns throws `TimeoutException` rather than `AwaitingConditionTimeoutException`. `IEndpoint.StopAsync`
   in a unit of work that has published or sent throws at once. A unit of work that disposes a container or an endpoint
-  it has published through rolls back.
+  it has published through rolls back; an endpoint disposed in such a unit of work throws at once.
 - **`IEndpoint` keeps its members.** Its `StopAsync`, `Stopped` and disposal's stop are its engine's lifecycle's.
 - **An endpoint doesn't expose its engine:** its container has no `ILocalTessagingEngine`, as now. `IEndpoint` already is
   its engine's lifecycle, so a second door to the same stop would add nothing. And the engine's
@@ -227,7 +231,8 @@ public interface ILocalTessagingEngine
 - `IWireOfTheEngine`, implemented by `Endpoint` out of what are now its phases in `Endpoint.Stopping.RunPhasesAsync`.
 - `Endpoint` keeps its start, its lifecycle gate with the start, its container's release and its wire. Its internal
   members that the testing host reads, such as `StoppingFinished` and `WaitingAfterStopTimeout`, forward to the engine.
-- `EndpointStoppedOnFatalFailureException` (internal) becomes the one exception of a fatal stop, naming what stopped.
+- `EndpointStoppedOnFatalFailureException` (internal) becomes the one exception of a fatal stop, naming what stopped:
+  `StoppedOnFatalFailureException`, as built.
   `FatalFailures` logs what stops, rather than "the endpoint stops".
 - `TeventObservationDispatcher.StopTheEngineUnlessItHasStoppedAsync` goes: the engine adds its disposal stop to the
   container's `StopsThatPrecedeDisposal`, which starts or joins the one stop, and reports only what no one else did.
@@ -239,11 +244,13 @@ public interface ILocalTessagingEngine
   join.
 - **A stop in a unit of work that has published or sent** now throws before anything begins. Nothing delivered or stored
   changes.
-- **A disposal in such a unit of work:** the unit of work rolls back. Before, in an exactly-once endpoint, the disposal
-  waited for it; had it not, the unit of work could have committed outbox rows after the endpoint gave its database to
-  its next process. Rolling back makes "written before the endpoint gives up its process lock" hold by construction.
-  **To verify in its increment:** that the participant's prepare runs before a database's commit in the unit of work's
-  transaction, so that its refusal rolls the database's work back.
+- **A disposal in such a unit of work:** in an endpoint, as built, it throws at once and disposes nothing, so the
+  endpoint keeps its process lock until the unit of work has ended and a later stop or disposal releases it. Before, in
+  an exactly-once endpoint, the disposal waited for it; had it not, the unit of work could have committed outbox rows
+  after the endpoint gave its database to its next process. In a plain container, which has no process lock, the unit of
+  work rolls back. The participant's prepare runs before a database's commit in the unit of work's transaction, so its
+  refusal rolls the database's work back: `TaggregateUnitOfWork` already depends on that order, writing its tevents to the
+  database in the same step.
 - **A dead observer queue drops what was queued for it.** Observation is queued once, as a tevent commits or arrives,
   and isn't stored or queued again at the next start, so a crash already loses what an observer had yet to observe. The
   drop is no worse than a crash. And the stop then completes and releases the process lock, where today it keeps it
@@ -251,7 +258,9 @@ public interface ILocalTessagingEngine
 
 ## What it costs consumers
 
-No consumer has to change code. One member is added to an interface that only Compze implements.
+One consumer line changes: a method that names `LocalTessagingEngineBuilder`, which is internal since increment 7,
+names `ILocalTessagingEngineBuilder` instead. The tooling's `ContainerOfTheTooling.EveryHandlerOfTheTooling` is the
+one such method found. One member is added to an interface that only Compze implements.
 
 - **JAStudio** (`AppBootStrapper.ComposeTheTessagingEngine`): composes the plain engine, never calls `StopAsync`, and
   relies on the container's disposal; a specification calls `AwaitNoTessagesInFlightAsync`. What changes for it: its
@@ -315,6 +324,23 @@ Each builds, passes the tests that cover it, and is committed and pushed on its 
 
 Increments 3 and 4 carry the risk: they move the endpoint's most worked-over code. Increment 3 changes no behavior, so
 the endpoint's specifications, those of forced stops, timeouts and fatal stops included, verify it as they stand.
+
+## As built
+
+- **Increments 1 to 8** are commits 9747001fe, 02eb62a52, 7dbda3b5b, b3e1e407a, 48a718ffa, 312de0a17, 156acbc3e and
+  02b2b63aa.
+- **Guarantee 7 for an endpoint:** its disposal in a unit of work that has published or sent through it throws at once,
+  as above.
+- **`LocalTessagingEngineBuilder` became internal,** in `Engine._private`, with increment 7: with the interface public,
+  the class was a second public name for the same declaration. `LocalTessagingEngineRegistrar.LocalTessagingEngine` takes
+  an `Action<ILocalTessagingEngineBuilder>`.
+- **`EndAsync` tells a call from inside its own observers** by an `AsyncLocal` set for each observer call. Work an
+  observer's call starts, such as a `Task.Run`, inherits it, and `EndAsync` called there throws too. Its task is
+  completed by the thread that runs the end of the last call under way, not by a continuation queued after it. An
+  asynchronous observer whose last await completed on a thread outside the pool still needs a pool thread to resume on
+  before the call ends, as every observer call does.
+- **A cancelled stop of a plain engine whose observer hangs** now waits the forced stop's five-second final join before
+  it throws, where it used to return at once, the stop undone.
 
 ## Noticed, and left out of this design
 

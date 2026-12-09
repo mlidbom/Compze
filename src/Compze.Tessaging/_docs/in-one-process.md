@@ -21,8 +21,14 @@ The engine is composed into a container in one block, which declares every handl
   there. A handler can be synchronous or return a `Task`: see [what publishing does](#what-publishing-does) for which
   publish runs which.
 
-The same declaration block is what an endpoint's handlers are declared through, so these handlers run unchanged when
-the application later becomes several [endpoints](endpoints.md).
+The block declares through an `ILocalTessagingEngineBuilder`, and an [endpoint](endpoints.md)'s builder is one too.
+So a method that takes one declares an application's handlers for a container without endpoints and for an endpoint
+alike, and they run unchanged when the application later becomes several endpoints:
+
+[!code-csharp[](in-one-process.cs#declaring_in_a_method)]
+
+A container composes the engine from it with `LocalTessagingEngine(AccountHandlers.Declare)`, and an endpoint
+declaration calls it from its `Declare` override.
 
 ## Publishing tevents
 
@@ -80,11 +86,24 @@ Stop the engine before disposing the container:
 
 [!code-csharp[](in-one-process.cs#stopping_the_engine)]
 
-Stopping waits, holding no thread, for the observers to observe every tevent committed so far, and then refuses new
-publishes. Disposing a container that wasn't stopped stops the engine first, and so does disposing a generic host given
-the container through `MicrosoftServiceProviderFactory` or `CompzeAutofacServiceProviderFactory`. Calling `StopAsync` in
-a unit of work that has published through the engine throws at once: the stop would wait for that unit of work, which
-can't end before the stop does.
+- **What stopping does.** From the moment the stop begins, the engine refuses every unit of work that would begin
+  publishing through it, and every tommand navigated to it. It waits, holding no thread, for the units of work that
+  began before to commit or roll back, and for the observers to observe every tevent committed. A stop is final: once
+  begun, the engine never runs again, and stopping it again joins that one stop.
+- **How long it waits.** After 30 seconds, the stop is forced, and five seconds later `StopAsync` throws a
+  `TimeoutException` that names the observers still observing. The stop goes on, and `Stopped` reports how it ended
+  once it has. Cancelling the token passed to `StopAsync` forces the stop at once: it doesn't undo it.
+- **Not within a unit of work that has published.** Calling `StopAsync` in a unit of work that has published through
+  the engine throws at once: the stop would wait for that unit of work, which can't end before the stop does.
+- **Observers that publish.** An observer that publishes once the stop has begun is refused, and its failure reported.
+  A dynamic observer whose publications must be done first is ended with `EndAsync` before the stop: see
+  [dynamic observers](observing-tevents.md#dynamic-observers).
+- **Disposing.** Disposing a container that wasn't stopped stops the engine first, and so does disposing a generic host
+  given the container through `MicrosoftServiceProviderFactory` or `CompzeAutofacServiceProviderFactory`. A unit of work
+  that disposes the container it has published through rolls back, since nothing commits through a stopped engine.
+- **A fatal failure stops it.** A failure in the engine's own machinery that it can't go on from, such as the queue of
+  an observer failing outside the observer's call, stops the engine at once. Publishing then fails with that failure as
+  its cause, and `Stopped` faults with it. What happens to the process then is the application's to decide.
 
 ## What a container without endpoints doesn't have
 

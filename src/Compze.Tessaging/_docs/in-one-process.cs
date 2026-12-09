@@ -69,6 +69,25 @@ class AccountRegistration
 }
 #endregion
 
+#region declaring_in_a_method
+static class AccountHandlers
+{
+   internal static void Declare(ILocalTessagingEngineBuilder engine) => engine
+      .RegisterTessageBusHandlers(handle => handle.BestEffortTevents
+         .ForTevent((IAccountRegistered registered) => Console.WriteLine($"Welcome, {registered.Email}!"))
+         .ForTevent((IAccountTevent tevent, AccountStatistics statistics) => statistics.Record(tevent)));
+}
+#endregion
+
+static class ComposingFromAMethodExample
+{
+   internal static IDependencyInjectionContainer Composed(IContainerBuilder containerBuilder)
+   {
+      containerBuilder.Registrar.LocalTessagingEngine(AccountHandlers.Declare);
+      return containerBuilder.Build();
+   }
+}
+
 class AccountStatistics
 {
    public int TeventsRecorded { get; private set; }

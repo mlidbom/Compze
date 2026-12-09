@@ -33,7 +33,8 @@ public interface ILocalTessagingEngine
    /// back. Disposes nothing: dispose the container afterwards as usual. Stopping a stopped engine, or one that is stopping, joins<br/>
    /// that one stop.</summary>
    ///<remarks>An observer that publishes while the stop waits for the observers is refused too: its failure is reported as any<br/>
-   /// observer's is.</remarks>
+   /// observer's is. A dynamic observer whose publications must be done before the stop is ended first, with<br/>
+   /// <see cref="TessageBus.IDynamicTeventObservation.EndAsync"/>.</remarks>
    ///<remarks>The stop has 30 seconds to complete. Once they have passed, or once <paramref name="cancellationToken"/> is cancelled,<br/>
    /// it is forced, and five seconds later the call throws a <see cref="TimeoutException"/> if the stop is still waiting: such as for an<br/>
    /// observer that hangs, which the exception names, with the phase the stop is in and when each of its phases began. The stop goes<br/>
