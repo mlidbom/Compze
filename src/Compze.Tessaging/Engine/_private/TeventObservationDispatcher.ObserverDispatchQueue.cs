@@ -40,6 +40,12 @@ sealed partial class TeventObservationDispatcher
 
       internal bool Observes(Type wrapperTeventType) => _observer.Observes(wrapperTeventType);
 
+      ///<summary>Whether a call of its observer is under way, or observations are queued for it.</summary>
+      internal bool IsBusy => _state.Read(it => it.Pumping || it.PendingObservations.Count > 0);
+
+      ///<summary>Its observer, as a stop that overran its time names it.</summary>
+      internal string ObserverDescription => $"the observer of {_observer.SubscribedTeventType.FullName}";
+
       ///<summary>Queues the observations <paramref name="committedTevents"/>, one unit of work's tevents, give this queue's observer.</summary>
       internal void EnqueueObservationsOf(IReadOnlyList<IPublisherTevent<ITevent>> committedTevents)
       {

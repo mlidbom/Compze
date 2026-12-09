@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Threading;
@@ -19,10 +20,6 @@ sealed partial class LocalTessagingEngine
    volatile Stopping? _stopping;
    IWireOfTheEngine? _wire;
 
-   ///<summary>Completes when the engine's stop has ended. Faults with what the stop failed on, or with the fatal failures that started<br/>
-   /// or met it; at once, if a fatal failure arrives while the stop's work outlives its final join.</summary>
-   internal Task Stopped => _stopped.Task;
-
    ///<summary>Completes after the stopping phases have ended, including when <see cref="Stopped"/> already reported<br/>
    /// a fatal failure. Its final exception also carries any failure from subsequent cleanup.</summary>
    internal Task StoppingFinished => _stoppingFinished.Task;
@@ -42,30 +39,32 @@ sealed partial class LocalTessagingEngine
    internal Task? AttemptOfTheStopBegun => _stopping?.Attempt;
 
    ///<summary>Stops the engine on the first fatal failure, unless it is disposed first: completes once it has, or once it won't.</summary>
-   internal Task StoppingOnTheFirstFatalFailure { get; private set; } = Task.CompletedTask;
+   internal Task StoppingOnTheFirstFatalFailure { get; }
 
-   ///<summary>What the engine's stop stops, as its log lines, its failures and the refusals of what comes after it name it.</summary>
-   string WhatItsStopStops => _wire._assert().NotNull().WhatItsStopStops;
+   ///<summary>What the engine's stop stops, as its log lines, its failures and the refusals of what comes after it name it: its wire's<br/>
+   /// endpoint, if it has a wire.</summary>
+   string WhatItsStopStops => _wire?.WhatItsStopStops ?? "The LocalTessagingEngine of the container";
 
    ///<summary>Gives the engine <paramref name="wire"/>, an endpoint's, which its stop then takes down around its own phases. An endpoint<br/>
-   /// gives it as it is created, once, before anything has stopped it; from then on, the engine stops on the first fatal failure.</summary>
-   internal void AttachTheWire(IWireOfTheEngine wire)
+   /// gives it as it is created, once, before anything has stopped it.</summary>
+   internal void AttachTheWire(IWireOfTheEngine wire) => _stopRequests.Locked(() =>
    {
       State.Assert(_wire == null, () => "The engine already has its wire: an engine is given one wire, by the endpoint it is the engine of.");
       State.Assert(_stopping == null, () => "The engine has stopped already, so no wire can be given to it.");
       _wire = wire;
-      StoppingOnTheFirstFatalFailure = StopOnTheFirstFatalFailureAsync();
-   }
+   });
 
    ///<summary>Starts the engine's one stop, recording what started it, unless it was already started, then awaits it.<br/>
-   /// Cancelling <paramref name="cancellationToken"/> forces the stop.</summary>
-   internal async Task StartOrJoinTheStopAsync(StopStarter starter, CancellationToken cancellationToken)
+   /// Cancelling <paramref name="cancellationToken"/> forces the stop. A stop this starts doesn't wait for<br/>
+   /// <paramref name="theUnitOfWorkTheStopRunsIn"/>, which can end only after the stop has, as when a container is disposed in a unit<br/>
+   /// of work of its own.</summary>
+   internal async Task StartOrJoinTheStopAsync(StopStarter starter, CancellationToken cancellationToken, UnitOfWorkId? theUnitOfWorkTheStopRunsIn = null)
    {
       var stopping = _stopRequests.Locked(() =>
       {
          if(_stopping != null) return _stopping;
          _wire?.OnStopRequested();
-         _stopping = new Stopping(this, starter);
+         _stopping = new Stopping(this, starter, theUnitOfWorkTheStopRunsIn);
          _stopping.Start();
          return _stopping;
       });
@@ -85,8 +84,8 @@ sealed partial class LocalTessagingEngine
    {
       var failures = _fatalFailures.Reported;
       ReportedFatalFailureWithWorkStillRunning = true;
-      _stopped.SetException(new EndpointStoppedOnFatalFailureException(
-         $"{WhatItsStopStops} has a fatal failure. Work is still running ({phase}). {_wire._assert().NotNull().DescribeWhatItStillHolds(failures)}",
+      _stopped.SetException(new StoppedOnFatalFailureException(
+         $"{WhatItsStopStops} has a fatal failure. Work is still running ({phase}).{(_wire is {} wire ? $" {wire.DescribeWhatItStillHolds(failures)}" : "")}",
          [..failures, timeout]));
    }
 
@@ -94,8 +93,8 @@ sealed partial class LocalTessagingEngine
    {
       var fatalFailures = _fatalFailures.Reported;
       _fatalFailuresSurfacedByStopping = fatalFailures.Count;
-      var failure = fatalFailures.Count == 0 ? stoppingFailure : new EndpointStoppedOnFatalFailureException(
-         $"{WhatItsStopStops} stopped on a fatal failure in its own machinery: {_wire._assert().NotNull().WhatItsFatalStopDid}",
+      var failure = fatalFailures.Count == 0 ? stoppingFailure : new StoppedOnFatalFailureException(
+         $"{WhatItsStopStops} stopped on a fatal failure in its own machinery: {_wire?.WhatItsFatalStopDid ?? "it refuses every unit of work that would begin publishing through it."}",
          stoppingFailure is null ? fatalFailures : [..fatalFailures, stoppingFailure]);
       if(failure != null)
       {

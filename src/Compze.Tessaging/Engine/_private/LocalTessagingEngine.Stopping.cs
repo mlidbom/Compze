@@ -1,10 +1,10 @@
 using Compze.Internals.Logging;
 using System.Runtime.ExceptionServices;
 using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Threading;
 using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.ThreadingCE;
-using Compze.Contracts;
-using Compze.Threading;
+using Compze.DependencyInjection.Abstractions;
 
 namespace Compze.Tessaging.Engine._private;
 
@@ -43,11 +43,15 @@ sealed partial class LocalTessagingEngine
       Task _notifying = Task.CompletedTask;
       bool _finished;
       readonly StopTimeline _timeline = new("waiting for its stopping work to start");
+      readonly UnitOfWorkId? _theUnitOfWorkTheStopRunsIn;
 
-      internal Stopping(LocalTessagingEngine engine, StopStarter startedBy)
+      ///<summary>The one stop of <paramref name="engine"/>, which <paramref name="startedBy"/> started, and which doesn't wait for<br/>
+      /// <paramref name="theUnitOfWorkTheStopRunsIn"/>, if any, since that can end only after the stop has.</summary>
+      internal Stopping(LocalTessagingEngine engine, StopStarter startedBy, UnitOfWorkId? theUnitOfWorkTheStopRunsIn)
       {
          _engine = engine;
          StartedBy = startedBy;
+         _theUnitOfWorkTheStopRunsIn = theUnitOfWorkTheStopRunsIn;
       }
 
       internal StopStarter StartedBy { get; }
@@ -104,7 +108,7 @@ sealed partial class LocalTessagingEngine
             if(!work.IsCompleted)
             {
                _engine._wire?.OnTheFinalJoinExpired();
-               timeout = new TimeoutException($"{_engine.WhatItsStopStops} had not stopped {FinalJoin} after forced stop: it is still {_timeline.CurrentPhase}. It retains its resources until that work ends. {_timeline.Describe()} Thread pool: {ThreadPoolCE.DescribeState()}");
+               timeout = new TimeoutException($"{_engine.WhatItsStopStops} had not stopped {FinalJoin} after forced stop: it is still {_timeline.CurrentPhase}. It retains its resources until that work ends. {_timeline.Describe()}{_engine.ObservationDispatcher.DescribeTheObserversStillObserving()} Thread pool: {ThreadPoolCE.DescribeState()}");
                _engine.Log().Critical(timeout, timeout.Message);
                _attempt.TrySetException(timeout);
                //A fatal failure can also arrive after an ordinary stop has already timed out.
@@ -132,10 +136,12 @@ sealed partial class LocalTessagingEngine
          else _attempt.TrySetResult();
       }
 
-      ///<summary>Runs the stop's phases: those of the engine's wire, with the engine's own among them. Then throws what they failed on.</summary>
+      ///<summary>Runs the stop's phases: those of the engine's wire, if it has one, with the engine's own among them, else the engine's<br/>
+      /// own alone. Then throws what they failed on.</summary>
       async Task RunPhasesAsync()
       {
-         await _engine._wire._assert().NotNull().RunTheStopsPhasesAsync(this, RunTheEnginesOwnPhasesAsync).caf();
+         if(_engine._wire is {} wire) await wire.RunTheStopsPhasesAsync(this, RunTheEnginesOwnPhasesAsync).caf();
+         else await RunTheEnginesOwnPhasesAsync(unitsOfWork => ReportPhase(WaitingForTheUnitsOfWorkAdmitted(unitsOfWork))).caf();
          if(_failures.Count == 1) ExceptionDispatchInfo.Throw(_failures[0]);
          if(_failures.Count != 0) throw new AggregateException(_failures);
       }
@@ -144,8 +150,12 @@ sealed partial class LocalTessagingEngine
       /// it waits for, then draining its observers, however long they take: the stop's grace and join bound what its caller waits.</summary>
       async Task RunTheEnginesOwnPhasesAsync(Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor)
       {
-         await PhaseAsync("closing it to units of work that would begin publishing or sending", () => _engine.CloseTheAdmissionOfUnitsOfWorkAsync(_engine.WhatItsStopStops, reportTheUnitsOfWorkItWaitsFor, CancellationToken.None)).caf();
-         await PhaseAsync("draining tevent observers", () => _engine.DrainTheObserversForGoodAsync(_engine.WhatItsStopStops, WaitTimeout.Infinite, CancellationToken.None)).caf();
+         await PhaseAsync("closing it to units of work that would begin publishing or sending", () => _engine.CloseTheAdmissionOfUnitsOfWorkAsync(reportTheUnitsOfWorkItWaitsFor, _theUnitOfWorkTheStopRunsIn)).caf();
+         await PhaseAsync("draining tevent observers", () => _engine.DrainTheObserversForGoodAsync(_theUnitOfWorkTheStopRunsIn)).caf();
       }
+
+      static string WaitingForTheUnitsOfWorkAdmitted(IReadOnlyList<string> unitsOfWork) =>
+         $"waiting for units of work that began publishing through it to end: {string.Join("; ", unitsOfWork)}. The stop refuses any other that "
+       + "would begin, and waits for these, so that what they commit is observed. Stop that work, or wait for it to end, before stopping the engine";
    }
 }

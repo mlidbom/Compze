@@ -69,8 +69,6 @@ sealed partial class TeventObservationDispatcher : IDisposable
       _teventTypesSubscribedForDynamicObservers = roster.TeventTypesSubscribedForDynamicObservers;
    }
 
-   ///<summary>Whether <see cref="StopAsync"/> has completed: nothing more can be queued for the observers.</summary>
-   internal bool HasStopped => _hasStopped;
 
    ///<summary>Collects <paramref name="wrappedTevent"/>, published in <paramref name="unitOfWork"/>, for its observers: the unit of<br/>
    /// work's tevents are queued together, in the order published, when it commits, so an observer of each unit of work gets them<br/>
@@ -179,16 +177,21 @@ sealed partial class TeventObservationDispatcher : IDisposable
 
    IEnumerable<ObserverDispatchQueue> AllQueues() => [.._composedObserverQueues, .._dynamicObserverQueues];
 
+   ///<summary>Names the observers still observing, or with observations queued, for a stop that overran its time; empty when none is.</summary>
+   internal string DescribeTheObserversStillObserving() =>
+      AllQueues().Where(it => it.IsBusy).Select(it => it.ObserverDescription).ToList() is { Count: > 0 } busy
+         ? $" The observers still observing: {string.Join("; ", busy)}."
+         : "";
+
    ///<summary>The dispatch's part of the stop of the engine, <paramref name="whatStops"/>, which has closed its<br/>
    /// <see cref="AdmissionOfUnitsOfWork"/> and waited for every unit of work it admitted: waits until the tevents of each that<br/>
-   /// committed are queued, drains every queue, then marks the dispatch stopped. From then on nothing can be queued, and an<br/>
-   /// observer created is refused. <paramref name="patience"/> bounds the wait for each queue to drain. A stop whose<br/>
-   /// <paramref name="cancellationToken"/> is cancelled before then leaves the dispatch running. It doesn't wait for<br/>
-   /// <paramref name="theUnitOfWorkTheStopRunsIn"/>, which can end only after the stop has.</summary>
-   public async Task StopAsync(string whatStops, WaitTimeout patience, CancellationToken cancellationToken, UnitOfWorkId? theUnitOfWorkTheStopRunsIn = null)
+   /// committed are queued, drains every queue, however long it takes, then marks the dispatch stopped. From then on nothing can be<br/>
+   /// queued, and an observer created is refused. It doesn't wait for <paramref name="theUnitOfWorkTheStopRunsIn"/>, which can end<br/>
+   /// only after the stop has. The engine's stop bounds how long its caller waits, and goes on.</summary>
+   public async Task StopAsync(string whatStops, UnitOfWorkId? theUnitOfWorkTheStopRunsIn)
    {
-      await _teventsOfUncommittedUnitsOfWork.AwaitAsync(it => it.Keys.All(unitOfWork => unitOfWork == theUnitOfWorkTheStopRunsIn), cancellationToken, patience).caf();
-      await DrainAsync(patience, cancellationToken).caf();
+      await _teventsOfUncommittedUnitsOfWork.AwaitAsync(it => it.Keys.All(unitOfWork => unitOfWork == theUnitOfWorkTheStopRunsIn)).caf();
+      await DrainAsync(WaitTimeout.Infinite).caf();
       _whatStopped = whatStops;
       _theUnitOfWorkTheStopDidNotWaitFor = theUnitOfWorkTheStopRunsIn;
       _hasStopped = true;
