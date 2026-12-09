@@ -19,7 +19,7 @@ public static class LinkedListCE
    ///<summary>Enumerates this and all following node values.</summary>
    public static IEnumerable<T> ValuesFrom<T>(this LinkedListNode<T> @this) => @this.NodesFrom().Select(node => node.Value);
 
-   ///<summary>Inserts <paramref name="items"/> after the <paramref name="this"/></summary>
+   ///<summary>Inserts <paramref name="items"/> before <paramref name="this"/>, in their order.</summary>
    public static void AddBefore<T>(this LinkedListNode<T> @this, IEnumerable<T> items)
    {
       Argument.NotNull(@this);
