@@ -19,6 +19,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<When_serializing_collections_behind_their_interfaces.Animal>("cd2f6750-492c-4824-8a09-09b44c01ca7a")
          .Map<OriginalTypes.IHoldsATypeName>("922f9d0e-69ba-482b-ad1d-da4b8a2bf424")
          .Map<When_serializing_values_behind_an_interface_that_arent_written_as_objects.Pack>("46c0a264-ef13-4def-927c-95994eef52f7")
-         .Map<When_serializing_values_behind_an_interface_that_arent_written_as_objects.Quantity>("99f495c9-ce25-4af4-83c8-af5058bc4c1e");
+         .Map<When_serializing_values_behind_an_interface_that_arent_written_as_objects.Quantity>("99f495c9-ce25-4af4-83c8-af5058bc4c1e")
+         .Map<When_two_containers_declare_type_mappings.Parcel>(When_two_containers_declare_type_mappings.Parcel.Guid);
    }
 }

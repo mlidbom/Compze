@@ -38,7 +38,7 @@ public class Stable_assembly_detection_by_public_key_token
 
    public class After_declaring_the_assembly_stable_by_name : Stable_assembly_detection_by_public_key_token
    {
-      readonly TypeNameMapper _mapper = MapperWith(stableAssemblyNames: [typeof(string).Assembly.GetName().Name!]);
+      readonly TypeNameMapper _mapper = MapperWith(stableAssemblies: [typeof(string).Assembly]);
 
       [XF] public void a_type_from_that_assembly_is_stable()
          => _mapper.IsStableType(typeof(string)).Must().BeTrue();

@@ -61,3 +61,25 @@ Checked by reading the code; neither is a hole if the key is the type map's whol
 - **The options reach no container state,** but the `$type` converters call the type map as they serialize, so a shared
   options instance answers through the first container's map: the key has to cover everything the map answers from.
 - **Lifetime:** a process-wide cache keeps every type it serialized loaded for the life of the process.
+
+## Built, 2026-12-09
+
+The tooling's specifications measured System.Text.Json at 20% of Cloyd.Specifications' processor time, three quarters of it
+preparing each new container's options (topic 80da3fb7aa8b443ea4a29b7959739702, entry 14), so the cross-container sharing
+was built after all, on the design the holes above were checked for:
+
+- `TypeMapBuilder.Build()` gives one map for equal content: `TypeMapContent` holds everything a `TypeMap` answers from,
+  and its equality takes in every field, found by reflection, so a field added later can't be left out of the key.
+- `CompzesJsonSerializerOptions` keeps the options built for each map instance and sequence of a serializer's rules.
+- Both hold weakly: the maps by weak reference, the options in a `ConditionalWeakTable` keyed by the map.
+
+`ContainerStartAndFirstSerializationsBenchmarks` on this workstation, before (main at 2030a4516) and after, each run at
+55–59% mean processor load from other work:
+
+| Case | Processor time before | after | Allocated before | after |
+| --- | --- | --- | --- | --- |
+| Start | 137 µs | 61 µs | 165 KB | 110 KB |
+| Start and first serializations | 1,794 µs | 124 µs | 595 KB | 179 KB |
+
+BenchmarkDotNet collects the garbage before each iteration, when no container holds the map, so each iteration's first
+container builds the map and its options again; the means include that.

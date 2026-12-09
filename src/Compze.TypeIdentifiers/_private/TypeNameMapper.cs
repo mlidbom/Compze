@@ -1,7 +1,8 @@
 using Compze.Internals.SystemCE.ReflectionCE;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
-using Compze.TypeIdentifiers._private;
+using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
 
 namespace Compze.TypeIdentifiers._private;
 
@@ -11,8 +12,9 @@ namespace Compze.TypeIdentifiers._private;
 /// </summary>
 /// <remarks>
 /// Immutable, and therefore thread-safe with no locking and no cache invalidation: the mappings are complete when the
-/// instance is constructed — <see cref="TypeMapBuilder"/> collects and validates every declaration first — so a cached
-/// lookup can never be made stale by a later registration. There is no later registration.
+/// instance is constructed — <see cref="TypeMapBuilder"/> collects and validates every declaration first, into a
+/// <see cref="TypeMapContent"/> — so a cached lookup can never be made stale by a later registration. There is no later
+/// registration.
 /// </remarks>
 sealed class TypeNameMapper : ITypeMappingLookup
 {
@@ -24,21 +26,24 @@ sealed class TypeNameMapper : ITypeMappingLookup
    readonly HashSet<string> _stablePublicKeyTokens;
 
    readonly ConcurrentDictionary<Type, TypeIdentifier> _typeToIdentifier = new();
-   readonly ConcurrentDictionary<string, Type> _stringToType = new();
 
-   internal TypeNameMapper(Dictionary<Guid, Type> guidToLeafType,
-                           Dictionary<Type, Guid> leafTypeToGuid,
-                           Dictionary<Guid, Type> guidToOpenGeneric,
-                           Dictionary<Type, Guid> openGenericToGuid,
-                           HashSet<string> stableAssemblyNames,
-                           HashSet<string> stablePublicKeyTokens)
+   ///<summary>The type each persisted string resolved to with no contextual reflection context set.</summary>
+   readonly ConcurrentDictionary<string, Type> _stringToTypeWithNoContextualReflectionContext = new();
+
+   ///<summary>The type each persisted string resolved to in each contextual reflection context it was resolved in, for as long as that<br/>
+   /// context lives.</summary>
+   readonly ConditionalWeakTable<AssemblyLoadContext, ConcurrentDictionary<string, Type>> _stringToTypeInEachContextualReflectionContext = new();
+
+   ///<summary>A mapper answering from <paramref name="content"/> alone: a GUID that is a mapped type's or a retired one reads as a leaf type.</summary>
+   internal TypeNameMapper(TypeMapContent content)
    {
-      _guidToLeafType = guidToLeafType;
-      _leafTypeToGuid = leafTypeToGuid;
-      _guidToOpenGeneric = guidToOpenGeneric;
-      _openGenericToGuid = openGenericToGuid;
-      _stableAssemblyNames = stableAssemblyNames;
-      _stablePublicKeyTokens = stablePublicKeyTokens;
+      _guidToLeafType = new Dictionary<Guid, Type>([..content.LeafTypeMappings.Select(it => KeyValuePair.Create(it.Guid, it.Type)),
+                                                    ..content.RetiredGuids.Select(it => KeyValuePair.Create(it.RetiredGuid, it.ReadAs))]);
+      _leafTypeToGuid = content.LeafTypeMappings.ToDictionary(it => it.Type, it => it.Guid);
+      _guidToOpenGeneric = content.OpenGenericTypeMappings.ToDictionary(it => it.Guid, it => it.OpenGenericType);
+      _openGenericToGuid = content.OpenGenericTypeMappings.ToDictionary(it => it.OpenGenericType, it => it.Guid);
+      _stableAssemblyNames = [..content.AssembliesDeclaredStableNamed.Select(it => it.GetName().Name).OfType<string>()];
+      _stablePublicKeyTokens = [..content.StablePublicKeyTokens];
    }
 
    internal bool HasMappingForOpenGeneric(Type openGenericType) => _openGenericToGuid.ContainsKey(openGenericType);
@@ -61,14 +66,25 @@ sealed class TypeNameMapper : ITypeMappingLookup
    /// <summary>Given a .NET <see cref="Type"/>, produce the correct <see cref="TypeIdentifier"/> subtype.</summary>
    internal TypeIdentifier GetId(Type type) => _typeToIdentifier.GetOrAdd(type, ComputeId);
 
+   ///<summary>What each persisted string resolved to in the current contextual reflection context<br/>
+   /// (<see cref="AssemblyLoadContext.CurrentContextualReflectionContext"/>).</summary>
+   ///<remarks>A stable spelling names an assembly, which <see cref="StableTypeName"/> loads in the current contextual reflection context,<br/>
+   /// so the same string may resolve to another type, or fail to, in another context: as it does in a plugin's context, whose own copy of<br/>
+   /// an assembly is loaded there. A type map is shared by every container of equal declarations in the process, whichever context each<br/>
+   /// runs in, so what a string resolved to is kept for the context it resolved in.</remarks>
+   ConcurrentDictionary<string, Type> StringToTypeInTheCurrentContext =>
+      AssemblyLoadContext.CurrentContextualReflectionContext is {} context
+         ? _stringToTypeInEachContextualReflectionContext.GetOrAdd(context, _ => new ConcurrentDictionary<string, Type>())
+         : _stringToTypeWithNoContextualReflectionContext;
+
    /// <summary>Given a <see cref="TypeIdentifier"/>, resolve it back to a .NET <see cref="Type"/>.</summary>
-   internal Type GetType(TypeIdentifier typeId) => _stringToType.GetOrAdd(typeId.StringRepresentation, _ => typeId.ResolveToType(this));
+   internal Type GetType(TypeIdentifier typeId) => StringToTypeInTheCurrentContext.GetOrAdd(typeId.StringRepresentation, _ => typeId.ResolveToType(this));
 
    /// <summary>
    /// Given a string from a persisted <c>$type</c> field, resolve it to a .NET <see cref="Type"/>.
    /// This is the deserialization entry point — the string is parsed, then resolved.
    /// </summary>
-   internal Type GetTypeFromPersistedString(string persistedTypeString) => _stringToType.GetOrAdd(persistedTypeString, key => TypeIdentifier.Parse(key).ResolveToType(this));
+   internal Type GetTypeFromPersistedString(string persistedTypeString) => StringToTypeInTheCurrentContext.GetOrAdd(persistedTypeString, key => TypeIdentifier.Parse(key).ResolveToType(this));
 
    /// <summary>
    /// <see cref="GetTypeFromPersistedString"/>, returning false where that throws because a component of the string doesn't
@@ -76,10 +92,11 @@ sealed class TypeNameMapper : ITypeMappingLookup
    /// </summary>
    internal bool TryGetTypeFromPersistedString(string persistedTypeString, [NotNullWhen(true)] out Type? type)
    {
-      if(_stringToType.TryGetValue(persistedTypeString, out type)) return true;
+      var stringToType = StringToTypeInTheCurrentContext;
+      if(stringToType.TryGetValue(persistedTypeString, out type)) return true;
       if(!TypeIdentifier.Parse(persistedTypeString).TryResolveToType(this, out type)) return false;
 
-      _stringToType.TryAdd(persistedTypeString, type);
+      stringToType.TryAdd(persistedTypeString, type);
       return true;
    }
 

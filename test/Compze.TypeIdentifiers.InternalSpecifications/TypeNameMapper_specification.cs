@@ -1,3 +1,4 @@
+using System.Reflection;
 using Compze.Must;
 
 using Compze.xUnitBDD;
@@ -23,7 +24,7 @@ public class TypeNameMapper_specification
    static TypeNameMapper CreateMapper(
       Dictionary<Type, Guid>? leafMappings = null,
       Dictionary<Type, Guid>? openGenericMappings = null,
-      HashSet<string>? stableAssemblies = null)
+      HashSet<Assembly>? stableAssemblies = null)
    {
       leafMappings ??= new Dictionary<Type, Guid>
       {
@@ -36,7 +37,7 @@ public class TypeNameMapper_specification
          [typeof(TestGenericEntity<>)] = TestGenericEntityGuid
       };
 
-      stableAssemblies ??= ["System.Private.CoreLib"];
+      stableAssemblies ??= [typeof(string).Assembly];
 
       return TypeNameMapperFixture.MapperWith(leafMappings, openGenericMappings, stableAssemblies);
    }

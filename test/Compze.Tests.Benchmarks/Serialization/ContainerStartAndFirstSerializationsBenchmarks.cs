@@ -15,12 +15,13 @@ namespace Compze.Tests.Benchmarks.Serialization;
 /// serializers Compze's System.Text.Json serializer registers resolved, and a note written and read through three of them:<br/>
 /// <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *ContainerStartAndFirstSerializations*</c>.</summary>
 ///<remarks>System.Text.Json builds a type's contract, and Compze's serializer compiles the setters of a type's private members, once in each<br/>
-/// <see cref="System.Text.Json.JsonSerializerOptions"/> instance: every container that builds its own does it all again. What sharing the options<br/>
-/// across containers would save is in dev_docs/Misc-Exploration/serializer-options-shared-across-containers.md.</remarks>
+/// <see cref="System.Text.Json.JsonSerializerOptions"/> instance. The options are shared by every container that declares the same type<br/>
+/// mappings, for as long as one uses them: what that saved is in dev_docs/Misc-Exploration/serializer-options-shared-across-containers.md.</remarks>
 ///<remarks>BenchmarkDotNet measures the time of the thread that runs the benchmark. What the rest of the process spends meanwhile, such as the<br/>
 /// garbage collector and the JIT, is in the processor time each benchmark prints when it ends, per container, with the methods compiled and<br/>
 /// the time the JIT took.</remarks>
 [MemoryDiagnoser]
+[ProcessorTimeDiagnoser]
 public class ContainerStartAndFirstSerializationsBenchmarks
 {
    static readonly Type SnapshotSerializer = TheType("Compze.Teventive.Taggregates._internal.ITaggregateSnapshotSerializer, Compze.Teventive");
