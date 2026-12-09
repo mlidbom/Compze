@@ -121,7 +121,7 @@ through <code>IIndependentTeventPublisher</code> or one that arrives from anothe
 <p>An observer takes up to two more parameters, resolved from its scope.</p>
 <h2 id="dynamic-observers">Dynamic observers</h2>
 <p>Some observers come and go while the application runs, such as one for each open view. <code>IDynamicTeventObservers</code>
-creates them, and disposing what it returns ends them:</p>
+creates them, and returns an <code>IDynamicTeventObservation</code>, which ends them:</p>
 <pre><code class="lang-csharp">class AccountListView : IDisposable
 {
    readonly IDisposable _observation;
@@ -134,11 +134,32 @@ creates them, and disposing what it returns ends them:</p>
    public void Dispose() =&gt; _observation.Dispose();
 }
 </code></pre>
-<p>A dynamic observer observes the tevents committed after <code>ObserveTevents</code> returns. Disposing it drops what is queued
-for it and not yet started, and doesn't wait for a call that is already running, so a view disposed on its UI thread
-can't deadlock with an observer that waits for that thread. Waiting for the observers, below, and stopping the engine or
-the endpoint still wait for that call.</p>
-<h2 id="waiting-for-the-observers">Waiting for the observers</h2>
+<p>A dynamic observer observes the tevents committed after <code>ObserveTevents</code> returns. Either way of ending it drops what is
+queued for it and not yet started:</p>
+<ul>
+<li><strong>Disposing doesn't wait</strong> for a call that is already running, so a view disposed on its UI thread can't deadlock
+with an observer that waits for that thread. Waiting for the observers, below, and stopping the engine or the
+endpoint still wait for that call.</li>
+<li><strong><code>EndAsync</code> waits,</strong> holding no thread, until no call of the observer's is running. It is for an observer whose
+call publishes, which must be done before the engine or the endpoint stops: once a stop has begun, it refuses every
+publication, an observer's too. Its task completes on the thread that runs the end of that call, so a synchronous
+callback may block on it. Called from inside the observer's own call, it throws, since it would wait for itself.</li>
+</ul>
+<pre><code class="lang-csharp">class WelcomeMailer
+{
+   readonly IDynamicTeventObservation _observation;
+
+   public WelcomeMailer(IDynamicTeventObservers observers, IIndependentTeventPublisher publisher) =&gt;
+      _observation = observers.ObserveTevents(observe =&gt; observe.ForTevent(async (IAccountRegistered registered) =&gt;
+      {
+         Console.WriteLine($&quot;Mailing a welcome to {registered.Email}&quot;);
+         await publisher.PublishAsync(new WelcomeMailed(registered.AccountId));
+      }));
+
+   //Before the engine stops: a welcome being mailed then publishes that it was, before the stop begins.
+   public Task EndAsync() =&gt; _observation.EndAsync();
+}
+</code></pre><h2 id="waiting-for-the-observers">Waiting for the observers</h2>
 <p>A batch job or a tool that reports, exports or backs up once the observers have caught up waits for them:</p>
 <pre><code class="lang-csharp">await engine.AwaitNoTessagesInFlightAsync();
 </code></pre>

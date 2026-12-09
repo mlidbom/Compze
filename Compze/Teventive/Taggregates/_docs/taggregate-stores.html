@@ -305,7 +305,7 @@ and used as keys.</li>
 were composed with above:</p>
 <pre><code class="lang-csharp">static class UserHandlers
 {
-   internal static void Declare(LocalTessagingEngineBuilder engine) =&gt; engine
+   internal static void Declare(ILocalTessagingEngineBuilder engine) =&gt; engine
       .RegisterTessageBusHandlers(handle =&gt; handle.BestEffortTevents
          .ForTevent((IUserTevent.IRegistered registered) =&gt; Console.WriteLine($&quot;Welcome, {registered.Email}!&quot;))
          .ForTevent((IUserTevent.IChangedEmail changed) =&gt; Console.WriteLine($&quot;Your email is now {changed.Email}.&quot;)));

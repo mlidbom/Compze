@@ -120,8 +120,19 @@ of work delivering it. For more dependencies, take an <code>IUnitOfWorkResolver<
 there. A handler can be synchronous or return a <code>Task</code>: see <a href="#what-publishing-does">what publishing does</a> for which
 publish runs which.</li>
 </ul>
-<p>The same declaration block is what an endpoint's handlers are declared through, so these handlers run unchanged when
-the application later becomes several <a href="endpoints.html">endpoints</a>.</p>
+<p>The block declares through an <code>ILocalTessagingEngineBuilder</code>, and an <a href="endpoints.html">endpoint</a>'s builder is one too.
+So a method that takes one declares an application's handlers for a container without endpoints and for an endpoint
+alike, and they run unchanged when the application later becomes several endpoints:</p>
+<pre><code class="lang-csharp">static class AccountHandlers
+{
+   internal static void Declare(ILocalTessagingEngineBuilder engine) =&gt; engine
+      .RegisterTessageBusHandlers(handle =&gt; handle.BestEffortTevents
+         .ForTevent((IAccountRegistered registered) =&gt; Console.WriteLine($&quot;Welcome, {registered.Email}!&quot;))
+         .ForTevent((IAccountTevent tevent, AccountStatistics statistics) =&gt; statistics.Record(tevent)));
+}
+</code></pre>
+<p>A container composes the engine from it with <code>LocalTessagingEngine(AccountHandlers.Declare)</code>, and an endpoint
+declaration calls it from its <code>Declare</code> override.</p>
 <h2 id="publishing-tevents">Publishing tevents</h2>
 <p>Two interfaces publish tevents. Which one depends on whether the code runs inside a <em>unit of work</em>: a scope of the
 container paired with a <code>System.Transactions</code> transaction, begun together and completed together, so that all its
@@ -184,11 +195,26 @@ reaction that should happen only once the change has committed, and should never
 <p>Stop the engine before disposing the container:</p>
 <pre><code class="lang-csharp">await container.RootResolver.Resolve&lt;ILocalTessagingEngine&gt;().StopAsync();
 </code></pre>
-<p>Stopping waits, holding no thread, for the observers to observe every tevent committed so far, and then refuses new
-publishes. Disposing a container that wasn't stopped stops the engine first, and so does disposing a generic host given
-the container through <code>MicrosoftServiceProviderFactory</code> or <code>CompzeAutofacServiceProviderFactory</code>. Calling <code>StopAsync</code> in
-a unit of work that has published through the engine throws at once: the stop would wait for that unit of work, which
-can't end before the stop does.</p>
+<ul>
+<li><strong>What stopping does.</strong> From the moment the stop begins, the engine refuses every unit of work that would begin
+publishing through it, and every tommand navigated to it. It waits, holding no thread, for the units of work that
+began before to commit or roll back, and for the observers to observe every tevent committed. A stop is final: once
+begun, the engine never runs again, and stopping it again joins that one stop.</li>
+<li><strong>How long it waits.</strong> After 30 seconds, the stop is forced, and five seconds later <code>StopAsync</code> throws a
+<code>TimeoutException</code> that names the observers still observing. The stop goes on, and <code>Stopped</code> reports how it ended
+once it has. Cancelling the token passed to <code>StopAsync</code> forces the stop at once: it doesn't undo it.</li>
+<li><strong>Not within a unit of work that has published.</strong> Calling <code>StopAsync</code> in a unit of work that has published through
+the engine throws at once: the stop would wait for that unit of work, which can't end before the stop does.</li>
+<li><strong>Observers that publish.</strong> An observer that publishes once the stop has begun is refused, and its failure reported.
+A dynamic observer whose publications must be done first is ended with <code>EndAsync</code> before the stop: see
+<a href="observing-tevents.html#dynamic-observers">dynamic observers</a>.</li>
+<li><strong>Disposing.</strong> Disposing a container that wasn't stopped stops the engine first, and so does disposing a generic host
+given the container through <code>MicrosoftServiceProviderFactory</code> or <code>CompzeAutofacServiceProviderFactory</code>. A unit of work
+that disposes the container it has published through rolls back, since nothing commits through a stopped engine.</li>
+<li><strong>A fatal failure stops it.</strong> A failure in the engine's own machinery that it can't go on from, such as the queue of
+an observer failing outside the observer's call, stops the engine at once. Publishing then fails with that failure as
+its cause, and <code>Stopped</code> faults with it. What happens to the process then is the application's to decide.</li>
+</ul>
 <h2 id="what-a-container-without-endpoints-doesnt-have">What a container without endpoints doesn't have</h2>
 <p>A tevent published in a container with no endpoint reaches the handlers in that container, and only them. Sending an
 exactly-once tommand takes an exactly-once <a href="endpoints.html">endpoint</a>: <code>IUnitOfWorkTommandSender</code> and

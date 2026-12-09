@@ -266,6 +266,9 @@ that can register only that kind, so a handler of the wrong kind can't be regist
 </tr>
 </tbody>
 </table>
+<p>The builder <code>Declare</code> gets is an <code>ILocalTessagingEngineBuilder</code> too, the interface a container without endpoints
+declares its engine through: so a method that takes one declares an application's handlers for both. See
+<a href="in-one-process.html#composing-the-engine">Tessaging in one process</a>.</p>
 <p>A best-effort endpoint's declaration has no overrides for exactly-once handlers: it has no database to deliver them
 exactly once with. A subscription in the wrong override fails when the endpoint is built, naming the override it
 belongs in.</p>
@@ -390,6 +393,12 @@ too, and cancelling it stops every endpoint of the host, those that had already 
 Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
 grace period. Cancelling the token passed to <code>IEndpoint.StopAsync</code> ends that grace period early and signals
 active calls and inbox tries.</li>
+<li><strong>Not within a unit of work that has published or sent through the endpoint.</strong> Calling <code>StopAsync</code>, or disposing the
+endpoint, in such a unit of work throws at once and leaves the endpoint running: the stop would wait for that unit of
+work, which can't end before the stop does.</li>
+<li><strong>Observers that publish.</strong> Once the stop has drained the inbox, the endpoint refuses every publication, an
+observer's too. A dynamic observer whose publications must be done first is ended with <code>EndAsync</code> before the stop:
+see <a href="observing-tevents.html#dynamic-observers">dynamic observers</a>.</li>
 <li><strong>The application's own units of work aren't stopped by the endpoint's stop.</strong> A stop cancels and joins the units of
 work the endpoint runs: its handlers' in its inbox, and those of the calls it admitted. A unit of work the application
 runs itself, such as through <code>IIndependentLocalTypermediaNavigator</code> or <code>IIndependentTommandSender</code>, is neither
