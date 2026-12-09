@@ -190,6 +190,11 @@ sealed partial class TeventObservationDispatcher : IDisposable
    /// commits afterwards fails after its commit, as nothing it published can be observed.</summary>
    public void Dispose()
    {
+      //bug: an observation the pump takes after the underlying service provider's disposal has begun, and before that disposal
+      //   reaches this dispatcher, fails on the scope the provider refuses: it is reported to the background-exception reporter
+      //   as an ObjectDisposedException, one for each observation, rather than counted among those dropped here, so the disposal
+      //   may throw nothing. Not silent, but not as ILocalTessagingEngine's documentation says. Found by flake hunt 48236846684,
+      //   in the specification of that disposal. Only a disposal that bypasses Compze's container meets it.
       if(_hasStopped) return;
       _wasDisposedUnstopped = true;
       var observationsDropped = AllQueues().Sum(it => it.End());

@@ -8,6 +8,8 @@ using Compze.Tessaging.Engine;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.InProcess;
+using Compze.Threading;
+using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -71,12 +73,18 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
    /// engine's stop: what the observers had yet to observe is dropped, never silently.</summary>
    public class when_the_service_provider_of_the_underlying_container_is_disposed_directly_while_an_async_observer_still_has_published_tevents_to_observe : Given_a_container_composing_a_LocalTessagingEngine
    {
+      readonly IThreadGate _observersCalls = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(_observersCalls));
       InvalidOperationException? _failureOfTheDisposal;
 
       public when_the_service_provider_of_the_underlying_container_is_disposed_directly_while_an_async_observer_still_has_published_tevents_to_observe()
       {
-         //Each observation takes a second, so the disposal finds at least four of the five still queued.
-         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent _) => await Task.Delay(TimeSpan.FromSeconds(1)))));
+         //Each observation takes two seconds, and the disposal begins once the first is under way, in a scope begun before the
+         //disposal refuses new ones: so the other four are still queued when the disposal reaches the observers.
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent _) =>
+         {
+            await _observersCalls.AwaitPassThroughAsync();
+            await Task.Delay(TimeSpan.FromSeconds(2));
+         })));
          for(var sequenceNumber = 1; sequenceNumber <= 5; sequenceNumber++)
          {
             var publishedTevent = new MyNumberedTevent(sequenceNumber);
@@ -86,6 +94,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       protected override async Task InitializeAsyncInternal()
       {
+         await _observersCalls.AwaitPassedThroughCountEqualToAsync(1);
          try
          {
             await TheServiceProviderOfTheUnderlyingContainer().DisposeAsync();
