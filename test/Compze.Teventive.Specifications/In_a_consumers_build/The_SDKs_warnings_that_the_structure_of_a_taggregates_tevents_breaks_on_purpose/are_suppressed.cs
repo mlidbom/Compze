@@ -26,6 +26,26 @@ public class are_suppressed
          "CA1034 at Renamed is suppressed"
       ]);
 
+   [XF] public async Task on_the_levels_and_nested_tevent_classes_of_a_shared_tomponents_tevent_hierarchy_which_is_no_taggregates() =>
+      (await ConsumerBuild.TheSdksWarningsCompiling("""
+                                                    public interface IPriceTevent : ITevent
+                                                    {
+                                                       interface Changed : IPriceTevent
+                                                       {
+                                                          decimal Amount { get; }
+                                                       }
+                                                    }
+
+                                                    public abstract class PriceTevent : IPriceTevent
+                                                    {
+                                                       public class Changed(decimal amount) : PriceTevent, IPriceTevent.Changed
+                                                       {
+                                                          public decimal Amount { get; } = amount;
+                                                       }
+                                                    }
+                                                    """))
+     .Must().SequenceEqual(["CA1034 at Changed is suppressed", "CA1715 at Changed is suppressed", "CA1034 at Changed is suppressed"]);
+
    [XF] public async Task as_CA1812_on_an_internal_wrapper_tevent_class_and_an_internal_adopting_wrapper_tevent_class() =>
       (await ConsumerBuild.TheSdksWarningsCompiling("""
                                                     interface IPriceTevent : ITevent;
