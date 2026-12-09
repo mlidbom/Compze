@@ -14,27 +14,32 @@ namespace Compze.Tessaging.Engine._private;
 /// the <see cref="AdmissionOfUnitsOfWork"/> and the <see cref="TeventObservationDispatcher"/>, and runs its own phases of a stop.<br/>
 /// A plain container reaches it as its <see cref="ILocalTessagingEngine"/>; an endpoint's stop runs its phases after taking the<br/>
 /// endpoint's wire down.</summary>
+///<remarks>Its one lifecycle: its one stop, which a call, a disposal or, with a wire, the first fatal failure starts, and which<br/>
+/// anything after joins; <see cref="Stopped"/>; and the rules for which call reports what the stop failed on. With a wire, an<br/>
+/// endpoint's (<see cref="AttachTheWire"/>), the stop takes the wire down around the engine's own phases, and the endpoint's<br/>
+/// lifecycle is its engine's.</remarks>
 ///<remarks>Its own phases of a stop: <see cref="CloseTheAdmissionOfUnitsOfWorkAsync"/>, which refuses every unit of work that would<br/>
 /// begin publishing or sending and waits for those it admitted before, then <see cref="DrainTheObserversForGoodAsync"/>. Unless it<br/>
 /// has stopped first, the container's disposal runs both as its first step, while the container still begins the scopes the<br/>
 /// observers run in (<see cref="StopsThatPrecedeDisposal"/>).</remarks>
-sealed class LocalTessagingEngine : ILocalTessagingEngine
+sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
 {
    ///<summary>Registers the engine, and its parts as the engine creates them, so that the engine exists whenever one of them does.</summary>
    internal static void RegisterWith(IComponentRegistrar registrar) =>
-      registrar.Register(Singleton.For<LocalTessagingEngine>().CreatedBy((TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, StopsThatPrecedeDisposal stopsThatPrecedeTheContainersDisposal)
-                                                                            => new LocalTessagingEngine(roster, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, stopsThatPrecedeTheContainersDisposal)),
+      registrar.Register(Singleton.For<LocalTessagingEngine>().CreatedBy((TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures, StopsThatPrecedeDisposal stopsThatPrecedeTheContainersDisposal)
+                                                                            => new LocalTessagingEngine(roster, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, fatalFailures, stopsThatPrecedeTheContainersDisposal)),
                          Singleton.For<AdmissionOfUnitsOfWork>().CreatedBy((LocalTessagingEngine engine) => engine.Admission),
                          Singleton.For<TeventObservationDispatcher>().CreatedBy((LocalTessagingEngine engine) => engine.ObservationDispatcher));
 
-   const string WhatItsStopStops = $"The LocalTessagingEngine of the container ({nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)})";
+   const string WhatTheStopOfAPlainContainerStops = $"The LocalTessagingEngine of the container ({nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)})";
    const string WhatTheContainersDisposalStops = "The Tessaging engine of the container, which the container's disposal stopped";
 
    ///<summary>How long a plain container's stop waits for each observer's queue to empty.</summary>
    static readonly WaitTimeout PatienceWithEachObserverQueue = TeventObservationDispatcher.PatienceWithEachObserverQueue;
 
-   LocalTessagingEngine(TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, StopsThatPrecedeDisposal stopsThatPrecedeTheContainersDisposal)
+   LocalTessagingEngine(TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures, StopsThatPrecedeDisposal stopsThatPrecedeTheContainersDisposal)
    {
+      _fatalFailures = fatalFailures;
       Admission = new AdmissionOfUnitsOfWork();
       ObservationDispatcher = new TeventObservationDispatcher(roster, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner);
       stopsThatPrecedeTheContainersDisposal.Add(StopUnlessItHasStoppedAsync);
@@ -52,8 +57,8 @@ sealed class LocalTessagingEngine : ILocalTessagingEngine
       var stopped = false;
       try
       {
-         await CloseTheAdmissionOfUnitsOfWorkAsync(WhatItsStopStops, static _ => {}, cancellationToken).caf();
-         await DrainTheObserversForGoodAsync(WhatItsStopStops, PatienceWithEachObserverQueue, cancellationToken).caf();
+         await CloseTheAdmissionOfUnitsOfWorkAsync(WhatTheStopOfAPlainContainerStops, static _ => {}, cancellationToken).caf();
+         await DrainTheObserversForGoodAsync(WhatTheStopOfAPlainContainerStops, PatienceWithEachObserverQueue, cancellationToken).caf();
          stopped = true;
       }
       finally

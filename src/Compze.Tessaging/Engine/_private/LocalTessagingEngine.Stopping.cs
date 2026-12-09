@@ -1,0 +1,151 @@
+using Compze.Internals.Logging;
+using System.Runtime.ExceptionServices;
+using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Threading.Tasks;
+using Compze.Internals.SystemCE.ThreadingCE;
+using Compze.Contracts;
+using Compze.Threading;
+
+namespace Compze.Tessaging.Engine._private;
+
+sealed partial class LocalTessagingEngine
+{
+   ///<summary>What started the engine's one stop, which decides what reports the failure the stop ends on.</summary>
+   internal enum StopStarter
+   {
+      ///<summary>A call of the stop, which throws what the stop fails on: the owner's call, or one of an endpoint's start or of its<br/>
+      /// host's.</summary>
+      ACallOfStopAsync,
+
+      ///<summary>A disposal, an endpoint's own or its host's, which throws what the stop fails on.</summary>
+      Disposal,
+
+      ///<summary>A fatal failure of the engine's own machinery, or of its wire's: no call reports what the stop fails on, only<br/>
+      /// <see cref="LocalTessagingEngine.Stopped"/> does.</summary>
+      ItsOwnFatalFailure
+   }
+
+   ///<summary>Owns one stop through actual quiescence: it runs the stop's phases, the wire's around the engine's own, gives them their<br/>
+   /// grace, forces them once the grace ends, and joins them for a while after. Its caller can learn that the join expired while the<br/>
+   /// stopping phases still own the engine's resources and, in an exactly-once endpoint, its process lock.</summary>
+#pragma warning disable CA1001 // FinishAsync disposes the stop source only after its work and cancellation callbacks finish.
+   internal sealed class Stopping
+   {
+#pragma warning restore CA1001
+      static readonly TimeSpan Grace = TimeSpan.FromSeconds(30);
+      static readonly TimeSpan FinalJoin = TimeSpan.FromSeconds(5);
+      readonly LocalTessagingEngine _engine;
+      readonly IMonitor _signals = IMonitor.New();
+      readonly CancellationTokenSource _abortDrain = new();
+      readonly TaskCompletionSource _forced = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      readonly TaskCompletionSource _attempt = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      readonly List<Exception> _failures = [];
+      Task _notifying = Task.CompletedTask;
+      bool _finished;
+      readonly StopTimeline _timeline = new("waiting for its stopping work to start");
+
+      internal Stopping(LocalTessagingEngine engine, StopStarter startedBy)
+      {
+         _engine = engine;
+         StartedBy = startedBy;
+      }
+
+      internal StopStarter StartedBy { get; }
+
+      //A retry gets the final outcome once both the public report and the independent writer joins are complete.
+      internal Task Attempt => _engine.Stopped.IsCompleted && _engine.StoppingFinished.IsCompleted ? _engine.StoppingFinished : _attempt.Task;
+      internal bool WaitingAfterTimeout => _attempt.Task.IsCompleted && !_engine.StoppingFinished.IsCompleted;
+
+      ///<summary>Cancelled when the stop is forced: a phase hands it to the work it can cancel, such as an endpoint's admitted calls<br/>
+      /// and inbox tries.</summary>
+      internal CancellationToken CancelledWhenForced => _abortDrain.Token;
+
+      ///<summary>How many of its phases have failed so far.</summary>
+      internal int FailuresSoFar => _failures.Count;
+
+      internal void Force() => _signals.Locked(() =>
+      {
+         if(_finished || !_forced.TrySetResult()) return;
+         _notifying = _abortDrain.CancelAsync();
+      });
+
+      internal void Start() => _ = FinishAsync();
+
+      ///<summary>Tells the stop's timeline that the phase <paramref name="description"/> began, for what a stop that overruns tells of<br/>
+      /// where its time went.</summary>
+      internal void ReportPhase(string description) => _timeline.Began(description);
+
+      ///<summary>Runs the phase <paramref name="description"/>: a failure of it is kept, to be thrown once every phase has run, and forces<br/>
+      /// the stop, so that the remaining phases don't wait out the grace.</summary>
+      internal async Task PhaseAsync(string description, Func<Task> phase)
+      {
+         _timeline.Began(description);
+         try { await phase().caf(); }
+#pragma warning disable CA1031 // Continue the remaining drains and surface every phase failure through Stopped.
+         catch(Exception failure)
+#pragma warning restore CA1031
+         {
+            _failures.Add(failure);
+            Force();
+         }
+      }
+
+      async Task FinishAsync()
+      {
+         var work = Task.Run(() => TransactionScopeCe.SuppressAmbientAsync(RunPhasesAsync));
+         var grace = Task.WhenAny(work, _forced.Task).WaitAsync(Grace);
+         await ((Task)grace).caf(ConfigureAwaitOptions.SuppressThrowing);
+
+         TimeoutException? timeout = null;
+         if(!work.IsCompleted)
+         {
+            Force();
+            await work.WaitAsync(FinalJoin).caf(ConfigureAwaitOptions.SuppressThrowing);
+            if(!work.IsCompleted)
+            {
+               _engine._wire?.OnTheFinalJoinExpired();
+               timeout = new TimeoutException($"{_engine.WhatItsStopStops} had not stopped {FinalJoin} after forced stop: it is still {_timeline.CurrentPhase}. It retains its resources until that work ends. {_timeline.Describe()} Thread pool: {ThreadPoolCE.DescribeState()}");
+               _engine.Log().Critical(timeout, timeout.Message);
+               _attempt.TrySetException(timeout);
+               //A fatal failure can also arrive after an ordinary stop has already timed out.
+               await Task.WhenAny(work, _engine._fatalFailures.FirstReported).caf();
+               if(!work.IsCompleted) _engine.ReportFatalFailureWithWorkStillRunning(_timeline.CurrentPhase, timeout);
+            }
+         }
+
+         await work.caf(ConfigureAwaitOptions.SuppressThrowing);
+         var notifying = _signals.Locked(() =>
+         {
+            _finished = true;
+            return _notifying;
+         });
+         await notifying.caf(ConfigureAwaitOptions.SuppressThrowing);
+         _abortDrain.Dispose();
+
+         var failures = new List<Exception>();
+         if(timeout != null) failures.Add(timeout);
+         if(work.Exception != null) failures.AddRange(work.Exception.InnerExceptions);
+         if(work.IsCanceled) failures.Add(new TaskCanceledException(work));
+         if(notifying.Exception != null) failures.AddRange(notifying.Exception.InnerExceptions);
+         _engine.CompleteStopped(failures.Count switch { 0 => null, 1 => failures[0], _ => new AggregateException(failures) });
+         if(_engine.StoppingFinished.Exception is {} failure) _attempt.TrySetException(failure.InnerExceptions);
+         else _attempt.TrySetResult();
+      }
+
+      ///<summary>Runs the stop's phases: those of the engine's wire, with the engine's own among them. Then throws what they failed on.</summary>
+      async Task RunPhasesAsync()
+      {
+         await _engine._wire._assert().NotNull().RunTheStopsPhasesAsync(this, RunTheEnginesOwnPhasesAsync).caf();
+         if(_failures.Count == 1) ExceptionDispatchInfo.Throw(_failures[0]);
+         if(_failures.Count != 0) throw new AggregateException(_failures);
+      }
+
+      ///<summary>The engine's own phases: closing it to units of work, telling <paramref name="reportTheUnitsOfWorkItWaitsFor"/> of those<br/>
+      /// it waits for, then draining its observers, however long they take: the stop's grace and join bound what its caller waits.</summary>
+      async Task RunTheEnginesOwnPhasesAsync(Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor)
+      {
+         await PhaseAsync("closing it to units of work that would begin publishing or sending", () => _engine.CloseTheAdmissionOfUnitsOfWorkAsync(_engine.WhatItsStopStops, reportTheUnitsOfWorkItWaitsFor, CancellationToken.None)).caf();
+         await PhaseAsync("draining tevent observers", () => _engine.DrainTheObserversForGoodAsync(_engine.WhatItsStopStops, WaitTimeout.Infinite, CancellationToken.None)).caf();
+      }
+   }
+}

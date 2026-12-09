@@ -2,11 +2,11 @@ using System.Diagnostics;
 using System.Globalization;
 using Compze.Threading.ResourceAccess;
 
-namespace Compze.Tessaging.Endpoints;
+namespace Compze.Tessaging.Engine._private;
 
-public abstract partial class Endpoint
+sealed partial class LocalTessagingEngine
 {
-   ///<summary>The phases of an endpoint's stop in the order they began, each with how long after the stop began it did: what a stop<br/>
+   ///<summary>The phases of the engine's stop in the order they began, each with how long after the stop began it did: what a stop<br/>
    /// that overran its time tells of where that time went.</summary>
    sealed class StopTimeline
    {

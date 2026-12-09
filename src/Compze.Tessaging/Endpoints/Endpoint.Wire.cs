@@ -1,0 +1,82 @@
+using Compze.DependencyInjection;
+using Compze.Tessaging.Administration._private.Tevents;
+using Compze.Tessaging.Engine._private;
+using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
+using Compze.Threading.Tasks;
+
+namespace Compze.Tessaging.Endpoints;
+
+public abstract partial class Endpoint
+{
+   ///<summary>The endpoint's identity and wire, as its engine's one stop sees them: what the stop takes down before the engine's own<br/>
+   /// phases, and finishes after them.</summary>
+   sealed class Wire : IWireOfTheEngine
+   {
+      readonly Endpoint _endpoint;
+
+      internal Wire(Endpoint endpoint) => _endpoint = endpoint;
+
+      public string WhatItsStopStops => $"Endpoint '{_endpoint._configuration.Name}' ({_endpoint.Id})";
+
+      public string WhatItsFatalStopDid => "it retracted its address, and stopped sending, listening and handling. What it had received and not handled waits for its next start.";
+
+      public void OnStopRequested() => _endpoint._requestHandlers.CloseRemoteAdmission();
+
+      public void OnTheFinalJoinExpired() => _endpoint._requestHandlers.CloseLoopbackAdmission();
+
+      public string DescribeWhatItStillHolds(IReadOnlyList<Exception> fatalFailures) => _endpoint.DescribeProcessLock(fatalFailures);
+
+      ///<summary>Retracts the address, stops sending and listening, and drains what the endpoint accepted, then runs the engine's own<br/>
+      /// phases, then drains its loopback executions and settles process ownership: an exactly-once endpoint releases its process lock<br/>
+      /// last, once nothing in this process writes to its domain database any more.</summary>
+      public async Task RunTheStopsPhasesAsync(LocalTessagingEngine.Stopping stop, Func<Action<IReadOnlyList<string>>, Task> runTheEnginesOwnPhasesAsync)
+      {
+         var endpoint = _endpoint;
+         stop.ReportPhase("registering cancellation for admitted calls and inbox handlers");
+         var handlers = endpoint._requestHandlers;
+         Task signallingCalls = Task.CompletedTask;
+         var calls = stop.CancelledWhenForced.Register(() => signallingCalls = handlers.CancelAdmittedCallsAsync());
+         var inbox = endpoint.StopHandlingInTheInboxWhenCancelled(stop.CancelledWhenForced);
+         await stop.PhaseAsync("interrupting startup", endpoint._stopStarting.CancelAsync).caf();
+         //An earlier start still owns every resource it acquired. Even if the bounded attempt times out,
+         //only that start leaving the gate permits teardown to touch those resources.
+         stop.ReportPhase("waiting for startup");
+         await endpoint._lifecycleGate.WaitAsync().caf();
+         endpoint._lifecycleGate.Release();
+         await stop.PhaseAsync("retracting its address", () => endpoint.RetractAddressAsync(stop.ReportPhase)).caf();
+         //An announcement failure is reported but says nothing about the lifetime of a writer.
+         var failuresBeforeJoining = stop.FailuresSoFar;
+         try
+         {
+            await stop.PhaseAsync("dropping the best-effort tevents waiting for a publisher's handover", () =>
+            {
+               endpoint.ServiceLocator.Resolve<DeliveringPublisherInstances>().Stop();
+               return Task.CompletedTask;
+            }).caf();
+            await stop.PhaseAsync("stopping subscription notification handlers", () => endpoint.ServiceLocator.Resolve<SubscriptionNotificationHandlers>().StopAsync()).caf();
+            await stop.PhaseAsync("draining admitted remote executions", handlers.AwaitRemoteExecutionsAsync).caf();
+            await stop.PhaseAsync("stopping outgoing delivery streams", () => endpoint.StopSendingAsync(stop.ReportPhase)).caf();
+            await stop.PhaseAsync("stopping its transport", endpoint.StopListeningAsync).caf();
+            await stop.PhaseAsync("draining its inbox", () => endpoint.DrainTheInboxAsync(stop.CancelledWhenForced)).caf();
+            await stop.PhaseAsync("draining administration tevents", () => endpoint.ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync()).caf();
+            await runTheEnginesOwnPhasesAsync(unitsOfWork => stop.ReportPhase(WaitingForTheUnitsOfWorkAdmitted(unitsOfWork))).caf();
+         }
+         finally
+         {
+            await stop.PhaseAsync("draining admitted loopback executions", handlers.CloseLoopbackAndDrainAsync).caf();
+            stop.ReportPhase("unregistering cancellation for admitted calls");
+            await calls.DisposeAsync().caf();
+            stop.ReportPhase("unregistering cancellation for inbox handlers");
+            await inbox.DisposeAsync().caf();
+            await stop.PhaseAsync("joining cancellation callbacks", () => signallingCalls).caf();
+         }
+         await stop.PhaseAsync("joining durable admissions and settling process ownership", () => endpoint.FinishProcessOwnershipAsync(stop.FailuresSoFar == failuresBeforeJoining, stop.ReportPhase)).caf();
+      }
+
+      static string WaitingForTheUnitsOfWorkAdmitted(IReadOnlyList<string> unitsOfWork) =>
+         $"waiting for units of work that began publishing or sending through it to end: {string.Join("; ", unitsOfWork)}. The stop refuses any "
+       + "other that would begin, and waits for these, so that what they commit is observed, and written before it gives up its process lock, "
+       + $"such as units of work that the application runs itself through {nameof(Typermedia.IIndependentLocalTypermediaNavigator)}. "
+       + "Stop that work, or wait for it to end, before stopping the endpoint";
+   }
+}
