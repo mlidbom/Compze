@@ -75,7 +75,7 @@ public sealed class AutofacContainerBuilder : ContainerBuilder, IAutofacBuilderI
                  .InstancePerDependency();
                break;
             default:
-               throw new ArgumentOutOfRangeException(nameof(registration.Lifestyle), registration.Lifestyle, $"Unsupported lifestyle: {registration.Lifestyle}");
+               throw new ArgumentOutOfRangeException(nameof(registrations), registration.Lifestyle, $"Unsupported lifestyle: {registration.Lifestyle}");
          }
       }
    }

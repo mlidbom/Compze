@@ -10,6 +10,7 @@ using Compze.Teventive.MemoryImageStateStore.MemoryPack;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
+using System.Diagnostics;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -260,7 +261,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
          SqlLayer.PgSql => $"CREATE TABLE {TheTable} (Id UUID NOT NULL PRIMARY KEY, ClassName VARCHAR(400) NOT NULL, Snapshot TEXT NOT NULL)",
          SqlLayer.MsSql => $"CREATE TABLE {TheTable} (Id uniqueidentifier NOT NULL, ClassName nvarchar(400) NOT NULL, Snapshot nvarchar(max) NOT NULL, CONSTRAINT PK_{TheTable} PRIMARY KEY CLUSTERED (Id))",
          SqlLayer.MySql => $"CREATE TABLE {TheTable} (Id CHAR(36) NOT NULL, ClassName VARCHAR(400) NOT NULL, Snapshot LONGTEXT NOT NULL, PRIMARY KEY (Id)) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4",
-         _              => throw new ArgumentOutOfRangeException()
+         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
    }
 

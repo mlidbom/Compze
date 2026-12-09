@@ -8,6 +8,7 @@ using Compze.Sql.MySql._internal;
 using Compze.Sql.PostgreSql._internal;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
+using System.Diagnostics;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -68,6 +69,6 @@ public class Inside_a_transaction_Compze_opens_on_a_connection_from_the_sql_laye
          SqlLayer.MsSql => _database.Container.Resolve<IMsSqlConnectionPool>().ExecuteScalar(MsSqlTheSessionsIsolationLevel),
          SqlLayer.MySql => _database.Container.Resolve<IMySqlConnectionPool>().ExecuteScalar(MySqlTheActiveTransactionsIsolationLevel),
          SqlLayer.PgSql => _database.Container.Resolve<IPgSqlConnectionPool>().ExecuteScalar(PgSqlTheTransactionsIsolationLevel),
-         _ => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         _ => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       }));
 }

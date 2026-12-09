@@ -9,6 +9,7 @@ using Compze.Sql.MySql._internal;
 using Compze.Sql.MySql.Wiring;
 using Compze.Sql.PostgreSql._internal;
 using Compze.Sql.PostgreSql.Wiring;
+using System.Diagnostics;
 
 namespace Compze.Sql.InternalSpecifications;
 
@@ -34,7 +35,7 @@ sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
          SqlLayer.MsSql => builder.Registrar.MsSqlDomainDatabase(databaseName),
          SqlLayer.MySql => builder.Registrar.MySqlDomainDatabase(databaseName),
          SqlLayer.PgSql => builder.Registrar.PgSqlDomainDatabase(databaseName),
-         _              => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
       return new DomainDatabaseOnTheCurrentSqlLayer(builder.Build(), databaseName);
    }
@@ -52,7 +53,7 @@ sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
          SqlLayer.MsSql => Container.Resolve<IMsSqlConnectionPool>().ExecuteNonQuery(commandText),
          SqlLayer.MySql => Container.Resolve<IMySqlConnectionPool>().ExecuteNonQuery(commandText),
          SqlLayer.PgSql => Container.Resolve<IPgSqlConnectionPool>().ExecuteNonQuery(commandText),
-         _              => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
 
    ///<summary>As <see cref="ExecuteNonQuery"/>, returning the first column of the first row.</summary>
@@ -62,7 +63,7 @@ sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
          SqlLayer.MsSql => Container.Resolve<IMsSqlConnectionPool>().ExecuteScalar(commandText),
          SqlLayer.MySql => Container.Resolve<IMySqlConnectionPool>().ExecuteScalar(commandText),
          SqlLayer.PgSql => Container.Resolve<IPgSqlConnectionPool>().ExecuteScalar(commandText),
-         _              => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
 
    public ValueTask DisposeAsync() => Container.DisposeAsync();

@@ -14,6 +14,6 @@ static class TessageTypeTranslator
       //Both contracts use the same deduplicated stream. The concrete tommand type determines its handling after admission.
       if(tessageType.Is<IAtLeastOnceTommand>())
          return Transport.TransportTessageType.ExactlyOnceTommand;
-      throw new ArgumentOutOfRangeException();
+      throw new ArgumentOutOfRangeException(nameof(tessageType), tessageType, "Neither an exactly-once tevent, a best-effort tevent nor an at-least-once tommand.");
    }
 }
