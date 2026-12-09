@@ -126,7 +126,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
       using(ScopedChange.Enter(() => _reentrancyLevel++, () => _reentrancyLevel--))
       {
          ((IMutableTaggregateTevent)tevent).SetTaggregateVersionInternal(Version + 1);
-         ((IMutableTaggregateTevent)tevent).SetUtcTimeStampInternal(TimeStampOfATeventPublishedNow());
+         ((IMutableTaggregateTevent)tevent).SetUtcTimeStampInternal(UtcNow);
          if(Version == 0)
          {
             if(tevent is not ITaggregateCreatedTevent) throw new Exception($"The first published tevent {tevent.GetType()} did not implement {nameof(ITaggregateCreatedTevent)}. The first tevent an taggregate publishes must always implement {nameof(ITaggregateCreatedTevent)}.");
@@ -152,9 +152,20 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
       return tevent;
    }
 
-   ///<summary>The time now, by the clock of the container that built this taggregate, cut to whole microseconds, the precision every<br/>
-   /// database a tevent store keeps tevents in stores: so the time an applier reads is the time the store gives back.</summary>
-   DateTimeOffset TimeStampOfATeventPublishedNow() => new(_dependencies.Clock.GetUtcNow().UtcDateTime.TruncateToMicroseconds());
+   ///<summary>The time now, by the clock of the container that built this taggregate, cut to whole microseconds as the stamps of its<br/>
+   /// tevents are: a tevent published now has this very time as its <see cref="ITaggregateTevent.UtcTimeStamp"/>. For a time of the<br/>
+   /// taggregate's own that a tevent records, such as when what it grants expires.</summary>
+   ///<remarks>Whole microseconds are the precision every database a tevent store keeps tevents in stores, so a time read here, and<br/>
+   /// recorded, is the time the store gives back. A test that registers a fake <see cref="TimeProvider"/> in the container moves it.</remarks>
+   protected DateTimeOffset UtcNow
+   {
+      get
+      {
+         //review-naming: UtcNow, as DateTimeOffset.UtcNow, which it stands in for in a taggregate. Proposed by compze-owner-rep, and
+         //   approved by Magnus, on topic 12619393507348299455b158a4c712a1.
+         return new DateTimeOffset(_dependencies.Clock.GetUtcNow().UtcDateTime.TruncateToMicroseconds());
+      }
+   }
 
    ///<summary>Hands the tevents of the ended publish cascades to the observers of <see cref="ITaggregate.TeventStream"/>, one at a time, in<br/>
    /// the order published, until none is left. Called by a publish that an observer makes on this taggregate, it returns at once: the<br/>
