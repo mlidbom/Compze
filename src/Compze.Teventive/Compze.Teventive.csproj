@@ -24,6 +24,11 @@
   <PropertyGroup>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CompzePackTheAnalyzers</TargetsForTfmSpecificContentInPackage>
   </PropertyGroup>
+  <!-- buildTransitive/Compze.Teventive.targets gives the analyzers to the projects that reach Compze.Teventive through another
+       package, which the package's analyzers folder doesn't reach. -->
+  <ItemGroup>
+    <None Include="buildTransitive\Compze.Teventive.targets" Pack="true" PackagePath="buildTransitive" />
+  </ItemGroup>
   <Target Name="CompzePackTheAnalyzers">
     <MSBuild Projects="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" Targets="GetTargetPath">
       <Output TaskParameter="TargetOutputs" ItemName="_CompzeTheAnalyzersAssembly" />

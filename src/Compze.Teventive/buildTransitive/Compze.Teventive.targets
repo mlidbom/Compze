@@ -1,0 +1,10 @@
+<Project>
+  <!-- The analyzers of the structure of a taggregate's tevents, and the suppressors of the .NET SDK's warnings that structure breaks
+       on purpose, for a C# project that reaches Compze.Teventive through another package, such as Compze.Teventive.TeventStore:
+       NuGet gives a package's analyzers folder only to the projects that reference the package themselves, and this folder,
+       buildTransitive, to every project that reaches it. A project that references Compze.Teventive itself has them from the
+       analyzers folder, unless it excludes them there. -->
+  <ItemGroup Condition="'$(Language)' == 'C#' And '@(PackageReference->AnyHaveMetadataValue('Identity', 'Compze.Teventive'))' != 'true'">
+    <Analyzer Include="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'analyzers', 'dotnet', 'cs', 'Compze.Teventive.Analyzers.dll'))" />
+  </ItemGroup>
+</Project>

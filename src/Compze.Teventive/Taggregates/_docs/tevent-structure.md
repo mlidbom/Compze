@@ -11,7 +11,7 @@ where the taggregate's tevents are declared. So a taggregate's tevents keep to a
 * **Each of its tevent interfaces is nested in its root tevent interface,** or in a level below the root, and is a level
   below the one it is nested in.
 
-Compze.Teventive's package gives your compiler analyzers that warn of each deviation from this structure, with no setup.
+Compze.Teventive's package gives your compiler analyzers that warn of each deviation from this structure, with no setup, in every project that references the package, itself or through another package.
 Each warning says what is wrong and what to do instead, and links to its section below.
 
 ## The parts of the structure
