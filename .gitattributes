@@ -1,9 +1,17 @@
 ###############################################################################
-# Set default behavior to automatically normalize line endings.
+# Text files are kept with LF and checked out with LF, whatever core.autocrlf is on the machine: git tells text from
+# binary itself. Aigents write files with Unix tools, sed -i, heredocs and scripts, which write LF: in a CRLF checkout a
+# file they touch looks changed with nothing changed in it, and a script's match across lines finds nothing (topic
+# 8d41e0460d294da8a7ee1f1c35083a03). Rider and Visual Studio write new files with LF too, as .editorconfig says. The
+# lines below override it for what they match.
 ###############################################################################
-* text=auto
+* text=auto eol=lf
 
-# Shell scripts must stay LF even on Windows checkouts, or bash chokes on the CRLF.
+# Windows' command interpreter misreads labels and jumps in a batch file with LF endings.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Shell scripts stay LF, or bash chokes on the CR: pinned whatever the line above says.
 *.sh text eol=lf
 
 ###############################################################################

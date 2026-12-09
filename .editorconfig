@@ -1,5 +1,13 @@
 root = true
 
+# LF, as git checks text files out (.gitattributes), so that Rider and Visual Studio write new files as the checkout has
+# them; batch files CRLF, which Windows' command interpreter needs.
+[*]
+end_of_line = lf
+
+[*.{bat,cmd}]
+end_of_line = crlf
+
 [*.{cs,csproj,axaml,slnx,xml,json,props,targets}]
 indent_style = space
 indent_size = 3
