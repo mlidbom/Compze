@@ -72,7 +72,8 @@ public abstract partial class EndpointHostTestBase
       //Observation - the transaction-ignoring subscription kind: the Backend's own locally published tevents are queued for
       //this observer when their publishing unit of work commits, and dispatched off-thread.
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
-         .ForTevent((IMyTaggregateTevent _) => _fixture.MyTaggregateTeventBackendObserverThreadGate.AwaitPassThrough());
+         .ForTevent((IMyTaggregateTevent _) => _fixture.MyTaggregateTeventBackendObserverThreadGate.AwaitPassThrough())
+         .ForTevent((IMyExactlyOnceTevent _) => _fixture.MyExactlyOnceTeventBackendObserverThreadGate.AwaitPassThrough());
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
          endpoint.RegisterTeventStore()

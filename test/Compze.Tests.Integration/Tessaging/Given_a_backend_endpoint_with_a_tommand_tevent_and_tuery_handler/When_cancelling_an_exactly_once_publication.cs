@@ -1,5 +1,4 @@
 using System.Transactions;
-using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
@@ -22,7 +21,7 @@ public class When_cancelling_an_exactly_once_publication : EndpointHostTestBase
       {
          using var cancellation = new CancellationTokenSource();
          var blocked = PublishIndependently(cancellation.Token);
-         await MyLocalTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2);
+         await MyExactlyOnceTeventLocalHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2);
          await cancellation.CancelAsync();
          await AssertCancelledWith(blocked, cancellation.Token);
       });
@@ -46,16 +45,13 @@ public class When_cancelling_an_exactly_once_publication : EndpointHostTestBase
    Task WithAnUncommittedPublication(Func<Task> action) =>
       BackendEndPoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async first =>
       {
-         //refactor: This publishes MyTaggregate's tevent from outside MyTaggregate (CompzeTeventive0007), as PublishIndependently does, for the
-         //   fixture's handlers and observers of exactly-once tevents count only MyTaggregate's. The fixture should give its endpoints handlers
-         //   and observers of a plain exactly-once tevent, which this specification would publish instead.
-         await first.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyTaggregateTevent.Created(EntityId.New()));
+         await first.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent());
          using var separateTransaction = new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled);
          await action();
       });
 
    Task PublishIndependently(CancellationToken cancellationToken) =>
-      BackendEndPoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyTaggregateTevent.Created(EntityId.New()), cancellationToken);
+      BackendEndPoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyExactlyOnceTevent(), cancellationToken);
 
    static async Task AssertCancelledWith(Task publication, CancellationToken token)
    {
@@ -67,9 +63,9 @@ public class When_cancelling_an_exactly_once_publication : EndpointHostTestBase
    {
       using var cancellation = new CancellationTokenSource();
       await PublishIndependently(cancellation.Token);
-      await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
+      await MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       await Host.DisposeAsync();
-      MyTaggregateTeventBackendObserverThreadGate.Passed.Must().Be(2);
-      MyRemoteTaggregateTeventHandlerThreadGate.Passed.Must().Be(2);
+      MyExactlyOnceTeventBackendObserverThreadGate.Passed.Must().Be(2);
+      MyExactlyOnceTeventRemoteHandlerThreadGate.Passed.Must().Be(2);
    }
 }
