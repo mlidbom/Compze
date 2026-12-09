@@ -9,6 +9,15 @@
   <PropertyGroup Condition="('$(IsTestProject)' == 'true' Or '$(IsProcessOfASpecification)' == 'true') And '$(GITHUB_ACTIONS)' != 'true' And '$(CompzeDbPoolService)' == ''">
     <CompzeDbPoolService>threadripper:7531</CompzeDbPoolService>
   </PropertyGroup>
+  <!-- The test processes, and the programs a specification runs in processes of their own, run on server GC: C-Test runs many
+       of them at once, each running many tests in parallel, and on workstation GC their threads wait for the one heap's
+       allocation lock. Since .NET 9 server GC adapts to the process (DATAS): each starts with one heap and adds heaps only as
+       its allocations demand, so the processes running at once don't each take a heap per core. It goes in their
+       runtimeconfig.json, which VSTest's test host reads. To run them on workstation GC, as to measure what server GC
+       gives, build with /p:ServerGarbageCollection=false. -->
+  <PropertyGroup Condition="('$(IsTestProject)' == 'true' Or '$(IsProcessOfASpecification)' == 'true') And '$(ServerGarbageCollection)' == ''">
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+  </PropertyGroup>
   <!-- Local dev pack: append timestamp suffix to avoid NuGet cache staleness.
        Set CompzeLocalPackSuffix via /p:CompzeLocalPackSuffix=dev.TIMESTAMP from C-Pack.
        This runs in .targets (after project evaluation) so $(Version) has the real project version.
