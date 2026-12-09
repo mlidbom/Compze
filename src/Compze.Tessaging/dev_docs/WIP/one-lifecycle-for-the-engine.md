@@ -121,6 +121,58 @@ engine as they are.
 | **The builder's `isTheEngineOfAnEndpoint`** | `false`: a dynamic observer may observe anything. | `true`: a dynamic observer must observe what `SubscribeForDynamicObservers` subscribed to. | Not a lifecycle difference either: it is the one place the engine knows it has a wire. It becomes the wire's question: the engine asks its wire, if it has one, whether a dynamic observer would miss tevents its peers publish. The flag on `LocalTessagingEngineBuilder`, `TessageHandlerRegistrations` and `TessageHandlerRoster` goes. |
 | **What the refusals name** | "The LocalTessagingEngine of the container", or of its disposal. | "Endpoint 'Accounts' (id)". | The engine names the stop, by its wire's name when it has one. |
 
+### A dynamic observer's end that waits for its call under way
+
+Magnus's go on topic `1fb06e8f689c4599ac9257e4ef78d373`, forwarded by compze-owner-rep, 2026-12-09. An observer that
+reacts to a commit by publishing has no way to know when its work has ended. The stop refuses its publication from the
+stop's beginning, and the refusal fails the stop, as the background failure of the observer. The tooling's hub hit it,
+and counts its publications under way meanwhile (`CommitObservationForCloyd`, marked `todo:compze:`).
+
+**Chosen: an opt-in end that waits.**
+
+```csharp
+public interface IDynamicTeventObservers
+{
+   //review-naming: IDynamicTeventObservation, what ObserveTevents returns: still an IDisposable.
+   IDynamicTeventObservation ObserveTevents(Action<ITeventObservationRegistrar> observe);
+}
+
+public interface IDynamicTeventObservation : IDisposable
+{
+   ///<summary>Ends the observers, as disposing does, then waits, holding no thread, until no call of theirs is under way.<br/>
+   /// So once it completes, nothing they do runs any more, such as a publication, and the engine can be stopped.</summary>
+   ///<param name="cancellationToken">Ends the wait. The observers have ended all the same, and the call under way goes on.</param>
+   ///<exception cref="InvalidOperationException">Called from inside one of these observers' own calls, which it would wait for.</exception>
+   //review-naming: EndAsync, the end that waits, beside Dispose, the end that doesn't.
+   Task EndAsync(CancellationToken cancellationToken = default);
+}
+```
+
+- **`Dispose` stays as it is,** never waiting, so that a view disposed on its UI thread can't deadlock with a call
+  waiting for that thread. Today's callers compile unchanged: what `ObserveTevents` returns is still an `IDisposable`.
+- **A method, not `IAsyncDisposable`:** `using` and `await using` would quietly differ in whether they wait.
+- **Called from inside its own call, it throws at once:** it would wait for itself. That matches `StopAsync` in a unit
+  of work that has published (guarantee 6).
+- **A caller may block on it.** The tooling ends its observations in a synchronous cancellation callback. So the task
+  completes on the thread whose call returned, with no continuation that needs a free thread-pool thread.
+
+**Rejected: the stop lets an observer's own publications through while it drains the observers.** Consumers would need
+nothing, but:
+
+- **The stop's guarantee would get an exception.** "From the stop's beginning, nothing begins publishing through the
+  engine" would become "nothing but what an observer begins". The engine would have to recognize an observer's units of
+  work by a marker in their execution context, and the walk through exactly-once in-order would have a new path to cover.
+- **In an endpoint, the observers drain after the wire is down,** deliberately, so that nothing new arrives during the
+  drain. A publication let through then can't reach another endpoint. The tooling's publications to Cloyd are exactly
+  such publications: refused loudly today, they would go nowhere quietly.
+- **Observers whose publications other observers observe** would keep the stop going for as long as they chain.
+- **The waiting belongs where the knowledge is:** the observer's owner knows when its work should end, as the hub
+  does when its stop begins.
+
+**What it leaves as it is:** a composed observer, declared at composition, lives as long as the container and has no
+such end. Its publications during the stop's drain are still refused and reported, as documented today. An observer
+that publishes and must finish before the stop is a dynamic one, ended with `EndAsync` first.
+
 ### The public API after it
 
 ```csharp
@@ -144,8 +196,12 @@ public interface ILocalTessagingEngine
 }
 ```
 
-- **New public snames:** `ILocalTessagingEngine.Stopped`, marked `review-naming:` as above, and, from increment 7,
-  `ILocalTessagingEngineBuilder`, the declaration interface both builders implement. Nothing else new is public.
+- **New public snames,** each marked `review-naming:`: `ILocalTessagingEngine.Stopped`; from increment 7,
+  `ILocalTessagingEngineBuilder`, the declaration interface both builders implement; from increment 8,
+  `IDynamicTeventObservation` and its `EndAsync`. Nothing else new is public.
+- **One changed signature:** `IDynamicTeventObservers.ObserveTevents` returns `IDynamicTeventObservation` rather than
+  `IDisposable`. Every caller in JAStudio and the tooling compiles unchanged, as the result is still an `IDisposable`;
+  a consumer recompiles against the new package, as for any release.
 - **Changed public behavior:** cancelling `ILocalTessagingEngine.StopAsync` forces the stop rather than undoing it, and a
   stop that overruns throws `TimeoutException` rather than `AwaitingConditionTimeoutException`. `IEndpoint.StopAsync`
   in a unit of work that has published or sent throws at once. A unit of work that disposes a container or an endpoint
@@ -248,9 +304,13 @@ Each builds, passes the tests that cover it, and is committed and pushed on its 
    endpoint is the engine given a wire. `EndpointBuilder` keeps its own methods returning `EndpointBuilder` for its chains,
    and implements the interface's explicitly. Removes Deskmancer's "Keep in sync" duplicate and the tooling's
    twice-declared handlers; compze-owner-rep tells their owners at release.
-8. **Docs and the release:** `in-one-process.md`'s "Stopping" and its declaration block, `endpoints.md`'s lifecycle,
-   `ILocalTessagingEngine`'s and `IEndpoint`'s doc comments, `fatal-failures-stop-the-endpoint.md`'s "Open", the
-   changelog. Before releasing, a run of the flake-hunt workflow on the specifications of the stop, the forced stop and the
+8. **A dynamic observer's end that waits for its call under way** (Magnus's go on topic
+   `1fb06e8f689c4599ac9257e4ef78d373`, forwarded by compze-owner-rep, 2026-12-09): `IDynamicTeventObservation.EndAsync`,
+   as above. At release, the tooling deletes its count of publications under way in `CommitObservationForCloyd`, and
+   compze-owner-rep tells tests-move-to-in-memory-doubles.
+9. **Docs and the release:** `in-one-process.md`'s "Stopping" and its declaration block, `endpoints.md`'s lifecycle,
+   `observing-tevents.md`'s dynamic observers, `ILocalTessagingEngine`'s, `IEndpoint`'s and `IDynamicTeventObservers`'
+   doc comments, `fatal-failures-stop-the-endpoint.md`'s "Open", the changelog. Before releasing, a run of the flake-hunt workflow on the specifications of the stop, the forced stop and the
    fatal stop: one CI pass says little about races. Released through compze-owner-rep.
 
 Increments 3 and 4 carry the risk: they move the endpoint's most worked-over code. Increment 3 changes no behavior, so
