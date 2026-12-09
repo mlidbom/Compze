@@ -69,6 +69,24 @@ public class A_class_implementing_a_taggregates_tevent
                                                                                                       """))
      .Must().SequenceEqual(["CompzeTeventive0004 at Hissed"]);
 
+   [XF] public async Task that_implements_two_tevent_interfaces_of_one_hierarchy_that_extend_its_root_from_a_class_nested_in_it_gets_none_of_the_warnings_of_a_tevent_class() =>
+      (await ConsumerBuild.TeventStructureWarningsCompiling("""
+                                                            public interface IUserTevent : ITaggregateTevent
+                                                            {
+                                                               public static class PropertyUpdated
+                                                               {
+                                                                  public interface Email : IUserTevent;
+                                                                  public interface Password : IUserTevent;
+                                                               }
+                                                            }
+
+                                                            public abstract class UserTevent : TaggregateTevent, IUserTevent
+                                                            {
+                                                               public class Registered : UserTevent, IUserTevent.PropertyUpdated.Email, IUserTevent.PropertyUpdated.Password;
+                                                            }
+                                                            """))
+     .Must().SequenceEqual(["CompzeTeventive0002 at PropertyUpdated"]);
+
    [XF] public async Task that_implements_the_tevents_of_two_taggregates_gets_CompzeTeventive0006_at_its_name() =>
       (await ConsumerBuild.TeventStructureWarningsCompiling(ConsumerCode.AUser + ConsumerCode.AnAnimalAndACatInheritingIt + """
                                                                                                                              public class BornAsAUser : AnimalTevent, IAnimalTevent.Born, IUserTevent.Profile;

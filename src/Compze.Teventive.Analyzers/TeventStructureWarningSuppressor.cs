@@ -32,10 +32,10 @@ public sealed class TeventStructureWarningSuppressor : DiagnosticSuppressor
       InterfaceNameWithoutI,
       "A level of a taggregate's tevent hierarchy may drop the I from its name: read from the root down, IUserTevent.Profile.Renamed says what it is.");
 
-   static readonly SuppressionDescriptor ALevelIsNestedInTheLevelItExtends = new(
+   static readonly SuppressionDescriptor ALevelIsNestedInALevelItIs = new(
       "CompzeTeventive1002",
       VisibleNestedType,
-      "Each level of a taggregate's tevent hierarchy is nested in the level it extends, so that the hierarchy shows in one place everything the taggregate publishes.");
+      "Each level of a taggregate's tevent hierarchy is nested in a level it is, so that the hierarchy shows in one place everything the taggregate publishes.");
 
    static readonly SuppressionDescriptor ATeventClassIsNestedAsTheLevelItImplements = new(
       "CompzeTeventive1004",
@@ -49,7 +49,7 @@ public sealed class TeventStructureWarningSuppressor : DiagnosticSuppressor
 
    /// <inheritdoc/>
    public override ImmutableArray<SuppressionDescriptor> SupportedSuppressions { get; } =
-      [ALevelMayDropTheI, ALevelIsNestedInTheLevelItExtends, ATeventClassIsNestedAsTheLevelItImplements, CompzeInstantiatesWrapperTevents];
+      [ALevelMayDropTheI, ALevelIsNestedInALevelItIs, ATeventClassIsNestedAsTheLevelItImplements, CompzeInstantiatesWrapperTevents];
 
    /// <inheritdoc/>
    public override void ReportSuppressions(SuppressionAnalysisContext context)
@@ -66,16 +66,15 @@ public sealed class TeventStructureWarningSuppressor : DiagnosticSuppressor
 
    SuppressionDescriptor? SuppressionOf(Diagnostic warning, INamedTypeSymbol type, TaggregateTevents tevents) => warning.Id switch
    {
-      InterfaceNameWithoutI when IsALevelExtendingTheLevelItIsNestedIn(type, tevents) => ALevelMayDropTheI,
-      VisibleNestedType when IsALevelExtendingTheLevelItIsNestedIn(type, tevents) => ALevelIsNestedInTheLevelItExtends,
+      InterfaceNameWithoutI when IsALevelBelowTheLevelItIsNestedIn(type, tevents) => ALevelMayDropTheI,
+      VisibleNestedType when IsALevelBelowTheLevelItIsNestedIn(type, tevents) => ALevelIsNestedInALevelItIs,
       VisibleNestedType when IsNestedAsPartOfTheTeventClassItIsNestedIn(type, tevents) => ATeventClassIsNestedAsTheLevelItImplements,
       InternalClassNeverInstantiated when tevents.IsAWrapperTeventClass(type) => CompzeInstantiatesWrapperTevents,
       _ => null
    };
 
-   static bool IsALevelExtendingTheLevelItIsNestedIn(INamedTypeSymbol type, TaggregateTevents tevents) =>
-      tevents.TheTeventInterfaceItIsNestedIn(type) is {} level
-      && type.Interfaces.Any(it => SymbolEqualityComparer.Default.Equals(it.OriginalDefinition, level.OriginalDefinition));
+   static bool IsALevelBelowTheLevelItIsNestedIn(INamedTypeSymbol type, TaggregateTevents tevents) =>
+      tevents.TheTeventInterfaceItIsNestedIn(type) is {} level && TaggregateTevents.IsALevelBelow(type, level);
 
    /// <summary>
    /// Whether <paramref name="type"/> is nested in a tevent class as part of it: a tevent class deriving from it, or the getter and<br/>

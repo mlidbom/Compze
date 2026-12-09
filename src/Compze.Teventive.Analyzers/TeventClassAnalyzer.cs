@@ -57,19 +57,18 @@ public sealed class TeventClassAnalyzer : DiagnosticAnalyzer
       if(roots.Count == 0) return;
 
       var location = type.Locations[0];
-      if(tevents.TheMostDerivedOf(roots) is not {} ownRoot)
+      var rootsOfTheWholeHierarchies = tevents.TheRootsOfTheWholeHierarchiesOf(type);
+      if(rootsOfTheWholeHierarchies.Count > 1)
       {
-         var first = roots[0];
-         var unrelated = roots.First(other => !TaggregateTevents.IsOrExtends(first, other) && !TaggregateTevents.IsOrExtends(other, first));
-         Report(ImplementsTheTeventsOfTwoTaggregates, type, first, unrelated);
+         Report(ImplementsTheTeventsOfTwoTaggregates, type, rootsOfTheWholeHierarchies[0], rootsOfTheWholeHierarchies[1]);
          return;
       }
 
+      var rootOfTheWholeHierarchy = rootsOfTheWholeHierarchies[0];
+      var ownRoot = tevents.TheMostDerivedOf(roots) ?? rootOfTheWholeHierarchy;
       var teventInterface = type.Interfaces.FirstOrDefault(tevents.IsATeventInterface) ?? ownRoot;
-      if(!tevents.DerivesFromTaggregateTevent(type))
-         Report(IsNotOneOfTheTaggregatesTeventClasses, type, teventInterface, ownRoot);
-      else if(roots.FirstOrDefault(root => !ItOrAClassItDerivesFromDeclares(type, root)) is {} rootNoClassOfItImplements)
-         Report(IsNotOneOfTheTaggregatesTeventClasses, type, teventInterface, rootNoClassOfItImplements);
+      if(!tevents.DerivesFromTaggregateTevent(type) || !ItOrAClassItDerivesFromDeclares(type, rootOfTheWholeHierarchy))
+         Report(IsNotOneOfTheTaggregatesTeventClasses, type, teventInterface, rootOfTheWholeHierarchy);
       else if(!SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, ownRoot.ContainingAssembly))
          Report(IsInAnotherAssemblyThanItsHierarchy, type, teventInterface, ownRoot, ownRoot.ContainingAssembly);
 
@@ -79,7 +78,8 @@ public sealed class TeventClassAnalyzer : DiagnosticAnalyzer
 
    /// <summary>
    /// Whether <paramref name="type"/>, or a class it derives from, lists <paramref name="root"/> among the interfaces it implements: the class<br/>
-   /// that implements the root, which each of the taggregate's tevent classes derives from, or is.
+   /// that implements the root of the whole hierarchy, which each of the taggregate's tevent classes derives from, or is, as the taggregate<br/>
+   /// publishes only its instances.
    /// </summary>
    static bool ItOrAClassItDerivesFromDeclares(INamedTypeSymbol type, INamedTypeSymbol root)
    {

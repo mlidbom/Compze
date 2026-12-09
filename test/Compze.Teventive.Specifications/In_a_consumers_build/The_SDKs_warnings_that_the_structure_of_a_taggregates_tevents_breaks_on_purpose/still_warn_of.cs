@@ -13,7 +13,7 @@ public class still_warn_of
                                                     """))
      .Must().SequenceEqual(["CA1715 at UserTevent warns", "CA1715 at Named warns"]);
 
-   [XF] public async Task a_nested_interface_without_its_I_that_does_not_extend_the_level_it_is_nested_in() =>
+   [XF] public async Task a_nested_interface_without_its_I_that_is_no_level_below_the_level_it_is_nested_in() =>
       (await ConsumerBuild.TheSdksWarningsCompiling("""
                                                     public interface IUserTevent : ITaggregateTevent
                                                     {

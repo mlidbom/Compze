@@ -63,8 +63,32 @@ sealed class TaggregateTevents
    /// <summary>Whether <paramref name="teventInterface"/> is a level: a tevent interface nested in another.</summary>
    internal bool IsALevel(INamedTypeSymbol teventInterface) => TheTeventInterfaceItIsNestedIn(teventInterface) is not null;
 
-   /// <summary>Whether <paramref name="teventInterface"/> is a root: a tevent interface nested in none.</summary>
-   internal bool IsARoot(INamedTypeSymbol teventInterface) => IsATeventInterface(teventInterface) && !IsALevel(teventInterface);
+   /// <summary>
+   /// Whether <paramref name="teventInterface"/> is a root: a tevent interface nested in none, however deep. One nested in a class<br/>
+   /// nested in a hierarchy is no root, but a level out of place, and that class is warned of.
+   /// </summary>
+   internal bool IsARoot(INamedTypeSymbol teventInterface) => IsATeventInterface(teventInterface) && !IsWithinAHierarchy(teventInterface);
+
+   /// <summary>
+   /// Whether <paramref name="type"/> is a level below <paramref name="level"/>: an interface that is a <paramref name="level"/>, as it extends<br/>
+   /// it, or a level below it.
+   /// </summary>
+   internal static bool IsALevelBelow(INamedTypeSymbol type, INamedTypeSymbol level) =>
+      type.TypeKind == TypeKind.Interface
+      && type.AllInterfaces.Any(it => SymbolEqualityComparer.Default.Equals(it.OriginalDefinition, level.OriginalDefinition));
+
+   /// <summary>
+   /// Whether <paramref name="type"/> is nested, however deep, in a tevent interface of a taggregate's hierarchy: such as an interface in a<br/>
+   /// class nested in a root.
+   /// </summary>
+   internal bool IsWithinAHierarchy(INamedTypeSymbol type)
+   {
+      for(var container = type.ContainingType; container is not null; container = container.ContainingType)
+      {
+         if(IsATeventInterface(container)) return true;
+      }
+      return false;
+   }
 
    /// <summary>
    /// The roots <paramref name="type"/> is, or implements: the root of each hierarchy it belongs to. More than one only where the<br/>
@@ -76,6 +100,13 @@ sealed class TaggregateTevents
           .Where(IsARoot)
           .Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default)
           .ToList();
+
+   /// <summary>
+   /// The roots of the whole hierarchies <paramref name="type"/> belongs to: the roots it is, or implements, that extend no other tevent<br/>
+   /// interface. A tevent of a taggregate's belongs to one: that of the taggregate, or of the taggregate it inherits, however deep.
+   /// </summary>
+   internal IReadOnlyList<INamedTypeSymbol> TheRootsOfTheWholeHierarchiesOf(ITypeSymbol type) =>
+      RootsOf(type).Where(root => !root.AllInterfaces.Any(IsATeventInterface)).ToList();
 
    /// <summary>
    /// The root among <paramref name="roots"/> that extends all the others: the root of the own tevents of the most derived<br/>

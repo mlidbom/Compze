@@ -9,10 +9,11 @@ namespace Compze.Teventive.Analyzers;
 
 /// <summary>
 /// Warns of a tevent interface that breaks the structure of a taggregate's tevent hierarchy: each tevent the taggregate publishes<br/>
-/// is a level of its hierarchy, nested in the level it extends, and extends no other taggregate's.
+/// is a level of its hierarchy, nested in a level it is, and extends no other taggregate's. And of a type nested in a level that is<br/>
+/// no level below it.
 /// </summary>
 /// <remarks>
-/// A tevent hierarchy declared in one place, each level nested in the one it extends, shows everything its taggregate publishes, and<br/>
+/// A tevent hierarchy declared in one place, each level nested in a level it is, shows everything its taggregate publishes, and<br/>
 /// nothing it doesn't: a subscriber to a level gets exactly the tevents below it, and a tevent's name, read from the root down, says<br/>
 /// what it is. A tevent interface declared elsewhere that extends a level makes that level's subscribers get tevents the taggregate<br/>
 /// never published.
@@ -25,10 +26,10 @@ public sealed class TeventInterfaceAnalyzer : DiagnosticAnalyzer
       "A tevent interface extends a level of a taggregate's tevent hierarchy from outside it",
       "'{0}' extends '{1}', a level of the tevent hierarchy rooted in '{2}', without being nested in it. Each tevent a taggregate publishes is declared in its hierarchy, nested in the level it extends, so that the hierarchy shows in one place everything the taggregate publishes, and nothing it doesn't. If that taggregate publishes '{0}', nest it in '{1}'. If something else publishes it, it is no tevent of that taggregate: root it in a tevent hierarchy of its own, and have a subscriber that wants both subscribe to both.");
 
-   static readonly DiagnosticDescriptor DoesNotExtendTheLevelItIsNestedIn = TeventStructureRule.Warning(
+   static readonly DiagnosticDescriptor IsNoLevelBelowTheLevelItIsNestedIn = TeventStructureRule.Warning(
       "CompzeTeventive0002",
-      "An interface nested in a level of a taggregate's tevent hierarchy doesn't extend that level",
-      "'{0}' is nested in '{1}', a level of a taggregate's tevent hierarchy, without extending it. Each level extends the level it is nested in, so that a subscriber to '{1}' gets '{0}' too, and the name of '{0}', read from the root down, says what it is. If '{0}' is a '{1}', make it extend '{1}'. If it isn't, move it to the level it is.");
+      "A type nested in a level of a taggregate's tevent hierarchy is no level below it",
+      "'{0}' is nested in '{1}', a level of a taggregate's tevent hierarchy, without being a level below it: an interface that extends '{1}', or a level below it. Everything nested in a level is a level below it, so that a subscriber to '{1}' gets it, and its name, read from the root down, says what it is. If '{0}' is a '{1}', make it an interface that extends '{1}', or a level below it. If it isn't, move it out of '{1}'.");
 
    static readonly DiagnosticDescriptor ExtendsAnotherTaggregatesHierarchy = TeventStructureRule.Warning(
       "CompzeTeventive0003",
@@ -42,7 +43,7 @@ public sealed class TeventInterfaceAnalyzer : DiagnosticAnalyzer
 
    /// <inheritdoc/>
    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-      [ExtendsALevelFromOutsideTheHierarchy, DoesNotExtendTheLevelItIsNestedIn, ExtendsAnotherTaggregatesHierarchy, ExtendsARootWhereNoTaggregateInheritsItsTaggregate];
+      [ExtendsALevelFromOutsideTheHierarchy, IsNoLevelBelowTheLevelItIsNestedIn, ExtendsAnotherTaggregatesHierarchy, ExtendsARootWhereNoTaggregateInheritsItsTaggregate];
 
    /// <inheritdoc/>
    public override void Initialize(AnalysisContext context)
@@ -53,13 +54,21 @@ public sealed class TeventInterfaceAnalyzer : DiagnosticAnalyzer
       {
          if(TaggregateTevents.Of(compilation.Compilation) is not {} tevents) return;
          var taggregatesInheritingOthers = TaggregatesInheritingOthers.Of(compilation.Compilation);
-         compilation.RegisterSyntaxNodeAction(declaration => new Check(declaration, tevents, taggregatesInheritingOthers).Run(),
+         compilation.RegisterSymbolAction(type => CheckTheLevelItIsNestedIn(type, tevents), SymbolKind.NamedType);
+         compilation.RegisterSyntaxNodeAction(declaration => new CheckOfTheBases(declaration, tevents, taggregatesInheritingOthers).Run(),
                                               SyntaxKind.InterfaceDeclaration);
       });
    }
 
-   /// <summary>The check of one declaration of an interface: of the interface it is nested in, and of each base it declares.</summary>
-   sealed class Check
+   static void CheckTheLevelItIsNestedIn(SymbolAnalysisContext context, TaggregateTevents tevents)
+   {
+      var type = (INamedTypeSymbol)context.Symbol;
+      if(tevents.TheTeventInterfaceItIsNestedIn(type) is {} level && !TaggregateTevents.IsALevelBelow(type, level))
+         context.ReportDiagnostic(Diagnostic.Create(IsNoLevelBelowTheLevelItIsNestedIn, type.Locations[0], Display.Of(type), Display.Of(level)));
+   }
+
+   /// <summary>The check of the bases one declaration of an interface lists.</summary>
+   sealed class CheckOfTheBases
    {
       readonly SyntaxNodeAnalysisContext _context;
       readonly TaggregateTevents _tevents;
@@ -67,7 +76,7 @@ public sealed class TeventInterfaceAnalyzer : DiagnosticAnalyzer
       readonly InterfaceDeclarationSyntax _declaration;
       readonly INamedTypeSymbol? _interface;
 
-      internal Check(SyntaxNodeAnalysisContext context, TaggregateTevents tevents, TaggregatesInheritingOthers? taggregatesInheritingOthers)
+      internal CheckOfTheBases(SyntaxNodeAnalysisContext context, TaggregateTevents tevents, TaggregatesInheritingOthers? taggregatesInheritingOthers)
       {
          _context = context;
          _tevents = tevents;
@@ -80,18 +89,15 @@ public sealed class TeventInterfaceAnalyzer : DiagnosticAnalyzer
       {
          if(_interface is null) return;
 
-         if(_tevents.TheTeventInterfaceItIsNestedIn(_interface) is {} level) CheckAsNestedIn(level);
+         if(_tevents.TheTeventInterfaceItIsNestedIn(_interface) is {} level)
+         {
+            if(TaggregateTevents.IsALevelBelow(_interface, level)) CheckAsALevelBelow(level);
+         }
          else if(_tevents.IsATeventInterface(_interface)) CheckAsARoot();
       }
 
-      void CheckAsNestedIn(INamedTypeSymbol level)
+      void CheckAsALevelBelow(INamedTypeSymbol level)
       {
-         if(!ExtendsDirectly(level))
-         {
-            if(IsTheFirstDeclaration) Report(DoesNotExtendTheLevelItIsNestedIn, _declaration.Identifier.GetLocation(), _interface!, level);
-            return;
-         }
-
          var rootsOfTheLevel = _tevents.RootsOf(level);
          foreach(var (syntax, teventInterface) in TheTeventInterfacesItDeclaresAsBases())
          {
@@ -112,16 +118,17 @@ public sealed class TeventInterfaceAnalyzer : DiagnosticAnalyzer
             else
             {
                rootsItExtends.Add(teventInterface);
-               if(_taggregatesInheritingOthers?.AnyInheritsTheTaggregateOf(teventInterface) != true)
+               if(!IsNestedInATypeThatIsNoLevel && _taggregatesInheritingOthers?.AnyInheritsTheTaggregateOf(teventInterface) != true)
                   Report(ExtendsARootWhereNoTaggregateInheritsItsTaggregate, syntax.GetLocation(), _interface!, teventInterface);
             }
          }
       }
 
-      bool ExtendsDirectly(INamedTypeSymbol level) => _interface!.Interfaces.Any(it => SymbolEqualityComparer.Default.Equals(it.OriginalDefinition, level.OriginalDefinition));
-
-      /// <summary>Whether this is the first of the declarations of a partial interface, so that what concerns the whole interface is reported once.</summary>
-      bool IsTheFirstDeclaration => _interface!.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(_context.CancellationToken) == _declaration;
+      /// <summary>
+      /// Whether the interface is nested in a type that is nested in a hierarchy without being a level of it, such as a class nested in a<br/>
+      /// root: that type is warned of, as no level below the level it is nested in, and the interface is a level once it is one.
+      /// </summary>
+      bool IsNestedInATypeThatIsNoLevel => _tevents.IsWithinAHierarchy(_interface!);
 
       /// <summary>The tevent interfaces this declaration lists as bases, each with the syntax that names it.</summary>
       IEnumerable<(BaseTypeSyntax Syntax, INamedTypeSymbol TeventInterface)> TheTeventInterfacesItDeclaresAsBases() =>
