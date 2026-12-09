@@ -54,7 +54,7 @@ rather than theorise further:
   with `LOAD_WHILE_HUNTING` when they flake only under the rest of the project's load: the workflow's header says how.
   One push runs them 20 times on each of 8 runners, each run from a fresh runner's state, with a DbPool service when
   it hunts on a SQL server. `ci.yml` skips such branches. `os` in its matrix picks Linux or Windows; on Windows it
-  runs PgSql only, on the PostgreSQL that GitHub's Windows image has installed. It lists each run's slowest tests, as CI
+  runs PgSql or MsSql, on the PostgreSQL or the SQL Server LocalDB that GitHub's Windows image has installed. It lists each run's slowest tests, as CI
   lists a job's.
 - **One hunt at a time, across all aigents, on at most 8 runners at once.** A CI run takes nearly every runner the
   account has, and several hunts at once are a logjam that keeps anything else from running (Magnus, 2026-12-05, topic
