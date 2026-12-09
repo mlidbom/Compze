@@ -269,3 +269,8 @@ jobs:
           test-projects: ${{ matrix.test-projects }}
           dumps-artifact-label: ${{ matrix['dumps-artifact-label'] }}
           pluggable-components: ${{ matrix.combinations }}
+
+      - name: SQL Server LocalDB's log
+        if: always() && matrix.persistence == 'MsSql'
+        shell: pwsh
+        run: .github/scripts/Show-SqlServerLocalDbLog.ps1
