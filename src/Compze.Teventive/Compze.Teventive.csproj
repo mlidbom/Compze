@@ -15,6 +15,23 @@
     <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
     <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
   </ItemGroup>
+  <!-- What the package gives its consumers' compilers: the analyzers that warn of each deviation from the structure of a taggregate's
+       tevents, and the suppressors of the .NET SDK's warnings that structure breaks on purpose: Compze.Teventive.Analyzers' assembly,
+       in the package's analyzers/dotnet/cs. Built before this project; neither referenced by its code, nor a dependency of its package. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <PropertyGroup>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CompzePackTheAnalyzers</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+  <Target Name="CompzePackTheAnalyzers">
+    <MSBuild Projects="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" Targets="GetTargetPath">
+      <Output TaskParameter="TargetOutputs" ItemName="_CompzeTheAnalyzersAssembly" />
+    </MSBuild>
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="@(_CompzeTheAnalyzersAssembly)" PackagePath="analyzers/dotnet/cs" />
+    </ItemGroup>
+  </Target>
   <!-- Exclude _docs files from compilation but keep them visible.
        This section is automatically maintained by DevScripts\C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders.ps1 -->
   <ItemGroup>
