@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.8-alpha
 
+- **An endpoint that declares the folder of its tommand runner locks, with `ExactlyOnceEndpointBuilder.KeepTheTommandRunnerLocksIn`, keeps them there in a `TestingEndpointHost` too.** Endpoints that declare none keep them in `Compze/Tests/TommandRunners` under the temp folder, as before. Its lock files are now deleted as each lock is released, by Compze.Tessaging's process lock family.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.15.15-alpha (was 0.15.14-alpha), Compze.Tessaging 0.39.0-alpha (was 0.38.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.18.7-alpha

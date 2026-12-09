@@ -19,10 +19,12 @@ previous invocation to end or for its process to die. A process that hangs in ou
 until it exits. A detached process or remote job started by the handler can outlive it. Reconcile such work
 through the outside host.
 
-Crash recovery is automatic when the worker restarts under the same account with the same machine-local
-application-data directory. Keep its `Compze/TommandRunners` directory on a persistent volume when running in a
-container. Preserve the directory and its lock files while any worker may use them. Running a restored copy
-or a cloned machine while the original still runs is unsupported.
+Crash recovery is automatic when the worker restarts with the same folder of tommand runner locks: by default
+`Compze/TommandRunners` in the local application data folder of the account running it, or the folder the endpoint names
+with `ExactlyOnceEndpointBuilder.KeepTheTommandRunnerLocksIn`. Name one, or keep the default on a persistent volume, when
+running in a container. Preserve the folder while any worker may use it, and clean nothing out of it. Every process that
+may run the endpoint against the same store on the machine must use the same folder. Running a restored copy or a cloned
+machine while the original still runs is unsupported.
 
 A clean endpoint stop joins its tries and closes its generation in the database, allowing a move to another
 machine. If an unclosed generation belongs to another lock domain, startup fails and identifies its previous

@@ -71,8 +71,13 @@ public class When_a_testing_host_runs_an_exactly_once_endpoint_that_binds_its_ow
    static IReadOnlyList<string> FilesIn(DirectoryInfo folder) =>
       folder.Exists ? [..folder.EnumerateFiles("*", SearchOption.AllDirectories).Select(it => Path.GetRelativePath(folder.FullName, it.FullName))] : [];
 
+   ///<summary>A runner lock's file is named after a hash of its name, so the lock is found by the description its holder writes beside it,<br/>
+   /// which names the endpoint.</summary>
    [PCT] public void the_endpoints_tommand_runner_lock_is_in_the_folder_of_the_tommand_runner_locks_of_tests_in_its_temp_folder() =>
-      FilesIn(TheFolderOfTheTommandRunnerLocksOfTestsInItsTempFolder).Must().Satisfy(it => it.Any(file => file.StartsWith($"{EndpointHostProcessEndpointIdentity.Id}-", StringComparison.Ordinal)));
+      HolderDescriptionsIn(TheFolderOfTheTommandRunnerLocksOfTestsInItsTempFolder).Must().Satisfy(it => it.Any(description => description.Contains(EndpointHostProcessEndpointIdentity.Id.ToString(), StringComparison.Ordinal)));
+
+   static IReadOnlyList<string> HolderDescriptionsIn(DirectoryInfo folder) =>
+      folder.Exists ? [..folder.EnumerateFiles("*.holder", SearchOption.AllDirectories).Select(it => File.ReadAllText(it.FullName))] : [];
 
    [PCT] public void nothing_is_in_the_Compze_folder_of_the_account_running_it() =>
       FilesIn(TheCompzeFolderOfTheAccountRunningIt).Must().BeEmpty();
