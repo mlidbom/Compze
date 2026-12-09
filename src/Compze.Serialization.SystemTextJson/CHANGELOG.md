@@ -4,6 +4,10 @@ All notable changes to Compze.Serialization.SystemTextJson will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.4.33-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.13.0-alpha (was 0.12.0-alpha), Compze.Tessaging 0.40.0-alpha (was 0.39.0-alpha), Compze.Teventive 0.20.0-alpha (was 0.19.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.4.32-alpha
 
 - **Containers that declare the same type mappings share their serializers' System.Text.Json options:** they are built once for each type map and each serializer's own rules, and kept for as long as the type map is used, rather than built anew in every container, with each type's contract in them. In a benchmark, a container's start and first serializations took 124 µs of processor time and allocated 179 KB, down from 1,794 µs and 595 KB. Specifications that start a container for each test gain the most.

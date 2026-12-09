@@ -4,6 +4,12 @@ All notable changes to Compze.DocumentDb will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.10.0-alpha
+
+- **Built against the Threading family 0.24.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.19.0-alpha (was 0.17.0-alpha), Compze.Internals.SystemCE 0.22.0-internal (was 0.21.0-internal), Compze.Tessaging 0.40.0-alpha (was 0.34.0-alpha), Compze.Threading 0.24.0-alpha (was 0.20.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.9.0-alpha
 
 - **The time a document is written at, which the database stores with it, is read from the container's clock,** the `TimeProvider` registered in it, `TimeProvider.System` unless you register one, in whole microseconds. It was the machine's time before, and no API reads it.

@@ -4,6 +4,17 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.40.0-alpha
+
+- **An endpoint's tommand runner locks are a process lock family, `IProcessLockFamily` of Compze.Threading.Interprocess, in `locks` in the folder of tommand runner locks, and the lock domain has a new id, in `domain.id`.** Starts of different endpoints never wait for each other: every start used to wait for every other on the machine, for `lock-domain.lock`, retrying every 50 ms. A runner lock's files are deleted as its endpoint stops, and those of a process that died, at another process's first start. `lock-domain.lock` and the sweep that held it while it went through the whole folder are gone.
+- **New: `ExactlyOnceEndpointBuilder.KeepTheTommandRunnerLocksIn(DirectoryInfo)` names the folder of the endpoint's tommand runner locks,** where it was always `Compze/TommandRunners` in the local application data folder of the account running it, which stays the default. Declared at most once. For a deployment whose local application data isn't on a persistent volume, or a program that hands its components the folders they keep files in. Every process that may run the endpoint against the same store on the machine must name the same folder.
+- **Upgrading from 0.39 or earlier:** this version is a lock domain of its own, so the endpoint's database refuses it the endpoint's tommands while an earlier version's generation is open, and an earlier version in turn while this one's is.
+  - **Stop the earlier version cleanly, then start this one.** Never run the two against the same store at once.
+  - **A generation an earlier version left open as its process died on this machine, this version takes over itself,** once the earlier version's runner lock, taken under its `lock-domain.lock`, proves no process of it runs the endpoint: no manual step. That migration is temporary: a later release removes it, and will say to upgrade through this one.
+  - **Once no earlier version runs on the machine,** delete what they kept in the folder: `lock-domain.id`, `lock-domain.lock`, and the `*.lock` and `*.lock.holder` files beside them. Not `domain.id` and not `locks`.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.22.0-internal (was 0.21.1-internal), Compze.Threading 0.24.0-alpha (was 0.20.0-alpha), Compze.Threading.Interprocess 0.24.0-alpha (was 0.20.0-alpha), Compze.TypeIdentifiers 0.8.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.13.0-alpha (was 0.12.0-alpha), Compze.DependencyInjection 0.19.0-alpha (was 0.18.0-alpha), Compze.Tessaging.Abstractions 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.39.0-alpha
 
 - **Breaking: `LocalTessagingEngineBuilder` is internal. A plain container's engine is declared through `ILocalTessagingEngineBuilder`, which `EndpointBuilder` implements too,** so one method that takes it declares an application's handlers for a plain container and for an endpoint. `LocalTessagingEngineRegistrar.LocalTessagingEngine` takes an `Action<ILocalTessagingEngineBuilder>`. Where you name `LocalTessagingEngineBuilder`, name `ILocalTessagingEngineBuilder`.

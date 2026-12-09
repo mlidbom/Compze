@@ -17,7 +17,7 @@
     <!-- The Threading family: Threading, Threading.Interprocess and Threading.Testing. Compze.Threading.Interprocess requires its
          family's exact Compze.Threading, and comes into Compze's tests through DbPool's packages too, so Compze takes a new release
          of the family with a DbPool built on it. -->
-    <CompzeThreadingVersion>0.20.0-alpha</CompzeThreadingVersion>
+    <CompzeThreadingVersion>0.24.0-alpha</CompzeThreadingVersion>
   </PropertyGroup>
   <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released
        with, so that a newer release of those releases no package of Compze's; a consumer that upgrades runs them against it, as

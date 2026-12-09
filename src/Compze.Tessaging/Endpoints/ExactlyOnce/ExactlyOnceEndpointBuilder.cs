@@ -25,12 +25,15 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
 {
    Action<IComponentRegistrar>? _registerDomainDatabase;
    ExactlyOnce.RetryPolicy? _retryPolicy;
-   TommandRunnerLockDomain _tommandRunnerLockDomain = new();
+   DirectoryInfo? _folderOfTheTommandRunnerLocks;
+   DirectoryInfo? _folderOfTheTommandRunnerLocksOfTests;
 
-   internal void UseTestDirectoryForTommandRunnerLocks(DirectoryInfo directory)
+   ///<summary>Has a testing host keep the endpoint's tommand runner locks in <paramref name="folder"/>, unless the endpoint declares a folder of<br/>
+   /// its own with <see cref="KeepTheTommandRunnerLocksIn"/>: the host's environment configures the endpoint before the endpoint declares itself.</summary>
+   internal void KeepTheTommandRunnerLocksOfTestsIn(DirectoryInfo folder)
    {
       AssertStillComposing();
-      _tommandRunnerLockDomain = new TommandRunnerLockDomain(directory);
+      _folderOfTheTommandRunnerLocksOfTests = folder;
    }
 
    internal ExactlyOnceEndpointBuilder(IContainerBuilder containerBuilder, EndpointConfiguration configuration) : base(containerBuilder, configuration) {}
@@ -43,6 +46,24 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       AssertStillComposing();
       State.Assert(_retryPolicy is null, () => "The endpoint already declared its retry policy — an endpoint has exactly one.");
       _retryPolicy = policy;
+      return this;
+   }
+
+   ///<summary>Declares the folder in which the endpoint keeps its tommand runner lock domain: the operating-system locks that let one process<br/>
+   /// on the machine at a time run the endpoint's nontransactional at-least-once tommands against a store, and the domain's id, which the<br/>
+   /// endpoint's database records while a process runs them. Declared at most once; an endpoint that declares nothing keeps them in<br/>
+   /// <c>Compze/TommandRunners</c> in the local application data folder of the account running it.</summary>
+   ///<remarks>Every process that may run the same endpoint against the same store on the machine must name the same folder, or none: a process<br/>
+   /// naming another is in another lock domain, and the endpoint's database refuses it the tommands while the first one's generation is open.</remarks>
+   ///<remarks>The folder must persist across restarts: losing it loses the domain's id, and a generation left open by a process that died can then<br/>
+   /// only be closed by administrative recovery. Nothing may clean it of files in use. Name it where the account's local application data isn't<br/>
+   /// on a persistent volume, or where a program hands its components the folders they keep files in.</remarks>
+   public ExactlyOnceEndpointBuilder KeepTheTommandRunnerLocksIn(DirectoryInfo folder)
+   {
+      //review-naming: KeepTheTommandRunnerLocksIn, Magnus's yes on topic 8c79ced0b998437584ea4df09efddb63.
+      AssertStillComposing();
+      State.Assert(_folderOfTheTommandRunnerLocks is null, () => "The endpoint already declared the folder of its tommand runner locks: an endpoint keeps them in one.");
+      _folderOfTheTommandRunnerLocks = folder;
       return this;
    }
 
@@ -94,7 +115,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    {
       //Computed eagerly, so an endpoint name that cannot key storage fails loud at build, not at first resolution.
       var tablesNamedAfterTheEndpoint = EndpointTableSet.For(Configuration);
-      Registrar.Register(Singleton.For<TommandRunnerLockDomain>().Instance(_tommandRunnerLockDomain),
+      Registrar.Register(Singleton.For<TommandRunnerLockDomain>().Instance(new TommandRunnerLockDomain(_folderOfTheTommandRunnerLocks ?? _folderOfTheTommandRunnerLocksOfTests)),
                          Singleton.For<TommandAttemptRecorder>().CreatedBy((IIndependentLocalTypermediaNavigator navigator) =>
                             new TommandAttemptRecorder(navigator.Execute, navigator.ExecuteAsync)),
                          Singleton.For<RetryPolicy>().Instance(_retryPolicy ?? ExactlyOnce.RetryPolicy.Default));
