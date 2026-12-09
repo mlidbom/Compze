@@ -4,6 +4,11 @@ All notable changes to Compze.Serialization.SystemTextJson will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.1-alpha
+
+- Internal: compares through Compze.Internals.SystemCE's ordinal helpers. Nothing changes for consumers.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.40.1-alpha (was 0.40.0-alpha), Compze.Teventive 0.20.1-alpha (was 0.20.0-alpha), Compze.TypeIdentifiers 0.8.1-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.0-alpha
 
 - **Compze.Internals.SystemCE's new `ListWithValueEquality<T>` is written as the JSON array of its items, and read back as itself,** which System.Text.Json can't do of an immutable collection it doesn't know. Declared as the type itself, it is written with no `$type`, so its item type needs no mapping. Behind an interface, such as `IReadOnlyList<T>`, it is written with its `$type`, which every type map knows, its items beside it, and read back as a `ListWithValueEquality<T>`: its item type must then be mapped, or be one of the framework's, as for any collection behind an interface but a `List<T>`, `HashSet<T>` or `Dictionary<TKey, TValue>`.

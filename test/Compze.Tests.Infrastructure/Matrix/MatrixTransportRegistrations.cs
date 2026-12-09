@@ -3,6 +3,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Transport.NamedPipes;
 using Compze.Tessaging.Transport.Tcp;
+using System.Diagnostics;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
@@ -27,14 +28,14 @@ public static class MatrixTransportRegistrations
       {
          Transport.NamedPipes => registrar.NamedPipeEndpointTransport(),
          Transport.Tcp => registrar.TcpEndpointTransport(listenOn: IPAddress.Loopback),
-         _ => throw new ArgumentOutOfRangeException(nameof(@this))
+         _ => throw new UnreachableException($"{@this} is not a {nameof(Transport)}.")
       };
 
       internal IComponentRegistrar RegisterClientTransport(IComponentRegistrar registrar) => @this switch
       {
          Transport.NamedPipes => registrar.NamedPipeEndpointTransportClient(),
          Transport.Tcp => registrar.TcpEndpointTransportClient(),
-         _ => throw new ArgumentOutOfRangeException(nameof(@this))
+         _ => throw new UnreachableException($"{@this} is not a {nameof(Transport)}.")
       };
    }
 }

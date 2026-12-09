@@ -181,7 +181,7 @@ partial class TeventStore
             InsertAfterTevent(refactoring.TargetTevent, tevents.ToArray());
             break;
          default:
-            throw new ArgumentOutOfRangeException();
+            throw new ArgumentOutOfRangeException(nameof(tevents), refactoring.RefactoringType, "Not a TaggregateTeventRefactoringType member.");
       }
    }
 

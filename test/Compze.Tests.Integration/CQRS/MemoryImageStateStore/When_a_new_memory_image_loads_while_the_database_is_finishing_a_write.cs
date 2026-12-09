@@ -6,6 +6,7 @@ using Compze.Must;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
+using System.Diagnostics;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
@@ -47,7 +48,7 @@ public class When_a_new_memory_image_loads_while_the_database_is_finishing_a_wri
                            JOIN performance_schema.threads t ON t.THREAD_ID = w.BLOCKING_THREAD_ID
                            WHERE t.PROCESSLIST_ID = CONNECTION_ID()
                            """,
-         _ => throw new ArgumentOutOfRangeException()
+         _ => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
       using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
       while(!reading.IsCompleted && Convert.ToInt64(await writersCommand.ExecuteScalarAsync(deadline.Token), CultureInfo.InvariantCulture) == 0)

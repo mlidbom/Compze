@@ -81,7 +81,7 @@ partial class MsSqlTeventStoreSqlLayer
 
       const string lockHintToMinimizeRiskOfDeadlocksByTakingUpdateLockOnInitialRead = "With(UPDLOCK, READCOMMITTED, ROWLOCK)";
 
-      var selectStatement = $"""
+      const string selectStatement = $"""
 
                              SELECT  {Tevent.ReadOrder},        
                                      (select top 1 {Tevent.ReadOrder} from {Tevent.TableName} e1 where e1.{Tevent.ReadOrder} < {Tevent.TableName}.{Tevent.ReadOrder} order by {Tevent.ReadOrder} desc) PreviousReadOrder,

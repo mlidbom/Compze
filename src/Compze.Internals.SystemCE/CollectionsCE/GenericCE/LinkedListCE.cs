@@ -19,13 +19,11 @@ public static class LinkedListCE
    ///<summary>Enumerates this and all following node values.</summary>
    public static IEnumerable<T> ValuesFrom<T>(this LinkedListNode<T> @this) => @this.NodesFrom().Select(node => node.Value);
 
-   ///<summary>Inserts <paramref name="items"/> after the <paramref name="this"/></summary>
+   ///<summary>Inserts <paramref name="items"/> before <paramref name="this"/>, in their order.</summary>
    public static void AddBefore<T>(this LinkedListNode<T> @this, IEnumerable<T> items)
    {
-      if(items == null || @this == null)
-      {
-         throw new ArgumentNullException();
-      }
+      Argument.NotNull(@this);
+      Argument.NotNull(items);
 
       foreach(var item in items)
       {
@@ -36,10 +34,8 @@ public static class LinkedListCE
    ///<summary>Replaces <paramref name="this"/> and returns the nodes that were inserted.</summary>
    public static LinkedListNode<T> Replace<T>(this LinkedListNode<T> @this, IEnumerable<T> items)
    {
-      if (items == null || @this == null)
-      {
-         throw new ArgumentNullException();
-      }
+      Argument.NotNull(@this);
+      Argument.NotNull(items);
 
       LinkedListNode<T> current = null!;
       var newItemsReversed = items.Reverse().ToList();

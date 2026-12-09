@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.19.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.24.0-internal (was 0.22.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.16.1-alpha (was 0.16.0-alpha), Compze.Tessaging 0.40.1-alpha (was 0.40.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.19.0-alpha
 
 - **An endpoint that declares the folder of its tommand runner locks, with `ExactlyOnceEndpointBuilder.KeepTheTommandRunnerLocksIn`, keeps them there in a `TestingEndpointHost` too.** Endpoints that declare none keep them in `Compze/Tests/TommandRunners` under the temp folder, as before. Its lock files are now deleted as each lock is released, by Compze.Tessaging's process lock family.

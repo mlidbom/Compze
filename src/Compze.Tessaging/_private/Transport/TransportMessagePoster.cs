@@ -58,6 +58,6 @@ class TransportMessagePoster : ITransportMessagePoster
          TransportTessageType.ExactlyOnceTevent => TransportRequestKind.ExactlyOnceTevent,
          TransportTessageType.ExactlyOnceTommand => TransportRequestKind.ExactlyOnceTommand,
          TransportTessageType.BestEffortTevent => TransportRequestKind.BestEffortTevent,
-         _ => throw new ArgumentOutOfRangeException()
+         _ => throw new ArgumentOutOfRangeException(nameof(tessage), tessage.TessageTypeEnum, "Not a TransportTessageType member.")
       };
 }

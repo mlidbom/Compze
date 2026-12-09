@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.Internals.SystemCE;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
@@ -27,7 +28,7 @@ sealed class StoredFiles
    /// the same file, with the same length and last write time.</summary>
    internal bool IsAsLastReadOrWritten(Guid id, ListedFile file) =>
       _byId.TryGetValue(id, out var stored)
-   && string.Equals(stored.Path, file.FullPath, StringComparison.OrdinalIgnoreCase)
+   && stored.Path.EqualsOrdinalIgnoreCase(file.FullPath)
    && stored.Stamp.Equals(FileStamp.Of(file));
 
    ///<summary>Records that <paramref name="file"/>, with <paramref name="stamp"/>, holds the taggregate <paramref name="id"/>, as the<br/>

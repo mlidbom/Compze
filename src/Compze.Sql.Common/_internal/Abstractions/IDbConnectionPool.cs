@@ -37,7 +37,9 @@ interface IDbConnectionPool<out TConnection, out TCommand>
       return UseCommand(command =>
       {
          //The driver's synchronous open is bounded by its connect timeout. Check again once it has returned.
+#pragma warning disable CA2100 //review: Where Compze's sql layers run SQL with a cancellation token. Compze's sql layers build their SQL from schema constants, integers they format and names asserted to be identifiers: every value is a parameter.
          command.CommandText = commandText;
+#pragma warning restore CA2100
          using var registration = cancellationToken.Register(command.Cancel);
          cancellationToken.ThrowIfCancellationRequested();
          try

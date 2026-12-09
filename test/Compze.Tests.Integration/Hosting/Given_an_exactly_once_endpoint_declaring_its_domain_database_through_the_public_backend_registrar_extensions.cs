@@ -26,6 +26,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Teventive.TeventStore.MicrosoftSql.Wiring;
 using Compze.Teventive.TeventStore.MySql.Wiring;
 using Compze.Teventive.TeventStore.PostgreSql.Wiring;
+using System.Diagnostics;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -60,7 +61,7 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
          SqlLayer.MsSql => builder.Registrar.MsSqlTestDatabases(),
          SqlLayer.MySql => builder.Registrar.MySqlTestDatabases(),
          SqlLayer.PgSql => builder.Registrar.PgSqlTestDatabases(TimeSpan.FromMinutes(30)),
-         _ => throw new ArgumentOutOfRangeException()
+         _ => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
       return builder;
    }
@@ -91,7 +92,7 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
                                        .PgSqlDocumentDbSqlLayer()
                                        .PgSqlTessagingSqlLayer()
                                        .PgSqlTeventStoreSqlLayer(),
-            _ => throw new ArgumentOutOfRangeException()
+            _ => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
          };
    }
 

@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.40.1-alpha
+
+- Internal: comparisons go through Compze.Internals.SystemCE's ordinal helpers, and the transport's exception for a tessage type it can't carry names the type and says which kinds it carries. Nothing changes for consumers.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.24.0-internal (was 0.22.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.19.1-alpha (was 0.19.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.40.0-alpha
 
 - **An endpoint's tommand runner locks are a process lock family, `IProcessLockFamily` of Compze.Threading.Interprocess, in `locks` in the folder of tommand runner locks, and the lock domain has a new id, in `domain.id`.** Starts of different endpoints never wait for each other: every start used to wait for every other on the machine, for `lock-domain.lock`, retrying every 50 ms. A runner lock's files are deleted as its endpoint stops, and those of a process that died, at another process's first start. `lock-domain.lock` and the sweep that held it while it went through the whole folder are gone.

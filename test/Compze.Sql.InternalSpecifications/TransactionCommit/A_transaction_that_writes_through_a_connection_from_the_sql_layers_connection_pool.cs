@@ -8,6 +8,7 @@ using Compze.Sql.Common._internal;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
+using System.Diagnostics;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -153,7 +154,7 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
                KillTheTransactionsSession(_database.ExecuteScalar("SELECT @@SPID"));
                break;
             default:
-               throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null);
+               throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.");
          }
 
          void KillTheTransactionsSession(object? sessionId) => TransactionScopeCe.SuppressAmbient(() => _database.ExecuteNonQuery($"KILL {sessionId}"));

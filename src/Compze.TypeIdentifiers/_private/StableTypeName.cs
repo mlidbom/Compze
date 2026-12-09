@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Reflection.Metadata;
+using Compze.Internals.SystemCE;
 
 namespace Compze.TypeIdentifiers._private;
 
@@ -15,7 +16,7 @@ static class StableTypeName
          assembly = Assembly.Load(new AssemblyName(assemblyName));
       }
       catch(FileNotFoundException missing) when(missing.InnerException == null && missing.FileName != null
-                                             && string.Equals(new AssemblyName(missing.FileName).Name, assemblyName, StringComparison.OrdinalIgnoreCase))
+                                             && new AssemblyName(missing.FileName).Name.EqualsOrdinalIgnoreCase(assemblyName))
       {
          return null;
       }

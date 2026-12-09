@@ -46,9 +46,9 @@ sealed class ConnectionSettings<TSettings> : IEquatable<ConnectionSettings<TSett
    ///<summary>A driver's builder with these settings: a setting they don't have reads as the driver's default.</summary>
    internal TSettings AsBuilder() => new() { ConnectionString = _written };
 
-   public bool Equals(ConnectionSettings<TSettings>? other) => other is not null && string.Equals(_written, other._written, StringComparison.Ordinal);
+   public bool Equals(ConnectionSettings<TSettings>? other) => other is not null && _written == other._written;
    public override bool Equals(object? obj) => Equals(obj as ConnectionSettings<TSettings>);
-   public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(_written);
+   public override int GetHashCode() => _written.GetHashCodeOrdinal();
 
    ///<summary>The settings as the driver's builder writes them: a connection string, with its password if it has one.</summary>
    internal string AsConnectionString() => _written;

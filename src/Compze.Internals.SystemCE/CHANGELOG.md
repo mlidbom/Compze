@@ -4,6 +4,14 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.24.0-internal
+
+- **`StartsWithOrdinal(char)`, `EndsWithOrdinal(char)` and `LastIndexOfOrdinal(char)`, on `string`,** with `using Compze.Internals.SystemCE;`: .NET's methods of those names with `StringComparison.Ordinal`. .NET 11 added `StartsWith`, `EndsWith` and `LastIndexOf` of a char with a `StringComparison`, so the analyzer now asks for one on the bare calls.
+- **`IndexOfOrdinal(char, int startIndex)` and `IndexOfOrdinal(string, int startIndex)`, on `string`:** .NET's `IndexOf` of those with `StringComparison.Ordinal`, the search starting at `startIndex`.
+- **Breaking: `GetHashcodeOrdinal` is renamed `GetHashCodeOrdinal`,** as .NET spells `GetHashCode`. A package built against the old name, such as Compze.DocumentDb 0.10.0-alpha and earlier, throws `MissingMethodException` beside this version: upgrade it with this one.
+- **`LinkedListCE.AddBefore` and `LinkedListCE.Replace` name the argument that is null** in the `ArgumentNullException` they throw, which named none.
+- **`TypeCE.Implements<T>()` of a `T` that is no interface says so:** it throws Compze.Contracts' `ArgumentAssertionFailedException`, an `ArgumentException`, naming the failed condition, where its `ArgumentException` held only the text `TImplemented`.
+
 ## 0.23.0-internal
 
 - **`ListWithValueEquality<T>`, an immutable list that equals any other such list holding equal items in the same order,** with a hash code to match, with `using Compze.Internals.SystemCE.CollectionsCE.GenericCE;`. A class or a record with a member of this type has value equality with no `Equals` written by hand, which a member declared as an array, a `List<T>`, an `IReadOnlyList<T>` or an `ImmutableArray<T>` doesn't give it: each of those equals only itself. It implements `IReadOnlyList<T>` and `IEquatable<ListWithValueEquality<T>>`, its `==` and `!=` compare as its `Equals` does, and it compares items with `EqualityComparer<T>.Default`. Made with a collection expression, such as `ListWithValueEquality<string> tags = ["red", "green"]`, or from any sequence with `ToListWithValueEquality()`. It copies the items it is made from, so a change to the source afterwards changes nothing in it. Its hash code is computed as it is made: as with a dictionary's keys, an item's hash code must not change while the list holds it.

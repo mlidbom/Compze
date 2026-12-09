@@ -4,6 +4,10 @@ All notable changes to Compze.TypeIdentifiers.Interning.MicrosoftSql will be doc
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.6-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.17.2-alpha (was 0.17.1-alpha), Compze.Sql.MicrosoftSql 0.13.1-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.5-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.17.1-alpha (was 0.17.0-alpha), Compze.Sql.MicrosoftSql 0.13.0-alpha (was 0.12.6-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

@@ -10,6 +10,7 @@ using static Compze.Must.MustActions;
 using MsSqlExceptions = Compze.Sql.MicrosoftSql._internal.SqlExceptions;
 using MySqlExceptions = Compze.Sql.MySql._internal.SqlExceptions;
 using PgSqlExceptions = Compze.Sql.PostgreSql._internal.SqlExceptions;
+using System.Diagnostics;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -68,6 +69,6 @@ public class When_two_transactions_each_update_the_row_the_other_updated_first :
          SqlLayer.MsSql => MsSqlExceptions.MsSql.IsDeadlockVictim(failure),
          SqlLayer.MySql => MySqlExceptions.MySql.IsDeadlockVictim(failure),
          SqlLayer.PgSql => PgSqlExceptions.PgSql.IsDeadlockVictim(failure),
-         _              => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
 }

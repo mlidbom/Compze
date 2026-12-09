@@ -19,6 +19,7 @@ using Microsoft.Data.SqlClient;
 using MySqlConnector;
 using Npgsql;
 using Xunit;
+using System.Diagnostics;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
@@ -141,7 +142,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
                Execute($"GRANT ALL ON {_name}.* TO '{_name}'@'%'");
                break;
             default:
-               throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null);
+               throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.");
          }
       }
 
