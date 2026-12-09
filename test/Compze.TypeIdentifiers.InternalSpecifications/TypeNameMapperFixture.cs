@@ -1,3 +1,4 @@
+using System.Reflection;
 using Compze.TypeIdentifiers._private;
 
 namespace Compze.TypeIdentifiers.InternalSpecifications;
@@ -11,17 +12,11 @@ static class TypeNameMapperFixture
 {
    internal static TypeNameMapper MapperWith(Dictionary<Type, Guid>? leafMappings = null,
                                              Dictionary<Type, Guid>? openGenericMappings = null,
-                                             IEnumerable<string>? stableAssemblyNames = null,
-                                             IEnumerable<string>? stablePublicKeyTokens = null)
-   {
-      leafMappings ??= [];
-      openGenericMappings ??= [];
-
-      return new TypeNameMapper(leafMappings.ToDictionary(it => it.Value, it => it.Key),
-                                new Dictionary<Type, Guid>(leafMappings),
-                                openGenericMappings.ToDictionary(it => it.Value, it => it.Key),
-                                new Dictionary<Type, Guid>(openGenericMappings),
-                                [..stableAssemblyNames ?? []],
-                                [..stablePublicKeyTokens ?? []]);
-   }
+                                             IEnumerable<Assembly>? stableAssemblies = null,
+                                             IEnumerable<string>? stablePublicKeyTokens = null) =>
+      new(new TypeMapContent(leafTypeMappings: (leafMappings ?? []).Select(it => (it.Key, it.Value)),
+                             retiredGuids: [],
+                             openGenericTypeMappings: (openGenericMappings ?? []).Select(it => (it.Key, it.Value)),
+                             assembliesDeclaredStableNamed: stableAssemblies ?? [],
+                             stablePublicKeyTokens: stablePublicKeyTokens ?? []));
 }
