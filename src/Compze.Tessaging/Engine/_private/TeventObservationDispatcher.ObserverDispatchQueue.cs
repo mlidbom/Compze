@@ -114,9 +114,43 @@ sealed partial class TeventObservationDispatcher
 
       const string PumpTaskName = "Tevent observation dispatch";
 
+      ///<summary>Dispatches the queue's observations to the observer one at a time, in order, until the queue is empty. A failure of<br/>
+      /// the pump's own, outside the observer's call, which the task runner reports as a fatal failure, first ends the queue<br/>
+      /// (<see cref="EndOnAFailureOfItsPump"/>): no pump will run it again, so no drain may wait for it.</summary>
+      async Task PumpUntilEmptyAsync()
+      {
+         try
+         {
+            await DispatchUntilEmptyAsync().caf();
+         }
+         catch(Exception failure)
+         {
+            var observationsDropped = EndOnAFailureOfItsPump();
+            throw new InvalidOperationException($"The pump of the queue of the observer of {_observer.SubscribedTeventType.FullName} failed outside the observer's call, so the queue has ended, and dropped the {observationsDropped} observations still queued for it.", failure);
+         }
+      }
+
+      ///<summary>Ends the queue as <see cref="End"/> does, when its pump has failed, and marks it no longer pumping, since its pump<br/>
+      /// runs no more: a drain then doesn't wait for it. Returns how many observations it dropped. What <see cref="End"/> was told to<br/>
+      /// run once no call is running, it runs now.</summary>
+      int EndOnAFailureOfItsPump()
+      {
+         var (dropped, whenThePumpStopsAfterEnding) = _state.Update((IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>> Dropped, Action? WhenThePumpStops) (it) =>
+         {
+            it.HasEnded = true;
+            it.Pumping = false;
+            IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>> pending = [..it.PendingObservations];
+            it.PendingObservations.Clear();
+            return (pending, it.WhenThePumpStopsAfterEnding);
+         });
+         foreach(var observation in dropped) ReportDispatched(observation);
+         whenThePumpStopsAfterEnding?.Invoke();
+         return dropped.Count;
+      }
+
       ///<summary>Dispatches the queue's observations to the observer one at a time, in order: each is awaited before the next is<br/>
       /// taken, so the queue holds no thread while an async observer awaits, and stays FIFO.</summary>
-      async Task PumpUntilEmptyAsync()
+      async Task DispatchUntilEmptyAsync()
       {
          State.Assert(Transaction.Current == null,
                       () => $"The observation dispatch pump runs context-free — it is started with {nameof(ExecutionContext)} flow suppressed — yet an ambient transaction is present. An observer must never enlist in any caller's transaction.");
