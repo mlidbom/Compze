@@ -13,9 +13,9 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tests.Integration.Engine;
 
-///<summary>The caller's token ends a wait for the engine's observers (<see cref="ILocalTessagingEngine.AwaitNoTessagesInFlightAsync"/><br/>
-/// and <see cref="ILocalTessagingEngine.StopAsync"/>) without ending what the observers do: an observer goes on with the<br/>
-/// components of its scope, and a later wait waits for it.</summary>
+///<summary>The caller's token ends a wait for the engine's observers (<see cref="ILocalTessagingEngine.AwaitNoTessagesInFlightAsync"/>)<br/>
+/// without ending what the observers do: an observer goes on with the components of its scope, and a later wait waits for it.<br/>
+/// It forces a stop (<see cref="ILocalTessagingEngine.StopAsync"/>), which goes on: the engine has stopped once the observer has.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public abstract class with_an_observer_held_while_observing_the_first_of_its_tevents : Given_a_container_composing_a_LocalTessagingEngine
@@ -81,22 +81,47 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
    public class after_cancelling_a_stop_of_the_engine_while_the_observer_is_held : with_an_observer_held_while_observing_the_first_of_its_tevents
    {
-      TaskStatus _cancelledStop;
-      string[] _doneWhenALaterStopCompleted = [];
+      string _whatTheCancelledStopThrew = "";
+      bool _theEngineHadStoppedWhileTheObserverWasHeld;
+      InvalidOperationException? _refusalOfAPublishOnceTheStopHadBegun;
+      string[] _doneWhenTheEngineHadStopped = [];
+      TimeoutException? _whatStoppedFaultedWith;
+      TimeoutException? _whatTheCancelledStopThrewItself;
 
       protected override async Task InitializeAsyncInternal()
       {
          await PublishTheFirstTeventAndAwaitTheObserverHeldAsync();
-         _cancelledStop = await StatusOfAWaitCancelledAsItBeginsAsync(Engine.StopAsync);
+         using var cancellation = new CancellationTokenSource();
+         var stopping = Engine.StopAsync(cancellation.Token);
+         await cancellation.CancelAsync();
+         try { await stopping; }
+         catch(TimeoutException timeout)
+         {
+            _whatTheCancelledStopThrewItself = timeout;
+            _whatTheCancelledStopThrew = timeout.Message;
+         }
+         _theEngineHadStoppedWhileTheObserverWasHeld = Engine.Stopped.IsCompleted;
+
+         try { PublishInAUnitOfWork(new MyNumberedTevent(2)); }
+         catch(InvalidOperationException refusal) { _refusalOfAPublishOnceTheStopHadBegun = refusal; }
+
          ReleaseTheObserver();
-         PublishInAUnitOfWork(new MyNumberedTevent(2));
-         await Engine.StopAsync();
-         _doneWhenALaterStopCompleted = [..WhatTheObserverDidWithAComponentOfItsScope];
+         try { await Engine.Stopped; }
+         catch(TimeoutException timeout) { _whatStoppedFaultedWith = timeout; }
+         _doneWhenTheEngineHadStopped = [..WhatTheObserverDidWithAComponentOfItsScope];
       }
 
-      [PCT] public void the_stop_ends_cancelled_while_the_observer_is_still_held() => _cancelledStop.Must().Be(TaskStatus.Canceled);
+      [PCT] public void the_stop_throws_a_timeout_five_seconds_after_the_cancellation_naming_the_observer_it_still_waits_for() =>
+         _whatTheCancelledStopThrew.Must().Contain("after forced stop").Contain($"the observer of {typeof(IMyNumberedTevent).FullName}");
 
-      [PCT] public void the_engine_goes_on_publishing_and_a_later_stop_completes_once_the_observer_has_observed_every_tevent() =>
-         _doneWhenALaterStopCompleted.Must().SequenceEqual(["observed 1", "observed 2"]);
+      [PCT] public void the_engine_has_not_stopped_while_the_observer_is_held() => _theEngineHadStoppedWhileTheObserverWasHeld.Must().BeFalse();
+
+      [PCT] public void a_unit_of_work_that_would_begin_publishing_once_the_stop_has_begun_is_refused() =>
+         _refusalOfAPublishOnceTheStopHadBegun.Must().NotBeNull().Actual.Message.Must().Contain("has stopped, or is stopping");
+
+      [PCT] public void the_engine_has_stopped_once_the_observer_has_observed_the_tevent_committed_before_the_stop() =>
+         _doneWhenTheEngineHadStopped.Must().SequenceEqual(["observed 1"]);
+
+      [PCT] public void its_Stopped_task_then_faults_with_the_timeout_the_stop_threw() => _whatStoppedFaultedWith.Must().Be(_whatTheCancelledStopThrewItself);
    }
 }

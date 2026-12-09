@@ -3,7 +3,7 @@ using Compze.Tessaging.Engine;
 namespace Compze.Tessaging.Typermedia;
 
 ///<summary>The tommand and tuery handler registrars available inside
-/// <see cref="LocalTessagingEngineBuilder.RegisterTypermediaHandlers"/> and
+/// <see cref="ILocalTessagingEngineBuilder.RegisterTypermediaHandlers"/> and
 /// <see cref="Endpoints.EndpointBuilder.RegisterTypermediaHandlers"/>.</summary>
 public interface ITypermediaHandlerRegistrar
 {

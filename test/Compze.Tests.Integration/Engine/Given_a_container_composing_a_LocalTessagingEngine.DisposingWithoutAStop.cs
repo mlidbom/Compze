@@ -1,3 +1,4 @@
+using System.Transactions;
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Autofac;
@@ -7,6 +8,8 @@ using Compze.Tessaging.Engine;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.InProcess;
+using Compze.Threading;
+using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -70,12 +73,18 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
    /// engine's stop: what the observers had yet to observe is dropped, never silently.</summary>
    public class when_the_service_provider_of_the_underlying_container_is_disposed_directly_while_an_async_observer_still_has_published_tevents_to_observe : Given_a_container_composing_a_LocalTessagingEngine
    {
+      readonly IThreadGate _observersCalls = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(_observersCalls));
       InvalidOperationException? _failureOfTheDisposal;
 
       public when_the_service_provider_of_the_underlying_container_is_disposed_directly_while_an_async_observer_still_has_published_tevents_to_observe()
       {
-         //Each observation takes a second, so the disposal finds at least four of the five still queued.
-         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent _) => await Task.Delay(TimeSpan.FromSeconds(1)))));
+         //Each observation takes two seconds, and the disposal begins once the first is under way, in a scope begun before the
+         //disposal refuses new ones: so the other four are still queued when the disposal reaches the observers.
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent _) =>
+         {
+            await _observersCalls.AwaitPassThroughAsync();
+            await Task.Delay(TimeSpan.FromSeconds(2));
+         })));
          for(var sequenceNumber = 1; sequenceNumber <= 5; sequenceNumber++)
          {
             var publishedTevent = new MyNumberedTevent(sequenceNumber);
@@ -85,6 +94,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       protected override async Task InitializeAsyncInternal()
       {
+         await _observersCalls.AwaitPassedThroughCountEqualToAsync(1);
          try
          {
             await TheServiceProviderOfTheUnderlyingContainer().DisposeAsync();
@@ -106,27 +116,31 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _failureOfTheDisposal.Must().NotBeNull().Actual.Message.Must().Contain("tevent observations its observers had yet to make were dropped");
    }
 
-   ///<summary>The disposal's stop can't wait for the unit of work it runs in, which ends only after the disposal has.</summary>
-   public class when_a_unit_of_work_that_has_published_a_tevent_disposes_the_container_and_then_commits : Given_a_container_composing_a_LocalTessagingEngine
+   ///<summary>The disposal's stop can't wait for the unit of work it runs in, which ends only after the disposal has: nothing commits<br/>
+   /// through the engine once its stop has begun, so that unit of work rolls back.</summary>
+   public class when_a_unit_of_work_that_has_published_a_tevent_disposes_the_container : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly Exception _failureOfTheUnitOfWork;
+      readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
       bool _theDisposalCompletedInTheUnitOfWork;
 
-      public when_a_unit_of_work_that_has_published_a_tevent_disposes_the_container_and_then_commits()
+      public when_a_unit_of_work_that_has_published_a_tevent_disposes_the_container()
       {
-         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberedTevent _) => {})));
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberedTevent tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
          _failureOfTheUnitOfWork = Invoking(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
                                    {
                                       unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(1));
                                       Container.Dispose();
                                       _theDisposalCompletedInTheUnitOfWork = true;
                                    }))
-                                  .Must().Throw<Exception>().Which;
+                                  .Must().Throw<TransactionAbortedException>().Which;
       }
 
       [PCT] public void the_disposal_completes_without_waiting_for_the_unit_of_work() => _theDisposalCompletedInTheUnitOfWork.Must().BeTrue();
 
-      [PCT] public void the_units_of_work_commit_throws_saying_that_no_observer_will_observe_its_tevent() =>
-         _failureOfTheUnitOfWork.Message.Must().Contain("no observer will observe");
+      [PCT] public void the_unit_of_work_rolls_back_as_it_would_commit_saying_that_it_disposed_the_engine_it_published_through() =>
+         _failureOfTheUnitOfWork.InnerException.Must().NotBeNull().Actual.Message.Must().Contain("The LocalTessagingEngine of the container was disposed in this unit of work, which has published or sent through it");
+
+      [PCT] public void no_observer_observes_the_tevent_it_published() => _observedSequenceNumbers.Must().BeEmpty();
    }
 }

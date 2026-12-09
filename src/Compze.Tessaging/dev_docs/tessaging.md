@@ -201,10 +201,14 @@ only way anything gets into the engine.
 registrar and returns the builder —
 
 ```csharp
-LocalTessagingEngineBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register);
-LocalTessagingEngineBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register);
-LocalTessagingEngineBuilder ObserveTevents(Action<ITeventObservationRegistrar> observe);
+ILocalTessagingEngineBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register);
+ILocalTessagingEngineBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register);
+ILocalTessagingEngineBuilder ObserveTevents(Action<ITeventObservationRegistrar> observe);
 ```
+
+`ILocalTessagingEngineBuilder` is what a plain container's engine is declared through, and `EndpointBuilder`
+implements it too, keeping methods of its own that return `EndpointBuilder` for its chains: one method that
+takes it declares an application's handlers for either composition.
 
 The registrar exists only inside the callback. Nothing can hold a registrar and mutate the engine later:
 the callback's end is the registration's end, the build closes the roster, and any attempt to register

@@ -88,7 +88,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       [PCT] public void the_stop_has_failed_when_it_returns() => _theStopHadFailedWhenItReturned.Must().BeTrue();
 
       [PCT] public void its_failure_says_that_it_could_never_complete_as_it_would_wait_for_the_unit_of_work_it_runs_in() =>
-         _theStopsFailure.Must().Contain("was called in a unit of work that has published through the engine, so it could never complete");
+         _theStopsFailure.Must().Contain("was called in a unit of work that has published or sent through the engine, so it could never complete");
 
       [PCT] public void the_engine_goes_on_running_so_the_tevent_the_unit_of_work_committed_is_observed() =>
          _observedOnceNoTessageIsInFlight.Must().SequenceEqual([1]);

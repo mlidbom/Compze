@@ -4,7 +4,7 @@ using Compze.Tessaging.TessageTypes;
 namespace Compze.Tessaging.TessageBus;
 
 ///<summary>Registers observers of committed tevents. A composed observer lives for the lifetime of the engine.
-/// A dynamic observer lives until the caller disposes the registration returned by <see cref="IDynamicTeventObservers.ObserveTevents"/>.
+/// A dynamic observer lives until the caller ends the <see cref="IDynamicTeventObservation"/> returned by <see cref="IDynamicTeventObservers.ObserveTevents"/>.
 /// Both registrars can be used only inside their callback.</summary>
 ///<remarks>Each observer receives its tevents off the publishing thread, in commit order, in a fresh <see cref="IScopeResolver"/>
 /// outside the publishing transaction. Its queue waits for each invocation to finish. A throwing observer is reported

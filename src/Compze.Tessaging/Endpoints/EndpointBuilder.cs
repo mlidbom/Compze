@@ -36,8 +36,9 @@ namespace Compze.Tessaging.Endpoints;
 /// runs the <see cref="IEndpointEnvironment"/>'s configuration first, then the declaration's registration overrides, then
 /// the tier's general <c>Declare</c> override, which receives this builder whole. An endpoint is an engine given identity
 /// and a wire, and this builder declares all three: the engine (<see cref="RegisterTessageBusHandlers"/>,
-/// <see cref="RegisterTypermediaHandlers"/>, <see cref="ObserveTevents"/> — the same declaration block a plain container's
-/// LocalTessagingEngine uses, so an application's handler declarations run unchanged in an endpoint or a plain container),
+/// <see cref="RegisterTypermediaHandlers"/>, <see cref="ObserveTevents"/>: the <see cref="ILocalTessagingEngineBuilder"/> a plain
+/// container's LocalTessagingEngine is declared through too, so one method that takes it declares an application's handlers
+/// for an endpoint or a plain container),
 /// the identity (<see cref="Configuration"/>, from the declaration's <see cref="IEndpointIdentity"/>), and the wire: the
 /// transport protocol (<see cref="TransportProtocol"/>), the endpoint's one serializer
 /// (<see cref="Serializer"/>), and the topology declarations (<see cref="ParticipateIn{TRegistry}"/> /
@@ -55,7 +56,7 @@ namespace Compze.Tessaging.Endpoints;
 /// registered, through <c>Registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;()</c>, and the endpoint's container
 /// composes one <see cref="ITypeMap"/> from every such declaration.
 ///</summary>
-public abstract class EndpointBuilder
+public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
 {
    //review-naming: ASP.NET Core has a Microsoft.AspNetCore.Builder.EndpointBuilder, which a web project's implicit usings
    //   import, so in such a project this name is ambiguous and the code doesn't compile until it adds a using alias. The Website
@@ -63,7 +64,7 @@ public abstract class EndpointBuilder
    //   avoid it. (website-and-docs, 2026-11-24)
 
    readonly IContainerBuilder _containerBuilder;
-   readonly LocalTessagingEngineBuilder _engine = new(isTheEngineOfAnEndpoint: true);
+   readonly LocalTessagingEngineBuilder _engine = new();
 
    readonly List<IEndpointAddressAnnouncer> _addressAnnouncers = [];
    readonly List<EndpointId> _requiredPeers = [];
@@ -107,7 +108,7 @@ public abstract class EndpointBuilder
    public EndpointConfiguration Configuration { get; }
 
    ///<summary>Declares handlers for the TessageBus kinds — tevents and exactly-once tommands — through the<br/>
-   /// <see cref="ITessageBusHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTessageBusHandlers"/>, whose<br/>
+   /// <see cref="ITessageBusHandlerRegistrar"/>; see <see cref="ILocalTessagingEngineBuilder.RegisterTessageBusHandlers"/>, whose<br/>
    /// declaration idiom this is.</summary>
    public EndpointBuilder RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register)
    {
@@ -117,7 +118,7 @@ public abstract class EndpointBuilder
    }
 
    ///<summary>Declares handlers for the Typermedia kinds — tueries and navigated tommands, with or without a result — through the<br/>
-   /// <see cref="ITypermediaHandlerRegistrar"/>; see <see cref="LocalTessagingEngineBuilder.RegisterTypermediaHandlers"/>, whose<br/>
+   /// <see cref="ITypermediaHandlerRegistrar"/>; see <see cref="ILocalTessagingEngineBuilder.RegisterTypermediaHandlers"/>, whose<br/>
    /// declaration idiom this is.</summary>
    public EndpointBuilder RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register)
    {
@@ -127,13 +128,17 @@ public abstract class EndpointBuilder
    }
 
    ///<summary>Declares composed tevent observers — observation, the deliberately transaction-ignoring watch surface, under its own verb<br/>
-   /// so the distinct semantics are visible at the declaration site — see <see cref="LocalTessagingEngineBuilder.ObserveTevents"/>.</summary>
+   /// so the distinct semantics are visible at the declaration site — see <see cref="ILocalTessagingEngineBuilder.ObserveTevents"/>.</summary>
    public EndpointBuilder ObserveTevents(Action<ITeventObservationRegistrar> registerObservations)
    {
       AssertStillComposing();
       _engine.ObserveTevents(registerObservations);
       return this;
    }
+
+   ILocalTessagingEngineBuilder ILocalTessagingEngineBuilder.RegisterTessageBusHandlers(Action<ITessageBusHandlerRegistrar> register) => RegisterTessageBusHandlers(register);
+   ILocalTessagingEngineBuilder ILocalTessagingEngineBuilder.RegisterTypermediaHandlers(Action<ITypermediaHandlerRegistrar> register) => RegisterTypermediaHandlers(register);
+   ILocalTessagingEngineBuilder ILocalTessagingEngineBuilder.ObserveTevents(Action<ITeventObservationRegistrar> observe) => ObserveTevents(observe);
 
    ///<summary>Declares observers of the administration tevents the endpoint publishes about itself, such as a failed try of a<br/>
    /// tessage's handling: see <see cref="IAdministrationTeventObservationRegistrar"/>. Unlike <see cref="ObserveTevents"/>, whose<br/>
@@ -316,8 +321,7 @@ public abstract class EndpointBuilder
                          Singleton.For<EndpointInstance>().CreatedBy((EndpointConfiguration configuration) => EndpointInstance.CreatedNow(configuration.Id)),
                          Singleton.For<AdministrationSettings>().Instance(_administration),
                          Singleton.For<InboxClock>().CreatedBy((TimeProvider clock) => new InboxClock(clock)),
-                         Singleton.For<HandlerAvailabilityPatience>().Instance(_handlerAvailabilityPatience),
-                         Singleton.For<ITessagesInFlightTracker>().Instance(_tessagesInFlightTracker ?? new NullOpTessagesInFlightTracker()));
+                         Singleton.For<HandlerAvailabilityPatience>().Instance(_handlerAvailabilityPatience));
 
       EndpointInformationQueryExecutor.RegisterWith(Registrar);
 
@@ -325,7 +329,7 @@ public abstract class EndpointBuilder
       _registerSerializer?.Invoke(Registrar);
 
       //The engine and its application-facing interfaces — the same core a plain container's LocalTessagingEngine composes.
-      Registrar.RegisterLocalTessagingEngineCore(_engine.HandlerRegistrations)
+      Registrar.RegisterLocalTessagingEngineCore(_engine.HandlerRegistrations, _tessagesInFlightTracker ?? new NullOpTessagesInFlightTracker())
                .UnitOfWorkTeventPublisher()
                .IndependentTeventPublisher()
                .LocalTypermediaNavigatorSession()

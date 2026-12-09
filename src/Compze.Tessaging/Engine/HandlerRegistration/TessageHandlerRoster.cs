@@ -35,7 +35,6 @@ public class TessageHandlerRoster
 
    internal TessageHandlerRoster(IReadOnlyList<TeventHandlerRegistration> teventHandlers,
                                  IReadOnlyList<TeventObserverRegistration> teventObservers,
-                                 bool isTheEngineOfAnEndpoint,
                                  IReadOnlyList<Type> teventTypesSubscribedForDynamicObservers,
                                  IReadOnlyDictionary<Type, NonTransactionalTommandRegistration> nonTransactionalTommands,
                                  IReadOnlyDictionary<Type, VoidTommandHandlerRegistration> voidTommandHandlers,
@@ -46,7 +45,6 @@ public class TessageHandlerRoster
    {
       _teventHandlers = teventHandlers;
       TeventObserverRegistrations = teventObservers;
-      IsTheEngineOfAnEndpoint = isTheEngineOfAnEndpoint;
       TeventTypesSubscribedForDynamicObservers = teventTypesSubscribedForDynamicObservers;
       _nonTransactionalTommands = nonTransactionalTommands;
       _voidTommandHandlers = voidTommandHandlers;
@@ -78,10 +76,6 @@ public class TessageHandlerRoster
    /// transaction-ignoring watch surface. The engine's <see cref="TeventObservationDispatcher"/> builds its per-observer FIFO<br/>
    /// dispatch queues from these; the transactional pipelines never touch them.</summary>
    internal IReadOnlyList<TeventObserverRegistration> TeventObserverRegistrations { get; }
-
-   ///<summary>Whether this is the roster of an endpoint's engine, which receives tevents from other endpoints, rather than of a<br/>
-   /// plain container's, which has no other endpoints.</summary>
-   internal bool IsTheEngineOfAnEndpoint { get; }
 
    ///<summary>The tevent types an endpoint subscribed to with <see cref="Endpoints.EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>:<br/>
    /// in an endpoint, a dynamic observer may observe only tevents compatible with one of them.</summary>
