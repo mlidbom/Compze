@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.2-alpha
 
+- **New: `ITaggregateTables.RunHoldingTheTablesAsync<TResult>(purpose, waitingAtMost, batch)` returns what its batch returns,** such as what a conversion of the rows did, once the tables are released: a caller no longer keeps the batch's result in a variable of its own. Otherwise it holds the tables as the overload whose batch returns nothing does.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.19.0-alpha (was 0.18.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.18.1-alpha

@@ -76,6 +76,8 @@ the store's SQL layer, which registers `ITaggregateTables`: no store, and none o
   no part in any ambient transaction: the batch begins its own. If the session dies, the lock goes with it, and so do
   the batch's later commands. The session is ended after the batch, also when the batch throws, and the exception
   comes out of the call.
+- **It returns what the batch returns,** such as the number of rows renamed above, once the session is ended. A batch
+  that returns nothing makes it return a plain `Task`.
 
 ## Loading on several threads
 

@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Compze.Threading;
+using Compze.Threading.Tasks;
 
 namespace Compze.Teventive.MemoryImageStateStore;
 
@@ -12,6 +13,7 @@ namespace Compze.Teventive.MemoryImageStateStore;
 public interface ITaggregateTables
 {
    //review-naming: ITaggregateTables, as the counterpart of ITaggregateJsonFiles, and its RunHoldingTheTablesAsync, with its parameter waitingAtMost.
+   //review-naming: RunHoldingTheTablesAsync<TResult>, the overload whose batch returns a result, by the same sname as the one whose batch returns none.
 
    ///<summary>Holds the tables for <paramref name="purpose"/>, runs <paramref name="batch"/> on the database session that holds them, then<br/>
    /// releases them: while it runs, no memory image loads the tables, in any process, on any machine. Waits at most<br/>
@@ -35,4 +37,15 @@ public interface ITaggregateTables
    ///<remarks>Holding the tables, as a memory image's first load does, also stops a memory image whose session holding them has died from<br/>
    /// writing them, should it not have noticed yet.</remarks>
    Task RunHoldingTheTablesAsync(string purpose, WaitTimeout waitingAtMost, Func<DbConnection, CancellationToken, Task> batch, CancellationToken cancellationToken = default);
+
+   ///<summary>As <see cref="RunHoldingTheTablesAsync(string, WaitTimeout, Func{DbConnection, CancellationToken, Task}, CancellationToken)"/>, for a<br/>
+   /// <paramref name="batch"/> that returns a result, such as what a conversion of the rows did: returns that result once the tables are released.</summary>
+   async Task<TResult> RunHoldingTheTablesAsync<TResult>(string purpose, WaitTimeout waitingAtMost, Func<DbConnection, CancellationToken, Task<TResult>> batch, CancellationToken cancellationToken = default)
+   {
+      TResult result = default!;
+      await RunHoldingTheTablesAsync(purpose, waitingAtMost, RunTheBatchKeepingItsResultAsync, cancellationToken).caf();
+      return result;
+
+      async Task RunTheBatchKeepingItsResultAsync(DbConnection session, CancellationToken cancellation) => result = await batch(session, cancellation).caf();
+   }
 }

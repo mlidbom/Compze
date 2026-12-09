@@ -115,21 +115,22 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
       await _composition.DisposeAsync();
    }
 
-   public class when_a_batch_holding_the_tables_counts_their_rows_and_deletes_them() : Given_the_tables_of_a_memory_image_state_store_kept_in_the_domain_database_holding_a_vocab(WaitTimeout.Zero)
+   public class when_a_batch_holding_the_tables_counts_their_rows_deletes_them_and_returns_the_count() : Given_the_tables_of_a_memory_image_state_store_kept_in_the_domain_database_holding_a_vocab(WaitTimeout.Zero)
    {
-      long _rowsTheBatchCounted;
+      long _theCallsResult;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Zero, async (session, cancellation) =>
+         _theCallsResult = await Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Zero, async (session, cancellation) =>
          {
-            _rowsTheBatchCounted = await RowsIn(session, cancellation);
+            var rows = await RowsIn(session, cancellation);
             await DeleteEveryRow(session, cancellation);
+            return rows;
          });
       }
 
-      [PCT] public void the_batch_counts_the_row_of_the_vocab() => _rowsTheBatchCounted.Must().Be(1L);
+      [PCT] public void the_call_returns_the_batchs_count_of_the_one_row_of_the_vocab() => _theCallsResult.Must().Be(1L);
 
       [PCT] public void a_memory_image_declared_to_wait_for_nothing_then_loads_no_vocab() => ReaderOf(ANewMemoryImage()).TryGet<StoredVocab>(VocabId, out _).Must().BeFalse();
    }
@@ -268,10 +269,11 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            var theBatch = Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Seconds(10), async (session, cancellation) => _rowsTheBatchCounted = await RowsIn(session, cancellation));
+            var theBatch = Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Seconds(10), RowsIn);
             await Task.Delay(TimeSpan.FromMilliseconds(300)); //The batch has begun waiting by then, far more often than not; if not, it takes the free tables later.
             DisposeTheMemoryImage(TheMemoryImage);
             await theBatch.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the batch waiting for the memory image to release the tables");
+            _rowsTheBatchCounted = await theBatch;
          }
 
          [PCT] public void the_batch_runs_once_the_memory_image_has_released_the_tables_and_counts_the_row_of_the_vocab() => _rowsTheBatchCounted.Must().Be(1L);

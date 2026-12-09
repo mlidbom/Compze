@@ -196,16 +196,18 @@ static class TaggregateStoresExample
                       .PgSqlMemoryImageStateStoreSqlLayer();
       await using var container = containerBuilder.Build();
 
-      await container.RootResolver.Resolve<ITaggregateTables>()
-                     .RunHoldingTheTablesAsync("renaming the class name \"member\" to \"user\"", WaitTimeout.Seconds(75), async (session, cancellation) =>
-                      {
-                         await using var transaction = await session.BeginTransactionAsync(cancellation);
-                         await using var command = session.CreateCommand();
-                         command.Transaction = transaction;
-                         command.CommandText = "UPDATE MemoryImageStateStoreTaggregate SET ClassName = 'user' WHERE ClassName = 'member'";
-                         await command.ExecuteNonQueryAsync(cancellation);
-                         await transaction.CommitAsync(cancellation);
-                      });
+      var renamedRows = await container.RootResolver.Resolve<ITaggregateTables>()
+                                       .RunHoldingTheTablesAsync("renaming the class name \"member\" to \"user\"", WaitTimeout.Seconds(75), async (session, cancellation) =>
+                                        {
+                                           await using var transaction = await session.BeginTransactionAsync(cancellation);
+                                           await using var command = session.CreateCommand();
+                                           command.Transaction = transaction;
+                                           command.CommandText = "UPDATE MemoryImageStateStoreTaggregate SET ClassName = 'user' WHERE ClassName = 'member'";
+                                           var renamed = await command.ExecuteNonQueryAsync(cancellation);
+                                           await transaction.CommitAsync(cancellation);
+                                           return renamed;
+                                        });
+      Console.WriteLine($"Renamed {renamedRows} rows.");
       #endregion
    }
 
