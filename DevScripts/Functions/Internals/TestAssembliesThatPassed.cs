@@ -7,12 +7,13 @@
 // when it passed. C-Test skips a test assembly whose inputs hash the same now: a run of it would run the same code on the
 // same inputs. The record is a JSON file in the checkout's obj folder, which git ignores. Run with dotnet run --file:
 //
-//   TestAssembliesThatPassed.cs unchanged <record>
+//   TestAssembliesThatPassed.cs unchanged <record> [--test-process-environment-variables <name>=<value>...]
 //     Writes JSON: for each test assembly in the record, whether it is unchanged since it passed, and if not, why it runs.
-//   TestAssembliesThatPassed.cs update <record> [--passed <test assembly>...] [--failed <test assembly>...]
+//   TestAssembliesThatPassed.cs update <record> [--test-process-environment-variables <name>=<value>...] [--passed <test assembly>...] [--failed <test assembly>...]
 //     Records the inputs of each test assembly that passed, as they are now, and forgets each that failed.
 //
-// A test assembly is given by the path of its DLL.
+// A test assembly is given by the path of its DLL. The test process environment variables are those C-Test gives the test
+// processes of the run, such as DOTNET_gcServer for C-Test -ServerGc, which are among the inputs.
 
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
@@ -25,25 +26,26 @@ using Compze.Threading.Interprocess.ResourceAccess;
 
 var command = args[0];
 using var record = new TestAssembliesThatPassedRecord(args[1]);
+var testProcessEnvironmentVariables = ArgumentsAfter("--test-process-environment-variables").Select(it => it.Split('=', 2)).ToDictionary(it => it[0], it => it[1]);
 switch(command)
 {
    case "unchanged":
-      Console.Out.Write(JsonSerializer.Serialize(record.Comparisons()));
+      Console.Out.Write(JsonSerializer.Serialize(record.Comparisons(testProcessEnvironmentVariables)));
       return 0;
    case "update":
-      record.Update(passed: TestAssembliesAfter("--passed"), failed: TestAssembliesAfter("--failed"));
+      record.Update(passed: TestAssembliesAfter("--passed"), failed: TestAssembliesAfter("--failed"), testProcessEnvironmentVariables);
       return 0;
    default:
       Console.Error.WriteLine($"Unknown command {command}: give unchanged or update.");
       return 2;
 }
 
-IReadOnlyList<TestAssembly> TestAssembliesAfter(string option) =>
+IReadOnlyList<TestAssembly> TestAssembliesAfter(string option) => ArgumentsAfter(option).Select(path => new TestAssembly(path)).ToList();
+
+IEnumerable<string> ArgumentsAfter(string option) =>
    args.SkipWhile(argument => argument != option)
        .Skip(1)
-       .TakeWhile(argument => !argument.StartsWith("--", StringComparison.Ordinal))
-       .Select(path => new TestAssembly(path))
-       .ToList();
+       .TakeWhile(argument => !argument.StartsWith("--", StringComparison.Ordinal));
 
 /// <summary>The record of the test assemblies that passed: for each, by its path, the hashes of its inputs when it passed.</summary>
 /// <remarks>The C-Test runs of one checkout may run at the same time, and so may their reads and writes of its record: a write
@@ -63,12 +65,12 @@ class TestAssembliesThatPassedRecord : IDisposable
    public void Dispose() => _file.Dispose();
 
    /// <summary>Compares each test assembly in the record, that is still built and whose project is still there, with what it
-   /// was when it passed.</summary>
-   public IReadOnlyList<TestAssemblyComparison> Comparisons()
+   /// was when it passed, for a run whose test processes are given <paramref name="testProcessEnvironmentVariables"/>.</summary>
+   public IReadOnlyList<TestAssemblyComparison> Comparisons(IReadOnlyDictionary<string, string> testProcessEnvironmentVariables)
    {
       var inputsWhenTheyPassed = _file.Locked(file => file.Read());
       var recorded = inputsWhenTheyPassed.Keys.Select(path => new TestAssembly(path)).Where(testAssembly => testAssembly.IsBuiltAndItsProjectIsThere).ToList();
-      var currentInputs = TestAssemblyInputs.Of(recorded.Where(testAssembly => !testAssembly.TestsReadOutsideTheOutputFolder()).ToList());
+      var currentInputs = TestAssemblyInputs.Of(recorded.Where(testAssembly => !testAssembly.TestsReadOutsideTheOutputFolder()).ToList(), testProcessEnvironmentVariables);
       return recorded.Select(testAssembly => currentInputs.TryGetValue(testAssembly, out var inputs)
                                                 ? Comparison(testAssembly, inputsWhenTheyPassed[testAssembly.Path], inputs)
                                                 : new TestAssemblyComparison(testAssembly, "its project file says that its tests read outside its output folder"))
@@ -89,11 +91,11 @@ class TestAssembliesThatPassedRecord : IDisposable
    /// <summary>Records the inputs of each test assembly in <paramref name="passed"/> as they are now, and forgets those in
    /// <paramref name="failed"/>: a failure with the same inputs disproves the pass. Leaves out the test assemblies whose tests
    /// read outside their output folders, since their inputs aren't all there, and those no longer built or whose projects are
-   /// gone.</summary>
-   public void Update(IReadOnlyList<TestAssembly> passed, IReadOnlyList<TestAssembly> failed)
+   /// gone. <paramref name="testProcessEnvironmentVariables"/> are those the run gave its test processes.</summary>
+   public void Update(IReadOnlyList<TestAssembly> passed, IReadOnlyList<TestAssembly> failed, IReadOnlyDictionary<string, string> testProcessEnvironmentVariables)
    {
       var recordable = passed.Where(testAssembly => testAssembly.IsBuiltAndItsProjectIsThere && !testAssembly.TestsReadOutsideTheOutputFolder()).ToList();
-      var inputsOfThoseThatPassed = TestAssemblyInputs.Of(recordable);
+      var inputsOfThoseThatPassed = TestAssemblyInputs.Of(recordable, testProcessEnvironmentVariables);
 
       _file.Locked(file =>
       {
@@ -217,7 +219,8 @@ class TestAssembly
 /// <remarks>Every file in those folders and their subfolders counts, the copy of TestUsingPluggableComponentCombinations
 /// among them, except what nothing loads when the tests run: the PDBs, and the XML documentation file beside an assembly.
 /// The environment is the environment variables whose names start with COMPOSABLE_, which choose the test database servers
-/// and how the performance tests judge time, and the .NET runtimes installed, the newest patch of which the tests run on.
+/// and how the performance tests judge time, those C-Test gives the test processes alone, such as DOTNET_gcServer, which
+/// chooses the garbage collector, and the .NET runtimes installed, the newest patch of which the tests run on.
 /// <br/><br/>
 /// An assembly is hashed without what its PDB puts in it: the debug directory, which holds the PDB's ID and path, and the
 /// module version ID and time stamp, which a deterministic build derives from the rest of the assembly, the PDB's ID
@@ -226,24 +229,29 @@ class TestAssembly
 /// compiled after a comment changed would differ.</remarks>
 static class TestAssemblyInputs
 {
-   public static IReadOnlyDictionary<TestAssembly, SortedDictionary<string, string>> Of(IReadOnlyCollection<TestAssembly> testAssemblies)
+   public static IReadOnlyDictionary<TestAssembly, SortedDictionary<string, string>> Of(IReadOnlyCollection<TestAssembly> testAssemblies, IReadOnlyDictionary<string, string> testProcessEnvironmentVariables)
    {
       var files = testAssemblies.SelectMany(testAssembly => FilesTheTestsLoad(testAssembly).Select(file => (TestAssembly: testAssembly, File: file))).ToArray();
       var hashes = new string[files.Length];
       Parallel.For(0, files.Length, index => hashes[index] = HashOfFile(files[index].File));
 
-      var environment = Environment();
+      var environment = Environment(testProcessEnvironmentVariables);
       var inputs = testAssemblies.ToDictionary(testAssembly => testAssembly, _ => new SortedDictionary<string, string>(environment, StringComparer.Ordinal));
       for(var index = 0; index < files.Length; index++)
          inputs[files[index].TestAssembly][Path.GetRelativePath(files[index].TestAssembly.OutputFolder, files[index].File)] = hashes[index];
       return inputs;
    }
 
-   static SortedDictionary<string, string> Environment()
+   /// <summary>The environment the tests read: <paramref name="testProcessEnvironmentVariables"/> over the COMPOSABLE_ variables
+   /// the test processes inherit, as VSTest sets them over the inherited ones.</summary>
+   static SortedDictionary<string, string> Environment(IReadOnlyDictionary<string, string> testProcessEnvironmentVariables)
    {
       var environment = new SortedDictionary<string, string>(StringComparer.Ordinal);
-      foreach(var variable in System.Environment.GetEnvironmentVariables().Keys.Cast<string>().Where(name => name.StartsWith("COMPOSABLE_", StringComparison.OrdinalIgnoreCase)))
-         environment[$"environment variable:{variable.ToUpperInvariant()}"] = HashOfText(System.Environment.GetEnvironmentVariable(variable)!);
+      var inheritedVariables = System.Environment.GetEnvironmentVariables().Keys.Cast<string>()
+                                     .Where(name => name.StartsWith("COMPOSABLE_", StringComparison.OrdinalIgnoreCase))
+                                     .Select(name => KeyValuePair.Create(name, System.Environment.GetEnvironmentVariable(name)!));
+      foreach(var (name, value) in inheritedVariables.Concat(testProcessEnvironmentVariables))
+         environment[$"environment variable:{name.ToUpperInvariant()}"] = HashOfText(value);
 
       var sharedFrameworks = new DirectoryInfo(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory()).Parent!.Parent!;
       var runtimes = sharedFrameworks.GetDirectories().SelectMany(framework => framework.GetDirectories().Select(version => $"{framework.Name} {version.Name}"));

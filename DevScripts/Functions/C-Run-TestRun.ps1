@@ -25,6 +25,12 @@ function C-Run-TestRun {
     argument): by default 8, or one for each logical processor on a machine with fewer, which is xUnit's own default. 0
     leaves it to xUnit. Ignored with SingleThreaded.
 
+    .PARAMETER TestProcessEnvironmentVariables
+    Environment variables for the test processes alone, by name, such as @{ DOTNET_gcServer = '1' }: as RunSettings
+    arguments, RunConfiguration.EnvironmentVariables, which VSTest sets in each test host it starts, and which the processes
+    a test starts inherit. Not in dotnet test's own environment, which the MSBuild nodes it starts would inherit, and such a
+    node may stay to serve later builds.
+
     .PARAMETER KeepResultsIn
     Moves the run's TRX files into a folder of their own under this folder once counted. By default they are deleted, unless
     a test process crashed: then they are left in the folder they were written to, under the temporary folder.
@@ -87,6 +93,8 @@ function C-Run-TestRun {
 
         [int]$MaxParallelThreads = $script:DefaultMaxParallelTestThreads,
 
+        [hashtable]$TestProcessEnvironmentVariables = @{},
+
         [string]$KeepResultsIn,
 
         [string]$Filter,
@@ -111,12 +119,20 @@ function C-Run-TestRun {
     if ($ChosenCombinations) {
         $testArguments += "-p:CompzeCombinations=$($ChosenCombinations -join '+')"
     }
-    # RunSettings arguments go last, after --.
+    $runSettings = @()
     if ($SingleThreaded) {
-        $testArguments += @('-m:1', '--', 'xUnit.ParallelizeTestCollections=false')
+        $testArguments += '-m:1'
+        $runSettings += 'xUnit.ParallelizeTestCollections=false'
     } else {
         if ($MaxParallelAssemblies -gt 0) { $testArguments += "-m:$MaxParallelAssemblies" }
-        if ($MaxParallelThreads -gt 0) { $testArguments += @('--', "xUnit.MaxParallelThreads=$MaxParallelThreads") }
+        if ($MaxParallelThreads -gt 0) { $runSettings += "xUnit.MaxParallelThreads=$MaxParallelThreads" }
+    }
+    foreach ($variable in $TestProcessEnvironmentVariables.GetEnumerator()) {
+        $runSettings += "RunConfiguration.EnvironmentVariables.$($variable.Key)=$($variable.Value)"
+    }
+    # RunSettings arguments go last, after --.
+    if ($runSettings) {
+        $testArguments += @('--') + $runSettings
     }
     $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
     # Each line shows as dotnet test writes it, so that a run elsewhere, such as on threadripper, shows its progress and a stall in

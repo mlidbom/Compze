@@ -14,15 +14,21 @@ function Update-TestAssembliesThatPassedRecord {
 
     .PARAMETER Failed
     The DLLs of the test assemblies that failed
+
+    .PARAMETER TestProcessEnvironmentVariables
+    The environment variables the run gave its test processes alone, by name, as C-Run-TestRun takes them: they are among
+    the inputs recorded
     #>
     [CmdletBinding()]
     param(
         [string[]]$Passed = @(),
-        [string[]]$Failed = @()
+        [string[]]$Failed = @(),
+        [hashtable]$TestProcessEnvironmentVariables = @{}
     )
 
+    $environmentVariables = @($TestProcessEnvironmentVariables.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" })
     # Standard error is captured too: it holds the reason a failure gives.
-    $output = dotnet run --file (Join-Path $PSScriptRoot 'TestAssembliesThatPassed.cs') -- update $script:TestAssembliesThatPassedRecordPath --passed @Passed --failed @Failed 2>&1
+    $output = dotnet run --file (Join-Path $PSScriptRoot 'TestAssembliesThatPassed.cs') -- update $script:TestAssembliesThatPassedRecordPath --test-process-environment-variables @environmentVariables --passed @Passed --failed @Failed 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "Recording the test assemblies that passed failed:`n$(($output | ForEach-Object { "$_" }) -join "`n")"
     }
