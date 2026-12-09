@@ -1,3 +1,4 @@
+using Compze.Sql.Common._internal;
 using MySqlConnector;
 
 namespace Compze.Sql.MySql._internal;
@@ -11,5 +12,10 @@ static class SqlExceptions
       internal static bool IsCommandCancellation(MySqlException failure) => failure.ErrorCode == MySqlErrorCode.QueryInterrupted;
 
       public static bool IsPrimaryKeyViolation(MySqlException e) => e.ErrorCode == MySqlErrorCode.DuplicateKeyEntry;
+
+      ///<summary>Whether <paramref name="failure"/>, or a failure it wraps, says MySQL rolled its transaction back as the victim of a<br/>
+      /// deadlock, error 1213 (<see cref="MySqlErrorCode.LockDeadlock"/>): the same work, run again in a new transaction, can succeed.</summary>
+      internal static bool IsDeadlockVictim(Exception failure) =>
+         DriverFailures.In<MySqlException>(failure).Any(it => it.ErrorCode == MySqlErrorCode.LockDeadlock);
    }
 }

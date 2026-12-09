@@ -23,7 +23,7 @@ For full BDD rationale and examples, see [Compze.xUnitBDD's README](https://gith
 - **Anything reading `TestEnv`'s pluggable components (`TestEnv.DIContainer`, `TestingEndpointHost.Create`,
   `CreateTestingContainerBuilder`, …) MUST run under a `[PCT]` attribute** — the components context exists
   only inside matrix-driven test cases. An `[XF]`/`[Fact]` test touching them fails at the test-class
-  constructor with "No components provider found any components".
+  constructor with "There is no current MatrixCombination on this async context".
 
 ## Base Class
 

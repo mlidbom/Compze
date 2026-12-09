@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.TeventStore.Abstractions will be documen
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.13.1-alpha
+
+- Internal: the tevent store's SQL packages say whether a failure is a deadlock victim's, for its migrations. Nothing changes for consumers.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.12.0-alpha (was 0.10.0-alpha), Compze.DependencyInjection 0.18.0-alpha (was 0.15.0-alpha), Compze.Internals.SystemCE 0.21.1-internal (was 0.20.0-internal), Compze.Teventive 0.18.1-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.13.0-alpha
 
 - **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Nothing a consumer of this package sees changed.

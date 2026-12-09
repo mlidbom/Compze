@@ -24,6 +24,7 @@ public static class MsSqlTessagingRegistrar
                .MsSqlSchemaContribution((EndpointTableSet tables) => MsSqlPeerRegistrySqlLayer.SchemaCreationSql(tables))
                .MsSqlSchemaContribution(MsSqlEndpointCatalogSqlLayer.SchemaCreationSql)
                .Register(
+         Singleton.ForSet<ITessagingSqlLayer.IDomainDatabaseFailures>().CreatedBy(() => new MsSqlDomainDatabaseFailures()),
          Singleton.For<ITessagingSqlLayer.IEndpointCatalogSqlLayer>()
                   .CreatedBy((IMsSqlConnectionPool endpointSqlConnection, MsSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new MsSqlEndpointCatalogSqlLayer(endpointSqlConnection, schemaManager, processLocks)),
          Singleton.For<ITessagingSqlLayer.IOutboxSqlLayer>()

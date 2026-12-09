@@ -14,6 +14,8 @@ namespace Compze.Teventive.TeventStore.MySql._private;
 //Performance: explore MySql alternatives to commented out MSSql hints throughout the sql layer.
 partial class MySqlTeventStoreSqlLayer
 {
+   public bool IsDeadlockVictim(Exception failure) => SqlExceptions.MySql.IsDeadlockVictim(failure);
+
    public void InsertSingleTaggregateTevents(IReadOnlyList<TeventDataRow> tevents)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection

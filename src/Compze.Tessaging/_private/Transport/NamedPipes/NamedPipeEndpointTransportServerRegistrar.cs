@@ -18,5 +18,5 @@ static class NamedPipeEndpointTransportServerRegistrar
          : registrar.Register(TransportRequestHandlerMap.RegisterWith)
                     .Register(
                        Singleton.For<IEndpointTransportServer>()
-                                .CreatedBy((TransportRequestHandlerMap handlerMap, ITaskRunner taskRunner) => new FramedConnectionEndpointTransportServer(new NamedPipeConnectionListener(taskRunner), handlerMap)));
+                                .CreatedBy((TransportRequestHandlerMap handlerMap, ITaskRunner taskRunner) => new FramedConnectionEndpointTransportServer(new NamedPipeConnectionListener(taskRunner), handlerMap, taskRunner)));
 }

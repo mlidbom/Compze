@@ -9,7 +9,7 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tests.Integration.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 
-public class Retry_policies_AtMostOnceTommand_when_tommand_handler_throws : EndpointHostTestBase
+public class Retry_policies_AtMostOnceTommand_when_tommand_handler_throws_an_exception_that_is_no_deadlock : EndpointHostTestBase
 {
    protected override async Task InitializeAsyncInternal()
    {
@@ -20,7 +20,7 @@ public class Retry_policies_AtMostOnceTommand_when_tommand_handler_throws : Endp
                                     .Must().Throw<TessageHandlerFailedException>();
    }
 
-   [PCT] public void Tommand_handler_is_tried_5_times() => MyCreateTaggregateTommandHandlerThreadGate.Passed.Must().Be(expected: 5);
+   [PCT] public void Tommand_handler_is_tried_once() => MyCreateTaggregateTommandHandlerThreadGate.Passed.Must().Be(expected: 1);
 }
 
 public class Retry_policies_AtMostOnceTommand_when_tommand_transaction_fails_to_commit_after_its_handler_returned : EndpointHostTestBase

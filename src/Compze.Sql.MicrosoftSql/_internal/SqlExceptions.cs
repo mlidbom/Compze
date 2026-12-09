@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Resources;
+using Compze.Sql.Common._internal;
 using Microsoft.Data.SqlClient;
 
 namespace Compze.Sql.MicrosoftSql._internal;
@@ -10,6 +11,7 @@ static class SqlExceptions
    internal static class MsSql
    {
       const int PrimaryKeyViolationSqlErrorNumber = 2627;
+      const int DeadlockVictimSqlErrorNumber = 1205;
       ///<summary>SqlClient reports an interrupted command with error number and state zero, at its minimum error class (11).
       /// It can also report 3621 (statement terminated) or 3980 (batch aborted). Neither server error alone identifies cancellation.</summary>
       internal static bool IsCommandCancellation(SqlException failure) =>
@@ -37,5 +39,10 @@ static class SqlExceptions
       }
 
       public static bool IsPrimaryKeyViolation(SqlException e) => e.Number == PrimaryKeyViolationSqlErrorNumber;
+
+      ///<summary>Whether <paramref name="failure"/>, or a failure it wraps, says SQL Server rolled its transaction back as the victim of a<br/>
+      /// deadlock, error 1205: the same work, run again in a new transaction, can succeed.</summary>
+      internal static bool IsDeadlockVictim(Exception failure) =>
+         DriverFailures.In<SqlException>(failure).Any(it => it.Errors.Cast<SqlError>().Any(error => error.Number == DeadlockVictimSqlErrorNumber));
    }
 }

@@ -117,7 +117,7 @@ sealed class ServerConnection
 #pragma warning restore CA1031
       {
          await _stream.DisposeAsync().caf();
-         if(failure is not (IOException or ObjectDisposedException) && !disconnected.IsCancellationRequested)
+         if(!disconnected.IsCancellationRequested && !TheConnectionEnded(failure))
             this.Log().Error(failure, $"The server could not finish exchange {id}.");
       }
       finally
@@ -126,6 +126,8 @@ sealed class ServerConnection
          try { await execution.DisposeAsync().caf(); }
          finally { _state.Update(() => _executing--); }
       }
+
+      static bool TheConnectionEnded(Exception failure) => failure is ObjectDisposedException || failure is IOException ended && ConnectionEnded.Explains(ended);
 
       async Task ReplyAsync(TransportResponse response)
       {

@@ -14,6 +14,8 @@ namespace Compze.Teventive.TeventStore.MicrosoftSql._private;
 
 partial class MsSqlTeventStoreSqlLayer
 {
+   public bool IsDeadlockVictim(Exception failure) => SqlExceptions.MsSql.IsDeadlockVictim(failure);
+
    public void InsertSingleTaggregateTevents(IReadOnlyList<TeventDataRow> tevents)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection

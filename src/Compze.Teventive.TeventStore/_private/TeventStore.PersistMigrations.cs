@@ -32,7 +32,7 @@ partial class TeventStore
       var logInterval = 1.Minutes();
       var lastLogTime = DateTime.UtcNow;
 
-      const int recoverableErrorRetriesToMake = 5;
+      const int deadlockRetriesToMake = 5;
       var exceptions = new List<(EntityId TaggregateId,Exception Exception)>();
 
       var taggregateIdsInCreationOrder = StreamTaggregateIdsInCreationOrder().ToList();
@@ -95,9 +95,9 @@ partial class TeventStore
                   succeeded = true;
                   transaction.Complete();
                }
-               catch(Exception e) when(IsRecoverableSqlException(e) && ++retries <= recoverableErrorRetriesToMake)
+               catch(Exception e) when(_sqlLayer.IsDeadlockVictim(e) && ++retries <= deadlockRetriesToMake)
                {
-                  Log.Warning(e, $"Failed to persist migrations for taggregate: {taggregateId}. Exception appears to be recoverable so running retry {retries} out of {recoverableErrorRetriesToMake}");
+                  Log.Warning(e, $"Failed to persist migrations for taggregate: {taggregateId}. The database chose its transaction as a deadlock's victim, so running retry {retries} out of {deadlockRetriesToMake}");
                }
             }
          }
@@ -230,11 +230,5 @@ partial class TeventStore
       {
          newTevents[index].StorageInformation.ReadOrder = readOrders[index];
       }
-   }
-
-   static bool IsRecoverableSqlException(Exception exception)
-   {
-      var tessage = exception.Message.ToUpperInvariant();
-      return tessage.ContainsOrdinal("TIMEOUT") || tessage.ContainsOrdinal("DEADLOCK");
    }
 }

@@ -15,6 +15,8 @@ namespace Compze.Teventive.TeventStore.PostgreSql._private;
 //Performance: explore PgSql alternatives to commented out MSSql hints throughout the sql layer.
 partial class PgSqlTeventStoreSqlLayer
 {
+   public bool IsDeadlockVictim(Exception failure) => SqlExceptions.PgSql.IsDeadlockVictim(failure);
+
    ///<summary>Inserts <paramref name="tevents"/>, each with an INSERT of its own, and an UPDATE of its own when it has no read order yet.</summary>
    ///<remarks>One statement per command: Npgsql 9 sends the second and later statements of a synchronous command, and flushes the whole<br/>
    /// command, from the thread pool, while the calling thread waits for the answer. With every pool thread busy, as under many units of<br/>

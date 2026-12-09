@@ -47,6 +47,23 @@ I1 are still as this report describes them.
   Topic `c2139d40abdb43e2a8366bb8f822e43b` records the public persistence contract change.
 - **Untouched, outside Tessaging:** D1, D2, E1, and X1 to X3.
 
+## Status, 2026-12-09
+
+The branch catches-and-retries-that-hide-bugs took the six findings still open on main on 2026-12-08:
+
+- **T11, what remained:** the listener loops were already fatal (601ff0e43). Each connection is now served by a task of the
+  endpoint's task runner, so a failure that ends serving it is fatal. An `IOException` ends a conversation quietly only when
+  `ConnectionEnded` explains it by its code. The codes come from an instrument on the catches over the Tessaging
+  specifications on both transports, and from what the operating systems document for a dead connection. The server's
+  `OperationCanceledException` catch (T13) stays unfiltered: the instrument saw a pipe read cancelled by the server closing
+  the connection itself, without the stop's token.
+- **T12:** a typermedia tommand's handler is run again only when the domain database chose its unit of work as a deadlock's
+  victim, by the database's own error code.
+- **E1:** migrations are run again only after a deadlock, by the same per-engine classification.
+- **X1:** the extractor asks the running test method for its `[PCT]` attribute instead of catching.
+- **X3:** fixed in Compze.Utilities, where Compze.Threading.Testing moved: every failed actor's exception is thrown.
+- **The LocalTessagingEngine alone:** a design is proposed on topic 75a97c7ab84e4c1a8f71ec067c4f88c6.
+
 ## Headline
 
 - **Four findings can leave an endpoint running broken indefinitely, or break exactly-once:** the lost process lock
