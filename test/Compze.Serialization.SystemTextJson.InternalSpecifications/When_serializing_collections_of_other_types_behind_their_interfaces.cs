@@ -8,7 +8,7 @@ namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 /// is read back as is written with its <c>$type</c>, and read back as its own type: nothing about its type is lost.</summary>
 public class When_serializing_collections_of_other_types_behind_their_interfaces : SerializerTest
 {
-   static readonly string ExpectedSerializedData = """
+   const string ExpectedSerializedData = """
                                          {
                                            "AnArray": {
                                              "$type": "System.Int32[], System.Private.CoreLib",
@@ -37,7 +37,7 @@ public class When_serializing_collections_of_other_types_behind_their_interfaces
                                              ]
                                            }
                                          }
-                                         """.ReplaceLineEndings();
+                                         """;
 
    [XF] public void each_is_written_with_its_type_id_beside_its_items() =>
       DocumentSerializer.Serialize(Root.Create()).Must().Be(ExpectedSerializedData);

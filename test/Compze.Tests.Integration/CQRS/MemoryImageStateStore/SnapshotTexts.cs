@@ -18,7 +18,7 @@ static class SnapshotTexts
           "Question": {{JsonConvert.ToString(snapshot.Question)}},
           "Meaning": {{JsonConvert.ToString(snapshot.Meaning)}}
         }
-        """.ReplaceLineEndings();
+        """;
 
    ///<summary>The text Compze's serializer writes of <paramref name="snapshot"/>.</summary>
    internal static string AsCompzesSerializerWritesIt(StoredSentenceSnapshot snapshot) =>
@@ -27,7 +27,7 @@ static class SnapshotTexts
           "Id": "{{snapshot.Id.Value}}",
           "Text": {{JsonConvert.ToString(snapshot.Text)}}
         }
-        """.ReplaceLineEndings();
+        """;
 
    ///<summary>The same state as <see cref="AsCompzesSerializerWritesIt(StoredVocabSnapshot)"/>, written otherwise, as another program might: on<br/>
    /// one line.</summary>
