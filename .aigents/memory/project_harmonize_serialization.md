@@ -21,7 +21,7 @@ types serializes through Compze's serializer. The rule is `.claude/rules/02-univ
   serializer under way in its own repository. The design `dev_docs/WIP/consumer-types-serialize-through-compzes-serializer.md`
   still describes the first design (collections without `$type`, ids as objects): it should be cut down to what shipped.
   Two findings from the tooling's real data were never decided: a value object whose only constructor is private can't be
-  read, and Compze.Must's `DeepEqual` failed on collections behind interfaces (perhaps moot now they keep `$type`).
+  read, and Compze.Must's `DeepEqual` failed on collections behind interfaces (since 2026-12-09 plain BCL collections behind interfaces are written without `$type` again, so it may bite again).
 
 **Why:** the tooling's hub holds Magnus's ~2,300 topics in the store's PostgreSQL rows, and JAStudio's corpus is its data;
 neither could start afresh, hence the one-time migration build.

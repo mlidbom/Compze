@@ -67,7 +67,7 @@ strict reading + `[RemovedMembers]` (topic 7), ids as Guid text (12), converter/
 (9), compiler-made and .NET non-public types refused by the type map (13). Magnus later (topic 44, via compze-owner-rep):
 "Compze will NEVER write a collection declared as an interface without `$type`": correction on branch
 collections-behind-interfaces-keep-their-type (cd2bf0db2; collection-expression lists written as List<T>; ids got
-TypeConverters), merged at ff4ad7ce2 and released 2026-12-01 (Compze.Serialization.SystemTextJson 0.1.0-alpha). After the
+TypeConverters), merged at ff4ad7ce2 and released 2026-12-01 (Compze.Serialization.SystemTextJson 0.1.0-alpha). **Reversed 2026-12-09** (topic fbe8bf8b0cd94b06b792f804cdf2ea06, Magnus's "Yes"): a List/HashSet/Dictionary that is what its collection interface reads back as, or a collection expression's list (`[]` included), is written without `$type` again; Compze.Serialization.SystemTextJson 0.5.0-alpha. After the
 release: topic 8 (a value behind `object` keeps its `$type`; single values there refused) merged at 008da96b7. It broke a consumer's
 own `[JsonExtensionData] Dictionary<string, object>` on System.Text.Json (values went through the object converter), which I found
 after merging. Fixed by `ExtensionDataOfObjectsHoldsTheStoredJson`, a JsonElement view of the dictionary, merged at d3054f878. This
