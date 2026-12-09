@@ -36,7 +36,7 @@ partial class DocumentDbSession
          return Equals(key);
       }
 
-      public override int GetHashCode() => Id.GetHashcodeOrdinal();
+      public override int GetHashCode() => Id.GetHashCodeOrdinal();
 
       public override string ToString() => $"Id: {Id}, Type: {Type}";
 
