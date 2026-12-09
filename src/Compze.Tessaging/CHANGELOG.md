@@ -4,9 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.37.1-alpha
+## 0.38.0-alpha
 
 - **Breaking: `TommandExecutionPolicy.OnGivingUp` is handed an `IGivingUpContext` in place of the `HandlingFailure`.** Its `Failure` is the failure of the tommand's last try, as before, and its `TimeProvider` is the endpoint's clock, the one its container registers and the inbox times the tommand's tries by: so a result can record a time by that clock, such as when to try again, and a test's `FakeTimeProvider` moves it. `(tommand, failure) => ...` becomes `(tommand, givingUp) => ...`, reading `givingUp.Failure`. Only Compze implements `IGivingUpContext`, so it can give more later without breaking anyone.
+
+## 0.37.1-alpha
+
 - **An endpoint over named pipes starts and stops with less work: it keeps 4 listening instances of its pipe ready for clients to connect to, where it kept 2 for each processor, and at least 8.** A client keeps one connection to an endpoint and shares it among all its calls, so a few instances are enough. On Windows, the clients of a burst beyond 4 wait a moment for an instance to be free, as those beyond the old count always did. On other systems, where .NET's pipes are Unix domain sockets, a burst waits in the socket's queue whatever the count.
 
 ## 0.37.0-alpha
