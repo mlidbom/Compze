@@ -32,11 +32,14 @@
 #     Each of them built the solution and ran the whole suite for the few tests that depend on the combination, about 40
 #     seconds of a 5-minute job, and a push waited 20 to 40 minutes for its 84 jobs. The persistence layer and the
 #     transport are what a job is named after because the failures of July to November 2026 followed them.
-#   - Windows runs PostgreSQL, which GitHub's Windows image has installed, to exercise the code that differs by platform and
-#     that CI otherwise never runs on Windows: the named-pipe transport (Win32 kernel pipes, against the
-#     Unix-domain-socket emulation on Linux), and Windows paths, file locking and line endings. GitHub's service containers,
-#     in which the Linux jobs run their database servers, can't run on a Windows runner. Its four combinations test every
-#     pair of DI container and transport there. Until 2026-12-05 Windows ran Compze's SQLite layers, which needed no server.
+#   - Windows runs PostgreSQL and SQL Server, as LocalDB, which GitHub's Windows image has installed, to exercise the code
+#     that differs by platform and that CI otherwise never runs on Windows: the named-pipe transport (Win32 kernel pipes,
+#     against the Unix-domain-socket emulation on Linux), SqlClient's networking (native code on Windows, managed code on
+#     Linux) with Windows logins, and Windows paths, file locking and line endings. GitHub's service containers, in which
+#     the Linux jobs run their database servers, can't run on a Windows runner. Its four combinations, two on each server,
+#     test every pair of persistence layer, DI container and transport there. Until 2026-12-05 Windows ran Compze's SQLite
+#     layers, which needed no server, and until 2026-12-09 PostgreSQL alone, so that Compze's own SQL Server specifications
+#     ran on Windows nowhere (Magnus, 2026-12-09, topic 01ec891649c74fd494ea6e080aee1f5d).
 #   - Each Windows combination's tests are split between two jobs: Compze.Tessaging.Specifications in one, the other test
 #     projects in the other, so 8 Windows jobs and 14 in all. On PostgreSQL a Windows job took 7.3-8.6 minutes, about 4.5
 #     of them its tests, against 4.3-5.6 for a Linux job, and was what a run waited for; the project is about a third of
@@ -84,10 +87,10 @@ function GetTheFullCiMatrix {
     NewCiTestJob Windows PgSql NamedPipes Microsoft -OnlyTestProject $splitOff
     NewCiTestJob Windows PgSql Tcp Autofac -WithoutTestProject $splitOff
     NewCiTestJob Windows PgSql Tcp Autofac -OnlyTestProject $splitOff
-    NewCiTestJob Windows PgSql NamedPipes Autofac -WithoutTestProject $splitOff
-    NewCiTestJob Windows PgSql NamedPipes Autofac -OnlyTestProject $splitOff
-    NewCiTestJob Windows PgSql Tcp Microsoft -WithoutTestProject $splitOff
-    NewCiTestJob Windows PgSql Tcp Microsoft -OnlyTestProject $splitOff
+    NewCiTestJob Windows MsSql NamedPipes Autofac -WithoutTestProject $splitOff
+    NewCiTestJob Windows MsSql NamedPipes Autofac -OnlyTestProject $splitOff
+    NewCiTestJob Windows MsSql Tcp Microsoft -WithoutTestProject $splitOff
+    NewCiTestJob Windows MsSql Tcp Microsoft -OnlyTestProject $splitOff
 }
 
 # Throws, naming them, when the full matrix leaves out a pair of components on an operating system: any two of a
