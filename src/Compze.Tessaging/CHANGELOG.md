@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.38.0-alpha
+## 0.39.0-alpha
 
 - **Breaking: `LocalTessagingEngineBuilder` is internal. A plain container's engine is declared through `ILocalTessagingEngineBuilder`, which `EndpointBuilder` implements too,** so one method that takes it declares an application's handlers for a plain container and for an endpoint. `LocalTessagingEngineRegistrar.LocalTessagingEngine` takes an `Action<ILocalTessagingEngineBuilder>`. Where you name `LocalTessagingEngineBuilder`, name `ILocalTessagingEngineBuilder`.
 - **`IDynamicTeventObservers.ObserveTevents` returns an `IDynamicTeventObservation`, still an `IDisposable`. Its `EndAsync` ends the observers, as disposing does, then waits, holding no thread, until no call of theirs is under way:** for an observer whose call publishes, which must be done before the engine or the endpoint stops, since the stop refuses its publication. Its task completes on the thread that runs the end of that call, so a caller may block on it. Called from inside its own observers' calls, it throws an `InvalidOperationException` at once. Disposing still doesn't wait.
@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Breaking: a unit of work that disposes the plain container it has published through rolls back,** with an exception that says why: nothing commits through a stopped engine. Before, it committed, then failed after its commit, and its tevents were never observed.
 - **Breaking: `IEndpoint.StopAsync`, or disposing an endpoint, in a unit of work that has published or sent through the endpoint, throws an `InvalidOperationException` at once,** and the endpoint goes on running: the stop would wait for that unit of work, which can't end before the stop does. Before, the stop waited 35 seconds and then threw a `TimeoutException`.
 - **An observer whose queue fails outside the observer's call no longer leaves an endpoint unable to stop.** The queue ends itself, dropping what was queued for it, and the fatal failure names the observer and how many observations it dropped. Before, the endpoint's stop never completed, and an exactly-once endpoint kept its process lock until its process exited.
+
+## 0.38.0-alpha
+
 - **Breaking: `TommandExecutionPolicy.OnGivingUp` is handed an `IGivingUpContext` in place of the `HandlingFailure`.** Its `Failure` is the failure of the tommand's last try, as before, and its `TimeProvider` is the endpoint's clock, the one its container registers and the inbox times the tommand's tries by: so a result can record a time by that clock, such as when to try again, and a test's `FakeTimeProvider` moves it. `(tommand, failure) => ...` becomes `(tommand, givingUp) => ...`, reading `givingUp.Failure`. Only Compze implements `IGivingUpContext`, so it can give more later without breaking anyone.
 
 ## 0.37.1-alpha
