@@ -12,6 +12,7 @@
     </PackageReference>
     <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
     <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />

@@ -29,7 +29,7 @@ public class TessageHandlerRoster_specification : UniversalTestBase
 {
    IDependencyInjectionContainer? _container;
 
-   protected TessageHandlerRoster ComposeContainerWithEngineAndGetItsRoster(Action<LocalTessagingEngineBuilder> engine)
+   protected TessageHandlerRoster ComposeContainerWithEngineAndGetItsRoster(Action<ILocalTessagingEngineBuilder> engine)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.LocalTessagingEngine(engine);
@@ -95,7 +95,7 @@ public class TessageHandlerRoster_specification : UniversalTestBase
          Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTypermediaHandlers(handle => handle.Tommands
                           .ForTommand((HandledExactlyOnceTommand _) => {}))))
             .Must().Throw<Exception>()
-            .Which.Message.Must().Contain(typeof(HandledExactlyOnceTommand).FullName!).Contain(nameof(LocalTessagingEngineBuilder.RegisterTessageBusHandlers));
+            .Which.Message.Must().Contain(typeof(HandledExactlyOnceTommand).FullName!).Contain(nameof(ILocalTessagingEngineBuilder.RegisterTessageBusHandlers));
    }
 
    public class declaring_a_best_effort_handler_for_a_subscription_demanding_exactly_once_delivery_explodes_at_declaration : TessageHandlerRoster_specification

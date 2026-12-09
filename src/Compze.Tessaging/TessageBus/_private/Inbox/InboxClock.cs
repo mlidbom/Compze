@@ -1,5 +1,3 @@
-using Compze.Internals.SystemCE;
-
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
 ///<summary>The consumer's clock, the endpoint's <see cref="TimeProvider"/>, as one endpoint's inbox reads it: when scheduled work and<br/>
@@ -9,6 +7,10 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 sealed partial class InboxClock(TimeProvider clock)
 {
    readonly TimeProvider _clock = clock;
+
+   ///<summary>The endpoint's <see cref="System.TimeProvider"/> itself, which this clock reads, for consumer code the inbox hands the<br/>
+   /// endpoint's clock to, such as <see cref="AtLeastOnce.GivingUpContext"/>.</summary>
+   internal TimeProvider TimeProvider => _clock;
 
    internal DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
 

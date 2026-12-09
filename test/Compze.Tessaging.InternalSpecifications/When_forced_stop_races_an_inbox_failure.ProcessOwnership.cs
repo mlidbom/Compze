@@ -65,15 +65,15 @@ public partial class When_forced_stop_races_an_inbox_failure
          early.Message.Must().Contain(Receiver.Name).Contain("Work is still running").Contain("process lock is still held");
          timeout = (await InvokingAsync(() => endpoint.StopAsync().WaitAsync(Patience)).Must().ThrowAsync<TimeoutException>()).Which;
          early.Flatten().InnerExceptions.Must().SequenceEqual([fatal, timeout]);
-         (await InvokingAsync(() => host.Stopped.WaitAsync(Patience)).Must().ThrowAsync<EndpointStoppedOnFatalFailureException>()).Which.Must().Be(early);
+         (await InvokingAsync(() => host.Stopped.WaitAsync(Patience)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(early);
          endpoint.StoppingFinished.IsCompleted.Must().BeFalse();
          endpoint.ServiceLocator.Resolve<FatalFailures>().Report(laterFailure);
       }
       finally { receiver.Release.TrySetResult(); }
 
-      var finished = (await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(Patience)).Must().ThrowAsync<EndpointStoppedOnFatalFailureException>()).Which;
+      var finished = (await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(Patience)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
       finished.Flatten().InnerExceptions.Must().SequenceEqual([fatal, laterFailure, timeout]);
-      (await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<EndpointStoppedOnFatalFailureException>()).Which.Must().Be(finished);
+      (await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(finished);
       var disposal = (await InvokingAsync(() => host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync()).Must().ThrowAsync<AggregateException>()).Which;
       disposal.Flatten().InnerExceptions.Contains(laterFailure).Must().BeTrue();
    }

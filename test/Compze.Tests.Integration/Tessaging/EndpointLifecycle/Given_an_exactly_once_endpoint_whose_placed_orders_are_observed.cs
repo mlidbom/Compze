@@ -134,6 +134,65 @@ public class Given_an_exactly_once_endpoint_whose_placed_orders_are_observed : U
       [PCT] public void the_observer_has_observed_the_order_when_the_stop_completes() => _observedWhenTheStopCompleted.Must().Be(1);
    }
 
+   ///<summary>The stop would wait for the unit of work it runs in, which can't end before the stop does.</summary>
+   public class when_it_is_stopped_in_a_unit_of_work_that_has_placed_an_order : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
+   {
+      readonly EntityId _orderPlaced = EntityId.New();
+      bool _theStopHadFailedWhenItReturned;
+      string _theStopsFailure = "";
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
+         {
+            Order.Place(unitOfWork.TaggregateStoreUpdater(), _orderPlaced);
+            var stopping = _endpoint.StopAsync();
+            _theStopHadFailedWhenItReturned = stopping.IsFaulted;
+            _theStopsFailure = stopping.Exception?.InnerException?.Message ?? "";
+         });
+      }
+
+      [PCT] public void the_stop_has_failed_when_it_returns() => _theStopHadFailedWhenItReturned.Must().BeTrue();
+
+      [PCT] public void its_failure_says_that_it_could_never_complete_as_it_would_wait_for_the_unit_of_work_it_runs_in() =>
+         _theStopsFailure.Must().Contain($"was called in a unit of work that has published or sent through endpoint '{OrdersEndpointDeclaration.Name}' ({OrdersEndpointDeclaration.Id}), so it could never complete");
+
+      [PCT] public void the_endpoint_goes_on_running() => _endpoint.IsRunning.Must().BeTrue();
+
+      [PCT] public void the_order_the_unit_of_work_placed_is_stored() => TheOrderIsStored(_orderPlaced).Must().BeTrue();
+   }
+
+   ///<summary>The disposal's stop would wait for the unit of work it runs in, which can't end before the disposal does. The endpoint<br/>
+   /// owns its container, and disposes none of it under work that still runs.</summary>
+   public class when_it_is_disposed_in_a_unit_of_work_that_has_placed_an_order : Given_an_exactly_once_endpoint_whose_placed_orders_are_observed
+   {
+      readonly EntityId _orderPlaced = EntityId.New();
+      bool _theDisposalHadFailedWhenItReturned;
+      string _theDisposalsFailure = "";
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
+         {
+            Order.Place(unitOfWork.TaggregateStoreUpdater(), _orderPlaced);
+            var disposing = _endpoint.DisposeAsync().AsTask();
+            _theDisposalHadFailedWhenItReturned = disposing.IsFaulted;
+            _theDisposalsFailure = disposing.Exception?.InnerException?.Message ?? "";
+         });
+      }
+
+      [PCT] public void the_disposal_has_failed_when_it_returns() => _theDisposalHadFailedWhenItReturned.Must().BeTrue();
+
+      [PCT] public void its_failure_says_that_it_could_never_complete_as_it_would_wait_for_the_unit_of_work_it_runs_in() =>
+         _theDisposalsFailure.Must().Contain($"was called in a unit of work that has published or sent through endpoint '{OrdersEndpointDeclaration.Name}' ({OrdersEndpointDeclaration.Id}), so it could never complete");
+
+      [PCT] public void the_endpoint_goes_on_running() => _endpoint.IsRunning.Must().BeTrue();
+
+      [PCT] public void the_order_the_unit_of_work_placed_is_stored() => TheOrderIsStored(_orderPlaced).Must().BeTrue();
+   }
+
    void Place(PlaceAnOrder tommand, IUnitOfWorkResolver unitOfWork)
    {
       Order.Place(unitOfWork.TaggregateStoreUpdater(), tommand.OrderId);

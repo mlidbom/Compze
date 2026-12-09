@@ -2,9 +2,9 @@
 # says how. With no choices, as on a push, it chooses the full matrix.
 #
 # Each choice is a list separated by commas or spaces, and an empty one chooses every value: so PgSql,MySql for
-# -PersistenceLayers and nothing else chooses the PgSql and MySql jobs of every transport, on Linux, which is the only
-# operating system that runs them. A value CI doesn't have, such as a misspelled one, fails the script, and so does a
-# choice of no job at all.
+# -PersistenceLayers and nothing else chooses the PgSql and MySql jobs of every transport, on Linux and, for PgSql, on
+# Windows, which runs no MySql. A value CI doesn't have, such as a misspelled one, fails the script, and so does a choice
+# of no job at all.
 #
 # Writes linux= and windows=, each a JSON array of the chosen jobs for that operating system's matrix, to the step's outputs
 # (GITHUB_OUTPUT), and what it chose to the run's summary (GITHUB_STEP_SUMMARY), when it runs in a workflow.
@@ -27,7 +27,7 @@ $ErrorActionPreference = "Stop"
 AssertEveryPairIsTested
 $chosenJobs = @(SelectCiTestJobs $PersistenceLayers $Transports $OperatingSystems $TestFilter)
 if ($chosenJobs.Count -eq 0) {
-    throw "The choices choose no test job: no job of the full matrix has a persistence layer, transport and operating system that are each chosen. The database servers run on Linux only."
+    throw "The choices choose no test job: no job of the full matrix has a persistence layer, transport and operating system that are each chosen. Windows runs no MySql."
 }
 
 function MatrixOf([string]$OperatingSystem) {

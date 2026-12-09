@@ -32,6 +32,15 @@ namespace CompzeDevScripts
         /// </summary>
         public double OtherProcessorSeconds { get; set; }
 
+        /// <summary>
+        /// The most memory the processes in the command's <see cref="Job"/> had committed at once: their private memory, as
+        /// Windows counts it against the commit limit.
+        /// </summary>
+        public long PeakJobMemoryBytes { get; set; }
+
+        /// <summary>The most memory any one process in the command's <see cref="Job"/> had committed.</summary>
+        public long PeakProcessMemoryBytes { get; set; }
+
         public uint ExitCode { get; set; }
     }
 
@@ -54,12 +63,15 @@ namespace CompzeDevScripts
             var machineBusyTicks = MachineBusyTicks() - machineBusyTicksAtTheStart;
             var compilerServerTicks = compilerServersOutsideTheJob.ProcessorTicksSinceTheStart();
             var commandTicks = job.ProcessorTicks() + compilerServerTicks;
+            var memory = job.PeakMemory();
             return new CommandMeasurement
             {
                 ElapsedSeconds = stopwatch.Elapsed.TotalSeconds,
                 CommandProcessorSeconds = commandTicks * SecondsPerTick,
                 CompilerServerProcessorSeconds = compilerServerTicks * SecondsPerTick,
                 OtherProcessorSeconds = (machineBusyTicks - commandTicks) * SecondsPerTick,
+                PeakJobMemoryBytes = (long)memory.PeakJobMemoryUsed,
+                PeakProcessMemoryBytes = (long)memory.PeakProcessMemoryUsed,
                 ExitCode = exitCode
             };
         }
@@ -82,6 +94,7 @@ namespace CompzeDevScripts
         const uint CreateNoWindow = 0x08000000;
         const uint Infinite = 0xFFFFFFFF;
         const int JobObjectBasicAccountingInformationClass = 1;
+        const int JobObjectExtendedLimitInformationClass = 9;
 
         readonly IntPtr _handle;
 
@@ -116,9 +129,20 @@ namespace CompzeDevScripts
         /// <summary>The processor time of every process that has been in this job.</summary>
         public long ProcessorTicks()
         {
-            if (!Kernel32.QueryInformationJobObject(_handle, JobObjectBasicAccountingInformationClass, out var accounting, Marshal.SizeOf<Kernel32.JobAccounting>(), IntPtr.Zero))
+            if (!Kernel32.QueryInformationJobObject(_handle, JobObjectBasicAccountingInformationClass, out Kernel32.JobAccounting accounting, Marshal.SizeOf<Kernel32.JobAccounting>(), IntPtr.Zero))
                 throw new Win32Exception();
             return accounting.TotalUserTime + accounting.TotalKernelTime;
+        }
+
+        /// <summary>
+        /// The most memory the processes in this job have committed: all of them at once, and any one of them. Windows
+        /// keeps both for every job, with or without a limit on its memory.
+        /// </summary>
+        public Kernel32.JobExtendedLimits PeakMemory()
+        {
+            if (!Kernel32.QueryInformationJobObject(_handle, JobObjectExtendedLimitInformationClass, out Kernel32.JobExtendedLimits limits, Marshal.SizeOf<Kernel32.JobExtendedLimits>(), IntPtr.Zero))
+                throw new Win32Exception();
+            return limits;
         }
 
         public bool Contains(WatchedProcess process)
@@ -262,8 +286,25 @@ namespace CompzeDevScripts
         [DllImport("kernel32", SetLastError = true)]
         public static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
 
+        /// <summary>JOBOBJECT_EXTENDED_LIMIT_INFORMATION, which holds the peaks of a job's memory beside its limits.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        public struct JobExtendedLimits
+        {
+            public long PerProcessUserTimeLimit, PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinimumWorkingSetSize, MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass, SchedulingClass;
+            public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount, ReadTransferCount, WriteTransferCount, OtherTransferCount;
+            public UIntPtr ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed;
+        }
+
         [DllImport("kernel32", SetLastError = true)]
         public static extern bool QueryInformationJobObject(IntPtr job, int informationClass, out JobAccounting information, int length, IntPtr returnLength);
+
+        [DllImport("kernel32", SetLastError = true)]
+        public static extern bool QueryInformationJobObject(IntPtr job, int informationClass, out JobExtendedLimits information, int length, IntPtr returnLength);
 
         [DllImport("kernel32", SetLastError = true)]
         public static extern bool IsProcessInJob(SafeProcessHandle process, IntPtr job, out bool result);

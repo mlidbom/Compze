@@ -62,16 +62,18 @@ there rather than a throwaway project. A size that must not grow is specified as
   `-NoBuild` or `--no-build` silently uses the combinations of the last build.
 - Format: `PersistenceLayer:DIContainer:Transport` (one combination per line, `#` to comment out)
 - Default active combinations: `MySql:Microsoft` with each transport: `NamedPipes` and `Tcp`, the fastest of the server
-  layers in a run of the suite on each, 2026-12-05. CI tests every pair of pluggable components:
-  `.github/scripts/lib/CiTestJobs.ps1` says how.
+  layers in a run of the suite on each, 2026-12-05. CI tests every pair of pluggable components, on
+  Linux and on Windows, where it runs PgSql and MsSql, on the PostgreSQL and the SQL Server LocalDB that GitHub's
+  Windows image has: `.github/scripts/lib/CiTestJobs.ps1` says how.
 - What the DbPool service lends right now, and to which process: `compze-dbpool-service status`, or
   `compze-dbpool-service status --service threadripper:7531` for threadripper's.
 
 ## Testing policy
 
-- **Test thoroughly**: a change to code, or to anything the build or the tests read, isn't done until C-Test has
-  passed. A test assembly that C-Test skips counts as passed: what it loads is the same as in a run in which it passed.
-  A change to documents alone, or to comments alone, needs none of it.
+- **Test thoroughly**: a change to code, or to anything the build or the tests read, isn't done until the whole suite
+  has passed on it: in CI with `C-Verify-ReleaseCommit -Branch <branch>`, which runs nothing on this machine or on
+  threadripper, or with C-Test. A test assembly that C-Test skips counts as passed in its run: what it loads is the same
+  as in a run in which it passed. A change to documents alone, or to comments alone, needs none of it.
 - **Performance tests**: If they fail, rerun. Repeated failures are NOT acceptable — do not report success.
 - **`COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY`**: Set to `true` (the default in CI and `C-Test`) to run
   performance tests as stress tests only, disabling timing assertions. Set to `false` to re-enable timing checks.

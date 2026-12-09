@@ -87,6 +87,9 @@ public interface IEndpoint : IAsyncDisposable
    /// A fatal failure faults <see cref="Stopped"/> at that point. Stopping continues while the work holds its scopes.<br/>
    /// Disposal can be retried after that work ends if an earlier disposal timed out.</remarks>
    ///<param name="cancellationToken">Ends the graceful drain and requests cancellation of handlers.</param>
+   ///<exception cref="InvalidOperationException">It was called in a unit of work that has published or sent through the endpoint,<br/>
+   /// which the stop would wait for, and which can't end before the stop does. It throws at once, and the endpoint goes on<br/>
+   /// running. Disposing the endpoint in such a unit of work throws the same way, and disposes nothing.</exception>
    Task StopAsync(CancellationToken cancellationToken = default);
 
    ///<summary>Readiness: completes when this endpoint can reach a handler for every type in<br/>

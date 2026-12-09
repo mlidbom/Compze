@@ -59,3 +59,27 @@ class AccountListView : IDisposable
    public void Dispose() => _observation.Dispose();
 }
 #endregion
+
+#region ending_a_dynamic_observer_that_publishes
+class WelcomeMailer
+{
+   readonly IDynamicTeventObservation _observation;
+
+   public WelcomeMailer(IDynamicTeventObservers observers, IIndependentTeventPublisher publisher) =>
+      _observation = observers.ObserveTevents(observe => observe.ForTevent(async (IAccountRegistered registered) =>
+      {
+         Console.WriteLine($"Mailing a welcome to {registered.Email}");
+         await publisher.PublishAsync(new WelcomeMailed(registered.AccountId));
+      }));
+
+   //Before the engine stops: a welcome being mailed then publishes that it was, before the stop begins.
+   public Task EndAsync() => _observation.EndAsync();
+}
+#endregion
+
+public interface IWelcomeMailed : IAccountTevent;
+
+public class WelcomeMailed(Guid accountId) : IWelcomeMailed
+{
+   public Guid AccountId { get; private set; } = accountId;
+}

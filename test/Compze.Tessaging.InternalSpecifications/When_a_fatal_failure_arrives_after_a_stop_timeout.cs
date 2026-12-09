@@ -40,10 +40,10 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
          endpoint.Stopped.IsCompleted.Must().BeFalse();
          host.Stopped.IsCompleted.Must().BeFalse();
          endpoint.ServiceLocator.Resolve<FatalFailures>().Report(fatal);
-         var failure = (await InvokingAsync(() => endpoint.Stopped.WaitAsync(Patience)).Must().ThrowAsync<EndpointStoppedOnFatalFailureException>()).Which;
+         var failure = (await InvokingAsync(() => endpoint.Stopped.WaitAsync(Patience)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
          failure.Flatten().InnerExceptions.Must().SequenceEqual([fatal, timeout]);
          failure.Message.Must().Contain("loopback").Contain("process lock is still held");
-         (await InvokingAsync(() => host.Stopped.WaitAsync(Patience)).Must().ThrowAsync<EndpointStoppedOnFatalFailureException>()).Which.Must().Be(failure);
+         (await InvokingAsync(() => host.Stopped.WaitAsync(Patience)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(failure);
          other.Stopped.IsCompleted.Must().BeFalse();
 
          second.Release.TrySetResult();
@@ -64,7 +64,7 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
 
       await first.Finished.Task.WaitAsync(Patience);
       await InvokingAsync(() => running.WaitAsync(Patience)).Must().ThrowAsync<TessageOutcomeUnknownException>();
-      await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(Patience)).Must().ThrowAsync<EndpointStoppedOnFatalFailureException>();
+      await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(Patience)).Must().ThrowAsync<StoppedOnFatalFailureException>();
       await using var successorHost = CurrentTestsEndpointHost.Create(root);
       successorHost.RegisterEndpoint(new Owner(new HeldTuery()));
       await successorHost.StartAsync();

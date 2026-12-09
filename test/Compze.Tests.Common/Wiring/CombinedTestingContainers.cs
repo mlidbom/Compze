@@ -27,7 +27,7 @@ public static class CombinedTestingContainers
       @this.CreateTestingContainerBuilder()
            ._mutate(it => it.Registrar.CurrentTestsPluggableComponents());
 
-   public static IDependencyInjectionContainer CreateContainerForTesting(this DIContainer @this, Action<IComponentRegistrar> declareRequiredDomainTypeMappings, [InstantHandle] Action<IComponentRegistrar> setup, Action<LocalTessagingEngineBuilder>? composeEngine = null)
+   public static IDependencyInjectionContainer CreateContainerForTesting(this DIContainer @this, Action<IComponentRegistrar> declareRequiredDomainTypeMappings, [InstantHandle] Action<IComponentRegistrar> setup, Action<ILocalTessagingEngineBuilder>? composeEngine = null)
    {
       var builder = @this.CreateWithCurrentTestsPluggableComponents();
       builder.Registrar
@@ -41,7 +41,7 @@ public static class CombinedTestingContainers
 
    ///<summary>A container with a document db, a tevent store keeping the classes <paramref name="declareTeventStoreTaggregates"/> declares, and a<br/>
    /// LocalTessagingEngine, on the current test's pluggable components.</summary>
-   public static IDependencyInjectionContainer SetupTestingContainer(this DIContainer @this, Action<IComponentRegistrar> declareRequiredDomainTypeMappings, [InstantHandle] Action<IComponentRegistrar>? configureContainer = null, Action<LocalTessagingEngineBuilder>? composeEngine = null, Action<TeventStoreBuilder>? declareTeventStoreTaggregates = null) =>
+   public static IDependencyInjectionContainer SetupTestingContainer(this DIContainer @this, Action<IComponentRegistrar> declareRequiredDomainTypeMappings, [InstantHandle] Action<IComponentRegistrar>? configureContainer = null, Action<ILocalTessagingEngineBuilder>? composeEngine = null, Action<TeventStoreBuilder>? declareTeventStoreTaggregates = null) =>
       @this.CreateContainerForTesting(declareRequiredDomainTypeMappings, register =>
       {
          register.DocumentDb();

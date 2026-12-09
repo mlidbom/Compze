@@ -1,5 +1,4 @@
 using Compze.Contracts;
-using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading.ResourceAccess;
@@ -13,18 +12,14 @@ namespace Compze.Tessaging.Engine._private;
 /// drains them, and, in an exactly-once endpoint, is written before the endpoint gives up its process lock. From the close on, a unit<br/>
 /// of work that would begin publishing or sending is refused, inside itself, so it rolls back: nothing commits through an engine whose<br/>
 /// stop has begun.</summary>
-///<remarks>A unit of work admitted before the close goes on publishing and sending until it ends: the stop waits for it. A stop of a<br/>
-/// plain container's engine that doesn't complete reopens the admission (<see cref="ReopenAfterAStopThatDidNotComplete"/>), since<br/>
-/// the engine then goes on running. The admission stays closed while any other stop is under way, and for good once a stop has<br/>
-/// completed.</remarks>
+///<remarks>A unit of work admitted before the close goes on publishing and sending until it ends: the stop waits for it. The engine<br/>
+/// has one stop, final once begun, so the admission stays closed for good.</remarks>
 sealed class AdmissionOfUnitsOfWork
 {
-   internal static void RegisterWith(IComponentRegistrar registrar) =>
-      registrar.Register(Singleton.For<AdmissionOfUnitsOfWork>().CreatedBy(() => new AdmissionOfUnitsOfWork()));
-
    readonly IAwaitableThreadShared<NonThreadSafeState> _state = IAwaitableThreadShared.New(new NonThreadSafeState());
 
-   AdmissionOfUnitsOfWork() {}
+   ///<summary>Created by its <see cref="LocalTessagingEngine"/>, which owns it.</summary>
+   internal AdmissionOfUnitsOfWork() {}
 
    ///<summary>Admits <paramref name="unitOfWork"/>, which is about to publish or send <paramref name="tessage"/>. A unit of work admitted<br/>
    /// already stays admitted. Once a stop has closed the admission, a unit of work not admitted before it is refused: this throws an<br/>
@@ -52,11 +47,9 @@ sealed class AdmissionOfUnitsOfWork
    ///<param name="whatStops">What the stop stops, as the messages of the refusals name it, such as an endpoint by its name and id.</param>
    ///<param name="reportTheUnitsOfWorkItWaitsFor">Told which units of work the wait waits for, unless there are none, each described by<br/>
    /// what it first published or sent.</param>
-   ///<param name="cancellationToken">Ends the wait. The admission stays closed: a stop that doesn't complete reopens it with<br/>
-   /// <see cref="ReopenAfterAStopThatDidNotComplete"/>.</param>
    ///<param name="theUnitOfWorkTheStopRunsIn">The unit of work the stop runs in, if any, which the wait doesn't wait for: it can end only<br/>
    /// after the stop has.</param>
-   internal async Task CloseAsync(string whatStops, Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor, CancellationToken cancellationToken, UnitOfWorkId? theUnitOfWorkTheStopRunsIn = null)
+   internal async Task CloseAsync(string whatStops, Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor, UnitOfWorkId? theUnitOfWorkTheStopRunsIn)
    {
       var waitingFor = _state.Update(it =>
       {
@@ -64,12 +57,8 @@ sealed class AdmissionOfUnitsOfWork
          return it.TheUnitsOfWorkAdmittedBut(theUnitOfWorkTheStopRunsIn);
       });
       if(waitingFor.Count != 0) reportTheUnitsOfWorkItWaitsFor(waitingFor);
-      await _state.AwaitAsync(it => it.NoneAdmittedBut(theUnitOfWorkTheStopRunsIn), cancellationToken).caf();
+      await _state.AwaitAsync(it => it.NoneAdmittedBut(theUnitOfWorkTheStopRunsIn)).caf();
    }
-
-   ///<summary>Undoes the close of one stop that ended before it completed, cancelled or failed: the admission opens again unless<br/>
-   /// another stop is under way, or one has completed.</summary>
-   internal void ReopenAfterAStopThatDidNotComplete() => _state.Update(it => it.Reopen());
 
    static string RefusalBy(string whatStops, string whatItRefuses) =>
       $"{whatStops} has stopped, or is stopping, so it refuses a unit of work {whatItRefuses}, and the unit of work rolls back. A unit of work that "
@@ -86,9 +75,8 @@ sealed class AdmissionOfUnitsOfWork
    class NonThreadSafeState
    {
       readonly Dictionary<UnitOfWorkId, ITessage> _firstTessageOfEachAdmitted = [];
-      int _stopsUnderWay;
 
-      ///<summary>What the latest stop that closed the admission stops, while the admission is closed; null while it is open.</summary>
+      ///<summary>What the stop that closed the admission stops, once it has; null while the admission is open.</summary>
       internal string? WhatStops { get; private set; }
 
       internal bool NoneAdmittedBut(UnitOfWorkId? unitOfWork) => _firstTessageOfEachAdmitted.Keys.All(it => it == unitOfWork);
@@ -105,17 +93,7 @@ sealed class AdmissionOfUnitsOfWork
 
       internal void Release(UnitOfWorkId unitOfWork) => State.Assert(_firstTessageOfEachAdmitted.Remove(unitOfWork));
 
-      internal void Close(string whatStops)
-      {
-         _stopsUnderWay++;
-         WhatStops = whatStops;
-      }
-
-      internal void Reopen()
-      {
-         State.Assert(_stopsUnderWay > 0);
-         if(--_stopsUnderWay == 0) WhatStops = null;
-      }
+      internal void Close(string whatStops) => WhatStops = whatStops;
 
       ///<summary>The units of work admitted but <paramref name="unitOfWork"/>, each described by what it first published or sent.</summary>
       internal IReadOnlyList<string> TheUnitsOfWorkAdmittedBut(UnitOfWorkId? unitOfWork) =>

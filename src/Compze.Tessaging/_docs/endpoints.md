@@ -66,6 +66,10 @@ that can register only that kind, so a handler of the wrong kind can't be regist
 | `RequiredPeers`, `PeersNotQueuedFor`, `HandlerAvailabilityPatience` | how it treats other endpoints: see [Delivery guarantees](delivery-guarantees.md) and [Readiness and waiting sends](readiness-and-waiting-sends.md) | both |
 | `Declare` | anything else, on the endpoint's whole builder, such as a tevent store | both |
 
+The builder `Declare` gets is an `ILocalTessagingEngineBuilder` too, the interface a container without endpoints
+declares its engine through: so a method that takes one declares an application's handlers for both. See
+[Tessaging in one process](in-one-process.md#composing-the-engine).
+
 A best-effort endpoint's declaration has no overrides for exactly-once handlers: it has no database to deliver them
 exactly once with. A subscription in the wrong override fails when the endpoint is built, naming the override it
 belongs in.
@@ -153,6 +157,12 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
   grace period. Cancelling the token passed to `IEndpoint.StopAsync` ends that grace period early and signals
   active calls and inbox tries.
+- **Not within a unit of work that has published or sent through the endpoint.** Calling `StopAsync`, or disposing the
+  endpoint, in such a unit of work throws at once and leaves the endpoint running: the stop would wait for that unit of
+  work, which can't end before the stop does.
+- **Observers that publish.** Once the stop has drained the inbox, the endpoint refuses every publication, an
+  observer's too. A dynamic observer whose publications must be done first is ended with `EndAsync` before the stop:
+  see [dynamic observers](observing-tevents.md#dynamic-observers).
 - **The application's own units of work aren't stopped by the endpoint's stop.** A stop cancels and joins the units of
   work the endpoint runs: its handlers' in its inbox, and those of the calls it admitted. A unit of work the application
   runs itself, such as through `IIndependentLocalTypermediaNavigator` or `IIndependentTommandSender`, is neither
