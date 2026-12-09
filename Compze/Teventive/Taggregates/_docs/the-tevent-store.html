@@ -116,7 +116,11 @@ constructor only passes on to its base class, such as <code>userId</code> in the
 <a href="taggregate-stores.html#a-taggregate-both-stores-can-keep"><code>Registered</code></a> tevent, does no harm, since the store
 restores the ids itself.</li>
 <li><strong>A property whose type is an interface or a base class</strong> keeps the type of the value it holds, by its type identity,
-so that type is mapped too.</li>
+so that type is mapped too. Except for a collection that the interface reads back as a collection of its own type
+without one: a <code>List&lt;T&gt;</code>, <code>HashSet&lt;T&gt;</code> or <code>Dictionary&lt;TKey, TValue&gt;</code> behind the BCL's collection interface of the
+same kind, such as <code>IReadOnlyList&lt;T&gt;</code>, or the list a collection expression, such as <code>[]</code> or <code>[a, b]</code>, makes for the
+list interface it is declared as. It is written as it is, and its item types need no mapping. Any other collection
+keeps its type, an array included.</li>
 </ul>
 <h2 id="composing-it">Composing it</h2>
 <pre><code class="lang-csharp">IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();

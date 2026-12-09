@@ -108,8 +108,13 @@ Whatever they share, such as a cache in a static field or in a service, must be 
 the user's own, so it is serialized as Compze serializes every type of a consumer's it keeps, by the serializer of
 snapshots the container registers: <code>SystemTextJsonTaggregateSnapshotSerializer()</code>. A polymorphic value in it is written
 with the <code>TypeId</code> the type map gives its type, so that the type can be renamed freely, at the cost of one line mapping
-it. The snapshot type itself needs none. A stored member that the snapshot type doesn't have fails the load, naming
-it. A member removed from the type on purpose is named on it, with <code>[RemovedMembers(&quot;Discount&quot;)]</code>, and then skipped.</li>
+it. A unit of work that would store a value of a type that isn't mapped fails, naming the type and its assembly. The
+snapshot type itself needs none, and nor does a collection that its interface reads back as a collection of its own
+type: a <code>List&lt;T&gt;</code>, <code>HashSet&lt;T&gt;</code> or <code>Dictionary&lt;TKey, TValue&gt;</code> behind the BCL's collection interface of the same kind,
+such as <code>IReadOnlyList&lt;T&gt;</code>, or the list a collection expression, such as <code>[]</code> or <code>[a, b]</code>, makes for the list
+interface it is declared as. It is written as it is, and its item types need no mapping. A stored member that the
+snapshot type doesn't have fails the load, naming it. A member removed from the type on purpose is named on it, with
+<code>[RemovedMembers(&quot;Discount&quot;)]</code>, and then skipped.</li>
 </ul>
 <h2 id="kept-in-json-files">Kept in JSON files</h2>
 <pre><code class="lang-csharp">IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
