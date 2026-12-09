@@ -46,6 +46,9 @@ public class When_cancelling_an_exactly_once_publication : EndpointHostTestBase
    Task WithAnUncommittedPublication(Func<Task> action) =>
       BackendEndPoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async first =>
       {
+         //refactor: This publishes MyTaggregate's tevent from outside MyTaggregate (CompzeTeventive0007), as PublishIndependently does, for the
+         //   fixture's handlers and observers of exactly-once tevents count only MyTaggregate's. The fixture should give its endpoints handlers
+         //   and observers of a plain exactly-once tevent, which this specification would publish instead.
          await first.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyTaggregateTevent.Created(EntityId.New()));
          using var separateTransaction = new TransactionScope(TransactionScopeOption.Suppress, TransactionScopeAsyncFlowOption.Enabled);
          await action();
