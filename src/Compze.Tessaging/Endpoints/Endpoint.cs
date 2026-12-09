@@ -9,6 +9,7 @@ using Compze.Internals.Logging;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Engine._private;
 using Compze.Tessaging._private.HandlerAvailability;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
@@ -48,6 +49,7 @@ public abstract partial class Endpoint : IEndpoint
    readonly IHandlerAvailability _handlerAvailability;
    readonly IBackgroundExceptionReporter _backgroundExceptionReporter;
    readonly FatalFailures _fatalFailures;
+   readonly LocalTessagingEngine _engine;
 
    //Only one startup mutates the endpoint at once. Stop is requested independently, and joins a startup
    //that already passed its stop check before it runs teardown or releases the process lock.
@@ -91,6 +93,7 @@ public abstract partial class Endpoint : IEndpoint
       _handlerAvailability = ServiceLocator.Resolve<IHandlerAvailability>();
       _backgroundExceptionReporter = ServiceLocator.Resolve<IBackgroundExceptionReporter>();
       _fatalFailures = ServiceLocator.Resolve<FatalFailures>();
+      _engine = ServiceLocator.Resolve<LocalTessagingEngine>();
       _stoppingOnTheFirstFatalFailure = StopOnTheFirstFatalFailureAsync();
    }
 
@@ -303,7 +306,11 @@ public abstract partial class Endpoint : IEndpoint
    /// is. The best-effort endpoint has no inbox, so the base registers nothing.</summary>
    private protected virtual CancellationTokenRegistration StopHandlingInTheInboxWhenCancelled(CancellationToken cancellationToken) => default;
 
-   public Task StopAsync(CancellationToken cancellationToken = default) => StartOrJoinTheStopAsync(StopStarter.ACallOfStopAsync, cancellationToken);
+   public async Task StopAsync(CancellationToken cancellationToken = default)
+   {
+      _engine.AssertCanBeStoppedFrom(UnitOfWorkId.OfTheAmbientTransaction(), $"{nameof(IEndpoint)}.{nameof(IEndpoint.StopAsync)}", $"endpoint '{_configuration.Name}' ({Id})");
+      await StartOrJoinTheStopAsync(StopStarter.ACallOfStopAsync, cancellationToken).caf();
+   }
 
    ///<summary>Stops the endpoint as disposal does, the endpoint's own or its host's: a stop this starts is disposal's, so<br/>
    /// disposal throws what that stop fails on (<see cref="ThrowWhatDisposalFailedOn"/>).</summary>

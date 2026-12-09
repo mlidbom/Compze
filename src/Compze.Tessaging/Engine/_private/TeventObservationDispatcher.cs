@@ -1,6 +1,5 @@
 using Compze.Tessaging.TessageBus._private;
 using Compze.Contracts;
-using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
@@ -29,8 +28,8 @@ namespace Compze.Tessaging.Engine._private;
 /// observers and observers need the container's scopes: the engine's stop, an endpoint's or a plain container's<br/>
 /// (<see cref="ILocalTessagingEngine.StopAsync"/>), first closes the <see cref="AdmissionOfUnitsOfWork"/> and waits for the units<br/>
 /// of work it admitted, then reaches <see cref="StopAsync"/>, after which nothing more can be queued. For a composition whose<br/>
-/// engine hasn't stopped when its container is disposed, the container runs that stop as the first step of its disposal: this<br/>
-/// adds it to the container's <see cref="StopsThatPrecedeDisposal"/> as it is created.</remarks>
+/// engine hasn't stopped when its container is disposed, the container runs that stop as the first step of its disposal: the<br/>
+/// <see cref="LocalTessagingEngine"/> that owns this sees to it.</remarks>
 ///<remarks>Two kinds of observer have queues here: composed observers, declared at composition, from the<br/>
 /// <see cref="TessageHandlerRoster"/>, whose list never changes, and dynamic observers, created through <see cref="ObserveTevents"/>,<br/>
 /// whose list changes as they are created and disposed. The dynamic list is replaced whole under <see cref="_dynamicObserversMonitor"/>, and read without it, so<br/>
@@ -40,9 +39,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
 {
    ///<summary>How long a drain waits for each observer's queue to empty, unless told otherwise.</summary>
    internal static readonly WaitTimeout PatienceWithEachObserverQueue = WaitTimeout.Seconds(30);
-   const string WhatTheContainersDisposalStops = "The Tessaging engine of the container, which the container's disposal stopped";
 
-   readonly AdmissionOfUnitsOfWork _admission;
    readonly IReadOnlyList<ObserverDispatchQueue> _composedObserverQueues;
    readonly bool _isTheEngineOfAnEndpoint;
    readonly IReadOnlyList<Type> _teventTypesSubscribedForDynamicObservers;
@@ -61,18 +58,19 @@ sealed partial class TeventObservationDispatcher : IDisposable
    ///<summary>Whether <see cref="Dispose"/> found the dispatch not stopped, and so ended its queues: nothing can be queued since.</summary>
    volatile bool _wasDisposedUnstopped;
 
-   internal TeventObservationDispatcher(TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, AdmissionOfUnitsOfWork admission, StopsThatPrecedeDisposal stopsThatPrecedeTheContainersDisposal)
+   internal TeventObservationDispatcher(TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner)
    {
       _scopeFactory = scopeFactory;
       _backgroundExceptionReporter = backgroundExceptionReporter;
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _taskRunner = taskRunner;
-      _admission = admission;
       _composedObserverQueues = [..roster.TeventObserverRegistrations.Select(NewQueueFor)];
       _isTheEngineOfAnEndpoint = roster.IsTheEngineOfAnEndpoint;
       _teventTypesSubscribedForDynamicObservers = roster.TeventTypesSubscribedForDynamicObservers;
-      stopsThatPrecedeTheContainersDisposal.Add(StopTheEngineUnlessItHasStoppedAsync);
    }
+
+   ///<summary>Whether <see cref="StopAsync"/> has completed: nothing more can be queued for the observers.</summary>
+   internal bool HasStopped => _hasStopped;
 
    ///<summary>Collects <paramref name="wrappedTevent"/>, published in <paramref name="unitOfWork"/>, for its observers: the unit of<br/>
    /// work's tevents are queued together, in the order published, when it commits, so an observer of each unit of work gets them<br/>
@@ -196,22 +194,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
       _hasStopped = true;
    }
 
-   ///<summary>The engine's stop, which the container runs as the first step of its disposal, while it still begins the scopes the<br/>
-   /// observers run in: for a container disposed without <see cref="ILocalTessagingEngine.StopAsync"/>, or an endpoint whose stop<br/>
-   /// didn't complete, it does what that stop does. Once the engine has stopped, or this was disposed unstopped, it does nothing.</summary>
-   ///<remarks>A container disposed in a unit of work of its own, as when its owner disposes it while that work still runs, can't<br/>
-   /// wait for that unit of work, which ends only after the disposal: the stop waits for every other. The unit of work then commits<br/>
-   /// or rolls back after the container is disposed. If it commits, the commit throws afterwards, since no observer can observe its<br/>
-   /// tevents any more.</remarks>
-   async Task StopTheEngineUnlessItHasStoppedAsync()
-   {
-      if(_hasStopped || _wasDisposedUnstopped) return;
-      var theUnitOfWorkTheDisposalRunsIn = UnitOfWorkId.OfTheAmbientTransaction();
-      await _admission.CloseAsync(WhatTheContainersDisposalStops, static _ => {}, CancellationToken.None, theUnitOfWorkTheDisposalRunsIn).caf();
-      await StopAsync(WhatTheContainersDisposalStops, PatienceWithEachObserverQueue, CancellationToken.None, theUnitOfWorkTheDisposalRunsIn).caf();
-   }
-
-   ///<summary>Disposed by its container after the container has stopped it (<see cref="StopTheEngineUnlessItHasStoppedAsync"/>),<br/>
+   ///<summary>Disposed by its container after the container has stopped its engine (<see cref="LocalTessagingEngine"/>),<br/>
    /// it has nothing left to do. It is disposed unstopped only when that stop failed, such as on an observer that hangs, or when the<br/>
    /// service provider of the container that underlies Compze's is disposed directly, bypassing Compze's container. The container<br/>
    /// refuses new scopes from the moment its disposal begins, so it then can't run the observers: it drops what is queued for them,<br/>

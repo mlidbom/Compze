@@ -36,11 +36,9 @@ public static class LocalTessagingEngineRegistrar
       var engineBuilder = new LocalTessagingEngineBuilder();
       build(engineBuilder);
 
-      //A plain container has no testing host to await its at-rest, so the engine's observation bookkeeping reports to the null
-      //device. (An endpoint composition declares the tracker its testing host hands it instead.)
-      @this.Register(Singleton.For<ITessagesInFlightTracker>().Instance(new NullOpTessagesInFlightTracker()));
-      @this.RegisterLocalTessagingEngineCore(engineBuilder.HandlerRegistrations);
-      @this.Register(Singleton.For<ILocalTessagingEngine>().CreatedBy((AdmissionOfUnitsOfWork admission, TeventObservationDispatcher observationDispatcher) => new LocalTessagingEngine(admission, observationDispatcher)));
+      //A plain container has no testing host to await its at-rest, so the engine's observation bookkeeping reports to the null device.
+      @this.RegisterLocalTessagingEngineCore(engineBuilder.HandlerRegistrations, new NullOpTessagesInFlightTracker());
+      @this.Register(Singleton.For<ILocalTessagingEngine>().CreatedBy((LocalTessagingEngine engine) => engine));
       return @this.UnitOfWorkTeventPublisher()
                   .IndependentTeventPublisher()
                   .LocalTypermediaNavigatorSession()

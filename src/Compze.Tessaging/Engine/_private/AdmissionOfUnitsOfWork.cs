@@ -1,5 +1,4 @@
 using Compze.Contracts;
-using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading.ResourceAccess;
@@ -19,12 +18,10 @@ namespace Compze.Tessaging.Engine._private;
 /// completed.</remarks>
 sealed class AdmissionOfUnitsOfWork
 {
-   internal static void RegisterWith(IComponentRegistrar registrar) =>
-      registrar.Register(Singleton.For<AdmissionOfUnitsOfWork>().CreatedBy(() => new AdmissionOfUnitsOfWork()));
-
    readonly IAwaitableThreadShared<NonThreadSafeState> _state = IAwaitableThreadShared.New(new NonThreadSafeState());
 
-   AdmissionOfUnitsOfWork() {}
+   ///<summary>Created by its <see cref="LocalTessagingEngine"/>, which owns it.</summary>
+   internal AdmissionOfUnitsOfWork() {}
 
    ///<summary>Admits <paramref name="unitOfWork"/>, which is about to publish or send <paramref name="tessage"/>. A unit of work admitted<br/>
    /// already stays admitted. Once a stop has closed the admission, a unit of work not admitted before it is refused: this throws an<br/>

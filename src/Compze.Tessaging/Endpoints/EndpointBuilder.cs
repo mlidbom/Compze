@@ -316,8 +316,7 @@ public abstract class EndpointBuilder
                          Singleton.For<EndpointInstance>().CreatedBy((EndpointConfiguration configuration) => EndpointInstance.CreatedNow(configuration.Id)),
                          Singleton.For<AdministrationSettings>().Instance(_administration),
                          Singleton.For<InboxClock>().CreatedBy((TimeProvider clock) => new InboxClock(clock)),
-                         Singleton.For<HandlerAvailabilityPatience>().Instance(_handlerAvailabilityPatience),
-                         Singleton.For<ITessagesInFlightTracker>().Instance(_tessagesInFlightTracker ?? new NullOpTessagesInFlightTracker()));
+                         Singleton.For<HandlerAvailabilityPatience>().Instance(_handlerAvailabilityPatience));
 
       EndpointInformationQueryExecutor.RegisterWith(Registrar);
 
@@ -325,7 +324,7 @@ public abstract class EndpointBuilder
       _registerSerializer?.Invoke(Registrar);
 
       //The engine and its application-facing interfaces — the same core a plain container's LocalTessagingEngine composes.
-      Registrar.RegisterLocalTessagingEngineCore(_engine.HandlerRegistrations)
+      Registrar.RegisterLocalTessagingEngineCore(_engine.HandlerRegistrations, _tessagesInFlightTracker ?? new NullOpTessagesInFlightTracker())
                .UnitOfWorkTeventPublisher()
                .IndependentTeventPublisher()
                .LocalTypermediaNavigatorSession()

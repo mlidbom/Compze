@@ -131,8 +131,8 @@ public abstract partial class Endpoint
             await PhaseAsync("stopping its transport", _endpoint.StopListeningAsync).caf();
             await PhaseAsync("draining its inbox", () => _endpoint.DrainTheInboxAsync(_abortDrain.Token)).caf();
             await PhaseAsync("draining administration tevents", () => _endpoint.ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync()).caf();
-            await PhaseAsync("closing it to units of work that would begin publishing or sending", () => _endpoint.ServiceLocator.Resolve<AdmissionOfUnitsOfWork>().CloseAsync(WhatItsStopStops, unitsOfWork => ReportStopPhase(WaitingForTheUnitsOfWorkAdmitted(unitsOfWork)), CancellationToken.None)).caf();
-            await PhaseAsync("draining tevent observers", () => _endpoint.ServiceLocator.Resolve<TeventObservationDispatcher>().StopAsync(WhatItsStopStops, WaitTimeout.Infinite, CancellationToken.None)).caf();
+            await PhaseAsync("closing it to units of work that would begin publishing or sending", () => _endpoint._engine.CloseTheAdmissionOfUnitsOfWorkAsync(WhatItsStopStops, unitsOfWork => ReportStopPhase(WaitingForTheUnitsOfWorkAdmitted(unitsOfWork)), CancellationToken.None)).caf();
+            await PhaseAsync("draining tevent observers", () => _endpoint._engine.DrainTheObserversForGoodAsync(WhatItsStopStops, WaitTimeout.Infinite, CancellationToken.None)).caf();
          }
          finally
          {
