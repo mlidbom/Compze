@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.MicrosoftSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.12.5-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.4-alpha (was 0.16.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.12.4-alpha
 
 - Internal: recognizes the failure of a transaction SQL Server rolled back as a deadlock's victim, error 1205, also inside the failures that wrap it, for Compze's other SQL Server packages. Nothing changes for consumers.
