@@ -38,7 +38,7 @@ public abstract partial class EndpointHostTestBase
          .ForTommand((MyExactlyOnceTommand _) => _fixture.MyExactlyOnceTommandHandlerThreadGate.AwaitPassThroughAsync());
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyExactlyOnceTevent _) => _fixture.TeventHandlerThreadGate.AwaitPassThroughAsync())
+         .ForTevent((IMyExactlyOnceTevent _) => _fixture.MyExactlyOnceTeventLocalHandlerThreadGate.AwaitPassThroughAsync())
          .ForTevent((IMyTaggregateTevent _) => _fixture.MyLocalTaggregateTeventHandlerThreadGate.AwaitPassThrough());
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle

@@ -42,7 +42,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
    public IThreadGate MyTaggregateTeventBackendObserverThreadGate { get; }
    public IThreadGate MyTaggregateTeventRemoteObserverThreadGate { get; }
    public IThreadGate MyBestEffortTeventRemoteObserverThreadGate { get; }
-   public IThreadGate TeventHandlerThreadGate { get; }
+   public IThreadGate MyExactlyOnceTeventLocalHandlerThreadGate { get; }
    public IThreadGate TueryHandlerThreadGate { get; }
 
    ///<summary>Every <see cref="IMyBestEffortTevent"/> the Remote endpoint's handler has received, in handling order — best-effort delivery promises in-order arrival within a connected session.</summary>
@@ -75,7 +75,7 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
          MyTaggregateTeventBackendObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyTaggregateTeventBackendObserverThreadGate)),
          MyTaggregateTeventRemoteObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyTaggregateTeventRemoteObserverThreadGate)),
          MyBestEffortTeventRemoteObserverThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyBestEffortTeventRemoteObserverThreadGate)),
-         TeventHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(TeventHandlerThreadGate)),
+         MyExactlyOnceTeventLocalHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(MyExactlyOnceTeventLocalHandlerThreadGate)),
          TueryHandlerThreadGate = IThreadGate.NewOpen(_timeout, nameof(TueryHandlerThreadGate))
       ];
    }
