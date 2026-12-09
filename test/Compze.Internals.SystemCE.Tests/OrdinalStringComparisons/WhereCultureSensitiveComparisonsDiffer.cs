@@ -17,16 +17,17 @@ static class WhereCultureSensitiveComparisonsDiffer
    ///<summary>The letter é, U+00E9, as one char.</summary>
    internal const char EWithAnAcuteAccent = (char)0x00E9;
 
-   ///<summary>The result of <paramref name="comparison"/>, run with the Turkish culture as the current culture.<br/>
+   ///<summary>The result of <paramref name="operation"/>, run with the Turkish culture as the current culture.<br/>
    /// In Turkish, the uppercase of i is I with a dot above, and I is the uppercase of the dotless i,<br/>
-   /// so a culture-sensitive comparison that ignores case finds "file" and "FILE" unequal there.</summary>
-   internal static bool InTheTurkishCulture(Func<bool> comparison)
+   /// so a culture-sensitive comparison that ignores case finds "file" and "FILE" unequal there,<br/>
+   /// and lower-casing "FILE" by the current culture's rules gives "fıle", with a dotless i.</summary>
+   internal static TResult InTheTurkishCulture<TResult>(Func<TResult> operation)
    {
       var originalCulture = CultureInfo.CurrentCulture;
       CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
       try
       {
-         return comparison();
+         return operation();
       }
       finally
       {

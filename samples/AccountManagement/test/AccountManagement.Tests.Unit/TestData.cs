@@ -1,10 +1,9 @@
+using Compze.Internals.SystemCE;
 using Xunit;
 
 
 // ReSharper disable once CheckNamespace
 namespace AccountManagement;
-
-#pragma warning disable CA1308 // Normalize strings to uppercase
 
 static class TestData
 {
@@ -19,7 +18,7 @@ static class TestData
          public static readonly string ShorterThanFourCharacters = ValidPassword[..3];
          public const string BorderedByWhiteSpaceAtEnd = $"{ValidPassword} ";
          const string BorderedByWhiteSpaceAtBeginning = $" {ValidPassword}";
-         public static readonly string MissingUpperCaseCharacter = ValidPassword.ToLowerInvariant();
+         public static readonly string MissingUpperCaseCharacter = ValidPassword.ToLowerInvariantIntentional();
          public static readonly string MissingLowercaseCharacter = ValidPassword.ToUpperInvariant();
 
          public static readonly string?[] All =
