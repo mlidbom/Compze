@@ -15,7 +15,7 @@ abstract class NonTransactionalTommandRegistration
    internal abstract TimeSpan CancelTryAfter { get; }
    internal abstract Task<TommandHandlerResult> InvokeAsync(IAtLeastOnceTommand tommand, IScopeResolver scope, TommandTryLifetime lifetime);
    internal abstract ITommandRetryDecision AfterFailure(IAtLeastOnceTommand tommand, IFailedTommandAttempt failure);
-   internal abstract TommandHandlerResult OnGivingUp(IAtLeastOnceTommand tommand, HandlingFailure failure);
+   internal abstract TommandHandlerResult OnGivingUp(IAtLeastOnceTommand tommand, IGivingUpContext context);
 
    internal static NonTransactionalTommandRegistration For<TTommand>(Func<TTommand, IScopeResolver, Func<TommandHandlerResult>> bind, TommandExecutionPolicy<TTommand> policy)
       where TTommand : IAtLeastOnceTommand =>
@@ -63,7 +63,7 @@ abstract class NonTransactionalTommandRegistration
       internal override TimeSpan CancelTryAfter => _policy.CancelTryAfter;
       internal override Task<TommandHandlerResult> InvokeAsync(IAtLeastOnceTommand tommand, IScopeResolver scope, TommandTryLifetime lifetime) => _invoke((TTommand)tommand, scope, lifetime);
       internal override ITommandRetryDecision AfterFailure(IAtLeastOnceTommand tommand, IFailedTommandAttempt failure) => _policy.RetryPolicy.AfterFailure((TTommand)tommand, failure);
-      internal override TommandHandlerResult OnGivingUp(IAtLeastOnceTommand tommand, HandlingFailure failure)
-         => _policy.OnGivingUp is {} produce ? produce((TTommand)tommand, failure) : new TommandHandlerResult();
+      internal override TommandHandlerResult OnGivingUp(IAtLeastOnceTommand tommand, IGivingUpContext context)
+         => _policy.OnGivingUp is {} produce ? produce((TTommand)tommand, context) : new TommandHandlerResult();
    }
 }
