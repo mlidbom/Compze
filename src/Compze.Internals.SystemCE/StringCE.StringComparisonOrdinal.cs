@@ -44,6 +44,14 @@ public static partial class StringCE
       /// by an <see cref="StringComparison.Ordinal">ordinal</see> comparison: char by char, case-sensitive, by no culture's rules.</summary>
       public int IndexOfOrdinal(string value) => @this.IndexOf(value, StringComparison.Ordinal);
 
+      ///<summary>The index of the first occurrence of <paramref name="character"/> in the string at or after <paramref name="startIndex"/>,<br/>
+      /// or -1 when it has none there, by an <see cref="StringComparison.Ordinal">ordinal</see> comparison: char by char, case-sensitive, by no culture's rules.</summary>
+      public int IndexOfOrdinal(char character, int startIndex) => @this.IndexOf(character, startIndex, StringComparison.Ordinal);
+
+      ///<summary>The index of the first occurrence of <paramref name="value"/> in the string at or after <paramref name="startIndex"/>,<br/>
+      /// or -1 when it has none there, by an <see cref="StringComparison.Ordinal">ordinal</see> comparison: char by char, case-sensitive, by no culture's rules.</summary>
+      public int IndexOfOrdinal(string value, int startIndex) => @this.IndexOf(value, startIndex, StringComparison.Ordinal);
+
       ///<summary>The index of the last occurrence of <paramref name="character"/> in the string, or -1 when it has none,<br/>
       /// by an <see cref="StringComparison.Ordinal">ordinal</see> comparison: char by char, case-sensitive, by no culture's rules.</summary>
       public int LastIndexOfOrdinal(char character) => @this.LastIndexOf(character, StringComparison.Ordinal);

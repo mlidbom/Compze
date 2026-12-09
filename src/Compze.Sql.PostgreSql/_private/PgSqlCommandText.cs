@@ -1,3 +1,5 @@
+using Compze.Internals.SystemCE;
+
 namespace Compze.Sql.PostgreSql._private;
 
 ///<summary>The text of a PostgreSQL command, as far as telling how many statements it holds: a semicolon ends a statement, except<br/>
@@ -96,7 +98,7 @@ static class PgSqlCommandText
 
    static int AfterTheDollarQuoted(string text, int position, string tag)
    {
-      var closing = text.IndexOf(tag, position + tag.Length, StringComparison.Ordinal);
+      var closing = text.IndexOfOrdinal(tag, position + tag.Length);
       return closing < 0 ? text.Length : closing + tag.Length;
    }
 
