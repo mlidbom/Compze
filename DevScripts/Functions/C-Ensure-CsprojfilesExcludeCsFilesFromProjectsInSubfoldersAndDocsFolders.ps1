@@ -47,7 +47,7 @@ function C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolder
   <!-- Exclude _docs files from compilation but keep them visible.
        $maintainedBy -->
   <ItemGroup>
-$($lines -join "`r`n")
+$($lines -join "`n")
   </ItemGroup>
 "@
     }
@@ -65,7 +65,7 @@ $($lines -join "`r`n")
   <!-- Exclude subdirectories that have their own .csproj files to prevent compilation errors.
        $maintainedBy -->
   <ItemGroup>
-$($lines -join "`r`n")
+$($lines -join "`n")
   </ItemGroup>
 "@
     }
@@ -78,12 +78,12 @@ $($lines -join "`r`n")
         $found = [regex]::Matches($content, $sectionPattern)
         if ($found.Count -eq 0) {
             if (-not $section) { return $content }
-            return $content -replace '\s*</Project>\s*$', "`r`n$section`r`n</Project>"
+            return $content -replace '\s*</Project>\s*$', "`n$section`n</Project>"
         }
 
         for ($index = $found.Count - 1; $index -ge 0; $index--) {
             $match = $found[$index]
-            $replacement = if ($index -eq 0 -and $section) { "`r`n$section" } else { '' }
+            $replacement = if ($index -eq 0 -and $section) { "`n$section" } else { '' }
             $content = $content.Remove($match.Index, $match.Length).Insert($match.Index, $replacement)
         }
         return $content
