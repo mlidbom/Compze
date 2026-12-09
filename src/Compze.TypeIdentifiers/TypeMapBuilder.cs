@@ -37,6 +37,15 @@ public sealed class TypeMapBuilder
    // trusted tokens here — no scan of the currently-loaded assemblies, which would miss any framework assembly loaded later.
    readonly HashSet<string> _stablePublicKeyTokens = [..MicrosoftPublicKeyTokens];
 
+   ///<summary>A builder that has declared nothing yet but what every map has: the mappings of the types of Compze.Internals.SystemCE that a<br/>
+   /// consumer may store or send, such as a <see cref="Compze.Internals.SystemCE.CollectionsCE.GenericCE.ListWithValueEquality{T}"/>, which<br/>
+   /// can't declare its own, as Compze.TypeIdentifiers is built on it.</summary>
+   public TypeMapBuilder()
+   {
+      DeclareStrategyFor(SystemCEAssemblyTypeMapper.Assembly, AssemblyTypeIdentityStrategy.MappedToDeclaredGuids);
+      AddTheMappingsDeclaredBy(new SystemCEAssemblyTypeMapper(), SystemCEAssemblyTypeMapper.Assembly);
+   }
+
    /// <summary>Declares that the types of the assembly containing <typeparamref name="T"/> are mapped to the GUIDs that
    /// assembly declares — see <see cref="MapTypesFromAssembly"/>.</summary>
    public TypeMapBuilder MapTypesFromAssemblyContaining<T>()
@@ -55,10 +64,15 @@ public sealed class TypeMapBuilder
    /// </summary>
    public TypeMapBuilder MapTypesFromAssembly(Assembly assembly)
    {
-      if(!DeclareStrategyFor(assembly, AssemblyTypeIdentityStrategy.MappedToDeclaredGuids)) return this;
+      if(DeclareStrategyFor(assembly, AssemblyTypeIdentityStrategy.MappedToDeclaredGuids)) AddTheMappingsDeclaredBy(AssemblyTypeMapperFor(assembly), assembly);
+      return this;
+   }
 
+   ///<summary>Adds the mappings <paramref name="mapper"/> declares for the types of <paramref name="assembly"/>.</summary>
+   void AddTheMappingsDeclaredBy(IAssemblyTypeMapper mapper, Assembly assembly)
+   {
       var registrar = new AssemblyTypeMappingRegistrar(assembly);
-      AssemblyTypeMapperFor(assembly).Map(registrar);
+      mapper.Map(registrar);
 
       foreach(var (type, guid) in registrar.LeafTypeMappings)
          AddMapping(_leafTypeToGuid, _guidToLeafType, type, guid);
@@ -69,8 +83,6 @@ public sealed class TypeMapBuilder
       registrar.AssertEachTypeRetiredTypesAreReadAsIsMapped();
       foreach(var (retiredGuid, type) in registrar.RetiredTypesReadAs)
          AddRetiredTypeReadAs(retiredGuid, type);
-
-      return this;
    }
 
    /// <summary>Declares the assembly containing <typeparamref name="T"/> stable — see <see cref="UseStableNameStrategyForAssembly"/>.</summary>
