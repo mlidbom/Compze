@@ -186,9 +186,11 @@ type and diagnostic detail. A tommand's unit of work rolls back if the handler t
 be serialized and encoded in UTF-8. A result failure ends the attempt without repeating the handler.
 <code>TessageOutcomeUnknownException</code> means execution may have taken effect, for example when a commit acknowledgement
 or a reply is lost. Consult application state before repeating an uncertain post.</li>
-<li><strong>A tommand's transactional effects commit at most once for each post.</strong> A tommand handler that throws is run again at
-once, in a new unit of work, up to five times in all. Its effects outside the transaction happen again with each try,
-such as an email sent. A failure during commit ends the attempt. The caller cannot tell whether the commit took effect. A tuery handler that throws is not run again.</li>
+<li><strong>A tommand's transactional effects commit at most once for each post.</strong> A tommand handler that throws is not run
+again, unless the endpoint's domain database chose its unit of work as a deadlock's victim, which the database's own
+error code tells. Then it is run again at once, in a new unit of work, up to five times in all, and its effects outside
+the transaction, such as an email sent, happen again with each run. A failure during commit ends the attempt. The
+caller cannot tell whether the commit took effect. A tuery handler that throws is not run again.</li>
 <li><strong>Nothing deduplicates posts.</strong> Posting the same tommand twice executes it twice. The navigator never posts again by
 itself. Each attempt has its own outcome.</li>
 </ul>
