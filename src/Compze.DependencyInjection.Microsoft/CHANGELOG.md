@@ -4,9 +4,13 @@ All notable changes to Compze.DependencyInjection.Microsoft will be documented i
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.10.0-alpha
+## 0.11.0-alpha
 
 - **Built against the Threading family 0.24.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.19.0-alpha (was 0.18.0-alpha), Compze.Internals.SystemCE 0.22.0-internal (was 0.21.1-internal), Compze.Threading 0.24.0-alpha (was 0.20.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.10.0-alpha
+
 - **The service provider no longer disposes the `MicrosoftContainer` that owns it:** the container's own services are registered as instances, so disposing the container disposes the provider, never the other way around, as in Compze.DependencyInjection.Autofac. A host that disposes the provider it got from `MicrosoftServiceProviderFactory` so leaves the container undisposed, and a resolve through it fails with the provider's `ObjectDisposedException`.
 - **Implements Compze.DependencyInjection's `DisposeComponents()` and `DisposeComponentsAsync()`,** so that disposing the container first stops the singletons whose stop needs it.
 - **Breaking: `IMicrosoftContainerInternals.ServiceProvider` is an `IKeyedServiceProvider`,** which the service provider it returns always was. Code that read it as an `IServiceProvider` compiles as before.

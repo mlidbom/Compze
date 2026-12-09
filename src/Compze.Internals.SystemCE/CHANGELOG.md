@@ -4,9 +4,13 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.21.1-internal
+## 0.22.0-internal
 
 - **Built against the Threading family 0.24.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading 0.24.0-alpha (was 0.20.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.21.1-internal
+
 - **`TransactionScopeCe.ExecuteAsync(action, timeout)` rolls its transaction back at the timeout outside the `ExecutionContext` of the unit of work,** as .NET's own timeout does: the handlers of the transaction's completion, which that rollback runs, no longer find the aborted transaction ambient.
 
 ## 0.21.0-internal

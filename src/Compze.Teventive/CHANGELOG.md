@@ -4,9 +4,14 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.19.0-alpha
+## 0.20.0-alpha
 
 - **Built against the Threading family 0.24.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.13.0-alpha (was 0.12.0-alpha), Compze.Internals.SystemCE 0.22.0-internal (was 0.21.1-internal), Compze.Threading 0.24.0-alpha (was 0.20.0-alpha), Compze.TypeIdentifiers 0.8.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.19.0-alpha (was 0.18.0-alpha), Compze.Tessaging.Abstractions 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.19.0-alpha
+
 - **A taggregate reads the time its tevents are stamped by, with its protected `UtcNow`:** the time by the clock of the container that built it, cut to whole microseconds as the stamps are, so a tevent published at that moment has that very time as its `UtcTimeStamp`. It is for a time of the taggregate's own that a tevent records, such as when a lease it grants expires. A test's `FakeTimeProvider`, registered in the container, moves it.
 
 ## 0.18.1-alpha
