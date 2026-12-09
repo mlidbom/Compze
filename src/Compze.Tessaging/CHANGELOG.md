@@ -4,10 +4,13 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.36.0-alpha
+## 0.37.0-alpha
 
 - **An endpoint stops on a fatal failure when serving a connection fails on anything but the connection's own end or a malformed frame.** Before, such a failure ended the conversation and nothing saw it: the client saw its connection close, and the endpoint logged nothing. An I/O failure counts as the connection's end only by its error code: the client closed the connection or vanished, or the endpoint closed it itself.
 - **Breaking: a typermedia tommand's handler that throws is run again only when the endpoint's domain database chose its unit of work as a deadlock's victim,** which the database's own error code tells, up to five times in all. Every other failure reaches the caller at once. Before, every failure but a missing nested handler ran it again, up to five times, and so repeated what it did outside its transaction, such as an email sent, for a bug it met every time. An endpoint without a domain database never runs a handler again.
+
+## 0.36.0-alpha
+
 - **A plain container disposed without `ILocalTessagingEngine.StopAsync` has every tevent committed before its disposal observed, as `ILocalTessagingEngine`'s documentation says:** the container stops the engine as the first step of its disposal, while it still begins the scopes the observers run in. Before, the container began refusing those scopes first, so every observation still queued was lost, with an `ObjectDisposedException` that only the log saw. Like `StopAsync`, the disposal so waits for a unit of work that has begun publishing to commit or roll back, unless the disposal runs in it: a unit of work that disposes its own container and then commits fails, after its commit, saying that no observer will observe its tevents.
 - **A generic host given the container through `MicrosoftServiceProviderFactory` or `CompzeAutofacServiceProviderFactory` stops the engine as its disposal begins too,** since disposing the service provider those factories hand it now disposes the container: it keeps the observations a plain container does.
 - **Breaking: the service provider of the container that underlies Compze's, disposed directly, bypasses Compze's container and so the engine's stop. If the observers had observations left to make, that disposal now throws an `InvalidOperationException` that says how many it dropped,** and a unit of work that commits afterwards fails after its commit. Before, they were lost silently.

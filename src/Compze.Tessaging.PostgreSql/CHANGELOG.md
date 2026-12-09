@@ -4,9 +4,13 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.8.52-alpha
+## 0.8.53-alpha
 
 - An endpoint on PostgreSQL tells Compze.Tessaging a typermedia tommand handler's deadlock by PostgreSQL's SQLSTATE 40P01, so that the handler is run again after it, and after no other failure: see Compze.Tessaging's changelog.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.3-alpha (was 0.16.2-alpha), Compze.Sql.PostgreSql 0.11.3-alpha (was 0.11.2-alpha), Compze.Tessaging 0.37.0-alpha (was 0.36.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.52-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.2-alpha (was 0.16.1-alpha), Compze.Sql.PostgreSql 0.11.2-alpha (was 0.11.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.8.51-alpha
