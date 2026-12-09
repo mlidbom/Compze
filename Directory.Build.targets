@@ -9,12 +9,13 @@
   <PropertyGroup Condition="('$(IsTestProject)' == 'true' Or '$(IsProcessOfASpecification)' == 'true') And '$(GITHUB_ACTIONS)' != 'true' And '$(CompzeDbPoolService)' == ''">
     <CompzeDbPoolService>threadripper:7531</CompzeDbPoolService>
   </PropertyGroup>
-  <!-- The test processes, and the programs a specification runs in processes of their own, run on server GC: C-Test runs many
-       of them at once, each running many tests in parallel, and on workstation GC their threads wait for the one heap's
-       allocation lock. Since .NET 9 server GC adapts to the process (DATAS): each starts with one heap and adds heaps only as
-       its allocations demand, so the processes running at once don't each take a heap per core. It goes in their
-       runtimeconfig.json, which VSTest's test host reads. To run them on workstation GC, as to measure what server GC
-       gives, build with /p:ServerGarbageCollection=false. -->
+  <!-- The test processes, and the programs a specification runs in processes of their own, run on server GC, as a process
+       hosting busy endpoints should. On a 32-processor machine a whole-suite run took 4% less wall time so, at the same
+       processor time and a third more peak memory; on CI's 4-processor runners no change showed (2026-12-09:
+       dev_docs/Misc-Exploration/server-gc-for-the-test-processes). Since .NET 9 server GC adapts to the process (DATAS):
+       each starts with one heap and adds heaps only as its allocations demand, so the many test processes running at once
+       don't each take a heap per core. It goes in their runtimeconfig.json; DOTNET_gcServer=0 in a process's environment
+       overrides it. -->
   <PropertyGroup Condition="('$(IsTestProject)' == 'true' Or '$(IsProcessOfASpecification)' == 'true') And '$(ServerGarbageCollection)' == ''">
     <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
