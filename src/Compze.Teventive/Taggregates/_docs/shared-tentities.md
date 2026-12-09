@@ -24,7 +24,7 @@ The price and the review are written once, each:
 2. Its class, deriving from `SharedTomponent<>` or `SharedTentity<,,,>`, with its tevent routing.
 
 Each owner then writes, for each shared tomponent it holds:
-1. An adopting wrapper tevent: an interface that is a tevent of the owner and an `IPublisherTevent<T>` of the shared tomponent's tevents, and a class implementing it.
+1. An adopting wrapper tevent: an interface that is a tevent of the owner, nested in the level of the owner's tevent hierarchy it extends, and an `IPublisherTevent<T>` of the shared tomponent's tevents, and a class implementing it.
 2. A slot, in its nested `Slots` class, holding that class and how to get the shared tomponent from an owner.
 3. The slot, entered in its tevent routing: `.SharedTomponent(Slots.Price)`.
 4. The shared tomponent, constructed with the slot in this owner: `new Price(Slots.Price.In(this))`.
