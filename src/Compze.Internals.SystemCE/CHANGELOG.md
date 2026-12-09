@@ -4,11 +4,14 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.22.0-internal
+## 0.23.0-internal
 
 - **Ordinal comparisons that ignore case, on `string`,** with `using Compze.Internals.SystemCE;`: `EqualsOrdinalIgnoreCase`, `ContainsOrdinalIgnoreCase`, `StartsWithOrdinalIgnoreCase` and `EndsWithOrdinalIgnoreCase`, each as .NET's method of that name with `StringComparison.OrdinalIgnoreCase`. `EqualsOrdinalIgnoreCase` takes a nullable string on both sides, as `string.Equals(a, b, StringComparison.OrdinalIgnoreCase)` does: two nulls are equal, a null and a string are not, and it may be called on a null.
 - **`IndexOfOrdinal(string)`,** beside `IndexOfOrdinal(char)`: .NET's `IndexOf(string)` compares by the current culture's rules.
 - **Each of the `*Ordinal` helpers on `string` has a doc comment,** which says how it compares.
+
+## 0.22.0-internal
+
 - **Built against the Threading family 0.24.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Threading 0.24.0-alpha (was 0.20.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
