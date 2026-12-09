@@ -23,6 +23,7 @@
   </Folder>
   <Folder Name="/Compze.Teventive/">
     <Project Path="src/Compze.Teventive/Compze.Teventive.csproj" />
+    <Project Path="src/Compze.Teventive.Analyzers/Compze.Teventive.Analyzers.csproj" />
   </Folder>
   <Folder Name="/Compze.Teventive/MemoryImageStateStore/">
     <Project Path="src/Compze.Teventive.MemoryImageStateStore/Compze.Teventive.MemoryImageStateStore.csproj" />
@@ -38,6 +39,7 @@
   </Folder>
   <Folder Name="/Compze.Teventive/TeventStore/Specifications/">
     <Project Path="test/Compze.Teventive.TeventStore.InternalSpecifications/Compze.Teventive.TeventStore.InternalSpecifications.csproj" />
+    <Project Path="test/Compze.Teventive.Specifications/Compze.Teventive.Specifications.csproj" />
   </Folder>
   <Folder Name="/Compze.Teventive/TeventStore/SqlLayers/">
     <Project Path="src/Compze.Teventive.TeventStore.MicrosoftSql/Compze.Teventive.TeventStore.MicrosoftSql.csproj" />
