@@ -67,6 +67,10 @@ Each tevent is stamped when it is published, with `UtcTimeStamp`: the time by th
 taggregate, its `TimeProvider`, in whole microseconds. An applier may read it. A test that registers a
 `FakeTimeProvider` in the container controls it.
 
+A taggregate reads the time by the same clock with its protected `UtcNow`, for a time of its own that a tevent records,
+such as when a lease it grants expires: `Publish(new Granted(id, expiresAt: UtcNow + term))`. It is in whole microseconds
+too, so a tevent published at that moment has that very time as its `UtcTimeStamp`.
+
 ## Where its tevents go
 Taggregates are kept by a [taggregate store](taggregate-stores.md). A taggregate that a store keeps
 publishes its tevents to the handlers of [Tessaging](~/Compze/Tessaging/_docs/in-one-process.md) right after each

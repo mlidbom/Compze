@@ -19,8 +19,8 @@ static void RegisterTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRe
          CancelTryAfter = TimeSpan.FromMinutes(2),
          MaximumConcurrentTries = 4,
          RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.FromHours(1)),
-         OnGivingUp = (tommand, failure) =>
-            new TommandHandlerResult(new WorktreeDeletionFailed(tommand.Id, failure.Message))
+         OnGivingUp = (tommand, givingUp) =>
+            new TommandHandlerResult(new WorktreeDeletionFailed(tommand.Id, givingUp.Failure.Message))
       });
 
 static TommandHandlerResult Delete(DeleteWorktree tommand, IGitWorktrees worktrees)

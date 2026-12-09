@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.18.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.19.0-alpha (was 0.18.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.18.1-alpha
 
 - **A load of no more taggregates than one loading thread takes at a time files them in its indexes on the thread that loads,** as it already ran their key functions there, rather than starting a thread for each index after the first. In Compze's measurement on a machine of 16 cores, a reload of 10 notes in 18 indexes like JAStudio's cost 0.83 ms of processor time instead of 7.0 ms, and took 0.84 ms instead of 2.8 ms. A larger load files its indexes on its threads, as before.

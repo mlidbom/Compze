@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.16.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Tessaging 0.38.0-alpha (was 0.37.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.19.0-alpha (was 0.18.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.16.0-alpha
 
 - **`ITeventStore.PersistMigrations` runs a taggregate's migrations again only when the database chose their transaction as a deadlock's victim, which it tells by the database's own error code,** up to five times. Before, it ran them again after any failure whose message contained "timeout" or "deadlock", such as a migration's own exception or a timeout of Compze's, and missed a deadlock a server reported in another language.
