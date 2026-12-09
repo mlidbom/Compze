@@ -11,6 +11,10 @@ function Compare-TestAssembliesWithTheirLastPass {
     A test assembly whose project sets CompzeTestsReadOutsideTheOutputFolder to true is never unchanged: its output folder
     doesn't hold all it reads.
 
+    .PARAMETER TestProcessEnvironmentVariables
+    The environment variables the run gives its test processes alone, by name, as C-Run-TestRun takes them: they are among
+    the inputs, so a test assembly that passed without them, or with others, isn't unchanged
+
     .OUTPUTS
     PSCustomObject for each test assembly in the record that is still built and whose project is still there, with properties:
     - Path: the test assembly's DLL
@@ -19,10 +23,13 @@ function Compare-TestAssembliesWithTheirLastPass {
     - WhyItRuns: when it isn't unchanged, why, such as which of its inputs changed
     #>
     [CmdletBinding()]
-    param()
+    param(
+        [hashtable]$TestProcessEnvironmentVariables = @{}
+    )
 
+    $environmentVariables = @($TestProcessEnvironmentVariables.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" })
     # Standard error is captured too, for the reason a failure gives; standard output alone is the JSON.
-    $output = dotnet run --file (Join-Path $PSScriptRoot 'TestAssembliesThatPassed.cs') -- unchanged $script:TestAssembliesThatPassedRecordPath 2>&1
+    $output = dotnet run --file (Join-Path $PSScriptRoot 'TestAssembliesThatPassed.cs') -- unchanged $script:TestAssembliesThatPassedRecordPath --test-process-environment-variables @environmentVariables 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "Comparing the test assemblies with their last pass failed:`n$(($output | ForEach-Object { "$_" }) -join "`n")"
     }
