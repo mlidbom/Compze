@@ -44,7 +44,7 @@ sealed class ConfiguredConnectionSource<TConnection, TSettings> : ConnectionSour
       return connection;
    }
 
-   internal override async Task<TConnection> OpenAsync(CancellationToken cancellationToken)
+   protected override async Task<TConnection> OpenCoreAsync(CancellationToken cancellationToken)
    {
       var connection = new TConnection { ConnectionString = _connectionString };
       try
