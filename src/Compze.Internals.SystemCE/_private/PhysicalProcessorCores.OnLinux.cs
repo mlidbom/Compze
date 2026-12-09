@@ -28,7 +28,7 @@ static partial class PhysicalProcessorCores
       ///<summary>The CPUs the process may run on: its <c>Cpus_allowed_list</c>, such as <c>0-3,8-11</c>.</summary>
       static IEnumerable<int> CpusTheProcessMayRunOn() =>
          File.ReadLines(TheProcessesStatus)
-             .Single(it => it.StartsWith(CpusAllowedList, StringComparison.Ordinal))[CpusAllowedList.Length..]
+             .Single(it => it.StartsWithOrdinal(CpusAllowedList))[CpusAllowedList.Length..]
              .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
              .SelectMany(CpusIn);
 

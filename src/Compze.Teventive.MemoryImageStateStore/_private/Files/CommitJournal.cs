@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Compze.Contracts;
+using Compze.Internals.SystemCE;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
@@ -65,7 +66,7 @@ sealed class CommitJournal
    internal static void FinishInterruptedCommits(IFileSystem files, string storesFolder, string ownFolder)
    {
       if(!files.FolderExists(ownFolder)) return;
-      foreach(var journal in files.FilesIn(ownFolder, includingSubfolders: false).Select(it => it.FullPath).Where(it => it.EndsWith(JournalExtension, StringComparison.OrdinalIgnoreCase)))
+      foreach(var journal in files.FilesIn(ownFolder, includingSubfolders: false).Select(it => it.FullPath).Where(it => it.EndsWithOrdinalIgnoreCase(JournalExtension)))
       {
          new CommitJournal(files, storesFolder, ContentOf(journal)).CarryOut();
          files.Delete(journal);
@@ -74,7 +75,7 @@ sealed class CommitJournal
       foreach(var leftOver in files.FilesIn(ownFolder, includingSubfolders: false).Select(it => it.FullPath).Where(IsLeftOverByACommitThatNeverHappened)) files.Delete(leftOver);
 
       static bool IsLeftOverByACommitThatNeverHappened(string file) =>
-         file.EndsWith(TemporaryFileExtension, StringComparison.OrdinalIgnoreCase) || file.EndsWith(JournalBeingWrittenExtension, StringComparison.OrdinalIgnoreCase);
+         file.EndsWithOrdinalIgnoreCase(TemporaryFileExtension) || file.EndsWithOrdinalIgnoreCase(JournalBeingWrittenExtension);
 
       Content ContentOf(string journal)
       {

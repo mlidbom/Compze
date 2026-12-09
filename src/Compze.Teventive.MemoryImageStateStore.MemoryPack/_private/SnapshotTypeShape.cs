@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using Compze.Internals.SystemCE;
 using MemoryPack;
 
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
@@ -109,5 +110,5 @@ sealed class SnapshotTypeShape
          ? $"{type.GetGenericTypeDefinition().FullName}[{string.Join(",", type.GetGenericArguments().Select(NameOf))}]"
          : type.FullName ?? type.Name;
 
-   static bool IsOfTheBaseClassLibrary(Type type) => type.Namespace is "System" || type.Namespace?.StartsWith("System.", StringComparison.Ordinal) == true;
+   static bool IsOfTheBaseClassLibrary(Type type) => type.Namespace is "System" || type.Namespace?.StartsWithOrdinal("System.") == true;
 }

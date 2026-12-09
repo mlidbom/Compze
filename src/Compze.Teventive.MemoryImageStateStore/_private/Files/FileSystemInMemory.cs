@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using Compze.Contracts;
+using Compze.Internals.SystemCE;
 using Compze.Teventive.MemoryImageStateStore.Testing;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
@@ -106,7 +107,7 @@ sealed class FileSystemInMemory : IFileSystem, IFileSystemInMemory
    static bool IsIn(string file, string folder, bool includingSubfolders)
    {
       var folderWithSeparator = Path.TrimEndingDirectorySeparator(Full(folder)) + Path.DirectorySeparatorChar;
-      return file.StartsWith(folderWithSeparator, StringComparison.OrdinalIgnoreCase)
+      return file.StartsWithOrdinalIgnoreCase(folderWithSeparator)
           && (includingSubfolders || !file.AsSpan(folderWithSeparator.Length).Contains(Path.DirectorySeparatorChar));
    }
 

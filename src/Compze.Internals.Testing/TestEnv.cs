@@ -82,7 +82,7 @@ public static class TestEnv
       static bool IsStressTestOnlyMode()
       {
          var environmentOverride = Environment.GetEnvironmentVariable(StressTestOnlyEnvironmentVariable);
-         return string.Equals(environmentOverride, "true", StringComparison.OrdinalIgnoreCase);
+         return environmentOverride.EqualsOrdinalIgnoreCase("true");
       }
 
       public static TimeSpan? AdjustForMachineSlowness(TimeSpan? timespan) => timespan?.MultiplyBy(MachineSlowness);
