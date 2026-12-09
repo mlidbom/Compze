@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.21.1-internal
 
+- **Built against the Threading family 0.24.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **`TransactionScopeCe.ExecuteAsync(action, timeout)` rolls its transaction back at the timeout outside the `ExecutionContext` of the unit of work,** as .NET's own timeout does: the handlers of the transaction's completion, which that rollback runs, no longer find the aborted transaction ambient.
 
 ## 0.21.0-internal

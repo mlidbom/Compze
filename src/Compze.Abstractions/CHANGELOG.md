@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.12.0-alpha
 
+- **Built against the Threading family 0.24.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **Breaking: the time source is gone:** `IUtcTimeTimeSource`, `DateTimeNowTimeSource`, the static `UtcTimeSource` with its testing override, and `ManualUtcTimeSource`. Compze reads and waits on time through .NET's `TimeProvider`, which a container registers, `TimeProvider.System` when it registers none. A test registers a `FakeTimeProvider`, from Microsoft.Extensions.TimeProvider.Testing, so that its code and Compze's see the same time.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.17.0-alpha (was 0.16.0-alpha), Compze.Internals.SystemCE 0.21.0-internal (was 0.20.1-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

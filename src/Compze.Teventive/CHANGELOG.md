@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.19.0-alpha
 
+- **Built against the Threading family 0.24.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **A taggregate reads the time its tevents are stamped by, with its protected `UtcNow`:** the time by the clock of the container that built it, cut to whole microseconds as the stamps are, so a tevent published at that moment has that very time as its `UtcTimeStamp`. It is for a time of the taggregate's own that a tevent records, such as when a lease it grants expires. A test's `FakeTimeProvider`, registered in the container, moves it.
 
 ## 0.18.1-alpha
