@@ -4,9 +4,13 @@ All notable changes to Compze.Sql.MicrosoftSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.12.6-alpha
+## 0.13.0-alpha
 
 - **New: `MsSqlDomainDatabase(databaseName, connectionString)` declares the domain database given its connection string,** for a program that knows it: no `IConfigurationParameterProvider` needs to hand the string over. The name stays required: in a root that selects test databases first, with `MsSqlTestDatabases()`, the declaration gets the test database reserved for that name, as a declaration by a connection string's name does, and the connection string is never used. Selecting test databases after such a declaration fails during registration, as after a declaration by a connection string's name. An empty connection string fails at the declaration.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.17.1-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.12.6-alpha
+
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.13.0-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.17.0-alpha (was 0.16.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

@@ -4,9 +4,13 @@ All notable changes to Compze.Sql.MicrosoftSql.Testing will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.12.4-alpha
+## 0.12.5-alpha
 
 - The readme says that a domain database declared with its connection string, such as `MsSqlDomainDatabase("Hub", connectionString)`, gets the test database reserved for its name too, and never uses the string.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.13.0-alpha (was 0.12.6-alpha), Compze.Sql.Testing 0.11.5-alpha (was 0.11.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.12.4-alpha
+
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.19.0-alpha (was 0.18.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.12.6-alpha (was 0.12.5-alpha), Compze.Sql.Testing 0.11.4-alpha (was 0.11.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
