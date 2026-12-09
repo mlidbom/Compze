@@ -4,9 +4,13 @@ All notable changes to Compze.TypeIdentifiers will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.7.0-alpha
+## 0.8.0-alpha
 
 - **`TypeMapBuilder.Build()` gives one map for equal declarations:** where a map whose mappings, retired GUIDs and stable-named assemblies all equal the builder's is in use in the process, `Build()` returns that map rather than a new one. Maps of equal declarations answer every question alike, so what is built for a map, such as Compze's serializer's System.Text.Json options, is built once for every container that declares the same. The maps are held weakly: one that nothing uses any longer is collected, and lets go of the types it maps, so that an assembly loaded to be unloaded again, such as a plugin's, still can be.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.21.1-internal (was 0.20.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.7.0-alpha
+
 - **Built against the Threading family 0.20.0-alpha,** now released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), and with it Compze.Contracts 0.7.3, Compze.Unit 0.6.1-beta and Compze.Underscore 0.6.1-beta. Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.20.0-internal (was 0.18.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
