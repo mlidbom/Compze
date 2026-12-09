@@ -55,6 +55,8 @@ run-name: >-
 
 on:
   push:
+    # A commit of nothing but the memory its aigents share runs no CI (~/.claude/dev_docs/raigents.md).
+    paths-ignore: ['.aigents/**']
     branches: [main]
   workflow_dispatch:
     # Each chooses part of the full matrix; .github/scripts/Select-CiTestJobs.ps1 says how. All empty: the full matrix.

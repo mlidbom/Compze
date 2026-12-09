@@ -1,0 +1,24 @@
+---
+name: feedback-open-questions-get-topics-of-their-own
+description: "Each significant open question a piece of work turns up goes to Magnus as a topic of its own, not only into a document or a list in a report (Magnus 2026-12-02)."
+metadata:
+  node_type: memory
+  type: feedback
+  originSessionId: ec8451f0-ae6d-4751-9d66-499eb7898788
+  modified: 2026-12-02T21:39:40.325Z
+---
+
+When work turns up significant questions that need addressing, such as a design caveat or a limit that someone must
+decide about, each one gets a topic of its own, with what it is, what I recommend and what his answer sets in motion.
+Recording them in a todo document or listing them as bullets in a report is not enough.
+
+Magnus, 2026-12-02, in the tcp-protocol hsession, after I had listed three caveats of the rebuilt transport as bullets
+and written that I would record them in the todo document: "Create individual topic for any significant questions
+that need adressing please. Documents go forgotten, the topics I will get around to."
+
+**Why:** he works through his topics, and does not come back to documents.
+
+**How to apply:** the document may still describe the question, for whoever reads the code later. The topic is what
+puts it to him. Link each to the topic of the work it came from ([[feedback_link_related_topics]]). My own reading of
+the scope: this is for questions that need a decision or an action, not for every observation. What I judged needs no
+decision I said in the report, with why.
