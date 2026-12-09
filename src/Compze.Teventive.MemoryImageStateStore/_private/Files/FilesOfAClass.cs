@@ -1,5 +1,6 @@
 using Compze.Abstractions;
 using Compze.Contracts;
+using Compze.Internals.SystemCE;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
@@ -35,7 +36,7 @@ sealed class FilesOfAClass
    internal TaggregateOfAFile? TaggregateWhoseFileIs(string fullPath) =>
       Guid.TryParse(Path.GetFileNameWithoutExtension(fullPath), out var id)
    && id != Guid.Empty
-   && string.Equals(FileOf(new EntityId(id)), fullPath, StringComparison.OrdinalIgnoreCase)
+   && FileOf(new EntityId(id)).EqualsOrdinalIgnoreCase(fullPath)
          ? new TaggregateOfAFile(TaggregateClass, new EntityId(id))
          : null;
 
@@ -45,7 +46,7 @@ sealed class FilesOfAClass
    /// commit created after the store's first load would stay missing to it.</remarks>
    internal IReadOnlyList<ListedFile> Files(IFileSystem files) =>
       files.FolderExists(Folder.FullName)
-         ? [..files.FilesIn(Folder.FullName, includingSubfolders: true).Where(it => it.FullPath.EndsWith(FileExtension, StringComparison.OrdinalIgnoreCase))]
+         ? [..files.FilesIn(Folder.FullName, includingSubfolders: true).Where(it => it.FullPath.EndsWithOrdinalIgnoreCase(FileExtension))]
          : [];
 
    ///<summary>The files of one class as <see cref="TaggregateFilesBuilder.FolderOf{TTaggregate}"/> declares them, before the store's folder is known.</summary>
@@ -74,13 +75,13 @@ sealed class FilesOfAClass
       internal FilesOfAClass In(string storesFolder) => new(TaggregateClass, new DirectoryInfo(Path.Combine(storesFolder, Folder)), Folder);
 
       static bool IsTheSameOrInside(string folder, string other) =>
-         string.Equals(folder, other, StringComparison.OrdinalIgnoreCase) || folder.StartsWith(other + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+         folder.EqualsOrdinalIgnoreCase(other) || folder.StartsWithOrdinalIgnoreCase(other + Path.DirectorySeparatorChar);
 
       static bool IsAFolderUnderTheStoresFolder(string folder)
       {
          if(string.IsNullOrWhiteSpace(folder) || Path.IsPathRooted(folder)) return false;
          var segments = folder.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
-         return segments.Length > 0 && segments.All(it => it is not ("." or "..")) && !string.Equals(segments[0], StoresOwnFolderName, StringComparison.OrdinalIgnoreCase);
+         return segments.Length > 0 && segments.All(it => it is not ("." or "..")) && !segments[0].EqualsOrdinalIgnoreCase(StoresOwnFolderName);
       }
    }
 }

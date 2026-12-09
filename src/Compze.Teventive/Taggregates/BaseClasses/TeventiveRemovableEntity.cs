@@ -36,8 +36,10 @@ public abstract class TeventiveRemovableEntity<TParent,
           declare(it);
        });
 
+#pragma warning disable CA1000 //rationale:violation-approved:Magnus-2026-12-09: Called through the concrete entity class, such as Address.CreateSelfManagingCollection(this), so no caller writes a type argument.
     public new static ICollectionManager CreateSelfManagingCollection(TParent parent)
         => new CollectionManager(parent);
+#pragma warning restore CA1000
 
     new class CollectionManager : Tentity<TParent, TParentTevent, TParentTeventImplementation, TEntity, TEntityTeventImplementation, TEntityTevent, TEntityCreatedTevent, TEntityTeventIdGetterSetter>.CollectionManager
     {

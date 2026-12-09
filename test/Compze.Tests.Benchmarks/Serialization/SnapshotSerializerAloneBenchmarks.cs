@@ -9,6 +9,7 @@ using Compze.Teventive.Taggregates;
 using Compze.TypeIdentifiers.DependencyInjection;
 
 using static Compze.Contracts.Contract;
+using System.Diagnostics;
 
 namespace Compze.Tests.Benchmarks.Serialization;
 
@@ -55,7 +56,7 @@ public class SnapshotSerializerAloneBenchmarks
    {
       SnapshotShape.ConstructorParameters => (typeof(NoteSnapshot), [..snapshots]),
       SnapshotShape.PrivateMembers => (typeof(KeptInPrivateMembers.NoteSnapshot), [..snapshots.Select(KeptInPrivateMembers.SnapshotOf)]),
-      _ => throw new ArgumentOutOfRangeException(nameof(Shape), Shape, null)
+      _ => throw new UnreachableException($"{Shape} is not a {nameof(SnapshotShape)}.")
    };
 
    [GlobalCleanup] public void DisposeTheContainer() => _container.Dispose();

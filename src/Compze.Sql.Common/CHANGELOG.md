@@ -4,6 +4,11 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.17.2-alpha
+
+- Internal: SQL that is constant is declared so, and comparisons go through Compze.Internals.SystemCE's ordinal helpers. Nothing changes for consumers.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.24.0-internal (was 0.22.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.17.1-alpha
 
 - Internal: registers a named domain database from a connection string its declaration was given, as well as from application configuration, for Compze's other Sql packages. Nothing changes for consumers.

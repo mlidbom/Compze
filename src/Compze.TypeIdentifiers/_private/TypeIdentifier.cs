@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Compze.Internals.SystemCE;
 using Compze.TypeIdentifiers._private;
 
 namespace Compze.TypeIdentifiers._private;
@@ -68,7 +69,7 @@ abstract class TypeIdentifier : IEquatable<TypeIdentifier>
 
    public bool Equals(TypeIdentifier? other) => other is not null && StringRepresentation == other.StringRepresentation;
    public override bool Equals(object? obj) => Equals(obj as TypeIdentifier);
-   public override int GetHashCode() => StringRepresentation.GetHashCode(StringComparison.Ordinal);
+   public override int GetHashCode() => StringRepresentation.GetHashCodeOrdinal();
 
    public static bool operator ==(TypeIdentifier? left, TypeIdentifier? right) => Equals(left, right);
    public static bool operator !=(TypeIdentifier? left, TypeIdentifier? right) => !Equals(left, right);
@@ -96,7 +97,7 @@ abstract class TypeIdentifier : IEquatable<TypeIdentifier>
 
       // A type name never contains a bracket (generic arity is a backtick, nested types use '+'), and array
       // suffixes have already been peeled — so a remaining '[' can only begin the generic argument block.
-      var genericBlockStart = typePart.IndexOf('[', StringComparison.Ordinal);
+      var genericBlockStart = typePart.IndexOfOrdinal('[');
       return genericBlockStart >= 0
                 ? ParseGeneric(typePart, genericBlockStart, assemblyPart)
                 : ParseLeaf(typePart.Trim(), assemblyPart);
@@ -141,10 +142,10 @@ abstract class TypeIdentifier : IEquatable<TypeIdentifier>
    {
       elementTypePart = typePart;
       rank = 0;
-      if(!typePart.EndsWith(']', StringComparison.Ordinal))
+      if(!typePart.EndsWithOrdinal(']'))
          return false;
 
-      var lastGroupStart = typePart.LastIndexOf('[', StringComparison.Ordinal);
+      var lastGroupStart = typePart.LastIndexOfOrdinal('[');
       var insideLastGroup = typePart[(lastGroupStart + 1)..^1];
       if(insideLastGroup.Any(c => c != ','))
          return false;
@@ -217,7 +218,7 @@ abstract class TypeIdentifier : IEquatable<TypeIdentifier>
    // to one canonical string.
    static string ShortAssemblyName(string assemblyName)
    {
-      var commaIndex = assemblyName.IndexOf(',', StringComparison.Ordinal);
+      var commaIndex = assemblyName.IndexOfOrdinal(',');
       return commaIndex >= 0 ? assemblyName[..commaIndex].Trim() : assemblyName;
    }
 }

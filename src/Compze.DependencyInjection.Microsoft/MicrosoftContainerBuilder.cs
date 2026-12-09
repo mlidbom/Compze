@@ -56,7 +56,7 @@ public sealed class MicrosoftContainerBuilder : ContainerBuilder, IMicrosoftBuil
                                                    lifetime));
                break;
             default:
-               throw new ArgumentOutOfRangeException(nameof(registration.Lifestyle), registration.Lifestyle, $"Unsupported lifestyle: {registration.Lifestyle}");
+               throw new ArgumentOutOfRangeException(nameof(registrations), registration.Lifestyle, $"Unsupported lifestyle: {registration.Lifestyle}");
          }
 
          // Microsoft DI 11 disposes a shared factory result once, even when several service types resolve it.

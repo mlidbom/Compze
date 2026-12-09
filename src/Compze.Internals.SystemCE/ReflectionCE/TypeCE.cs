@@ -8,15 +8,11 @@ public static partial class TypeCE
 {
    internal static string FullNameNotNull(this Type @this) => @this.FullName._assert().NotNull();
 
-   /// ///<returns>true if <paramref name="me"/> implements the interface: <typeparamref name="TImplemented"/>. By definition true if <paramref name="me"/> == <typeparamref name="TImplemented"/>.</returns>
+   ///<returns>true if <paramref name="me"/> implements the interface: <typeparamref name="TImplemented"/>. By definition true if <paramref name="me"/> == <typeparamref name="TImplemented"/>.</returns>
    public static bool Implements<TImplemented>(this Type me)
    {
       Argument.NotNull(me);
-
-      if(!typeof(TImplemented).IsInterface)
-      {
-         throw new ArgumentException(nameof(TImplemented));
-      }
+      Argument.Assert(typeof(TImplemented).IsInterface);
 
       return typeof(TImplemented).IsAssignableFrom(me);
    }

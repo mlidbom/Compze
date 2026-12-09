@@ -105,14 +105,14 @@ partial class PgSqlTeventStoreSqlLayer
    {
       const string lockHintToMinimizeRiskOfDeadlocksByTakingUpdateLockOnInitialRead = "";
 
-      var selectStatement = $"""
+      const string selectStatement = $"""
 
                              SELECT  cast({Tevent.ReadOrder} as varchar) as CharEffectiveOrder,        
                                      (select cast({Tevent.ReadOrder} as varchar) as CharEffectiveOrder from {Tevent.TableName} e1 where e1.{Tevent.ReadOrder} < {Tevent.TableName}.{Tevent.ReadOrder} order by {Tevent.ReadOrder} desc limit 1) PreviousReadOrder,
                                      (select cast({Tevent.ReadOrder} as varchar) as CharEffectiveOrder from {Tevent.TableName} e1 where e1.{Tevent.ReadOrder} > {Tevent.TableName}.{Tevent.ReadOrder} order by {Tevent.ReadOrder} limit 1) NextReadOrder
                              FROM    {Tevent.TableName} {lockHintToMinimizeRiskOfDeadlocksByTakingUpdateLockOnInitialRead} 
                              where {Tevent.TeventId} = @{Tevent.TeventId}
-                             {CreateLockHint(takeWriteLock: true)}
+                             {WriteLockHint}
                              """;
 
       return _connectionManager.UseCommand(

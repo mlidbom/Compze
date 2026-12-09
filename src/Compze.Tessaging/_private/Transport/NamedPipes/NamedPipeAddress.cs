@@ -40,7 +40,7 @@ static class NamedPipeAddress
    /// <c>Compze.</c> and 32 hexadecimal digits, with no version.</remarks>
    internal static int? VersionSpokenByTheServerOf(string pipeName)
    {
-      if(!pipeName.StartsWith(WhatEveryPipeNameBeginsWith, StringComparison.Ordinal)) return null;
+      if(!pipeName.StartsWithOrdinal(WhatEveryPipeNameBeginsWith)) return null;
       var afterTheBeginning = pipeName[WhatEveryPipeNameBeginsWith.Length..];
       if(Guid.TryParseExact(afterTheBeginning, "N", out _)) return 1;
 
@@ -52,7 +52,7 @@ static class NamedPipeAddress
 
    internal static bool Exists(string pipeName)
    {
-      if(!pipeName.StartsWith(PipeNamePrefix, StringComparison.Ordinal) || !Guid.TryParseExact(pipeName[PipeNamePrefix.Length..], "N", out _))
+      if(!pipeName.StartsWithOrdinal(PipeNamePrefix) || !Guid.TryParseExact(pipeName[PipeNamePrefix.Length..], "N", out _))
          return false;
       if(OperatingSystem.IsWindows())
          return Directory.EnumerateFiles(@"\\.\pipe\", pipeName).Any();

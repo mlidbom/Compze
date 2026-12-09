@@ -5,6 +5,7 @@ using AccountManagement.Domain.Passwords;
 using AccountManagement.Domain.Registration;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageTypes;
+using System.Diagnostics;
 
 namespace AccountManagement.UI;
 
@@ -21,7 +22,7 @@ static class AccountUIAdapter
             {
                IAccountTevent.LoggedIn loggedIn => AccountResource.Tommand.LogIn.LoginAttemptResult.Success(loggedIn.AuthenticationToken),
                IAccountTevent.LoginFailed       => AccountResource.Tommand.LogIn.LoginAttemptResult.Failure(),
-               _                                => throw new ArgumentOutOfRangeException()
+               _                                => throw new UnreachableException("Logging in raises either LoggedIn or LoginFailed.")
             };
          } else
          {
@@ -45,7 +46,7 @@ static class AccountUIAdapter
          {
             RegistrationAttemptStatus.Successful => new AccountResource.Tommand.Register.RegistrationAttemptResult(status, new AccountResource(account!)),
             RegistrationAttemptStatus.EmailAlreadyRegistered => new AccountResource.Tommand.Register.RegistrationAttemptResult(status, null),
-            _ => throw new ArgumentOutOfRangeException()
+            _ => throw new UnreachableException($"{status} is not a {nameof(RegistrationAttemptStatus)}.")
          };
       });
 

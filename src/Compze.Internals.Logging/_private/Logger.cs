@@ -124,6 +124,6 @@ sealed class Logger : ILogger
 
    static string MessageTemplateFor(string literalText) =>
       literalText.ContainsOrdinal('{') || literalText.ContainsOrdinal('}')
-         ? literalText.Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal)
+         ? literalText.ReplaceOrdinal("{", "{{").ReplaceOrdinal("}", "}}")
          : literalText;
 }

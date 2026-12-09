@@ -9,8 +9,9 @@ namespace Compze.Tests.CodePolicies;
 
 ///<summary>Enforces that Compze's library code awaits through <c>caf()</c>, never through the BCL's ConfigureAwait methods that caf<br/>
 /// replaces, as <c>.claude/rules/path-scoped/csharp-code.md</c> asks of every await in library code: those of <see cref="Task"/>,<br/>
-/// <see cref="Task{TResult}"/>, <see cref="ValueTask"/> and <see cref="ValueTask{TResult}"/>, every overload, and the one for the<br/>
-/// <see cref="IAsyncDisposable"/> of an <c>await using</c>.</summary>
+/// <see cref="Task{TResult}"/>, <see cref="ValueTask"/> and <see cref="ValueTask{TResult}"/>, every overload, the one for the<br/>
+/// <see cref="IAsyncDisposable"/> of an <c>await using</c>, and those for what an <c>await foreach</c> enumerates: of an<br/>
+/// <see cref="IAsyncEnumerable{T}"/>, and of the <see cref="ConfiguredCancelableAsyncEnumerable{T}"/> that its <c>WithCancellation</c> gives.</summary>
 ///<remarks>Why: <c>ConfigureAwait(false)</c> only declines to resume on a captured <see cref="SynchronizationContext"/>, so the code<br/>
 /// after the await still runs on whatever thread completed the task, which may be a thread outside the thread pool whose owner never<br/>
 /// meant to run it. caf resumes on the thread pool: see <see cref="TaskAwaitableResumingOnTheThreadPool"/>. CA2007 flags an await<br/>
@@ -18,9 +19,7 @@ namespace Compze.Tests.CodePolicies;
 ///<remarks>How: it reads the compiled IL of every method of the library assemblies, and fails on each call to one of those<br/>
 /// ConfigureAwait methods, naming the member it was written in. So a ConfigureAwait in a doc comment or a string is no call, and a<br/>
 /// call is found in a lambda, a local function and an async method alike. A call that isn't awaited where it is made, such as one<br/>
-/// whose awaitable is returned, fails too: a configured awaitable has no use but to be awaited.<br/>
-/// The ConfigureAwait of an <see cref="IAsyncEnumerable{T}"/>, for an <c>await foreach</c>, is left alone: caf has no counterpart<br/>
-/// for it.</remarks>
+/// whose awaitable is returned, fails too: a configured awaitable has no use but to be awaited.</remarks>
 public static class AwaitThroughCafPolicy
 {
    [XF] public static void No_library_calls_a_ConfigureAwait_that_caf_replaces()
@@ -49,6 +48,8 @@ public static class AwaitThroughCafPolicy
             $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.AwaitsInALambda)} calls Task.ConfigureAwait(Boolean)",
             $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.AwaitsInALocalFunction)} calls Task.ConfigureAwait(Boolean)",
             $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.DisposesInAnAwaitUsing)} calls TaskAsyncEnumerableExtensions.ConfigureAwait(IAsyncDisposable, Boolean)",
+            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.EnumeratesInAnAwaitForeach)} calls TaskAsyncEnumerableExtensions.ConfigureAwait(IAsyncEnumerable<Int32>, Boolean)",
+            $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.EnumeratesWithACancellationTokenInAnAwaitForeach)} calls ConfiguredCancelableAsyncEnumerable<Int32>.ConfigureAwait(Boolean)",
             $"{member}.{nameof(CodeThatCallsEachConfigureAwaitThatCafReplaces.ReturnsATaskConfiguredButNotAwaited)} calls Task.ConfigureAwait(Boolean)"
          ]);
    }
@@ -64,12 +65,19 @@ public static class AwaitThroughCafPolicy
       typeof(TaskAwaitableResumingOnTheThreadPool),
       typeof(TaskAwaitableResumingOnTheThreadPool<>),
       typeof(ValueTaskAwaitableResumingOnTheThreadPool),
-      typeof(ValueTaskAwaitableResumingOnTheThreadPool<>)
+      typeof(ValueTaskAwaitableResumingOnTheThreadPool<>),
+      typeof(AsyncEnumerableResumingOnTheThreadPool<>)
    };
 
    static bool IsOneOfCafsAwaitables(Type type) => CafsAwaitables.Contains(type);
 
-   static readonly IReadOnlySet<Type> TaskTypes = new HashSet<Type> { typeof(Task), typeof(Task<>), typeof(ValueTask), typeof(ValueTask<>) };
+   ///<summary>The types whose ConfigureAwait methods caf replaces, each of them: the tasks', the one of what <c>WithCancellation</c><br/>
+   /// gives an <c>await foreach</c>, and <see cref="TaskAsyncEnumerableExtensions"/>' for an <c>await using</c> and an<br/>
+   /// <c>await foreach</c>.</summary>
+   static readonly IReadOnlySet<Type> TypesWhoseConfigureAwaitCafReplaces = new HashSet<Type>
+   {
+      typeof(Task), typeof(Task<>), typeof(ValueTask), typeof(ValueTask<>), typeof(ConfiguredCancelableAsyncEnumerable<>), typeof(TaskAsyncEnumerableExtensions)
+   };
 
    const BindingFlags DeclaredByTheType = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
@@ -85,9 +93,7 @@ public static class AwaitThroughCafPolicy
    ];
 
    static bool IsAConfigureAwaitThatCafReplaces(MethodBase method) =>
-      method.Name == nameof(Task.ConfigureAwait)
-   && (TaskTypes.Contains(GenericTypeDefinitionOf(method.DeclaringType!))
-    || (method.DeclaringType == typeof(TaskAsyncEnumerableExtensions) && method.GetParameters()[0].ParameterType == typeof(IAsyncDisposable)));
+      method.Name == nameof(Task.ConfigureAwait) && TypesWhoseConfigureAwaitCafReplaces.Contains(GenericTypeDefinitionOf(method.DeclaringType!));
 
    static Type GenericTypeDefinitionOf(Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
 
@@ -119,8 +125,24 @@ public static class AwaitThroughCafPolicy
          await using var stream = new MemoryStream().ConfigureAwait(false);
       }
 
+      internal static async Task EnumeratesInAnAwaitForeach()
+      {
+         await foreach(var _ in AnAsyncIterator().ConfigureAwait(false)) {}
+      }
+
+      internal static async Task EnumeratesWithACancellationTokenInAnAwaitForeach(CancellationToken cancellation)
+      {
+         await foreach(var _ in AnAsyncIterator().WithCancellation(cancellation).ConfigureAwait(false)) {}
+      }
+
       internal static ConfiguredTaskAwaitable ReturnsATaskConfiguredButNotAwaited() => AnAsyncMethod().ConfigureAwait(false);
 
       static async Task AnAsyncMethod() => await Task.Yield();
+
+      static async IAsyncEnumerable<int> AnAsyncIterator()
+      {
+         await Task.Yield();
+         yield return 1;
+      }
    }
 }

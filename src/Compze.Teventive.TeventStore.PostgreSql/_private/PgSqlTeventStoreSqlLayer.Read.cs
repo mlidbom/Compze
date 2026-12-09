@@ -21,7 +21,9 @@ partial class PgSqlTeventStoreSqlLayer(PgSqlTeventStoreConnectionManager connect
 
    static string CreateSelectClause() => InternalSelect();
 
-   static string CreateLockHint(bool takeWriteLock) => takeWriteLock ? "FOR UPDATE" : "";
+   const string WriteLockHint = "FOR UPDATE";
+
+   static string CreateLockHint(bool takeWriteLock) => takeWriteLock ? WriteLockHint : "";
 
    static string InternalSelect(int? top = null)
    {

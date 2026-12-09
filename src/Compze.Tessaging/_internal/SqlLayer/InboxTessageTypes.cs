@@ -47,7 +47,9 @@ sealed class InboxTessageTypes(Func<int, TypeId> resolve, InboxTessageTypes.TryR
    {
       //A recovered unhandled row may still hold an older interned ID for its type when it is marked failed.
       var statuses = includeUnhandledTypes ? $"{(int)InboxTessageStatus.Failed}, {(int)InboxTessageStatus.UnHandled}" : $"{(int)InboxTessageStatus.Failed}";
+#pragma warning disable CA2100 //review: The endpoint's table name, which EndpointTableSet asserts is an identifier, and the integers of two statuses.
       command.CommandText = $"SELECT DISTINCT {Tessage.TypeId}, {Tessage.FailedWrappedTeventTypeId} FROM {tables.InboxTessages} WHERE {Tessage.Status} IN ({statuses})";
+#pragma warning restore CA2100
       var reader = await command.ExecuteReaderAsync().caf();
       await using var _ = reader.caf();
       var ids = new List<(int, int?)>();

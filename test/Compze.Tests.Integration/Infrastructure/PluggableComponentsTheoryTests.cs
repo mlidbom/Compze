@@ -3,6 +3,7 @@ using Compze.Internals.Testing;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Must;
+using System.Diagnostics;
 
 
 namespace Compze.Tests.Integration.Infrastructure;
@@ -31,7 +32,7 @@ public class PluggableComponentsTheoryTests : UniversalTestBase
          SqlLayer.MsSql        => "SQL Server",
          SqlLayer.MySql        => "MySQL",
          SqlLayer.PgSql        => "PostgreSQL",
-         _                     => throw new Exception($"Unexpected sql layer: {TestEnv.SqlLayer}")
+         _                     => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
 
       testValue.Must().Be(expectedValue);
@@ -50,7 +51,7 @@ public class PluggableComponentsTheoryTests : UniversalTestBase
          SqlLayer.MsSql        => 1,
          SqlLayer.MySql        => 2,
          SqlLayer.PgSql        => 3,
-         _                     => throw new Exception($"Unexpected sql layer: {TestEnv.SqlLayer}")
+         _                     => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       });
    }
 }

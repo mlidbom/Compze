@@ -63,7 +63,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    /// changing it.</summary>
    protected abstract string RecordTheHolderSql { get; }
 
-   static string ReadTheHolderSql => $"SELECT {Holders.Holder} FROM {Holders.TableName} WHERE {Holders.LockName} = @{Holders.LockName}";
+   const string ReadTheHolderSql = $"SELECT {Holders.Holder} FROM {Holders.TableName} WHERE {Holders.LockName} = @{Holders.LockName}";
 
    public IDatabaseProcessLockHold? TryTake(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld) =>
       TryTake(lockName, purpose, waitTimeout, onLostWhileHeld, onTaken: null);

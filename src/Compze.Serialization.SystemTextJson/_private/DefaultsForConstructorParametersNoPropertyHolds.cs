@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Compze.Internals.SystemCE;
 
 namespace Compze.Serialization.SystemTextJson._private;
 
@@ -20,7 +21,7 @@ static class DefaultsForConstructorParametersNoPropertyHolds
       RefuseCaseOnlyCollisionWithAConstructorParameter(typeInfo);
       foreach(var parameter in constructor.GetParameters().Where(it => !MatchesAProperty(typeInfo, it)))
       {
-         var collision = typeInfo.Properties.FirstOrDefault(it => string.Equals(it.Name, parameter.Name, StringComparison.OrdinalIgnoreCase));
+         var collision = typeInfo.Properties.FirstOrDefault(it => it.Name.EqualsOrdinalIgnoreCase(parameter.Name));
          if(collision?.AttributeProvider is MemberInfo member)
             throw new InvalidOperationException($"On {typeInfo.Type.FullName}, constructor parameter '{parameter.Name}' has no matching CLR member "
                                              + $"and collides with the JSON property '{collision.Name}' of CLR member '{member.Name}'.");
@@ -38,7 +39,7 @@ static class DefaultsForConstructorParametersNoPropertyHolds
       var live = typeInfo.Properties.Where(it => it.Get != null || it.Set != null).ToArray();
       foreach(var other in live.Where(it => it.AssociatedParameter == null))
       {
-         var bound = live.FirstOrDefault(it => it.AssociatedParameter != null && string.Equals(it.Name, other.Name, StringComparison.OrdinalIgnoreCase));
+         var bound = live.FirstOrDefault(it => it.AssociatedParameter != null && it.Name.EqualsOrdinalIgnoreCase(other.Name));
          if(bound?.AttributeProvider is not MemberInfo boundMember || other.AttributeProvider is not MemberInfo otherMember) continue;
          throw new InvalidOperationException($"On {typeInfo.Type.FullName}, CLR members '{boundMember.Name}' and '{otherMember.Name}' "
                                           + $"use JSON properties '{bound.Name}' and '{other.Name}' differing only by case, but only '{boundMember.Name}' is constructor-bound.");
@@ -55,5 +56,5 @@ static class DefaultsForConstructorParametersNoPropertyHolds
    }
 
    static bool MatchesAProperty(JsonTypeInfo typeInfo, ParameterInfo parameter) =>
-      typeInfo.Properties.Any(it => string.Equals((it.AttributeProvider as MemberInfo)?.Name ?? it.Name, parameter.Name, StringComparison.OrdinalIgnoreCase));
+      typeInfo.Properties.Any(it => ((it.AttributeProvider as MemberInfo)?.Name ?? it.Name).EqualsOrdinalIgnoreCase(parameter.Name));
 }

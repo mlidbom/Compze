@@ -68,7 +68,9 @@ public abstract class Tentity<TParent,
 
    public interface ICollectionManager : IEntityCollectionManager<TTentity, TTentityTevent, TTentityTeventImplementation, TTentityCreatedTevent>, ITeventRoutedPart<TTentityTevent>;
 
+#pragma warning disable CA1000 //rationale:violation-approved:Magnus-2026-12-09: Called through the concrete entity class, such as Address.CreateSelfManagingCollection(this), so no caller writes a type argument.
    public static ICollectionManager CreateSelfManagingCollection(TParent parent) => new CollectionManager(parent);
+#pragma warning restore CA1000
 
    internal class CollectionManager : RoutedEntityCollection<TTentity, TTentityTevent>, ICollectionManager
    {

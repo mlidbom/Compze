@@ -21,5 +21,7 @@ public interface IMutableTeventDispatcher<in TTevent> : ITeventDispatcher<TTeven
    bool Handles(TTevent tevent);
 
    ///<summary>Creates a dispatcher configured by <paramref name="config"/>, or by <see cref="TeventDispatcherConfig.Default"/> when none are supplied.</summary>
+#pragma warning disable CA1000 //rationale:violation-approved:Magnus-2026-12-09: A static factory on the interface, as Compze puts its factories: no argument carries TTevent, so a generic method would need the type argument written as well.
    static IMutableTeventDispatcher<TTevent> New(TeventDispatcherConfig? config = null) => new CallMatchingHandlersInRegistrationOrderTeventDispatcher<TTevent>(config ?? TeventDispatcherConfig.Default);
+#pragma warning restore CA1000
 }

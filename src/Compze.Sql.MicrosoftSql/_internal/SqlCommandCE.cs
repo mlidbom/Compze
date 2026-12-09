@@ -24,7 +24,9 @@ static class SqlCommandCE
             //hack: Flush a first result before the original batch can block. SqlClient may lose its startup cancellation.
             //   Registering Cancel after that result also interrupts a batch whose token was already cancelled.
             //   See dev_docs/hacks-and-fragile-ways.md.
+#pragma warning disable CA2100 //review: Puts a constant before the SQL the command already has, which Compze's sql layers wrote.
             @this.CommandText = "SELECT 0; RAISERROR(N'', 0, 1) WITH NOWAIT;\n" + batch;
+#pragma warning restore CA2100
             var reader = await @this.ExecuteReaderAsync(CancellationToken.None).caf();
             await using var _ = reader.caf();
             using var interruptRunningBatch = cancellationToken.Register(@this.Cancel);
@@ -33,7 +35,9 @@ static class SqlCommandCE
          }
          finally
          {
+#pragma warning disable CA2100 //review: Restores the SQL the command had, which Compze's sql layers wrote.
             @this.CommandText = batch;
+#pragma warning restore CA2100
          }
       }
    }

@@ -47,7 +47,7 @@ public class ReadinessTypes
       var rootNamespace = string.Join('.', namespaceLevels[..^levelsToWalkUpBeforeRecursingDown]);
 
       var types = typeof(TTessage).Assembly.GetTypes()
-                                  .Where(type => type.Namespace is {} typeNamespace && (typeNamespace == rootNamespace || typeNamespace.StartsWith(rootNamespace + ".", StringComparison.Ordinal)))
+                                  .Where(type => type.Namespace is {} typeNamespace && (typeNamespace == rootNamespace || typeNamespace.StartsWithOrdinal(rootNamespace + ".")))
                                   .Where(IsARemotableSingleHandlerTessageType)
                                   .ToList();
       State.Assert(types.Count > 0, () => $"The namespace subtree {rootNamespace} contains no remotable single-handler tessage types (tueries, typermedia tommands, exactly-once tommands) — awaiting readiness for nothing is a composition error.");

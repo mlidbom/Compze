@@ -3,6 +3,7 @@ using AccountManagement.Domain.Registration;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Compze.Tessaging.Typermedia;
+using System.Diagnostics;
 
 namespace AccountManagement.UI.MVC.Views.Register;
 
@@ -24,7 +25,7 @@ public class RegisterController(IRemotableTypermediaNavigator remoteApiNavigator
             ModelState.Remove((AccountResource.Tommand.Register model) => model.Id);
             return View("RegistrationForm", registrationTommand);
          default:
-            throw new ArgumentOutOfRangeException();
+            throw new UnreachableException($"{result.Status} is not a {nameof(RegistrationAttemptStatus)}.");
       }
    }
 

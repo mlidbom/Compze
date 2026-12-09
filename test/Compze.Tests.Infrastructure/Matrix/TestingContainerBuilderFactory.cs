@@ -1,6 +1,7 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Autofac;
 using Compze.DependencyInjection.Microsoft;
+using System.Diagnostics;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
@@ -12,6 +13,6 @@ public static class TestingContainerBuilderFactory
       {
          DIContainer.Microsoft => new MicrosoftContainerBuilder(),
          DIContainer.Autofac   => new AutofacContainerBuilder(),
-         _                     => throw new ArgumentOutOfRangeException()
+         _                     => throw new UnreachableException($"{@this} is not a {nameof(DIContainer)}.")
       };
 }

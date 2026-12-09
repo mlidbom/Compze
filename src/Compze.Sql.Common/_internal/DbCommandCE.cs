@@ -25,11 +25,15 @@ static class DbCommandCE
       await @this.SetCommandText(commandText).ExecuteNonQueryAsync().caf();
 
    public static TCommand AppendCommandText<TCommand>(this TCommand @this, string append) where TCommand : DbCommand =>
+#pragma warning disable CA2100 //review: Where Compze's sql layers add to a command's SQL. Compze's sql layers build their SQL from schema constants, integers they format and names asserted to be identifiers: every value is a parameter.
       @this._mutate(me => me.CommandText += append);
+#pragma warning restore CA2100
 
    public static TCommand SetCommandText<TCommand>(this TCommand @this, string commandText) where TCommand : DbCommand
    {
+#pragma warning disable CA2100 //review: Where Compze's sql layers set a command's SQL. Compze's sql layers build their SQL from schema constants, integers they format and names asserted to be identifiers: every value is a parameter.
       @this.CommandText = commandText;
+#pragma warning restore CA2100
       if(SpecificationCommands.IsEnabled(CommandTextAssigned)) SpecificationCommands.Write(CommandTextAssigned, @this);
       return @this;
    }

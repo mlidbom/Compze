@@ -14,6 +14,7 @@ using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
+using System.Diagnostics;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -45,7 +46,7 @@ public class Given_a_container_declaring_a_domain_database_and_only_the_document
          SqlLayer.MsSql => registrar.MsSqlDomainDatabase(DomainDatabase).MsSqlDocumentDbSqlLayer(),
          SqlLayer.MySql => registrar.MySqlDomainDatabase(DomainDatabase).MySqlDocumentDbSqlLayer(),
          SqlLayer.PgSql => registrar.PgSqlDomainDatabase(DomainDatabase).PgSqlDocumentDbSqlLayer(),
-         _              => throw new ArgumentOutOfRangeException(nameof(SqlLayer), TestEnv.SqlLayer, null)
+         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();

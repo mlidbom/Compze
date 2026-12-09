@@ -4,6 +4,12 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.20.1-alpha
+
+- Internal: compares through Compze.Internals.SystemCE's ordinal helpers. Nothing changes for consumers.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.24.0-internal (was 0.22.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.19.1-alpha (was 0.19.0-alpha), Compze.Teventive 0.20.1-alpha (was 0.20.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.20.0-alpha
 
 - **New: `ITaggregateTables.RunHoldingTheTablesAsync<TResult>(purpose, waitingAtMost, batch)` returns what its batch returns,** such as what a conversion of the rows did, once the tables are released: a caller no longer keeps the batch's result in a variable of its own. Otherwise it holds the tables as the overload whose batch returns nothing does.

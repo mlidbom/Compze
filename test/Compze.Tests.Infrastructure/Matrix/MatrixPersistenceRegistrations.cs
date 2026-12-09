@@ -12,6 +12,7 @@ using Compze.Internals.Testing;
 using Compze.Teventive.TeventStore.MicrosoftSql.Wiring;
 using Compze.Teventive.TeventStore.MySql.Wiring;
 using Compze.Teventive.TeventStore.PostgreSql.Wiring;
+using System.Diagnostics;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
@@ -52,7 +53,7 @@ public static class MatrixPersistenceRegistrations
          SqlLayer.MsSql => registrar.MsSqlDomainDatabase(connectionStringName),
          SqlLayer.MySql => registrar.MySqlDomainDatabase(connectionStringName),
          SqlLayer.PgSql => registrar.PgSqlDomainDatabase(connectionStringName),
-         _ => throw new ArgumentOutOfRangeException(nameof(@this))
+         _ => throw new UnreachableException($"{@this} is not a {nameof(SqlLayer)}.")
       };
 
       ///<summary>Declares the domain database <paramref name="databaseName"/> of this sql layer with its <paramref name="connectionString"/>, the way a<br/>
@@ -62,7 +63,7 @@ public static class MatrixPersistenceRegistrations
          SqlLayer.MsSql => registrar.MsSqlDomainDatabase(databaseName, connectionString),
          SqlLayer.MySql => registrar.MySqlDomainDatabase(databaseName, connectionString),
          SqlLayer.PgSql => registrar.PgSqlDomainDatabase(databaseName, connectionString),
-         _ => throw new ArgumentOutOfRangeException(nameof(@this))
+         _ => throw new UnreachableException($"{@this} is not a {nameof(SqlLayer)}.")
       };
 
       private IComponentRegistrar RegisterStandaloneLayers(IComponentRegistrar registrar) => @this switch
@@ -70,7 +71,7 @@ public static class MatrixPersistenceRegistrations
          SqlLayer.MsSql => registrar.MsSqlDocumentDbSqlLayer().MsSqlTeventStoreSqlLayer(),
          SqlLayer.MySql => registrar.MySqlDocumentDbSqlLayer().MySqlTeventStoreSqlLayer(),
          SqlLayer.PgSql => registrar.PgSqlDocumentDbSqlLayer().PgSqlTeventStoreSqlLayer(),
-         _ => throw new ArgumentOutOfRangeException(nameof(@this))
+         _ => throw new UnreachableException($"{@this} is not a {nameof(SqlLayer)}.")
       };
 
       internal IComponentRegistrar RegisterEndpointLayers(IComponentRegistrar registrar)
@@ -81,7 +82,7 @@ public static class MatrixPersistenceRegistrations
             SqlLayer.MsSql => registrar.MsSqlTessagingSqlLayer(),
             SqlLayer.MySql => registrar.MySqlTessagingSqlLayer(),
             SqlLayer.PgSql => registrar.PgSqlTessagingSqlLayer(),
-            _ => throw new ArgumentOutOfRangeException(nameof(@this))
+            _ => throw new UnreachableException($"{@this} is not a {nameof(SqlLayer)}.")
          };
       }
    }

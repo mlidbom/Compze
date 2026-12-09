@@ -25,7 +25,9 @@ public abstract partial class SelfGeneratingQueryModel<TQueryModel, TTaggregateT
          });
 
       ///<summary>A collection of the entities of <paramref name="parent"/>, the query model or component whose routing routes their tevents to it.</summary>
+#pragma warning disable CA1000 //rationale:violation-approved:Magnus-2026-12-09: Called through the concrete entity class, such as Address.CreateSelfManagingCollection(this), so no caller writes a type argument.
       public new static ICollectionManager CreateSelfManagingCollection(IParent parent) => new CollectionManager(parent);
+#pragma warning restore CA1000
 
       new class CollectionManager(IParent parent) : Entity<TEntity, TEntityTevent, TEntityCreatedTevent, TTeventEntityIdGetter>.CollectionManager(parent)
       {

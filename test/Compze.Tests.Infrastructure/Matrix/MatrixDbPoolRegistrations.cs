@@ -5,6 +5,7 @@ using Compze.Sql.PostgreSql.Testing;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Sql.Testing;
+using System.Diagnostics;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
@@ -57,7 +58,7 @@ public static class MatrixDbPoolRegistrations
          SqlLayer.MsSql => reservationLength is {} length ? registrar.MsSqlTestDatabases(length, schemas) : registrar.MsSqlTestDatabases(schemas),
          SqlLayer.MySql => reservationLength is {} length ? registrar.MySqlTestDatabases(length, schemas) : registrar.MySqlTestDatabases(schemas),
          SqlLayer.PgSql => reservationLength is {} length ? registrar.PgSqlTestDatabases(length, schemas) : registrar.PgSqlTestDatabases(schemas),
-         _ => throw new ArgumentOutOfRangeException(nameof(@this))
+         _ => throw new UnreachableException($"{@this} is not a {nameof(SqlLayer)}.")
       };
 
       ///<summary>Registers the selected database pool, whose databases each have one pooled connection: a second writer can complete only after<br/>
@@ -81,7 +82,7 @@ public static class MatrixDbPoolRegistrations
             it.MinPoolSize = 0;
             it.MaxPoolSize = 1;
          }),
-         _ => throw new ArgumentOutOfRangeException(nameof(@this))
+         _ => throw new UnreachableException($"{@this} is not a {nameof(SqlLayer)}.")
       };
    }
 }
