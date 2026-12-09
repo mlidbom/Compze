@@ -71,7 +71,11 @@ sealed class ConfiguredConnectionSource<TConnection, TSettings> : ConnectionSour
    /// settings made of it, such as pools of their own.</summary>
    internal override void LetGoOfIdleConnections()
    {
-      using(var connection = new TConnection { ConnectionString = _connectionString }) ClearTheDriversPoolOf(connection);
+      using(var connection = new TConnection())
+      {
+         connection.ConnectionString = _connectionString;
+         ClearTheDriversPoolOf(connection);
+      }
       foreach(var withOtherSettings in SourcesWithOtherSettings) withOtherSettings.LetGoOfIdleConnections();
    }
 
