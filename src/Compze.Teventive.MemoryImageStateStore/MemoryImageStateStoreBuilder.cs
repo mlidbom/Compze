@@ -285,8 +285,8 @@ public sealed class MemoryImageStateStoreBuilder
    /// which loads on the thread that loads alone. More threads where a measurement on the machine shows that they shorten the load.</remarks>
    ///<remarks>The indexes are built on the threads in two steps: first, the key functions run for many taggregates at once, each<br/>
    /// taggregate's for every index of its class; then many indexes at once file the taggregates under the keys, each index on one thread.<br/>
-   /// A load of fewer taggregates than one thread takes at a time runs on the thread that loads alone, whatever is declared, and so do<br/>
-   /// the key functions of its indexes. The threads are started for each piece of work, and end with it.</remarks>
+   /// A load of no more taggregates than one thread takes at a time runs on the thread that loads alone, whatever is declared, and so does<br/>
+   /// the building of its indexes, key functions and filing both. The threads are started for each piece of work, and end with it.</remarks>
    public MemoryImageStateStoreBuilder LoadingOnThreads(int atMost)
    {
       //review-naming: LoadingOnThreads, and its parameter atMost.

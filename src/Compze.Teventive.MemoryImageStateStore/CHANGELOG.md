@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.18.1-alpha
+
+- **A load of no more taggregates than one loading thread takes at a time files them in its indexes on the thread that loads,** as it already ran their key functions there, rather than starting a thread for each index after the first. In Compze's measurement on a machine of 16 cores, a reload of 10 notes in 18 indexes like JAStudio's cost 0.83 ms of processor time instead of 7.0 ms, and took 0.84 ms instead of 2.8 ms. A larger load files its indexes on its threads, as before.
+
 ## 0.18.0-alpha
 
 - **New: `ITaggregateTables.RunHoldingTheTablesAsync(purpose, waitingAtMost, batch)` holds a store's tables in the domain database for a batch of the consumer's own,** such as renaming the name a class is declared with in the rows, and runs it on the database session that holds them: meanwhile no memory image loads the tables, in any process. Each database's SQL layer registers `ITaggregateTables`, so a program that composes only the domain database and the SQL layer holds the tables, with no store and none of the application's taggregate classes. It takes the lock a memory image's first load takes, and records the purpose as the holder, so a first load refused meanwhile names it. It waits at most `waitingAtMost` for the holder, then throws a `TimeoutException` that names the holder, and runs nothing. The connection is the driver's own and takes no part in an ambient transaction. The session is ended after the batch, also when the batch throws, and the batch's exception comes out of the call. Taking the tables also stops a memory image whose session holding them died, and that hasn't noticed yet, from writing them.
