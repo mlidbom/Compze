@@ -12,9 +12,10 @@ function C-Test {
     Skips each test assembly that is unchanged since it passed in this checkout, and lists those it skipped. A test assembly
     is unchanged when its inputs, what it loads when it runs, hash the same as in a run in which it passed: every file in
     its output folder but the PDBs and XML documentation files, among them the copy of TestUsingPluggableComponentCombinations,
-    and the environment variables whose names start with COMPOSABLE_, and the .NET runtimes installed. An assembly is hashed
-    without what its PDB puts in it, so a changed comment changes no input. A skipped test assembly counts as passed: a run
-    of it would run the same code on the same inputs. With -Verbose, it says why each recorded test assembly that runs, runs.
+    and the environment variables whose names start with COMPOSABLE_, and those it gives the test processes alone, as
+    -ServerGc does, and the .NET runtimes installed. An assembly is hashed without what its PDB puts in it, so a changed
+    comment changes no input. A skipped test assembly counts as passed: a run of it would run the same code on the same
+    inputs. With -Verbose, it says why each recorded test assembly that runs, runs.
 
     A test project whose tests read outside its output folder says so in its project file. When they read other projects'
     output folders, such as a program they start, it names those projects in CompzeTestsReadTheOutputFolderOf, and their
@@ -74,6 +75,18 @@ function C-Test {
     class per logical processor, the DbPool's resets of its databases take seconds, tests run past their reservations, and
     two runs at once exhaust the server's connections. Measured in
     https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.MySql/dev_docs/why-resets-take-seconds-on-mysql.md (Magnus, 2026-11-27).
+
+    .PARAMETER ServerGc
+    Runs the test processes on server GC instead of workstation GC, with no rebuild: gives them DOTNET_gcServer=1 through
+    dotnet test's RunSettings, RunConfiguration.EnvironmentVariables. dotnet test itself, and the MSBuild nodes it starts,
+    which may stay to serve later builds, keep workstation GC. C-Get-ServerGcThreads shows which a running process has.
+
+    On a machine with 32 logical processors, whole-suite runs took about 4% less wall time on server GC, at the same processor
+    time and with a third more peak memory, 2.46 GB against 1.85 GB for all the run's processes at once; on CI's runners, no
+    change showed beyond their own variation (2026-12-09). So it isn't the default. The measurements, and the script that
+    made them, are in dev_docs/Misc-Exploration/server-gc-for-the-test-processes/.
+
+    The GC is among a test assembly's inputs: one that passed on workstation GC runs again on server GC, and the other way round.
 
     .PARAMETER KeepResultsIn
     Keeps each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
@@ -153,6 +166,11 @@ function C-Test {
     Runs the test suite 10 times and displays a summary of results
 
     .EXAMPLE
+    C-Test -All -ServerGc
+    Builds, then runs all tests with the test processes on server GC. Followed by C-Test -NoBuild -All, it compares the two
+    GCs on the same build.
+
+    .EXAMPLE
     C-Test -Combinations 'PgSql:Microsoft:NamedPipes' -Filter "FullyQualifiedName~CQRS.TaggregateStores"
     Builds, then runs the taggregate store tests on PostgreSQL only
 
@@ -171,6 +189,7 @@ function C-Test {
         [switch]$SingleThreadedTesting,
         [int]$MaxParallelAssemblies = $script:DefaultMaxParallelTestAssemblies,
         [int]$MaxParallelThreads = $script:DefaultMaxParallelTestThreads,
+        [switch]$ServerGc,
         [string]$KeepResultsIn,
         [int]$Iterations = 1,
         [string[]]$Combinations,
@@ -182,6 +201,7 @@ function C-Test {
     $allFailedTests = @()
     # Under -Filter, the solution with only the test projects that can hold a test the filter matches.
     $solutionFilter = $null
+    $testProcessEnvironmentVariables = if ($ServerGc) { @{ DOTNET_gcServer = '1' } } else { @{} }
 
     # Default to stress-test-only mode for performance tests (skip timing assertions, keep stress testing)
     if (-not $env:COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY) {
@@ -212,7 +232,7 @@ function C-Test {
         # After the combinations are written into the copies, which are among the inputs. Decided once, for every iteration.
         $testAssembliesToSkip = @()
         if (-not $All -and -not $Filter) {
-            $comparisons = Compare-TestAssembliesWithTheirLastPass
+            $comparisons = Compare-TestAssembliesWithTheirLastPass -TestProcessEnvironmentVariables $testProcessEnvironmentVariables
             $testAssembliesToSkip = @($comparisons | Where-Object Unchanged | Sort-Object Name)
             $comparisons | Where-Object { -not $_.Unchanged } | ForEach-Object { Write-Verbose "$($_.Name) runs: $($_.WhyItRuns)" }
             if ($testAssembliesToSkip) {
@@ -250,7 +270,7 @@ function C-Test {
             }
 
             # Run tests
-            $testRunResult = C-Run-TestRun -SolutionPath $solutionToTest -SingleThreaded:$SingleThreadedTesting -MaxParallelAssemblies $MaxParallelAssemblies -MaxParallelThreads $MaxParallelThreads -KeepResultsIn $KeepResultsIn -Filter $Filter -TestAssembliesToSkip $testAssembliesToSkip.Name -ChosenCombinations $Combinations
+            $testRunResult = C-Run-TestRun -SolutionPath $solutionToTest -SingleThreaded:$SingleThreadedTesting -MaxParallelAssemblies $MaxParallelAssemblies -MaxParallelThreads $MaxParallelThreads -TestProcessEnvironmentVariables $testProcessEnvironmentVariables -KeepResultsIn $KeepResultsIn -Filter $Filter -TestAssembliesToSkip $testAssembliesToSkip.Name -ChosenCombinations $Combinations
             
             # Collect failed tests from this iteration
             if ($testRunResult.FailedTests -and $testRunResult.FailedTests.Count -gt 0) {
@@ -279,7 +299,7 @@ function C-Test {
         $failedTestAssemblies = @($runsByTestAssembly | Where-Object { $_.Group | Where-Object { -not $_.Passed } } | ForEach-Object Name)
         $passedTestAssemblies = if ($Filter) { @() } else { @($runsByTestAssembly | Where-Object { @($_.Group | Where-Object Passed).Count -eq $Iterations } | ForEach-Object Name) }
         if ($passedTestAssemblies -or $failedTestAssemblies) {
-            Update-TestAssembliesThatPassedRecord -Passed $passedTestAssemblies -Failed $failedTestAssemblies
+            Update-TestAssembliesThatPassedRecord -Passed $passedTestAssemblies -Failed $failedTestAssemblies -TestProcessEnvironmentVariables $testProcessEnvironmentVariables
         }
 
         # Display summary if multiple iterations

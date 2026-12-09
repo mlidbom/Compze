@@ -6,6 +6,9 @@ processes stay on workstation GC: CI is Compze's gate, and where its whole suite
 compze-suites-on-server-gc, whose commits 28165875a to 97ef47ef3 ran the test processes on server GC from
 Directory.Build.targets.
 
+`C-Test -ServerGc` runs them on server GC for one run, with no rebuild: for a local whole-suite run, which it makes about
+4% faster, and to compare the two again as the code changes (Magnus asked for it, 2026-12-09).
+
 The idea came from the tooling's suites, whose hub lost 14% of its processor time waiting for the one heap's allocation
 lock, and took about 8% less processor time and a third less wall time on server GC (topic
 104f885affdd4227aa2e5f48fd4ce7c5). Compze's tests gain far less. Why wasn't measured: most likely they spend much more
