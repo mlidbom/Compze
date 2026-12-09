@@ -1,0 +1,1 @@
+- [compze-owner-rep owns the Compze.* fprojs](project_compze_owner_rep_owns_dbpool_after_the_move.md) — Magnus 2026-12-05: every fproj named Compze.* (Compze, DbPool, Build.FlexRef, Build.InternalizedSourceReferences) goes through compze-owner-rep, for now
