@@ -4,8 +4,8 @@ using Dog = Compze.Serialization.SystemTextJson.InternalSpecifications.When_seri
 
 namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 
-///<summary>A collection behind one of the BCL's collection interfaces, of whatever type, is written with its <c>$type</c>, and read back as its<br/>
-/// own type: nothing about its type is lost.</summary>
+///<summary>A collection behind one of the BCL's collection interfaces that is of another type than the list, set or dictionary the interface<br/>
+/// is read back as is written with its <c>$type</c>, and read back as its own type: nothing about its type is lost.</summary>
 public class When_serializing_collections_of_other_types_behind_their_interfaces : SerializerTest
 {
    const string ExpectedSerializedData = """

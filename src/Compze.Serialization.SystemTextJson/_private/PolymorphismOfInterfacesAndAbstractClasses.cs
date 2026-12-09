@@ -19,10 +19,14 @@ namespace Compze.Serialization.SystemTextJson._private;
 /// needs every derived type listed in advance, and the type map composes the ids of constructed generic types only when asked. A value<br/>
 /// declared as an interface or an abstract class is never of the declared type itself, so this converter can write each as its own type,<br/>
 /// with its <c>$type</c> first. It writes through a <see cref="JsonNode"/>, which costs: hence System.Text.Json's polymorphism wherever it can do.</remarks>
-///<remarks>A collection behind an interface is written with its <c>$type</c>, and its items beside it: Magnus, "Compze will NEVER write a<br/>
-/// collection declared as an interface without <c>$type</c>". A list the compiler made for a collection expression is written as the<br/>
-/// <see cref="List{T}"/> of its items: see <see cref="CollectionExpressionLists"/>. A collection stored with no <c>$type</c>, as Compze's<br/>
-/// serializer once wrote one, is read back as the list, set or dictionary <see cref="CollectionInterfaces"/> says.</remarks>
+///<remarks>A collection behind one of the BCL's collection interfaces is written as it is, with no <c>$type</c>, when it is read back as a<br/>
+/// value of its very type: the <see cref="List{T}"/>, <see cref="HashSet{T}"/> or <see cref="Dictionary{TKey,TValue}"/> the interface is read<br/>
+/// back as, which <see cref="CollectionInterfaces"/> names, or a list the compiler made for a collection expression, read back as the<br/>
+/// <see cref="List{T}"/> of the same items: see <see cref="CollectionExpressionLists"/>. So its item types need no mapping. Any other<br/>
+/// collection, such as an array, an immutable collection or a consumer's own, is written with its <c>$type</c>, its items beside it, and read<br/>
+/// back as its own type. A collection stored with its <c>$type</c> reads back as that type, whatever it is. Magnus, 2026-12-09, on writing a<br/>
+/// collection as System.Text.Json does by default "only if the underlying collection is one of the built in ones, or a collection<br/>
+/// expression? IE, not a custom type?": "Yes".</remarks>
 ///<remarks>System.Text.Json's own <see cref="JsonNode"/> and types that name a converter of their own are left to System.Text.Json.</remarks>
 sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
 {
@@ -54,7 +58,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
 
    ///<summary>Gives the contract of each type <see cref="IsReadStraightPastItsTypeId"/> a property named <c>$type</c> that is never written,<br/>
    /// and whose value is dropped. So <see cref="Converter{TDeclared}.Read"/> can read such an object straight from the reader, past the<br/>
-   /// <c>$type</c> that <see cref="Converter{TDeclared}.Write"/> wrote first, where Compze's options refuse a member the type doesn't have.</summary>
+   /// <c>$type</c> that <see cref="Converter{TDeclared}.WriteWithItsTypeId"/> wrote first, where Compze's options refuse a member the type doesn't have.</summary>
    ///<remarks>Runs after <see cref="PolymorphismThroughTheTypeMap"/>, which gives contracts their polymorphism.</remarks>
    internal void ReadPastTheTypeIdItWrites(JsonTypeInfo typeInfo)
    {
@@ -82,7 +86,39 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
       /// <typeparamref name="TDeclared"/> is none of the BCL's collection interfaces.</summary>
       static readonly Type? TheTypeReadBackAs = CollectionInterfaces.TheTypeReadBackAs(typeof(TDeclared));
 
+      ///<summary>The array the compiler makes for an empty collection expression, <c>[]</c>, declared as <typeparamref name="TDeclared"/>, or<br/>
+      /// null if <typeparamref name="TDeclared"/> is none of the BCL's collection interfaces that are read back as a <see cref="List{T}"/>.</summary>
+      static readonly Array? TheEmptyCollectionExpression =
+         TheTypeReadBackAs?.GetGenericTypeDefinition() == typeof(List<>) ? CollectionExpressionLists.TheEmptyOneReadBackAs(TheTypeReadBackAs) : null;
+
+      ///<summary>Writes <paramref name="value"/> as it is, straight to the writer, where <see cref="IsWrittenWithNoTypeId"/>, and otherwise with<br/>
+      /// the <c>$type</c> of its own type first.</summary>
       public override void Write(Utf8JsonWriter writer, TDeclared value, JsonSerializerOptions options)
+      {
+         var type = value!.GetType();
+         if(IsWrittenWithNoTypeId(value))
+         {
+            try { JsonSerializer.Serialize(writer, value, type, options); }
+            catch(InvalidUnion nested) { throw nested.Within(""); }
+            return;
+         }
+
+         WriteWithItsTypeId(writer, value, options);
+      }
+
+      ///<summary>Whether <paramref name="value"/> is written with no <c>$type</c>, as the reading side reads it back without one as a value of<br/>
+      /// its very type: a collection of the type the BCL's collection interface <typeparamref name="TDeclared"/> is read back as, or a list the<br/>
+      /// compiler made for a collection expression, read back as that type when it holds items of the type that one holds.</summary>
+      static bool IsWrittenWithNoTypeId(object value) =>
+         TheTypeReadBackAs != null
+      && (value.GetType() == TheTypeReadBackAs
+       || ReferenceEquals(value, TheEmptyCollectionExpression)
+       || CollectionExpressionLists.Include(value.GetType()) && CollectionExpressionLists.TheTypeOfTheListOfItsItems(value.GetType()) == TheTypeReadBackAs);
+
+      ///<summary>Writes <paramref name="value"/> with the <c>$type</c> of its own type first, then its members, or its items beside it, through a<br/>
+      /// <see cref="JsonNode"/>. A list the compiler made for a collection expression, which has no <see cref="TypeId"/>, is written as the<br/>
+      /// <see cref="List{T}"/> of its items.</summary>
+      void WriteWithItsTypeId(Utf8JsonWriter writer, TDeclared value, JsonSerializerOptions options)
       {
          object valueWritten = value!;
          if(CollectionExpressionLists.Include(valueWritten.GetType())) valueWritten = CollectionExpressionLists.TheListOfItsItems(valueWritten);
@@ -109,7 +145,8 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          withItsTypeId.WriteTo(writer, options);
       }
 
-      ///<summary>Reads the <c>$type</c> that <see cref="Write"/> wrote first, ahead of the reader, and then the value as that type: the items it<br/>
+      ///<summary>Reads a collection that has no <c>$type</c> as <see cref="TheTypeReadBackAs"/>. Otherwise reads the <c>$type</c> that<br/>
+      /// <see cref="WriteWithItsTypeId"/> wrote first, ahead of the reader, and then the value as that type: the items it<br/>
       /// wrapped beside its <c>$type</c>, or else the object, straight from the reader, which passes over the <c>$type</c><br/>
       /// as the property <see cref="ReadPastTheTypeIdItWrites"/> gives the type's contract, where <see cref="IsReadStraightPastItsTypeId"/>,<br/>
       /// and otherwise from the object without its <c>$type</c>.</summary>
@@ -148,7 +185,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          return _typeMap.GetId(aheadOfTheReader.GetString()!).Type;
       }
 
-      ///<summary>Whether the member after the <c>$type</c> is the items of a collection, which <see cref="Write"/> wrapped beside it.</summary>
+      ///<summary>Whether the member after the <c>$type</c> is the items of a collection, which <see cref="WriteWithItsTypeId"/> wrapped beside it.</summary>
       static bool WrapsTheItemsOfACollection(Utf8JsonReader aheadOfTheReader)
       {
          aheadOfTheReader.Read();
@@ -158,7 +195,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
              && aheadOfTheReader.ValueTextEquals(ItemsPropertyName);
       }
 
-      ///<summary>Reads the collection whose items <see cref="Write"/> wrapped beside its <c>$type</c>, as <paramref name="type"/>, leaving<br/>
+      ///<summary>Reads the collection whose items <see cref="WriteWithItsTypeId"/> wrapped beside its <c>$type</c>, as <paramref name="type"/>, leaving<br/>
       /// <paramref name="reader"/> at the end of the object that wraps it.</summary>
       static object? TheCollectionWrapped(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
       {

@@ -1,6 +1,6 @@
 namespace Compze.Abstractions.Serialization._internal;
 
-///<summary>What Compze's serializers read back a collection declared as one of the BCL's collection interfaces as, when it was written with<br/>
+///<summary>What Compze's serializer reads back a collection declared as one of the BCL's collection interfaces as, when it was written with<br/>
 /// no <c>$type</c>: a <see cref="List{T}"/>, a <see cref="HashSet{T}"/> or a <see cref="Dictionary{TKey,TValue}"/>. A collection of exactly<br/>
 /// that type is written with no <c>$type</c>, since it is what is read back; any other gets its <c>$type</c>, and is read back as itself.</summary>
 static class CollectionInterfaces
