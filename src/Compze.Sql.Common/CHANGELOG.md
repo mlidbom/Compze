@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.16.4-alpha
+
+- **A connection open that its cancellation token cancels just as the open looks up the database server's host name throws an `OperationCanceledException`,** as any cancelled open does, rather than the `SocketException` (WSA_E_CANCELLED, 10111) that .NET throws on Windows in that moment, and Npgsql passes on. Compze.Tessaging's endpoints took that exception for a fatal failure: an endpoint whose stop cancelled such an open stopped on a fatal failure instead.
+
 ## 0.16.3-alpha
 
 - Internal: finds a database driver's own failures inside the failures that wrap them, for Compze's SQL packages. Nothing changes for consumers.

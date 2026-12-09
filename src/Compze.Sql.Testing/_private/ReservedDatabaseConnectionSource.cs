@@ -35,7 +35,7 @@ sealed class ReservedDatabaseConnectionSource<TConnection, TSettings> : Connecti
 
    internal override TConnection Open() => _database.OpenConnection();
 
-   internal override Task<TConnection> OpenAsync(CancellationToken cancellationToken) => _database.OpenConnectionAsync(cancellationToken);
+   protected override Task<TConnection> OpenCoreAsync(CancellationToken cancellationToken) => _database.OpenConnectionAsync(cancellationToken);
 
    internal override ConnectionSettings<TSettings> KnownSettings => _settings;
 

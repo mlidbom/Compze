@@ -11,9 +11,10 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 /// taggregates, such as each file to read, deserialize and restore, each row as a query reads it, and the parts of a load cache to read and write.<br/>
 /// The store hands them the building of its indexes: the keys of each taggregate restored, and the filing of each index.</summary>
 ///<remarks>The work is split into batches, which each thread takes one after another until none is left, so that a thread whose items happen<br/>
-/// to be quick takes more of them. Work of one batch runs on the thread that loads alone, starting no thread. The threads are started for the<br/>
-/// work, rather than taken from the thread pool, so that a pool that other work keeps busy doesn't slow a load, and they run with none of the<br/>
-/// execution context of the thread that loads, such as its ambient transaction.</remarks>
+/// to be quick takes more of them. Work of one batch runs on the thread that loads alone, starting no thread: so, for a load whose taggregates<br/>
+/// fit in one batch, does the restoring of them, the taking of their keys, and the filing of its indexes (<see cref="IndexesPerBatchInALoadOf"/>).<br/>
+/// The threads are started for the work, rather than taken from the thread pool, so that a pool that other work keeps busy doesn't slow a<br/>
+/// load, and they run with none of the execution context of the thread that loads, such as its ambient transaction.</remarks>
 sealed class LoadingThreads
 {
    ///<summary>How many taggregates a thread takes at a time: few enough that the threads finish close together, enough that taking them<br/>
@@ -23,8 +24,11 @@ sealed class LoadingThreads
    ///<summary>How many parts of a load cache a thread takes at a time: one, since each holds many taggregates.</summary>
    internal const int LoadCachePartsPerBatch = 1;
 
-   ///<summary>How many indexes a thread files at a time: one, since each files many taggregates.</summary>
-   internal const int IndexesPerBatch = 1;
+   ///<summary>How many indexes a thread files at a time in a load of <paramref name="taggregates"/>: one, since each index files every<br/>
+   /// taggregate of the load; but every index in one batch when the taggregates fit in one batch of <see cref="TaggregatesPerBatch"/>.<br/>
+   /// So a load whose taggregates the thread that loads restores and takes the keys of alone files its indexes there too, starting no<br/>
+   /// thread: starting one costs more than filing so few taggregates.</summary>
+   internal static int IndexesPerBatchInALoadOf(int taggregates) => taggregates <= TaggregatesPerBatch ? int.MaxValue : 1;
 
    ///<summary>Refuses fewer than one thread.</summary>
    internal LoadingThreads(int atMost)

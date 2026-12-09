@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.TeventStore.PostgreSql will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.8.21-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.16.4-alpha (was 0.16.3-alpha), Compze.Sql.PostgreSql 0.11.4-alpha (was 0.11.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.8.20-alpha
 
 - Internal: says whether a failure is a deadlock victim's, by PostgreSQL's SQLSTATE 40P01, for the tevent store's migrations. Nothing changes for consumers.
