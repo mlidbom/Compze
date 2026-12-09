@@ -21,6 +21,7 @@ namespace Compze.Tests.Benchmarks.Serialization;
 /// garbage collector and the JIT, is in the processor time each benchmark prints when it ends, per container, with the methods compiled and<br/>
 /// the time the JIT took.</remarks>
 [MemoryDiagnoser]
+[ProcessorTimeDiagnoser]
 public class ContainerStartAndFirstSerializationsBenchmarks
 {
    static readonly Type SnapshotSerializer = TheType("Compze.Teventive.Taggregates._internal.ITaggregateSnapshotSerializer, Compze.Teventive");
