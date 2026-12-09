@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- What Compze.Teventive's package gives its consumers' compilers: the analyzers that warn of each deviation from the
        structure of a taggregate's tevents, and the suppressors of the standard warnings that structure breaks on purpose.
-       Compze.Teventive.csproj packs this assembly into the package's analyzers/dotnet/cs. Not a package of its own.
+       Compze.Teventive.csproj packs this assembly into the package's analyzers/dotnet/cs. Not a package of its own: the release
+       scripts count a change here as a change to Compze.Teventive's package, as it references this project privately.
        netstandard2.0, as every compiler host loads, and Microsoft.CodeAnalysis 4.14, the version the .NET SDK's code-quality
        analyzers are built against: CA1715, CA1034 and CA1812, whose warnings the suppressors suppress, are among them, so this
        loads wherever they run. -->

@@ -98,7 +98,7 @@ public sealed partial class ScenarioPackage
    public void ReferencePrivatelyAProjectThatIsNoPackage()
    {
       var project = $"{Id}.Analyzers";
-      _repository.WriteFile($"src/{project}/{project}.csproj",
+      _repository.WriteFile($"{PrivatelyReferencedProjectFolder}/{project}.csproj",
                             """<Project Sdk="Microsoft.NET.Sdk">""",
                             "  <PropertyGroup>",
                             "    <TargetFramework>netstandard2.0</TargetFramework>",
@@ -107,6 +107,16 @@ public sealed partial class ScenarioPackage
                             "</Project>");
       AddItem(new XElement("ProjectReference", new XAttribute("Include", $@"..\{project}\{project}.csproj"), new XAttribute("ReferenceOutputAssembly", "false"), new XAttribute("PrivateAssets", "all")));
    }
+
+   /// <summary>The folder of the project that <see cref="ReferencePrivatelyAProjectThatIsNoPackage"/> adds, <c>src/&lt;PackageId&gt;.Analyzers</c>.</summary>
+   public string PrivatelyReferencedProjectFolder => $"src/{Id}.Analyzers";
+
+   /// <summary>
+   /// Changes the code of the project that <see cref="ReferencePrivatelyAProjectThatIsNoPackage"/> adds: a file the package ships, as<br/>
+   /// what that project builds is in the package itself, as Compze.Teventive's analyzers are.
+   /// </summary>
+   public void ChangeTheCodeOfTheProjectItReferencesPrivately() =>
+      _repository.WriteFile($"{PrivatelyReferencedProjectFolder}/Code.cs", $"public static class {Id.Replace('.', '_')}_Analyzers {{ public static string Revision => \"{Guid.NewGuid()}\"; }}");
 
    /// <summary>Stops referencing <paramref name="id"/>, whether as a project or as a package.</summary>
    public void StopReferencing(string id) =>
