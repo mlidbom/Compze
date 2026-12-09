@@ -110,6 +110,7 @@
 <pre><code class="lang-csharp">registrar.ForTevent&lt;IName&gt;(updated =&gt; WriteLine($&quot;The name of something is now {updated}&quot;));
 </code></pre>
 <p>Only the root interface ends in <code>Tevent</code>; the levels below it don't repeat it. They may drop the <code>I</code> as well: <code>IUserTevent.Profile.PropertyUpdated.Name</code>.</p>
+<p>A taggregate's tevents keep to this naming, and more: see <a href="tevent-structure.html">the structure of a taggregate's tevents</a>, whose analyzers warn of each deviation from it.</p>
 
 </article>
 

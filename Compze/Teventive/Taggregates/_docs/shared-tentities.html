@@ -145,12 +145,12 @@
    {
       string Name { get; }
    }
+
+   interface IPrice&lt;out T&gt; : IBundleTevent, IPublisherTevent&lt;T&gt; where T : IPriceTevent;
+   interface IReviews&lt;out T&gt; : IBundleTevent, IPublisherTevent&lt;T&gt; where T : IReviewTevent;
 }
 
 interface IBundleTevent&lt;out T&gt; : ITaggregateTevent&lt;T&gt; where T : IBundleTevent;
-
-interface IBundlePriceTevent&lt;out T&gt; : IBundleTevent, IPublisherTevent&lt;T&gt; where T : IPriceTevent;
-interface IBundleReviewsTevent&lt;out T&gt; : IBundleTevent, IPublisherTevent&lt;T&gt; where T : IReviewTevent;
 
 abstract class BundleTevent : TaggregateTevent, IBundleTevent
 {
@@ -165,12 +165,12 @@ abstract class BundleTevent : TaggregateTevent, IBundleTevent
 
 class BundleTevent&lt;T&gt;(T tevent) : TaggregateTevent&lt;T&gt;(tevent), IBundleTevent&lt;T&gt; where T : IBundleTevent;
 
-class BundlePriceTevent&lt;T&gt;(T tevent) : BundleTevent, IBundlePriceTevent&lt;T&gt; where T : IPriceTevent
+class BundlePriceTevent&lt;T&gt;(T tevent) : BundleTevent, IBundleTevent.IPrice&lt;T&gt; where T : IPriceTevent
 {
    public T Tevent { get; } = tevent;
 }
 
-class BundleReviewsTevent&lt;T&gt;(T tevent) : BundleTevent, IBundleReviewsTevent&lt;T&gt; where T : IReviewTevent
+class BundleReviewsTevent&lt;T&gt;(T tevent) : BundleTevent, IBundleTevent.IReviews&lt;T&gt; where T : IReviewTevent
 {
    public T Tevent { get; } = tevent;
 }
@@ -179,10 +179,10 @@ class Bundle : Taggregate&lt;Bundle, IBundleTevent, BundleTevent, IBundleTevent&
 {
    static class Slots
    {
-      internal static readonly SharedTomponentSlot&lt;Bundle, IBundleTevent, BundleTevent, IPriceTevent, IBundlePriceTevent&lt;IPriceTevent&gt;&gt; Price =
+      internal static readonly SharedTomponentSlot&lt;Bundle, IBundleTevent, BundleTevent, IPriceTevent, IBundleTevent.IPrice&lt;IPriceTevent&gt;&gt; Price =
          new(typeof(BundlePriceTevent&lt;&gt;), static bundle =&gt; bundle.Price);
 
-      internal static readonly SharedTomponentSlot&lt;Bundle, IBundleTevent, BundleTevent, IReviewTevent, IBundleReviewsTevent&lt;IReviewTevent&gt;&gt; Reviews =
+      internal static readonly SharedTomponentSlot&lt;Bundle, IBundleTevent, BundleTevent, IReviewTevent, IBundleTevent.IReviews&lt;IReviewTevent&gt;&gt; Reviews =
          new(typeof(BundleReviewsTevent&lt;&gt;), static bundle =&gt; bundle.Reviews);
    }
 
@@ -215,7 +215,7 @@ class Bundle : Taggregate&lt;Bundle, IBundleTevent, BundleTevent, IBundleTevent&
 </ol>
 <p>Each owner then writes, for each shared tomponent it holds:</p>
 <ol>
-<li>An adopting wrapper tevent: an interface that is a tevent of the owner and an <code>IPublisherTevent&lt;T&gt;</code> of the shared tomponent's tevents, and a class implementing it.</li>
+<li>An adopting wrapper tevent: an interface that is a tevent of the owner, nested in the level of the owner's tevent hierarchy it extends, and an <code>IPublisherTevent&lt;T&gt;</code> of the shared tomponent's tevents, and a class implementing it.</li>
 <li>A slot, in its nested <code>Slots</code> class, holding that class and how to get the shared tomponent from an owner.</li>
 <li>The slot, entered in its tevent routing: <code>.SharedTomponent(Slots.Price)</code>.</li>
 <li>The shared tomponent, constructed with the slot in this owner: <code>new Price(Slots.Price.In(this))</code>.</li>

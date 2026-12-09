@@ -93,7 +93,8 @@ publishes. It never sets its own state directly: it publishes a tevent that says
 <p>This page writes one: a <code>User</code>, which publishes user tevents like those of the previous pages.</p>
 <h2 id="its-tevents">Its tevents</h2>
 <p>A taggregate's tevents are rooted in an interface of its own, which inherits <code>ITaggregateTevent</code>, the interface every
-taggregate's tevents implement. They are nested as on the <a href="tevent-naming.html">tevent naming</a> page:</p>
+taggregate's tevents implement. They are nested as on the <a href="tevent-naming.html">tevent naming</a> page, and keep to
+<a href="tevent-structure.html">the structure of a taggregate's tevents</a>:</p>
 <pre><code class="lang-csharp">interface IUserTevent : ITaggregateTevent
 {
    interface IPropertyUpdated : IUserTevent

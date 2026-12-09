@@ -96,36 +96,36 @@
 {
    int TaggregateVersion { get; }
    EntityId TaggregateId { get; }
-   DateTime UtcTimeStamp { get; }
+   DateTimeOffset UtcTimeStamp { get; }
 }
 </code></pre>
 <p>Every tevent that means a taggregate was created will implement this interface.</p>
 <pre><code class="lang-csharp">public interface ITaggregateCreatedTevent : ITaggregateTevent;
 </code></pre>
-<p>Let's use User as an example taggregate. Here's the root of the User taggregate tevent hierarchy:</p>
-<pre><code class="lang-csharp">interface IUserTevent : ITaggregateTevent;
-</code></pre>
-<p>And of course things can happen related to users:</p>
-<pre><code class="lang-csharp">interface IUserCreated : IUserTevent, ITaggregateCreatedTevent;
-interface IUserRegistered : IUserCreated;
-interface IUserImported : IUserRegistered;
+<p>Let's use User as an example taggregate. Here's the User taggregate's tevent hierarchy: its root, <code>IUserTevent</code>, and the things that can happen to a user, each nested in it, as the <a href="tevent-naming.html">tevent naming</a> page explains:</p>
+<pre><code class="lang-csharp">interface IUserTevent : ITaggregateTevent
+{
+   interface ICreated : IUserTevent, ITaggregateCreatedTevent;
+   interface IRegistered : ICreated;
+   interface IImported : IRegistered;
+}
 </code></pre>
 <p>Now stop and look carefully at how the tevents so far implement each other. This is the core concept of tevents. That the relationship in meaning between tevents can be modeled using .Net type compatibility, and that we can use the same mechanism to listen to exactly the tevents we need. Most of this information is declared by implementing various interfaces.</p>
 <p>Let's examine a simple example of what this means in practice. Here's how you might subscribe to these tevents, in the handler declarations of <a href="../../../Tessaging/_docs/in-one-process.html">Tessaging</a>:</p>
 <pre><code class="lang-csharp">registrar
   .ForTevent&lt;IUserTevent&gt;(userTevent =&gt; WriteLine($&quot;User: {userTevent.TaggregateId} something happened&quot;))
-  .ForTevent&lt;IUserRegistered&gt;(userRegistered =&gt; WriteLine($&quot;User: {userRegistered.TaggregateId} registered&quot;))
-  .ForTevent&lt;IUserImported&gt;(userImported =&gt; WriteLine($&quot;User: {userImported.TaggregateId} imported&quot;));
+  .ForTevent&lt;IUserTevent.IRegistered&gt;(registered =&gt; WriteLine($&quot;User: {registered.TaggregateId} registered&quot;))
+  .ForTevent&lt;IUserTevent.IImported&gt;(imported =&gt; WriteLine($&quot;User: {imported.TaggregateId} imported&quot;));
 </code></pre>
-<p>Now let's see if your intuition is on target here. When an <code>IUserImported</code> tevent is published, What will be the output?
+<p>Now let's see if your intuition is on target here. When an <code>IUserTevent.IImported</code> tevent is published, what will be the output?
 The correct answer is:</p>
 <blockquote>
 <p>User: SOME-GUID something happened<br>
 User: SOME-GUID registered<br>
 User: SOME-GUID imported</p>
 </blockquote>
-<p>An <code>IUserImported</code> tevent is compatible with all the registered handlers, and will therefore be delivered to all of them in the order that the handlers were registered.</p>
-<p>If an <code>IUserTevent</code> was published only the first subscriber would be called, if an <code>IUserRegistered</code> was published, the first two would be called.</p>
+<p>An <code>IUserTevent.IImported</code> tevent is compatible with all the registered handlers, and will therefore be delivered to all of them in the order that the handlers were registered.</p>
+<p>If an <code>IUserTevent</code> was published only the first subscriber would be called, if an <code>IUserTevent.IRegistered</code> was published, the first two would be called.</p>
 
 </article>
 

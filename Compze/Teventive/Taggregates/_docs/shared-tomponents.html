@@ -137,7 +137,7 @@
 <li>It knows nothing of products, or of bundles.</li>
 </ul>
 <h2 id="the-owners-tevents-adopt-the-shared-tomponents">The owner's tevents adopt the shared tomponent's</h2>
-<p>The product's tevents are those of any taggregate: a root tevent interface, and a wrapper interface for it, as on the <a href="taggregate-inheritance.html">taggregate inheritance</a> page. We'll come to <code>IRepriced</code> in a moment.</p>
+<p>The product's tevents are those of any taggregate: a root tevent interface, and a wrapper interface for it, as on the <a href="taggregate-inheritance.html">taggregate inheritance</a> page. We'll come to the levels nested in <code>IRepriced</code> in a moment.</p>
 <pre><code class="lang-csharp">interface IProductTevent : ITaggregateTevent
 {
    interface ICreated : IProductTevent, ITaggregateCreatedTevent
@@ -145,7 +145,11 @@
       string Name { get; }
    }
 
-   interface IRepriced : IProductTevent;
+   interface IRepriced : IProductTevent
+   {
+      interface IListPrice&lt;out T&gt; : IRepriced, IPublisherTevent&lt;T&gt; where T : IPriceTevent;
+      interface ISalePrice&lt;out T&gt; : IRepriced, IPublisherTevent&lt;T&gt; where T : IPriceTevent;
+   }
 }
 
 interface IProductTevent&lt;out T&gt; : ITaggregateTevent&lt;T&gt; where T : IProductTevent;
@@ -162,30 +166,30 @@ interface IProductTevent&lt;out T&gt; : ITaggregateTevent&lt;T&gt; where T : IPr
 
 class ProductTevent&lt;T&gt;(T tevent) : TaggregateTevent&lt;T&gt;(tevent), IProductTevent&lt;T&gt; where T : IProductTevent;
 </code></pre>
-<p>Now the new part. For each slot, the owner declares an <strong>adopting wrapper tevent</strong>: a tevent of the owner that wraps a tevent of the shared tomponent.</p>
-<pre><code class="lang-csharp">interface IProductListPriceTevent&lt;out T&gt; : IProductTevent.IRepriced, IPublisherTevent&lt;T&gt; where T : IPriceTevent;
-interface IProductSalePriceTevent&lt;out T&gt; : IProductTevent.IRepriced, IPublisherTevent&lt;T&gt; where T : IPriceTevent;
+<p>Now the new part. For each slot, the owner declares an <strong>adopting wrapper tevent</strong>: a tevent of the owner that wraps a tevent of the shared tomponent. It is a level of the owner's tevent hierarchy, nested, as every level is, in the level it extends: here <code>IRepriced</code>.</p>
+<pre><code class="lang-csharp">interface IListPrice&lt;out T&gt; : IRepriced, IPublisherTevent&lt;T&gt; where T : IPriceTevent;
+interface ISalePrice&lt;out T&gt; : IRepriced, IPublisherTevent&lt;T&gt; where T : IPriceTevent;
 </code></pre>
-<p>Read <code>IProductListPriceTevent&lt;out T&gt;</code> like this: it is a product tevent, here one that means the product was repriced, and it is an <code>IPublisherTevent&lt;T&gt;</code>, the <a href="definition.html">covariant wrapper</a> of a price tevent. So it says three things at once: what happened, which is <code>T</code>; which taggregate it happened in, a product; and in which member of the product, the list price. The two slots wrap the very same price tevents: only their adopting wrapper tevents tell them apart.</p>
+<p>Read <code>IProductTevent.IRepriced.IListPrice&lt;out T&gt;</code> like this: it is a product tevent, here one that means the product was repriced, and it is an <code>IPublisherTevent&lt;T&gt;</code>, the <a href="definition.html">covariant wrapper</a> of a price tevent. So it says three things at once: what happened, which is <code>T</code>; which taggregate it happened in, a product; and in which member of the product, the list price. The two slots wrap the very same price tevents: only their adopting wrapper tevents tell them apart.</p>
 <p>Each adopting wrapper tevent has a class implementing it:</p>
-<pre><code class="lang-csharp">class ProductListPriceTevent&lt;T&gt;(T tevent) : ProductTevent, IProductListPriceTevent&lt;T&gt; where T : IPriceTevent
+<pre><code class="lang-csharp">class ProductListPriceTevent&lt;T&gt;(T tevent) : ProductTevent, IProductTevent.IRepriced.IListPrice&lt;T&gt; where T : IPriceTevent
 {
    public T Tevent { get; } = tevent;
 }
 
-class ProductSalePriceTevent&lt;T&gt;(T tevent) : ProductTevent, IProductSalePriceTevent&lt;T&gt; where T : IPriceTevent
+class ProductSalePriceTevent&lt;T&gt;(T tevent) : ProductTevent, IProductTevent.IRepriced.ISalePrice&lt;T&gt; where T : IPriceTevent
 {
    public T Tevent { get; } = tevent;
 }
 </code></pre>
-<p>When the list price changes, the product publishes an <code>IProductTevent&lt;IProductListPriceTevent&lt;IPriceTevent.IChanged&gt;&gt;</code>. That is the price's tevent, adopted by the list price slot, and then wrapped, as every tevent a product publishes is, in the wrapper that says which class of product published it. Two wrappings, each covariant.</p>
+<p>When the list price changes, the product publishes an <code>IProductTevent&lt;IProductTevent.IRepriced.IListPrice&lt;IPriceTevent.IChanged&gt;&gt;</code>. That is the price's tevent, adopted by the list price slot, and then wrapped, as every tevent a product publishes is, in the wrapper that says which class of product published it. Two wrappings, each covariant.</p>
 <h2 id="the-slot-the-owners-class-declares">The slot the owner's class declares</h2>
 <pre><code class="lang-csharp">static class Slots
 {
-   internal static readonly SharedTomponentSlot&lt;Product, IProductTevent, ProductTevent, IPriceTevent, IProductListPriceTevent&lt;IPriceTevent&gt;&gt; ListPrice =
+   internal static readonly SharedTomponentSlot&lt;Product, IProductTevent, ProductTevent, IPriceTevent, IProductTevent.IRepriced.IListPrice&lt;IPriceTevent&gt;&gt; ListPrice =
       new(typeof(ProductListPriceTevent&lt;&gt;), static product =&gt; product.ListPrice);
 
-   internal static readonly SharedTomponentSlot&lt;Product, IProductTevent, ProductTevent, IPriceTevent, IProductSalePriceTevent&lt;IPriceTevent&gt;&gt; SalePrice =
+   internal static readonly SharedTomponentSlot&lt;Product, IProductTevent, ProductTevent, IPriceTevent, IProductTevent.IRepriced.ISalePrice&lt;IPriceTevent&gt;&gt; SalePrice =
       new(typeof(ProductSalePriceTevent&lt;&gt;), static product =&gt; product.SalePrice);
 }
 </code></pre>
@@ -235,7 +239,7 @@ protected override TeventRouting TeventAppliers =&gt; Appliers;
 </ul>
 <h2 id="subscribing-to-a-shared-tomponents-tevents">Subscribing to a shared tomponent's tevents</h2>
 <p>To follow the list price of every product, subscribe to the whole published tevent:</p>
-<pre><code class="lang-csharp">registrar.ForTevent&lt;IProductTevent&lt;IProductListPriceTevent&lt;IPriceTevent.IChanged&gt;&gt;&gt;(
+<pre><code class="lang-csharp">registrar.ForTevent&lt;IProductTevent&lt;IProductTevent.IRepriced.IListPrice&lt;IPriceTevent.IChanged&gt;&gt;&gt;(
    changed =&gt; WriteLine($&quot;Product {changed.Tevent.TaggregateId}: the list price is now {changed.Tevent.Tevent.Amount}&quot;));
 </code></pre>
 <p>The handler gets the published tevent as it stands: <code>changed.Tevent</code> is the adopting wrapper tevent, a product tevent carrying the product's id, and <code>changed.Tevent.Tevent</code> is the price's own tevent.</p>
@@ -252,7 +256,7 @@ protected override TeventRouting TeventAppliers =&gt; Appliers;
 <p>A subscription sees one level of wrapping. A subscription to a type that is no wrapper is matched against what the published wrapper wraps, and a subscription to a wrapper type is matched against the published wrapper itself. A shared tomponent's tevent is wrapped twice, so:</p>
 <ul>
 <li>A subscriber to <code>IPriceTevent.IChanged</code> receives nothing: what the product's wrapper wraps is the adopting wrapper tevent, not the change.</li>
-<li>A subscriber to <code>IProductListPriceTevent&lt;IPriceTevent.IChanged&gt;</code> receives nothing either: it is a wrapper type, and the published wrapper is the product's. Wrap it once more, and it receives the list price's changes: <code>IPublisherTevent&lt;IProductListPriceTevent&lt;IPriceTevent.IChanged&gt;&gt;</code>.</li>
+<li>A subscriber to <code>IProductTevent.IRepriced.IListPrice&lt;IPriceTevent.IChanged&gt;</code> receives nothing either: it is a wrapper type, and the published wrapper is the product's. Wrap it once more, and it receives the list price's changes: <code>IPublisherTevent&lt;IProductTevent.IRepriced.IListPrice&lt;IPriceTevent.IChanged&gt;&gt;</code>.</li>
 </ul>
 </div>
 <p>A shared tomponent's counterpart with an id of its own, of which an owner can hold any number, is a <a href="shared-tentities.html">shared tentity</a>.</p>

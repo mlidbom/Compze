@@ -89,18 +89,24 @@
 <h4 id="adding-properties-to-our-tevents">Adding properties to our tevents</h4>
 <p>You may have noticed that the tevents on the last page were missing a little something, namely properties.<br>
 Now the natural expectation would be for a slightly more realistic version of something like this:</p>
-<pre><code class="lang-csharp">interface IUserRegistered : IUserTevent, ITaggregateCreatedTevent;
-interface IUserChangedEmail : IUserTevent;
+<pre><code class="lang-csharp">interface IUserTevent : ITaggregateTevent
+{
+   interface IRegistered : IUserTevent, ITaggregateCreatedTevent;
+   interface IChangedEmail : IUserTevent;
+}
 </code></pre>
 <p>to be something like this:</p>
-<pre><code class="lang-csharp">interface IUserRegistered : IUserTevent, ITaggregateCreatedTevent
+<pre><code class="lang-csharp">interface IUserTevent : ITaggregateTevent
 {
-   Email Email { get; }
-}
+   interface IRegistered : IUserTevent, ITaggregateCreatedTevent
+   {
+      Email Email { get; }
+   }
 
-interface IUserChangedEmail : IUserTevent
-{
-   Email Email { get; }
+   interface IChangedEmail : IUserTevent
+   {
+      Email Email { get; }
+   }
 }
 </code></pre>
 <p>However, doing that does not work well at all.</p>
@@ -109,23 +115,29 @@ interface IUserChangedEmail : IUserTevent
 <p>Classically the above problem has led to projects being forced to choose between using fine-grained property-updated events and coarse-grained semantically meaningful domain events. The problem is that both choices are maintainability disasters. If you go with property-updated style events you lose virtually all ability to understand the semantics of what happened, as a single user interaction is exploded into a number of individual data atoms 😬 If you go with coarse-grained events, we run head first into the issues described in the previous paragraph. You cannot win as long as you accept the choice.</p>
 <h4 id="unifying-fine-grained-and-coarse-grained-events">Unifying Fine-grained and Coarse-grained events</h4>
 <p>With tevents you don't need to choose. If you do this:</p>
-<pre><code class="lang-csharp">interface IUserEmailPropertyUpdated : IUserTevent
+<pre><code class="lang-csharp">interface IUserTevent : ITaggregateTevent
 {
-   Email Email { get; }
-}
+   interface IPropertyUpdated : IUserTevent
+   {
+      interface IEmail : IPropertyUpdated
+      {
+         Email Email { get; }
+      }
+   }
 
-interface IUserRegistered : IUserEmailPropertyUpdated, ITaggregateCreatedTevent;
-interface IUserChangedEmail : IUserEmailPropertyUpdated;
+   interface IRegistered : IUserTevent, ITaggregateCreatedTevent, IPropertyUpdated.IEmail;
+   interface IChangedEmail : IUserTevent, IPropertyUpdated.IEmail;
+}
 </code></pre>
 <p>The whole problem disappears like it never existed ☺️<br>
 When we design tevents like that, a listener like this ...</p>
 <pre><code class="lang-csharp">registrar
-  .ForTevent&lt;IUserEmailPropertyUpdated&gt;(emailUpdated =&gt; WriteLine($&quot;User: {emailUpdated.TaggregateId} Email: {emailUpdated.Email}&quot;));
+  .ForTevent&lt;IUserTevent.IPropertyUpdated.IEmail&gt;(emailUpdated =&gt; WriteLine($&quot;User: {emailUpdated.TaggregateId} Email: {emailUpdated.Email}&quot;));
 </code></pre>
 <p>... will never need to change throughout the whole lifetime of the system. It will be called whenever a user's email is updated. Period.</p>
-<p>Likewise, listeners that care about when users are registered will listen to <code>IUserRegistered</code> and receive the same benefits. No matter how many new ways of registering users we add, no matter how many new subtypes of <code>IUserRegistered</code> are added. That code will always be called and does not need to change.</p>
+<p>Likewise, listeners that care about when users are registered will listen to <code>IUserTevent.IRegistered</code> and receive the same benefits. No matter how many new ways of registering users we add, no matter how many new subtypes of <code>IUserTevent.IRegistered</code> are added. That code will always be called and does not need to change.</p>
 <h4 id="a-tevent-declares-all-it-means">A tevent declares all it means</h4>
-<p>A listener that cares only about data cares about one part of what a tevent means. That registering a user sets the user's <code>Email</code> is part of what <code>IUserRegistered</code> means, so <code>IUserRegistered</code> declares it, by implementing <code>IUserEmailPropertyUpdated</code>. A tevent that leaves part of its meaning undeclared is what made the listeners above so hard to keep right.</p>
+<p>A listener that cares only about data cares about one part of what a tevent means. That registering a user sets the user's <code>Email</code> is part of what <code>IUserTevent.IRegistered</code> means, so <code>IUserTevent.IRegistered</code> declares it, by implementing <code>IUserTevent.IPropertyUpdated.IEmail</code>. A tevent that leaves part of its meaning undeclared is what made the listeners above so hard to keep right.</p>
 
 </article>
 

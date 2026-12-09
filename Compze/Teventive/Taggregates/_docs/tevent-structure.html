@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>The structure of a taggregate&#39;s tevents | Compze </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="The structure of a taggregate&#39;s tevents | Compze ">
+      
+      
+      <link rel="icon" href="../../../../favicon.ico">
+      <link rel="stylesheet" href="../../../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../../../public/main.css">
+      <meta name="docfx:navrel" content="../../../../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../../../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Teventive/Taggregates/_docs/tevent-structure.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../../../index.html">
+            <img id="logo" class="svg" src="../../../../logo.jpg" alt="Compze">
+            Compze
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="the-structure-of-a-taggregates-tevents">The structure of a taggregate's tevents</h1>
+
+<p>A taggregate's tevents say what happened to it, and subscribers rely on that: a subscriber to a tevent type gets every tevent
+of that type, and nothing else. That holds only while each tevent of a taggregate is one the taggregate published, declared
+where the taggregate's tevents are declared. So a taggregate's tevents keep to a structure:</p>
+<ul>
+<li><strong>Only the taggregate publishes its tevents,</strong> with its own <code>Publish</code>.</li>
+<li><strong>Only the taggregate, or a taggregate that inherits it, implements its tevent interfaces.</strong></li>
+<li><strong>A taggregate's tevents, their interfaces and their classes, live in the assembly of its tevent hierarchy,</strong> beside the
+taggregate.</li>
+<li><strong>Each of its tevent interfaces is nested in its root tevent interface,</strong> or in a level below the root, and is a level
+below the one it is nested in.</li>
+</ul>
+<p>Compze.Teventive's package gives your compiler analyzers that warn of each deviation from this structure, with no setup.
+Each warning says what is wrong and what to do instead, and links to its section below.</p>
+<h2 id="the-parts-of-the-structure">The parts of the structure</h2>
+<p>A taggregate's <strong>tevent hierarchy</strong> is its <strong>root</strong> tevent interface, which extends <code>ITaggregateTevent</code>, and the
+<strong>levels</strong> nested in it. A level extends the level it is nested in, or a level below that one, so a subscriber to a level gets
+every tevent below it. Its name, read from the root down, says what it is, as the <a href="tevent-naming.html">tevent naming</a> page
+shows. The <strong>tevent classes</strong> mirror the levels: the class that implements the root derives from <code>TaggregateTevent</code>, and
+every other tevent class derives from it.</p>
+<pre><code class="lang-csharp">interface IUserTevent : ITaggregateTevent
+{
+   interface IRegistered : IUserTevent, ITaggregateCreatedTevent;
+
+   interface IProfile : IUserTevent
+   {
+      interface IRenamed : IProfile
+      {
+         string Name { get; }
+      }
+   }
+}
+
+abstract class UserTevent : TaggregateTevent, IUserTevent
+{
+   protected UserTevent() {}
+   UserTevent(EntityId userId) : base(userId) {}
+
+   internal class Registered(EntityId userId) : UserTevent(userId), IUserTevent.IRegistered;
+
+   internal abstract class Profile : UserTevent, IUserTevent.IProfile
+   {
+      internal class Renamed(string name) : Profile, IUserTevent.IProfile.IRenamed
+      {
+         public string Name { get; } = name;
+      }
+   }
+}
+</code></pre>
+<p>A taggregate that <a href="taggregate-inheritance.html">inherits another</a> publishes the other's tevents too. It roots its own tevents in
+an interface that extends the other's root, such as <code>ICatTevent : IAnimalTevent</code>, and its tevent classes derive from the
+other's.</p>
+<p>The levels of a tevent hierarchy may drop their <code>I</code>, and are visible nested types: the analyzers turn off the .NET SDK's
+warnings about those, CA1715 and CA1034, for them, and CA1812 for the wrapper tevent classes, whose instances Compze makes.
+Every other warning of those kinds stands.</p>
+<h2 id="the-warnings">The warnings</h2>
+<p><a id="CompzeTeventive0001"></a></p>
+<h3 id="compzeteventive0001-a-tevent-interface-extends-a-level-of-a-taggregates-tevent-hierarchy-from-outside-it">CompzeTeventive0001: A tevent interface extends a level of a taggregate's tevent hierarchy from outside it</h3>
+<pre><code class="lang-csharp">interface IRenamedByAnAdministrator : IUserTevent.IProfile.IRenamed;
+</code></pre>
+<p><code>IRenamedByAnAdministrator</code> is a <code>IUserTevent.IProfile.IRenamed</code>, so every subscriber to a user's renaming gets it, though the
+user's hierarchy doesn't show it.</p>
+<ul>
+<li><strong>If the taggregate publishes it,</strong> nest it in the level it extends: <code>IUserTevent.IProfile.IRenamed.IByAnAdministrator</code>.</li>
+<li><strong>If something else publishes it,</strong> it is no tevent of the taggregate. Root it in a tevent hierarchy of its own, and have
+a subscriber that wants both subscribe to both:</li>
+</ul>
+<pre><code class="lang-csharp">interface IAdministrationTevent : ITevent
+{
+   interface IRenamedAUser : IAdministrationTevent
+   {
+      EntityId UserId { get; }
+      string Name { get; }
+   }
+}
+</code></pre>
+<p><a id="CompzeTeventive0002"></a></p>
+<h3 id="compzeteventive0002-a-type-nested-in-a-level-of-a-taggregates-tevent-hierarchy-is-no-level-below-it">CompzeTeventive0002: A type nested in a level of a taggregate's tevent hierarchy is no level below it</h3>
+<pre><code class="lang-csharp">interface IAccountTevent : ITaggregateTevent
+{
+   static class PropertyUpdated
+   {
+      interface IEmail : IAccountTevent
+      {
+         string Email { get; }
+      }
+   }
+}
+</code></pre>
+<p>Everything nested in a level is a level below it. <code>PropertyUpdated</code> is a class, so a subscriber can't subscribe to every
+property update of an account. Make it a level:</p>
+<pre><code class="lang-csharp">interface IAccountTevent : ITaggregateTevent
+{
+   interface IPropertyUpdated : IAccountTevent
+   {
+      interface IEmail : IPropertyUpdated
+      {
+         string Email { get; }
+      }
+   }
+}
+</code></pre>
+<p>A type that isn't a tevent of the hierarchy belongs outside it.</p>
+<p><a id="CompzeTeventive0003"></a></p>
+<h3 id="compzeteventive0003-a-tevent-interface-extends-the-tevent-hierarchy-of-another-taggregate">CompzeTeventive0003: A tevent interface extends the tevent hierarchy of another taggregate</h3>
+<pre><code class="lang-csharp">interface IAccountTevent : ITaggregateTevent
+{
+   interface IClosed : IAccountTevent, IUserTevent.IProfile;
+}
+</code></pre>
+<p>An account's closing is now a <code>IUserTevent.IProfile</code>, so every subscriber to a user's profile gets it, though no user
+published it. If the two taggregates have something in common, declare it in the hierarchy of each, or make it a
+<a href="shared-tomponents.html">shared tomponent</a> of each.</p>
+<p><a id="CompzeTeventive0004"></a></p>
+<h3 id="compzeteventive0004-a-class-implements-a-taggregates-tevent-without-being-one-of-that-taggregates-tevent-classes">CompzeTeventive0004: A class implements a taggregate's tevent without being one of that taggregate's tevent classes</h3>
+<pre><code class="lang-csharp">class RenamedForATest(string name) : TaggregateTevent, IUserTevent.IProfile.IRenamed
+{
+   public string Name { get; } = name;
+}
+</code></pre>
+<p>A taggregate publishes only instances of its own tevent classes, which derive from the class that implements its root. An
+instance of any other class tells every subscriber of something that never happened to the taggregate.</p>
+<ul>
+<li><strong>If the taggregate is to publish it,</strong> derive it from the class that implements the root, here <code>UserTevent</code>.</li>
+<li><strong>If it stands in for the taggregate's tevent in a test,</strong> have the taggregate publish the real one.</li>
+<li><strong>If something else publishes it,</strong> root it in a tevent hierarchy of its own.</li>
+</ul>
+<p><a id="CompzeTeventive0005"></a></p>
+<h3 id="compzeteventive0005-a-tevent-class-is-declared-in-another-assembly-than-its-taggregates-tevent-hierarchy">CompzeTeventive0005: A tevent class is declared in another assembly than its taggregate's tevent hierarchy</h3>
+<p>A taggregate's tevents, their interfaces and their classes, are declared in the assembly of its tevent hierarchy, beside the
+taggregate that publishes them, so that one place shows everything it publishes. A tevent class in another assembly that
+implements a level of <code>IUserTevent</code> belongs in the assembly that declares <code>IUserTevent</code>. If something in its own assembly
+publishes it, it is no tevent of the taggregate: root it in a tevent hierarchy of its own.</p>
+<p>A taggregate that inherits another, in an assembly of its own, declares its own tevents there, rooted in an interface that
+extends the other's root.</p>
+<p><a id="CompzeTeventive0006"></a></p>
+<h3 id="compzeteventive0006-a-class-implements-the-tevents-of-two-taggregates">CompzeTeventive0006: A class implements the tevents of two taggregates</h3>
+<pre><code class="lang-csharp">class RenamedAndClosed(string name) : UserTevent, IUserTevent.IProfile.IRenamed, IAccountTevent.IClosed
+{
+   public string Name { get; } = name;
+}
+</code></pre>
+<p>A taggregate publishes only its own tevents, so an instance of this class is a tevent one of them never published. Implement
+the tevents of one taggregate only, and where the other has something to say of the same thing, give it a tevent of its own.</p>
+<p><a id="CompzeTeventive0007"></a></p>
+<h3 id="compzeteventive0007-a-taggregates-tevent-is-published-from-outside-the-taggregate">CompzeTeventive0007: A taggregate's tevent is published from outside the taggregate</h3>
+<pre><code class="lang-csharp">publisher.Publish(new UserTevent.Profile.Renamed(&quot;Ada&quot;));
+</code></pre>
+<p>Only the taggregate publishes its tevents, with its own <code>Publish</code>: that sets the taggregate's id, its version and the time
+on the tevent, applies the tevent to the taggregate, and has the <a href="taggregate-stores.html">taggregate store</a> keep it. Published
+through <code>IUnitOfWorkTeventPublisher</code> or <code>IIndependentTeventPublisher</code>, it changes no taggregate, and tells every subscriber
+of something that never happened to one.</p>
+<ul>
+<li><strong>Have the taggregate publish it:</strong> get the taggregate for update in a unit of work, and call its method that publishes
+the tevent.</li>
+<li><strong>If what happened is no change to the taggregate,</strong> it is a tevent of whatever publishes it: root it in a tevent hierarchy
+of its own.</li>
+</ul>
+<p><a id="CompzeTeventive0008"></a></p>
+<h3 id="compzeteventive0008-a-tevent-interface-extends-the-root-of-a-taggregates-tevent-hierarchy-where-no-taggregate-inherits-that-taggregate">CompzeTeventive0008: A tevent interface extends the root of a taggregate's tevent hierarchy where no taggregate inherits that taggregate</h3>
+<pre><code class="lang-csharp">interface IUserImportedTevent : IUserTevent;
+</code></pre>
+<p>Only the root of the own tevents of a taggregate that inherits another extends that other's root, and its assembly declares
+the inheriting taggregate.</p>
+<ul>
+<li><strong>If the taggregate publishes it,</strong> nest it in the root: <code>IUserTevent.IImported</code>.</li>
+<li><strong>If it roots the tevents of a taggregate that inherits the user,</strong> declare that taggregate in its assembly, as on the
+<a href="taggregate-inheritance.html">taggregate inheritance</a> page.</li>
+<li><strong>If something else publishes it,</strong> root it in a tevent hierarchy of its own.</li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Teventive/Taggregates/_docs/tevent-structure.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
