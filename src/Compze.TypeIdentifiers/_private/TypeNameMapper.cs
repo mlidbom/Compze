@@ -11,8 +11,9 @@ namespace Compze.TypeIdentifiers._private;
 /// </summary>
 /// <remarks>
 /// Immutable, and therefore thread-safe with no locking and no cache invalidation: the mappings are complete when the
-/// instance is constructed — <see cref="TypeMapBuilder"/> collects and validates every declaration first — so a cached
-/// lookup can never be made stale by a later registration. There is no later registration.
+/// instance is constructed — <see cref="TypeMapBuilder"/> collects and validates every declaration first, into a
+/// <see cref="TypeMapContent"/> — so a cached lookup can never be made stale by a later registration. There is no later
+/// registration.
 /// </remarks>
 sealed class TypeNameMapper : ITypeMappingLookup
 {
@@ -26,19 +27,16 @@ sealed class TypeNameMapper : ITypeMappingLookup
    readonly ConcurrentDictionary<Type, TypeIdentifier> _typeToIdentifier = new();
    readonly ConcurrentDictionary<string, Type> _stringToType = new();
 
-   internal TypeNameMapper(Dictionary<Guid, Type> guidToLeafType,
-                           Dictionary<Type, Guid> leafTypeToGuid,
-                           Dictionary<Guid, Type> guidToOpenGeneric,
-                           Dictionary<Type, Guid> openGenericToGuid,
-                           HashSet<string> stableAssemblyNames,
-                           HashSet<string> stablePublicKeyTokens)
+   ///<summary>A mapper answering from <paramref name="content"/> alone: a GUID that is a mapped type's or a retired one reads as a leaf type.</summary>
+   internal TypeNameMapper(TypeMapContent content)
    {
-      _guidToLeafType = guidToLeafType;
-      _leafTypeToGuid = leafTypeToGuid;
-      _guidToOpenGeneric = guidToOpenGeneric;
-      _openGenericToGuid = openGenericToGuid;
-      _stableAssemblyNames = stableAssemblyNames;
-      _stablePublicKeyTokens = stablePublicKeyTokens;
+      _guidToLeafType = new Dictionary<Guid, Type>([..content.LeafTypeMappings.Select(it => KeyValuePair.Create(it.Guid, it.Type)),
+                                                    ..content.RetiredGuids.Select(it => KeyValuePair.Create(it.RetiredGuid, it.ReadAs))]);
+      _leafTypeToGuid = content.LeafTypeMappings.ToDictionary(it => it.Type, it => it.Guid);
+      _guidToOpenGeneric = content.OpenGenericTypeMappings.ToDictionary(it => it.Guid, it => it.OpenGenericType);
+      _openGenericToGuid = content.OpenGenericTypeMappings.ToDictionary(it => it.OpenGenericType, it => it.Guid);
+      _stableAssemblyNames = [..content.AssembliesDeclaredStableNamed.Select(it => it.GetName().Name).OfType<string>()];
+      _stablePublicKeyTokens = [..content.StablePublicKeyTokens];
    }
 
    internal bool HasMappingForOpenGeneric(Type openGenericType) => _openGenericToGuid.ContainsKey(openGenericType);

@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
+using Compze.Threading.ResourceAccess;
 using Compze.TypeIdentifiers._internal;
 
 namespace Compze.TypeIdentifiers._private;
@@ -11,16 +11,46 @@ namespace Compze.TypeIdentifiers._private;
 /// constructed and stable types resolve structurally through <see cref="TypeNameMapper"/>. The produced
 /// <see cref="TypeId"/> is always canonical for its type.
 /// </summary>
-sealed class TypeMap(TypeNameMapper typeNameMapper, IReadOnlyCollection<Assembly> assembliesDeclaredStableNamed) : ITypeMapListingItsMappedTypes
+/// <remarks>
+/// A map answers from its <see cref="TypeMapContent"/> alone, so one map serves every container whose declarations come to equal content:
+/// <see cref="WithContent"/> is the only way to get one.
+/// </remarks>
+sealed class TypeMap : ITypeMapListingItsMappedTypes
 {
-   readonly TypeNameMapper _typeNameMapper = typeNameMapper;
-   readonly IReadOnlyCollection<Assembly> _assembliesDeclaredStableNamed = assembliesDeclaredStableNamed;
+   static readonly IThreadShared<List<WeakReference<TypeMap>>> InUse = IThreadShared.New(new List<WeakReference<TypeMap>>());
+
+   readonly TypeNameMapper _typeNameMapper;
+
+   TypeMap(TypeMapContent content)
+   {
+      Content = content;
+      _typeNameMapper = new TypeNameMapper(content);
+   }
+
+   /// <summary>The map with <paramref name="content"/>: the one in use, where a map of equal content is in use in the process, so that what is<br/>
+   /// built for a map, such as a serializer's options, is built once for all of its users.</summary>
+   /// <remarks>The maps in use are held weakly. A map nothing uses any longer is collected, and lets go of its types, so that an assembly<br/>
+   /// loaded to be unloaded again, such as a plugin's, can be.</remarks>
+   internal static TypeMap WithContent(TypeMapContent content) => InUse.Locked(maps =>
+   {
+      maps.RemoveAll(it => !it.TryGetTarget(out _));
+      foreach(var reference in maps)
+         if(reference.TryGetTarget(out var map) && map.Content.Equals(content))
+            return map;
+
+      var newMap = new TypeMap(content);
+      maps.Add(new WeakReference<TypeMap>(newMap));
+      return newMap;
+   });
+
+   /// <summary>Everything this map answers from.</summary>
+   internal TypeMapContent Content { get; }
 
    /// <inheritdoc />
    public IReadOnlyCollection<Type> TypesMappedToAGuidOfTheirOwn => _typeNameMapper.LeafTypes;
 
    /// <inheritdoc />
-   public IReadOnlyCollection<Type> TypesOfTheAssembliesDeclaredStableNamed => [.._assembliesDeclaredStableNamed.SelectMany(it => it.GetTypes())];
+   public IReadOnlyCollection<Type> TypesOfTheAssembliesDeclaredStableNamed => [..Content.AssembliesDeclaredStableNamed.SelectMany(it => it.GetTypes())];
 
    /// <inheritdoc />
    public IReadOnlyCollection<Type> OpenGenericTypesMappedToAGuidOfTheirOwn => _typeNameMapper.OpenGenericTypes;

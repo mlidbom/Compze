@@ -31,7 +31,7 @@ public sealed class TypeMapBuilder
    readonly Dictionary<Type, Guid> _leafTypeToGuid = [];
    readonly Dictionary<Guid, Type> _guidToOpenGeneric = [];
    readonly Dictionary<Type, Guid> _openGenericToGuid = [];
-   readonly HashSet<string> _stableAssemblyNames = [];
+   readonly Dictionary<Guid, Type> _retiredGuidToReadAsType = [];
 
    // Stability is decided from each type's own assembly public key token at lookup time, so we only need to seed the
    // trusted tokens here — no scan of the currently-loaded assemblies, which would miss any framework assembly loaded later.
@@ -83,28 +83,29 @@ public sealed class TypeMapBuilder
    /// </summary>
    TypeMapBuilder UseStableNameStrategyForAssembly(Assembly assembly)
    {
-      if(!DeclareStrategyFor(assembly, AssemblyTypeIdentityStrategy.StableTypeNames)) return this;
-
-      var name = assembly.GetName().Name;
-      if(name != null) _stableAssemblyNames.Add(name);
-
+      DeclareStrategyFor(assembly, AssemblyTypeIdentityStrategy.StableTypeNames);
       return this;
    }
 
    /// <summary>Builds the finished, immutable <see cref="ITypeMap"/> from everything declared so far.</summary>
+   /// <remarks>
+   /// Equal declarations give one map: where a map whose mappings, retired GUIDs and stable-named assemblies all equal
+   /// these is in use in the process, it is the one returned. A map answers every question alike for all who use it, and
+   /// what is built for a map, such as a serializer's options, is built once for every container that declares the same.
+   /// A map nothing uses any longer is collected, and with it its hold on the types it maps.
+   /// </remarks>
    /// <remarks>
    /// The declarations are copied, not handed over: a builder used again after building must not reach into a map that
    /// already exists. That map has caches computed against the mappings it was built with, so a later declaration
    /// leaking into it would resurrect exactly the stale-lookup corruption an immutable map exists to make impossible.
    /// </remarks>
    public ITypeMap Build() =>
-      new TypeMap(new TypeNameMapper(new Dictionary<Guid, Type>(_guidToLeafType),
-                                     new Dictionary<Type, Guid>(_leafTypeToGuid),
-                                     new Dictionary<Guid, Type>(_guidToOpenGeneric),
-                                     new Dictionary<Type, Guid>(_openGenericToGuid),
-                                     [.._stableAssemblyNames],
-                                     [.._stablePublicKeyTokens]),
-                  [.._declaredStrategies.Where(it => it.Value == AssemblyTypeIdentityStrategy.StableTypeNames).Select(it => it.Key)]);
+      TypeMap.WithContent(new TypeMapContent(leafTypeMappings: _leafTypeToGuid.Select(it => (it.Key, it.Value)),
+                                             retiredGuids: _retiredGuidToReadAsType.Select(it => (it.Key, it.Value)),
+                                             openGenericTypeMappings: _openGenericToGuid.Select(it => (it.Key, it.Value)),
+                                             assembliesDeclaredStableNamed: _declaredStrategies.Where(it => it.Value == AssemblyTypeIdentityStrategy.StableTypeNames)
+                                                                                               .Select(it => it.Key),
+                                             stablePublicKeyTokens: _stablePublicKeyTokens));
 
    /// <summary>Records <paramref name="strategy"/> as this assembly's, and reports whether it is new — a repeat of the
    /// same declaration is a no-op, a contradicting one throws.</summary>
@@ -174,6 +175,7 @@ public sealed class TypeMapBuilder
             $"GUID '{retiredGuid}' is already mapped to type '{existingType.FullName}' and cannot also be a retired type's GUID read as '{type.FullName}'.");
 
       _guidToLeafType.Add(retiredGuid, type);
+      _retiredGuidToReadAsType.Add(retiredGuid, type);
    }
 
    /// <summary>How one assembly's types get their persisted identity. Two declarations naming one assembly must agree.</summary>
