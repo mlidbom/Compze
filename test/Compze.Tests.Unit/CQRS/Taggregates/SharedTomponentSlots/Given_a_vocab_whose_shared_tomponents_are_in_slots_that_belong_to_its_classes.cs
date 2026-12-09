@@ -33,10 +33,10 @@ public class Given_a_vocab_whose_shared_tomponents_are_in_slots_that_belong_to_i
       [XF] public void the_see_also_words_in_the_slot_of_the_vocab_itself_are_unaffected() => Words(_vocab.SeeAlso).Must().Be("");
 
       [XF] public void the_last_published_tevent_is_the_vocabs_wrapping_of_the_synonyms_slots_adoption_of_the_addition() =>
-         _published.All[^1].Must().Satisfy(it => it is IVocabTevent<ISynonymsTevent<IWordSetTevent.Added>>);
+         _published.All[^1].Must().Satisfy(it => it is IVocabTevent<IVocabTevent.Related.Synonyms<IWordSetTevent.Added>>);
 
       [XF] public void the_last_published_tevent_does_not_identify_the_antonyms_slot() =>
-         _published.All[^1].Must().Satisfy(it => it is not IVocabTevent<IAntonymsTevent<IWordSetTevent.Added>>);
+         _published.All[^1].Must().Satisfy(it => it is not IVocabTevent<IVocabTevent.Related.Antonyms<IWordSetTevent.Added>>);
 
       public class and_words_are_added_to_the_antonyms_and_to_the_see_also_words : after_a_word_is_added_to_the_synonyms_in_their_slot_of_the_component
       {
@@ -69,7 +69,7 @@ public class Given_a_vocab_whose_shared_tomponents_are_in_slots_that_belong_to_i
                var dispatcher = IMutableTeventDispatcher<ITevent>.New(TeventDispatcherConfig.IgnoreAllUnhandled);
                dispatcher.Register()
                          .For<IVocabTevent.ChangeToWhatItMatches>(tevent => _receivedBySubscriberToTheVocabsOwnMeaning.Add(tevent.GetType().Name))
-                         .ForWrapped<IVocabTevent<ISynonymsTevent<IWordSetTevent.Added>>>(wrapped => _receivedBySubscriberToTheSynonymsPublicationPath.Add(wrapped.Tevent.Tevent.Word))
+                         .ForWrapped<IVocabTevent<IVocabTevent.Related.Synonyms<IWordSetTevent.Added>>>(wrapped => _receivedBySubscriberToTheSynonymsPublicationPath.Add(wrapped.Tevent.Tevent.Word))
                          .For<IWordSetTevent.Added>(tevent => _receivedBySubscriberToTheSharedTomponentsOwnTeventType.Add(tevent.Word));
                foreach(var wrapped in _published.All) dispatcher.Dispatch(wrapped);
             }

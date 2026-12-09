@@ -13,7 +13,7 @@ class Book : Taggregate<Book, IBookTevent, BookTevent, IBookTevent<IBookTevent>,
 {
    static class Slots
    {
-      internal static readonly SharedTomponentSlot<Book, IBookTevent, BookTevent, ITagSetTevent, IBookTagsTevent<ITagSetTevent>> Tags =
+      internal static readonly SharedTomponentSlot<Book, IBookTevent, BookTevent, ITagSetTevent, IBookTevent.Tags<ITagSetTevent>> Tags =
          new(typeof(BookTagsTevent<>), static book => book.Tags);
    }
 

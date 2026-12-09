@@ -17,12 +17,12 @@ public class Given_an_order_whose_shipping_address_is_constructed_with_the_billi
    [XF] public void changing_its_shipping_street_throws_naming_the_billing_slot() =>
       Invoking(() => OrderWithItsShippingAddressInTheBillingSlot.Create().ShippingAddress.ChangeStreet("1 Harbour Road"))
         .Must().Throw<StateAssertionFailedException>()
-        .Which.Message.Must().Contain(nameof(IBillingAddressTevent<>));
+        .Which.Message.Must().Contain(nameof(IOrderTevent.BillingAddress<>));
 
    [XF] public void loading_the_history_of_an_order_whose_shipping_street_changed_throws_naming_the_shipping_slot() =>
       Invoking(() => OrderWithItsShippingAddressInTheBillingSlot.LoadFromHistory(HistoryOfAnOrderWhoseShippingStreetChanged()))
         .Must().Throw<StateAssertionFailedException>()
-        .Which.Message.Must().Contain(nameof(IShippingAddressTevent<>));
+        .Which.Message.Must().Contain(nameof(IOrderTevent.ShippingAddress<>));
 
    static IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> HistoryOfAnOrderWhoseShippingStreetChanged()
    {

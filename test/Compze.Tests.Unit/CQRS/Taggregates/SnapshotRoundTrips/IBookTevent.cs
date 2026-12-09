@@ -24,9 +24,10 @@ interface IBookTevent : ITaggregateTevent
    {
       interface Added : OfTheChapters { string Chapter { get; } }
    }
+
+   ///<summary>The adopting wrapper tevent of the book's slot for its tags, a shared tomponent.</summary>
+   interface Tags<out T> : IBookTevent, IPublisherTevent<T> where T : ITagSetTevent;
 }
 
 interface IBookTevent<out T> : ITaggregateTevent<T> where T : IBookTevent;
 
-///<summary>The adopting wrapper tevent of the book's slot for its tags, a shared tomponent.</summary>
-interface IBookTagsTevent<out T> : IBookTevent, IPublisherTevent<T> where T : ITagSetTevent;

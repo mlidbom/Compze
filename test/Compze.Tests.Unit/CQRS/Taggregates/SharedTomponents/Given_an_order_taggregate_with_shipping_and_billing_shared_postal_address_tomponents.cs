@@ -37,10 +37,10 @@ public class Given_an_order_taggregate_with_shipping_and_billing_shared_postal_a
       [XF] public void the_billing_address_is_unaffected() => _order.BillingAddress.Street.Must().BeNull();
 
       [XF] public void the_published_tevent_is_the_orders_wrapping_of_the_shipping_slots_adoption_of_the_change() =>
-         (_publishedShippingChangeTevent is IOrderTevent<IShippingAddressTevent<IPostalAddressTevent.Changed>>).Must().BeTrue();
+         (_publishedShippingChangeTevent is IOrderTevent<IOrderTevent.ShippingAddress<IPostalAddressTevent.Changed>>).Must().BeTrue();
 
       [XF] public void the_published_tevent_does_not_identify_the_billing_slot() =>
-         (_publishedShippingChangeTevent is IOrderTevent<IBillingAddressTevent<IPostalAddressTevent.Changed>>).Must().BeFalse();
+         (_publishedShippingChangeTevent is IOrderTevent<IOrderTevent.BillingAddress<IPostalAddressTevent.Changed>>).Must().BeFalse();
 
       public class and_the_published_change_is_dispatched_to_subscribers : after_the_shipping_address_street_changes
       {
@@ -52,8 +52,8 @@ public class Given_an_order_taggregate_with_shipping_and_billing_shared_postal_a
          {
             var dispatcher = IMutableTeventDispatcher<ITevent>.New();
             dispatcher.Register()
-                      .ForWrapped<IOrderTevent<IShippingAddressTevent<IPostalAddressTevent.Changed>>>(wrapped => _receivedByFullPublicationPathSubscriber.Add(wrapped.Tevent.Tevent))
-                      .ForWrapped<IPublisherTevent<IShippingAddressTevent<IPostalAddressTevent.Changed>>>(wrapped => _receivedByShippingSlotSubscriber.Add(wrapped.Tevent.Tevent))
+                      .ForWrapped<IOrderTevent<IOrderTevent.ShippingAddress<IPostalAddressTevent.Changed>>>(wrapped => _receivedByFullPublicationPathSubscriber.Add(wrapped.Tevent.Tevent))
+                      .ForWrapped<IPublisherTevent<IOrderTevent.ShippingAddress<IPostalAddressTevent.Changed>>>(wrapped => _receivedByShippingSlotSubscriber.Add(wrapped.Tevent.Tevent))
                       .For<IPostalAddressTevent.Changed>(_receivedByBareInnerTeventSubscriber.Add);
 
             dispatcher.Dispatch(_publishedShippingChangeTevent);

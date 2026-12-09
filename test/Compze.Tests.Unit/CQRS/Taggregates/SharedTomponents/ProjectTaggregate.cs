@@ -16,6 +16,11 @@ interface IProjectTevent : ITaggregateTevent
 #pragma warning disable CA1715 // Nested tevent interface follows semantic events naming convention (compze.net/Compze/Teventive/Taggregates/_docs/tevent-naming.html)
    interface Created : IProjectTevent, ITaggregateCreatedTevent;
 #pragma warning restore CA1715
+
+   ///<summary>The adopting wrapper tevent of the project's checklist slot: an <see cref="IProjectTevent"/> that adopts an<br/>
+   /// <see cref="IChecklistItemTevent"/> into the project's tevent hierarchy. The whole checklist - every <see cref="ChecklistItem"/> in it -<br/>
+   /// publishes through this one wrapper type; individual items are told apart by the <see cref="ISharedTentityTevent.EntityId"/> their tevents carry.</summary>
+   interface Checklist<out T> : IProjectTevent, IPublisherTevent<T> where T : IChecklistItemTevent;
 }
 
 interface IProjectTevent<out T> : ITaggregateTevent<T> where T : IProjectTevent;
@@ -30,12 +35,7 @@ class ProjectTevent : TaggregateTevent, IProjectTevent
 
 class ProjectTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IProjectTevent<T> where T : IProjectTevent;
 
-///<summary>The adopting wrapper tevent of the project's checklist slot: an <see cref="IProjectTevent"/> that adopts an<br/>
-/// <see cref="IChecklistItemTevent"/> into the project's tevent hierarchy. The whole checklist - every <see cref="ChecklistItem"/> in it -<br/>
-/// publishes through this one wrapper type; individual items are told apart by the <see cref="ISharedTentityTevent.EntityId"/> their tevents carry.</summary>
-interface IChecklistTevent<out T> : IProjectTevent, IPublisherTevent<T> where T : IChecklistItemTevent;
-
-class ChecklistTevent<T>(T tevent) : ProjectTevent, IChecklistTevent<T> where T : IChecklistItemTevent
+class ChecklistTevent<T>(T tevent) : ProjectTevent, IProjectTevent.Checklist<T> where T : IChecklistItemTevent
 {
    public T Tevent { get; } = tevent;
 }
@@ -46,7 +46,7 @@ class ProjectTaggregate : Taggregate<ProjectTaggregate, IProjectTevent, ProjectT
 {
    static class Slots
    {
-      internal static readonly SharedTomponentSlot<ProjectTaggregate, IProjectTevent, ProjectTevent, IChecklistItemTevent, IChecklistTevent<IChecklistItemTevent>> Checklist =
+      internal static readonly SharedTomponentSlot<ProjectTaggregate, IProjectTevent, ProjectTevent, IChecklistItemTevent, IProjectTevent.Checklist<IChecklistItemTevent>> Checklist =
          new(typeof(ChecklistTevent<>), static project => project.Checklist);
    }
 
