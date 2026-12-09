@@ -52,25 +52,21 @@ dotnet_diagnostic.IDE0011.severity = none # Sometimes braces are not needed for 
 dotnet_diagnostic.CA1859.severity = none #CA1859 Use concrete types when possible for improved performance || We want the proper types, not whatever achives an utterly useless nano optimization at the cost of exposing something that should NOT be exposed.
 dotnet_diagnostic.CA1860.severity = none #Prefer comparing Count to 0 over using Any() || Well we think Any() is more readable and shorter and unless a profiler tells us we have an issue with this nano optimization we don't care. (And that will never happen).
 dotnet_diagnostic.CA1805.severity = none #We do sometimes initialize members to their default values. It makes it clear that we have not forgotten, that this is the indended value.
+dotnet_diagnostic.CA1034.severity = none # Do not nest public types. Nesting a type in the type it belongs to is how Compze shows what belongs to what: Option<T>.Some, a type's own builder, a taggregate's tevents, and the contexts of a BDD specification.
+dotnet_diagnostic.CA1062.severity = none # Validate the arguments of public methods against null. Nullable reference types are on in every project: a parameter that doesn't accept null says so in its type, and a caller passing null gets the compiler's warning. Where a null must be stopped at run time, Compze asserts it with Compze.Contracts.
+dotnet_diagnostic.CA1032.severity = none # Give an exception the standard constructors. Compze builds each exception from what it reports, such as the two protocol versions that differ: a parameterless or message-only constructor would let it be thrown without that.
+dotnet_diagnostic.CA1822.severity = none # Mark members that read no instance data static. Whether a member is static says what it is part of, not how it is implemented today: a member that belongs to an instance's concept stays an instance member, though it reads no instance data yet.
+dotnet_diagnostic.CA1716.severity = none # Names that are keywords in other languages. Compze is written for C#, and its API relies on C# features such as extension members: a name stays when it is the truest one, such as Get, Option, For or Error, though Visual Basic has it as a keyword.
+dotnet_diagnostic.CA1303.severity = none # Take literal strings for messages from a resource table. Compze localizes nothing: its messages are for developers, in English.
 
 
 #Not sure about this one, marker interfaces can be quite useful, but I guess they are exceptions....
 #dotnet_diagnostic.CA1040.severity = none #Avoid empty interfaces
 
-#Todo review these below and add comments on why they are there if they should stay
-dotnet_diagnostic.CA1032.severity = none #Implement standard exception constructors
-dotnet_diagnostic.CA1034.severity = none #Do not nest type AggregateLink. Alternatively, change its accessibility so that it is not externally visible.
+#Turned on, once what they find is fixed
 dotnet_diagnostic.CA1000.severity = none #Do not declare static members on generic types
-dotnet_diagnostic.CA1062.severity = none #In externally visible method 'ComponentRegistration<TService> ComponentRegistrationExtensions.CreatedBy<TService, TImplementation, TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9>(ComponentRegistrationWithoutInstantiationSpec<TService> @this, Func<TDependency1, TDependency2, TDependency3, TDependency4, TDependency5, TDependency6, TDependency7, TDependency8, TDependency9, TImplementation> factoryMethod)', validate parameter 'this' is non-null before using it. If appropriate, throw an ArgumentNullException when the argument is null or add a Code Contract precondition asserting non-null argument.
-dotnet_diagnostic.CA1716.severity = none #rename X so that it no longer conflicts with the reserved language keyword 'X'. Using a reserved keyword as the name of ... makes it harder for consumers in other languages to ....
-dotnet_diagnostic.CA1822.severity = none #Member 'Commands' does not access instance data and can be marked as static
-dotnet_diagnostic.CA1303.severity = none #Method ...  passes a literal string as parameter 'message' of a call to 'Exception.Exception(string message)'. Retrieve from a resource table instead:
 dotnet_diagnostic.CA2208.severity = none #Call the ArgumentOutOfRangeException constructor that contains a message and/or paramName parameter.
-dotnet_diagnostic.IDE1006.severity = none # IDE1006 Naming Styles
 dotnet_diagnostic.CA2100.severity = none # CA2100 Review SQL queries for security vulnerabilities
-dotnet_diagnostic.CA1801.severity = none # CA1801 Review unused parameters
-dotnet_diagnostic.CA1810.severity = none # CA1810 Initialize reference type static fields inline
-
 
 #Theoretically, maybe, valid, but not worth the effort.
 dotnet_diagnostic.CA2201.severity = none # Maybe, In principle one should create a new specific Exception every place where one throws one. But unless there is reason to believe that catching that specific exception is meaningful.....
