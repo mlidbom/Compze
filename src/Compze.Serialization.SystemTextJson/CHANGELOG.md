@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.6.0-alpha
 
+- **Compze.Internals.SystemCE's new `ListWithValueEquality<T>` is written as the JSON array of its items, and read back as itself,** which System.Text.Json can't do of an immutable collection it doesn't know. Declared as the type itself, it is written with no `$type`, so its item type needs no mapping. Behind an interface, such as `IReadOnlyList<T>`, it is written with its `$type`, which every type map knows, its items beside it, and read back as a `ListWithValueEquality<T>`: its item type must then be mapped, or be one of the framework's, as for any collection behind an interface but a `List<T>`, `HashSet<T>` or `Dictionary<TKey, TValue>`.
 - **What it writes ends its lines in LF on every system,** not in the running system's `Environment.NewLine`: a document, snapshot or tevent stored on Windows now has the same bytes as one stored on Linux. Until now, on Windows, the lines of its indented JSON ended in CRLF. What was stored with CRLF reads as before: JSON takes either between its tokens.
 
 ## 0.5.0-alpha
