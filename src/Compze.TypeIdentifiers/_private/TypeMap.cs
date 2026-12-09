@@ -33,6 +33,11 @@ sealed class TypeMap : ITypeMapListingItsMappedTypes
    /// loaded to be unloaded again, such as a plugin's, can be.</remarks>
    internal static TypeMap WithContent(TypeMapContent content) => InUse.Locked(maps =>
    {
+      //review: a shared map lives as long as any container of equal declarations uses it, and its caches of ids by type, like the
+      //   System.Text.Json options built for it, hold every type it gave an id, also those its content doesn't hold: a type its
+      //   assembly's public key token makes stable, or one of an assembly declared stable by name, loaded by a plugin's own
+      //   AssemblyLoadContext. Such a plugin can't unload while another container of equal declarations lives. Rare: its containers
+      //   must declare what the host's do, and write types of its own copies of such assemblies.
       maps.RemoveAll(it => !it.TryGetTarget(out _));
       foreach(var reference in maps)
          if(reference.TryGetTarget(out var map) && map.Content.Equals(content))

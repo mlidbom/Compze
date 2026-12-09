@@ -90,8 +90,9 @@ public sealed class TypeMapBuilder
    /// <summary>Builds the finished, immutable <see cref="ITypeMap"/> from everything declared so far.</summary>
    /// <remarks>
    /// Equal declarations give one map: where a map whose mappings, retired GUIDs and stable-named assemblies all equal
-   /// these is in use in the process, it is the one returned. A map answers every question alike for all who use it, and
-   /// what is built for a map, such as a serializer's options, is built once for every container that declares the same.
+   /// these is in use in the process, it is the one returned. A map answers every question alike for all who use it in the
+   /// same contextual reflection context, and what is built for a map, such as a serializer's options, is built once for
+   /// every container that declares the same.
    /// A map nothing uses any longer is collected, and with it its hold on the types it maps.
    /// </remarks>
    /// <remarks>

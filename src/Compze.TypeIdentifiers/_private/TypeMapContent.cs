@@ -4,8 +4,9 @@ namespace Compze.TypeIdentifiers._private;
 
 ///<summary>Everything a <see cref="TypeMap"/> answers from: the GUID of each type mapped to one, the type each retired GUID is read as, the<br/>
 /// assemblies declared stable-named, and the public key tokens whose assemblies' types keep their .NET names.</summary>
-///<remarks>Two type maps of equal content answer every question alike, so <see cref="TypeMap.WithContent"/> hands out one map for equal<br/>
-/// content, and what is built for a map, such as a serializer's options, is built once for every container that declares the same.</remarks>
+///<remarks>Two type maps of equal content answer every question alike in each contextual reflection context, so<br/>
+/// <see cref="TypeMap.WithContent"/> hands out one map for equal content, and what is built for a map, such as a serializer's options, is<br/>
+/// built once for every container that declares the same.</remarks>
 ///<remarks>Equality takes in every field, found by reflection rather than listed: a field added later is compared without anyone remembering<br/>
 /// to. A content compared on less than all of it could hand a container a map that answers differently from what the container declared,<br/>
 /// and its values would be written with the wrong type ids. A field whose type lacks value equality is compared by reference, which only<br/>

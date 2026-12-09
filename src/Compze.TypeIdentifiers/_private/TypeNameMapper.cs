@@ -1,7 +1,8 @@
 using Compze.Internals.SystemCE.ReflectionCE;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
-using Compze.TypeIdentifiers._private;
+using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
 
 namespace Compze.TypeIdentifiers._private;
 
@@ -25,7 +26,13 @@ sealed class TypeNameMapper : ITypeMappingLookup
    readonly HashSet<string> _stablePublicKeyTokens;
 
    readonly ConcurrentDictionary<Type, TypeIdentifier> _typeToIdentifier = new();
-   readonly ConcurrentDictionary<string, Type> _stringToType = new();
+
+   ///<summary>The type each persisted string resolved to with no contextual reflection context set.</summary>
+   readonly ConcurrentDictionary<string, Type> _stringToTypeWithNoContextualReflectionContext = new();
+
+   ///<summary>The type each persisted string resolved to in each contextual reflection context it was resolved in, for as long as that<br/>
+   /// context lives.</summary>
+   readonly ConditionalWeakTable<AssemblyLoadContext, ConcurrentDictionary<string, Type>> _stringToTypeInEachContextualReflectionContext = new();
 
    ///<summary>A mapper answering from <paramref name="content"/> alone: a GUID that is a mapped type's or a retired one reads as a leaf type.</summary>
    internal TypeNameMapper(TypeMapContent content)
@@ -59,14 +66,25 @@ sealed class TypeNameMapper : ITypeMappingLookup
    /// <summary>Given a .NET <see cref="Type"/>, produce the correct <see cref="TypeIdentifier"/> subtype.</summary>
    internal TypeIdentifier GetId(Type type) => _typeToIdentifier.GetOrAdd(type, ComputeId);
 
+   ///<summary>What each persisted string resolved to in the current contextual reflection context<br/>
+   /// (<see cref="AssemblyLoadContext.CurrentContextualReflectionContext"/>).</summary>
+   ///<remarks>A stable spelling names an assembly, which <see cref="StableTypeName"/> loads in the current contextual reflection context,<br/>
+   /// so the same string may resolve to another type, or fail to, in another context: as it does in a plugin's context, whose own copy of<br/>
+   /// an assembly is loaded there. A type map is shared by every container of equal declarations in the process, whichever context each<br/>
+   /// runs in, so what a string resolved to is kept for the context it resolved in.</remarks>
+   ConcurrentDictionary<string, Type> StringToTypeInTheCurrentContext =>
+      AssemblyLoadContext.CurrentContextualReflectionContext is {} context
+         ? _stringToTypeInEachContextualReflectionContext.GetOrAdd(context, _ => new ConcurrentDictionary<string, Type>())
+         : _stringToTypeWithNoContextualReflectionContext;
+
    /// <summary>Given a <see cref="TypeIdentifier"/>, resolve it back to a .NET <see cref="Type"/>.</summary>
-   internal Type GetType(TypeIdentifier typeId) => _stringToType.GetOrAdd(typeId.StringRepresentation, _ => typeId.ResolveToType(this));
+   internal Type GetType(TypeIdentifier typeId) => StringToTypeInTheCurrentContext.GetOrAdd(typeId.StringRepresentation, _ => typeId.ResolveToType(this));
 
    /// <summary>
    /// Given a string from a persisted <c>$type</c> field, resolve it to a .NET <see cref="Type"/>.
    /// This is the deserialization entry point — the string is parsed, then resolved.
    /// </summary>
-   internal Type GetTypeFromPersistedString(string persistedTypeString) => _stringToType.GetOrAdd(persistedTypeString, key => TypeIdentifier.Parse(key).ResolveToType(this));
+   internal Type GetTypeFromPersistedString(string persistedTypeString) => StringToTypeInTheCurrentContext.GetOrAdd(persistedTypeString, key => TypeIdentifier.Parse(key).ResolveToType(this));
 
    /// <summary>
    /// <see cref="GetTypeFromPersistedString"/>, returning false where that throws because a component of the string doesn't
@@ -74,10 +92,11 @@ sealed class TypeNameMapper : ITypeMappingLookup
    /// </summary>
    internal bool TryGetTypeFromPersistedString(string persistedTypeString, [NotNullWhen(true)] out Type? type)
    {
-      if(_stringToType.TryGetValue(persistedTypeString, out type)) return true;
+      var stringToType = StringToTypeInTheCurrentContext;
+      if(stringToType.TryGetValue(persistedTypeString, out type)) return true;
       if(!TypeIdentifier.Parse(persistedTypeString).TryResolveToType(this, out type)) return false;
 
-      _stringToType.TryAdd(persistedTypeString, type);
+      stringToType.TryAdd(persistedTypeString, type);
       return true;
    }
 
