@@ -106,6 +106,9 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       [PCT] public void the_file_holds_exactly_what_compzes_serializer_makes_of_the_vocabs_snapshot_in_utf8_without_a_byte_order_mark() =>
          File.ReadAllBytes(VocabFileByDefault).Must().SequenceEqual(Encoding.UTF8.GetBytes(SerializedVocab(VocabId, "taberu", "")));
 
+      [PCT] public void the_file_ends_its_lines_in_LF_alone_so_its_bytes_are_the_same_on_every_system() =>
+         File.ReadAllText(VocabFileByDefault).Must().Contain("\n").NotContain("\r");
+
       [PCT] public void the_stores_own_folder_holds_no_temporary_file_or_journal() => FilesInTheStoresOwnFolder.Must().BeEmpty();
 
       public class and_another_store_is_started_on_the_folder : after_a_unit_of_work_adds_a_vocab

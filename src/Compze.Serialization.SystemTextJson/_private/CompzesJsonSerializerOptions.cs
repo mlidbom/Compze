@@ -59,6 +59,7 @@ static class CompzesJsonSerializerOptions
       var options = new JsonSerializerOptions
                     {
                        WriteIndented = true,
+                       NewLine = "\n", //Not the default, Environment.NewLine: stored JSON has the same bytes on every system.
                        IncludeFields = true,
                        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
                        Encoder = EscapingOnlyWhatJsonRequiresAndLineBreaks.Instance,

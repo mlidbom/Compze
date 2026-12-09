@@ -7,7 +7,7 @@ namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 
 public class When_serializing_collections_behind_their_interfaces : SerializerTest
 {
-   static readonly string ExpectedSerializedData = """
+   const string ExpectedSerializedData = """
                                          {
                                            "FromACollectionExpression": [
                                              1,
@@ -37,7 +37,7 @@ public class When_serializing_collections_behind_their_interfaces : SerializerTe
                                              ]
                                            ]
                                          }
-                                         """.ReplaceLineEndings();
+                                         """;
 
    [XF] public void each_collection_is_written_with_no_type_id_and_its_items_of_a_derived_type_with_theirs() =>
       Root.Create()

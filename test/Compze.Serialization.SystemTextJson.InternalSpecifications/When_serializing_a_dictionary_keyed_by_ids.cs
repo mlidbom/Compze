@@ -9,7 +9,7 @@ namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 
 public class When_serializing_a_dictionary_keyed_by_ids : SerializerTest
 {
-   static readonly string ExpectedSerializedData = """
+   const string ExpectedSerializedData = """
                                          {
                                            "NamesById": {
                                              "10000000-0000-0000-0000-000000000000": "one",
@@ -22,7 +22,7 @@ public class When_serializing_a_dictionary_keyed_by_ids : SerializerTest
                                              }
                                            }
                                          }
-                                         """.ReplaceLineEndings();
+                                         """;
 
    [XF] public void each_key_is_written_as_the_guid_it_holds_and_each_value_keeps_its_type_name() =>
       Root.Create()

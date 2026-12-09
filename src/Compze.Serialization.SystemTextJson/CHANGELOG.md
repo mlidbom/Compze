@@ -4,6 +4,10 @@ All notable changes to Compze.Serialization.SystemTextJson will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.0-alpha
+
+- **What it writes ends its lines in LF on every system,** not in the running system's `Environment.NewLine`: a document, snapshot or tevent stored on Windows now has the same bytes as one stored on Linux. Until now, on Windows, the lines of its indented JSON ended in CRLF. What was stored with CRLF reads as before: JSON takes either between its tokens.
+
 ## 0.5.0-alpha
 
 - Internal: compares through Compze.Internals.SystemCE's ordinal helpers. Nothing changes for consumers.
