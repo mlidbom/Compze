@@ -94,9 +94,11 @@ engine as they are.
    stop moves to a thread of its own.
 7. **A disposal in such a unit of work doesn't wait for it, and that unit of work can no longer commit.** A stop run by
    a disposal can't wait for the unit of work the disposal runs in: that one ends only after the disposal. The engine
-   then refuses its commit: `AdmissionOfUnitsOfWork` enlists each unit of work it admits through a
-   `VolatileTransactionParticipant`, whose prepare throws once a stop has ended without waiting for it, so it rolls back
-   with an exception that says why. So nothing commits through an engine after its stop, by construction.
+   then refuses its commit. The stop, on the disposing thread, enlists in that one transaction a
+   `VolatileTransactionParticipant` whose prepare throws, so the unit of work rolls back with an exception that says why.
+   It does so only when the engine has admitted that unit of work. No other unit of work pays for it. The unit of work's
+   existing hooks, `OnCommittedSuccessfully` and `OnCompleted`, can't do it: they run on `TransactionCompleted`, after
+   the outcome. So nothing commits through an engine after its stop, by construction.
 8. **A dead observer queue ends itself.** An observer queue whose pump dies of a fatal failure, after the task runner has
    reported it (`afterReportingFailure`), drops what was queued for it and stops counting as busy, so every drain and
    every stop completes. The fatal failure names the observer and how many observations were dropped.
@@ -142,7 +144,8 @@ public interface ILocalTessagingEngine
 }
 ```
 
-- **New public sname:** `ILocalTessagingEngine.Stopped`, marked `review-naming:` as above. Nothing else new is public.
+- **New public snames:** `ILocalTessagingEngine.Stopped`, marked `review-naming:` as above, and, from increment 7,
+  `ILocalTessagingEngineBuilder`, the declaration interface both builders implement. Nothing else new is public.
 - **Changed public behavior:** cancelling `ILocalTessagingEngine.StopAsync` forces the stop rather than undoing it, and a
   stop that overruns throws `TimeoutException` rather than `AwaitingConditionTimeoutException`. `IEndpoint.StopAsync`
   in a unit of work that has published or sent throws at once. A unit of work that disposes a container or an endpoint
@@ -237,19 +240,24 @@ Each builds, passes the tests that cover it, and is committed and pushed on its 
    and the fatal stop gets internal specifications that report to `FatalFailures`, as the endpoint's have.
 5. **A disposal in a unit of work rolls it back** (guarantee 7), for both, with the verification above first.
 6. **`isTheEngineOfAnEndpoint` goes**, into the wire's question.
-7. **Docs and the release:** `in-one-process.md`'s "Stopping", `endpoints.md`'s lifecycle, `ILocalTessagingEngine`'s and
-   `IEndpoint`'s doc comments, `fatal-failures-stop-the-endpoint.md`'s "Open", the changelog. Released through
-   compze-owner-rep.
+7. **One declaration interface for both builders** (Magnus's go on topic `944ffcdb534d420db981c4909800354b`, forwarded by
+   compze-owner-rep, 2026-12-09). A public interface with `RegisterTessageBusHandlers`, `RegisterTypermediaHandlers` and
+   `ObserveTevents`, each returning the interface, implemented by `LocalTessagingEngineBuilder` and `EndpointBuilder`. One
+   consumer method then declares an application's handlers for a plain container and for an endpoint. The sname I'd
+   choose is `ILocalTessagingEngineBuilder`, marked `review-naming:`: an endpoint's builder builds its engine too, since an
+   endpoint is the engine given a wire. `EndpointBuilder` keeps its own methods returning `EndpointBuilder` for its chains,
+   and implements the interface's explicitly. Removes Deskmancer's "Keep in sync" duplicate and the tooling's
+   twice-declared handlers; compze-owner-rep tells their owners at release.
+8. **Docs and the release:** `in-one-process.md`'s "Stopping" and its declaration block, `endpoints.md`'s lifecycle,
+   `ILocalTessagingEngine`'s and `IEndpoint`'s doc comments, `fatal-failures-stop-the-endpoint.md`'s "Open", the
+   changelog. Before releasing, a run of the flake-hunt workflow on the specifications of the stop, the forced stop and the
+   fatal stop: one CI pass says little about races. Released through compze-owner-rep.
 
 Increments 3 and 4 carry the risk: they move the endpoint's most worked-over code. Increment 3 changes no behavior, so
 the endpoint's specifications, those of forced stops, timeouts and fatal stops included, verify it as they stand.
 
 ## Noticed, and left out of this design
 
-- **`EndpointBuilder` and `LocalTessagingEngineBuilder` share no interface,** though the docs call the declaration block
-  the same in both. So Deskmancer keeps two declaration chains in sync by hand ("Keep in sync with the engine-only
-  composition"), and the tooling's `ContainerOfTheTooling.EveryHandlerOfTheTooling` takes a `LocalTessagingEngineBuilder`
-  while the hub's endpoint declares the same handlers itself. Passed to compze-owner-rep as a wish of its own.
 - **Two ways to tell observations in flight:** `AwaitNoTessagesInFlightAsync` waits for the dispatcher's queues, and the
   testing host counts them through its tracker.
 - **`AwaitNoTessagesInFlightAsync` waits 30 seconds for each queue,** not 30 for the whole wait, as a stop will.
