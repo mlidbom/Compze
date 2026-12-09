@@ -62,6 +62,13 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
   (`CollectionExpressionLists`), is written as the `List<T>` of its items. A collection stored with no `$type` reads back as a
   `List<T>`, `HashSet<T>` or `Dictionary<,>`. The type map refuses every other compiler-made type, and .NET's non-public ones
   such as LINQ's iterators, so a computed property returning a LINQ query fails when written.
+- **Collections behind the BCL's collection interfaces, again (2026-12-09, topic fbe8bf8b0cd94b06b792f804cdf2ea06, Magnus's
+  "Yes" to treating a collection as System.Text.Json does "only if the underlying collection is one of the built in ones, or a
+  collection expression"):** one that reads back as a value of its very type is written with no `$type`, so its item types
+  need no mapping: the `List<T>`, `HashSet<T>` or `Dictionary<,>` the interface reads back as, a collection expression's list
+  holding items of the declared item type, and `Array.Empty<T>()`, which the compiler makes for `[]`. Every other collection
+  keeps its `$type`, a collection expression of a type derived from the declared item type included. Newtonsoft was dropped
+  before this, so only System.Text.Json has the rule.
 - **Behind an interface or an abstract class (2026-12-01, topic 9):** a collection is written as `{"$type": …, "$values": […]}`,
   Newtonsoft's form, by both serializers. A value whose own converter writes it as a single value fails when written, on both:
   Newtonsoft can't write its `$type`, and supporting it there would cost a reader of our own for every such member. Magnus:

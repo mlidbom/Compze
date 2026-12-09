@@ -22,8 +22,13 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
   the user's own, so it is serialized as Compze serializes every type of a consumer's it keeps, by the serializer of
   snapshots the container registers: `SystemTextJsonTaggregateSnapshotSerializer()`. A polymorphic value in it is written
   with the `TypeId` the type map gives its type, so that the type can be renamed freely, at the cost of one line mapping
-  it. The snapshot type itself needs none. A stored member that the snapshot type doesn't have fails the load, naming
-  it. A member removed from the type on purpose is named on it, with `[RemovedMembers("Discount")]`, and then skipped.
+  it. A unit of work that would store a value of a type that isn't mapped fails, naming the type and its assembly. The
+  snapshot type itself needs none, and nor does a collection that its interface reads back as a collection of its own
+  type: a `List<T>`, `HashSet<T>` or `Dictionary<TKey, TValue>` behind the BCL's collection interface of the same kind,
+  such as `IReadOnlyList<T>`, or the list a collection expression, such as `[]` or `[a, b]`, makes for the list
+  interface it is declared as. It is written as it is, and its item types need no mapping. A stored member that the
+  snapshot type doesn't have fails the load, naming it. A member removed from the type on purpose is named on it, with
+  `[RemovedMembers("Discount")]`, and then skipped.
 
 ## Kept in JSON files
 [!code-csharp[](taggregate-stores.cs#composing-the-memory-image-state-store)]

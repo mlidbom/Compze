@@ -49,7 +49,11 @@ would hit every snapshot:
   `TypeNameHandling.Auto` writes no `$type` for it. A collection of another type still gets its `$type`. Superseded
   2026-12-01: every collection behind an interface gets its `$type`, and a collection expression's list is written as the
   `List<T>` of its items (Magnus: "Compze will NEVER write a collection declared as an interface without `$type`"). Reading a
-  collection with no `$type` as the interface's list, set or dictionary stays.
+  collection with no `$type` as the interface's list, set or dictionary stays. Reversed 2026-12-09 (topic
+  fbe8bf8b0cd94b06b792f804cdf2ea06, Magnus's "Yes" to treating a collection as System.Text.Json does "only if the underlying
+  collection is one of the built in ones, or a collection expression"): a `List<T>`, `HashSet<T>` or `Dictionary<,>` that is
+  what the interface reads back as, or a collection expression's list, `[]` included, is written with no `$type` again. Any
+  other collection keeps its `$type`.
 - **A member marked to be left out is written anyway.** Newtonsoft ignores System.Text.Json's `[JsonIgnore]`, so a
   computed property, such as the tooling's `ProcessInItsFile.RunInIt`, is written. It honours the BCL's
   `[IgnoreDataMember]`. **Fix:** Compze's serializer honours `[JsonIgnore]` too. Both are the BCL's, so a consumer marks

@@ -13,6 +13,7 @@ consumer's types, under these rules:
 
 - **Type renaming without broken data** — a value's type is stored as its type map identity, never its .NET name
 - **Strict reading** — a stored member the type no longer has fails the read, unless `[RemovedMembers("…")]` names it
+- **Plain collections behind collection interfaces** — a `List<T>`, `HashSet<T>` or `Dictionary<TKey, TValue>` behind the BCL's collection interface of the same kind, such as `IReadOnlyList<T>`, and the list a collection expression makes for the list interface it is declared as, are written as System.Text.Json writes them, with no type identity, so their item types need no mapping. Any other collection behind an interface, an array included, is written with its type identity and read back as its own type
 - **Inline JSON** — members declared as `JsonElement`, `JsonDocument`, `JsonNode`, `JsonObject`, `JsonArray` or `JsonValue` store the JSON they hold. Declare a member as `JsonNode` when its CLR value can produce an object or an array. A `JsonValue` member must produce a scalar.
 - **Value types with a text representation** — a consumer type whose `TypeConverter` converts to and from strings is stored as its invariant text, including dictionary keys. Declare a member holding such a value as its own type so the reader knows which converter restores it.
 - **Custom JSON converters** — System.Text.Json's string-enum converter is honoured. A consumer's own JSON converter defines the JSON it handles directly, including type identifiers and checks for unknown members.

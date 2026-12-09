@@ -31,7 +31,11 @@ as after a restart.
   [`Registered`](taggregate-stores.md#a-taggregate-both-stores-can-keep) tevent, does no harm, since the store
   restores the ids itself.
 - **A property whose type is an interface or a base class** keeps the type of the value it holds, by its type identity,
-  so that type is mapped too.
+  so that type is mapped too. Except for a collection that the interface reads back as a collection of its own type
+  without one: a `List<T>`, `HashSet<T>` or `Dictionary<TKey, TValue>` behind the BCL's collection interface of the
+  same kind, such as `IReadOnlyList<T>`, or the list a collection expression, such as `[]` or `[a, b]`, makes for the
+  list interface it is declared as. It is written as it is, and its item types need no mapping. Any other collection
+  keeps its type, an array included.
 
 ## Composing it
 
