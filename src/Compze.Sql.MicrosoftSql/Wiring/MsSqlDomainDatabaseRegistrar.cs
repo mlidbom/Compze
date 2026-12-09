@@ -1,5 +1,6 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.Abstractions.Configuration;
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MicrosoftSql._internal;
@@ -21,9 +22,26 @@ public static class MsSqlDomainDatabaseRegistrar
    /// With distributed transactions enabled, which needs Windows' coordinator, MSDTC, SQL Server's connection can take part in one.<br/>
    /// Keep each database, and each other durable resource, in transactions of its own.</remarks>
    public static IComponentRegistrar MsSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
-      PooledDatabases.RegisterNamedDatabase<IMsSqlConnectionPool, IConfigurationParameterProvider>(
-         registrar,
-         connectionStringName,
-         pooled => IMsSqlConnectionPool.CreateInstance(pooled.SourceFor<SqlConnection, SqlConnectionStringBuilder>(connectionStringName)),
-         configuration => IMsSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName)));
+      Declare(registrar,
+              connectionStringName,
+              Singleton.For<IMsSqlConnectionPool>().CreatedBy((IConfigurationParameterProvider configuration) => IMsSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName))));
+
+   ///<summary>Declares the domain database this endpoint joins, given its connection string: the SQL Server database <paramref name="connectionString"/><br/>
+   /// reaches, which no configuration needs to name. Otherwise as <see cref="MsSqlDomainDatabase(IComponentRegistrar, string)"/>, which says what<br/>
+   /// the declaration gives the endpoint, and how transactions use the database.</summary>
+   ///<remarks><paramref name="databaseName"/> is what tests redirect the declaration by. In a root that selects test databases first, such as with<br/>
+   /// <c>MsSqlTestDatabases()</c> of Compze.Sql.MicrosoftSql.Testing, the declaration gets the test database reserved for <paramref name="databaseName"/>,<br/>
+   /// as a declaration by a connection string's name gets the one reserved for that name, and <paramref name="connectionString"/> is never used.</remarks>
+   public static IComponentRegistrar MsSqlDomainDatabase(this IComponentRegistrar registrar, string databaseName, string connectionString)
+   {
+      //review-naming: the overload of MsSqlDomainDatabase given the connection string, and its parameter databaseName.
+      Contract.Argument.NotNullEmptyOrWhitespace(connectionString);
+      return Declare(registrar, databaseName, Singleton.For<IMsSqlConnectionPool>().CreatedBy(() => IMsSqlConnectionPool.CreateInstance(connectionString)));
+   }
+
+   static IComponentRegistrar Declare(IComponentRegistrar registrar, string databaseName, ComponentRegistration<IMsSqlConnectionPool> outsideATestPool) =>
+      PooledDatabases.RegisterNamedDatabase(registrar,
+                                            databaseName,
+                                            pooled => IMsSqlConnectionPool.CreateInstance(pooled.SourceFor<SqlConnection, SqlConnectionStringBuilder>(databaseName)),
+                                            outsideATestPool);
 }

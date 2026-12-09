@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.16.4-alpha
 
+- Internal: registers a named domain database from a connection string its declaration was given, as well as from application configuration, for Compze's other Sql packages. Nothing changes for consumers.
 - **A connection open that its cancellation token cancels just as the open looks up the database server's host name throws an `OperationCanceledException`,** as any cancelled open does, rather than the `SocketException` (WSA_E_CANCELLED, 10111) that .NET throws on Windows in that moment, and Npgsql passes on. Compze.Tessaging's endpoints took that exception for a fatal failure: an endpoint whose stop cancelled such an open stopped on a fatal failure instead.
 
 ## 0.16.3-alpha

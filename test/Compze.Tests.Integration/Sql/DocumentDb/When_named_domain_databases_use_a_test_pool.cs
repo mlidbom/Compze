@@ -33,6 +33,31 @@ public class When_named_domain_databases_use_a_test_pool
       return builder.Build();
    }
 
+   ///<summary>A connection string of the current test's sql layer, well formed, that names a server no name resolves to: a connection<br/>
+   /// through it fails.</summary>
+   static string AConnectionStringThatReachesNoServer() =>
+      TestEnv.SqlLayer.ValueFor(msSql: "Server=no-server.invalid;Database=nowhere;User ID=nobody;Password=none;TrustServerCertificate=True",
+                                mySql: "Server=no-server.invalid;Database=nowhere;User ID=nobody;Password=none",
+                                pgSql: "Host=no-server.invalid;Database=nowhere;Username=nobody;Password=none");
+
+   static IDependencyInjectionContainer OpenDatabaseDeclaredWithAConnectionStringThatReachesNoServer(IDependencyInjectionContainer root, string databaseName)
+   {
+      var builder = root.CreateCloneContainerBuilder();
+      builder.Registrar.CurrentTestsStandaloneStorage(databaseName, AConnectionStringThatReachesNoServer()).DocumentDb();
+      return builder.Build();
+   }
+
+   [PCT] public void a_database_declared_with_a_connection_string_that_reaches_no_server_stores_in_the_pools_database_for_its_name()
+   {
+      var user = new User { Email = "pooled@example.test" };
+      using var root = CreateRoot();
+      using(var writer = OpenDatabaseDeclaredWithAConnectionStringThatReachesNoServer(root, "first"))
+         writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(user));
+
+      using var reader = OpenDatabase(root, "first");
+      reader.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<User>(user.Id)).Email.Must().Be(user.Email);
+   }
+
    [PCT] public void sibling_clones_read_the_same_document_only_when_they_declare_the_same_database()
    {
       var user = new User { Email = "pooled@example.test" };
@@ -51,6 +76,15 @@ public class When_named_domain_databases_use_a_test_pool
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.JSonAppConfigFileConfigurationParameterProvider();
       TestEnv.SqlLayer.DeclareDatabase(builder.Registrar, "Hub");
+
+      Action selectPool = () => TestEnv.SqlLayer.RegisterDbPool(builder.Registrar);
+      selectPool.Must().Throw<StateAssertionFailedException>().Which.Message.Must().Contain("before declaring any named domain database");
+   }
+
+   [PCT] public void selecting_a_test_pool_after_a_database_declaration_with_a_connection_string_fails_during_registration()
+   {
+      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      TestEnv.SqlLayer.DeclareDatabase(builder.Registrar, "Hub", AConnectionStringThatReachesNoServer());
 
       Action selectPool = () => TestEnv.SqlLayer.RegisterDbPool(builder.Registrar);
       selectPool.Must().Throw<StateAssertionFailedException>().Which.Message.Must().Contain("before declaring any named domain database");

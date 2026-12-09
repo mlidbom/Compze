@@ -60,29 +60,28 @@ sealed class PooledDatabases(Type connectionType, Func<string, ConnectionSource>
       State.Assert(_connectionType == typeof(TConnection),
                    () => $"This test pool supplies {_connectionType.FullName}, but the domain database requires {typeof(TConnection).FullName}.");
 
-   ///<summary>Registers a named domain database against the root's pool, or commits it to application configuration.
-   /// Making the latter choice visible to <see cref="Register{TConnection, TPool, TAnyLayersPool}"/> prevents a later pool selection
-   /// from silently leaving this database connected to production.</summary>
+   ///<summary>Registers a named domain database against the root's pool, or else as <paramref name="outsideATestPool"/> registers it: on the<br/>
+   /// production database that application configuration, or the connection string the declaration was given, names. Making the latter choice<br/>
+   /// visible to <see cref="Register{TConnection, TPool, TAnyLayersPool}"/> prevents a later pool selection from silently leaving this database<br/>
+   /// connected to production.</summary>
    ///<remarks>On the pool's branch, it also registers the <see cref="PooledDomainDatabase"/>, by which what registers after it tells.</remarks>
-   internal static IComponentRegistrar RegisterNamedDatabase<TDatabase, TConfiguration>(
-      IComponentRegistrar registrar, string reservationName, Func<PooledDatabases, TDatabase> fromTestPool, Func<TConfiguration, TDatabase> fromConfiguration)
+   internal static IComponentRegistrar RegisterNamedDatabase<TDatabase>(
+      IComponentRegistrar registrar, string reservationName, Func<PooledDatabases, TDatabase> fromTestPool, ComponentRegistration<TDatabase> outsideATestPool)
       where TDatabase : class
-      where TConfiguration : class
    {
-      var database = Singleton.For<TDatabase>();
       if(registrar.IsRegistered<PooledDatabases>())
-         return registrar.Register(database.CreatedBy(fromTestPool),
+         return registrar.Register(Singleton.For<TDatabase>().CreatedBy(fromTestPool),
                                    Singleton.For<PooledDomainDatabase>().CreatedBy((PooledDatabases pool) => new PooledDomainDatabase(pool, reservationName)));
 
-      registrar.Register(database.CreatedBy(fromConfiguration));
-      if(!registrar.IsRegistered<NamedDatabaseUsingConfiguration>())
-         registrar.Register(Singleton.For<NamedDatabaseUsingConfiguration>().Instance(NamedDatabaseUsingConfiguration.Instance));
+      registrar.Register(outsideATestPool);
+      if(!registrar.IsRegistered<NamedDatabaseOutsideATestPool>())
+         registrar.Register(Singleton.For<NamedDatabaseOutsideATestPool>().Instance(NamedDatabaseOutsideATestPool.Instance));
       return registrar;
    }
 
-   sealed class NamedDatabaseUsingConfiguration
+   sealed class NamedDatabaseOutsideATestPool
    {
-      internal static readonly NamedDatabaseUsingConfiguration Instance = new();
+      internal static readonly NamedDatabaseOutsideATestPool Instance = new();
    }
 
    ///<summary>Installs the pool <paramref name="createPool"/> creates in the root, the one pool of the root and its clones, which the root<br/>
@@ -101,8 +100,8 @@ sealed class PooledDatabases(Type connectionType, Func<string, ConnectionSource>
    {
       State.Assert(!registrar.IsClone && !registrar.IsRegistered<TAnyLayersPool>(),
                    () => "Select one test database pool on the root before declaring named databases or creating clones.");
-      State.Assert(!registrar.IsRegistered<NamedDatabaseUsingConfiguration>(),
-                   () => "A named domain database already uses application configuration. Select the test database pool before declaring any named domain database.");
+      State.Assert(!registrar.IsRegistered<NamedDatabaseOutsideATestPool>(),
+                   () => "A named domain database is already declared to use its production database, which application configuration or its connection string names. Select the test database pool before declaring any named domain database.");
       return registrar.Register(Singleton.For<TPool, TAnyLayersPool>()
                                          .DelegateToParentServiceLocatorWhenCloning()
                                          .CreatedBy(createPool),

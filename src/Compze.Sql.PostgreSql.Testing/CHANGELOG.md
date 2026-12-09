@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.12.3-alpha
 
+- The readme says that a domain database declared with its connection string, such as `PgSqlDomainDatabase("Hub", connectionString)`, gets the test database reserved for its name too, and never uses the string.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.PostgreSql 0.11.4-alpha (was 0.11.3-alpha), Compze.Sql.Testing 0.11.3-alpha (was 0.11.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.12.2-alpha

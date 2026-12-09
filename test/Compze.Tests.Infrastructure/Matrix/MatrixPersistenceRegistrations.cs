@@ -28,6 +28,14 @@ public static class MatrixPersistenceRegistrations
          return layer.RegisterStandaloneLayers(layer.DeclareDatabase(@this.CurrentTestsDbPoolIfNotCloneContainer(), connectionStringName));
       }
 
+      ///<summary>Installs the document db and tevent store layers for a container exercising storage outside an endpoint, on a domain database<br/>
+      /// declared with its name and its connection string.</summary>
+      public IComponentRegistrar CurrentTestsStandaloneStorage(string databaseName, string connectionString)
+      {
+         var layer = TestEnv.SqlLayer;
+         return layer.RegisterStandaloneLayers(layer.DeclareDatabase(@this.CurrentTestsDbPoolIfNotCloneContainer(), databaseName, connectionString));
+      }
+
       ///<summary>Installs the combined storage and Tessaging layers for an endpoint that declares its own table set.</summary>
       public IComponentRegistrar CurrentTestsEndpointPersistence(string connectionStringName)
       {
@@ -44,6 +52,16 @@ public static class MatrixPersistenceRegistrations
          SqlLayer.MsSql => registrar.MsSqlDomainDatabase(connectionStringName),
          SqlLayer.MySql => registrar.MySqlDomainDatabase(connectionStringName),
          SqlLayer.PgSql => registrar.PgSqlDomainDatabase(connectionStringName),
+         _ => throw new ArgumentOutOfRangeException(nameof(@this))
+      };
+
+      ///<summary>Declares the domain database <paramref name="databaseName"/> of this sql layer with its <paramref name="connectionString"/>, the way a<br/>
+      /// consumer that knows its connection string declares it.</summary>
+      public IComponentRegistrar DeclareDatabase(IComponentRegistrar registrar, string databaseName, string connectionString) => @this switch
+      {
+         SqlLayer.MsSql => registrar.MsSqlDomainDatabase(databaseName, connectionString),
+         SqlLayer.MySql => registrar.MySqlDomainDatabase(databaseName, connectionString),
+         SqlLayer.PgSql => registrar.PgSqlDomainDatabase(databaseName, connectionString),
          _ => throw new ArgumentOutOfRangeException(nameof(@this))
       };
 

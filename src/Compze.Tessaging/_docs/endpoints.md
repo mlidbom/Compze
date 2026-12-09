@@ -124,6 +124,8 @@ of its own, and the database holds the domain's own data too, so that an endpoin
 record their tessages in one transaction. The environment above declares a PostgreSQL database by the name of its
 connection string, `Accounts`, which the container's `IConfigurationParameterProvider` gives:
 `JSonAppConfigFileConfigurationParameterProvider()` reads it from the `appSettings` section of `appsettings.json`.
+A program that knows its connection string gives it along with the name, as in
+`PgSqlDomainDatabase("Accounts", connectionString)`, and needs no configuration for it.
 `PgSqlTessagingSqlLayer()` adds the endpoint's tables to it. Compze.Tessaging.MicrosoftSql and .MySql have the same for
 SQL Server and MySQL.
 

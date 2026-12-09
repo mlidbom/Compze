@@ -2,7 +2,7 @@ namespace Compze.Sql.Common._internal;
 
 ///<summary>A container's domain database drawn from a test database pool: the database reserved for its name, in the pool of the root<br/>
 /// container. Only the pool's branch of a domain database declaration registers it, so what registers after the declaration can tell<br/>
-/// a pooled domain database from one that production's configuration names.</summary>
+/// a pooled domain database from a production one, which application configuration or the declaration's connection string names.</summary>
 sealed class PooledDomainDatabase(PooledDatabases pool, string reservationName)
 {
    readonly PooledDatabases _pool = pool;

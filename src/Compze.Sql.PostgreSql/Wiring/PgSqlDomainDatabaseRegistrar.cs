@@ -1,5 +1,6 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.Abstractions.Configuration;
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.Sql.Common._internal;
 using Compze.Sql.PostgreSql._internal;
@@ -26,9 +27,26 @@ public static class PgSqlDomainDatabaseRegistrar
    /// its own database calls for seconds, on Linux only: Windows blocks such a read for real. There, run such work asynchronously, as<br/>
    /// with <c>ExecuteUnitOfWorkAsync</c>.</remarks>
    public static IComponentRegistrar PgSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
-      PooledDatabases.RegisterNamedDatabase<IPgSqlConnectionPool, IConfigurationParameterProvider>(
-         registrar,
-         connectionStringName,
-         pooled => IPgSqlConnectionPool.CreateInstance(pooled.SourceFor<NpgsqlConnection, NpgsqlConnectionStringBuilder>(connectionStringName)),
-         configuration => IPgSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName)));
+      Declare(registrar,
+              connectionStringName,
+              Singleton.For<IPgSqlConnectionPool>().CreatedBy((IConfigurationParameterProvider configuration) => IPgSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName))));
+
+   ///<summary>Declares the domain database this endpoint joins, given its connection string: the PostgreSQL database <paramref name="connectionString"/><br/>
+   /// reaches, which no configuration needs to name. Otherwise as <see cref="PgSqlDomainDatabase(IComponentRegistrar, string)"/>, which says what<br/>
+   /// the declaration gives the endpoint, and how transactions use the database.</summary>
+   ///<remarks><paramref name="databaseName"/> is what tests redirect the declaration by. In a root that selects test databases first, such as with<br/>
+   /// <c>PgSqlTestDatabases()</c> of Compze.Sql.PostgreSql.Testing, the declaration gets the test database reserved for <paramref name="databaseName"/>,<br/>
+   /// as a declaration by a connection string's name gets the one reserved for that name, and <paramref name="connectionString"/> is never used.</remarks>
+   public static IComponentRegistrar PgSqlDomainDatabase(this IComponentRegistrar registrar, string databaseName, string connectionString)
+   {
+      //review-naming: the overload of PgSqlDomainDatabase given the connection string, and its parameter databaseName.
+      Contract.Argument.NotNullEmptyOrWhitespace(connectionString);
+      return Declare(registrar, databaseName, Singleton.For<IPgSqlConnectionPool>().CreatedBy(() => IPgSqlConnectionPool.CreateInstance(connectionString)));
+   }
+
+   static IComponentRegistrar Declare(IComponentRegistrar registrar, string databaseName, ComponentRegistration<IPgSqlConnectionPool> outsideATestPool) =>
+      PooledDatabases.RegisterNamedDatabase(registrar,
+                                            databaseName,
+                                            pooled => IPgSqlConnectionPool.CreateInstance(pooled.SourceFor<NpgsqlConnection, NpgsqlConnectionStringBuilder>(databaseName)),
+                                            outsideATestPool);
 }
