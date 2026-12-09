@@ -16,12 +16,11 @@ class StoredSentence : Taggregate<StoredSentence, IStoredSentenceTevent, StoredS
    public StoredSentence(TaggregateDependencies dependencies) : base(dependencies) {}
 
    static readonly TeventRouting<StoredSentence, IStoredSentenceTevent> Appliers = DeclareAppliers(it => it
-     .For<IStoredSentenceCreated>(static (sentence, tevent) => sentence.Text = tevent.Text));
+     .For<IStoredSentenceTevent.ICreated>(static (sentence, tevent) => sentence.Text = tevent.Text));
 
    protected override TeventRouting TeventAppliers => Appliers;
 
    string Text { get; set; } = "";
-
 
    public static StoredSentence Create(ITaggregateStoreUpdater taggregates, EntityId id, string text)
    {
@@ -46,7 +45,13 @@ class StoredSentenceSnapshot(EntityId id, string text)
 }
 
 interface IStoredSentenceTevent<out T> : ITaggregateTevent<T> where T : IStoredSentenceTevent;
-interface IStoredSentenceTevent : ITaggregateTevent;
+interface IStoredSentenceTevent : ITaggregateTevent
+{
+   interface ICreated : IStoredSentenceTevent, ITaggregateCreatedTevent
+   {
+      string Text { get; }
+   }
+}
 
 [UsedImplicitly] //Built by reflection, around each tevent the taggregate publishes.
 class StoredSentenceTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IStoredSentenceTevent<T> where T : IStoredSentenceTevent;
@@ -55,12 +60,7 @@ abstract class StoredSentenceTevent : TaggregateTevent, IStoredSentenceTevent
    protected StoredSentenceTevent(EntityId taggregateId) : base(taggregateId) {}
 }
 
-interface IStoredSentenceCreated : IStoredSentenceTevent, ITaggregateCreatedTevent
-{
-   string Text { get; }
-}
-
-class StoredSentenceCreated(EntityId id, string text) : StoredSentenceTevent(id), IStoredSentenceCreated
+class StoredSentenceCreated(EntityId id, string text) : StoredSentenceTevent(id), IStoredSentenceTevent.ICreated
 {
    public string Text { get; private set; } = text;
 }
