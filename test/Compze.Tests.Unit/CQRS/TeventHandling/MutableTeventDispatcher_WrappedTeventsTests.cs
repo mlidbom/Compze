@@ -2,7 +2,6 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.Infrastructure;
 using Compze.Teventive;
-using Compze.Teventive.Taggregates.Tevents;
 using Compze.xUnitBDD;
 
 namespace Compze.Tests.Unit.CQRS.TeventHandling;
@@ -130,9 +129,9 @@ public class MutableTeventDispatcher_WrappedTeventsTests : UniversalTestBase
    class UserPublisherTevent<TTevent>(TTevent tevent) : PublisherTevent<TTevent>(tevent), IUserPublisherTevent<TTevent>
       where TTevent : IUserTevent;
 
-   interface IUserTevent : ITaggregateTevent;
+   interface IUserTevent : ITevent;
    interface IUserCreatedTevent : IUserTevent;
-   class UserCreatedTevent : TaggregateTevent, IUserCreatedTevent;
+   class UserCreatedTevent : IUserCreatedTevent;
 
 
    interface IAdminUserPublisherTevent<out TTevent> : IUserPublisherTevent<TTevent> where TTevent : IUserTevent;
@@ -141,5 +140,5 @@ public class MutableTeventDispatcher_WrappedTeventsTests : UniversalTestBase
 
    interface IAdminUserTevent : IUserTevent;
    interface IAdminUserCreatedTevent : IAdminUserTevent, IUserCreatedTevent;
-   class AdminUserCreatedTevent : TaggregateTevent, IAdminUserCreatedTevent;
+   class AdminUserCreatedTevent : IAdminUserCreatedTevent;
 }
