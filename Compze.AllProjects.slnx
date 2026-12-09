@@ -192,6 +192,7 @@
   </Folder>
   <Folder Name="/Compze.Tessaging/">
     <Project Path="src/Compze.Tessaging.Abstractions/Compze.Tessaging.Abstractions.csproj" />
+    <Project Path="src/Compze.Tessaging.Abstractions.Analyzers/Compze.Tessaging.Abstractions.Analyzers.csproj" />
     <Project Path="src/Compze.Tessaging/Compze.Tessaging.csproj" />
   </Folder>
   <Folder Name="/Compze.Tessaging/Specifications/">

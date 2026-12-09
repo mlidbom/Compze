@@ -9,12 +9,17 @@
   <PropertyGroup Condition="('$(IsTestProject)' == 'true' Or '$(IsProcessOfASpecification)' == 'true') And '$(GITHUB_ACTIONS)' != 'true' And '$(CompzeDbPoolService)' == ''">
     <CompzeDbPoolService>threadripper:7531</CompzeDbPoolService>
   </PropertyGroup>
-  <!-- The analyzers of the structure of a taggregate's tevents, which Compze.Teventive's package gives its consumers' compilers, in
-       every project of the repository that takes Compze.Teventive by a project reference, as a consumer's takes them from the
-       package: Compze's own code, its samples and its specifications keep to the structure too. A project that takes Compze.Teventive
-       as a package has them from the package. Not in Compze.Teventive, whose package packs them, nor in the analyzers' own project. -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true' And '$(MSBuildProjectName)' != 'Compze.Teventive' And '$(MSBuildProjectName)' != 'Compze.Teventive.Analyzers'">
+  <!-- The analyzers that Compze.Teventive's and Compze.Tessaging.Abstractions' packages give their consumers' compilers, of the
+       structure of a taggregate's tevents and of every tevent hierarchy, in every project of the repository that takes the package by
+       a project reference, as a consumer's takes them from the package: Compze's own code, its samples and its specifications keep to
+       the structure too. A project that takes the package as a package has them from the package. Not in the package's own project,
+       which packs them, nor in an analyzer's project, which runs in the compiler. -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true' And '$(MSBuildProjectName)' != 'Compze.Teventive' And '$(IsRoslynComponent)' != 'true'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Teventive.Analyzers/Compze.Teventive.Analyzers.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true' And '$(MSBuildProjectName)' != 'Compze.Tessaging.Abstractions' And '$(IsRoslynComponent)' != 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Tessaging.Abstractions.Analyzers/Compze.Tessaging.Abstractions.Analyzers.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
   </ItemGroup>
   <!-- Local dev pack: append timestamp suffix to avoid NuGet cache staleness.

@@ -18,10 +18,11 @@
   <ItemGroup>
     <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
   </ItemGroup>
-  <!-- What the specifications of the analyzers that Compze.Teventive's package gives its consumers' compilers compile consumer code
-       with, beside the specifications: the package's analyzers' assembly, and the .NET SDK's code-quality analyzers, which every build
+  <!-- What the specifications of the analyzers that Compze.Teventive's and Compze.Tessaging.Abstractions' packages give their consumers'
+       compilers compile consumer code with, beside the specifications: the packages' analyzers' assemblies, and the .NET SDK's code-quality analyzers, which every build
        of this project runs too, CA1715, CA1034 and CA1812 among them. -->
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions.Analyzers\Compze.Tessaging.Abstractions.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="CompzeCopyTheSdksCodeQualityAnalyzersBesideTheSpecifications" AfterTargets="CopyFilesToOutputDirectory">
