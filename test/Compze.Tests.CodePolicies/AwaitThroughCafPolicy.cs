@@ -57,7 +57,10 @@ public static class AwaitThroughCafPolicy
    ///<summary>The netstandard2.0 libraries, which caf can't reach: Compze.Threading, where it lives, targets<br/>
    /// .NET 11. Their awaits use <c>ConfigureAwait(false)</c>, each with Magnus's approval of 2026-11-28 where it is written: only a<br/>
    /// return follows them.</summary>
-   static readonly IReadOnlySet<string> LibrariesCafCanNotReach = new HashSet<string>(StringComparer.Ordinal) { "Compze.Unit", "Compze.Underscore" };
+   ///<remarks>And Compze.TypeIdentifiers.CodeFixes, a code fix, which an IDE or dotnet format loads with Roslyn's assemblies and none of<br/>
+   /// Compze's: it targets netstandard2.0 too, and has nothing beside it to carry caf. Its awaits use <c>ConfigureAwait(false)</c>, as<br/>
+   /// Roslyn's own code fixes do.</remarks>
+   static readonly IReadOnlySet<string> LibrariesCafCanNotReach = new HashSet<string>(StringComparer.Ordinal) { "Compze.Unit", "Compze.Underscore", "Compze.TypeIdentifiers.CodeFixes" };
 
    ///<summary>caf's own awaitables, which are built on the BCL's configured awaiters: each calls ConfigureAwait once, as it is constructed.</summary>
    static readonly IReadOnlySet<Type> CafsAwaitables = new HashSet<Type>

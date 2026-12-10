@@ -24,6 +24,14 @@
     <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Tessaging.Abstractions.Analyzers/Compze.Tessaging.Abstractions.Analyzers.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
   </ItemGroup>
+  <!-- The same for Compze.TypeIdentifiers' package: the analyzer of a type that can be a value and has no type id, and its code fix,
+       which the IDE offers in Compze's own code too. -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true' And '$(MSBuildProjectName)' != 'Compze.TypeIdentifiers' And '$(IsRoslynComponent)' != 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.TypeIdentifiers.Analyzers/Compze.TypeIdentifiers.Analyzers.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.TypeIdentifiers.CodeFixes/Compze.TypeIdentifiers.CodeFixes.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
+  </ItemGroup>
   <!-- Local dev pack: append timestamp suffix to avoid NuGet cache staleness.
        Set CompzeLocalPackSuffix via /p:CompzeLocalPackSuffix=dev.TIMESTAMP from C-Pack.
        This runs in .targets (after project evaluation) so $(Version) has the real project version.

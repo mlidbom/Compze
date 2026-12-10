@@ -4,6 +4,16 @@ All notable changes to Compze.TypeIdentifiers will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.12.0-alpha
+
+- **An assembly can have every type that can be a value checked for a type id as it is written:** with
+  `[assembly: AssemblyTypeMapper(typeof(TypeIds), MapsEveryTypeThatCanBeAValue = true)]`, the package's analyzer warns of each such
+  type the mapper doesn't map, CompzeTypeIdentifiers0001, and its code fix maps it to a new GUID, in Rider, Visual Studio or with
+  `dotnet format analyzers --diagnostics CompzeTypeIdentifiers0001`. The fix only adds to the mapper: no existing mapping is
+  removed or changed. Where the analyzer can't tell what the mapper maps, such as a registrar passed on to another method, it
+  warns there, CompzeTypeIdentifiers0002, and of no type. See [Type ids](https://compze.net/Compze/TypeIdentifiers/_docs/type-ids.html).
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.33.0-internal (was 0.29.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.11.0-alpha
 
 - **Every type map identifies Compze.SystemCE's `ImmutableValueEqualityList<T>`, where Compze.Internals.SystemCE's moved, by the GUID it identified it by before,** so what was stored with its `$type` reads back as the moved type.

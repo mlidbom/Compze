@@ -81,7 +81,8 @@ belongs in.
 ## Type identities
 
 A tessage that crosses between endpoints carries the identity of its type, and that identity must survive renaming and
-moving the type. So every type that crosses is mapped to a `Guid`, in a class its assembly declares:
+moving the type. So every type that crosses is mapped to a `Guid`, its [type id](~/Compze/TypeIdentifiers/_docs/type-ids.md),
+in a class its assembly declares:
 
 [!code-csharp[](type-mappings.cs#type_mapper)]
 
