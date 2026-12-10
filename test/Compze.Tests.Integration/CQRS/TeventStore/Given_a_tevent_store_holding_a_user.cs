@@ -46,7 +46,7 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => _container.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
 
-   int EmailChangesInTheUsersHistory => _container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_userId).Count(it => it.Tevent is IUserChangedEmail);
+   int EmailChangesInTheUsersHistory => _container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_userId).Count(it => it.Tevent is IUserTevent.ChangedEmail);
 
    ///<summary>Each of <see cref="UnitsOfWork"/> units of work, on a thread of its own, gets the user for update and changes its email. A thread<br/>
    /// of its own, as each waits for the user's lock blocking its thread: on thread-pool threads, they would starve the pool.</summary>

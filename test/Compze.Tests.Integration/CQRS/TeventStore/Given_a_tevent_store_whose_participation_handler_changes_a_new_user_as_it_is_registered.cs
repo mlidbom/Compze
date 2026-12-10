@@ -30,7 +30,7 @@ public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              composeEngine: engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-                                                                .ForTevent((IUserRegistered it, ITaggregateStoreUpdater taggregates) =>
+                                                                .ForTevent((IUserTevent.Registered it, ITaggregateStoreUpdater taggregates) =>
                                                                  {
                                                                     _userTheHandlerGot = taggregates.GetForUpdate<User>(it.TaggregateId);
                                                                     _userTheHandlerGot.ChangeEmail("changed@example.com");

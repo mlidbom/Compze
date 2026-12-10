@@ -14,7 +14,27 @@ using JetBrains.Annotations;
 namespace Compze.Tests.Common.CQRS.TeventRefactoring.Migrations
 {
    public interface ITestTaggregateTevent<out T> : ITaggregateTevent<T> where T : ITestTaggregateTevent;
-   public interface ITestTaggregateTevent : ITaggregateTeventWithIdentity;
+   public interface ITestTaggregateTevent : ITaggregateTeventWithIdentity
+   {
+      ///<summary>A tevent that creates a <see cref="TestTaggregate"/>: the first in its history.</summary>
+      interface Created : ITestTaggregateTevent, ITaggregateCreatedTevent
+      {
+         interface Ec1 : Created;
+         interface Ec2 : Created;
+         interface Ec3 : Created;
+      }
+
+      interface E1 : ITestTaggregateTevent;
+      interface E2 : ITestTaggregateTevent;
+      interface E3 : ITestTaggregateTevent;
+      interface E4 : ITestTaggregateTevent;
+      interface E5 : ITestTaggregateTevent;
+      interface E6 : ITestTaggregateTevent;
+      interface E7 : ITestTaggregateTevent;
+      interface E8 : ITestTaggregateTevent;
+      interface E9 : ITestTaggregateTevent;
+      interface Ef : ITestTaggregateTevent;
+   }
 
    public class TestTaggregateTevent<T>(T tevent) : TaggregateTevent<T>(tevent), ITestTaggregateTevent<T> where T : ITestTaggregateTevent;
 
@@ -27,32 +47,32 @@ namespace Compze.Tests.Common.CQRS.TeventRefactoring.Migrations
    namespace Tevents
    {
       ///<summary>A tevent that creates a <see cref="TestTaggregate"/>: the first in its history, carrying the id of the taggregate it creates.</summary>
-      public abstract class EcAbstract : TestTaggregateTevent, ITaggregateCreatedTevent
+      public abstract class EcAbstract : TestTaggregateTevent, ITestTaggregateTevent.Created
       {
          protected EcAbstract() {}
          protected EcAbstract(EntityId taggregateId) : base(taggregateId) {}
       }
 
-      public class Ec1 : EcAbstract
+      public class Ec1 : EcAbstract, ITestTaggregateTevent.Created.Ec1
       {
          [UsedImplicitly] public Ec1() {}
          [UsedImplicitly] public Ec1(EntityId taggregateId) : base(taggregateId) {}
       }
 
       // ReSharper disable ClassNeverInstantiated.Global
-      class Ec2 : EcAbstract;
-      class Ec3 : EcAbstract;
-      public class E1 : TestTaggregateTevent;
-      public class E2 : TestTaggregateTevent;
-      public class E3 : TestTaggregateTevent;
-      public class E4 : TestTaggregateTevent;
-      public class E5 : TestTaggregateTevent;
-      public class E6 : TestTaggregateTevent;
-      public class E7 : TestTaggregateTevent;
-      public class E8 : TestTaggregateTevent;
-      public class E9 : TestTaggregateTevent;
+      class Ec2 : EcAbstract, ITestTaggregateTevent.Created.Ec2;
+      class Ec3 : EcAbstract, ITestTaggregateTevent.Created.Ec3;
+      public class E1 : TestTaggregateTevent, ITestTaggregateTevent.E1;
+      public class E2 : TestTaggregateTevent, ITestTaggregateTevent.E2;
+      public class E3 : TestTaggregateTevent, ITestTaggregateTevent.E3;
+      public class E4 : TestTaggregateTevent, ITestTaggregateTevent.E4;
+      public class E5 : TestTaggregateTevent, ITestTaggregateTevent.E5;
+      public class E6 : TestTaggregateTevent, ITestTaggregateTevent.E6;
+      public class E7 : TestTaggregateTevent, ITestTaggregateTevent.E7;
+      public class E8 : TestTaggregateTevent, ITestTaggregateTevent.E8;
+      public class E9 : TestTaggregateTevent, ITestTaggregateTevent.E9;
 
-      public class Ef : TestTaggregateTevent;
+      public class Ef : TestTaggregateTevent, ITestTaggregateTevent.Ef;
       // ReSharper restore ClassNeverInstantiated.Global
    }
 

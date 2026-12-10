@@ -41,7 +41,7 @@ public class Given_a_user_saved_through_ITeventStore : UniversalTestBase
    void SaveTheUsersNewTeventsThroughITeventStore() =>
       _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().SaveSingleTaggregateTevents([.. _published.TakeTheNewOnes().Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>()]));
 
-   int EmailChangesInTheUsersHistory => _container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_user.Id).Count(it => it.Tevent is IUserChangedEmail);
+   int EmailChangesInTheUsersHistory => _container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_user.Id).Count(it => it.Tevent is IUserTevent.ChangedEmail);
 
    public class whose_email_it_changes_and_the_tevent_cache_is_cleared_and_the_change_is_saved_through_ITeventStore_in_a_transaction_that_hasnt_read_the_user : Given_a_user_saved_through_ITeventStore
    {

@@ -63,7 +63,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
             }));
 
          Reader.Get<User>(_userId).Email.Must().Be("accepted@example.com");
-         TeventStoreReader.GetHistory(_userId).Count(it => it.Tevent is IUserChangedEmail).Must().Be(1);
+         TeventStoreReader.GetHistory(_userId).Count(it => it.Tevent is IUserTevent.ChangedEmail).Must().Be(1);
       }
 
       [PCT] public void a_transaction_participant_enlisting_after_a_read_and_before_the_first_update_can_change_the_vocab_at_prepare()

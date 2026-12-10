@@ -135,7 +135,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
             });
          }
 
-         [PCT] public void the_users_history_has_an_email_change_from_each_unit_of_work() => TeventStoreReader.GetHistory(_userId).Count(it => it.Tevent is IUserChangedEmail).Must().Be(UnitsOfWork);
+         [PCT] public void the_users_history_has_an_email_change_from_each_unit_of_work() => TeventStoreReader.GetHistory(_userId).Count(it => it.Tevent is IUserTevent.ChangedEmail).Must().Be(UnitsOfWork);
       }
    }
 }

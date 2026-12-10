@@ -17,14 +17,14 @@ class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTeven
 {
    ///<summary>The vocab's routing, for a class derived from the vocab to extend.</summary>
    protected static readonly TeventRouting<StoredVocab, IStoredVocabTevent> Appliers = DeclareAppliers(it => it
-     .For<IStoredVocabCreated>(static (vocab, tevent) => vocab.Question = tevent.Question)
-     .For<IStoredVocabQuestionChanged>(static (vocab, tevent) => vocab.Question = tevent.Question)
-     .For<IStoredVocabMeaningChanged>(static (vocab, tevent) =>
+     .For<IStoredVocabTevent.Created>(static (vocab, tevent) => vocab.Question = tevent.Question)
+     .For<IStoredVocabTevent.QuestionChanged>(static (vocab, tevent) => vocab.Question = tevent.Question)
+     .For<IStoredVocabTevent.MeaningChanged>(static (vocab, tevent) =>
       {
          if(tevent.Meaning == MeaningThatFailsToApply) throw new InvalidOperationException("This meaning fails to apply.");
          vocab.Meaning = tevent.Meaning;
       })
-     .For<IStoredVocabDeleted>(static (_, _) => {}));
+     .For<IStoredVocabTevent.Deleted>(static (_, _) => {}));
 
    protected override TeventRouting TeventAppliers => Appliers;
 
@@ -89,7 +89,25 @@ class StoredVocabSnapshot(EntityId id, string question, string meaning)
 }
 
 interface IStoredVocabTevent<out T> : ITaggregateTevent<T> where T : IStoredVocabTevent;
-interface IStoredVocabTevent : ITaggregateTevent;
+interface IStoredVocabTevent : ITaggregateTevent
+{
+   interface Created : IStoredVocabTevent, ITaggregateCreatedTevent
+   {
+      string Question { get; }
+   }
+
+   interface QuestionChanged : IStoredVocabTevent
+   {
+      string Question { get; }
+   }
+
+   interface MeaningChanged : IStoredVocabTevent
+   {
+      string Meaning { get; }
+   }
+
+   interface Deleted : IStoredVocabTevent, ITaggregateDeletedTevent;
+}
 
 [UsedImplicitly] //Built by reflection, around each tevent the taggregate publishes.
 class StoredVocabTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IStoredVocabTevent<T> where T : IStoredVocabTevent;
@@ -99,36 +117,19 @@ abstract class StoredVocabTevent : TaggregateTevent, IStoredVocabTevent
    protected StoredVocabTevent(EntityId taggregateId) : base(taggregateId) {}
 }
 
-interface IStoredVocabCreated : IStoredVocabTevent, ITaggregateCreatedTevent
-{
-   string Question { get; }
-}
-
-class StoredVocabCreated(EntityId id, string question) : StoredVocabTevent(id), IStoredVocabCreated
+class StoredVocabCreated(EntityId id, string question) : StoredVocabTevent(id), IStoredVocabTevent.Created
 {
    public string Question { get; private set; } = question;
 }
 
-interface IStoredVocabQuestionChanged : IStoredVocabTevent
-{
-   string Question { get; }
-}
-
-class StoredVocabQuestionChanged(string question) : StoredVocabTevent, IStoredVocabQuestionChanged
+class StoredVocabQuestionChanged(string question) : StoredVocabTevent, IStoredVocabTevent.QuestionChanged
 {
    public string Question { get; private set; } = question;
 }
 
-interface IStoredVocabMeaningChanged : IStoredVocabTevent
-{
-   string Meaning { get; }
-}
-
-class StoredVocabMeaningChanged(string meaning) : StoredVocabTevent, IStoredVocabMeaningChanged
+class StoredVocabMeaningChanged(string meaning) : StoredVocabTevent, IStoredVocabTevent.MeaningChanged
 {
    public string Meaning { get; private set; } = meaning;
 }
 
-interface IStoredVocabDeleted : IStoredVocabTevent, ITaggregateDeletedTevent;
-
-class StoredVocabDeleted : StoredVocabTevent, IStoredVocabDeleted;
+class StoredVocabDeleted : StoredVocabTevent, IStoredVocabTevent.Deleted;
