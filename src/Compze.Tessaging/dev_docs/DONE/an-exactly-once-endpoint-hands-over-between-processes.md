@@ -1,7 +1,7 @@
 # An exactly-once endpoint hands over between processes
 
 **Built, 2026-12-10,** on Magnus's yes to the design on topic `adf313065cef41478d1a9e7dea3364ba`. The public names,
-`HandsOverBetweenProcesses` and `OnceClaimed`, are marked `review-naming:`.
+`HandsOverBetweenProcesses` and `WhenClaimed`, are marked `review-naming:`.
 
 **When a new process of an exactly-once endpoint starts, its claim asks the process that runs the endpoint to hand it
 over, and waits. Asked, the running endpoint stops, disposes its container, and releases its process lock last. So once
@@ -29,13 +29,13 @@ hand-over on the store. Magnus pointed out that what is replaced is an endpoint 
 public sealed class ExactlyOnceEndpointBuilder
 {
    public ExactlyOnceEndpointBuilder HandsOverBetweenProcesses(WaitTimeout waitingAtMost);
-   public ExactlyOnceEndpointBuilder OnceClaimed(Func<IRootResolver, CancellationToken, Task> work);
+   public ExactlyOnceEndpointBuilder WhenClaimed(Func<IRootResolver, CancellationToken, Task> work);
 }
 ```
 
 - **`HandsOverBetweenProcesses`:** declared at most once, with a wait that is positive, or infinite. Every process of the
   endpoint that should take it over, or give it up, declares it.
-- **`OnceClaimed`:** several may be declared, and run in the order declared, with the endpoint's resolver and the start's
+- **`WhenClaimed`:** several may be declared, and run in the order declared, with the endpoint's resolver and the start's
   cancellation token.
 - **`IEndpoint` gets nothing:** `Stopped` already tells the application that its endpoint has stopped. Its documentation
   says that after a hand-over it completes once the container is disposed and the lock released.
@@ -82,7 +82,7 @@ The test, which takes nothing, runs on a connection of the database's own pool:
 
 When asked, the endpoint logs who asks, and starts its one stop, with the new starter `StopStarter.AHandOver`, unless a
 stop has begun: that stop then releases the lock as any stop does. The watch starts at the claim, so an ask that comes
-while the endpoint still starts, such as during long `OnceClaimed` work, interrupts the start, which throws
+while the endpoint still starts, such as during long `WhenClaimed` work, interrupts the start, which throws
 `OperationCanceledException`, as for any concurrent stop.
 
 The hand-over's stop is the stop `StopAsync` runs, with three differences:
@@ -109,7 +109,7 @@ the container's disposal too.
 
 ### The new process's exclusive work, before it listens
 
-`OnceClaimed` work runs in the listening phase, right after the claim, before the peer registry and the durable vertical
+`WhenClaimed` work runs in the listening phase, right after the claim, before the peer registry and the durable vertical
 start. A memory image state store's first load goes there: once the claim is what waits for the old process, the store
 can't be loaded before the start, and loading it later would let a handler make the first load, inside a unit of work,
 where the store's own code marks a deadlock on the connection pool as a known bug (`TaggregateTableStorage.LoadAll`). Work
@@ -137,7 +137,7 @@ generation decide, as before. The hand-over only brings each release sooner, and
    refused, and rolls back.
 4. It disposes its container. The store refuses every later use, and releases its tables once its writes have ended.
 5. It releases its process lock.
-6. The new process's claim succeeds. In `OnceClaimed`, its store's first load loads what the old process committed. Then
+6. The new process's claim succeeds. In `WhenClaimed`, its store's first load loads what the old process committed. Then
    it listens, and the inbox's recovery scan takes up the tessages left unhandled, in their order.
 
 **By construction:** the old process's whole stop, with every write it can still make, ends before the new process holds
@@ -166,7 +166,7 @@ guards it.
 `Compze.Tests.Integration.Tessaging.EndpointHandOver`, `[PCT]`, run on all three databases. Each instance of the endpoint
 is a container of its own, cloned from a root that shares one test database: the locks aren't reentrant, so two
 containers contend as two processes do. The endpoint, `VocabKeeper`, keeps a vocab in a memory image state store that
-waits for no other memory image, and makes its first load in `OnceClaimed`.
+waits for no other memory image, and makes its first load in `WhenClaimed`.
 
 - **Handed over:** the second runs, the first has stopped, and the second's first load finds the tables free and reads
   the vocab the first added. This also proves each engine's test sees a held asking lock.
@@ -185,7 +185,7 @@ waits for no other memory image, and makes its first load in `OnceClaimed`.
 ```csharp
 //TheHubsEndpoint: the hub's endpoint, and the usage endpoint the same way.
 builder.HandsOverBetweenProcesses(new WaitTimeout(TimeForTheHolderToLetGo))          //unless a trial build in Magnus's home
-       .OnceClaimed((resolver, _) => { LoadItsMemoryImageAndBackUp(resolver); return Task.CompletedTask; });
+       .WhenClaimed((resolver, _) => { LoadItsMemoryImageAndBackUp(resolver); return Task.CompletedTask; });
 
 //RunningHub: no hand-over of its own. It stops when its endpoint has stopped, whyever it stopped.
 _ = endpoint.Stopped.ContinueWith(_ => Stop(WhyTheHubStops.ItsEndpointStopped));
@@ -198,7 +198,7 @@ What it can delete: `HandOverOfTheStore`; `WhoHasTheStore`, `HubOfTheStore` and 
 
 - **The new hub's start order:** claim, then load the store and back it up, then serve, all within `StartAsync`.
 - **The conversion at an upgrade** has no process of its own to ask the hub. Its natural place is the new build's
-  `OnceClaimed`, which runs while no other hub runs. Whether the conversion can run in the hub's process is the tooling's
+  `WhenClaimed`, which runs while no other hub runs. Whether the conversion can run in the hub's process is the tooling's
   to check.
 - **A trial build's hub in Magnus's home** that declares no hand-over is refused at once while the published hub runs, as
   now, and the published hub can no longer take the endpoint, or the store, from it.

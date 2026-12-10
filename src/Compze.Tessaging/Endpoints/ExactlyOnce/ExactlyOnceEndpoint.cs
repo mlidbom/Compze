@@ -31,7 +31,7 @@ public class ExactlyOnceEndpoint : Endpoint
    readonly IInbox _inbox;
    readonly IOutbox _outbox;
    readonly EndpointProcessLock _processLock;
-   readonly IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> _workOnceClaimed;
+   readonly IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> _workWhenClaimed;
    CancellationTokenSource? _stopWatchingForAnAsk;
    Task _watchingForAnAsk = Task.CompletedTask;
 
@@ -43,13 +43,13 @@ public class ExactlyOnceEndpoint : Endpoint
                                 EndpointConfiguration configuration,
                                 IReadOnlyList<IEndpointAddressAnnouncer> addressAnnouncers,
                                 IEndpointRegistry? endpointRegistry,
-                                IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> workOnceClaimed)
+                                IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> workWhenClaimed)
       : base(container, configuration, addressAnnouncers, endpointRegistry)
    {
       _inbox = ServiceLocator.Resolve<IInbox>();
       _outbox = ServiceLocator.Resolve<IOutbox>();
       _processLock = ServiceLocator.Resolve<EndpointProcessLock>();
-      _workOnceClaimed = workOnceClaimed;
+      _workWhenClaimed = workWhenClaimed;
    }
 
    private protected override string DescribeProcessLock(IReadOnlyList<Exception> reportedFailures) => _processLock.DescribeHold(reportedFailures);
@@ -99,10 +99,10 @@ public class ExactlyOnceEndpoint : Endpoint
       stopWatching.Dispose();
    }
 
-   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.OnceClaimed"/>, in the order declared.</summary>
-   private protected override async Task RunTheWorkOnceClaimedAsync(CancellationToken cancellationToken)
+   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.WhenClaimed"/>, in the order declared.</summary>
+   private protected override async Task RunTheWorkWhenClaimedAsync(CancellationToken cancellationToken)
    {
-      foreach(var work in _workOnceClaimed) await work(ServiceLocator, cancellationToken).caf();
+      foreach(var work in _workWhenClaimed) await work(ServiceLocator, cancellationToken).caf();
    }
 
    ///<summary>Joins self-sent admissions and releases the process lock only when all writer joins succeeded. See<br/>

@@ -27,7 +27,7 @@ sealed class VocabKeeperInstance : IAsyncDisposable
 
    internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost)
    {
-      _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal, TriesToAppend, () => FailsEveryTryToAppend, () => NumbersToSendItselfAnAppendOfOnceClaimed);
+      _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal, TriesToAppend, () => FailsEveryTryToAppend, () => NumbersToSendItselfAnAppendOfWhenClaimed);
       Endpoint = _declaration.Build(root.CreateCloneContainerBuilder(), new Environment());
    }
 
@@ -42,15 +42,15 @@ sealed class VocabKeeperInstance : IAsyncDisposable
    ///<summary>Whether every try of the endpoint's handler of <see cref="AppendToTheMeaning"/> fails: false unless a specification sets it.</summary>
    internal bool FailsEveryTryToAppend { get; set; }
 
-   ///<summary>The numbers the endpoint sends itself an <see cref="AppendToTheMeaning"/> of once claimed, in one unit of work: none unless a<br/>
+   ///<summary>The numbers the endpoint sends itself an <see cref="AppendToTheMeaning"/> of when claimed, in one unit of work: none unless a<br/>
    /// specification sets them.</summary>
-   internal IReadOnlyList<int> NumbersToSendItselfAnAppendOfOnceClaimed { get; set; } = [];
+   internal IReadOnlyList<int> NumbersToSendItselfAnAppendOfWhenClaimed { get; set; } = [];
 
-   ///<inheritdoc cref="VocabKeeper.QuestionReadOnceClaimed"/>
-   internal string? QuestionReadOnceClaimed => _declaration.QuestionReadOnceClaimed;
+   ///<inheritdoc cref="VocabKeeper.QuestionReadWhenClaimed"/>
+   internal string? QuestionReadWhenClaimed => _declaration.QuestionReadWhenClaimed;
 
-   ///<inheritdoc cref="VocabKeeper.MeaningReadOnceClaimed"/>
-   internal string? MeaningReadOnceClaimed => _declaration.MeaningReadOnceClaimed;
+   ///<inheritdoc cref="VocabKeeper.MeaningReadWhenClaimed"/>
+   internal string? MeaningReadWhenClaimed => _declaration.MeaningReadWhenClaimed;
 
    ///<summary>Adds a vocab with <paramref name="vocabId"/> and <paramref name="question"/>, in a unit of work of the endpoint's own.</summary>
    internal void AddAVocab(EntityId vocabId, string question) =>

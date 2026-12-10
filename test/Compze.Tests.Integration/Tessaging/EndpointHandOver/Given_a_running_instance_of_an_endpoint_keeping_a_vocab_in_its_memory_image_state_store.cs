@@ -77,8 +77,8 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
 
          [PCT] public void the_first_has_stopped() => TheFirst.Endpoint.Stopped.IsCompletedSuccessfully.Must().BeTrue();
 
-         [PCT] public void the_seconds_first_load_once_claimed_finds_the_tables_free_and_reads_the_vocab_the_first_added() =>
-            _theSecond.QuestionReadOnceClaimed.Must().Be("taberu");
+         [PCT] public void the_seconds_first_load_when_claimed_finds_the_tables_free_and_reads_the_vocab_the_first_added() =>
+            _theSecond.QuestionReadWhenClaimed.Must().Be("taberu");
 
          [PCT] public async Task disposing_the_first_throws_nothing() => await TheFirst.DisposeAsync();
       }
@@ -86,18 +86,18 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
       ///<summary>The first sends itself, in one unit of work, a deferred tommand for each of the numbers 1 to 5 to append to the vocab's<br/>
       /// meaning, and every try of the first to append one fails: so tommand 1 waits to be tried again, and the others wait behind it.<br/>
       /// Once tommand 1 has been tried twice, another instance that hands over starts, whose tries to append succeed, and which sends<br/>
-      /// itself such a tommand of the number 6 once claimed.</summary>
-      public class when_tommands_the_first_sent_itself_wait_behind_one_it_fails_to_handle_and_another_instance_that_hands_over_and_sends_itself_one_more_once_claimed_starts : that_hands_over_between_processes
+      /// itself such a tommand of the number 6 when claimed.</summary>
+      public class when_tommands_the_first_sent_itself_wait_behind_one_it_fails_to_handle_and_another_instance_that_hands_over_and_sends_itself_one_more_when_claimed_starts : that_hands_over_between_processes
       {
          static readonly IReadOnlyList<int> NumbersTheFirstSends = [1, 2, 3, 4, 5];
-         static readonly IReadOnlyList<int> NumbersTheSecondSendsOnceClaimed = [6];
+         static readonly IReadOnlyList<int> NumbersTheSecondSendsWhenClaimed = [6];
          readonly VocabKeeperInstance _theSecond;
 
-         public when_tommands_the_first_sent_itself_wait_behind_one_it_fails_to_handle_and_another_instance_that_hands_over_and_sends_itself_one_more_once_claimed_starts()
+         public when_tommands_the_first_sent_itself_wait_behind_one_it_fails_to_handle_and_another_instance_that_hands_over_and_sends_itself_one_more_when_claimed_starts()
          {
             TheFirst.FailsEveryTryToAppend = true;
             _theSecond = AnotherInstance(WaitTimeout.Seconds(30));
-            _theSecond.NumbersToSendItselfAnAppendOfOnceClaimed = NumbersTheSecondSendsOnceClaimed;
+            _theSecond.NumbersToSendItselfAnAppendOfWhenClaimed = NumbersTheSecondSendsWhenClaimed;
          }
 
          protected override async Task InitializeAsyncInternal()
@@ -106,13 +106,13 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
             await TheFirst.SendItselfAnAppendOfEachAsync(NumbersTheFirstSends);
             await TheFirst.TriesToAppend.AwaitAsync(it => it.Passed >= 2);
             await _theSecond.Endpoint.StartAsync();
-            await _theSecond.TriesToAppend.AwaitPassedThroughCountEqualToAsync(NumbersTheFirstSends.Count + NumbersTheSecondSendsOnceClaimed.Count);
+            await _theSecond.TriesToAppend.AwaitPassedThroughCountEqualToAsync(NumbersTheFirstSends.Count + NumbersTheSecondSendsWhenClaimed.Count);
             await Task.Delay(TimeSpan.FromMilliseconds(500)); //Time enough for a tommand handled twice to show.
          }
 
          [PCT] public void the_second_appends_each_number_once_the_firsts_in_the_order_it_sent_them_then_its_own() => _theSecond.TheMeaningOf(VocabId).Must().Be("123456");
 
-         [PCT] public void the_second_tries_to_append_once_for_each_number() => _theSecond.TriesToAppend.Passed.Must().Be(NumbersTheFirstSends.Count + NumbersTheSecondSendsOnceClaimed.Count);
+         [PCT] public void the_second_tries_to_append_once_for_each_number() => _theSecond.TriesToAppend.Passed.Must().Be(NumbersTheFirstSends.Count + NumbersTheSecondSendsWhenClaimed.Count);
       }
 
       ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose: as the first hands<br/>
@@ -215,7 +215,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
 
          [PCT] public void the_second_has_not_started_while_the_firsts_store_is_still_writing() => _theSecondHadStartedBeforeTheCommitWentOn.Must().BeFalse();
 
-         [PCT] public void the_seconds_first_load_once_claimed_reads_the_meaning_the_unit_of_work_committed() => _theSecond.MeaningReadOnceClaimed.Must().Be("to eat");
+         [PCT] public void the_seconds_first_load_when_claimed_reads_the_meaning_the_unit_of_work_committed() => _theSecond.MeaningReadWhenClaimed.Must().Be("to eat");
       }
    }
 

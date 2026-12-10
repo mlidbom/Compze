@@ -29,7 +29,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    DirectoryInfo? _folderOfTheTommandRunnerLocks;
    DirectoryInfo? _folderOfTheTommandRunnerLocksOfTests;
    WaitTimeout? _handOverWaitingAtMost;
-   readonly List<Func<IRootResolver, CancellationToken, Task>> _workOnceClaimed = [];
+   readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenClaimed = [];
 
    ///<summary>Has a testing host keep the endpoint's tommand runner locks in <paramref name="folder"/>, unless the endpoint declares a folder of<br/>
    /// its own with <see cref="KeepTheTommandRunnerLocksIn"/>: the host's environment configures the endpoint before the endpoint declares itself.</summary>
@@ -99,10 +99,11 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    ///<remarks>Every process of the endpoint that should take it over, or give it up, declares it: a process that doesn't is refused at once<br/>
    /// while another runs the endpoint, and isn't asked, as it doesn't watch for an ask. Asking and watching work through the endpoint's<br/>
    /// domain database, so the processes may run on different machines.</remarks>
-   ///<remarks><paramref name="waitingAtMost"/> must cover the running process's whole stop: its 30 seconds to drain, and its container's<br/>
-   /// disposal, which waits for writes still under way. A start that waits longer than that fails, with<br/>
-   /// <see cref="Exceptions.EndpointAlreadyRunningInAnotherProcessException"/>, naming the process that still runs the endpoint. Cancelling the<br/>
-   /// start's token ends the wait.</remarks>
+   ///<remarks><paramref name="waitingAtMost"/> is positive and finite, and must cover the running process's whole stop: its 30 seconds to<br/>
+   /// drain, and its container's disposal, which waits for writes still under way, with up to two minutes of its own. A start whose wait<br/>
+   /// runs out first fails, with <see cref="Exceptions.EndpointAlreadyRunningInAnotherProcessException"/>, naming the process that still runs<br/>
+   /// the endpoint. While another process asks for the endpoint, a start waits for that ask to end before it asks, within the same wait.<br/>
+   /// Cancelling the start's token ends the wait.</remarks>
    ///<remarks>The endpoint disposes its container on a thread-pool thread. An application whose components are bound to one thread, such as<br/>
    /// a UI thread, can't have its endpoint hand over.</remarks>
    public ExactlyOnceEndpointBuilder HandsOverBetweenProcesses(WaitTimeout waitingAtMost)
@@ -110,8 +111,9 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       //review-naming: HandsOverBetweenProcesses, and its parameter waitingAtMost (design study, topic adf313065cef41478d1a9e7dea3364ba).
       AssertStillComposing();
       State.Assert(_handOverWaitingAtMost is null, () => "The endpoint already declared that it hands over between processes: it declares it once.");
-      Argument.Assert(waitingAtMost.IsInfinite || waitingAtMost.Value > TimeSpan.Zero,
-                      () => "A start that asks for the endpoint waits for the process running it to stop and hand it over, so it must wait some time: as long as that process's whole stop may take.");
+      Argument.Assert(!waitingAtMost.IsInfinite && waitingAtMost.Value > TimeSpan.Zero,
+                      () => "A start that asks for the endpoint waits for the process running it to stop and hand it over: as long as that process's whole stop may take, and no longer. "
+                          + "So it waits some time, and not without end, which would hide a process that never hands over, such as one that doesn't declare it, and keep every other process that asks meanwhile waiting behind it.");
       _handOverWaitingAtMost = waitingAtMost;
       return this;
    }
@@ -125,11 +127,12 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// process left unhandled. But the endpoint meets its peers anew only once it has started: a tevent the work publishes reaches the<br/>
    /// subscribers the endpoint has met before, and a tommand it sends binds to a handler the endpoint has met before, or else waits out the<br/>
    /// endpoint's patience and fails.</remarks>
-   public ExactlyOnceEndpointBuilder OnceClaimed(Func<IRootResolver, CancellationToken, Task> work)
+   public ExactlyOnceEndpointBuilder WhenClaimed(Func<IRootResolver, CancellationToken, Task> work)
    {
-      //review-naming: OnceClaimed, and its parameter work (design study, topic adf313065cef41478d1a9e7dea3364ba).
+      //review-naming: WhenClaimed, and its parameter work (design study, topic adf313065cef41478d1a9e7dea3364ba). It was OnceClaimed, which
+      //   reads as "one time" as well as "as soon as" (compze-owner-rep's review, 2026-12-10). Others weighed: AfterClaiming, BeforeServing.
       AssertStillComposing();
-      _workOnceClaimed.Add(work);
+      _workWhenClaimed.Add(work);
       return this;
    }
 
@@ -180,7 +183,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       BuildEndpoint(container =>
       {
          TakeItsPlaceInItsDomainDatabaseNow(container);
-         return new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry, [.._workOnceClaimed]);
+         return new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry, [.._workWhenClaimed]);
       });
 
    ///<summary>Has the endpoint take its place in its domain database as it is built, rather than as it starts: its <see cref="EndpointTableSet"/>,<br/>

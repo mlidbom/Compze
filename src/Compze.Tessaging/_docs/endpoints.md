@@ -195,7 +195,7 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   process hadn't handled are handled by the new one, in their order. Each process that should take the endpoint over,
   or give it up, declares it: one that doesn't is refused at once, as above, and isn't asked. `waitingAtMost` must cover
   the running process's whole stop: its 30 seconds of grace and its container's disposal.
-- **Work once claimed.** `OnceClaimed(work)` runs `work` as the endpoint starts, once its process holds the endpoint
+- **Work when claimed.** `WhenClaimed(work)` runs `work` as the endpoint starts, once its process holds the endpoint
   and before it listens: work that must run while that process alone runs the endpoint, and before any handler, such
   as a memory image state store's first load. Work that throws fails the start, which stops the endpoint.
 - **A best-effort endpoint started again while it runs.** A best-effort endpoint has no such lock, so a new instance of

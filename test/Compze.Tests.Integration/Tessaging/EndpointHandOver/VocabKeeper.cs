@@ -19,7 +19,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 /// It hands over between processes if it is given how long to wait for that. The disposal of its container waits to pass through the gate it<br/>
 /// is given, so a specification can hold that disposal (<see cref="ComponentWhoseDisposalPassesThroughAGate"/>). Its deferred handler of<br/>
 /// <see cref="AppendToTheMeaning"/> appends the tommand's number to the vocab's meaning, passing through the gate it is given at each try,<br/>
-/// and fails every try while it is told to. Once claimed, it also sends itself an append of each number it is told to.</summary>
+/// and fails every try while it is told to. When claimed, it also sends itself an append of each number it is told to.</summary>
 sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpointIdentity
 {
    readonly EntityId _vocabId;
@@ -27,16 +27,16 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    readonly IThreadGate _containerDisposal;
    readonly IThreadGate _triesToAppend;
    readonly Func<bool> _failsEveryTryToAppend;
-   readonly Func<IReadOnlyList<int>> _numbersToSendItselfAnAppendOfOnceClaimed;
+   readonly Func<IReadOnlyList<int>> _numbersToSendItselfAnAppendOfWhenClaimed;
 
-   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal, IThreadGate triesToAppend, Func<bool> failsEveryTryToAppend, Func<IReadOnlyList<int>> numbersToSendItselfAnAppendOfOnceClaimed)
+   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal, IThreadGate triesToAppend, Func<bool> failsEveryTryToAppend, Func<IReadOnlyList<int>> numbersToSendItselfAnAppendOfWhenClaimed)
    {
       _vocabId = vocabId;
       _handOverWaitingAtMost = handOverWaitingAtMost;
       _containerDisposal = containerDisposal;
       _triesToAppend = triesToAppend;
       _failsEveryTryToAppend = failsEveryTryToAppend;
-      _numbersToSendItselfAnAppendOfOnceClaimed = numbersToSendItselfAnAppendOfOnceClaimed;
+      _numbersToSendItselfAnAppendOfWhenClaimed = numbersToSendItselfAnAppendOfWhenClaimed;
    }
 
    public static string Name => nameof(VocabKeeper);
@@ -44,10 +44,10 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
 
    ///<summary>The question of the vocab the store's first load read once the endpoint was claimed: null until then, and when the store held no<br/>
    /// such vocab.</summary>
-   internal string? QuestionReadOnceClaimed { get; private set; }
+   internal string? QuestionReadWhenClaimed { get; private set; }
 
-   ///<summary>The meaning of the vocab the store's first load read once the endpoint was claimed, as <see cref="QuestionReadOnceClaimed"/>.</summary>
-   internal string? MeaningReadOnceClaimed { get; private set; }
+   ///<summary>The meaning of the vocab the store's first load read once the endpoint was claimed, as <see cref="QuestionReadWhenClaimed"/>.</summary>
+   internal string? MeaningReadWhenClaimed { get; private set; }
 
    protected override void RegisterComponents(IComponentRegistrar registrar) =>
       registrar.RequireIntegrationTestTypeMappings()
@@ -67,16 +67,16 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {
       if(_handOverWaitingAtMost is {} waitingAtMost) endpoint.HandsOverBetweenProcesses(waitingAtMost);
-      endpoint.OnceClaimed(async (resolver, _) =>
+      endpoint.WhenClaimed(async (resolver, _) =>
       {
          resolver.Resolve<ComponentWhoseDisposalPassesThroughAGate>(); //Created, so that the container disposes it.
          if(resolver.Resolve<ITaggregateStoreReader>().TryGet<StoredVocab>(_vocabId, out var vocab))
          {
-            QuestionReadOnceClaimed = vocab.Question;
-            MeaningReadOnceClaimed = vocab.Meaning;
+            QuestionReadWhenClaimed = vocab.Question;
+            MeaningReadWhenClaimed = vocab.Meaning;
          }
 
-         if(_numbersToSendItselfAnAppendOfOnceClaimed() is [_, ..] numbers) await SendItselfAnAppendOfEachAsync(resolver, numbers);
+         if(_numbersToSendItselfAnAppendOfWhenClaimed() is [_, ..] numbers) await SendItselfAnAppendOfEachAsync(resolver, numbers);
       });
    }
 

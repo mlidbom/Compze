@@ -17,7 +17,7 @@ interface IInbox : IInboxAdministration
    Task OpenAsync(CancellationToken cancellationToken);
 
    ///<summary>Starts handling what the line holds, in its order, and what arrives: once the endpoint's work when claimed has run, which<br/>
-   /// may send the endpoint tommands too (<see cref="Endpoints.ExactlyOnce.ExactlyOnceEndpointBuilder.OnceClaimed"/>). Called once the inbox<br/>
+   /// may send the endpoint tommands too (<see cref="Endpoints.ExactlyOnce.ExactlyOnceEndpointBuilder.WhenClaimed"/>). Called once the inbox<br/>
    /// is open (<see cref="OpenAsync"/>).</summary>
    void StartHandling();
 
