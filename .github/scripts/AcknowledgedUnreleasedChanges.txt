@@ -13,3 +13,6 @@
 # changes are acknowledged. C-Acknowledge-UnreleasedChanges <PackageId> -Reason '<why>' writes the line for HEAD, and
 # C-Prepare-Release removes it when it prepares the package's release. Comments go here, above the
 # lines. .github/scripts/lib/UnreleasedChanges.ps1 reads the file.
+
+Compze.Internals.Testing 22cdffa6fb068b03f1a687b1e62018a059c5959d A hand-written invariant parse now calls Compze.SystemCE's TryParseInvariant with the same number styles: the same text reads the same way. Their next release carries it, with its dependency on Compze.SystemCE 0.3.0-beta through Compze.Internals.SystemCE.
+Compze.Tessaging 22cdffa6fb068b03f1a687b1e62018a059c5959d A hand-written invariant parse now calls Compze.SystemCE's TryParseInvariant with the same number styles: the same text reads the same way. Their next release carries it, with its dependency on Compze.SystemCE 0.3.0-beta through Compze.Internals.SystemCE.
