@@ -4,9 +4,13 @@ All notable changes to Compze.Teventive.TeventStore.MySql will be documented in 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.8.30-alpha
+## 0.9.0-alpha
 
 - **Cancelling a get for update interrupts the wait for the taggregate's row in the lock table,** for Compze.Teventive.TeventStore's get for update that takes a caller's token.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.18.2-alpha (was 0.18.1-alpha), Compze.Sql.MySql 0.13.7-alpha (was 0.13.6-alpha), Compze.Teventive.TeventStore.Abstractions 0.14.1-alpha (was 0.14.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.8.30-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.TeventStore.Abstractions 0.14.0-alpha (was 0.13.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.8.29-alpha

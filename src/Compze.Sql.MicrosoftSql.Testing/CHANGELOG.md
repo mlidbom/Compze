@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.MicrosoftSql.Testing will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.14.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.13.7-alpha (was 0.13.6-alpha), Compze.Sql.Testing 0.13.2-alpha (was 0.13.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.14.1-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.13.6-alpha (was 0.13.5-alpha), Compze.Sql.Testing 0.13.1-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

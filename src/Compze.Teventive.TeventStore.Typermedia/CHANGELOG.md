@@ -4,9 +4,13 @@ All notable changes to Compze.Teventive.TeventStore.Typermedia will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.11.0-alpha
+## 0.11.1-alpha
 
 - **Built against Compze.Teventive's gets for update that take a cancellation token:** `TueryApi.GetForUpdate` calls `ITaggregateStoreUpdater.GetForUpdate`, whose signature changed, so this version requires the Compze.Teventive that has it. Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Teventive 0.26.0-alpha (was 0.25.0-alpha), Compze.Teventive.TeventStore 0.20.0-alpha (was 0.19.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.11.0-alpha
+
 - **Breaking: `TueryApi.GetHistory<TTevent>` of an id whose history is another taggregate class's gives no tevents,** as for an id the store keeps no history of, where enumerating what it gave threw an `InvalidCastException`.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.14.0-alpha (was 0.12.0-alpha), Compze.DependencyInjection 0.21.0-alpha (was 0.17.0-alpha), Compze.Tessaging 0.47.0-alpha (was 0.34.0-alpha), Compze.Teventive 0.25.0-alpha (was 0.17.0-alpha), Compze.Teventive.TeventStore 0.19.0-alpha (was 0.15.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

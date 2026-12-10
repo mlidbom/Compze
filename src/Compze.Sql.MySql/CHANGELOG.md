@@ -4,9 +4,13 @@ All notable changes to Compze.Sql.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.13.6-alpha
+## 0.13.7-alpha
 
 - **Internal: the asynchronous reader helpers take a cancellation token,** for Compze.Teventive.TeventStore's get for update. Nothing a consumer of this package sees changed.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.18.2-alpha (was 0.18.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.13.6-alpha
+
 - **Database process locks read who holds or asks for a lock on a session of their own pool,** "Compze process locks", in Compze.Sql.Common, which this version requires, never on the database's pool, which units of work hold their transactions' connections from.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.18.1-alpha (was 0.18.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

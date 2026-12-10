@@ -4,12 +4,15 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.25.0-alpha
+## 0.26.0-alpha
 
 - **`ITaggregateStoreUpdater.GetForUpdate`, `TryGetForUpdate` and their async forms take an optional `CancellationToken`.** Cancelling it ends a wait for a taggregate another unit of work holds, in both taggregate stores, with an `OperationCanceledException` that carries the token. Pass a handler's token, so that a forced stop of its endpoint doesn't wait for the lock or for the transaction's timeout.
 - **A cancelled get for update rolls the unit of work back,** even when the caller catches the exception, as a failed publish does: after a cancelled command a database's transaction can't be trusted to commit what it did before.
 - **Breaking for code compiled against an earlier version:** the four methods' signatures changed, so callers recompile, and a class that implements `ITaggregateStoreUpdater` itself adds the parameter.
 - **`ITaggregateStoreBulkReader.ReferencesToAll` documents what it does with an interface or a base class:** it reads every kept class assignable to it, such as two classes the memory image state store keeps through an interface both implement. The tevent store reads through one only when one class alone of those declared for it is one.
+
+## 0.25.0-alpha
+
 - **Breaking: a typed lookup of an id held as another class finds nothing, where it threw.** For `ITaggregateStoreReader.Get` and `TryGet`, `ITaggregateStoreUpdater.GetForUpdate`, `TryGetForUpdate` and their async forms, and `ITaggregateReference<TTaggregate>.Current`, the class asked for and the id together are the key: an id that a store holds as another class is answered as an id no store holds is. The `Try` forms give false or null, and the others throw the `ArgumentOutOfRangeException` of an absent taggregate, where they threw an `InvalidOperationException`. Its message names the class asked for, and the class the id is held as.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.32.0-internal (was 0.30.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
