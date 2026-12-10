@@ -43,8 +43,11 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
 
    //hack: flake-hunt instrumentation, never merged: a test that takes longer than SlowTest fails with what the process looked like
    //   every half second while it ran, and the first one in the process dumps it while it is still slow.
-   static readonly TimeSpan SlowTest = TimeSpan.FromSeconds(7);
+   //   The first test of the process is exempt: it starts cold, which took up to 9 s in the first hunt.
+   static readonly TimeSpan SlowTest = TimeSpan.FromSeconds(6);
    static int _hasDumped;
+   static int _testsStarted;
+   readonly bool _isTheFirstTestOfTheProcess = Interlocked.Increment(ref _testsStarted) == 1;
    readonly System.Diagnostics.Stopwatch _sinceConstruction = System.Diagnostics.Stopwatch.StartNew();
    readonly List<string> _samples = [];
    readonly ManualResetEventSlim _isDone = new();
@@ -55,7 +58,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       while(!_isDone.Wait(500))
       {
          Record(Sample());
-         if(_sinceConstruction.Elapsed > SlowTest && Environment.GetEnvironmentVariable("FLAKE_HUNT_DUMP") == "true" && Interlocked.Exchange(ref _hasDumped, 1) == 0)
+         if(!_isTheFirstTestOfTheProcess && _sinceConstruction.Elapsed > SlowTest && Environment.GetEnvironmentVariable("FLAKE_HUNT_DUMP") == "true" && Interlocked.Exchange(ref _hasDumped, 1) == 0)
             Record($"{DateTime.UtcNow:HH:mm:ss.fff} dump written: {Compze.Tests.Infrastructure.Diagnostics.TestProcessDump.Write("flake-hunt slow scheduling test").FullName}");
       }
    }
@@ -315,7 +318,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
          _watchdog?.Join();
       }
 
-      if(_sinceConstruction.Elapsed > SlowTest)
+      if(!_isTheFirstTestOfTheProcess && _sinceConstruction.Elapsed > SlowTest)
       {
          lock(_samples)
             throw new TimeoutException($"FLAKE-HUNT: the test took {_sinceConstruction.Elapsed.TotalSeconds:F1} s. Every half second:{Environment.NewLine}{string.Join(Environment.NewLine, _samples)}");
