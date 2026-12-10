@@ -43,7 +43,8 @@ public abstract partial class Endpoint
 
       ///<summary>Retracts the address, stops sending and listening, and drains what the endpoint accepted, then runs the engine's own<br/>
       /// phases, then drains its loopback executions and settles process ownership: an exactly-once endpoint releases its process lock<br/>
-      /// last, once nothing in this process writes to its domain database any more.</summary>
+      /// last, once nothing in this process writes to its domain database any more. A stop that hands the endpoint over to another<br/>
+      /// process disposes the endpoint's container just before that, so the other process finds free all the container held.</summary>
       public async Task RunTheStopsPhasesAsync(LocalTessagingEngine.Stopping stop, Func<Action<IReadOnlyList<string>>, Task> runTheEnginesOwnPhasesAsync)
       {
          var endpoint = _endpoint;
@@ -58,6 +59,7 @@ public abstract partial class Endpoint
          stop.ReportPhase("waiting for startup");
          await endpoint._lifecycleGate.WaitAsync().caf();
          endpoint._lifecycleGate.Release();
+         await stop.PhaseAsync("stopping its watch for another process asking for it", endpoint.StopWatchingForAnAskAsync).caf();
          await stop.PhaseAsync("retracting its address", () => endpoint.RetractAddressAsync(stop.ReportPhase)).caf();
          //An announcement failure is reported but says nothing about the lifetime of a writer.
          var failuresBeforeJoining = stop.FailuresSoFar;
@@ -85,7 +87,8 @@ public abstract partial class Endpoint
             await inbox.DisposeAsync().caf();
             await stop.PhaseAsync("joining cancellation callbacks", () => signallingCalls).caf();
          }
-         await stop.PhaseAsync("joining durable admissions and settling process ownership", () => endpoint.FinishProcessOwnershipAsync(stop.FailuresSoFar == failuresBeforeJoining, stop.ReportPhase)).caf();
+         var handingOver = stop.StartedBy == LocalTessagingEngine.StopStarter.AHandOver;
+         await stop.PhaseAsync("joining durable admissions and settling process ownership", () => endpoint.FinishProcessOwnershipAsync(stop.FailuresSoFar == failuresBeforeJoining, handingOver, stop.ReportPhase)).caf();
       }
 
       static string WaitingForTheUnitsOfWorkAdmitted(IReadOnlyList<string> unitsOfWork) =>

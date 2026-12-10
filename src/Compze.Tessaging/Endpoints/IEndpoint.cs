@@ -43,6 +43,10 @@ public interface IEndpoint : IAsyncDisposable
    /// cancelled, then throws the failure. A stopped endpoint never starts again: build a new one from its declaration. A start<br/>
    /// refused its claim, such as with <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, acquired nothing and<br/>
    /// stops nothing: the endpoint can be started again.</remarks>
+   ///<remarks>An exactly-once endpoint that hands over between processes<br/>
+   /// (<see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) claims itself asking the process that runs it, if<br/>
+   /// one does, to hand it over, and waits for it, as long as it declares. Once claimed, and before it listens, it runs the work its<br/>
+   /// declaration gives with <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.OnceClaimed"/>.</remarks>
    ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint had<br/>
@@ -59,6 +63,11 @@ public interface IEndpoint : IAsyncDisposable
    /// the lock is itself a possible fatal failure. Unhandled tessages stay in storage for the next start.</remarks>
    ///<remarks>A fatal failure the endpoint stopped on by itself is reported here alone: disposing the endpoint doesn't throw<br/>
    /// it again.</remarks>
+   ///<remarks>An exactly-once endpoint that hands itself over to another process, as one declared with<br/>
+   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/> does when one asks for it, stops as<br/>
+   /// <see cref="StopAsync"/> does, disposes its container, then releases its process lock: this completes after all of it, so an<br/>
+   /// application can end its process on it. What that stop fails on is reported here alone, as for a fatal failure. Disposing the<br/>
+   /// endpoint afterwards disposes nothing more, and throws only what disposal always throws, such as failures on background threads.</remarks>
    Task Stopped { get; }
 
    ///<summary>Stops the endpoint for good, driving its lifecycle phases in the reverse order of <see cref="StartAsync"/>: retract<br/>

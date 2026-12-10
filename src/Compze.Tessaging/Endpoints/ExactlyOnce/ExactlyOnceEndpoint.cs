@@ -1,5 +1,7 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.Logging;
+using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.Discovery;
@@ -29,35 +31,98 @@ public class ExactlyOnceEndpoint : Endpoint
    readonly IInbox _inbox;
    readonly IOutbox _outbox;
    readonly EndpointProcessLock _processLock;
+   readonly IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> _workOnceClaimed;
+   CancellationTokenSource? _stopWatchingForAnAsk;
+   Task _watchingForAnAsk = Task.CompletedTask;
 
    internal ExactlyOnceEndpoint(IDependencyInjectionContainer container,
                                 EndpointConfiguration configuration,
                                 IReadOnlyList<IEndpointAddressAnnouncer> addressAnnouncers,
-                                IEndpointRegistry? endpointRegistry)
+                                IEndpointRegistry? endpointRegistry,
+                                IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> workOnceClaimed)
       : base(container, configuration, addressAnnouncers, endpointRegistry)
    {
       _inbox = ServiceLocator.Resolve<IInbox>();
       _outbox = ServiceLocator.Resolve<IOutbox>();
       _processLock = ServiceLocator.Resolve<EndpointProcessLock>();
+      _workOnceClaimed = workOnceClaimed;
    }
 
    private protected override string DescribeProcessLock(IReadOnlyList<Exception> reportedFailures) => _processLock.DescribeHold(reportedFailures);
 
    ///<summary>Registers the endpoint in the domain database's endpoint catalog and claims its process lock — see<br/>
    /// <see cref="EndpointProcessLock"/>: an endpoint runs in exactly one process at a time, asserted here, before anything<br/>
-   /// else touches the database.</summary>
-   private protected override async Task ClaimTheProcessLockAsync() => await _processLock.AcquireAsync().caf();
+   /// else touches the database. An endpoint that hands over between processes then watches for another process asking for it.</summary>
+   private protected override async Task ClaimTheProcessLockAsync(CancellationToken cancellationToken)
+   {
+      await _processLock.AcquireAsync(cancellationToken).caf();
+      if(_processLock.HandsOverBetweenProcesses) StartWatchingForAnAsk();
+   }
+
+   ///<summary>Watches, on the thread pool, for another process asking for the endpoint, and starts the stop that hands the endpoint over to<br/>
+   /// it once one asks. With no ambient transaction: the stop must never be started from inside a unit of work, which it would wait for.</summary>
+   void StartWatchingForAnAsk()
+   {
+      _stopWatchingForAnAsk = new CancellationTokenSource();
+      var stopWatching = _stopWatchingForAnAsk.Token;
+      _watchingForAnAsk = Task.Run(() => TransactionScopeCe.SuppressAmbientAsync(() => HandOverOnceAskedAsync(stopWatching)));
+   }
+
+   async Task HandOverOnceAskedAsync(CancellationToken stopWatching)
+   {
+      string asker;
+      try
+      {
+         asker = await _processLock.AskerOnceAskedAsync(stopWatching).caf();
+      }
+      catch(OperationCanceledException) when(stopWatching.IsCancellationRequested)
+      {
+         return;
+      }
+
+      this.Log().Info($"Endpoint '{Name}' ({Id}) handing itself over to the process that asks for it: {asker}");
+      StartTheStopToHandOver();
+   }
+
+   ///<summary>Ends the watch for an ask, if the endpoint watches, and waits for it to end. The watch that started a hand-over's stop has<br/>
+   /// ended as it started it.</summary>
+   private protected override async Task StopWatchingForAnAskAsync()
+   {
+      if(_stopWatchingForAnAsk is not {} stopWatching) return;
+      await stopWatching.CancelAsync().caf();
+      await _watchingForAnAsk.caf();
+      stopWatching.Dispose();
+   }
+
+   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.OnceClaimed"/>, in the order declared.</summary>
+   private protected override async Task RunTheWorkOnceClaimedAsync(CancellationToken cancellationToken)
+   {
+      foreach(var work in _workOnceClaimed) await work(ServiceLocator, cancellationToken).caf();
+   }
 
    ///<summary>Joins self-sent admissions and releases the process lock only when all writer joins succeeded. See<br/>
-   /// <see cref="IInbox.StopAdmittingTessagesSentToItselfAsync"/>.</summary>
-   private protected override async Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase)
+   /// <see cref="IInbox.StopAdmittingTessagesSentToItselfAsync"/>. A stop that hands the endpoint over disposes the endpoint's container<br/>
+   /// first: what the container holds alone, such as a memory image state store's lock, is then free once another process can claim the<br/>
+   /// endpoint. The lock is released even when that disposal fails: the endpoint's own writers have joined, and the disposal's failure<br/>
+   /// fails the stop.</summary>
+   private protected override async Task FinishProcessOwnershipAsync(bool writersJoined, bool handingOver, Action<string> reportStopPhase)
    {
       reportStopPhase("joining the admissions of the tessages it sent itself");
       await _inbox.StopAdmittingTessagesSentToItselfAsync(unitsOfWork => reportStopPhase(WaitingForTheApplicationsOwn(unitsOfWork))).caf();
-      if(writersJoined)
+      if(!writersJoined) return;
+
+      reportStopPhase("closing its tommand runner");
+      await _inbox.CloseTommandRunnerAfterJoiningAsync().caf();
+      try
       {
-         reportStopPhase("closing its tommand runner");
-         await _inbox.CloseTommandRunnerAfterJoiningAsync().caf();
+         if(handingOver)
+         {
+            reportStopPhase("disposing its container, to hand the endpoint over");
+            await DisposeTheContainerOnceAsync().caf();
+         }
+      }
+      finally
+      {
          reportStopPhase("releasing its process lock");
          await _processLock.ReleaseAsync().caf();
       }

@@ -63,6 +63,8 @@ public abstract partial class Endpoint : IEndpoint
    internal bool ReportedFatalFailureWithWorkStillRunning => _engine.ReportedFatalFailureWithWorkStillRunning;
    readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
    int _disposalStarted;
+   readonly TaskCompletionSource _containerDisposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   int _containerDisposalStarted;
 
    bool _isListening;
    bool _isSending;
@@ -190,12 +192,13 @@ public abstract partial class Endpoint : IEndpoint
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) starting to listen");
 
       //Whether this process may run the endpoint at all is decided before the endpoint touches anything else: a refused claim
-      //throws out of here with the endpoint still fully un-started, so its teardown has nothing to unwind. The claim itself
-      //takes no token: once it has begun, it either holds the lock, which the stop releases, or holds nothing.
+      //throws out of here with the endpoint still fully un-started, so its teardown has nothing to unwind. However the claim
+      //ends, cancelled included, it either holds the lock, which the stop releases, or holds nothing.
       cancellationToken.ThrowIfCancellationRequested();
-      await ClaimTheProcessLockAsync().caf();
+      await ClaimTheProcessLockAsync(cancellationToken).caf();
       _isListening = true;
 
+      await RunTheWorkOnceClaimedAsync(cancellationToken).caf();
       cancellationToken.ThrowIfCancellationRequested();
       await _peerRegistry.StartAsync(cancellationToken).caf();
       await StartTheDurableVerticalAsync(cancellationToken).caf();
@@ -274,12 +277,29 @@ public abstract partial class Endpoint : IEndpoint
    ///<summary>The exactly-once tier registers the endpoint in the domain database's endpoint catalog and claims its process<br/>
    /// lock — the first act of starting to listen, before anything else touches the database. The best-effort endpoint has no<br/>
    /// database, so the base does nothing.</summary>
-   private protected virtual Task ClaimTheProcessLockAsync() => Task.CompletedTask;
+   ///<param name="cancellationToken">The start's: it cancels a claim that waits for another process to hand the endpoint over.</param>
+   private protected virtual Task ClaimTheProcessLockAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+   ///<summary>The exactly-once tier runs the work its declaration gives to run once the endpoint is claimed, and before it listens. The<br/>
+   /// best-effort endpoint claims nothing, so the base does nothing.</summary>
+   private protected virtual Task RunTheWorkOnceClaimedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+   ///<summary>The exactly-once tier stops watching for another process asking for the endpoint, as a stop's first act once the endpoint's<br/>
+   /// start has left it. The best-effort endpoint has no process lock to ask for, so the base does nothing.</summary>
+   private protected virtual Task StopWatchingForAnAskAsync() => Task.CompletedTask;
 
    ///<summary>The exactly-once tier releases its process lock as the last act of stopping — after the observation drain,<br/>
    /// once nothing in this process writes to the domain database anymore, telling <paramref name="reportStopPhase"/> of each<br/>
-   /// step. The best-effort endpoint has no database, so the base does nothing.</summary>
-   private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase) => Task.CompletedTask;
+   /// step. In a stop that hands the endpoint over (<paramref name="handingOver"/>), it disposes the endpoint's container before<br/>
+   /// it releases the lock. The best-effort endpoint has no database, so the base does nothing.</summary>
+   private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined, bool handingOver, Action<string> reportStopPhase) => Task.CompletedTask;
+
+   ///<summary>Starts the stop that hands the endpoint over to the process that asked for it, unless a stop has begun: that stop then<br/>
+   /// releases the process lock, as any stop does. Doesn't wait for the stop: <see cref="Stopped"/> reports it.</summary>
+   private protected void StartTheStopToHandOver() => _ = StopToHandOverAsync();
+
+   async Task StopToHandOverAsync() =>
+      await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.AHandOver, CancellationToken.None).caf(ConfigureAwaitOptions.SuppressThrowing);
 
    ///<summary>Starts the exactly-once tier's durable vertical in the listening phase — the best-effort endpoint has none, so the base does nothing.</summary>
    private protected virtual Task StartTheDurableVerticalAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -354,6 +374,28 @@ public abstract partial class Endpoint : IEndpoint
 
       try
       {
+         await DisposeTheContainerOnceAsync().caf();
+      }
+      finally
+      {
+         _disposed.TrySetResult();
+         await _engine.StoppingOnTheFirstFatalFailure.caf();
+      }
+   }
+
+   ///<summary>Disposes the endpoint's container, unless that has begun: the endpoint's disposal does, once it has stopped, and so does the<br/>
+   /// stop of a hand-over, before it releases the process lock. A later call waits for that disposal to end, and throws nothing of what it<br/>
+   /// failed on, which the first call throws.</summary>
+   private protected async Task DisposeTheContainerOnceAsync()
+   {
+      if(Interlocked.Exchange(ref _containerDisposalStarted, 1) != 0)
+      {
+         await _containerDisposed.Task.caf();
+         return;
+      }
+
+      try
+      {
          //The container disposes the transport server with the other components it created. The stopping phases have stopped
          //the server, so disposing it touches none of those, such as the request handler map the server served.
          await _container.DisposeAsync().caf();
@@ -361,8 +403,7 @@ public abstract partial class Endpoint : IEndpoint
       finally
       {
          _stopStarting.Dispose();
-         _disposed.TrySetResult();
-         await _engine.StoppingOnTheFirstFatalFailure.caf();
+         _containerDisposed.TrySetResult();
       }
    }
 

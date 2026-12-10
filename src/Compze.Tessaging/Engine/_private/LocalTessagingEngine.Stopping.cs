@@ -22,7 +22,12 @@ sealed partial class LocalTessagingEngine
 
       ///<summary>A fatal failure of the engine's own machinery, or of its wire's: no call reports what the stop fails on, only<br/>
       /// <see cref="LocalTessagingEngine.Stopped"/> does.</summary>
-      ItsOwnFatalFailure
+      ItsOwnFatalFailure,
+
+      ///<summary>Another process asking for the endpoint the engine is the engine of, which hands itself over to that process: its stop<br/>
+      /// also disposes the endpoint's container before it releases the endpoint's process lock. No call reports what the stop fails on,<br/>
+      /// only <see cref="LocalTessagingEngine.Stopped"/> does.</summary>
+      AHandOver
    }
 
    ///<summary>Owns one stop through actual quiescence: it runs the stop's phases, the wire's around the engine's own, gives them their<br/>

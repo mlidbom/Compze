@@ -8,6 +8,7 @@ using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Contracts;
+using Compze.Threading;
 
 namespace Compze.Tessaging._internal.SqlLayer;
 
@@ -304,6 +305,16 @@ interface ITessagingSqlLayer
       /// the infrastructure. <paramref name="onLockLostWhileHeld"/> reports the one way the lock can be lost without being<br/>
       /// released: the holding database session dying under a live holder — the domain database unreachable from this process.</summary>
       Task<IAsyncDisposable?> TryTakeProcessLockAsync(string lockName, string purpose, Action<Exception> onLockLostWhileHeld);
+
+      ///<summary>As <see cref="TryTakeProcessLockAsync"/>, but when another live process holds the lock, asks it to hand the lock over,<br/>
+      /// and waits at most <paramref name="waitingAtMost"/> for it: null when it still holds the lock by then. The ask is the lock's<br/>
+      /// asking lock, a process lock of its own beside it, which this process holds while it waits, and which<br/>
+      /// <see cref="WhoAsksForTheProcessLockAsync"/> finds. <paramref name="cancellationToken"/> cancels the wait.</summary>
+      Task<IAsyncDisposable?> TryTakeProcessLockAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitingAtMost, Action<Exception> onLockLostWhileHeld, CancellationToken cancellationToken);
+
+      ///<summary>Who asks for the process lock named <paramref name="lockName"/>, with <see cref="TryTakeProcessLockAskingItsHolderAsync"/>:<br/>
+      /// what for, which process, on which machine, and since when. Null when none asks. Takes nothing.</summary>
+      Task<string?> WhoAsksForTheProcessLockAsync(string lockName);
 
       ///<summary>Who last recorded itself as the holder of the process lock named <paramref name="lockName"/>, as it took it: what for, which<br/>
       /// process, on which machine, and since when. Read when a claim is refused, which means the lock is held, so it names the live<br/>
