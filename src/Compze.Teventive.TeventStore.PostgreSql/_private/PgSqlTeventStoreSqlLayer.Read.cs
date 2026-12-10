@@ -67,24 +67,30 @@ partial class PgSqlTeventStoreSqlLayer(PgSqlTeventStoreConnectionManager connect
    TeventDataRow ToDataRow((int TeventTypeId, string Json, TessageId TeventId, int Version, EntityId TaggregateId, DateTime UtcTimeStamp, TaggregateTeventStorageInformation Storage) raw) =>
       new(_typeIdInterner.GetTypeId(raw.TeventTypeId), raw.Json, raw.TeventId, raw.Version, raw.TaggregateId, raw.UtcTimeStamp, raw.Storage);
 
-   ///<summary>Reads the history of <paramref name="taggregateId"/>, after taking its lock when <paramref name="takeWriteLock"/>: in the<br/>
-   /// transaction, on its connection.</summary>
-   public IReadOnlyList<TeventDataRow> GetTaggregateHistory(EntityId taggregateId, bool takeWriteLock, int startAfterInsertedVersion = 0)
+   public IReadOnlyList<TeventDataRow> GetTaggregateHistory(EntityId taggregateId, int startAfterInsertedVersion = 0)
    {
-      if(takeWriteLock) TakeTheTaggregatesLock(taggregateId);
-
-      var raw = _connectionManager.UseCommand(suppressTransactionWarning: !takeWriteLock,
+      var raw = _connectionManager.UseCommand(suppressTransactionWarning: true,
                                               command => TheHistoryCommand(command, taggregateId, startAfterInsertedVersion).PrepareStatement().ExecuteReaderAndSelect(ReadRawDataRow));
       return TheRowsAfter(startAfterInsertedVersion, raw);
    }
 
-   ///<summary>As <see cref="GetTaggregateHistory"/> taking the lock, waiting for the lock holding no thread.</summary>
-   public async Task<IReadOnlyList<TeventDataRow>> GetTaggregateHistoryForUpdateAsync(EntityId taggregateId, int startAfterInsertedVersion)
+   ///<summary>Reads the history of <paramref name="taggregateId"/> after taking its lock: in the transaction, on its connection.</summary>
+   public IReadOnlyList<TeventDataRow> GetTaggregateHistoryForUpdate(EntityId taggregateId, int startAfterInsertedVersion, CancellationToken cancellationToken)
    {
-      await TakeTheTaggregatesLockAsync(taggregateId).caf();
+      TakeTheTaggregatesLock(taggregateId, cancellationToken);
 
-      var raw = await _connectionManager.UseCommandAsync(suppressTransactionWarning: false,
-                                                         command => TheHistoryCommand(command, taggregateId, startAfterInsertedVersion).ExecutePreparedReaderAndSelectAsync(ReadRawDataRow)).caf();
+      var raw = _connectionManager.UseCommand(command => TheHistoryCommand(command, taggregateId, startAfterInsertedVersion).PrepareStatement().ExecuteReaderAndSelect(ReadRawDataRow),
+                                              cancellationToken);
+      return TheRowsAfter(startAfterInsertedVersion, raw);
+   }
+
+   ///<summary>As <see cref="GetTaggregateHistoryForUpdate"/>, waiting for the lock holding no thread.</summary>
+   public async Task<IReadOnlyList<TeventDataRow>> GetTaggregateHistoryForUpdateAsync(EntityId taggregateId, int startAfterInsertedVersion, CancellationToken cancellationToken)
+   {
+      await TakeTheTaggregatesLockAsync(taggregateId, cancellationToken).caf();
+
+      var raw = await _connectionManager.UseCommandAsync(command => TheHistoryCommand(command, taggregateId, startAfterInsertedVersion).ExecutePreparedReaderAndSelectAsync(ReadRawDataRow, cancellationToken),
+                                                         cancellationToken).caf();
       return TheRowsAfter(startAfterInsertedVersion, raw);
    }
 
@@ -93,17 +99,17 @@ partial class PgSqlTeventStoreSqlLayer(PgSqlTeventStoreConnectionManager connect
    ///<remarks>The read of the history after it, in the same transaction, sees every tevent committed before the read began, those of the<br/>
    /// lock's previous holder included: at <see cref="IsolationLevel.ReadCommitted"/>, the isolation level of a unit of work's transaction,<br/>
    /// each statement reads what was committed when it began. See <see cref="AssertTheTransactionIsAtReadCommitted"/> for higher levels.</remarks>
-   void TakeTheTaggregatesLock(EntityId taggregateId)
+   void TakeTheTaggregatesLock(EntityId taggregateId, CancellationToken cancellationToken)
    {
       AssertTheTransactionIsAtReadCommitted();
-      _connectionManager.UseCommand(command => TheTaggregatesLockCommand(command, taggregateId).PrepareStatement().ExecuteNonQuery());
+      _connectionManager.UseCommand(command => TheTaggregatesLockCommand(command, taggregateId).PrepareStatement().ExecuteNonQuery(), cancellationToken);
    }
 
    ///<summary>As <see cref="TakeTheTaggregatesLock"/>, waiting for the lock holding no thread.</summary>
-   async Task TakeTheTaggregatesLockAsync(EntityId taggregateId)
+   async Task TakeTheTaggregatesLockAsync(EntityId taggregateId, CancellationToken cancellationToken)
    {
       AssertTheTransactionIsAtReadCommitted();
-      await _connectionManager.UseCommandAsync(suppressTransactionWarning: false, command => TheTaggregatesLockCommand(command, taggregateId).ExecutePreparedNonQueryAsync()).caf();
+      await _connectionManager.UseCommandAsync(command => TheTaggregatesLockCommand(command, taggregateId).ExecutePreparedNonQueryAsync(cancellationToken), cancellationToken).caf();
    }
 
    ///<summary>Asserts that the ambient transaction, if there is one, is at <see cref="IsolationLevel.ReadCommitted"/>, as a unit of work's is.</summary>

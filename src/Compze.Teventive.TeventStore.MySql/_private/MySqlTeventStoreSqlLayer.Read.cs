@@ -27,12 +27,12 @@ partial class MySqlTeventStoreSqlLayer(MySqlTeventStoreConnectionManager connect
    /// lock until the transaction commits or rolls back, at any isolation level, and a transaction that asks for it meanwhile waits. So<br/>
    /// a unit of work that finds no taggregate to get for update keeps another from adding it until it completes, as SQL Server's<br/>
    /// application lock and PostgreSQL's advisory lock on the id do. The table keeps a row for every taggregate ever got for update.</summary>
-   void TakeTheTaggregatesLock(EntityId taggregateId) =>
-      _connectionManager.UseCommand(command => TheTaggregatesLockCommand(command, taggregateId).ExecuteNonQuery());
+   void TakeTheTaggregatesLock(EntityId taggregateId, CancellationToken cancellationToken) =>
+      _connectionManager.UseCommand(command => TheTaggregatesLockCommand(command, taggregateId).ExecuteNonQuery(), cancellationToken);
 
    ///<summary>As <see cref="TakeTheTaggregatesLock"/>, waiting for the lock holding no thread.</summary>
-   async Task TakeTheTaggregatesLockAsync(EntityId taggregateId) =>
-      await _connectionManager.UseCommandAsync(suppressTransactionWarning: false, command => TheTaggregatesLockCommand(command, taggregateId).ExecuteNonQueryAsync()).caf();
+   async Task TakeTheTaggregatesLockAsync(EntityId taggregateId, CancellationToken cancellationToken) =>
+      await _connectionManager.UseCommandAsync(command => TheTaggregatesLockCommand(command, taggregateId).ExecuteNonQueryAsync(cancellationToken), cancellationToken).caf();
 
    static MySqlCommand TheTaggregatesLockCommand(MySqlCommand command, EntityId taggregateId) =>
       command.SetCommandText($"INSERT INTO {TaggregateLockTableName} ({Tevent.TaggregateId}) VALUES (@{Tevent.TaggregateId}) ON DUPLICATE KEY UPDATE {Tevent.TaggregateId} = {Tevent.TaggregateId};")
@@ -82,21 +82,28 @@ partial class MySqlTeventStoreSqlLayer(MySqlTeventStoreConnectionManager connect
    TeventDataRow ToDataRow((int TeventTypeId, string Json, TessageId TeventId, int Version, EntityId TaggregateId, DateTime UtcTimeStamp, TaggregateTeventStorageInformation Storage) raw) =>
       new(_typeIdInterner.GetTypeId(raw.TeventTypeId), raw.Json, raw.TeventId, raw.Version, raw.TaggregateId, raw.UtcTimeStamp, raw.Storage);
 
-   public IReadOnlyList<TeventDataRow> GetTaggregateHistory(EntityId taggregateId, bool takeWriteLock, int startAfterInsertedVersion = 0)
+   public IReadOnlyList<TeventDataRow> GetTaggregateHistory(EntityId taggregateId, int startAfterInsertedVersion = 0)
    {
-      if(takeWriteLock) TakeTheTaggregatesLock(taggregateId);
-
-      var raw = _connectionManager.UseCommand(suppressTransactionWarning: !takeWriteLock,
-                                              command => TheHistoryCommand(command, taggregateId, takeWriteLock, startAfterInsertedVersion).ExecuteReaderAndSelect(ReadRawDataRow));
+      var raw = _connectionManager.UseCommand(suppressTransactionWarning: true,
+                                              command => TheHistoryCommand(command, taggregateId, takeWriteLock: false, startAfterInsertedVersion).ExecuteReaderAndSelect(ReadRawDataRow));
       return TheRowsAfter(startAfterInsertedVersion, raw);
    }
 
-   public async Task<IReadOnlyList<TeventDataRow>> GetTaggregateHistoryForUpdateAsync(EntityId taggregateId, int startAfterInsertedVersion)
+   public IReadOnlyList<TeventDataRow> GetTaggregateHistoryForUpdate(EntityId taggregateId, int startAfterInsertedVersion, CancellationToken cancellationToken)
    {
-      await TakeTheTaggregatesLockAsync(taggregateId).caf();
+      TakeTheTaggregatesLock(taggregateId, cancellationToken);
 
-      var raw = await _connectionManager.UseCommandAsync(suppressTransactionWarning: false,
-                                                         command => TheHistoryCommand(command, taggregateId, takeWriteLock: true, startAfterInsertedVersion).ExecuteReaderAndSelectAsync(ReadRawDataRow)).caf();
+      var raw = _connectionManager.UseCommand(command => TheHistoryCommand(command, taggregateId, takeWriteLock: true, startAfterInsertedVersion).ExecuteReaderAndSelect(ReadRawDataRow),
+                                              cancellationToken);
+      return TheRowsAfter(startAfterInsertedVersion, raw);
+   }
+
+   public async Task<IReadOnlyList<TeventDataRow>> GetTaggregateHistoryForUpdateAsync(EntityId taggregateId, int startAfterInsertedVersion, CancellationToken cancellationToken)
+   {
+      await TakeTheTaggregatesLockAsync(taggregateId, cancellationToken).caf();
+
+      var raw = await _connectionManager.UseCommandAsync(command => TheHistoryCommand(command, taggregateId, takeWriteLock: true, startAfterInsertedVersion).ExecuteReaderAndSelectAsync(ReadRawDataRow, cancellationToken),
+                                                         cancellationToken).caf();
       return TheRowsAfter(startAfterInsertedVersion, raw);
    }
 

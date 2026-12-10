@@ -70,17 +70,24 @@ partial class MsSqlTeventStoreSqlLayer(MsSqlTeventStoreConnectionManager connect
    TeventDataRow ToDataRow((int TeventTypeId, string Json, TessageId TeventId, int Version, EntityId TaggregateId, DateTime UtcTimeStamp, TaggregateTeventStorageInformation Storage) raw) =>
       new(_typeIdInterner.GetTypeId(raw.TeventTypeId), raw.Json, raw.TeventId, raw.Version, raw.TaggregateId, raw.UtcTimeStamp, raw.Storage);
 
-   public IReadOnlyList<TeventDataRow> GetTaggregateHistory(EntityId taggregateId, bool takeWriteLock, int startAfterInsertedVersion = 0)
+   public IReadOnlyList<TeventDataRow> GetTaggregateHistory(EntityId taggregateId, int startAfterInsertedVersion = 0)
    {
-      var raw = _connectionManager.UseCommand(suppressTransactionWarning: !takeWriteLock,
-                                              command => TheHistoryCommand(command, taggregateId, takeWriteLock, startAfterInsertedVersion).ExecuteReaderAndSelect(ReadRawDataRow));
+      var raw = _connectionManager.UseCommand(suppressTransactionWarning: true,
+                                              command => TheHistoryCommand(command, taggregateId, takeWriteLock: false, startAfterInsertedVersion).ExecuteReaderAndSelect(ReadRawDataRow));
       return [..raw.Select(ToDataRow)];
    }
 
-   public async Task<IReadOnlyList<TeventDataRow>> GetTaggregateHistoryForUpdateAsync(EntityId taggregateId, int startAfterInsertedVersion)
+   public IReadOnlyList<TeventDataRow> GetTaggregateHistoryForUpdate(EntityId taggregateId, int startAfterInsertedVersion, CancellationToken cancellationToken)
    {
-      var raw = await _connectionManager.UseCommandAsync(suppressTransactionWarning: false,
-                                                         command => TheHistoryCommand(command, taggregateId, takeWriteLock: true, startAfterInsertedVersion).ExecuteReaderAndSelectAsync(ReadRawDataRow)).caf();
+      var raw = _connectionManager.UseCommand(command => TheHistoryCommand(command, taggregateId, takeWriteLock: true, startAfterInsertedVersion).ExecuteReaderAndSelect(ReadRawDataRow),
+                                              cancellationToken);
+      return [..raw.Select(ToDataRow)];
+   }
+
+   public async Task<IReadOnlyList<TeventDataRow>> GetTaggregateHistoryForUpdateAsync(EntityId taggregateId, int startAfterInsertedVersion, CancellationToken cancellationToken)
+   {
+      var raw = await _connectionManager.UseCommandAsync(command => TheHistoryCommand(command, taggregateId, takeWriteLock: true, startAfterInsertedVersion).ExecuteReaderAndSelectAsync(ReadRawDataRow, cancellationToken),
+                                                         cancellationToken).caf();
       return [..raw.Select(ToDataRow)];
    }
 

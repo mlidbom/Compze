@@ -50,7 +50,7 @@ partial class TeventStore
                   //performance: Look at ways to avoid taking a lock for a long time as we do now. This might be a problem in production.
                   using var transaction = new TransactionScope(TransactionScopeOption.Required, MigrationTransactionOptions);
 
-                  var original = GetTaggregateTeventsFromSqlLayer(taggregateId: taggregateId, takeWriteLock: true);
+                  var original = HydrateTevents(_sqlLayer.GetTaggregateHistoryForUpdate(taggregateId, startAfterInsertedVersion: 0, CancellationToken.None));
 
                   var highestSeenVersion = original.Max(tevent => tevent.StorageInformation.InsertedVersion) + 1;
 
@@ -86,7 +86,7 @@ partial class TeventStore
 
                      FixManualVersions(original, inMemoryMigratedHistory, refactorings);
 
-                     var loadedTaggregateHistory = ReadTheHistoryOf(taggregateId, takeWriteLock: false).WrappedTevents;
+                     var loadedTaggregateHistory = ReadTheHistoryOf(taggregateId).WrappedTevents;
                      TaggregateHistoryValidator.ValidateHistory(taggregateId, loadedTaggregateHistory);
                      AssertHistoriesAreIdentical(inMemoryMigratedHistory, loadedTaggregateHistory);
                   }

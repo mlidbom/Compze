@@ -7,10 +7,17 @@ interface ITeventStoreSqlLayer
 {
    void SetupSchemaIfDatabaseUnInitialized();
 
-   IReadOnlyList<TeventDataRow> GetTaggregateHistory(EntityId taggregateId, bool takeWriteLock, int startAfterInsertedVersion = 0);
+   ///<summary>The rows of the history of <paramref name="taggregateId"/> inserted after <paramref name="startAfterInsertedVersion"/>, read<br/>
+   /// without taking the taggregate's lock.</summary>
+   IReadOnlyList<TeventDataRow> GetTaggregateHistory(EntityId taggregateId, int startAfterInsertedVersion = 0);
 
-   ///<summary>As <see cref="GetTaggregateHistory"/> taking the write lock, waiting for the lock, and reading, holding no thread.</summary>
-   Task<IReadOnlyList<TeventDataRow>> GetTaggregateHistoryForUpdateAsync(EntityId taggregateId, int startAfterInsertedVersion);
+   ///<summary>As <see cref="GetTaggregateHistory"/>, after taking the taggregate's lock in the database, which the ambient transaction holds<br/>
+   /// until it completes. <paramref name="cancellationToken"/> interrupts the wait for the lock, and the read, with an<br/>
+   /// <see cref="OperationCanceledException"/>.</summary>
+   IReadOnlyList<TeventDataRow> GetTaggregateHistoryForUpdate(EntityId taggregateId, int startAfterInsertedVersion, CancellationToken cancellationToken);
+
+   ///<summary>As <see cref="GetTaggregateHistoryForUpdate"/>, waiting for the lock, and reading, holding no thread.</summary>
+   Task<IReadOnlyList<TeventDataRow>> GetTaggregateHistoryForUpdateAsync(EntityId taggregateId, int startAfterInsertedVersion, CancellationToken cancellationToken);
    IEnumerable<TeventDataRow> StreamTevents(int batchSize);
    IReadOnlyList<TaggregateTeventTypeRow> ListTaggregateIdsInCreationOrder();
 

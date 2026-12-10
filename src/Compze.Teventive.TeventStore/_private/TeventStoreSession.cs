@@ -58,7 +58,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
       if(TryGetHeld(id, out var held)) return held == null ? null : TaggregateTeventStore.AsRequested<TTaggregate>(held);
 
       //Read with the database's update lock, as in TryGetForUpdate, waiting for it holding no thread.
-      var history = await _store.TeventStore.GetTaggregateHistoryForUpdateAsync(id, _unitOfWork.Calls).caf();
+      var history = await _store.TeventStore.GetTaggregateHistoryForUpdateAsync(id, _unitOfWork.Calls, CancellationToken.None).caf();
       return _unitOfWork.Calls.InSynchronousCallback(() => HoldTheInstanceFrom<TTaggregate>(id, history));
    }
 

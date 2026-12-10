@@ -53,31 +53,46 @@ namespace Compze.Teventive.TeventStore._private;
       _sqlLayer = sqlLayer;
    }
 
-   public IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistoryForUpdate(EntityId id) => ReadTheHistoryOf(id, takeWriteLock: true).WrappedTevents;
+   public IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistoryForUpdate(EntityId id) => GetTaggregateHistoryForUpdate(id, CancellationToken.None);
 
-   public IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistory(EntityId id) => ReadTheHistoryOf(id, takeWriteLock: false).WrappedTevents;
+   ///<summary>As <see cref="GetTaggregateHistoryForUpdate(EntityId)"/>: <paramref name="cancellationToken"/> ends the wait for the<br/>
+   /// taggregate's lock in the database, with an <see cref="OperationCanceledException"/>.</summary>
+   internal IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistoryForUpdate(EntityId id, CancellationToken cancellationToken) =>
+      ReadTheHistoryForUpdateOf(id, cancellationToken).WrappedTevents;
 
-   ///<summary>As <see cref="GetTaggregateHistoryForUpdate"/>, waiting for the taggregate's lock in the database, and reading, holding no thread.</summary>
-   internal async Task<IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>>> GetTaggregateHistoryForUpdateAsync(EntityId id, TaggregateStoreCalls calls)
+   public IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> GetTaggregateHistory(EntityId id) => ReadTheHistoryOf(id).WrappedTevents;
+
+   ///<summary>As <see cref="GetTaggregateHistoryForUpdate(EntityId,CancellationToken)"/>, waiting for the taggregate's lock in the database,<br/>
+   /// and reading, holding no thread.</summary>
+   internal async Task<IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>>> GetTaggregateHistoryForUpdateAsync(EntityId id, TaggregateStoreCalls calls, CancellationToken cancellationToken)
    {
       _sqlLayer.SetupSchemaIfDatabaseUnInitialized();
       while(true)
       {
          var cachedTaggregateHistory = _cache.Get(id);
-         var rows = await _sqlLayer.GetTaggregateHistoryForUpdateAsync(id, cachedTaggregateHistory.MaxSeenInsertedVersion).caf();
+         var rows = await _sqlLayer.GetTaggregateHistoryForUpdateAsync(id, cachedTaggregateHistory.MaxSeenInsertedVersion, cancellationToken).caf();
          if(calls.InSynchronousCallback(() => TheHistoryOf(id, cachedTaggregateHistory, HydrateTevents(rows))) is {} history) return history.WrappedTevents;
       }
    }
 
-   ///<summary>The history of the taggregate <paramref name="taggregateId"/>, read from the database after what the cache holds of it, with<br/>
-   /// the database's lock on the taggregate when <paramref name="takeWriteLock"/>.</summary>
-   TeventCache.Entry ReadTheHistoryOf(EntityId taggregateId, bool takeWriteLock)
+   ///<summary>The history of the taggregate <paramref name="taggregateId"/>, read from the database with the database's lock on the<br/>
+   /// taggregate, which <paramref name="cancellationToken"/> ends the wait for.</summary>
+   TeventCache.Entry ReadTheHistoryForUpdateOf(EntityId taggregateId, CancellationToken cancellationToken) =>
+      ReadTheHistoryOf(taggregateId, insertedAfter => _sqlLayer.GetTaggregateHistoryForUpdate(taggregateId, insertedAfter, cancellationToken));
+
+   ///<summary>The history of the taggregate <paramref name="taggregateId"/>, read from the database without its lock.</summary>
+   TeventCache.Entry ReadTheHistoryOf(EntityId taggregateId) =>
+      ReadTheHistoryOf(taggregateId, insertedAfter => _sqlLayer.GetTaggregateHistory(taggregateId, insertedAfter));
+
+   ///<summary>The history of the taggregate <paramref name="taggregateId"/>: what the cache holds of it, and the rows<br/>
+   /// <paramref name="readTheRowsInsertedAfter"/> reads from the database after the last inserted version the cache has seen.</summary>
+   TeventCache.Entry ReadTheHistoryOf(EntityId taggregateId, Func<int, IReadOnlyList<TeventDataRow>> readTheRowsInsertedAfter)
    {
       _sqlLayer.SetupSchemaIfDatabaseUnInitialized();
       while(true)
       {
          var cachedTaggregateHistory = _cache.Get(taggregateId);
-         var newHistoryFromSqlLayer = GetTaggregateTeventsFromSqlLayer(taggregateId, takeWriteLock, cachedTaggregateHistory.MaxSeenInsertedVersion);
+         var newHistoryFromSqlLayer = HydrateTevents(readTheRowsInsertedAfter(cachedTaggregateHistory.MaxSeenInsertedVersion));
          if(TheHistoryOf(taggregateId, cachedTaggregateHistory, newHistoryFromSqlLayer) is {} history) return history;
       }
    }
@@ -134,9 +149,6 @@ namespace Compze.Teventive.TeventStore._private;
       ((IMutableTaggregateTevent)wrappedTevent.Tevent).SetUtcTimeStampInternal(new DateTimeOffset(teventDataRowRow.UtcTimeStamp.Ticks, TimeSpan.Zero));
       return wrappedTevent;
    }
-
-   TaggregateTeventWithRefactoringInformation[] GetTaggregateTeventsFromSqlLayer(EntityId taggregateId, bool takeWriteLock, int startAfterInsertedVersion = 0)
-      => HydrateTevents(_sqlLayer.GetTaggregateHistory(taggregateId, takeWriteLock: takeWriteLock, startAfterInsertedVersion: startAfterInsertedVersion));
 
    TaggregateTeventWithRefactoringInformation[] HydrateTevents(IEnumerable<TeventDataRow> rows) =>
       [..rows.Select(it => new TaggregateTeventWithRefactoringInformation(HydrateTevent(it), it.StorageInformation))];
@@ -199,7 +211,7 @@ namespace Compze.Teventive.TeventStore._private;
    /// rather than begin one, it's read now, with the database's lock on the taggregate: what the shared cache holds may be older, or nothing.</summary>
    TeventCache.Entry TheHistoryTheTeventsFollow(EntityId taggregateId, ITaggregateTevent<ITaggregateTeventWithIdentity> firstTevent) =>
       firstTevent.Tevent.TaggregateVersion > 1 && !_cache.TheTransactionHasAHistoryOf(taggregateId)
-         ? ReadTheHistoryOf(taggregateId, takeWriteLock: true)
+         ? ReadTheHistoryForUpdateOf(taggregateId, CancellationToken.None)
          : _cache.Get(taggregateId);
 
    public IEnumerable<EntityId> StreamTaggregateIdsInCreationOrder(Type? teventType = null)

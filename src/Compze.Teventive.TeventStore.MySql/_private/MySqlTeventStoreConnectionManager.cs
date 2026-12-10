@@ -36,6 +36,22 @@ class MySqlTeventStoreConnectionManager(IMySqlConnectionPool sqlConnectionPool)
       return await _connectionPool.UseCommandAsync(action).caf();
    }
 
+   ///<summary>Runs <paramref name="action"/> with a command in the ambient transaction, interrupting the command it executes once<br/>
+   /// <paramref name="cancellationToken"/> is cancelled, which then throws an <see cref="OperationCanceledException"/>.</summary>
+   public TResult UseCommand<TResult>([InstantHandle] Func<MySqlCommand, TResult> action, CancellationToken cancellationToken)
+   {
+      AssertTransactionPolicy(false);
+      return _connectionPool.UseCommand(action, cancellationToken);
+   }
+
+   ///<summary>As <see cref="UseCommand{TResult}(Func{MySqlCommand,TResult},CancellationToken)"/>, for an <paramref name="action"/> that executes<br/>
+   /// its command asynchronously, passing it <paramref name="cancellationToken"/>.</summary>
+   public async Task<TResult> UseCommandAsync<TResult>([InstantHandle] Func<MySqlCommand, Task<TResult>> action, CancellationToken cancellationToken)
+   {
+      AssertTransactionPolicy(false);
+      return await _connectionPool.UseCommandAsync(action, cancellationToken).caf();
+   }
+
    // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Local
    static void AssertTransactionPolicy(bool suppressTransactionWarning)
    {
