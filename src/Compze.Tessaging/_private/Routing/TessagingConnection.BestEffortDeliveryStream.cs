@@ -161,6 +161,7 @@ partial class TessagingConnection
          _connection._tessagesInFlightTracker.DroppedBeforeDelivery(inFlightAtFailure, _connection.EndpointInformation.Id);
 
          _consecutiveProbeFailures = 0;
+         var failedProbes = IFailuresReportedOncePerRun.New(probeFailure => this.Log().Warning(probeFailure, $"Probe of endpoint {_connection.EndpointInformation.Id} failed; best-effort delivery stays paused, probing again, backing off, and the log reports again only a failure that differs, and the probe the peer answers."));
          while(!_connection._cancellationSource.IsCancellationRequested)
          {
             var backoff = TimeSpan.FromSeconds(0.5 * Math.Pow(2, Math.Min(_consecutiveProbeFailures, 7)));
@@ -182,7 +183,7 @@ partial class TessagingConnection
                //Shutdown cancelled the probe: exit rather than counting it as the peer still being unreachable.
                _connection._cancellationSource.Token.ThrowIfCancellationRequested();
                _consecutiveProbeFailures++;
-               this.Log().Warning(probeException, $"Probe of endpoint {_connection.EndpointInformation.Id} failed; best-effort delivery stays paused (consecutive probe failures: {_consecutiveProbeFailures}).");
+               failedProbes.Report(probeException);
             }
          }
       }

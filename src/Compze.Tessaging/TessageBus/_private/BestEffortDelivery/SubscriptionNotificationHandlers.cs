@@ -83,12 +83,17 @@ sealed class SubscriptionNotificationHandlers : IDisposable
       readonly Func<IScopeResolver, CancellationToken, Task> _handler;
       readonly IScopeFactory _scopes;
       readonly CancellationToken _stopping;
+      ///<summary>Reports the handler's failed invocations to the log once per run of them, rather than at every retry.</summary>
+      readonly IFailuresReportedOncePerRun _failuresOfTheInvocations;
 
       internal Handler(IScopeFactory scopes, Func<IScopeResolver, CancellationToken, Task> handler, CancellationToken stopping)
       {
          _scopes = scopes;
          _handler = handler;
          _stopping = stopping;
+         _failuresOfTheInvocations = IFailuresReportedOncePerRun.New(
+            reportAFailure: failure => this.Log().Error(failure, "A best-effort subscription notification handler failed. Its invocation will be retried, and the log reports again only a failure that differs, and the invocation that succeeds."),
+            reportTheRecovery: () => this.Log().Info("A best-effort subscription notification handler that failed succeeds again."));
          Stopped = TransactionScopeCe.SuppressAmbientAsync(RunAsync);
       }
 
@@ -108,11 +113,12 @@ sealed class SubscriptionNotificationHandlers : IDisposable
                {
                   await _scopes.ExecuteInIsolatedScopeAsync(scope => _handler(scope, _stopping)).caf();
                   failures = 0;
+                  _failuresOfTheInvocations.ARoundSucceeded();
                }
                catch(OperationCanceledException) when(_stopping.IsCancellationRequested) { return; }
                catch(Exception failure) when(!_stopping.IsCancellationRequested)
                {
-                  this.Log().Error(failure, "A best-effort subscription notification handler failed. Its invocation will be retried.");
+                  _failuresOfTheInvocations.Report(failure);
                   Request();
                   await SubscriptionNotificationRetry.DelayAsync(failures++, _stopping).caf();
                }

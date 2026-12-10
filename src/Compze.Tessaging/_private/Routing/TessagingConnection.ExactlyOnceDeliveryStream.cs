@@ -41,11 +41,17 @@ partial class TessagingConnection
       readonly AutoResetEvent _signal = new(false);
       Task? _sendLoop;
       int _consecutiveFailures;
+      ///<summary>Reports the failed deliveries of each tessage to the log once per run of them, rather than at every attempt: the head of<br/>
+      /// the line is tried again, backing off, until it is delivered.</summary>
+      readonly IFailuresReportedOncePerRunForEach<TessageId> _failuresToDeliver;
 
       internal ExactlyOnceDeliveryStream(TessagingConnection connection, Outbox.ITessageStorage tessageStorage)
       {
          _connection = connection;
          _tessageStorage = tessageStorage;
+         _failuresToDeliver = IFailuresReportedOncePerRunForEach.New<TessageId>(
+            reportAFailure: (tessageId, failure) => this.Log().Warning(failure, $"Delivery failed for tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}. It is tried again, backing off, and the log reports again only a failure that differs, and the delivery that succeeds."),
+            reportTheRecovery: tessageId => this.Log().Info($"Delivered tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}, after failed deliveries."));
       }
 
       ///<summary>Takes <paramref name="transportTessage"/> into the queue, unless the queue holds it already. The<br/>
@@ -171,12 +177,13 @@ partial class TessagingConnection
             //The stop broke the in-flight send: not a delivery failure. The tessage stays undelivered in the outbox and is
             //delivered at the next start.
             _connection._cancellationSource.Token.ThrowIfCancellationRequested();
-            this.Log().Warning(exception, $"Delivery failed for tessage {pending.TessageId} to endpoint {_connection.EndpointInformation.Id}");
+            _failuresToDeliver.Report(pending.TessageId, exception);
             _tessageStorage.RecordDeliveryFailureAsync(pending.TessageId, _connection.EndpointInformation.Id, exception, _connection._cancellationSource.Token).GetAwaiter().GetResult();
             return false;
          }
 
          this.Log().Debug($"Delivered tessage {pending.TessageId} to endpoint {_connection.EndpointInformation.Id}");
+         _failuresToDeliver.ARoundSucceeded(pending.TessageId);
          //The peer confirmed durable admission. Settle this exact receiver row before retiring the stream.
          _tessageStorage.MarkAsReceivedAsync(pending.TessageId, _connection.EndpointInformation.Id).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
