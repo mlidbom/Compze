@@ -1,4 +1,8 @@
+using System.Data.Common;
+using System.Diagnostics;
 using Compze.Abstractions;
+using Compze.DbPool;
+using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
@@ -8,6 +12,7 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
+using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
@@ -47,11 +52,19 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
       return instance;
    }
 
+   ///<summary>The endpoint's domain database, which every instance joins.</summary>
+   private protected IReservedDatabase TheDomainDatabase => _root.Resolve<IDbPool>().DatabaseFor(VocabKeeper.Id.ToString());
+
    protected override async Task InitializeAsyncInternal()
    {
       await TheFirst.Endpoint.StartAsync();
       TheFirst.AddAVocab(VocabId, "taberu");
    }
+
+   ///<summary>Whether <paramref name="command"/> records the holder of the endpoint's process lock, which it runs on the session that has just<br/>
+   /// taken the lock: the session that holds it.</summary>
+   private protected static bool RecordsTheHolderOfTheEndpointsProcessLock(DbCommand command) =>
+      command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, $"Compze.Tessaging.Endpoint:{nameof(VocabKeeper)}");
 
    protected override async Task DisposeAsyncInternal()
    {
@@ -181,6 +194,118 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
          [PCT] public async Task the_firsts_stop_completes_without_failure() => await TheFirst.Endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(10));
 
          [PCT] public void the_second_runs() => _theSecond.Endpoint.IsRunning.Must().BeTrue();
+      }
+
+      ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose, and once the first's<br/>
+      /// hand-over is held disposing that component, the first is stopped with a cancelled token, which forces its stop.</summary>
+      public class when_the_first_is_stopped_with_a_cancelled_token_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over : that_hands_over_between_processes
+      {
+         readonly VocabKeeperInstance _theSecond;
+         TimeoutException _whatTheStopThrew = null!;
+         TaskStatus _theSecondsStartWhenTheStopThrew;
+
+         public when_the_first_is_stopped_with_a_cancelled_token_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over() => _theSecond = AnotherInstance(WaitTimeout.Seconds(30));
+
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            TheFirst.ContainerDisposal.Close();
+            Task starting = Task.CompletedTask;
+            try
+            {
+               starting = _theSecond.Endpoint.StartAsync();
+               await TheFirst.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
+               _whatTheStopThrew = (await InvokingAsync(() => TheFirst.Endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(20)))
+                                         .Must().ThrowAsync<TimeoutException>()).Which;
+               _theSecondsStartWhenTheStopThrew = starting.Status;
+            }
+            finally
+            {
+               TheFirst.ContainerDisposal.Open();
+               await starting;
+               //Once the hand-over has ended: a disposal before then throws what the stop's attempt failed on.
+               await TheFirst.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
+            }
+         }
+
+         [PCT] public void the_stop_throws_a_TimeoutException_saying_the_first_had_not_handed_itself_over_when_the_stops_final_join_ended() =>
+            _whatTheStopThrew.Message.Must().Contain("had not handed itself over when its final join ended");
+
+         [PCT] public void the_TimeoutException_says_the_first_is_still_disposing_its_container() =>
+            _whatTheStopThrew.Message.Must().Contain("it is still disposing its container, to hand the endpoint over");
+
+         [PCT] public void the_second_has_not_claimed_the_endpoint_when_the_stop_throws() => _theSecondsStartWhenTheStopThrew.Must().Be(TaskStatus.WaitingForActivation);
+
+         [PCT] public void the_second_runs_once_the_firsts_container_is_disposed() => _theSecond.Endpoint.IsRunning.Must().BeTrue();
+      }
+
+      ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose, and gives up asking once<br/>
+      /// the first's hand-over is held disposing that component: its start is cancelled. The session holding the first's process lock then<br/>
+      /// ends, as when the database becomes unreachable from the first's process, and the first learns of it at the lock's next ping, within<br/>
+      /// 30 seconds. The disposal stays held for 45 seconds at most meanwhile.</summary>
+      [LongRunning]
+      public class when_the_session_holding_the_firsts_process_lock_ends_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over : that_hands_over_between_processes
+      {
+         static readonly TimeSpan LongestTheDisposalIsHeld = TimeSpan.FromSeconds(45);
+
+         readonly VocabKeeperInstance _theSecond;
+         TaskStatus _theFirstsStoppedWhileItsContainerIsStillBeingDisposed;
+         string? _whatTheFirstsStoppedFaultedWith;
+
+         public when_the_session_holding_the_firsts_process_lock_ends_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over() => _theSecond = AnotherInstance(WaitTimeout.Seconds(60));
+
+         protected override async Task InitializeAsyncInternal()
+         {
+            var theFirstsProcessLockSession = await ConnectionOfADatabaseCommand.DuringAsync(() => base.InitializeAsyncInternal(), RecordsTheHolderOfTheEndpointsProcessLock);
+            TheFirst.ContainerDisposal.Close();
+            try
+            {
+               using var theSecondsStart = new CancellationTokenSource();
+               var starting = _theSecond.Endpoint.StartAsync(theSecondsStart.Token);
+               await TheFirst.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
+               await theSecondsStart.CancelAsync();
+               await InvokingAsync(() => starting).Must().ThrowAsync<OperationCanceledException>();
+
+               ServerDatabaseSessions.EndTheSessionOf(TheDomainDatabase, theFirstsProcessLockSession);
+               await TheFirst.Endpoint.Stopped.CompletesWithinAsync(LongestTheDisposalIsHeld);
+               _theFirstsStoppedWhileItsContainerIsStillBeingDisposed = TheFirst.Endpoint.Stopped.Status;
+               _whatTheFirstsStoppedFaultedWith = TheFirst.Endpoint.Stopped.Exception?.InnerException?.Message;
+            }
+            finally
+            {
+               TheFirst.ContainerDisposal.Open();
+            }
+
+            await DisposeTheFirstOnceItsHandOverHasEndedAsync();
+         }
+
+         ///<summary>Disposes the first once its hand-over has ended: until then, a disposal throws what the stop's attempt failed on, and leaves the<br/>
+         /// endpoint to a later disposal.</summary>
+         async Task DisposeTheFirstOnceItsHandOverHasEndedAsync()
+         {
+            var waited = Stopwatch.StartNew();
+            while(true)
+            {
+               try
+               {
+                  await TheFirst.DisposeAsync();
+                  return;
+               }
+               catch(TimeoutException) when(waited.Elapsed < TimeSpan.FromSeconds(30))
+               {
+                  await Task.Delay(TimeSpan.FromMilliseconds(100));
+               }
+            }
+         }
+
+         [PCT] public void the_firsts_Stopped_faults_while_its_container_is_still_being_disposed() =>
+            _theFirstsStoppedWhileItsContainerIsStillBeingDisposed.Must().Be(TaskStatus.Faulted);
+
+         [PCT] public void the_fault_says_the_loss_of_the_firsts_process_lock_has_been_reported() =>
+            _whatTheFirstsStoppedFaultedWith.Must().Contain("Loss of the endpoint's process lock has been reported");
+
+         [PCT] public void the_fault_says_the_first_is_still_disposing_its_container() =>
+            _whatTheFirstsStoppedFaultedWith.Must().Contain("Work is still running (disposing its container, to hand the endpoint over)");
       }
 
       ///<summary>A unit of work of the first changes the vocab's meaning, and its commit is held while it prepares, with the store's write under<br/>

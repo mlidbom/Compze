@@ -118,6 +118,18 @@ lock until the disposal ends, and then faults `Stopped` with the timeout: as a s
 does. As at any stop, a stop whose writers didn't join keeps the lock until the process ends, and so doesn't dispose the
 container either.
 
+Once the stop is forced, the hand-over has no more than the final join, as the phases have: the join begins when the
+stop is forced, before or during the hand-over, and whatever of the stop still runs 5 seconds later has outlived it
+(`Stopping.TheEndOfTheFinalJoinAsync`). So `StopAsync` with a cancelled token, joining a hand-over, throws its
+`TimeoutException` 5 seconds after the cancellation, as `IEndpoint.StopAsync` promises. And a fatal failure, which forces
+the stop, faults `Stopped` at once with the work still running, as after the phases' final join
+(`Stopping.FailTheAttemptWhileItRunsAsync`): the lock's session dying under a slow disposal frees the lock on the
+server, and an application that ends its process on `Stopped` must learn of it then, not once the disposal ends. The
+stop forces itself on the first fatal failure (`Stopping.ForceOnTheFirstFatalFailureAsync`), since the engine's own watch
+for one ends once the container's disposal disposes the engine. Whatever forces it, the stop never releases the lock
+before the disposal has ended. A disposal of the endpoint that joins the hand-over isn't forced, and waits for it,
+within its budget.
+
 Disposing the container runs the engine's "stop that precedes disposal" first, which joins the engine's one stop: inside
 the hand-over's stop it would wait for itself. `LocalTessagingEngine.StopForTheContainersDisposalAsync` returns at once for
 a stop a hand-over started.
@@ -213,6 +225,11 @@ waits for no other memory image, and makes its first load in `WhenClaimed`.
 - **A slow disposal:** the first's container takes 36 seconds to dispose, past the stop's grace and final join; the
   first's `Stopped` completes without failure, and the second runs. Disposing inside the phases, as a mutation, fails it
   with the `TimeoutException` the review found. Marked `[LongRunning]`.
+- **A forced stop during a slow disposal:** stopping the first with a cancelled token while its container's disposal is
+  held throws a `TimeoutException` naming the disposal, within the final join.
+- **A fatal failure during a slow disposal:** the first's process lock's session is ended while its container's disposal
+  is held; once the lock's ping finds it dead, the first's `Stopped` faults, saying the lock's loss has been reported,
+  while the disposal is still held. Marked `[LongRunning]`: the ping comes every 30 seconds.
 - **The asker gives up:** with a first that doesn't declare the hand-over, the second's start fails after its wait,
   saying the holder didn't answer its ask, that only a process that declares the hand-over answers, and naming the
   holder, and the first runs on. A third instance that claims the endpoint once the first is disposed runs on, unasked:

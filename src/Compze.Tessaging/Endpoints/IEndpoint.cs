@@ -71,7 +71,8 @@ public interface IEndpoint : IAsyncDisposable
    /// endpoint afterwards disposes nothing more, and throws only what disposal always throws, such as failures on background threads.<br/>
    /// The container's disposal and the release have two minutes of their own, apart from the stop's 30 seconds to drain: a hand-over<br/>
    /// that takes longer is logged as it overruns, keeps the lock until its disposal has ended, and then faults this with a<br/>
-   /// <see cref="TimeoutException"/>.</remarks>
+   /// <see cref="TimeoutException"/>. Once the stop is forced, by a cancelled token or a fatal failure, the hand-over has no more than<br/>
+   /// the five-second final join, as the stop's other work has: a fatal failure during a slow disposal then faults this at once.</remarks>
    Task Stopped { get; }
 
    ///<summary>Stops the endpoint for good, driving its lifecycle phases in the reverse order of <see cref="StartAsync"/>: retract<br/>
@@ -96,7 +97,8 @@ public interface IEndpoint : IAsyncDisposable
    /// runs tueries.</remarks>
    ///<remarks>The whole endpoint has 30 seconds to drain. Cancelling <paramref name="cancellationToken"/> or a fatal<br/>
    /// failure ends the grace period early, signals active calls and inbox tries, and stops new inbox dispatch. If the work<br/>
-   /// still owns resources five seconds later, the attempt throws <see cref="TimeoutException"/> naming the phase.<br/>
+   /// still owns resources five seconds later, the disposal of its container in a hand-over to another process included, the<br/>
+   /// attempt throws <see cref="TimeoutException"/> naming the phase.<br/>
    /// A fatal failure faults <see cref="Stopped"/> at that point. Stopping continues while the work holds its scopes.<br/>
    /// Disposal can be retried after that work ends if an earlier disposal timed out.</remarks>
    ///<param name="cancellationToken">Ends the graceful drain and requests cancellation of handlers.</param>

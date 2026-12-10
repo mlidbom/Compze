@@ -91,8 +91,11 @@ sealed partial class LocalTessagingEngine
       await StartOrJoinTheStopAsync(StopStarter.ItsOwnFatalFailure, new CancellationToken(canceled: true)).caf(ConfigureAwaitOptions.SuppressThrowing);
    }
 
+   ///<summary>Faults <see cref="Stopped"/> with the fatal failures reported, while the stop's work, which outlived its time, still runs in<br/>
+   /// <paramref name="phase"/>. Once: the phases may outlive their final join, and the hand-over after them its own time.</summary>
    void ReportFatalFailureWithWorkStillRunning(string phase, TimeoutException timeout)
    {
+      if(ReportedFatalFailureWithWorkStillRunning) return;
       var failures = _fatalFailures.Reported;
       ReportedFatalFailureWithWorkStillRunning = true;
       _stopped.SetException(new StoppedOnFatalFailureException(
