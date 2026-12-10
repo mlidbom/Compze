@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
+using Compze.Teventive.TaggregateStores._private;
 
 namespace Compze.Teventive.TaggregateStores._internal;
 

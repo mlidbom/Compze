@@ -1,6 +1,6 @@
 using Compze.Abstractions;
 
-namespace Compze.Teventive.TaggregateStores._internal;
+namespace Compze.Teventive.TaggregateStores._private;
 
 ///<summary>No taggregate store holds a taggregate of the class asked for with the id asked for: no store holds the id, or the store that<br/>
 /// keeps the class holds it as another class. For a typed lookup, the class and the id together are the key.</summary>
