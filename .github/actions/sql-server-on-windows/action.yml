@@ -1,9 +1,9 @@
 name: SQL Server on Windows
 description: >-
-  Starts SQL Server Express LocalDB, which GitHub's Windows image has installed with Visual Studio, with its instance on D:, for a
-  job's DbPool service to own, and gives it a password login for the service's master connection string, which
-  COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING then names for start-dbpool-service.sh. The job's Windows account owns
-  the instance, and so is a sysadmin of it: the tests log in as that account, since the service lends a process on its own
+  Starts SQL Server Express LocalDB, which GitHub's Windows image has installed with Visual Studio, with tempdb on D: and no
+  default trace, for a job's DbPool service to own, and gives it a password login for the service's master connection string,
+  which COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING then names for start-dbpool-service.sh. The job's Windows account
+  owns the instance, and so is a sysadmin of it: the tests log in as that account, since the service lends a process on its own
   Windows machine a Windows login. GitHub's service containers, in which the Linux jobs run their database servers, can't run on
   a Windows runner. DbPool's CI starts its LocalDB the same way (mlidbom/Compze.DbPool, .github/actions/sql-server-on-windows).
 
@@ -11,32 +11,30 @@ runs:
   using: composite
   steps:
     # LocalDB keeps its instance in its account's profile folder on C:, the runner's operating-system disk, whose writes take
-    # seconds now and then: master, model, msdb and tempdb, which every database's row versions go to, its log and its default
-    # trace, which records each table a test creates. With only the pool's databases on D:, a test still waited seconds for
-    # SQL Server whenever C: stalled. So the folder LocalDB creates its instances in is a junction to one on D:, made before
-    # the instance exists.
-    - name: "Put SQL Server LocalDB's instance on D:"
-      shell: pwsh
-      run: |
-        $instances = Join-Path $env:LOCALAPPDATA 'Microsoft\Microsoft SQL Server Local DB\Instances'
-        if((SqlLocalDB.exe info) -contains 'MSSQLLocalDB') {
-          SqlLocalDB.exe stop MSSQLLocalDB -k
-          SqlLocalDB.exe delete MSSQLLocalDB
-        }
-        if(Test-Path $instances) { Remove-Item -Recurse -Force $instances }
-        $onD = Join-Path $env:RUNNER_TEMP 'SqlServerLocalDbInstances'
-        New-Item -ItemType Directory -Force $onD | Out-Null
-        New-Item -ItemType Directory -Force (Split-Path $instances) | Out-Null
-        New-Item -ItemType Junction -Path $instances -Target $onD | Out-Null
-        SqlLocalDB.exe create MSSQLLocalDB -s
-        if($LASTEXITCODE -ne 0) { throw "SqlLocalDB.exe create failed with exit code $LASTEXITCODE." }
-
-    # It prints the login, machine and version it reaches: the image's LocalDB was SQL Server 2025 (17.0) on 2026-12-08.
+    # seconds now and then. Two of what it writes there are on every test's path: tempdb, which every database's row versions
+    # go to, and its default trace, which records each table a test creates. With only the pool's databases on D:, a test
+    # still waited seconds for SQL Server whenever C: stalled. So tempdb moves to D:, which takes a restart, and the default
+    # trace is turned off. master, model and msdb stay on C:, little and seldom written. A junction that put the whole
+    # instance on D: left SQL Server denied access to master's files (2026-12-11).
+    #
+    # It prints the login, machine and version it reaches: the image's LocalDB was SQL Server 2025 (17.0) on 2026-12-08. And
+    # where the instance keeps its system databases' files.
     - name: Start SQL Server LocalDB
       shell: pwsh
       run: |
         $instance = '(localdb)\MSSQLLocalDB'
         Import-Module SqlServer
+        $tempdbOnD = Join-Path $env:RUNNER_TEMP 'SqlServerLocalDbTempdb'
+        New-Item -ItemType Directory -Force $tempdbOnD | Out-Null
+        foreach($file in Invoke-Sqlcmd -ServerInstance $instance -TrustServerCertificate -Query "SELECT name, physical_name FROM sys.master_files WHERE database_id = DB_ID('tempdb')") {
+          $moved = Join-Path $tempdbOnD (Split-Path $file.physical_name -Leaf)
+          Invoke-Sqlcmd -ServerInstance $instance -TrustServerCertificate -Query "ALTER DATABASE tempdb MODIFY FILE (NAME = [$($file.name)], FILENAME = '$moved')"
+        }
+        Invoke-Sqlcmd -ServerInstance $instance -TrustServerCertificate -Query "EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'default trace enabled', 0; RECONFIGURE;"
+        SqlLocalDB.exe stop MSSQLLocalDB
+        if($LASTEXITCODE -ne 0) { throw "SqlLocalDB.exe stop failed with exit code $LASTEXITCODE." }
+        SqlLocalDB.exe start MSSQLLocalDB
+        if($LASTEXITCODE -ne 0) { throw "SqlLocalDB.exe start failed with exit code $LASTEXITCODE." }
         Invoke-Sqlcmd -ServerInstance $instance -TrustServerCertificate -Query "CREATE LOGIN dbpool WITH PASSWORD = 'Development!1'; ALTER SERVER ROLE sysadmin ADD MEMBER dbpool;"
         $master = "Data Source=$instance;Initial Catalog=master;User Id=dbpool;Password=Development!1;TrustServerCertificate=True;"
         Invoke-Sqlcmd -ConnectionString $master -Query "SELECT SUSER_SNAME() AS TheLogin, SERVERPROPERTY('MachineName') AS TheMachine, @@VERSION AS TheVersion" | Format-List
