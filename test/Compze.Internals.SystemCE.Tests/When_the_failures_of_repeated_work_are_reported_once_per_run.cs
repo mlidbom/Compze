@@ -63,14 +63,12 @@ public class When_the_failures_of_repeated_work_are_reported_once_per_run
 
    public class and_no_way_to_report_the_recovery_is_given : When_the_failures_of_repeated_work_are_reported_once_per_run
    {
-      readonly IFailuresReportedOncePerRun _failuresWithNoRecoveryReported;
-
       public and_no_way_to_report_the_recovery_is_given()
       {
-         _failuresWithNoRecoveryReported = IFailuresReportedOncePerRun.New(failure => _reported.Add($"failed: {failure.Message}"));
-         _failuresWithNoRecoveryReported.Report(new IOException("The file is locked."));
-         _failuresWithNoRecoveryReported.ARoundSucceeded();
-         _failuresWithNoRecoveryReported.Report(new IOException("The file is locked."));
+         var failuresWithNoRecoveryReported = IFailuresReportedOncePerRun.New(failure => _reported.Add($"failed: {failure.Message}"));
+         failuresWithNoRecoveryReported.Report(new IOException("The file is locked."));
+         failuresWithNoRecoveryReported.ARoundSucceeded();
+         failuresWithNoRecoveryReported.Report(new IOException("The file is locked."));
       }
 
       [XF] public void the_failures_are_reported_once_for_each_run_and_nothing_of_the_recovery() =>

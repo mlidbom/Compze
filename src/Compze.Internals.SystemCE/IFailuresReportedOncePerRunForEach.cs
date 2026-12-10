@@ -7,7 +7,7 @@ namespace Compze.Internals.SystemCE;
 ///<remarks>It keeps a thing's run only while the run is under way: a thing whose work succeeds, or that is forgotten, takes no room.<br/>
 /// Two failures are the same, and rounds may be reported from any thread, as <see cref="IFailuresReportedOncePerRun"/> says.</remarks>
 ///<typeparam name="TThing">What the work is done for, such as a file's path.</typeparam>
-public interface IFailuresReportedOncePerRunForEach<TThing> where TThing : notnull
+public interface IFailuresReportedOncePerRunForEach<in TThing> where TThing : notnull
 {
    //review-naming: IFailuresReportedOncePerRunForEach, Report, ARoundSucceeded, Forget, and New's parameters reportAFailure and
    //   reportTheRecovery.
