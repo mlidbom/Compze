@@ -14,8 +14,8 @@ namespace Compze.Teventive.Specifications.TestInfrastructure;
 /// <summary>
 /// Code a consumer of Compze.Teventive writes, compiled as the consumer's build compiles it: with the analyzers Compze.Teventive's and<br/>
 /// Compze.Tessaging.Abstractions' packages give their consumers' compilers, and with the .NET SDK's warnings that the structure of<br/>
-/// tevents breaks on purpose turned on: CA1715, CA1034 and CA1812. The warnings of the structure of a taggregate's tevents,<br/>
-/// CompzeTeventive0001 to CompzeTeventive0008, are off by default, so it turns them on, as a consumer's .editorconfig does.
+/// tevents breaks on purpose turned on: CA1715, CA1034 and CA1812. The warnings of the structure of tevents, CompzeTeventive0001 to<br/>
+/// CompzeTeventive0014, are off by default, so it turns them on, as a consumer's .editorconfig does.
 /// </summary>
 /// <remarks>
 /// The consumer's code may use Compze.Teventive's types, Tessaging's tessage types and Compze.Abstractions' without imports. A<br/>
@@ -26,7 +26,7 @@ static class ConsumerBuild
 {
    const string WarningsOfTheTeventStructure = "CompzeTeventive";
    static readonly ImmutableArray<string> TheSdksWarningsTheStructureBreaks = ["CA1715", "CA1034", "CA1812"];
-   static readonly ImmutableArray<string> TheTeventStructureWarnings = [..Enumerable.Range(1, 8).Select(it => $"{WarningsOfTheTeventStructure}{it:D4}")];
+   static readonly ImmutableArray<string> TheTeventStructureWarnings = [..Enumerable.Range(1, 14).Select(it => $"{WarningsOfTheTeventStructure}{it:D4}")];
 
    static readonly Lazy<ImmutableArray<DiagnosticAnalyzer>> Analyzers = new(TheSdksWarningsTheStructureBreaksAndThePackagesAnalyzers);
 
@@ -69,6 +69,18 @@ static class ConsumerBuild
       var (source, compilation) = inAnotherAssembly is null
                                      ? Compiled("Consumer", code)
                                      : Compiled("ConsumersOtherAssembly", inAnotherAssembly, Compiled("Consumer", code).Compilation.ToMetadataReference());
+      return [..(await WarningsOf(compilation, reportSuppressed: false))
+                .Where(it => it.Id.StartsWith(WarningsOfTheTeventStructure, StringComparison.Ordinal))
+                .Select(it => $"{it.Id} at {TheCodeAt(it, source)}")];
+   }
+
+   /// <summary>
+   /// As <see cref="TeventStructureWarningsCompiling(string)"/>, for a consumer that references Tessaging's tessage types and not<br/>
+   /// Compze.Teventive, as a project that declares only plain tevents does: <paramref name="code"/> may use no Compze.Teventive type.
+   /// </summary>
+   public static async Task<IReadOnlyList<string>> TeventStructureWarningsCompilingWithoutCompzeTeventive(string code)
+   {
+      var (source, compilation) = Compiled("Consumer", code, referencesCompzeTeventive: false);
       return [..(await WarningsOf(compilation, reportSuppressed: false))
                 .Where(it => it.Id.StartsWith(WarningsOfTheTeventStructure, StringComparison.Ordinal))
                 .Select(it => $"{it.Id} at {TheCodeAt(it, source)}")];
@@ -149,7 +161,7 @@ static class ConsumerBuild
       var compzeTessagingAbstractionsAnalyzers = AnalyzersIn(Path.Combine(AppContext.BaseDirectory, "Compze.Tessaging.Abstractions.Analyzers.dll"));
       sdkAnalyzers.Must().NotBeEmpty();
       compzeTeventivesAnalyzers.Must().HaveCount(4);
-      compzeTessagingAbstractionsAnalyzers.Must().HaveCount(1);
+      compzeTessagingAbstractionsAnalyzers.Must().HaveCount(2);
       return [..sdkAnalyzers, ..compzeTeventivesAnalyzers, ..compzeTessagingAbstractionsAnalyzers];
    }
 

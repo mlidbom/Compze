@@ -90,4 +90,32 @@ public class are_suppressed
                                                     }
                                                     """))
      .Must().SequenceEqual(["CA1812 at ProductTevent is suppressed", "CA1812 at ProductListPriceTevent is suppressed"]);
+
+   [XF] public async Task as_CA1034_on_the_getter_and_setter_of_a_tentitys_id_nested_in_the_tentitys_tevent_class() =>
+      (await ConsumerBuild.TheSdksWarningsCompiling("""
+                                                    public interface IUserTevent : ITaggregateTevent
+                                                    {
+                                                       interface Address : IUserTevent
+                                                       {
+                                                          EntityId AddressId { get; }
+
+                                                          interface Added : Address;
+                                                       }
+                                                    }
+
+                                                    public abstract class UserTevent : TaggregateTevent, IUserTevent
+                                                    {
+                                                       public abstract class Address : UserTevent, IUserTevent.Address
+                                                       {
+                                                          public EntityId AddressId { get; private set; } = null!;
+
+                                                          public class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<Address, IUserTevent.Address>
+                                                          {
+                                                             public void SetEntityId(Address tevent, EntityId id) => tevent.AddressId = id;
+                                                             public EntityId GetId(IUserTevent.Address tevent) => tevent.AddressId;
+                                                          }
+                                                       }
+                                                    }
+                                                    """))
+     .Must().Satisfy(it => it.Contains("CA1034 at IdGetterSetter is suppressed") && !it.Any(warning => warning.EndsWith("warns", StringComparison.Ordinal)));
 }

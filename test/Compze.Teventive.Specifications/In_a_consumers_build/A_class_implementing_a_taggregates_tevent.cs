@@ -39,7 +39,7 @@ public class A_class_implementing_a_taggregates_tevent
                                                                                  """))
      .Must().SequenceEqual(["CompzeTeventive0004 at RenamedByAnImport"]);
 
-   [XF] public async Task in_another_assembly_than_the_hierarchy_gets_CompzeTeventive0005_at_its_name() =>
+   [XF] public async Task in_another_assembly_than_its_taggregates_tevent_interfaces_gets_CompzeTeventive0005_at_its_name() =>
       (await ConsumerBuild.TeventStructureWarningsCompiling(ConsumerCode.AUser, inAnotherAssembly: """
                                                                                                     public sealed class TitlesChanged : UserTevent, IUserTevent.Profile
                                                                                                     {
@@ -49,9 +49,15 @@ public class A_class_implementing_a_taggregates_tevent
 
    [XF] public async Task of_a_taggregate_inheriting_another_in_another_assembly_gets_none() =>
       (await ConsumerBuild.TeventStructureWarningsCompiling(ConsumerCode.AnAnimalAndACatInheritingIt, inAnotherAssembly: """
-                                                                                                                          public interface IDogTevent : IAnimalTevent;
+                                                                                                                          public interface IDogTevent : IAnimalTevent
+                                                                                                                          {
+                                                                                                                             interface Barked : IDogTevent;
+                                                                                                                          }
 
-                                                                                                                          public class DogTevent : AnimalTevent, IDogTevent;
+                                                                                                                          public abstract class DogTevent : AnimalTevent, IDogTevent
+                                                                                                                          {
+                                                                                                                             public class Barked : DogTevent, IDogTevent.Barked;
+                                                                                                                          }
 
                                                                                                                           public class Dog : Animal
                                                                                                                           {
@@ -69,27 +75,24 @@ public class A_class_implementing_a_taggregates_tevent
                                                                                                       """))
      .Must().SequenceEqual(["CompzeTeventive0004 at Hissed"]);
 
-   [XF] public async Task that_implements_two_tevent_interfaces_of_one_hierarchy_that_extend_its_root_from_a_class_nested_in_it_gets_none_of_the_warnings_of_a_tevent_class() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling("""
-                                                            public interface IUserTevent : ITaggregateTevent
-                                                            {
-                                                               public static class PropertyUpdated
-                                                               {
-                                                                  public interface Email : IUserTevent;
-                                                                  public interface Password : IUserTevent;
-                                                               }
-                                                            }
-
-                                                            public abstract class UserTevent : TaggregateTevent, IUserTevent
-                                                            {
-                                                               public class Registered : UserTevent, IUserTevent.PropertyUpdated.Email, IUserTevent.PropertyUpdated.Password;
-                                                            }
-                                                            """))
-     .Must().SequenceEqual(["CompzeTeventive0002 at PropertyUpdated"]);
-
-   [XF] public async Task that_implements_the_tevents_of_two_taggregates_gets_CompzeTeventive0006_at_its_name() =>
+   [XF] public async Task that_implements_the_tevents_of_two_taggregates_gets_CompzeTeventive0004_and_CompzeTeventive0011_at_its_name() =>
       (await ConsumerBuild.TeventStructureWarningsCompiling(ConsumerCode.AUser + ConsumerCode.AnAnimalAndACatInheritingIt + """
                                                                                                                              public class BornAsAUser : AnimalTevent, IAnimalTevent.Born, IUserTevent.Profile;
                                                                                                                              """))
-     .Must().SequenceEqual(["CompzeTeventive0006 at BornAsAUser"]);
+     .Must().SequenceEqual(["CompzeTeventive0004 at BornAsAUser", "CompzeTeventive0011 at BornAsAUser"]);
+
+   [XF] public async Task that_does_not_derive_from_the_class_implementing_the_root_is_told_to_derive_from_that_class() =>
+      (await ConsumerBuild.TeventStructureWarningMessagesCompiling(ConsumerCode.AUser + """
+                                                                                        public class RenamedByAnImport(string name) : TaggregateTevent, IUserTevent.Profile.Renamed
+                                                                                        {
+                                                                                           public string Name { get; } = name;
+                                                                                        }
+                                                                                        """))
+     .Must().Satisfy(it => it.Count == 1 && it[0].Contains("If the taggregate is to publish 'RenamedByAnImport', derive it from 'UserTevent'.", StringComparison.Ordinal));
+
+   [XF] public async Task of_a_taggregate_inheriting_another_is_told_to_derive_from_the_class_implementing_its_own_root() =>
+      (await ConsumerBuild.TeventStructureWarningMessagesCompiling(ConsumerCode.AnAnimalAndACatInheritingIt + """
+                                                                                                             public class Hissed : TaggregateTevent, ICatTevent;
+                                                                                                             """))
+     .Must().Satisfy(it => it.Count == 1 && it[0].Contains("If the taggregate is to publish 'Hissed', derive it from 'CatTevent'.", StringComparison.Ordinal));
 }
