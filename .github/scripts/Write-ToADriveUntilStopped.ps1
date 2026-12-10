@@ -48,5 +48,7 @@ try {
 }
 finally {
     Remove-Item -Recurse -Force $folder
-    Write-Host ("Wrote {0:N0} MB to {1}: in {2:N0} s, {3:N0} MB a second." -f ($written / 1MB), $Drive, $started.Elapsed.TotalSeconds, ($written / 1MB) / [Math]::Max(1, $started.Elapsed.TotalSeconds))
+    $megabytes = $written / 1MB
+    $seconds = [Math]::Max(1.0, $started.Elapsed.TotalSeconds)
+    Write-Host ("Wrote {0:N0} MB to {1}: in {2:N0} s, {3:N0} MB a second." -f $megabytes, $Drive, $seconds, ($megabytes / $seconds))
 }
