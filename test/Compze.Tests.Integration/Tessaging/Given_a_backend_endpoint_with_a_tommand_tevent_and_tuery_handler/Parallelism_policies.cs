@@ -1,5 +1,5 @@
+using Compze.Threading.Tasks;
 using Compze.DependencyInjection;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
@@ -25,7 +25,7 @@ public class Parallelism_policies : EndpointHostTestBase
    [PCT] public async Task Five_tuery_handlers_can_execute_in_parallel_when_using_Tuery()
    {
       TueryHandlerThreadGate.Close();
-      var tasks = 1.Through(5).Select(_ => TaskCE.RunOnDedicatedThreadAsync(() => Navigator.Get(new MyTuery()))).ToList();
+      var tasks = 1.Through(5).Select(_ => Task.RunOnDedicatedThreadAsync(() => Navigator.Get(new MyTuery()))).ToList();
 
       await TueryHandlerThreadGate.AwaitQueueLengthEqualToAsync(5);
       TueryHandlerThreadGate.Open();

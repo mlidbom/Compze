@@ -1,6 +1,6 @@
+using Compze.Threading.Tasks;
 using System.Data.Common;
 using System.Globalization;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tests.Infrastructure.Matrix;
@@ -23,7 +23,7 @@ public class When_a_new_memory_image_loads_while_the_database_is_finishing_a_wri
       command.CommandText = "DELETE FROM MemoryImageStateStoreTaggregate";
       (await command.ExecuteNonQueryAsync()).Must().Be(1);
 
-      var reading = TaskCE.RunOnDedicatedThreadAsync(() => ReaderOf(successor).TryGet<StoredVocab>(VocabId, out _));
+      var reading = Task.RunOnDedicatedThreadAsync(() => ReaderOf(successor).TryGet<StoredVocab>(VocabId, out _));
       try
       {
          await WaitForTheDatabaseToBlockTheReader(command, reading);

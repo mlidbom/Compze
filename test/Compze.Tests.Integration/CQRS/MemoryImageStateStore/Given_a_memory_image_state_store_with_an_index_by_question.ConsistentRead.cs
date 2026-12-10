@@ -1,6 +1,6 @@
+using Compze.Threading.Tasks;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
@@ -21,7 +21,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
          InUnitOfWorkWithItsUpdater(updater => StoredVocab.Create(updater, second, "taberu"));
          var commitPrepared = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
          var commitReturned = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
-         var writer = TaskCE.RunOnDedicatedThreadAsync(() =>
+         var writer = Task.RunOnDedicatedThreadAsync(() =>
          {
             InUnitOfWorkWithItsUpdater(updater =>
             {

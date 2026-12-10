@@ -1,5 +1,5 @@
+using Compze.Threading.Tasks;
 using System.Transactions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
@@ -20,7 +20,7 @@ sealed class ParticipantThatBeginsDisposingAMemoryImageWhileItsWriteIsUnderWay(A
 
    public void Prepare(PreparingEnlistment preparingEnlistment)
    {
-      Disposal = TaskCE.RunOnDedicatedThreadAsync(_disposeTheMemoryImage);
+      Disposal = Task.RunOnDedicatedThreadAsync(_disposeTheMemoryImage);
       Thread.Sleep(TimeGivenTheDisposalBeforeTheCommit);
       TheDisposalEndedBeforeTheCommit = Disposal.IsCompleted;
       preparingEnlistment.Prepared();

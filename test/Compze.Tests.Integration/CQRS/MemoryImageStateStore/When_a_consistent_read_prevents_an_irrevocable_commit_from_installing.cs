@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Teventive.MemoryImageStateStore;
@@ -26,7 +26,7 @@ public class When_a_consistent_read_prevents_an_irrevocable_commit_from_installi
       if(Environment.GetEnvironmentVariable(ChildProcess) != "yes") return;
       var readStarted = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
       var holdingTheRead = IThreadGate.NewClosed(WaitTimeout.Infinite);
-      var reading = TaskCE.RunOnDedicatedThreadAsync(() => MemoryImage.ConsistentRead(() =>
+      var reading = Task.RunOnDedicatedThreadAsync(() => MemoryImage.ConsistentRead(() =>
       {
          readStarted.AwaitPassThrough();
          holdingTheRead.AwaitPassThrough();

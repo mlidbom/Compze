@@ -1,3 +1,4 @@
+using Compze.Threading.Tasks;
 using System.Diagnostics;
 using System.Data.Common;
 using System.Transactions;
@@ -6,7 +7,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using static Compze.Hosting.Testing.Wiring.ContainerCloner;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -130,7 +130,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          var prepared = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
          var loadStarted = IThreadGate.NewOpen(WaitTimeout.Seconds(15));
          var loaded = IThreadGate.NewOpen(WaitTimeout.Seconds(15));
-         var writer = TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWorkOf(TheFirst, store =>
+         var writer = Task.RunOnDedicatedThreadAsync(() => InUnitOfWorkOf(TheFirst, store =>
          {
             store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat");
             new VolatileLambdaTransactionParticipant(onPrepare: () => prepared.AwaitPassThrough()).EnsureEnlistedInAnyAmbientTransaction();
@@ -142,7 +142,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          {
             await prepared.AwaitQueueLengthEqualToAsync(1);
             EndTheLockSession();
-            load = TaskCE.RunOnDedicatedThreadAsync(() =>
+            load = Task.RunOnDedicatedThreadAsync(() =>
             {
                loadStarted.AwaitPassThrough();
                meaning = ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Meaning;
@@ -288,7 +288,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         var theSecondsFirstUse = TaskCE.RunOnDedicatedThreadAsync(() => _questionTheSecondRead = ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Question);
+         var theSecondsFirstUse = Task.RunOnDedicatedThreadAsync(() => _questionTheSecondRead = ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Question);
          await Task.Delay(TimeSpan.FromMilliseconds(300)); //The second has begun waiting by then, far more often than not; if not, it takes the free tables later.
          DisposeTheFirst();
          await theSecondsFirstUse.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the second memory image's first use, waiting for the first to release the tables");

@@ -1,3 +1,4 @@
+using Compze.Threading.Tasks;
 using Compze.Must;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Internals.SystemCE.Tests.ThreadingCE.Async;
@@ -17,7 +18,7 @@ public class A_reentrant_async_lock
    {
       var asyncLock = IAsyncLockCE.WithDefaultTimeout();
       var inside = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
-      var holder = TaskCE.RunOnDedicatedThreadAsync(() => asyncLock.Locked(inside.AwaitPassThrough));
+      var holder = Task.RunOnDedicatedThreadAsync(() => asyncLock.Locked(inside.AwaitPassThrough));
       inside.AwaitQueueLengthEqualTo(1);
       try { return ABlockedCaller.CompletesAfter(() => asyncLock.Locked(() => 42), () => inside.Open()); }
       finally { holder.WaitUnwrappingException(); }

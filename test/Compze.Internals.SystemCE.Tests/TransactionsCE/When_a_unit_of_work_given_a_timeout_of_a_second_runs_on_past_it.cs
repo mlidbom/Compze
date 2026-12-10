@@ -1,6 +1,6 @@
+using Compze.Threading.Tasks;
 using System.Diagnostics;
 using System.Transactions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
@@ -68,7 +68,7 @@ public abstract class When_a_unit_of_work_given_a_timeout_of_a_second_runs_on_pa
       static readonly TimeSpan HowLongTheThreadsStartTransactions = TimeSpan.FromSeconds(1.5);
 
       protected override async Task InitializeAsyncInternal() =>
-         await RunTheUnitOfWorkAsync(() => Task.WhenAll(1.Through(16).Select(_ => TaskCE.RunOnDedicatedThreadAsync(StartTransactionsWithEverLongerTimeouts))));
+         await RunTheUnitOfWorkAsync(() => Task.WhenAll(1.Through(16).Select(_ => Task.RunOnDedicatedThreadAsync(StartTransactionsWithEverLongerTimeouts))));
 
       [XF] public void its_transaction_is_rolled_back_at_its_timeout() => StatusOfItsTransactionAsTheActionEnded.Must().Be(TransactionStatus.Aborted);
       [XF] public void it_throws_a_TransactionAbortedException_caused_by_a_TimeoutException() => WhatTheUnitOfWorkThrew.Must().Satisfy(it => it is TransactionAbortedException { InnerException: TimeoutException });

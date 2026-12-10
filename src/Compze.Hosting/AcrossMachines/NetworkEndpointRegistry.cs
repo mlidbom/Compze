@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Sockets;
 using Compze.Hosting.AcrossMachines._private;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging._internal.Transport.Tcp;
 using Compze.Tessaging.Endpoints;
@@ -48,7 +47,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    {
       _registryName = registryName;
       _registryServerListensAt = registryServerListensAt;
-      _participating = TaskCE.RunOnDedicatedThreadAsync(ParticipateUntilDisposed);
+      _participating = Task.RunOnDedicatedThreadAsync(ParticipateUntilDisposed);
    }
 
    ///<summary>The addresses of every endpoint announced in the registry by a process the server is connected to. None while<br/>

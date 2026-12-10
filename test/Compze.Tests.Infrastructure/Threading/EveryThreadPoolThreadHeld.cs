@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using Compze.Contracts;
-using Compze.Internals.SystemCE.ThreadingCE;
 using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
@@ -59,7 +58,7 @@ public static class EveryThreadPoolThreadHeld
       {
          running = new CallOnAThreadOfItsOwn<TResult>(call);
          if(running.TryAwaitFinishing(within)) return running.Outcome();
-         poolWhileTheCallWasLate = ThreadPoolCE.DescribeState();
+         poolWhileTheCallWasLate = ThreadPool.DescribeState();
          var dumping = Stopwatch.StartNew();
          dumpWhileTheCallWasLate = TestProcessDump.Write("a call late with every thread-pool thread held");
          var writingTheDumpTook = dumping.Elapsed;
@@ -120,15 +119,15 @@ public static class EveryThreadPoolThreadHeld
          ThreadPool.GetMinThreads(out _minimumWorkerThreads, out _minimumIoThreads);
          ThreadPool.GetMaxThreads(out _maximumWorkerThreads, out _maximumIoThreads);
          var held = Math.Max(Math.Max(Environment.ProcessorCount, _minimumWorkerThreads), ThreadPool.ThreadCount);
-         State.Assert(ThreadPool.SetMaxThreads(held, _maximumIoThreads), () => $"The pool refused {held} as its maximum number of worker threads. {ThreadPoolCE.DescribeState()}");
-         State.Assert(ThreadPool.SetMinThreads(held, _minimumIoThreads), () => $"The pool refused {held} as its minimum number of worker threads. {ThreadPoolCE.DescribeState()}");
+         State.Assert(ThreadPool.SetMaxThreads(held, _maximumIoThreads), () => $"The pool refused {held} as its maximum number of worker threads. {ThreadPool.DescribeState()}");
+         State.Assert(ThreadPool.SetMinThreads(held, _minimumIoThreads), () => $"The pool refused {held} as its minimum number of worker threads. {ThreadPool.DescribeState()}");
 
          var toBlock = ThreadsLeftToBlock(held);
          for(var index = 0; index < toBlock; index++) ThreadPool.UnsafeQueueUserWorkItem(_ => Block(), null);
          if(_monitor.TryAwait(() => _blocked == toBlock, waitTimeout: PatienceForBlockingEveryThread)) return;
 
          Dispose();
-         throw new TimeoutException($"Only {_monitor.Read(() => _blocked)} of the pool's {toBlock} other worker threads were blocked within {PatienceForBlockingEveryThread}: something else keeps them busy. {ThreadPoolCE.DescribeState()}");
+         throw new TimeoutException($"Only {_monitor.Read(() => _blocked)} of the pool's {toBlock} other worker threads were blocked within {PatienceForBlockingEveryThread}: something else keeps them busy. {ThreadPool.DescribeState()}");
       }
 
       ///<summary>A thread-pool thread that creates the hold is one of the <paramref name="held"/> threads already: it waits here,<br/>

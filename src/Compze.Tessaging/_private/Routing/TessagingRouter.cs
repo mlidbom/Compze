@@ -103,7 +103,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
       cancellationToken.ThrowIfCancellationRequested();
       //With no registry declared there is no membership to converge on - the endpoint connects to no other endpoint - so there is nothing to keep reconciling.
       if(endpointRegistry is not null)
-         _reconcileLoop = TaskCE.RunAsync(ReconcileLoopAsync);
+         _reconcileLoop = Task.RunOnThreadPoolAsync(ReconcileLoopAsync);
    }
 
    ///<summary>Waits until the registry signals that membership may have changed — or <see cref="ReconcileLivenessInterval"/><br/>
@@ -122,7 +122,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
       {
          try
          {
-            await TaskCE.RunOnDedicatedThreadAsync(() => _endpointRegistry!.AwaitPossibleMembershipChange(ReconcileLivenessInterval, _reconcileLoopCancellation.Token)).caf();
+            await Task.RunOnDedicatedThreadAsync(() => _endpointRegistry!.AwaitPossibleMembershipChange(ReconcileLivenessInterval, _reconcileLoopCancellation.Token)).caf();
             if(_reconcileLoopCancellation.IsCancellationRequested) return;
             await ReconcileConnectionsAsync(_reconcileLoopCancellation.Token).caf();
          }

@@ -1,3 +1,4 @@
+using Compze.Threading.Tasks;
 using System.Collections.ObjectModel;
 using System.Transactions;
 using Compze.Abstractions;
@@ -12,7 +13,6 @@ using Compze.Tests.Infrastructure.SystemCE;
 using Compze.Internals.SystemCE.TransactionsCE.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
@@ -439,7 +439,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
       var changeEmailSection = IGatedCodeSection.NewClosed(WaitTimeout.Seconds(30), "changeEmailSection");
 
       const int threads = 2;
-      var tasks = 1.Through(threads).Select(_ => TaskCE.RunOnDedicatedThreadAsync(UpdateEmail)).ToArray();
+      var tasks = 1.Through(threads).Select(_ => Task.RunOnDedicatedThreadAsync(UpdateEmail)).ToArray();
 
       await getHistorySection.LetOneThreadPassAsync();
       await changeEmailSection.LetOneThreadEnterAndReachExitAsync();
@@ -483,7 +483,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
       var firstWasCompletingWhenTheSecondGotItsAnswer = false;
       var secondFoundTheUser = false;
 
-      var first = TaskCE.RunOnDedicatedThreadAsync(() => UseInTransactionalScope(session =>
+      var first = Task.RunOnDedicatedThreadAsync(() => UseInTransactionalScope(session =>
       {
          session.TryGetForUpdate(userId, out User? _).Must().BeFalse();
          firstHasLookedForTheUser.AwaitPassThrough();
@@ -493,7 +493,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
       }));
       await firstHasLookedForTheUser.AwaitPassedThroughCountEqualToAsync(1);
 
-      var second = TaskCE.RunOnDedicatedThreadAsync(() => UseInTransactionalScope(session =>
+      var second = Task.RunOnDedicatedThreadAsync(() => UseInTransactionalScope(session =>
       {
          secondFoundTheUser = session.TryGetForUpdate(userId, out User? _);
          firstWasCompletingWhenTheSecondGotItsAnswer = Volatile.Read(ref firstIsCompleting);
@@ -521,7 +521,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
 
       const int threads = 2;
 
-      var tasks = 1.Through(threads).Select(_ => TaskCE.RunOnDedicatedThreadAsync(UpdateEmail)).ToArray();
+      var tasks = 1.Through(threads).Select(_ => Task.RunOnDedicatedThreadAsync(UpdateEmail)).ToArray();
 
       changeEmailSection.EntranceGate.Open();
       await changeEmailSection.EntranceGate.AwaitPassedThroughCountEqualToAsync(2);

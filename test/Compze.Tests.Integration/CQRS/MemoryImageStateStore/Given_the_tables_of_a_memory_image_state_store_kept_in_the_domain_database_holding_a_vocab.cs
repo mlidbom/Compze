@@ -1,3 +1,4 @@
+using Compze.Threading.Tasks;
 using System.Data.Common;
 using System.Globalization;
 using System.Transactions;
@@ -5,7 +6,6 @@ using Compze.Abstractions;
 using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Engine.Wiring;
@@ -196,7 +196,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
          {
             await holding.AwaitQueueLengthEqualToAsync(1);
             var memoryImage = ANewMemoryImage();
-            load = TaskCE.RunOnDedicatedThreadAsync(() =>
+            load = Task.RunOnDedicatedThreadAsync(() =>
             {
                _theMemoryImageLoadedTheVocab = ReaderOf(memoryImage).TryGet<StoredVocab>(VocabId, out _);
                loaded.AwaitPassThrough();

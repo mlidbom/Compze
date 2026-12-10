@@ -1,5 +1,4 @@
 using System.Data;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Threading.Tasks;
@@ -47,7 +46,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
       _throwTheSessionAway = throwTheSessionAway;
       _onLostWhileHeld = onLostWhileHeld;
       _isCommandCancellation = isCommandCancellation;
-      _keepaliveLoop = TaskCE.RunAsync(KeepTheSessionAliveUntilReleasedAsync);
+      _keepaliveLoop = Task.RunOnThreadPoolAsync(KeepTheSessionAliveUntilReleasedAsync);
    }
 
    async Task KeepTheSessionAliveUntilReleasedAsync()

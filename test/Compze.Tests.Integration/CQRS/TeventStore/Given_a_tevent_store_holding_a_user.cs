@@ -1,10 +1,10 @@
+using Compze.Threading.Tasks;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Teventive.TaggregateStores;
@@ -52,7 +52,7 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
    /// of its own, as each waits for the user's lock blocking its thread: on thread-pool threads, they would starve the pool.</summary>
    async Task EachGetTheUserForUpdateAndChangeItsEmailAtOnce() =>
       await Task.WhenAll(Enumerable.Range(0, UnitsOfWork)
-                                   .Select(number => TaskCE.RunOnDedicatedThreadAsync(
+                                   .Select(number => Task.RunOnDedicatedThreadAsync(
                                               () => InUnitOfWork(taggregates => taggregates.GetForUpdate<User>(_userId).ChangeEmail($"user{number}@example.com")))));
 
    ///<summary>Each of <see cref="UnitsOfWork"/> units of work, started on a thread-pool thread, as an ASP.NET Core route's is, gets the user for<br/>
@@ -146,7 +146,7 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         _heldUnitOfWork = TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
+         _heldUnitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
          {
             Transaction.Current._assert().NotNull().TransactionCompleted += (_, _) => _completionOfTheHeldUnitOfWork.AwaitPassThrough();
             taggregates.GetForUpdate<User>(_userId).ChangeEmail("held@example.com");

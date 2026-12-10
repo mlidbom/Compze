@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
@@ -475,7 +475,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
          using var letTheFirstCommit = new ManualResetEventSlim();
-         var first = TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
+         var first = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
          {
             var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
             _theFirstUnitOfWorkHasTheVocab.Set();

@@ -1,6 +1,6 @@
+using Compze.Threading.Tasks;
 using System.Globalization;
 using System.Transactions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
@@ -42,7 +42,7 @@ public class A_transaction_on_the_connection_another_transactions_completion_ret
 
       using(new WhenSqlClientHasClosedTheConnectionThatRan(TheFirstTransactionsCommand, () =>
             {
-               secondTransaction = TaskCE.RunOnDedicatedThreadAsync(() => TransactionScopeCe.Execute(() =>
+               secondTransaction = Task.RunOnDedicatedThreadAsync(() => TransactionScopeCe.Execute(() =>
                {
                   _secondTransactionsSession = _database.ExecuteScalar("SELECT @@SPID");
                   theSecondTransactionHasItsConnection.Open();

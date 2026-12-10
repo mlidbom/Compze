@@ -1,7 +1,7 @@
+using Compze.Threading.Tasks;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -23,7 +23,7 @@ namespace Compze.Tessaging.Specifications.TessageBus;
 /// completed on: such a thread may end meanwhile, and Windows cancels the I/O a thread began when it ends.</summary>
 ///<remarks>The blocking work takes a tenth of a second, so that the handler's await has registered its continuation before the<br/>
 /// work's task completes, and the handler resumes on the work's thread. The work's thread is started as code outside Compze may start<br/>
-/// one, through the BCL, whose task runs its continuations on that thread: <see cref="TaskCE.RunOnDedicatedThreadAsync(Action)"/>'s<br/>
+/// one, through the BCL, whose task runs its continuations on that thread: <see cref="Task.RunOnDedicatedThreadAsync(Action)"/>'s<br/>
 /// task runs them on the thread pool, and the handler would complete its task there.</remarks>
 public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_threads_of_their_own : UniversalTestBase
 {

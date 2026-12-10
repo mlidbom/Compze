@@ -1,9 +1,9 @@
+using Compze.Threading.Tasks;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
@@ -95,7 +95,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
          Files.WriteAllText(VocabFile, SerializedVocab(VocabId, "taberu", "to eat"));
          var loadStarted = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
          var loadReturned = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
-         var reloading = TaskCE.RunOnDedicatedThreadAsync(() =>
+         var reloading = Task.RunOnDedicatedThreadAsync(() =>
          {
             store.LoadFromStorage(() => loadStarted.AwaitPassThrough());
             loadReturned.AwaitPassThrough();

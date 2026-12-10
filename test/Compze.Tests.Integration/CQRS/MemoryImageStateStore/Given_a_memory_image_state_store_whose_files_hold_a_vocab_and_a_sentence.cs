@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 using System.Collections.Concurrent;
 using System.Transactions;
 using Compze.Abstractions;
@@ -399,7 +399,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          //The unit of work records, as the last thing it does before it commits, whether the write has returned: a write that
          //waits for it can't have. Whether its task has completed when the write returns can't tell: the write may return between
          //the unit of work leaving the store and its task being marked completed.
-         var unitOfWork = TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
+         var unitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
          {
             var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
             _theUnitOfWorkHasTheVocab.Set();
@@ -451,7 +451,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         var unitOfWork = TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
+         var unitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
          {
             var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
             _theUnitOfWorkHasTheVocab.Set();
@@ -484,7 +484,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
    public class when_a_waiting_units_transaction_times_out : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
       [PCT] public Task a_synchronous_get_for_update_fails_identifying_the_vocab() =>
-         AssertTheTransactionEndsTheWait(HoldTheVocab, taggregates => TaskCE.RunOnDedicatedThreadAsync(() => taggregates.GetForUpdate<StoredVocab>(VocabId)), $"taggregate {VocabId}");
+         AssertTheTransactionEndsTheWait(HoldTheVocab, taggregates => Task.RunOnDedicatedThreadAsync(() => taggregates.GetForUpdate<StoredVocab>(VocabId)), $"taggregate {VocabId}");
 
       [PCT] public Task an_asynchronous_get_for_update_fails_identifying_the_vocab() =>
          AssertTheTransactionEndsTheWait(HoldTheVocab, taggregates => taggregates.GetForUpdateAsync<StoredVocab>(VocabId), $"taggregate {VocabId}");
@@ -504,7 +504,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          _ = CommittedVocab; //All three waits are on a store that has finished its first load.
          using var holding = new ManualResetEventSlim();
          using var release = new ManualResetEventSlim();
-         var holder = TaskCE.RunOnDedicatedThreadAsync(() => hold(() =>
+         var holder = Task.RunOnDedicatedThreadAsync(() => hold(() =>
          {
             holding.Set();
             if(!release.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("The waiting unit of work did not finish while the holder was still running.");
@@ -549,7 +549,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          MemoryImageStateStore.LoadFromStorage(() =>
          {
             WriteTheVocabsFile(VocabId, "kuu", "to eat, rudely");
-            unitOfWork = TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine")));
+            unitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine")));
             Thread.Sleep(200); //Gives the unit of work time to begin, so that it would write the vocab committed before over the change, did it not wait.
          });
          await unitOfWork!;

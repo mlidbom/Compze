@@ -1,3 +1,4 @@
+using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
 
@@ -9,7 +10,7 @@ static class ABlockedCaller
    internal static TResult CompletesAfter<TResult>(Func<TResult> operation, Action releaseHolder)
    {
       var starting = new TaskCompletionSource<Thread>(TaskCreationOptions.RunContinuationsAsynchronously);
-      var result = TaskCE.RunOnDedicatedThreadAsync(() =>
+      var result = Task.RunOnDedicatedThreadAsync(() =>
       {
          starting.SetResult(Thread.CurrentThread);
          return operation();

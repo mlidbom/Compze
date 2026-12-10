@@ -53,7 +53,7 @@ static class TaskRunnerRegistrar
 
       public Task RunAsync(string taskName, Func<Task> asyncAction, Action? afterReportingFailure = null)
       {
-         var task = TaskCE.RunAsync(async () =>
+         var task = Task.RunOnThreadPoolAsync(async () =>
          {
             try
             {

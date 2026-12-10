@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Threading.Tasks;
 
 namespace Compze.Internals.Testing.Performance._private;
 
@@ -8,7 +8,7 @@ static class ThreadPoolCE
    {
       using var waitForAllThreadsToStart = new CountdownEvent(concurrentTaskCount);
 #pragma warning disable VSTHRD002 // Holding thread-pool threads until the pool has added enough of them is what this does.
-      Task.WaitAll(Enumerable.Range(1, concurrentTaskCount).Select(_ => TaskCE.RunAsync(() =>
+      Task.WaitAll(Enumerable.Range(1, concurrentTaskCount).Select(_ => Task.RunOnThreadPoolAsync(() =>
       {
          // ReSharper disable AccessToDisposedClosure
          waitForAllThreadsToStart.Signal(1);

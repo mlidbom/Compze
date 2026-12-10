@@ -1,6 +1,5 @@
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.TessageBus.AtLeastOnce;
 using Compze.Tessaging.TessageTypes;
@@ -19,7 +18,7 @@ abstract class NonTransactionalTommandRegistration
 
    internal static NonTransactionalTommandRegistration For<TTommand>(Func<TTommand, IScopeResolver, Func<TommandHandlerResult>> bind, TommandExecutionPolicy<TTommand> policy)
       where TTommand : IAtLeastOnceTommand =>
-      new Registration<TTommand>(policy, (tommand, scope, lifetime) => TaskCE.RunOnDedicatedThreadAsync(() =>
+      new Registration<TTommand>(policy, (tommand, scope, lifetime) => Task.RunOnDedicatedThreadAsync(() =>
       {
          try
          {

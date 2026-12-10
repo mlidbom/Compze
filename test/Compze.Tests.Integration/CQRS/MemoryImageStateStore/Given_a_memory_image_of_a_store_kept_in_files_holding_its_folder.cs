@@ -1,3 +1,4 @@
+using Compze.Threading.Tasks;
 using System.Diagnostics;
 using System.Transactions;
 using Compze.Abstractions;
@@ -5,7 +6,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -187,7 +187,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         var theSecondsFirstUse = TaskCE.RunOnDedicatedThreadAsync(() => _questionTheSecondRead = ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Question);
+         var theSecondsFirstUse = Task.RunOnDedicatedThreadAsync(() => _questionTheSecondRead = ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Question);
          await Task.Delay(TimeSpan.FromMilliseconds(300)); //The second has begun waiting by then, far more often than not; if not, it takes the free folder later.
          DisposeTheFirst();
          await theSecondsFirstUse.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the second memory image's first use, waiting for the first to release the folder");

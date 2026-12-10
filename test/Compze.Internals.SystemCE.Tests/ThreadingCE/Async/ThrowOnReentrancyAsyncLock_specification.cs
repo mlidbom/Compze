@@ -1,6 +1,6 @@
+using Compze.Threading.Tasks;
 using Compze.Contracts.Exceptions;
 using Compze.Internals.SystemCE.ThreadingCE.Async;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
 using Compze.Threading;
@@ -116,7 +116,7 @@ public class ThrowOnReentrancyAsyncLock_specification : UniversalTestBase
       [XF] public async Task another_flow_takes_the_lock_once_the_holder_has_released_it_after_the_refusal()
       {
          _lock.Locked(() => Invoking(() => _lock.Locked(() => {})).Must().Throw<StateAssertionFailedException>());
-         (await TaskCE.RunOnDedicatedThreadAsync(() => _lock.Locked(() => 42))).Must().Be(42);
+         (await Task.RunOnDedicatedThreadAsync(() => _lock.Locked(() => 42))).Must().Be(42);
       }
    }
 
@@ -141,10 +141,10 @@ public class ThrowOnReentrancyAsyncLock_specification : UniversalTestBase
 
       [XF] public async Task with_Locked_on_threads_of_their_own_the_second_waits_until_the_first_has_released_it()
       {
-         var first = TaskCE.RunOnDedicatedThreadAsync(() => _lock.Locked(_theFirstHolderReleases.AwaitPassThrough));
+         var first = Task.RunOnDedicatedThreadAsync(() => _lock.Locked(_theFirstHolderReleases.AwaitPassThrough));
          await _theFirstHolderReleases.AwaitQueueLengthEqualToAsync(1);
 
-         var second = TaskCE.RunOnDedicatedThreadAsync(() => _lock.Locked(_theSecondTookTheLock.AwaitPassThrough));
+         var second = Task.RunOnDedicatedThreadAsync(() => _lock.Locked(_theSecondTookTheLock.AwaitPassThrough));
          await TheSecondWaitsUntilTheFirstHasReleasedTheLock();
          await Task.WhenAll(first, second);
       }
@@ -189,7 +189,7 @@ public class ThrowOnReentrancyAsyncLock_specification : UniversalTestBase
       async Task TheLateWorkWaitsWhileAnotherFlowHoldsTheLock(Task lateWork)
       {
          var theOtherHolderReleases = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "theOtherHolderReleases");
-         var otherHolder = TaskCE.RunOnDedicatedThreadAsync(() => _lock.Locked(theOtherHolderReleases.AwaitPassThrough));
+         var otherHolder = Task.RunOnDedicatedThreadAsync(() => _lock.Locked(theOtherHolderReleases.AwaitPassThrough));
          await theOtherHolderReleases.AwaitQueueLengthEqualToAsync(1);
 
          _theLateWorkMayTakeTheLock.Open();
@@ -227,7 +227,7 @@ public class ThrowOnReentrancyAsyncLock_specification : UniversalTestBase
 
       [XF] public async Task LockedAsync_throws_AsyncLockTimeoutException()
       {
-         var holder = TaskCE.RunOnDedicatedThreadAsync(() => _lockWithAShortTimeout.Locked(_theHolderReleases.AwaitPassThrough));
+         var holder = Task.RunOnDedicatedThreadAsync(() => _lockWithAShortTimeout.Locked(_theHolderReleases.AwaitPassThrough));
          await _theHolderReleases.AwaitQueueLengthEqualToAsync(1);
 
          await InvokingAsync(async () => await _lockWithAShortTimeout.LockedAsync(async () => await Task.Yield())).Must().ThrowAsync<AsyncLockTimeoutException>();
@@ -238,7 +238,7 @@ public class ThrowOnReentrancyAsyncLock_specification : UniversalTestBase
 
       [XF] public async Task Locked_throws_AsyncLockTimeoutException()
       {
-         var holder = TaskCE.RunOnDedicatedThreadAsync(() => _lockWithAShortTimeout.Locked(_theHolderReleases.AwaitPassThrough));
+         var holder = Task.RunOnDedicatedThreadAsync(() => _lockWithAShortTimeout.Locked(_theHolderReleases.AwaitPassThrough));
          await _theHolderReleases.AwaitQueueLengthEqualToAsync(1);
 
          Invoking(() => _lockWithAShortTimeout.Locked(() => {})).Must().Throw<AsyncLockTimeoutException>();

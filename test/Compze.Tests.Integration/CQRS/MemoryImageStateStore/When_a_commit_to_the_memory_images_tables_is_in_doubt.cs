@@ -1,7 +1,7 @@
+using Compze.Threading.Tasks;
 using System.Data.Common;
 using System.Transactions;
 using Compze.DependencyInjection;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tests.Infrastructure.Matrix;
@@ -51,7 +51,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
       AddTheVocab();
       using var holdsTheVocab = new ManualResetEventSlim();
       using var mayCommit = new ManualResetEventSlim();
-      var writing = TaskCE.RunOnDedicatedThreadAsync(() => LoseTheAcknowledgementOfTheChange(() =>
+      var writing = Task.RunOnDedicatedThreadAsync(() => LoseTheAcknowledgementOfTheChange(() =>
       {
          holdsTheVocab.Set();
          if(!mayCommit.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException("The second unit of work did not reach the locked vocab.");

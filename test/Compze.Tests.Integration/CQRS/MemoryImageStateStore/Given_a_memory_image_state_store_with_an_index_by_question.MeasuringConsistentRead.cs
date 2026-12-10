@@ -1,8 +1,8 @@
+using Compze.Threading.Tasks;
 using System.Diagnostics;
 using System.Globalization;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Threading;
@@ -33,7 +33,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question
          Commit(100);
          for(var warmup = 0; warmup < 100; warmup++) store.ConsistentRead(ReadValues);
          var baseline = Commit(2_000);
-         var reading = TaskCE.RunOnDedicatedThreadAsync(() =>
+         var reading = Task.RunOnDedicatedThreadAsync(() =>
          {
             store.ConsistentRead(ReadValues);
             firstRead.AwaitPassThrough();

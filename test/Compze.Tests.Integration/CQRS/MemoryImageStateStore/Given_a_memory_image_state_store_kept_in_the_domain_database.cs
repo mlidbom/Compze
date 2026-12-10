@@ -1,3 +1,4 @@
+using Compze.Threading.Tasks;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.DbPool;
@@ -8,7 +9,6 @@ using Compze.Tests.Infrastructure.Matrix;
 using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using Compze.Internals.Testing;
 using Compze.Internals.SystemCE.TransactionsCE.Testing;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Must;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
@@ -195,7 +195,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
          //Each unit of work on a thread of its own, as a test's blocking actors are: forty of them blocked on thread-pool threads
          //starved the pool, and on Linux a synchronous socket read completes only once a pool thread handles the socket's event, so
          //the unit of work holding the deck waited for its database's answer as long as the pool took to grow (2026-11-25).
-         var addingTheCards = Enumerable.Range(0, Cards).Select(card => TaskCE.RunOnDedicatedThreadAsync(() => AddACard($"card {card}"))).ToArray();
+         var addingTheCards = Enumerable.Range(0, Cards).Select(card => Task.RunOnDedicatedThreadAsync(() => AddACard($"card {card}"))).ToArray();
          //They take a second or two. Far longer means a unit of work holding the deck's lock is stalled: the dump shows on what.
          await Task.WhenAll(addingTheCards).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {addingTheCards.Length} units of work adding cards to one deck");
       }
@@ -217,7 +217,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database : Univ
          await base.InitializeAsyncInternal();
          var memoryImage = TheMemoryImage;
          //Rows of taggregates of their own, written at once: each unit of work on a thread of its own, as the deck's are above.
-         var addingTheSentences = _sentenceIds.Select(id => TaskCE.RunOnDedicatedThreadAsync(() => InUnitOfWorkOf(memoryImage, taggregates => StoredSentence.Create(taggregates, id, $"sentence {id}")))).ToArray();
+         var addingTheSentences = _sentenceIds.Select(id => Task.RunOnDedicatedThreadAsync(() => InUnitOfWorkOf(memoryImage, taggregates => StoredSentence.Create(taggregates, id, $"sentence {id}")))).ToArray();
          await Task.WhenAll(addingTheSentences).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {addingTheSentences.Length} units of work adding a sentence each");
       }
 

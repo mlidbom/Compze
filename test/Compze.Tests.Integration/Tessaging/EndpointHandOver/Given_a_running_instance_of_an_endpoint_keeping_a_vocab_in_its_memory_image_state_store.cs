@@ -1,10 +1,10 @@
+using Compze.Threading.Tasks;
 using System.Data.Common;
 using System.Diagnostics;
 using Compze.Abstractions;
 using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Utilities.Awaiting;
 using Compze.Must;
@@ -407,7 +407,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
          {
             await base.InitializeAsyncInternal();
             var committing = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
-            var unitOfWork = TaskCE.RunOnDedicatedThreadAsync(() => TheFirst.ChangeTheMeaning(VocabId, "to eat", whilePreparingTheCommit: () => committing.AwaitPassThrough()));
+            var unitOfWork = Task.RunOnDedicatedThreadAsync(() => TheFirst.ChangeTheMeaning(VocabId, "to eat", whilePreparingTheCommit: () => committing.AwaitPassThrough()));
             Task starting = Task.CompletedTask;
             try
             {

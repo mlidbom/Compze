@@ -2,7 +2,6 @@ using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Threading;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemCE.ThreadingCE;
 using Compze.DependencyInjection.Abstractions;
 
 namespace Compze.Tessaging.Engine._private;
@@ -122,7 +121,7 @@ sealed partial class LocalTessagingEngine
             if(!work.IsCompleted)
             {
                _engine._wire?.OnTheFinalJoinExpired();
-               timeout = new TimeoutException($"{_engine.WhatItsStopStops} had not stopped {FinalJoin} after forced stop: it is still {_timeline.CurrentPhase}. It retains its resources until that work ends. {_timeline.Describe()}{_engine.ObservationDispatcher.DescribeTheObserversStillObserving()} Thread pool: {ThreadPoolCE.DescribeState()}");
+               timeout = new TimeoutException($"{_engine.WhatItsStopStops} had not stopped {FinalJoin} after forced stop: it is still {_timeline.CurrentPhase}. It retains its resources until that work ends. {_timeline.Describe()}{_engine.ObservationDispatcher.DescribeTheObserversStillObserving()} Thread pool: {ThreadPool.DescribeState()}");
                await FailTheAttemptWhileItRunsAsync(work, timeout).caf();
             }
          }
