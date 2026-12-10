@@ -57,7 +57,7 @@ function GitHubNeverStarted($Run, $Release) {
 }
 
 function GetCreateReleasesRun([string]$Repository, [long]$RunId) {
-    $run = InvokeGitHubRead 'run', 'view', $RunId, '--repo', $Repository, '--json', 'workflowName,url,status,jobs' | ConvertFrom-Json
+    $run = InvokeGitHubRead 'run', 'view', $RunId, '--repo', $Repository, '--json', 'workflowName,url,status,jobs,number,headSha,createdAt' | ConvertFrom-Json
     if ($run.workflowName -cne 'Create Releases') { throw "$($run.url) is a '$($run.workflowName)' run. Expected Create Releases." }
     return $run
 }
