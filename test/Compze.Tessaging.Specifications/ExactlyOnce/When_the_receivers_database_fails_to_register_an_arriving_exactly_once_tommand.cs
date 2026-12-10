@@ -1,7 +1,6 @@
 using System.Text.RegularExpressions;
-using Compze.DependencyInjection;
-using Compze.Internals.SystemCE;
 using Compze.Must;
+using Compze.SystemCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;

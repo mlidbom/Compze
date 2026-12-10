@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
-using Compze.Internals.SystemCE;
 using Compze.Must;
+using Compze.SystemCE;
 
 
 // ReSharper disable All

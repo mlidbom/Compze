@@ -1,8 +1,8 @@
 using Compze.Abstractions;
+using Compze.SystemCE.ReactiveCE;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.Domain.Tevents;
 using Compze.Tests.Unit.CQRS.Taggregates.CompositeTaggregates.GuidId.QueryModels;
-using Compze.Internals.SystemCE.ReactiveCE;
 using Compze.Must;
 
 using Compze.Teventive;

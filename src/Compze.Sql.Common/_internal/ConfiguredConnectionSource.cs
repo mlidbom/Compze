@@ -1,5 +1,5 @@
+using Compze.SystemCE.CollectionsCE.GenericCE;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
 using Compze.Threading.ResourceAccess;
 
 namespace Compze.Sql.Common._internal;

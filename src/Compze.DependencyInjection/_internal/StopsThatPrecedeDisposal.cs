@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;
 

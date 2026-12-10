@@ -1,6 +1,6 @@
+using Compze.SystemCE.CollectionsCE.GenericCE;
 using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
 using Compze.Teventive.Taggregates.BaseClasses;

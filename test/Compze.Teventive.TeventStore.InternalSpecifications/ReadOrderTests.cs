@@ -1,5 +1,5 @@
-using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.LinqCE;
+using Compze.SystemCE;
 using Compze.Tests.Infrastructure;
 using Compze.Must;
 

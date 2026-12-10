@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemCE.CollectionsCE.GenericCE;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations._internal;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
@@ -21,7 +21,7 @@ abstract class CompleteTeventStoreStreamMutator
       {
          foreach(var wrappedTevent in teventStream)
          {
-            var version = _taggregateVersions.GetOrAddDefault(wrappedTevent.Tevent.TaggregateId) + 1;
+            var version = _taggregateVersions.GetOrAddNewValue(wrappedTevent.Tevent.TaggregateId) + 1;
             _taggregateVersions[wrappedTevent.Tevent.TaggregateId] = version;
             ((IMutableTaggregateTevent)wrappedTevent.Tevent).SetTaggregateVersionInternal(version);
             yield return wrappedTevent;

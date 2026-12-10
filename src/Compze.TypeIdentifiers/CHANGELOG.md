@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.0-alpha
 
+- **Every type map identifies Compze.SystemCE's `ImmutableValueEqualityList<T>`, where Compze.Internals.SystemCE's moved, by the GUID it identified it by before,** so what was stored with its `$type` reads back as the moved type.
 - **Every type map identifies Compze.Internals.SystemCE's `ImmutableValueEqualityList<T>`, as `ListWithValueEquality<T>` is now named, by the GUID it identified it by before,** so what was stored with its `$type` reads back as the renamed type.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.27.0-internal (was 0.25.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

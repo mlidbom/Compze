@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.8.4-alpha
 
+- **Writes and reads Compze.SystemCE's `ImmutableValueEqualityList<T>`,** where Compze.Internals.SystemCE's moved, as the JSON array of its items, as before. What was stored with its `$type` reads back as the moved type: its type identity is the GUID it had.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.43.1-alpha (was 0.43.0-alpha), Compze.Teventive 0.23.0-alpha (was 0.22.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.8.3-alpha

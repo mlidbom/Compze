@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.ReactiveCE;
+using Compze.SystemCE.ReactiveCE;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.Tevents;
 

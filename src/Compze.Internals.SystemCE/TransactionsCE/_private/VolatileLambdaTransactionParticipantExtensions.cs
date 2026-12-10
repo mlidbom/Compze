@@ -1,5 +1,5 @@
 using System.Transactions;
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemCE.CollectionsCE.GenericCE;
 using Compze.Threading.ResourceAccess;
 
 namespace Compze.Internals.SystemCE.TransactionsCE._private;

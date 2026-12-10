@@ -2,7 +2,7 @@ using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tessaging.Typermedia;

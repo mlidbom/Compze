@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
-using Compze.Internals.SystemCE;
 using MemoryPack;
+using Compze.SystemCE;
 
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 

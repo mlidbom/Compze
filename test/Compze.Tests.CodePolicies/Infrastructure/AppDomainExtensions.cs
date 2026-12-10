@@ -1,5 +1,5 @@
 using System.Reflection;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 
 namespace Compze.Tests.CodePolicies.Infrastructure;
 

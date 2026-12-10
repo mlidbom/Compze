@@ -1,5 +1,5 @@
+using Compze.SystemCE.ReactiveCE;
 using Compze.Tests.Infrastructure;
-using Compze.Internals.SystemCE.ReactiveCE;
 using Compze.xUnitBDD;
 using Compze.Abstractions;
 using Compze.Must;

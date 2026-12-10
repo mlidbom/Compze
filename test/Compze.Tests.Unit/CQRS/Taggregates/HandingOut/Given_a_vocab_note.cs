@@ -1,7 +1,6 @@
-using Compze.Internals.SystemCE.ReactiveCE;
 using Compze.Must;
+using Compze.SystemCE.ReactiveCE;
 using Compze.Teventive;
-using Compze.Teventive.Taggregates.Tevents;
 using Compze.Tests.Unit.CQRS.Taggregates.PerClassTeventRouting;
 using Compze.xUnitBDD;
 

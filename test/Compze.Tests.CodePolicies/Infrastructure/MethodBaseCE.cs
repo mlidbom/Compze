@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 
 namespace Compze.Tests.CodePolicies.Infrastructure;
 

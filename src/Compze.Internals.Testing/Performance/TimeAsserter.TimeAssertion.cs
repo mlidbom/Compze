@@ -1,5 +1,6 @@
 using Compze.Contracts;
 using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 
 namespace Compze.Internals.Testing.Performance;
 

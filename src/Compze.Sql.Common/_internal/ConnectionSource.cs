@@ -1,5 +1,5 @@
 using System.Net.Sockets;
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemCE.CollectionsCE.GenericCE;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;
 

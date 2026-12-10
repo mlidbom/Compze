@@ -1,9 +1,9 @@
 using System.Text.Json;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.LinqCE;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Must;
+using Compze.SystemCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;

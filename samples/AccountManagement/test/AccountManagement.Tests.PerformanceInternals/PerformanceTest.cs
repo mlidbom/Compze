@@ -1,3 +1,4 @@
+using Compze.SystemCE;
 using Compze.Tessaging.Typermedia.Client;
 using AccountManagement.API;
 using AccountManagement.Domain.Registration;
@@ -9,7 +10,6 @@ using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.SystemCE.CollectionsCE.ConcurrentCE;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.Internals.SystemCE;
 using System.Collections.Concurrent;
 using Compze.Abstractions;
 using Compze.Threading.Tasks;
