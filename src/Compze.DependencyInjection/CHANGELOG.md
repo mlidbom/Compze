@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.19.1-alpha
 
+- **A container's disposal that fails both to stop the singletons whose stop needs it and to dispose its components throws an `AggregateException` whose message says so,** where its message was .NET's default, "One or more errors occurred." So does the `AggregateException` of several such stops that failed. What is thrown, and in what order, is unchanged: the disposal goes through Compze.Internals.SystemCE's `FailureGatherer`.
 - Internal: compares through Compze.Internals.SystemCE's ordinal helpers. Nothing changes for consumers.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.24.0-internal (was 0.22.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
