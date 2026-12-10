@@ -4,9 +4,13 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.18.0-alpha
+## 0.18.1-alpha
 
 - **Reading who holds a database process lock, or asks for it, no longer waits for a connection only units of work can give back:** the read runs on a session of the locks' own pool, "Compze process locks". It ran on the database's pool, which units of work hold their transactions' connections from, so a take refused inside a unit of work, as a memory image state store's first load can be, waited for a second connection until the pool timed out, and failed with the driver's timeout instead of the refusal naming the holder.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.32.0-internal (was 0.30.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.18.0-alpha
+
 - **Built against the Threading family 0.26.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.21.0-alpha (was 0.20.1-alpha), Compze.Internals.SystemCE 0.30.0-internal (was 0.29.0-internal), Compze.Threading 0.26.0-alpha (was 0.24.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
