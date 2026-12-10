@@ -198,10 +198,13 @@ public abstract partial class Endpoint : IEndpoint
       await ClaimTheProcessLockAsync(cancellationToken).caf();
       _isListening = true;
 
-      await RunTheWorkOnceClaimedAsync(cancellationToken).caf();
       cancellationToken.ThrowIfCancellationRequested();
       await _peerRegistry.StartAsync(cancellationToken).caf();
       await StartTheDurableVerticalAsync(cancellationToken).caf();
+      //Once the endpoint knows the peers it has met and its storage is ready, what the work publishes or sends is delivered as from any
+      //unit of work. Before the endpoint handles anything, its handlers find what that work readied, such as a store's first load.
+      await RunTheWorkOnceClaimedAsync(cancellationToken).caf();
+      StartHandling();
       cancellationToken.ThrowIfCancellationRequested();
       await _transportServer.StartAsync().caf();
    }
@@ -280,9 +283,14 @@ public abstract partial class Endpoint : IEndpoint
    ///<param name="cancellationToken">The start's: it cancels a claim that waits for another process to hand the endpoint over.</param>
    private protected virtual Task ClaimTheProcessLockAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-   ///<summary>The exactly-once tier runs the work its declaration gives to run once the endpoint is claimed, and before it listens. The<br/>
-   /// best-effort endpoint claims nothing, so the base does nothing.</summary>
+   ///<summary>The exactly-once tier runs the work its declaration gives to run once the endpoint is claimed: once its peer registry has<br/>
+   /// loaded the peers it has met and its durable vertical is ready, and before its inbox handles anything or it listens. The best-effort<br/>
+   /// endpoint claims nothing, so the base does nothing.</summary>
    private protected virtual Task RunTheWorkOnceClaimedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+   ///<summary>The exactly-once tier's inbox starts handling, once the work run once the endpoint is claimed has run. The best-effort<br/>
+   /// endpoint has no inbox, so the base does nothing.</summary>
+   private protected virtual void StartHandling() {}
 
    ///<summary>The exactly-once tier stops watching for another process asking for the endpoint, as a stop's first act once the endpoint's<br/>
    /// start has left it. The best-effort endpoint has no process lock to ask for, so the base does nothing.</summary>

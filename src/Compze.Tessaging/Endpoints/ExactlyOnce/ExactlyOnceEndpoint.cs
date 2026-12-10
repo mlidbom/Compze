@@ -137,9 +137,11 @@ public class ExactlyOnceEndpoint : Endpoint
     + $"or {nameof(IIndependentTommandSender)}: of those it waits for each that sent the endpoint a tessage, since it keeps its process lock until "
     + "that tessage's row is written or rolled back. Stop that work, or wait for it to end, before stopping the endpoint";
 
-   ///<summary>The inbox listens and the outbox's durable storage initializes in the listening phase — before any endpoint in<br/>
-   /// the host starts sending, so the sending phase's connection delivery streams can load their recovery backlogs from it.</summary>
-   private protected override async Task StartTheDurableVerticalAsync(CancellationToken cancellationToken) => await Task.WhenAll(_inbox.StartAsync(cancellationToken), _outbox.StartAsync()).caf();
+   ///<summary>The inbox opens, handling nothing yet, and the outbox's durable storage initializes, in the listening phase — before any<br/>
+   /// endpoint in the host starts sending, so the sending phase's connection delivery streams can load their recovery backlogs from it.</summary>
+   private protected override async Task StartTheDurableVerticalAsync(CancellationToken cancellationToken) => await Task.WhenAll(_inbox.OpenAsync(cancellationToken), _outbox.StartAsync()).caf();
+
+   private protected override void StartHandling() => _inbox.StartHandling();
 
    private protected override async Task StopTheDurableVerticalAsync() => await _outbox.StopAsync().caf();
 

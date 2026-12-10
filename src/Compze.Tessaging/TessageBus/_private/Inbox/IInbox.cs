@@ -11,7 +11,16 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 /// <see cref="RetryPolicy"/> allow, then marked failed, and waits for an administrator to retry it.</summary>
 interface IInbox : IInboxAdministration
 {
-   Task StartAsync(CancellationToken cancellationToken);
+   ///<summary>Opens the inbox, which handles nothing yet: its storage, its tommand runner, the recovery scan, which takes what the<br/>
+   /// endpoint's previous process left unhandled into the line, and the admission of the tommands the endpoint sends itself, which take<br/>
+   /// their places behind those. <see cref="StartHandling"/> starts the handling.</summary>
+   Task OpenAsync(CancellationToken cancellationToken);
+
+   ///<summary>Starts handling what the line holds, in its order, and what arrives: once the endpoint's work when claimed has run, which<br/>
+   /// may send the endpoint tommands too (<see cref="Endpoints.ExactlyOnce.ExactlyOnceEndpointBuilder.OnceClaimed"/>). Called once the inbox<br/>
+   /// is open (<see cref="OpenAsync"/>).</summary>
+   void StartHandling();
+
    Task CloseTommandRunnerAfterJoiningAsync();
 
    ///<summary>Registers <paramref name="tessage"/>, which arrived for the endpoint, and takes it into the handling order unless the<br/>
@@ -23,7 +32,7 @@ interface IInbox : IInboxAdministration
    ///<summary>Admits <paramref name="tommand"/>, which the endpoint sends itself, in its sender's unit of work: its row commits<br/>
    /// with the sender, and once the sender has committed, the inbox handles it in a unit of work of its own, as it handles a<br/>
    /// tommand another endpoint sent. The endpoint's sends to itself are handled in the order their senders committed.</summary>
-   ///<remarks>Refused before the inbox has started, since what the endpoint's previous process left unhandled must take its<br/>
+   ///<remarks>Refused before the inbox has opened, since what the endpoint's previous process left unhandled must take its<br/>
    /// place in the line first, being older, and once the endpoint's stop has ended (<see cref="StopAdmittingTessagesSentToItselfAsync"/>),<br/>
    /// since its next process may then own the inbox. One sent once the stop has begun is admitted, and waits for the next start.</remarks>
    Task AdmitTommandSentToItselfAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken);

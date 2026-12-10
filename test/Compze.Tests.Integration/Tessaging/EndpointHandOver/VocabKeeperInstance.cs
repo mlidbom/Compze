@@ -27,7 +27,7 @@ sealed class VocabKeeperInstance : IAsyncDisposable
 
    internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost)
    {
-      _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal, TriesToAppend, () => FailsEveryTryToAppend);
+      _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal, TriesToAppend, () => FailsEveryTryToAppend, () => NumbersToSendItselfAnAppendOfOnceClaimed);
       Endpoint = _declaration.Build(root.CreateCloneContainerBuilder(), new Environment());
    }
 
@@ -41,6 +41,10 @@ sealed class VocabKeeperInstance : IAsyncDisposable
 
    ///<summary>Whether every try of the endpoint's handler of <see cref="AppendToTheMeaning"/> fails: false unless a specification sets it.</summary>
    internal bool FailsEveryTryToAppend { get; set; }
+
+   ///<summary>The numbers the endpoint sends itself an <see cref="AppendToTheMeaning"/> of once claimed, in one unit of work: none unless a<br/>
+   /// specification sets them.</summary>
+   internal IReadOnlyList<int> NumbersToSendItselfAnAppendOfOnceClaimed { get; set; } = [];
 
    ///<inheritdoc cref="VocabKeeper.QuestionReadOnceClaimed"/>
    internal string? QuestionReadOnceClaimed => _declaration.QuestionReadOnceClaimed;
@@ -62,12 +66,7 @@ sealed class VocabKeeperInstance : IAsyncDisposable
       });
 
    ///<summary>Sends the endpoint itself an <see cref="AppendToTheMeaning"/> of each of <paramref name="numbers"/>, in that order, in one unit of work.</summary>
-   internal Task SendItselfAnAppendOfEachAsync(IReadOnlyList<int> numbers) =>
-      Endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
-      {
-         var sender = unitOfWork.Resolve<IUnitOfWorkTommandSender>();
-         foreach(var number in numbers) await sender.SendAsync(new AppendToTheMeaning(number));
-      });
+   internal Task SendItselfAnAppendOfEachAsync(IReadOnlyList<int> numbers) => VocabKeeper.SendItselfAnAppendOfEachAsync(Endpoint.ServiceLocator, numbers);
 
    ///<summary>The meaning of the vocab with <paramref name="vocabId"/>, as the endpoint's store holds it.</summary>
    internal string TheMeaningOf(EntityId vocabId) => Endpoint.ServiceLocator.Resolve<ITaggregateStoreReader>().Get<StoredVocab>(vocabId).Meaning;

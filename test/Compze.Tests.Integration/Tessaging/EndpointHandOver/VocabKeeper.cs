@@ -19,7 +19,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 /// It hands over between processes if it is given how long to wait for that. The disposal of its container waits to pass through the gate it<br/>
 /// is given, so a specification can hold that disposal (<see cref="ComponentWhoseDisposalPassesThroughAGate"/>). Its deferred handler of<br/>
 /// <see cref="AppendToTheMeaning"/> appends the tommand's number to the vocab's meaning, passing through the gate it is given at each try,<br/>
-/// and fails every try while it is told to.</summary>
+/// and fails every try while it is told to. Once claimed, it also sends itself an append of each number it is told to.</summary>
 sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpointIdentity
 {
    readonly EntityId _vocabId;
@@ -27,14 +27,16 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    readonly IThreadGate _containerDisposal;
    readonly IThreadGate _triesToAppend;
    readonly Func<bool> _failsEveryTryToAppend;
+   readonly Func<IReadOnlyList<int>> _numbersToSendItselfAnAppendOfOnceClaimed;
 
-   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal, IThreadGate triesToAppend, Func<bool> failsEveryTryToAppend)
+   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal, IThreadGate triesToAppend, Func<bool> failsEveryTryToAppend, Func<IReadOnlyList<int>> numbersToSendItselfAnAppendOfOnceClaimed)
    {
       _vocabId = vocabId;
       _handOverWaitingAtMost = handOverWaitingAtMost;
       _containerDisposal = containerDisposal;
       _triesToAppend = triesToAppend;
       _failsEveryTryToAppend = failsEveryTryToAppend;
+      _numbersToSendItselfAnAppendOfOnceClaimed = numbersToSendItselfAnAppendOfOnceClaimed;
    }
 
    public static string Name => nameof(VocabKeeper);
@@ -65,15 +67,27 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {
       if(_handOverWaitingAtMost is {} waitingAtMost) endpoint.HandsOverBetweenProcesses(waitingAtMost);
-      endpoint.OnceClaimed((resolver, _) =>
+      endpoint.OnceClaimed(async (resolver, _) =>
       {
          resolver.Resolve<ComponentWhoseDisposalPassesThroughAGate>(); //Created, so that the container disposes it.
-         if(!resolver.Resolve<ITaggregateStoreReader>().TryGet<StoredVocab>(_vocabId, out var vocab)) return Task.CompletedTask;
-         QuestionReadOnceClaimed = vocab.Question;
-         MeaningReadOnceClaimed = vocab.Meaning;
-         return Task.CompletedTask;
+         if(resolver.Resolve<ITaggregateStoreReader>().TryGet<StoredVocab>(_vocabId, out var vocab))
+         {
+            QuestionReadOnceClaimed = vocab.Question;
+            MeaningReadOnceClaimed = vocab.Meaning;
+         }
+
+         if(_numbersToSendItselfAnAppendOfOnceClaimed() is [_, ..] numbers) await SendItselfAnAppendOfEachAsync(resolver, numbers);
       });
    }
+
+   ///<summary>Sends the endpoint whose resolver is <paramref name="resolver"/> an <see cref="AppendToTheMeaning"/> of each of <paramref name="numbers"/>,<br/>
+   /// in that order, in one unit of work.</summary>
+   internal static Task SendItselfAnAppendOfEachAsync(IRootResolver resolver, IReadOnlyList<int> numbers) =>
+      resolver.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
+      {
+         var sender = unitOfWork.Resolve<IUnitOfWorkTommandSender>();
+         foreach(var number in numbers) await sender.SendAsync(new AppendToTheMeaning(number));
+      });
 }
 
 ///<summary>A component of an endpoint's container whose disposal waits to pass through <paramref name="gate"/>: a specification holds the<br/>

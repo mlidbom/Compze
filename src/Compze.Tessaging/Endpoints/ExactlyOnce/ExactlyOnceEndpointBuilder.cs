@@ -116,10 +116,15 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       return this;
    }
 
-   ///<summary>Runs <paramref name="work"/> as the endpoint starts, once it has claimed the endpoint and before it listens: work that must<br/>
-   /// run while this process alone runs the endpoint, and before any handler, such as a memory image state store's first load. Several<br/>
+   ///<summary>Runs <paramref name="work"/> as the endpoint starts, once it has claimed the endpoint: work that must run while this process<br/>
+   /// alone runs the endpoint, and before the endpoint handles anything or listens, such as a memory image state store's first load. Several<br/>
    /// run in the order declared. A <paramref name="work"/> that throws fails the start, which then stops the endpoint.</summary>
    ///<remarks><paramref name="work"/> gets the endpoint's resolver and the start's cancellation token, which a concurrent stop cancels too.</remarks>
+   ///<remarks>It runs once the endpoint has loaded the peers it has met and its storage is ready, so what it publishes or sends in a unit<br/>
+   /// of work is delivered as from any other: exactly once, in order, and the tommands the endpoint sends itself behind what its previous<br/>
+   /// process left unhandled. But the endpoint meets its peers anew only once it has started: a tevent the work publishes reaches the<br/>
+   /// subscribers the endpoint has met before, and a tommand it sends binds to a handler the endpoint has met before, or else waits out the<br/>
+   /// endpoint's patience and fails.</remarks>
    public ExactlyOnceEndpointBuilder OnceClaimed(Func<IRootResolver, CancellationToken, Task> work)
    {
       //review-naming: OnceClaimed, and its parameter work (design study, topic adf313065cef41478d1a9e7dea3364ba).
