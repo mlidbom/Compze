@@ -6,7 +6,8 @@
 #
 # A run's nuget-org and website jobs don't count: no release waits for nuget.org (PublicFeeds.ps1), which nuget-org pushes
 # to, and a failed nuget-org job is rerun on its own. A dry run, a run of
-# create-releases-dry-run.yml, publishes nothing, and isn't a run of publish-nuget.yml.
+# create-releases-dry-run.yml, publishes nothing, and isn't a run of publish-nuget.yml. Nor does a run that GitHub never
+# started, with no jobs ten minutes after it was created (GitHubNeverStarted).
 #
 # Used by the Create Releases workflow's pack job (Assert-NoEarlierReleaseIsPublishing.ps1), and by C-Prepare-Release,
 # C-SimulateRelease and C-Publish-ToPendingReleaseFeed. DevScripts dot-sources this file into an interactive PowerShell
@@ -39,10 +40,20 @@ function GetUnfinishedReleaseRuns([string]$Repository) {
 
 function GetUnfinishedPublishingJobs([string]$Repository, $Run) {
     $release = GetCreateReleasesRun $Repository $Run.Id
+    if (GitHubNeverStarted $Run $release) { return }
     foreach ($publishingJob in 'pack', 'shared-feed', 'github-releases') {
         $job = GetReleaseJob $release $publishingJob
         if (!$job -or $job.status -ne 'completed') { $publishingJob }
     }
+}
+
+function GitHubNeverStarted($Run, $Release) {
+    # Whether $Run still has no jobs ten minutes after it was created. GitHub can leave a run so, listed as queued for good:
+    # on 2026-12-10 it answered a dispatch with HTTP 500 and made run 48496268258 anyway, which it then would neither cancel,
+    # force-cancel nor delete, and which held up every release after it. Such a run has packed nothing, so no release can
+    # take its versions. A run dispatched minutes ago has no jobs yet either, and counts: of two runs started together, the
+    # earlier publishes and the later refuses.
+    @($Release.jobs).Count -eq 0 -and $Run.CreatedAt -lt [DateTimeOffset]::UtcNow.AddMinutes(-10)
 }
 
 function GetCreateReleasesRun([string]$Repository, [long]$RunId) {
