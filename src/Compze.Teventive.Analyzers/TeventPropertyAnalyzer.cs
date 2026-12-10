@@ -9,7 +9,7 @@ namespace Compze.Teventive.Analyzers;
 /// <summary>
 /// Warns of a property of a taggregate's tevent class, implementing a property of its tevent interfaces, that Compze's serializer<br/>
 /// can't read back: one implemented explicitly, which it never writes, and one computed, with no setter and no field the compiler<br/>
-/// keeps its value in, which it writes and never reads.
+/// keeps its value in, which it writes and never reads, unless the constructor it creates the class with takes a parameter of its name.
 /// </summary>
 /// <remarks>
 /// A stored tevent, and one sent to another endpoint, is read back by Compze's serializer: through a non-public constructor, and into<br/>
@@ -30,7 +30,7 @@ public sealed class TeventPropertyAnalyzer : DiagnosticAnalyzer
    static readonly DiagnosticDescriptor IsComputedSoNotReadBack = TeventStructureRule.Warning(
       "CompzeTeventive0016",
       ItIsNotReadBack,
-      "'{0}' is computed: it has no setter, and no field the compiler keeps its value in, so Compze's serializer writes it and never reads it back. In every '{2}' read back from a tevent store or another endpoint it is computed again, from what was read: what it computes from that isn't read back, such as a private field, is lost. Make it a get-only auto-property set by the constructor, such as 'public {3} {4} {{ get; }} = {5};'.");
+      "'{0}' is computed: it has no setter, and no field the compiler keeps its value in, and the constructor Compze's serializer creates a '{2}' with takes no parameter named '{4}'. So the serializer writes it and never reads it back, and in every '{2}' read back from a tevent store or another endpoint, what it computes from was never read. Make it a get-only auto-property set by the constructor, such as 'public {3} {4} {{ get; }} = {5};'.");
 
    /// <inheritdoc/>
    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [IsImplementedExplicitlySoNotWritten, IsComputedSoNotReadBack];
@@ -55,7 +55,7 @@ public sealed class TeventPropertyAnalyzer : DiagnosticAnalyzer
       foreach(var (implementation, implemented) in ThePropertiesItImplementsOfItsTeventInterfaces(type, tevents))
       {
          var rule = implementation.ExplicitInterfaceImplementations.Length > 0 ? IsImplementedExplicitlySoNotWritten
-                  : IsComputed(implementation) ? IsComputedSoNotReadBack
+                  : IsComputed(implementation) && !IsSetThroughTheConstructorTheSerializerCalls(implementation, type) ? IsComputedSoNotReadBack
                   : null;
          if(rule is null) continue;
          context.ReportDiagnostic(Diagnostic.Create(rule,
@@ -86,6 +86,28 @@ public sealed class TeventPropertyAnalyzer : DiagnosticAnalyzer
    static bool IsComputed(IPropertySymbol property) =>
       property.SetMethod is null
       && !property.ContainingType.GetMembers().OfType<IFieldSymbol>().Any(it => SymbolEqualityComparer.Default.Equals(it.AssociatedSymbol, property));
+
+   /// <summary>
+   /// Whether the constructor Compze's serializer creates a <paramref name="type"/> with takes a parameter named as <paramref name="property"/>,<br/>
+   /// ignoring case, which the serializer passes the property's value, so that what the property computes from is read back. An abstract<br/>
+   /// class is created as a class derived from it, whose constructor this can't tell, so its properties count as set.
+   /// </summary>
+   static bool IsSetThroughTheConstructorTheSerializerCalls(IPropertySymbol property, INamedTypeSymbol type) =>
+      type.IsAbstract
+      || TheConstructorTheSerializerCalls(type) is {} constructor && constructor.Parameters.Any(it => string.Equals(it.Name, property.Name, StringComparison.OrdinalIgnoreCase));
+
+   /// <summary>
+   /// The constructor Compze's serializer creates a <paramref name="type"/> with: the one marked with System.Text.Json's <c>JsonConstructor</c>;<br/>
+   /// else one that takes nothing, public or not; else the one public constructor, if there is only one.
+   /// </summary>
+   static IMethodSymbol? TheConstructorTheSerializerCalls(INamedTypeSymbol type)
+   {
+      var constructors = type.InstanceConstructors.Where(it => !it.Parameters.Any(parameter => SymbolEqualityComparer.Default.Equals(parameter.Type, type))).ToList();
+      var publicOnes = constructors.Where(it => it.DeclaredAccessibility == Accessibility.Public).ToList();
+      return constructors.FirstOrDefault(it => it.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == "System.Text.Json.Serialization.JsonConstructorAttribute"))
+          ?? constructors.FirstOrDefault(it => it.Parameters.Length == 0)
+          ?? (publicOnes.Count == 1 ? publicOnes[0] : null);
+   }
 
    static string TheParameterNameFor(IPropertySymbol property) => char.ToLowerInvariant(property.Name[0]) + property.Name.Substring(1);
 }

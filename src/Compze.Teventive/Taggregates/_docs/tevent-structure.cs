@@ -152,6 +152,68 @@ namespace Website.Teventive.Taggregates.TeventStructure
       #endregion
    }
 
+   namespace ATeventInterfaceWithNoClass
+   {
+      #region CompzeTeventive0015
+      interface IOrderTevent : ITaggregateTevent
+      {
+         interface IPlaced : IOrderTevent, ITaggregateCreatedTevent;
+
+         interface IShipped : IOrderTevent
+         {
+            string Carrier { get; }
+         }
+      }
+
+      abstract class OrderTevent : TaggregateTevent, IOrderTevent
+      {
+         protected OrderTevent() {}
+         protected OrderTevent(EntityId orderId) : base(orderId) {}
+
+         internal class Placed(EntityId orderId) : OrderTevent(orderId), IOrderTevent.IPlaced;
+      }
+      #endregion
+   }
+
+   namespace ATeventInterfaceWithTheClassTheCodeFixAdds
+   {
+      interface IOrderTevent : ITaggregateTevent
+      {
+         interface IPlaced : IOrderTevent, ITaggregateCreatedTevent;
+
+         interface IShipped : IOrderTevent
+         {
+            string Carrier { get; }
+         }
+      }
+
+      #region CompzeTeventive0015-fixed
+      abstract class OrderTevent : TaggregateTevent, IOrderTevent
+      {
+         protected OrderTevent() {}
+         protected OrderTevent(EntityId orderId) : base(orderId) {}
+
+         internal class Placed(EntityId orderId) : OrderTevent(orderId), IOrderTevent.IPlaced;
+
+         internal class Shipped(string carrier) : OrderTevent, IOrderTevent.IShipped
+         {
+            public string Carrier { get; } = carrier;
+         }
+      }
+      #endregion
+   }
+
+   namespace APropertyThatIsNotReadBack
+   {
+      #region CompzeTeventive0016
+      class RenamedOnce(string newName) : UserTevent.Profile, IUserTevent.IProfile.IRenamed
+      {
+         readonly string _name = newName;
+         public string Name => _name;
+      }
+      #endregion
+   }
+
    namespace PublishingFromOutside
    {
       class Renaming
