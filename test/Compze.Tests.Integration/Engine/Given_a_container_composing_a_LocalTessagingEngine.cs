@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Transactions;
+using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -12,8 +13,11 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tests.Common;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using Compze.Tests.Integration.InProcess;
+using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Tests.Infrastructure.XUnit;
@@ -138,26 +142,29 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       }
    }
 
-   public class after_publishing_a_wrapped_taggregate_tevent_through_the_unit_of_work_tevent_publisher : Given_a_container_composing_a_LocalTessagingEngine
+   public class after_a_taggregate_of_a_memory_image_state_store_publishes_a_tevent : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly List<ITaggregateTevent> _receivedBySubscriberToTheInnerTeventType = [];
-      readonly List<ITaggregateTevent<ITaggregateTevent>> _receivedBySubscriberToTheWrapperType = [];
-      readonly TaggregateTevent<MyTaggregateTevent> _publishedWrappedTevent = new(new MyTaggregateTevent());
+      readonly List<IStoredVocabTevent> _receivedBySubscriberToTheTaggregatesTeventInterface = [];
+      readonly List<IStoredVocabTevent<IStoredVocabTevent>> _receivedBySubscriberToTheTaggregatesWrapperTeventInterface = [];
 
-      public after_publishing_a_wrapped_taggregate_tevent_through_the_unit_of_work_tevent_publisher()
+      public after_a_taggregate_of_a_memory_image_state_store_publishes_a_tevent()
       {
-         //A taggregate tevent declares no delivery guarantee of its own, so synchronous handlers subscribe to it and the synchronous Publish publishes it.
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-            .ForTevent((ITaggregateTevent tevent) => _receivedBySubscriberToTheInnerTeventType.Add(tevent))
-            .ForTevent((ITaggregateTevent<ITaggregateTevent> wrappedTevent) => _receivedBySubscriberToTheWrapperType.Add(wrappedTevent))));
+         //A taggregate's tevent declares no delivery guarantee of its own, so synchronous handlers subscribe to it, and the taggregate publishes it synchronously.
+         ComposeContainerWithEngine(components => components.RequireIntegrationTestTypeMappings()
+                                                            .CurrentTestsSerializersIfNotClonedContainer()
+                                                            .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))),
+                                    engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
+                                       .ForTevent((IStoredVocabTevent tevent) => _receivedBySubscriberToTheTaggregatesTeventInterface.Add(tevent))
+                                       .ForTevent((IStoredVocabTevent<IStoredVocabTevent> wrappedTevent) => _receivedBySubscriberToTheTaggregatesWrapperTeventInterface.Add(wrappedTevent))));
 
-#pragma warning disable CompzeTeventive0007 // The specification publishes the wrapped tevent as a taggregate store publishes its taggregates' tevents, to specify how Tessaging routes them.
-         Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(_publishedWrappedTevent));
-#pragma warning restore CompzeTeventive0007
+         Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => StoredVocab.Create(unitOfWork.TaggregateStoreUpdater(), EntityId.New(), "taberu"));
       }
 
-      [PCT] public void the_subscriber_to_the_inner_tevent_type_receives_the_inner_tevent() => _receivedBySubscriberToTheInnerTeventType.Single().Must().ReferenceEqual(_publishedWrappedTevent.Tevent);
-      [PCT] public void the_subscriber_to_the_wrapper_type_receives_the_wrapper_itself() => _receivedBySubscriberToTheWrapperType.Single().Must().ReferenceEqual(_publishedWrappedTevent);
+      [PCT] public void the_subscriber_to_the_taggregates_tevent_interface_receives_the_tevent_the_taggregate_published() =>
+         _receivedBySubscriberToTheTaggregatesTeventInterface.Single().Must().Satisfy(it => it is IStoredVocabTevent.Created { Question: "taberu" });
+
+      [PCT] public void the_subscriber_to_the_taggregates_wrapper_tevent_interface_receives_the_wrapper_of_that_same_tevent() =>
+         _receivedBySubscriberToTheTaggregatesWrapperTeventInterface.Single().Tevent.Must().ReferenceEqual(_receivedBySubscriberToTheTaggregatesTeventInterface.Single());
    }
 
    public class after_publishing_a_tevent_inside_a_transaction_that_rolls_back : Given_a_container_composing_a_LocalTessagingEngine
@@ -433,25 +440,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       }
 
       [PCT] public void the_subscriber_receives_the_published_tevent() => _receivedBySubscriber.Single().Must().ReferenceEqual(_publishedTevent);
-   }
-
-   public class after_publishing_a_wrapped_taggregate_tevent_through_the_independent_tevent_publishers_synchronous_door : Given_a_container_composing_a_LocalTessagingEngine
-   {
-      readonly List<ITaggregateTevent> _receivedBySubscriber = [];
-      readonly TaggregateTevent<MyTaggregateTevent> _publishedWrappedTevent = new(new MyTaggregateTevent());
-
-      public after_publishing_a_wrapped_taggregate_tevent_through_the_independent_tevent_publishers_synchronous_door()
-      {
-         //A taggregate tevent declares no delivery guarantee of its own, so a synchronous handler subscribes to it and the synchronous Publish publishes it.
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-            .ForTevent((ITaggregateTevent tevent) => _receivedBySubscriber.Add(tevent))));
-
-#pragma warning disable CompzeTeventive0007 // The specification publishes the wrapped tevent as a taggregate store publishes its taggregates' tevents, to specify how Tessaging routes them.
-         Container.RootResolver.Resolve<IIndependentTeventPublisher>().Publish(_publishedWrappedTevent);
-#pragma warning restore CompzeTeventive0007
-      }
-
-      [PCT] public void the_subscriber_receives_the_inner_tevent() => _receivedBySubscriber.Single().Must().ReferenceEqual(_publishedWrappedTevent.Tevent);
    }
 
    public class the_independent_tevent_publisher : Given_a_container_composing_a_LocalTessagingEngine
