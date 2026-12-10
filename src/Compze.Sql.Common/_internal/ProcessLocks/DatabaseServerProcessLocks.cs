@@ -295,7 +295,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
 
    ///<summary>The hold of the lock named <paramref name="lockName"/>, which <paramref name="session"/> has taken.</summary>
    DatabaseProcessLockSession TheHoldOfTheLockOn(TConnection session, string lockName, Action<Exception> onLostWhileHeld) =>
-      new(session, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, onLostWhileHeld);
+      new(session, lockName, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, onLostWhileHeld);
 
    ///<remarks>On a connection of the database's own pool, outside any ambient transaction: reading the record holds no lock.</remarks>
    public string? HolderOf(string lockName)

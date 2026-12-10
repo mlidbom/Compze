@@ -342,6 +342,54 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
          [PCT] public void the_third_runs() => _theThird.Endpoint.IsRunning.Must().BeTrue();
       }
 
+      ///<summary>The first is stopped as another instance that hands over starts, and asks for the endpoint. Once the stop has ended and<br/>
+      /// half a second has passed, five of the other instance's tries to claim the endpoint, the first is disposed, while a component of<br/>
+      /// its container is slow to dispose.</summary>
+      public class when_the_first_is_stopped_as_another_instance_that_hands_over_starts_and_is_then_disposed_while_a_component_of_its_container_is_slow_to_dispose : that_hands_over_between_processes
+      {
+         readonly VocabKeeperInstance _theSecond;
+         TaskStatus _theSecondsStartOnceTheFirstsStopHasEnded;
+         TaskStatus _theSecondsStartHalfASecondIntoTheDisposal;
+
+         public when_the_first_is_stopped_as_another_instance_that_hands_over_starts_and_is_then_disposed_while_a_component_of_its_container_is_slow_to_dispose() => _theSecond = AnotherInstance(WaitTimeout.Seconds(30));
+
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            TheFirst.ContainerDisposal.Close();
+            Task starting = Task.CompletedTask;
+            Task disposing = Task.CompletedTask;
+            try
+            {
+               var stopping = TheFirst.Endpoint.StopAsync();
+               starting = _theSecond.Endpoint.StartAsync();
+               await stopping;
+               await Task.Delay(TimeSpan.FromMilliseconds(500));
+               _theSecondsStartOnceTheFirstsStopHasEnded = starting.Status;
+               //On a thread of its own: once the endpoint has stopped, its disposal begins the container's on the calling thread, which the
+               //held component then blocks.
+               disposing = Task.Run(async () => await TheFirst.DisposeAsync());
+               await TheFirst.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
+               await Task.Delay(TimeSpan.FromMilliseconds(500));
+               _theSecondsStartHalfASecondIntoTheDisposal = starting.Status;
+            }
+            finally
+            {
+               TheFirst.ContainerDisposal.Open();
+               await disposing;
+               await starting;
+            }
+         }
+
+         [PCT] public void the_second_has_not_claimed_the_endpoint_once_the_firsts_stop_has_ended() => _theSecondsStartOnceTheFirstsStopHasEnded.Must().Be(TaskStatus.WaitingForActivation);
+
+         [PCT] public void the_second_has_not_claimed_the_endpoint_while_the_firsts_container_is_being_disposed() =>
+            _theSecondsStartHalfASecondIntoTheDisposal.Must().Be(TaskStatus.WaitingForActivation);
+
+         [PCT] public void the_seconds_first_load_when_claimed_finds_the_tables_free_and_reads_the_vocab_the_first_added() =>
+            _theSecond.QuestionReadWhenClaimed.Must().Be("taberu");
+      }
+
       ///<summary>A unit of work of the first changes the vocab's meaning, and its commit is held while it prepares, with the store's write under<br/>
       /// way. Another instance that hands over then starts, and once the first has begun to hand itself over, the commit goes on.</summary>
       public class when_another_instance_that_hands_over_starts_while_a_unit_of_work_of_the_first_changing_the_vocab_commits : that_hands_over_between_processes
@@ -421,6 +469,45 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
             }
 
             [PCT] public void the_third_runs_on_since_the_second_asked_no_longer_once_it_gave_up() => _theThird.Endpoint.IsRunning.Must().BeTrue();
+         }
+      }
+
+      ///<summary>The first is stopped, and another instance, which doesn't hand over either, then starts.</summary>
+      public class when_the_first_is_stopped_and_another_instance_starts : that_does_not_hand_over_between_processes
+      {
+         readonly VocabKeeperInstance _theSecond;
+         EndpointAlreadyRunningInAnotherProcessException _theSecondsRefusal = null!;
+
+         public when_the_first_is_stopped_and_another_instance_starts() => _theSecond = AnotherInstance(handOverWaitingAtMost: null);
+
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            await TheFirst.Endpoint.StopAsync();
+            _theSecondsRefusal = (await InvokingAsync(() => _theSecond.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>()).Which;
+         }
+
+         [PCT] public void the_seconds_start_is_refused_naming_the_first_as_the_process_running_the_endpoint() =>
+            _theSecondsRefusal.Message.Must().Contain($"held for running the endpoint {nameof(VocabKeeper)}, by process {Environment.ProcessId}");
+
+         ///<summary>The first is then disposed, and a third instance, which doesn't hand over either, starts.</summary>
+         public class and_the_first_is_then_disposed_and_a_third_instance_starts : when_the_first_is_stopped_and_another_instance_starts
+         {
+            readonly VocabKeeperInstance _theThird;
+
+            public and_the_first_is_then_disposed_and_a_third_instance_starts() => _theThird = AnotherInstance(handOverWaitingAtMost: null);
+
+            protected override async Task InitializeAsyncInternal()
+            {
+               await base.InitializeAsyncInternal();
+               await TheFirst.DisposeAsync();
+               await _theThird.Endpoint.StartAsync();
+            }
+
+            [PCT] public void the_third_runs() => _theThird.Endpoint.IsRunning.Must().BeTrue();
+
+            [PCT] public void the_thirds_first_load_when_claimed_finds_the_tables_free_and_reads_the_vocab_the_first_added() =>
+               _theThird.QuestionReadWhenClaimed.Must().Be("taberu");
          }
       }
 

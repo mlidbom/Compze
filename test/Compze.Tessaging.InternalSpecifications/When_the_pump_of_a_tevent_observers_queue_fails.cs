@@ -21,7 +21,7 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
 
-   [PCT] public async Task the_endpoint_stops_on_it_completing_its_stop_so_that_its_next_process_can_claim_it_at_once()
+   [PCT] public async Task the_endpoint_stops_on_it_completing_its_stop_so_that_its_next_process_claims_it_once_it_is_disposed()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
@@ -43,6 +43,8 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
       failure.Flatten().InnerExceptions[0].InnerException!.Message.Must().Contain(nameof(ISequencedBestEffortTevent)).Contain("dropped the 2 observations");
       observer.ObservedSequenceNumbers.Must().SequenceEqual([1]);
 
+      //Disposing it doesn't throw the fatal failure again, which Stopped reported, and releases the process lock, last.
+      await host.DisposeAsync();
       await using var successorHost = CurrentTestsEndpointHost.Create(root);
       successorHost.RegisterEndpoint(new ObservingEndpoint(new HeldObserver(), new NullOpTessagesInFlightTracker()));
       await successorHost.StartAsync();

@@ -42,7 +42,8 @@ The endpoint stops at once, as `StopAsync` with a token already cancelled does:
    for the endpoint's next start.
 5. Stops the administration tevents and drains the observation queues, as every stop does: the observation dispatcher
    discards no observation, so a drain left to the container's disposal could no longer give the observers their scopes.
-6. Releases its process lock, so the endpoint's next process can claim it.
+6. Leaves its process lock to be released once the endpoint is disposed, after its container, so the endpoint's next
+   process claims it once nothing of this one holds anything; a process that ends releases it too.
 
 The application learns of it through `IEndpoint.Stopped`, a task that completes when the endpoint has stopped and faults
 when a fatal failure stopped it. `StopAsync` and `DisposeAsync` throw it too. `EndpointHost` stops its other endpoints when

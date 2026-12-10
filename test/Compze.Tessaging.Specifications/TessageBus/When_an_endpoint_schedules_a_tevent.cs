@@ -192,7 +192,8 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       await StartSubscriberAsync();
       var deadline = new NumberedExactlyOnceTevent(2);
       await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(deadline, Start.AddDays(1)));
-      await _subscriber.StopAsync();
+      //Disposed, not only stopped: an exactly-once endpoint keeps its process lock until it is disposed.
+      await _subscriber.DisposeAsync();
       _clock.SetUtcNow(Start.AddDays(1));
       await _publishedTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
       _remote.ToArray().Must().BeEmpty();
@@ -209,7 +210,8 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    {
       await StartSubscriberAsync();
       await InPublishingUnitOfWork(publisher => publisher.PublishAtAsync(new NumberedExactlyOnceTevent(2), Start.AddDays(1)));
-      await _subscriber.StopAsync();
+      //Disposed, not only stopped: an exactly-once endpoint keeps its process lock until it is disposed.
+      await _subscriber.DisposeAsync();
       var renounced = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       var replacement = _host.RegisterEndpoint(new SubscriberWithoutTheSubscription(renounced));
       await replacement.StartAsync();
@@ -219,7 +221,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       await renounced.Task.WaitAsync(TimeSpan.FromSeconds(30));
       _clock.SetUtcNow(Start.AddDays(1));
       await _publishedTwo.Task.WaitAsync(TimeSpan.FromSeconds(30));
-      await replacement.StopAsync();
+      await replacement.DisposeAsync();
 
       _subscriber = _host.RegisterEndpoint(new Subscriber(this));
       await _subscriber.StartAsync();

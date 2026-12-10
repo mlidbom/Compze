@@ -35,15 +35,17 @@ public class Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_reg
    static readonly WaitTimeout HandlerTimeout = WaitTimeout.Seconds(30);
 
    readonly IEndpointHost _host;
+   readonly IDependencyInjectionContainer _root;
    readonly ExactlyOnceEndpoint _endpoint;
    readonly IThreadGate _inRosterTommandHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "inRosterTommandHandler");
    object? _serviceResolvedIntoTheTommandHandler;
 
    public Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_registry()
    {
-      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                          ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()),
-                                             new EnvironmentDeclaringNoDiscoveryRegistry());
+      //The test databases on a root that outlives the endpoint, as their packages say: the endpoint's process lock is released after its
+      //container's disposal, on a session the pool opened.
+      _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()).Build();
+      _host = EndpointHost.Production.Create(() => _root.CreateCloneContainerBuilder(), new EnvironmentDeclaringNoDiscoveryRegistry());
 
       _endpoint = _host.RegisterEndpoint(new NoDiscoveryRegistryEndpointDeclaration(this));
    }
@@ -83,7 +85,11 @@ public class Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_reg
 
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync().caf();
 
-   protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();
+   protected override async Task DisposeAsyncInternal()
+   {
+      await _host.DisposeAsync().caf();
+      await _root.DisposeAsync().caf();
+   }
 
    [PCT] public void the_endpoint_starts_and_runs() => _endpoint.IsRunning.Must().BeTrue();
 

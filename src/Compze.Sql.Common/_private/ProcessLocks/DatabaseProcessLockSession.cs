@@ -1,3 +1,4 @@
+using System.Data;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
@@ -16,6 +17,8 @@ namespace Compze.Sql.Common._private.ProcessLocks;
 /// that the lock's next holder can take it at once. Then the session goes back to its driver pool, holding no lock. A session that may<br/>
 /// still hold the lock is thrown away instead, which ends it, releasing the lock: one whose release failed, and one whose keepalive failed,<br/>
 /// which may have failed with the session still alive, as on a timeout. See <see cref="DatabaseServerProcessLocks{TConnection,TSettings}"/>.</remarks>
+///<remarks>A session that something else closed before the release, such as a test database pool disposed with the container of what<br/>
+/// holds the lock, is refused a release, loudly, with what to do about it: closing it released the lock while its holder still held it.</remarks>
 sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
 {
    ///<summary>Well inside every common window for reaping idle sessions (cloud database gateways commonly reap at several minutes), and the<br/>
@@ -23,6 +26,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
    static readonly TimeSpan KeepaliveInterval = TimeSpan.FromSeconds(30);
 
    readonly DbConnection _session;
+   readonly string _lockName;
    readonly Action<DbCommand> _setUpTheRelease;
    readonly Action _throwTheSessionAway;
    readonly Action<Exception> _onLostWhileHeld;
@@ -32,11 +36,13 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
    bool _sessionDiedUnderALiveHolder;
    int _disposed;
 
-   ///<summary>The hold of a lock that <paramref name="session"/> holds: <paramref name="setUpTheRelease"/> sets up the command that releases it,<br/>
-   /// and <paramref name="throwTheSessionAway"/> ends the session, rather than giving it back to its driver pool, when it may still hold it.</summary>
-   internal DatabaseProcessLockSession(DbConnection session, Action<DbCommand> setUpTheRelease, Action throwTheSessionAway, Func<DbException, bool> isCommandCancellation, Action<Exception> onLostWhileHeld)
+   ///<summary>The hold of the lock named <paramref name="lockName"/>, which <paramref name="session"/> holds: <paramref name="setUpTheRelease"/> sets<br/>
+   /// up the command that releases it, and <paramref name="throwTheSessionAway"/> ends the session, rather than giving it back to its driver<br/>
+   /// pool, when it may still hold it.</summary>
+   internal DatabaseProcessLockSession(DbConnection session, string lockName, Action<DbCommand> setUpTheRelease, Action throwTheSessionAway, Func<DbException, bool> isCommandCancellation, Action<Exception> onLostWhileHeld)
    {
       _session = session;
+      _lockName = lockName;
       _setUpTheRelease = setUpTheRelease;
       _throwTheSessionAway = throwTheSessionAway;
       _onLostWhileHeld = onLostWhileHeld;
@@ -87,6 +93,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
          _keepaliveLoop.Wait();
 #pragma warning restore VSTHRD002
          if(_sessionDiedUnderALiveHolder) return;
+         ThrowIfSomethingElseClosedTheSession();
          //After the keepalive loop has stopped, so that the release has the session to itself.
          using(var release = _session.CreateCommand())
          {
@@ -113,6 +120,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
          await _release.CancelAsync().caf();
          await _keepaliveLoop.caf();
          if(_sessionDiedUnderALiveHolder) return;
+         ThrowIfSomethingElseClosedTheSession();
          //After the keepalive loop has stopped, so that the release has the session to itself.
          var release = _session.CreateCommand();
          await using(release.caf())
@@ -131,4 +139,15 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
    }
 
    bool IsTheFirstDisposal() => Interlocked.Exchange(ref _disposed, 1) == 0;
+
+   void ThrowIfSomethingElseClosedTheSession()
+   {
+      if(_session.State == ConnectionState.Open) return;
+      throw new InvalidOperationException(
+         $"The database session that held the database process lock \"{_lockName}\" was closed before its hold released the lock, by something else, "
+       + "which released the lock while its holder still held it: something that closes the connections it gave out as it is disposed, such as a test "
+       + "database pool. An exactly-once endpoint whose own container holds the test databases of Compze.Sql.*.Testing disposes them with its container, "
+       + "and releases its process lock after that, last. Register the test databases on a root container that outlives the endpoint, and build the "
+       + "endpoint in a clone of that root.");
+   }
 }
