@@ -126,8 +126,12 @@ store directly.
 
 - **One memory image at a time.** Its first load takes the storage's lock, and holds it until the container is disposed.
   A second memory image's first load throws a `TimeoutException` that names the holder.
-  `WaitingForAnotherMemoryImageToReleaseTheStorage(...)` has it wait for the holder instead, for a hand-over between
-  processes. A batch holding the tables keeps memory images out the same way.
+  `WaitingForAnotherMemoryImageToReleaseTheStorage(...)` has it wait for the holder instead. A batch holding the tables
+  keeps memory images out the same way.
+- **Handing it over between processes.** A store in the container of an exactly-once endpoint that
+  [hands over between processes](~/Compze/Tessaging/_docs/endpoints.md#the-lifecycle) goes with its endpoint: the running
+  process disposes the container, which releases the store, before it gives up the endpoint. So the new process's first
+  load, made in the endpoint's `OnceClaimed`, finds the storage free, and needs no wait.
 - **Files and a database don't commit as one.** A unit of work that writes the store's files and holds a database
   connection, such as the tevent store's, is refused, and rolls back: a crash between the two commits would lose the
   files' change. Where that loss is acceptable, `files.AcceptingNonAtomicCommitsWithADatabase()` declares it.
