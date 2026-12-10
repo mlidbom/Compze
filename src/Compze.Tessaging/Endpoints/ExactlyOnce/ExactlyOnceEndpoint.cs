@@ -65,7 +65,8 @@ public class ExactlyOnceEndpoint : Endpoint
    {
       _stopWatchingForAnAsk = new CancellationTokenSource();
       var stopWatching = _stopWatchingForAnAsk.Token;
-      _watchingForAnAsk = Task.Run(() => TransactionScopeCe.SuppressAmbientAsync(() => HandOverOnceAskedAsync(stopWatching)));
+      //Never cancelled before it runs, which would fault the stop's join of it: it ends by its own token.
+      _watchingForAnAsk = Task.Run(() => TransactionScopeCe.SuppressAmbientAsync(() => HandOverOnceAskedAsync(stopWatching)), CancellationToken.None);
    }
 
    async Task HandOverOnceAskedAsync(CancellationToken stopWatching)
