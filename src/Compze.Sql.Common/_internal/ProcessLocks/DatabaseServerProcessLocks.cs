@@ -17,8 +17,8 @@ namespace Compze.Sql.Common._internal.ProcessLocks;
 ///<remarks>The sessions that hold locks come from a driver pool of their own, which the server shows as <see cref="ApplicationNameOfTheSessionsThatHoldLocks"/>'s.<br/>
 /// A pooled session outlives its connection's disposal, with whatever locks it holds, until the driver hands it out again. So a session goes<br/>
 /// back to the pool only while it surely holds no lock: once its lock's release has succeeded, when every try on it was refused the<br/>
-/// lock, or when it only read who holds or asks for a lock. Any other session is thrown away (<see cref="ConnectionSource{TConnection,TSettings}.ThrowAway"/>), which ends it, releasing what it<br/>
-/// holds. A lock left held by a session in the pool would be refused to every other process, and taken again by whoever in this process<br/>
+/// lock, or when it only read who holds or asks for a lock. Any other session is thrown away<br/>
+/// (<see cref="ConnectionSource{TConnection,TSettings}.ThrowAway"/>), which ends it, releasing what it holds. A lock left held by a session in the pool would be refused to every other process, and taken again by whoever in this process<br/>
 /// the driver next handed the session to, as the servers' session-scoped locks are reentrant on their session.</remarks>
 ///<remarks>A take that finds the lock held tries again every <see cref="PollInterval"/> on the same session, until it takes it or its wait has<br/>
 /// passed, so a wait isn't fair: whoever tries first after a release takes the lock.</remarks>
