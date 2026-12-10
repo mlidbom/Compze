@@ -12,9 +12,13 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponents;
 
 interface IOrderTevent : ITaggregateTevent
 {
-#pragma warning disable CA1715 // Nested tevent interface follows semantic events naming convention (compze.net/Compze/Teventive/Taggregates/_docs/tevent-naming.html)
    interface Created : IOrderTevent, ITaggregateCreatedTevent;
-#pragma warning restore CA1715
+
+   ///<summary>The adopting wrapper tevent of the order's SHIPPING address slot: an <see cref="IOrderTevent"/> that adopts an<br/>
+   /// <see cref="IPostalAddressTevent"/> into the order's tevent hierarchy and identifies WHICH postal-address member published it.</summary>
+   interface ShippingAddress<out T> : IOrderTevent, IPublisherTevent<T> where T : IPostalAddressTevent;
+
+   interface BillingAddress<out T> : IOrderTevent, IPublisherTevent<T> where T : IPostalAddressTevent;
 }
 
 interface IOrderTevent<out T> : ITaggregateTevent<T> where T : IOrderTevent;
@@ -29,18 +33,12 @@ class OrderTevent : TaggregateTevent, IOrderTevent
 
 class OrderTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IOrderTevent<T> where T : IOrderTevent;
 
-///<summary>The adopting wrapper tevent of the order's SHIPPING address slot: an <see cref="IOrderTevent"/> that adopts an<br/>
-/// <see cref="IPostalAddressTevent"/> into the order's tevent hierarchy and identifies WHICH postal-address member published it.</summary>
-interface IShippingAddressTevent<out T> : IOrderTevent, IPublisherTevent<T> where T : IPostalAddressTevent;
-
-class ShippingAddressTevent<T>(T tevent) : OrderTevent, IShippingAddressTevent<T> where T : IPostalAddressTevent
+class ShippingAddressTevent<T>(T tevent) : OrderTevent, IOrderTevent.ShippingAddress<T> where T : IPostalAddressTevent
 {
    public T Tevent { get; } = tevent;
 }
 
-interface IBillingAddressTevent<out T> : IOrderTevent, IPublisherTevent<T> where T : IPostalAddressTevent;
-
-class BillingAddressTevent<T>(T tevent) : OrderTevent, IBillingAddressTevent<T> where T : IPostalAddressTevent
+class BillingAddressTevent<T>(T tevent) : OrderTevent, IOrderTevent.BillingAddress<T> where T : IPostalAddressTevent
 {
    public T Tevent { get; } = tevent;
 }
@@ -51,10 +49,10 @@ class OrderTaggregate : Taggregate<OrderTaggregate, IOrderTevent, OrderTevent, I
 {
    static class Slots
    {
-      internal static readonly SharedTomponentSlot<OrderTaggregate, IOrderTevent, OrderTevent, IPostalAddressTevent, IShippingAddressTevent<IPostalAddressTevent>> Shipping =
+      internal static readonly SharedTomponentSlot<OrderTaggregate, IOrderTevent, OrderTevent, IPostalAddressTevent, IOrderTevent.ShippingAddress<IPostalAddressTevent>> Shipping =
          new(typeof(ShippingAddressTevent<>), static order => order.ShippingAddress);
 
-      internal static readonly SharedTomponentSlot<OrderTaggregate, IOrderTevent, OrderTevent, IPostalAddressTevent, IBillingAddressTevent<IPostalAddressTevent>> Billing =
+      internal static readonly SharedTomponentSlot<OrderTaggregate, IOrderTevent, OrderTevent, IPostalAddressTevent, IOrderTevent.BillingAddress<IPostalAddressTevent>> Billing =
          new(typeof(BillingAddressTevent<>), static order => order.BillingAddress);
    }
 

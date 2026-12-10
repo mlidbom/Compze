@@ -57,6 +57,26 @@ public abstract class When_what_a_released_package_depends_on_changed : ReleaseC
    }
 
    /// <summary>
+   /// Compze.Library 1.0.0 is released referencing, with all its assets private, a project of its own that is no package and states no<br/>
+   /// version, as Compze.Teventive references its analyzers' project. Then a file outside every package changes.
+   /// </summary>
+   public class and_it_references_privately_a_project_that_is_no_package : When_what_a_released_package_depends_on_changed
+   {
+      public and_it_references_privately_a_project_that_is_no_package() => Given(repository =>
+      {
+         var library = repository.AddPackage(LibraryId);
+         library.ReferencePrivatelyAProjectThatIsNoPackage();
+         repository.Commit("Add the library");
+         repository.Release(library);
+         repository.WriteFile("README.md", "# The repository");
+         repository.Commit("Add the readme");
+      });
+
+      [XF] public void the_checks_pass_with_nothing_to_release() =>
+         new { Outcome.Run.ExitCode, Printed }.Must().Satisfy(it => it.ExitCode == 0 && it.Printed.Contains("No new packages to release.", StringComparison.Ordinal));
+   }
+
+   /// <summary>
    /// Compze.Library 1.0.0 and Compze.Application 1.0.0, which references Compze.Library's project, are released, and then Compze.Library<br/>
    /// 1.1.0: Compze.Application's project reference now gives it 1.1.0, which a release of Compze.Library alone makes no change to it.
    /// </summary>

@@ -31,7 +31,7 @@ class BookTevent : TaggregateTevent, IBookTevent
    }
 }
 
-class BookTagsTevent<T>(T tevent) : BookTevent, IBookTagsTevent<T> where T : ITagSetTevent
+class BookTagsTevent<T>(T tevent) : BookTevent, IBookTevent.Tags<T> where T : ITagSetTevent
 {
    public T Tevent { get; } = tevent;
 }

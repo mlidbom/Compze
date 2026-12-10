@@ -151,7 +151,9 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
             .ForTevent((ITaggregateTevent tevent) => _receivedBySubscriberToTheInnerTeventType.Add(tevent))
             .ForTevent((ITaggregateTevent<ITaggregateTevent> wrappedTevent) => _receivedBySubscriberToTheWrapperType.Add(wrappedTevent))));
 
+#pragma warning disable CompzeTeventive0007 // The specification publishes the wrapped tevent as a taggregate store publishes its taggregates' tevents, to specify how Tessaging routes them.
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(_publishedWrappedTevent));
+#pragma warning restore CompzeTeventive0007
       }
 
       [PCT] public void the_subscriber_to_the_inner_tevent_type_receives_the_inner_tevent() => _receivedBySubscriberToTheInnerTeventType.Single().Must().ReferenceEqual(_publishedWrappedTevent.Tevent);
@@ -444,7 +446,9 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
          ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
             .ForTevent((ITaggregateTevent tevent) => _receivedBySubscriber.Add(tevent))));
 
+#pragma warning disable CompzeTeventive0007 // The specification publishes the wrapped tevent as a taggregate store publishes its taggregates' tevents, to specify how Tessaging routes them.
          Container.RootResolver.Resolve<IIndependentTeventPublisher>().Publish(_publishedWrappedTevent);
+#pragma warning restore CompzeTeventive0007
       }
 
       [PCT] public void the_subscriber_receives_the_inner_tevent() => _receivedBySubscriber.Single().Must().ReferenceEqual(_publishedWrappedTevent.Tevent);

@@ -1,7 +1,7 @@
 using Compze.Must;
 
 using Compze.Teventive;
-using Compze.Teventive.Taggregates.Tevents;
+using Compze.Tessaging.TessageTypes;
 using Compze.xUnitBDD;
 
 #pragma warning disable IDE0051 //Reviewed OK: unused private members are intentional in this test.
@@ -132,7 +132,7 @@ public static class MutableTeventDispatcher_specification
          }
       }
 
-      interface IUserTevent : ITaggregateTevent
+      interface IUserTevent : ITevent
       {
          interface IUserCreatedTevent : IUserTevent;
          interface IUserRegistered : IUserCreatedTevent;
@@ -142,16 +142,16 @@ public static class MutableTeventDispatcher_specification
          interface IIgnoredUserTevent : IUserTevent;
       }
 
-      class UnHandledUserTevent : TaggregateTevent, IUserTevent;
+      class UnHandledUserTevent : IUserTevent;
 
-      class IgnoredUserTevent : TaggregateTevent, IUserTevent.IIgnoredUserTevent;
+      class IgnoredUserTevent : IUserTevent.IIgnoredUserTevent;
 
-      class UserCreatedTevent : TaggregateTevent, IUserTevent.IUserCreatedTevent;
+      class UserCreatedTevent : IUserTevent.IUserCreatedTevent;
 
-      class UserRegistered : TaggregateTevent, IUserTevent.IUserRegistered;
+      class UserRegistered : IUserTevent.IUserRegistered;
 
-      class UserSkillsAdded : TaggregateTevent, IUserTevent.IUserSkillsAdded;
+      class UserSkillsAdded : IUserTevent.IUserSkillsAdded;
 
-      class UserSkillsRemoved : TaggregateTevent, IUserTevent.IUserSkillsRemoved;
+      class UserSkillsRemoved : IUserTevent.IUserSkillsRemoved;
    }
 }

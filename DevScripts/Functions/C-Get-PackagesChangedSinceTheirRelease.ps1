@@ -75,7 +75,7 @@ function C-Get-PackagesChangedSinceTheirRelease {
         $change = if ($releaseTag) {
             $changes[$package.PackageId]
         } else {
-            [PSCustomObject]@{ ChangedFiles = @(SelectShippedFiles $package @(git -C $script:CompzeRoot -c core.quotePath=false ls-files -- $package.ProjectFolder)); ChangedDependencies = @() }
+            [PSCustomObject]@{ ChangedFiles = @(SelectShippedFiles $package @(git -C $script:CompzeRoot -c core.quotePath=false ls-files -- @($package.ShippedFolders))); ChangedDependencies = @() }
         }
 
         $changelog = "$($package.ProjectFolder)/CHANGELOG.md"

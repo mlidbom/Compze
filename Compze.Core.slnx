@@ -23,6 +23,8 @@
    </Folder>
    <Folder Name="/Compze.Teventive/">
       <Project Path="src/Compze.Teventive/Compze.Teventive.csproj" />
+      <Project Path="src/Compze.Teventive.Analyzers/Compze.Teventive.Analyzers.csproj" />
+      <Project Path="test/Compze.Teventive.Specifications/Compze.Teventive.Specifications.csproj" />
       <Project Path="src/Compze.Teventive.MemoryImageStateStore/Compze.Teventive.MemoryImageStateStore.csproj" />
       <Project Path="src/Compze.Teventive.MemoryImageStateStore.MySql/Compze.Teventive.MemoryImageStateStore.MySql.csproj" />
       <Project Path="src/Compze.Teventive.MemoryImageStateStore.PostgreSql/Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
@@ -125,6 +127,7 @@
    </Folder>
    <Folder Name="/Compze.Tessaging/">
       <Project Path="src/Compze.Tessaging.Abstractions/Compze.Tessaging.Abstractions.csproj" />
+      <Project Path="src/Compze.Tessaging.Abstractions.Analyzers/Compze.Tessaging.Abstractions.Analyzers.csproj" />
       <Project Path="src/Compze.Tessaging/Compze.Tessaging.csproj" />
    </Folder>
    <Folder Name="/Compze.Tessaging/Specifications/">

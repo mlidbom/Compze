@@ -7,7 +7,6 @@ using Compze.Teventive.Taggregates.Tevents;
 
 // ReSharper disable ClassNeverInstantiated.Global
 #pragma warning disable CA1812 // Avoid uninstantiated internal classes # used via reflection
-#pragma warning disable CA1715 // Nested tevent interfaces follow the semantic events naming convention
 
 namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponentSlots;
 
@@ -20,7 +19,17 @@ interface IVocabTevent : ITaggregateTevent
    interface ChangeToWhatItMatches : IVocabTevent;
 
    ///<summary>The tevents of the vocab's component, which holds two shared tomponents of one class.</summary>
-   interface Related : IVocabTevent;
+   interface Related : IVocabTevent
+   {
+      ///<summary>The adopting wrapper tevent of the synonyms' slot, in the vocab's component. It has a meaning of the vocab's own too.</summary>
+      interface Synonyms<out T> : IVocabTevent.Related, IVocabTevent.ChangeToWhatItMatches, IPublisherTevent<T> where T : IWordSetTevent;
+
+      ///<summary>The adopting wrapper tevent of the antonyms' slot, in the same component: a second shared tomponent of the same class.</summary>
+      interface Antonyms<out T> : IVocabTevent.Related, IPublisherTevent<T> where T : IWordSetTevent;
+   }
+
+   ///<summary>The adopting wrapper tevent of the see-also words' slot, in the vocab itself.</summary>
+   interface SeeAlso<out T> : IVocabTevent, IPublisherTevent<T> where T : IWordSetTevent;
 }
 
 interface IVocabTevent<out T> : ITaggregateTevent<T> where T : IVocabTevent;
@@ -46,17 +55,11 @@ class WordSetTevent : IWordSetTevent
    internal class Added(string word) : WordSetTevent, IWordSetTevent.Added { public string Word { get; } = word; }
 }
 
-///<summary>The adopting wrapper tevent of the synonyms' slot, in the vocab's component. It has a meaning of the vocab's own too.</summary>
-interface ISynonymsTevent<out T> : IVocabTevent.Related, IVocabTevent.ChangeToWhatItMatches, IPublisherTevent<T> where T : IWordSetTevent;
-class SynonymsTevent<T>(T tevent) : VocabTevent.Related, ISynonymsTevent<T> where T : IWordSetTevent { public T Tevent { get; } = tevent; }
+class SynonymsTevent<T>(T tevent) : VocabTevent.Related, IVocabTevent.Related.Synonyms<T> where T : IWordSetTevent { public T Tevent { get; } = tevent; }
 
-///<summary>The adopting wrapper tevent of the antonyms' slot, in the same component: a second shared tomponent of the same class.</summary>
-interface IAntonymsTevent<out T> : IVocabTevent.Related, IPublisherTevent<T> where T : IWordSetTevent;
-class AntonymsTevent<T>(T tevent) : VocabTevent.Related, IAntonymsTevent<T> where T : IWordSetTevent { public T Tevent { get; } = tevent; }
+class AntonymsTevent<T>(T tevent) : VocabTevent.Related, IVocabTevent.Related.Antonyms<T> where T : IWordSetTevent { public T Tevent { get; } = tevent; }
 
-///<summary>The adopting wrapper tevent of the see-also words' slot, in the vocab itself.</summary>
-interface ISeeAlsoTevent<out T> : IVocabTevent, IPublisherTevent<T> where T : IWordSetTevent;
-class SeeAlsoTevent<T>(T tevent) : VocabTevent, ISeeAlsoTevent<T> where T : IWordSetTevent { public T Tevent { get; } = tevent; }
+class SeeAlsoTevent<T>(T tevent) : VocabTevent, IVocabTevent.SeeAlso<T> where T : IWordSetTevent { public T Tevent { get; } = tevent; }
 
 ///<summary>A taggregate whose shared tomponents are in slots that belong to its classes: one slot in the vocab itself, and two of one class in its<br/>
 /// component, as most of the shared tomponents of JAStudio's notes are. Each class declares its slots in a nested static class.</summary>
@@ -64,7 +67,7 @@ class Vocab : Taggregate<Vocab, IVocabTevent, VocabTevent, IVocabTevent<IVocabTe
 {
    static class Slots
    {
-      internal static readonly SharedTomponentSlot<Vocab, IVocabTevent, VocabTevent, IWordSetTevent, ISeeAlsoTevent<IWordSetTevent>> SeeAlso =
+      internal static readonly SharedTomponentSlot<Vocab, IVocabTevent, VocabTevent, IWordSetTevent, IVocabTevent.SeeAlso<IWordSetTevent>> SeeAlso =
          new(typeof(SeeAlsoTevent<>), static vocab => vocab.SeeAlso);
    }
 
@@ -113,10 +116,10 @@ class RelatedVocab : TeventiveComponent<Vocab, IVocabTevent, VocabTevent, Relate
 
    static class Slots
    {
-      internal static readonly SharedTomponentSlot<RelatedVocab, IVocabTevent.Related, VocabTevent.Related, IWordSetTevent, ISynonymsTevent<IWordSetTevent>> Synonyms =
+      internal static readonly SharedTomponentSlot<RelatedVocab, IVocabTevent.Related, VocabTevent.Related, IWordSetTevent, IVocabTevent.Related.Synonyms<IWordSetTevent>> Synonyms =
          new(typeof(SynonymsTevent<>), static related => related.Synonyms);
 
-      internal static readonly SharedTomponentSlot<RelatedVocab, IVocabTevent.Related, VocabTevent.Related, IWordSetTevent, IAntonymsTevent<IWordSetTevent>> Antonyms =
+      internal static readonly SharedTomponentSlot<RelatedVocab, IVocabTevent.Related, VocabTevent.Related, IWordSetTevent, IVocabTevent.Related.Antonyms<IWordSetTevent>> Antonyms =
          new(typeof(AntonymsTevent<>), static related => related.Antonyms);
    }
 

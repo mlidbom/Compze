@@ -2,7 +2,7 @@ using Compze.Contracts.Exceptions;
 using Compze.Must;
 
 using Compze.Teventive;
-using Compze.Teventive.Taggregates.Tevents;
+using Compze.Tessaging.TessageTypes;
 using Compze.xUnitBDD;
 
 using static Compze.Must.MustActions;
@@ -166,10 +166,10 @@ public static class TeventSubscriber_disposal_specification
       }
    }
 
-   interface IUserTevent : ITaggregateTevent
+   interface IUserTevent : ITevent
    {
       interface IUserRegistered : IUserTevent;
    }
 
-   class UserRegistered : TaggregateTevent, IUserTevent.IUserRegistered;
+   class UserRegistered : IUserTevent.IUserRegistered;
 }

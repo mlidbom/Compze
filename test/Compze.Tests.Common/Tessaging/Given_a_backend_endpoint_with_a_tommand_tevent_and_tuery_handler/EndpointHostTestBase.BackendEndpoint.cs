@@ -38,7 +38,7 @@ public abstract partial class EndpointHostTestBase
          .ForTommand((MyExactlyOnceTommand _) => _fixture.MyExactlyOnceTommandHandlerThreadGate.AwaitPassThroughAsync());
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyExactlyOnceTevent _) => _fixture.TeventHandlerThreadGate.AwaitPassThroughAsync())
+         .ForTevent((IMyExactlyOnceTevent _) => _fixture.MyExactlyOnceTeventLocalHandlerThreadGate.AwaitPassThroughAsync())
          .ForTevent((IMyTaggregateTevent _) => _fixture.MyLocalTaggregateTeventHandlerThreadGate.AwaitPassThrough());
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
@@ -72,7 +72,8 @@ public abstract partial class EndpointHostTestBase
       //Observation - the transaction-ignoring subscription kind: the Backend's own locally published tevents are queued for
       //this observer when their publishing unit of work commits, and dispatched off-thread.
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
-         .ForTevent((IMyTaggregateTevent _) => _fixture.MyTaggregateTeventBackendObserverThreadGate.AwaitPassThrough());
+         .ForTevent((IMyTaggregateTevent _) => _fixture.MyTaggregateTeventBackendObserverThreadGate.AwaitPassThrough())
+         .ForTevent((IMyExactlyOnceTevent _) => _fixture.MyExactlyOnceTeventBackendObserverThreadGate.AwaitPassThrough());
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
          endpoint.RegisterTeventStore()

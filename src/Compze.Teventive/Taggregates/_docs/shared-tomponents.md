@@ -29,23 +29,23 @@ Something must implement the interfaces. The classes mirror them:
 * It knows nothing of products, or of bundles.
 
 ## The owner's tevents adopt the shared tomponent's
-The product's tevents are those of any taggregate: a root tevent interface, and a wrapper interface for it, as on the [taggregate inheritance](taggregate-inheritance.md) page. We'll come to `IRepriced` in a moment.
+The product's tevents are those of any taggregate: a root tevent interface, and a wrapper interface for it, as on the [taggregate inheritance](taggregate-inheritance.md) page. We'll come to the levels nested in `IRepriced` in a moment.
 
 [!code-csharp[](shared-tomponents-and-tentities.cs#IProductTevent)]
 
 [!code-csharp[](shared-tomponents-and-tentities.cs#ProductTevent)]
 
-Now the new part. For each slot, the owner declares an **adopting wrapper tevent**: a tevent of the owner that wraps a tevent of the shared tomponent.
+Now the new part. For each slot, the owner declares an **adopting wrapper tevent**: a tevent of the owner that wraps a tevent of the shared tomponent. It is a level of the owner's tevent hierarchy, nested, as every level is, in the level it extends: here `IRepriced`.
 
 [!code-csharp[](shared-tomponents-and-tentities.cs#IProductPriceTevents)]
 
-Read `IProductListPriceTevent<out T>` like this: it is a product tevent, here one that means the product was repriced, and it is an `IPublisherTevent<T>`, the [covariant wrapper](definition.md) of a price tevent. So it says three things at once: what happened, which is `T`; which taggregate it happened in, a product; and in which member of the product, the list price. The two slots wrap the very same price tevents: only their adopting wrapper tevents tell them apart.
+Read `IProductTevent.IRepriced.IListPrice<out T>` like this: it is a product tevent, here one that means the product was repriced, and it is an `IPublisherTevent<T>`, the [covariant wrapper](definition.md) of a price tevent. So it says three things at once: what happened, which is `T`; which taggregate it happened in, a product; and in which member of the product, the list price. The two slots wrap the very same price tevents: only their adopting wrapper tevents tell them apart.
 
 Each adopting wrapper tevent has a class implementing it:
 
 [!code-csharp[](shared-tomponents-and-tentities.cs#ProductPriceTevents)]
 
-When the list price changes, the product publishes an `IProductTevent<IProductListPriceTevent<IPriceTevent.IChanged>>`. That is the price's tevent, adopted by the list price slot, and then wrapped, as every tevent a product publishes is, in the wrapper that says which class of product published it. Two wrappings, each covariant.
+When the list price changes, the product publishes an `IProductTevent<IProductTevent.IRepriced.IListPrice<IPriceTevent.IChanged>>`. That is the price's tevent, adopted by the list price slot, and then wrapped, as every tevent a product publishes is, in the wrapper that says which class of product published it. Two wrappings, each covariant.
 
 ## The slot the owner's class declares
 [!code-csharp[](shared-tomponents-and-tentities.cs#ProductSlots)]
@@ -105,6 +105,6 @@ And since every adopting wrapper tevent is an `IPublisherTevent<>`, a subscriber
 >[!WARNING]
 > A subscription sees one level of wrapping. A subscription to a type that is no wrapper is matched against what the published wrapper wraps, and a subscription to a wrapper type is matched against the published wrapper itself. A shared tomponent's tevent is wrapped twice, so:
 > * A subscriber to `IPriceTevent.IChanged` receives nothing: what the product's wrapper wraps is the adopting wrapper tevent, not the change.
-> * A subscriber to `IProductListPriceTevent<IPriceTevent.IChanged>` receives nothing either: it is a wrapper type, and the published wrapper is the product's. Wrap it once more, and it receives the list price's changes: `IPublisherTevent<IProductListPriceTevent<IPriceTevent.IChanged>>`.
+> * A subscriber to `IProductTevent.IRepriced.IListPrice<IPriceTevent.IChanged>` receives nothing either: it is a wrapper type, and the published wrapper is the product's. Wrap it once more, and it receives the list price's changes: `IPublisherTevent<IProductTevent.IRepriced.IListPrice<IPriceTevent.IChanged>>`.
 
 A shared tomponent's counterpart with an id of its own, of which an owner can hold any number, is a [shared tentity](shared-tentities.md).

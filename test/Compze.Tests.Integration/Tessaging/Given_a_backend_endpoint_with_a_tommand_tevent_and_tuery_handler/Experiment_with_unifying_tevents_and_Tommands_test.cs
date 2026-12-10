@@ -21,7 +21,6 @@ using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Teventive.TeventStore.Wiring;
 
-#pragma warning disable CA1715 //Interfaces without I prefix
 // ReSharper disable MemberCanBeInternal for testing
 #pragma warning disable CA1724 // Type names should not match namespaces
 

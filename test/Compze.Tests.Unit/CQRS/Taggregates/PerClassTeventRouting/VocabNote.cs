@@ -7,7 +7,6 @@ using Compze.Teventive.Taggregates.Tevents;
 
 // ReSharper disable ClassNeverInstantiated.Global
 #pragma warning disable CA1812 // Avoid uninstantiated internal classes # used via reflection
-#pragma warning disable CA1715 // Nested tevent interfaces follow the semantic events naming convention
 
 namespace Compze.Tests.Unit.CQRS.Taggregates.PerClassTeventRouting;
 

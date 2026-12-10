@@ -57,7 +57,7 @@ public class Given_a_project_taggregate_with_a_checklist_of_shared_tentities
          [XF] public void the_other_item_is_not_completed() => _implementItem.IsCompleted.Must().BeFalse();
 
          [XF] public void the_last_published_tevent_is_the_projects_wrapping_of_the_checklists_adoption_of_the_completion() =>
-            (_published.All[^1] is IProjectTevent<IChecklistTevent<IChecklistItemTevent.Completed>>).Must().BeTrue();
+            (_published.All[^1] is IProjectTevent<IProjectTevent.Checklist<IChecklistItemTevent.Completed>>).Must().BeTrue();
 
          public class and_a_new_project_instance_is_loaded_from_the_tevents_it_published : and_the_first_item_is_completed
          {

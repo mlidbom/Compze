@@ -6,8 +6,10 @@
 # consumer sees, such as comments only, which C-Acknowledge-UnreleasedChanges does. C-Get-PackagesChangedSinceTheirRelease
 # lists them by the same functions.
 #
-# A package's shipped files are those of its project folder, src/<PackageId>, but for its CHANGELOG.md and its _docs and
-# dev_docs folders, which its package doesn't ship. Its shipped dependencies are what its nuspec says it depends on, as
+# A package's shipped files are those of its shipped folders, but for its CHANGELOG.md and the _docs and dev_docs folders,
+# which its package doesn't ship. Its shipped folders are its project folder, src/<PackageId>, and the folder of each project
+# that its project file references with all its assets private: such a project is no dependency of its package, as pack
+# leaves it out of the nuspec, so what it builds is in the package itself, as the analyzers Compze.Teventive packs are. Its shipped dependencies are what its nuspec says it depends on, as
 # MSBuild evaluates its project with the repository's build-wide files (ShippedDependencies.ps1): a version that
 # CompzePackagesFromOtherRepositories.props sets changes no file of the package's own.
 #
@@ -20,15 +22,31 @@ $AcknowledgedUnreleasedChangesFile = '.github/scripts/AcknowledgedUnreleasedChan
 . "$PSScriptRoot/ShippedDependencies.ps1"
 
 function GetPublishablePackagesUnderSrc {
-    # Each packable project under src whose <Version> releases publish: its PackageId, its Version and its
-    # ProjectFolder, src/<PackageId>.
+    # Each packable project under src whose <Version> releases publish: its PackageId, its Version, its ProjectFolder,
+    # src/<PackageId>, and its ShippedFolders (ShippedFoldersOf).
     foreach ($project in Get-ChildItem -Path (Join-Path $RepositoryRoot 'src') -Directory) {
         $projectFile = Join-Path $project.FullName "$($project.Name).csproj"
         if (-not (Test-Path -LiteralPath $projectFile)) { continue }
         $versionMatch = [regex]::Match([System.IO.File]::ReadAllText($projectFile), '<Version>([^<]+)</Version>')
         if (-not $versionMatch.Success) { continue }
         if ($versionMatch.Groups[1].Value -eq '0.0.0-not-published-to-nuget') { continue }
-        [PSCustomObject]@{ PackageId = $project.Name; Version = $versionMatch.Groups[1].Value; ProjectFolder = "src/$($project.Name)" }
+        $projectFolder = "src/$($project.Name)"
+        [PSCustomObject]@{ PackageId = $project.Name; Version = $versionMatch.Groups[1].Value; ProjectFolder = $projectFolder; ShippedFolders = @(ShippedFoldersOf $projectFile $projectFolder) }
+    }
+}
+
+function ShippedFoldersOf([string]$ProjectFile, [string]$ProjectFolder) {
+    # The folders, paths from the repository root, whose files the package of $ProjectFile ships: its project folder, and the
+    # folder of each project that its project file references with all its assets private, written as an attribute or as an
+    # element. A path that MSBuild properties give is refused: which folder it names would take MSBuild's evaluation.
+    $ProjectFolder
+    foreach ($reference in ([xml][System.IO.File]::ReadAllText($ProjectFile)).SelectNodes('//ProjectReference')) {
+        $privateAssets = if ($reference.HasAttribute('PrivateAssets')) { $reference.GetAttribute('PrivateAssets') } elseif ($reference['PrivateAssets']) { $reference['PrivateAssets'].InnerText } else { '' }
+        if ($privateAssets.Trim() -ne 'all') { continue }
+        $include = $reference.GetAttribute('Include')
+        if ($include.Contains('$(')) { throw "Can't tell which folder's files the package of $ProjectFolder ships: its project file references privately $include, a path that MSBuild properties give." }
+        $referencedProjectFile = [System.IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $ProjectFile) $include.Replace('\', '/')))
+        [System.IO.Path]::GetRelativePath($RepositoryRoot, (Split-Path -Parent $referencedProjectFile)).Replace('\', '/')
     }
 }
 
@@ -39,7 +57,7 @@ function SelectShippedFiles($Package, [string[]]$Files) {
 
 function GetShippedFilesChangedSince($Package, [string]$Revision) {
     # The package's shipped files that differ between $Revision and HEAD.
-    return SelectShippedFiles $Package @(git -C $RepositoryRoot -c core.quotePath=false diff --name-only $Revision HEAD -- $Package.ProjectFolder)
+    return SelectShippedFiles $Package @(git -C $RepositoryRoot -c core.quotePath=false diff --name-only $Revision HEAD -- @($Package.ShippedFolders))
 }
 
 function GetUnreleasedChangesOfEachPackage($ReleasedPackages) {

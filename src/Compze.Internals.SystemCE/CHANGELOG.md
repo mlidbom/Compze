@@ -4,6 +4,10 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.26.0-internal
+
+- **`ToLowerInvariantIntentional()`, on `string`,** with `using Compze.Internals.SystemCE;`: exactly what .NET's `ToLowerInvariant()` returns, for where lower case is the form the string is wanted in, such as configuration keys, heading anchors and file names. The .NET analyzers' rule CA1308, "Normalize strings to uppercase", warns at every `ToLowerInvariant()`, taking it to be a normalization for comparing; a call of this method says the lower case is wanted, with no suppression at the call, and the rule goes on catching lower-casing done to compare. To compare while ignoring case, use the `*OrdinalIgnoreCase` methods, such as `EqualsOrdinalIgnoreCase`, instead.
+
 ## 0.25.0-internal
 
 - **`ListWithValueEquality<T>`, an immutable list that equals any other such list holding equal items in the same order,** with a hash code to match, with `using Compze.Internals.SystemCE.CollectionsCE.GenericCE;`. A class or a record with a member of this type has value equality with no `Equals` written by hand, which a member declared as an array, a `List<T>`, an `IReadOnlyList<T>` or an `ImmutableArray<T>` doesn't give it: each of those equals only itself. It implements `IReadOnlyList<T>` and `IEquatable<ListWithValueEquality<T>>`, its `==` and `!=` compare as its `Equals` does, and it compares items with `EqualityComparer<T>.Default`. Made with a collection expression, such as `ListWithValueEquality<string> tags = ["red", "green"]`, or from any sequence with `ToListWithValueEquality()`. It copies the items it is made from, so a change to the source afterwards changes nothing in it. Its hash code is computed as it is made: as with a dictionary's keys, an item's hash code must not change while the list holds it.

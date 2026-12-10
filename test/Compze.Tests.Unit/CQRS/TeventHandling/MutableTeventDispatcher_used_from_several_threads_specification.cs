@@ -1,6 +1,6 @@
 using Compze.Must;
 using Compze.Teventive;
-using Compze.Teventive.Taggregates.Tevents;
+using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.xUnitBDD;
@@ -127,7 +127,7 @@ public static class MutableTeventDispatcher_used_from_several_threads_specificat
       }
    }
 
-   interface IAccountTevent : ITaggregateTevent
+   interface IAccountTevent : ITevent
    {
       interface ICreated : IAccountTevent;
       interface IEmailChanged : IAccountTevent;
@@ -139,12 +139,12 @@ public static class MutableTeventDispatcher_used_from_several_threads_specificat
       interface IDeleted : IAccountTevent;
    }
 
-   class Created : TaggregateTevent, IAccountTevent.ICreated;
-   class EmailChanged : TaggregateTevent, IAccountTevent.IEmailChanged;
-   class PasswordChanged : TaggregateTevent, IAccountTevent.IPasswordChanged;
-   class LoggedIn : TaggregateTevent, IAccountTevent.ILoggedIn;
-   class LoggedOut : TaggregateTevent, IAccountTevent.ILoggedOut;
-   class Locked : TaggregateTevent, IAccountTevent.ILocked;
-   class Unlocked : TaggregateTevent, IAccountTevent.IUnlocked;
-   class Deleted : TaggregateTevent, IAccountTevent.IDeleted;
+   class Created : IAccountTevent.ICreated;
+   class EmailChanged : IAccountTevent.IEmailChanged;
+   class PasswordChanged : IAccountTevent.IPasswordChanged;
+   class LoggedIn : IAccountTevent.ILoggedIn;
+   class LoggedOut : IAccountTevent.ILoggedOut;
+   class Locked : IAccountTevent.ILocked;
+   class Unlocked : IAccountTevent.IUnlocked;
+   class Deleted : IAccountTevent.IDeleted;
 }

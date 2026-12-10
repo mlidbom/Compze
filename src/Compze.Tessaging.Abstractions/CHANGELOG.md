@@ -4,6 +4,15 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.18.1-alpha
+
+- **The compiler gets the package's suppressor once, not twice,** in a project that reaches the package through another package or project. NuGet gives such a project the suppressor itself, so the `buildTransitive` targets that 0.18.0-alpha added gave it a second time. The targets are gone; every project that reaches the package, itself or through another package or project, still gets the suppressor.
+
+## 0.18.0-alpha
+
+- **New: the package suppresses the .NET SDK's warnings that the structure of every tevent hierarchy breaks on purpose, where it does, and nowhere else:** CA1715, that an interface's name starts with `I`, and CA1034, that a nested type isn't visible, on the levels of every tevent hierarchy, plain ones included, and on the tevent classes nested in the tevent classes they derive from. It gives its suppressor to every C# project that reaches it, itself or through another package or project. A tevent file needs no `#pragma` or `.editorconfig` section for them. Compze.Teventive 0.21.0-alpha brought the suppression, but only to projects that referenced Compze.Teventive themselves, so a project that declares only plain tevents never had it.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.26.0-internal (was 0.22.0-internal), Compze.TypeIdentifiers 0.9.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.17.0-alpha
 
 - **Built against the Threading family 0.24.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.

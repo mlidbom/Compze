@@ -60,7 +60,13 @@ interface IProductTevent : ITaggregateTevent
       string Name { get; }
    }
 
-   interface IRepriced : IProductTevent;
+   interface IRepriced : IProductTevent
+   {
+      #region IProductPriceTevents
+      interface IListPrice<out T> : IRepriced, IPublisherTevent<T> where T : IPriceTevent;
+      interface ISalePrice<out T> : IRepriced, IPublisherTevent<T> where T : IPriceTevent;
+      #endregion
+   }
 }
 
 interface IProductTevent<out T> : ITaggregateTevent<T> where T : IProductTevent;
@@ -81,18 +87,13 @@ abstract class ProductTevent : TaggregateTevent, IProductTevent
 class ProductTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IProductTevent<T> where T : IProductTevent;
 #endregion
 
-#region IProductPriceTevents
-interface IProductListPriceTevent<out T> : IProductTevent.IRepriced, IPublisherTevent<T> where T : IPriceTevent;
-interface IProductSalePriceTevent<out T> : IProductTevent.IRepriced, IPublisherTevent<T> where T : IPriceTevent;
-#endregion
-
 #region ProductPriceTevents
-class ProductListPriceTevent<T>(T tevent) : ProductTevent, IProductListPriceTevent<T> where T : IPriceTevent
+class ProductListPriceTevent<T>(T tevent) : ProductTevent, IProductTevent.IRepriced.IListPrice<T> where T : IPriceTevent
 {
    public T Tevent { get; } = tevent;
 }
 
-class ProductSalePriceTevent<T>(T tevent) : ProductTevent, IProductSalePriceTevent<T> where T : IPriceTevent
+class ProductSalePriceTevent<T>(T tevent) : ProductTevent, IProductTevent.IRepriced.ISalePrice<T> where T : IPriceTevent
 {
    public T Tevent { get; } = tevent;
 }
@@ -103,10 +104,10 @@ class Product : Taggregate<Product, IProductTevent, ProductTevent, IProductTeven
    #region ProductSlots
    static class Slots
    {
-      internal static readonly SharedTomponentSlot<Product, IProductTevent, ProductTevent, IPriceTevent, IProductListPriceTevent<IPriceTevent>> ListPrice =
+      internal static readonly SharedTomponentSlot<Product, IProductTevent, ProductTevent, IPriceTevent, IProductTevent.IRepriced.IListPrice<IPriceTevent>> ListPrice =
          new(typeof(ProductListPriceTevent<>), static product => product.ListPrice);
 
-      internal static readonly SharedTomponentSlot<Product, IProductTevent, ProductTevent, IPriceTevent, IProductSalePriceTevent<IPriceTevent>> SalePrice =
+      internal static readonly SharedTomponentSlot<Product, IProductTevent, ProductTevent, IPriceTevent, IProductTevent.IRepriced.ISalePrice<IPriceTevent>> SalePrice =
          new(typeof(ProductSalePriceTevent<>), static product => product.SalePrice);
    }
    #endregion
@@ -151,7 +152,7 @@ class Examples
       IBestEffortTeventHandlerRegistrar registrar = null!;
 
       #region SubscribeToTheListPrice
-      registrar.ForTevent<IProductTevent<IProductListPriceTevent<IPriceTevent.IChanged>>>(
+      registrar.ForTevent<IProductTevent<IProductTevent.IRepriced.IListPrice<IPriceTevent.IChanged>>>(
          changed => WriteLine($"Product {changed.Tevent.TaggregateId}: the list price is now {changed.Tevent.Tevent.Amount}"));
       #endregion
 
@@ -223,12 +224,12 @@ interface IBundleTevent : ITaggregateTevent
    {
       string Name { get; }
    }
+
+   interface IPrice<out T> : IBundleTevent, IPublisherTevent<T> where T : IPriceTevent;
+   interface IReviews<out T> : IBundleTevent, IPublisherTevent<T> where T : IReviewTevent;
 }
 
 interface IBundleTevent<out T> : ITaggregateTevent<T> where T : IBundleTevent;
-
-interface IBundlePriceTevent<out T> : IBundleTevent, IPublisherTevent<T> where T : IPriceTevent;
-interface IBundleReviewsTevent<out T> : IBundleTevent, IPublisherTevent<T> where T : IReviewTevent;
 
 abstract class BundleTevent : TaggregateTevent, IBundleTevent
 {
@@ -243,12 +244,12 @@ abstract class BundleTevent : TaggregateTevent, IBundleTevent
 
 class BundleTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IBundleTevent<T> where T : IBundleTevent;
 
-class BundlePriceTevent<T>(T tevent) : BundleTevent, IBundlePriceTevent<T> where T : IPriceTevent
+class BundlePriceTevent<T>(T tevent) : BundleTevent, IBundleTevent.IPrice<T> where T : IPriceTevent
 {
    public T Tevent { get; } = tevent;
 }
 
-class BundleReviewsTevent<T>(T tevent) : BundleTevent, IBundleReviewsTevent<T> where T : IReviewTevent
+class BundleReviewsTevent<T>(T tevent) : BundleTevent, IBundleTevent.IReviews<T> where T : IReviewTevent
 {
    public T Tevent { get; } = tevent;
 }
@@ -257,10 +258,10 @@ class Bundle : Taggregate<Bundle, IBundleTevent, BundleTevent, IBundleTevent<IBu
 {
    static class Slots
    {
-      internal static readonly SharedTomponentSlot<Bundle, IBundleTevent, BundleTevent, IPriceTevent, IBundlePriceTevent<IPriceTevent>> Price =
+      internal static readonly SharedTomponentSlot<Bundle, IBundleTevent, BundleTevent, IPriceTevent, IBundleTevent.IPrice<IPriceTevent>> Price =
          new(typeof(BundlePriceTevent<>), static bundle => bundle.Price);
 
-      internal static readonly SharedTomponentSlot<Bundle, IBundleTevent, BundleTevent, IReviewTevent, IBundleReviewsTevent<IReviewTevent>> Reviews =
+      internal static readonly SharedTomponentSlot<Bundle, IBundleTevent, BundleTevent, IReviewTevent, IBundleTevent.IReviews<IReviewTevent>> Reviews =
          new(typeof(BundleReviewsTevent<>), static bundle => bundle.Reviews);
    }
 

@@ -18,6 +18,8 @@
   href: shared-tomponents.md
 - name: Shared tentities
   href: shared-tentities.md
+- name: The structure of a taggregate's tevents
+  href: tevent-structure.md
 - name: Taggregate stores
   href: taggregate-stores.md
 - name: The tevent store

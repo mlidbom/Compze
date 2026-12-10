@@ -19,6 +19,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<IAccountTevent.LoggedIn>("a43f6c96-a985-4060-8b22-f6f9bcac0755")
          .Map<IAccountTevent.LoginAttempted>("665023a5-515d-4edf-9cb6-5288baf29db2")
          .Map<IAccountTevent.LoginFailed>("5dbee37a-a4f9-43da-8229-baf5ecc93cf1")
+         .Map<IAccountTevent.PropertyUpdated>("a8932f4f-8cea-440c-a51a-f71b1dc11e24")
          .Map<IAccountTevent.PropertyUpdated.Email>("33933b47-b98e-4c8a-98ae-2ecf88d962f5")
          .Map<IAccountTevent.PropertyUpdated.Password>("a533f2ff-155f-4d53-a755-eb2ac81c61e8")
          .Map<IAccountTevent>("8aea46ad-968d-4e38-8c2d-3736de0c70b3")

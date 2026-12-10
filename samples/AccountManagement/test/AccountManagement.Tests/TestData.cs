@@ -1,4 +1,4 @@
-#pragma warning disable CA1308 // Normalize strings to uppercase
+using Compze.Internals.SystemCE;
 
 namespace AccountManagement;
 
@@ -15,7 +15,7 @@ static class TestData
          static readonly string ShorterThanFourCharacters = ValidPassword[..3];
          const string BorderedByWhiteSpaceAtEnd = $"{ValidPassword} ";
          const string BorderedByWhiteSpaceAtBeginning = $" {ValidPassword}";
-         static readonly string MissingUpperCaseCharacter = ValidPassword.ToLowerInvariant();
+         static readonly string MissingUpperCaseCharacter = ValidPassword.ToLowerInvariantIntentional();
          static readonly string MissingLowercaseCharacter = ValidPassword.ToUpperInvariant();
 
          public static readonly string?[] All =

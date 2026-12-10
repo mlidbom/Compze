@@ -84,7 +84,6 @@ interface IStoredDeckTevent<out T> : ITaggregateTevent<T> where T : IStoredDeckT
 
 interface IStoredDeckTevent : ITaggregateTevent
 {
-#pragma warning disable CA1715 // Nested tevent interfaces follow the semantic events naming convention
    interface Created : IStoredDeckTevent, ITaggregateCreatedTevent;
 
    interface Card : IStoredDeckTevent
@@ -96,7 +95,6 @@ interface IStoredDeckTevent : ITaggregateTevent
          string Text { get; }
       }
    }
-#pragma warning restore CA1715
 }
 
 [UsedImplicitly] //Built by reflection, around each tevent the taggregate publishes.

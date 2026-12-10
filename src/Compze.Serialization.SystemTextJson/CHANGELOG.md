@@ -4,6 +4,18 @@ All notable changes to Compze.Serialization.SystemTextJson will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.3-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.40.3-alpha (was 0.40.2-alpha), Compze.Teventive 0.22.1-alpha (was 0.22.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.7.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.40.2-alpha (was 0.40.1-alpha), Compze.Teventive 0.22.0-alpha (was 0.21.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.7.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.21.0-alpha (was 0.20.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.7.0-alpha
 
 - **Compze.Internals.SystemCE's new `ListWithValueEquality<T>` is written as the JSON array of its items, and read back as itself,** which System.Text.Json can't do of an immutable collection it doesn't know. Declared as the type itself, it is written with no `$type`, so its item type needs no mapping. Behind an interface, such as `IReadOnlyList<T>`, it is written with its `$type`, which every type map knows, its items beside it, and read back as a `ListWithValueEquality<T>`: its item type must then be mapped, or be one of the framework's, as for any collection behind an interface but a `List<T>`, `HashSet<T>` or `Dictionary<TKey, TValue>`.

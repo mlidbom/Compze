@@ -4,6 +4,25 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.22.1-alpha
+
+- **The warnings of the structure of a taggregate's tevents, CompzeTeventive0001 to CompzeTeventive0008, are off by default for now,** while their rules are under review: your build shows none of them. A line for each in your `.editorconfig`'s `[*.cs]` section turns it on, such as `dotnet_diagnostic.CompzeTeventive0001.severity = warning`. Any lines you added to turn them off can go. The suppressions of the .NET SDK's warnings that tevent hierarchies break on purpose are unchanged.
+- **The compiler gets the package's analyzers once, not twice,** in a project that reaches the package through another package or project. NuGet gives such a project the analyzers itself, so the `buildTransitive` targets that 0.22.0-alpha added gave them a second time. The targets are gone; every project that reaches the package, itself or through another package or project, still gets the analyzers.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.18.1-alpha (was 0.18.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.22.0-alpha
+
+- **The tevent analyzers reach the projects that reference Compze.Teventive only through another package,** such as Compze.Teventive.TeventStore. NuGet gives a package's analyzers only to the projects that reference it themselves, so such a project had no tevent warnings, and the SDK's warnings on its tevent hierarchies weren't suppressed. The package's `buildTransitive` targets now give the analyzers to every C# project that reaches it, unless the project references Compze.Teventive itself, where they come as before.
+- **The suppression of CA1715 and CA1034 on the levels and tevent classes of every tevent hierarchy moved to Compze.Tessaging.Abstractions' package,** which this package depends on, so that it reaches the projects that declare only plain tevents too. Nothing changes for a project that references this package. This package keeps suppressing CA1812 on a taggregate's wrapper tevent classes, and CA1034 on the getter and setter of a tentity's tevent id, which is now reported as suppression CompzeTeventive1005, not CompzeTeventive1004.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.26.0-internal (was 0.25.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.21.0-alpha
+
+- **New warnings: the package gives your compiler analyzers that warn of each deviation from the structure of a taggregate's tevents,** with no setup: CompzeTeventive0001 to CompzeTeventive0008. A tevent of a taggregate's declared outside its tevent hierarchy, or not nested in a level it is; one that extends another taggregate's hierarchy; a class implementing a taggregate's tevent that is none of its tevent classes, or is in another assembly than its hierarchy; and a taggregate's tevent published through `IUnitOfWorkTeventPublisher` or `IIndependentTeventPublisher`. Each warning says why the code is wrong and what to do instead, and links to its section of [the structure of a taggregate's tevents](https://compze.net/Compze/Teventive/Taggregates/_docs/tevent-structure.html). They are warnings, not errors.
+- **The .NET SDK's warnings that the structure of tevents breaks on purpose are suppressed where it does, and nowhere else:** CA1715, that an interface's name starts with `I`, and CA1034, that a nested type isn't visible, on the levels of every tevent hierarchy and on the tevent classes nested in the tevent classes they derive from; CA1812, that an internal class is never instantiated, on a taggregate's wrapper tevent classes, whose instances Compze makes. A tevent file needs no `#pragma` or `.editorconfig` section for them.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.25.0-internal (was 0.24.0-internal), Compze.TypeIdentifiers 0.9.0-alpha (was 0.8.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.20.1-alpha
 
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.24.0-internal (was 0.22.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
