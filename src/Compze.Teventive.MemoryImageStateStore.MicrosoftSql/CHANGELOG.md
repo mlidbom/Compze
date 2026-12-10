@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MicrosoftSql will 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.22-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.18.3-alpha (was 0.18.2-alpha), Compze.Sql.MicrosoftSql 0.13.8-alpha (was 0.13.7-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.7.21-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.23.1-alpha (was 0.23.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

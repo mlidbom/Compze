@@ -4,9 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.48.0-alpha
+## 0.48.1-alpha
 
 - **Docs: `IEndpointHost.StartAsync` says what it throws when endpoints fail to start:** an `AggregateException` of their failures, whose message names each endpoint that failed, with the type of its failure.
+
+## 0.48.0-alpha
+
 - **`EndpointId` and `IEndpointIdentity` moved to the assembly Compze.Tessaging.Abstractions, in their namespace `Compze.Tessaging.Endpoints`,** so that a contracts assembly can name an endpoint without this package. Code that names them compiles unchanged, as this package depends on Compze.Tessaging.Abstractions, and compiled code keeps working: this assembly forwards both types there, with `[TypeForwardedTo]`. Their assembly-qualified names changed, which a consumer that stores such a name would notice.
 - **Breaking, for code compiled against an earlier version that calls `NavigateOn`: `NavigationSpecification` and `NavigationSpecification<TResult>` moved to the assembly Compze.Tessaging.Abstractions, in their namespace `Compze.Tessaging.Typermedia`, and their `NavigateOn` is an extension member of `NavigationSpecificationTessageExtensions` here, of the same name and parameters,** so that a contracts assembly can publish navigations without this package. Code compiles unchanged where `Compze.Tessaging.Typermedia` is in scope, as it is wherever `IRemotableTypermediaNavigator` is named; an assembly compiled against an earlier version that calls `NavigateOn` fails with a `MissingMethodException` until it is compiled again. Other compiled code keeps working: this assembly forwards both types there, with `[TypeForwardedTo]`. Their assembly-qualified names changed too.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.22.0-alpha (was 0.21.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
