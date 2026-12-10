@@ -110,13 +110,12 @@ For `dev_docs/TODO/go-through-compze-for-what-the-bcl-does-as-well.md`.
 | `StringCE.IsNullEmptyOrWhiteSpace` | `string.IsNullOrWhiteSpace`. Nothing uses it. |
 | `ObjectCE.Repeat`, `ObjectCE.ToStringCE` | `Enumerable.Repeat`; `ToString() ?? ""`. `ToStringCE` is unused. |
 | `EnumerableCE.OfTypes`, twice: in `LinqCE` and in `CollectionsCE.GenericCE`; `LinqCE.EnumerableCE.Create` | Collection expressions, `[typeof(A), typeof(B)]`, C# 12. The two `OfTypes` are the same code in two classes. |
-| `TextCE.StringBuilderCE.AppendInvariant` with `AppendInvariantHandler` | `StringBuilder.Append(IFormatProvider, …)` of an interpolated string, .NET 6: one call, at the cost of a public handler type here. |
 | `IOCE`: `DirectoryCE` with `StandardDirectories`, `FileSystemInfoCE`, `DirectoryInfoCE`, `IBinaryFile`, `PathCE` | `DirectoryInfo` and `Path`. None of it is used anywhere. |
 
 ## What each consumer still takes from Compze.Internals.SystemCE after the move
 
 - **Royder:** nothing. It uses only the ordinal helpers and `Join`, so it can drop the package.
-- **Deskmancer:** `ForEach`, and `AppendInvariant` once.
+- **Deskmancer:** `ForEach`. Its `AppendInvariant` moved to Compze.SystemCE 0.2.0-beta: see [As built](#as-built).
 - **JAStudio:** `TaskCE.RunAsync` and `RunOnDedicatedThreadAsync`, `ProcessIdentity`, `WaitUnwrappingException`, and probably
   `ForEach`.
 - **The tooling:** `TaskCE.RunOnDedicatedThreadAsync`, and `TransactionScopeCe`.
@@ -143,6 +142,11 @@ after this release.
   - `SimpleObservable<T>` and `Disposable` are sealed, and `SimpleObservable`'s type parameter is `T`, not `TTevent`.
   - `FailureGatherer` awaits with `ConfigureAwait(false)`, marked `review:` at each await: the family stays below
     Compze.Threading, where `caf()` is, so that every library may use it.
+- **`AppendInvariant` moved after all, in Compze.SystemCE 0.2.0-beta,** once listed above as what the BCL does as well: Magnus's go on
+  its twin `AppendLineInvariant` (topic `278140ebcece48f9acffd8927a9da485`, 2026-12-10), whose wish set it beside the BCL's
+  `AppendLine(CultureInfo.InvariantCulture, …)`, overrules that. Both are in `Compze.SystemCE.TextCE`, with `Invariant($"…")`,
+  `ToStringInvariant(format)` on every `IFormattable` and `T.ParseInvariant(text)` on every `IParsable<T>`, which replace `IntCE`'s
+  pair and `DateTimeCE.ParseInvariant`.
 - **In Compze:** Compze.Internals.SystemCE depends on Compze.SystemCE. Compze.TypeIdentifiers maps Compze.SystemCE's
   `ImmutableValueEqualityList<T>` by the GUID it had, so stored data reads back as before.
 - **The rules** that named Compze.Internals.SystemCE as the home of small conveniences name both packages, in Compze and in
