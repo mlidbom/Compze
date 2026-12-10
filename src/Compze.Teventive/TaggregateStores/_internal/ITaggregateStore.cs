@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
 
 namespace Compze.Teventive.TaggregateStores._internal;
@@ -16,8 +15,9 @@ interface ITaggregateStore
    ///<summary>The taggregate classes this store keeps, each declared where the store is composed.</summary>
    IReadOnlyList<Type> TaggregateClasses { get; }
 
-   ///<summary>As <see cref="ITaggregateStoreReader.TryGet{TTaggregate}"/>, for the taggregates of this store.</summary>
-   bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate;
+   ///<summary>What <see cref="ITaggregateStoreReader.Get{TTaggregate}"/> and <see cref="ITaggregateStoreReader.TryGet{TTaggregate}"/> find,<br/>
+   /// for the taggregates of this store.</summary>
+   TaggregateLookup<TTaggregate> Lookup<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="ITaggregateStoreReader.Reference{TTaggregate}"/>, for the taggregates of this store.</summary>
    ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;

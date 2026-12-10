@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.TeventStore.Abstractions will be documen
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.14.0-alpha
+
+- **`ITeventStoreReader.GetReadonlyCopyOfVersion` says what it throws for an id whose history is another class's:** the `ArgumentOutOfRangeException` of an absent taggregate, as Compze.Teventive.TeventStore now throws.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.14.0-alpha (was 0.13.0-alpha), Compze.DependencyInjection 0.21.0-alpha (was 0.20.1-alpha), Compze.Internals.SystemCE 0.32.0-internal (was 0.29.0-internal), Compze.Teventive 0.25.0-alpha (was 0.23.2-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.13.2-alpha
 
 - **Built against Compze.SystemCE 0.1.0-beta,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), where the conveniences of Compze.Internals.SystemCE that it uses moved. Nothing a consumer of this package sees changed.

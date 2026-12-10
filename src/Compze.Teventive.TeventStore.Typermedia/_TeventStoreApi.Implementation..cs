@@ -27,6 +27,10 @@ public partial class TeventStoreApi
          internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery((TaggregateLink<TTaggregate> tuery, ITaggregateStoreUpdater updater) => updater.GetForUpdate<TTaggregate>(tuery.Id));
       }
 
+      ///<summary>Gets the history of the taggregate <see cref="Id"/>, as <see cref="ITeventStoreReader.GetHistory"/> gets it, if its tevents<br/>
+      /// are <typeparamref name="TTevent"/>s. As for <see cref="ITaggregateStoreReader.Get{TTaggregate}"/>, the type and the id together are<br/>
+      /// the key: the history of a taggregate of another class, whose tevents aren't <typeparamref name="TTevent"/>s, is none, as the<br/>
+      /// history of an id the store keeps no history of is.</summary>
       public class GetTaggregateHistory<TTevent> : StrictlyLocal.Tueries.StrictlyLocalTuery<GetTaggregateHistory<TTevent>, IEnumerable<ITaggregateTevent<TTevent>>> where TTevent : class, ITaggregateTeventWithIdentity
       {
          [Obsolete("for serializer", error: true)]
@@ -36,7 +40,12 @@ public partial class TeventStoreApi
          internal GetTaggregateHistory(EntityId id) => Id = id;
          public EntityId Id { get; private set; }
 
-         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery((GetTaggregateHistory<TTevent> tuery, ITeventStoreReader reader) => reader.GetHistory(tuery.Id).Cast<ITaggregateTevent<TTevent>>());
+         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery((GetTaggregateHistory<TTevent> tuery, ITeventStoreReader reader) => TheHistoryIfOfTevents(reader.GetHistory(tuery.Id)));
+
+         ///<summary><paramref name="history"/> as a history of <typeparamref name="TTevent"/>s, if its creation tevent is one, which makes it<br/>
+         /// the history of a taggregate whose tevents they are; otherwise none.</summary>
+         static IEnumerable<ITaggregateTevent<TTevent>> TheHistoryIfOfTevents(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) =>
+            history.Count > 0 && history[0].Tevent is TTevent ? history.Cast<ITaggregateTevent<TTevent>>() : [];
       }
 
       ///<summary>Gets the taggregate as <see cref="ITaggregateStoreReader"/> gets it.</summary>

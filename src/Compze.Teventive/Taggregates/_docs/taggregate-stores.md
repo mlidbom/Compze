@@ -74,7 +74,7 @@ Changing it:
   nowhere.
 - **`GetForUpdate<User>(userId)`** gives the unit of work its own instance of the user, which it may change. No other
   unit of work sees the changes before this one commits, and another that gets the same user for update waits until this
-  one completes. It throws an `ArgumentOutOfRangeException` if no store holds the user.
+  one completes. It throws an `ArgumentOutOfRangeException` if no store holds a user with that id.
 - **`TryGetForUpdate`** returns false instead. The unit of work holds the taggregate's lock either way, so that no other
   unit of work can add it before this one completes.
 - **Each store keeps the unit of work's instance apart in its own way.** The memory image state store copies the
@@ -127,7 +127,10 @@ asynchronous traffic before enabling it in production. [Socket inline completion
   store builds a new instance at each read.
 - **Inside a unit of work, it gives the unit of work's own instance** of a taggregate the unit of work has got for update
   or created. So a unit of work reads its own changes, and doesn't find a taggregate it has deleted.
-- **`Get` throws an `ArgumentOutOfRangeException`** for an id that no store holds; `TryGet` returns false.
+- **`Get` throws an `ArgumentOutOfRangeException`** if no store holds a user with that id; `TryGet` returns false.
+- **The class and the id together are the key.** Asked for as a user, the id of a taggregate of another class finds
+  nothing, as an id that no store holds does. So it does for every lookup by id: `GetForUpdate`, `TryGetForUpdate` and
+  a reference's `Current` too.
 - **`ITaggregateStoreBulkReader.ReferencesToAll<User>()`** gives a reference, as below, to every user, in no particular
   order. It is a scan of every user the store holds.
 
@@ -140,7 +143,7 @@ stands for the taggregate for as long as it exists:
 - **`Current` reads the taggregate as `Get` does:** inside a unit of work that holds it, the unit of work's own instance;
   otherwise the taggregate as last committed. Each read of it is a read of the store.
 - **`Reference` reads nothing,** so it makes a reference for any id. `Current` throws an `ArgumentOutOfRangeException`
-  while no store holds the taggregate.
+  while no store holds a user with that id.
 - **Two references are equal** when they stand for the same taggregate of the same store, so they can be kept in sets
   and used as keys.
 

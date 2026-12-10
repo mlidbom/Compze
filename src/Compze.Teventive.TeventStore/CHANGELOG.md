@@ -4,6 +4,12 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.19.0-alpha
+
+- **Breaking: a typed lookup of an id whose history is another class's finds nothing, where it threw,** as Compze.Teventive's taggregate stores now promise: `Get`, `TryGet`, `GetForUpdate`, `TryGetForUpdate` and their async forms, a reference's `Current`, and `ITeventStoreReader.GetReadonlyCopyOfVersion`, which throws the `ArgumentOutOfRangeException` of an absent taggregate.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.32.0-internal (was 0.30.0-internal), Compze.Tessaging 0.47.0-alpha (was 0.46.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.25.0-alpha (was 0.24.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.14.0-alpha (was 0.13.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.18.0-alpha
 
 - **Built against the Threading family 0.26.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.

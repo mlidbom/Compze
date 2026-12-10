@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Internals.SystemCE.LinqCE;
@@ -38,18 +37,13 @@ sealed class TaggregateTeventStore : ITaggregateStore
    internal TeventStore TeventStore { get; }
 
    ///<summary>Inside a unit of work that holds the taggregate, its instance. Otherwise one built from its history, read only.</summary>
-   public bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
+   public TaggregateLookup<TTaggregate> Lookup<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
       var unitOfWork = _unitsOfWork.ForReading();
       using var call = unitOfWork?.Calls.BeginSynchronous();
-      if(unitOfWork?.ExistingSessionOf(this) is TeventStoreSession session && session.TryGetHeld(id, out var held))
-      {
-         taggregate = held == null ? null : AsRequested<TTaggregate>(held);
-         return taggregate != null;
-      }
-
-      taggregate = ReadOnlyInstanceFrom<TTaggregate>(TeventStore.GetTaggregateHistory(id));
-      return taggregate != null;
+      return unitOfWork?.ExistingSessionOf(this) is TeventStoreSession session && session.TryGetHeld(id, out var held)
+                ? TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, held)
+                : ReadOnlyInstanceFrom<TTaggregate>(id, TeventStore.GetTaggregateHistory(id));
    }
 
    public ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
@@ -69,28 +63,25 @@ sealed class TaggregateTeventStore : ITaggregateStore
 
    public ITaggregateStoreSession NewSession(TaggregateUnitOfWork unitOfWork) => new TeventStoreSession(this, unitOfWork);
 
-   ///<summary>The taggregate <paramref name="history"/> is the history of, as a <typeparamref name="TTaggregate"/>, read only. Null if<br/>
-   /// the history is empty or ends with a deletion, since the store then holds no such taggregate.</summary>
-   TTaggregate? ReadOnlyInstanceFrom<TTaggregate>(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate
-   {
-      var taggregate = InstanceFrom<TTaggregate>(history);
-      if(taggregate != null) ((ITaggregateStoreInternals)taggregate).MakeReadOnly();
-      return taggregate;
-   }
+   ///<summary>The taggregate <paramref name="id"/> that <paramref name="history"/> is the history of, as a <typeparamref name="TTaggregate"/>,<br/>
+   /// read only. None if the history is empty or ends with a deletion, since the store then holds no such taggregate.</summary>
+   TaggregateLookup<TTaggregate> ReadOnlyInstanceFrom<TTaggregate>(EntityId id, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate =>
+      MadeReadOnly(InstanceFrom<TTaggregate>(id, history));
 
-   ///<summary>The taggregate <paramref name="history"/> is the history of, as a <typeparamref name="TTaggregate"/>, which may be changed.<br/>
-   /// Null if the history is empty or ends with a deletion, since the store then holds no such taggregate.</summary>
-   internal TTaggregate? InstanceFrom<TTaggregate>(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate =>
-      history.None() || history[^1].Tevent is ITaggregateDeletedTevent ? null : Built<TTaggregate>(history);
+   ///<summary>The taggregate <paramref name="id"/> that <paramref name="history"/> is the history of, as a <typeparamref name="TTaggregate"/>,<br/>
+   /// which may be changed. None if the history is empty or ends with a deletion, since the store then holds no such taggregate.</summary>
+   internal TaggregateLookup<TTaggregate> InstanceFrom<TTaggregate>(EntityId id, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate =>
+      history.None() || history[^1].Tevent is ITaggregateDeletedTevent ? TaggregateLookup<TTaggregate>.NotHeld(id) : Built<TTaggregate>(id, history);
 
-   ///<summary>The taggregate as it was after the tevents of <paramref name="history"/>, a deletion included, read only: a version of<br/>
-   /// it, for a reader of its history.</summary>
-   internal TTaggregate ReadOnlyVersionFrom<TTaggregate>(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate
+   ///<summary>The taggregate <paramref name="id"/> as it was after the tevents of <paramref name="history"/>, a deletion included, read<br/>
+   /// only: a version of it, for a reader of its history. None if the history is empty.</summary>
+   internal TaggregateLookup<TTaggregate> ReadOnlyVersionFrom<TTaggregate>(EntityId id, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate =>
+      MadeReadOnly(history.None() ? TaggregateLookup<TTaggregate>.NotHeld(id) : Built<TTaggregate>(id, history));
+
+   static TaggregateLookup<TTaggregate> MadeReadOnly<TTaggregate>(TaggregateLookup<TTaggregate> lookup) where TTaggregate : class, ITaggregate
    {
-      State.Assert(history.Any(), () => "A version of a taggregate is built from one tevent of its history at least.");
-      var taggregate = Built<TTaggregate>(history);
-      ((ITaggregateStoreInternals)taggregate).MakeReadOnly();
-      return taggregate;
+      if(lookup.TaggregateOrNull is {} taggregate) ((ITaggregateStoreInternals)taggregate).MakeReadOnly();
+      return lookup;
    }
 
    ///<summary>A new, empty <typeparamref name="TTaggregate"/>, built by the declaration of its class.</summary>
@@ -101,34 +92,27 @@ sealed class TaggregateTeventStore : ITaggregateStore
       return (TTaggregate)_instantiator.NewInstanceOf(typeof(TTaggregate));
    }
 
-   TTaggregate Built<TTaggregate>(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate
+   ///<summary>The taggregate <paramref name="id"/> built from <paramref name="history"/>, if it is the history of a <typeparamref name="TTaggregate"/>.<br/>
+   /// A history of another class, such as a vocab's asked for as a sentence, is none, as for an id the store holds no history of.</summary>
+   ///<remarks>It tells the class from the history's first tevent, which the store has already read, so it costs no further read.</remarks>
+   TaggregateLookup<TTaggregate> Built<TTaggregate>(EntityId id, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate
    {
       var taggregateClass = ClassToBuildAs(typeof(TTaggregate));
-      AssertIsAHistoryOf(taggregateClass, typeof(TTaggregate), history);
+      var firstTevent = history[0].Tevent;
+      if(!_teventsByClass[taggregateClass].IsInstanceOfType(firstTevent))
+         return TaggregateLookup<TTaggregate>.HeldAsAnotherClass(id, DeclaredClassOfTheHistoryBeginningWith(firstTevent));
+
       var taggregate = (TTaggregate)_instantiator.NewInstanceOf(taggregateClass);
       taggregate.LoadFromHistory(history);
-      return taggregate;
+      return TaggregateLookup<TTaggregate>.Found(id, taggregate);
    }
 
-   ///<summary>Asserts that <paramref name="history"/> begins with a tevent of <paramref name="taggregateClass"/>, the class a taggregate<br/>
-   /// asked for as <paramref name="requestedClass"/> is built as. A history of another class, such as a vocab's asked for as a sentence,<br/>
-   /// would otherwise fail in the replay, with an exception that names neither the taggregate nor either class.</summary>
-   ///<remarks>It checks the history the store has already read, so it costs no further read.</remarks>
-   void AssertIsAHistoryOf(Type taggregateClass, Type requestedClass, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history)
-   {
-      var firstTevent = history[0].Tevent;
-      State.Assert(_teventsByClass[taggregateClass].IsInstanceOfType(firstTevent), () => WhyItIsNotA(requestedClass, taggregateClass, firstTevent));
-   }
-
-   ///<summary>Why the taggregate whose history begins with <paramref name="firstTevent"/> is not a <paramref name="requestedClass"/>: it is<br/>
-   /// the one declared class whose tevents the history holds, or, when the declared classes don't tell it apart, its history begins<br/>
-   /// with a tevent that is not one of <paramref name="taggregateClass"/>'s.</summary>
-   string WhyItIsNotA(Type requestedClass, Type taggregateClass, ITaggregateTeventWithIdentity firstTevent)
+   ///<summary>The one declared class whose tevents <paramref name="firstTevent"/> is, so whose history it begins; null when the declared<br/>
+   /// classes don't tell it apart.</summary>
+   Type? DeclaredClassOfTheHistoryBeginningWith(ITaggregateTeventWithIdentity firstTevent)
    {
       var classesWithSuchTevents = _teventsByClass.Where(it => it.Value.IsInstanceOfType(firstTevent)).Select(it => it.Key).ToList();
-      return classesWithSuchTevents.Count == 1
-                ? $"Taggregate {firstTevent.TaggregateId} is a {classesWithSuchTevents[0].FullName}, not a {requestedClass.FullName}."
-                : $"Taggregate {firstTevent.TaggregateId} is not a {requestedClass.FullName}: its history begins with a {firstTevent.GetType().FullName}, which is not one of the tevents of {taggregateClass.FullName}.";
+      return classesWithSuchTevents.Count == 1 ? classesWithSuchTevents[0] : null;
    }
 
    ///<summary>The class this store declares that a taggregate asked for as <paramref name="requestedClass"/> is: that class itself, or<br/>
@@ -163,11 +147,5 @@ sealed class TaggregateTeventStore : ITaggregateStore
                                        .Select(it => it.GetGenericArguments()[0])
                                        .ToList();
       return teventTypes.Single(candidate => teventTypes.All(candidate.IsAssignableTo));
-   }
-
-   internal static TTaggregate AsRequested<TTaggregate>(ITaggregate taggregate) where TTaggregate : class, ITaggregate
-   {
-      State.Assert(taggregate is TTaggregate, () => $"Taggregate {taggregate.Id} is a {taggregate.GetType().FullName}, not a {typeof(TTaggregate).FullName}.");
-      return (TTaggregate)taggregate;
    }
 }

@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.SystemCE.ReactiveCE;
@@ -40,38 +39,35 @@ sealed class TeventStoreSession : ITaggregateStoreSession
       return holds;
    }
 
-   public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
+   public TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
-      if(TryGetHeld(id, out var held))
-      {
-         taggregate = held == null ? null : TaggregateTeventStore.AsRequested<TTaggregate>(held);
-         return taggregate != null;
-      }
+      if(TryGetHeld(id, out var held)) return TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, held);
 
       //Read with the database's update lock, which the transaction holds until it completes.
-      taggregate = HoldTheInstanceFrom<TTaggregate>(id, _store.TeventStore.GetTaggregateHistoryForUpdate(id));
-      return taggregate != null;
+      return HoldTheInstanceFrom<TTaggregate>(id, _store.TeventStore.GetTaggregateHistoryForUpdate(id));
    }
 
-   public async Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   public async Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
-      if(TryGetHeld(id, out var held)) return held == null ? null : TaggregateTeventStore.AsRequested<TTaggregate>(held);
+      if(TryGetHeld(id, out var held)) return TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, held);
 
-      //Read with the database's update lock, as in TryGetForUpdate, waiting for it holding no thread.
+      //Read with the database's update lock, as in LookupForUpdate, waiting for it holding no thread.
       var history = await _store.TeventStore.GetTaggregateHistoryForUpdateAsync(id, _unitOfWork.Calls, CancellationToken.None).caf();
       return _unitOfWork.Calls.InSynchronousCallback(() => HoldTheInstanceFrom<TTaggregate>(id, history));
    }
 
-   ///<summary>The taggregate <paramref name="id"/> built from <paramref name="history"/>, which this unit of work now holds, or null if the<br/>
-   /// history is empty.</summary>
-   TTaggregate? HoldTheInstanceFrom<TTaggregate>(EntityId id, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate
+   ///<summary>The taggregate <paramref name="id"/> built from <paramref name="history"/>, which this unit of work now holds, if the<br/>
+   /// history is that of a <typeparamref name="TTaggregate"/>, not empty and not ended by a deletion.</summary>
+   TaggregateLookup<TTaggregate> HoldTheInstanceFrom<TTaggregate>(EntityId id, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate
    {
-      var taggregate = _store.InstanceFrom<TTaggregate>(history);
-      if(taggregate == null) return null;
+      var lookup = _store.InstanceFrom<TTaggregate>(id, history);
+      if(lookup.TaggregateOrNull is {} taggregate)
+      {
+         Hold(id, taggregate);
+         FollowTheTeventStreamOf(taggregate);
+      }
 
-      Hold(id, taggregate);
-      FollowTheTeventStreamOf(taggregate);
-      return taggregate;
+      return lookup;
    }
 
    public TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate

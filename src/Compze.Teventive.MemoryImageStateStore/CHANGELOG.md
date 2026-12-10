@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.22.0-alpha
+
+- **Breaking: a typed lookup of an id the store holds as another class finds nothing, where it threw,** as Compze.Teventive's taggregate stores now promise. Getting such an id for update copies nothing, and takes the id's lock, as for an id the store doesn't hold.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.25.0-alpha (was 0.24.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.21.1-alpha
 
 - **A store kept in the domain database's tables no longer waits, at its first load inside a unit of work, for a connection only other units of work can give back:** the load reads on a connection pool of its own on the database, which the server shows as "Compze memory image loads", in the SQL layer packages' versions this version requires. It read on the pool units of work hold their transactions' connections from, in a transaction of its own, so a first load inside a unit of work waited for a second connection until the pool timed out: at once with a pool of one connection, and under load with any.
