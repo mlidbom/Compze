@@ -49,7 +49,7 @@ partial class MySqlEndpointCatalogSqlLayer(IMySqlConnectionPool connectionFactor
    public async Task<IAsyncDisposable?> TryTakeProcessLockAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitingAtMost, Action<Exception> onLockLostWhileHeld, CancellationToken cancellationToken) =>
       await _processLocks.TryTakeAskingItsHolderAsync(lockName, purpose, waitingAtMost, onLockLostWhileHeld, cancellationToken).caf();
 
-   public async Task<string?> WhoAsksForTheProcessLockAsync(string lockName) => await _processLocks.WhoAsksForAsync(lockName).caf();
+   public async Task<string?> WhoAsksForTheProcessLockAsync(string lockName, CancellationToken cancellationToken) => await _processLocks.WhoAsksForAsync(lockName, cancellationToken).caf();
 
    async Task<IReadOnlyList<ITessagingSqlLayer.EndpointCatalogEntry>> EntriesAsync(string filterClause, Action<MySqlCommand> addFilterParameter) =>
       await _connectionFactory.UseCommandAsync(

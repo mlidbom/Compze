@@ -143,19 +143,19 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    }
 
    ///<remarks>On a connection of the database's own pool, outside any ambient transaction: the test and the read of the record hold no lock.</remarks>
-   public async Task<string?> WhoAsksForAsync(string lockName)
+   public async Task<string?> WhoAsksForAsync(string lockName, CancellationToken cancellationToken)
    {
       var askingLockName = AskingLockNameOf(lockName);
       DatabaseProcessLockHolder.AssertIsALockName(askingLockName);
       EnsureTheHolderTableExists();
       return await TransactionScopeCe.SuppressAmbientAsync(async () =>
       {
-         var session = await _databasesConnections.OpenAsync(CancellationToken.None).caf();
+         var session = await _databasesConnections.OpenAsync(cancellationToken).caf();
          await using(session.caf())
          {
-            if(!await IsHeldAsync(session, askingLockName).caf()) return null;
+            if(!await IsHeldAsync(session, askingLockName, cancellationToken).caf()) return null;
             //An asker records itself as it takes the asking lock, so a null here is one that took it this instant.
-            return await HolderOfAsync(session, askingLockName).caf() ?? "by a process that asked for it this instant and is still recording itself";
+            return await HolderOfAsync(session, askingLockName, cancellationToken).caf() ?? "by a process that asked for it this instant and is still recording itself";
          }
       }).caf();
    }
@@ -164,14 +164,14 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    static string AskingLockNameOf(string lockName) => $"Asking for {lockName}";
 
    ///<summary>Whether a session holds the lock named <paramref name="lockName"/>, as <paramref name="session"/>, a connection of the database's<br/>
-   /// own pool, finds by testing it, which takes nothing.</summary>
-   async Task<bool> IsHeldAsync(TConnection session, string lockName)
+   /// own pool, finds by testing it, which takes nothing. <paramref name="cancellationToken"/> cuts the test short.</summary>
+   async Task<bool> IsHeldAsync(TConnection session, string lockName, CancellationToken cancellationToken)
    {
       var test = session.CreateCommand();
       await using(test.caf())
       {
          SetUpTheTestOfWhetherHeld(test, lockName);
-         var answer = await test.ExecuteScalarAsync().caf();
+         var answer = await test.ExecuteScalarAsync(cancellationToken).caf();
          return answer is null or DBNull
                    ? throw FailedToAnswer()
                    : Convert.ToInt64(answer, CultureInfo.InvariantCulture) switch
@@ -289,19 +289,20 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       return await TransactionScopeCe.SuppressAmbientAsync(async () =>
       {
          var session = await _databasesConnections.OpenAsync(CancellationToken.None).caf();
-         await using(session.caf()) return await HolderOfAsync(session, lockName).caf();
+         await using(session.caf()) return await HolderOfAsync(session, lockName, CancellationToken.None).caf();
       }).caf();
    }
 
-   ///<summary>The holder of the lock named <paramref name="lockName"/>, as the holder table records it, read on <paramref name="session"/>.</summary>
-   static async Task<string?> HolderOfAsync(TConnection session, string lockName)
+   ///<summary>The holder of the lock named <paramref name="lockName"/>, as the holder table records it, read on <paramref name="session"/>.<br/>
+   /// <paramref name="cancellationToken"/> cuts the read short.</summary>
+   static async Task<string?> HolderOfAsync(TConnection session, string lockName, CancellationToken cancellationToken)
    {
       var read = session.CreateCommand();
       await using(read.caf())
       {
          read.CommandText = ReadTheHolderSql;
          AddParameter(read, Holders.LockName, lockName);
-         return await read.ExecuteScalarAsync().caf() as string;
+         return await read.ExecuteScalarAsync(cancellationToken).caf() as string;
       }
    }
 

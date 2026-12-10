@@ -42,8 +42,8 @@ interface IDatabaseProcessLocks
 
    ///<summary>Who asks for the lock named <paramref name="lockName"/>, with <see cref="TryTakeAskingItsHolderAsync"/>: what it asks for it for,<br/>
    /// which process it is, on which machine, and since when. Null when none asks. Takes nothing, so it can be asked as often as a holder<br/>
-   /// watches for an ask.</summary>
-   Task<string?> WhoAsksForAsync(string lockName);
+   /// watches for an ask. <paramref name="cancellationToken"/> cuts it short, the opening of its connection and its statements included.</summary>
+   Task<string?> WhoAsksForAsync(string lockName, CancellationToken cancellationToken);
 
    ///<summary>Takes the lock named <paramref name="lockName"/> for <paramref name="purpose"/>, as <see cref="TryTakeAsync"/> does, runs<br/>
    /// <paramref name="whileHeld"/> on the database session that holds it, then releases it: whether it ran, false when another holder still<br/>

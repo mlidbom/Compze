@@ -313,8 +313,9 @@ interface ITessagingSqlLayer
       Task<IAsyncDisposable?> TryTakeProcessLockAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitingAtMost, Action<Exception> onLockLostWhileHeld, CancellationToken cancellationToken);
 
       ///<summary>Who asks for the process lock named <paramref name="lockName"/>, with <see cref="TryTakeProcessLockAskingItsHolderAsync"/>:<br/>
-      /// what for, which process, on which machine, and since when. Null when none asks. Takes nothing.</summary>
-      Task<string?> WhoAsksForTheProcessLockAsync(string lockName);
+      /// what for, which process, on which machine, and since when. Null when none asks. Takes nothing. <paramref name="cancellationToken"/><br/>
+      /// cuts the look short, its connection's opening and its statements included.</summary>
+      Task<string?> WhoAsksForTheProcessLockAsync(string lockName, CancellationToken cancellationToken);
 
       ///<summary>Who last recorded itself as the holder of the process lock named <paramref name="lockName"/>, as it took it: what for, which<br/>
       /// process, on which machine, and since when. Read when a claim is refused, which means the lock is held, so it names the live<br/>

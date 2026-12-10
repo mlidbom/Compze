@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Transactions;
 using Compze.Contracts;
 using Compze.DependencyInjection;
@@ -104,32 +105,77 @@ class EndpointProcessLock
 
    ///<summary>Waits until another process asks for the endpoint, claiming it with <see cref="ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>,<br/>
    /// and returns who asks, as it recorded itself. It looks every <see cref="TimeBetweenTheLooksForAnAsk"/>, with one statement that takes<br/>
-   /// nothing. <paramref name="stopWatching"/> ends the wait, with an <see cref="OperationCanceledException"/>.</summary>
-   ///<remarks>A look that fails, as when the domain database can't be reached for a moment, is logged, and the watch looks again: a failed<br/>
-   /// look only delays a hand-over. Losing the lock itself is what stops the endpoint, as a fatal failure.</remarks>
+   /// nothing. <paramref name="stopWatching"/> ends the wait, cutting a look under way short, with an <see cref="OperationCanceledException"/>.</summary>
+   ///<remarks>A look that fails, as when the domain database can't be reached for a while, is logged, and the watch looks again: a failed<br/>
+   /// look only delays a hand-over, and an endpoint that can't see an ask still serves. Losing the lock itself is what stops the endpoint, as a<br/>
+   /// fatal failure. The log tells of a run of failed looks once, and again of each failure that differs, and of the look that succeeds again<br/>
+   /// (<see cref="FailedLooksForAnAsk"/>).</remarks>
    internal async Task<string> AskerOnceAskedAsync(CancellationToken stopWatching)
    {
+      var failedLooks = new FailedLooksForAnAsk(_endpoint);
       while(true)
       {
          await Task.Delay(TimeBetweenTheLooksForAnAsk, stopWatching).caf();
-         if(await WhoAsksAsync().caf() is {} asker) return asker;
+         if(await WhoAsksAsync(failedLooks, stopWatching).caf() is {} asker) return asker;
       }
    }
 
    ///<summary>Who asks for the endpoint, as one look of <see cref="AskerOnceAskedAsync"/> finds: null when none does, or when the look failed,<br/>
-   /// which it logs.</summary>
-   async Task<string?> WhoAsksAsync()
+   /// which it tells <paramref name="failedLooks"/> of. <paramref name="stopWatching"/> cuts the look short, with an<br/>
+   /// <see cref="OperationCanceledException"/>.</summary>
+   async Task<string?> WhoAsksAsync(FailedLooksForAnAsk failedLooks, CancellationToken stopWatching)
    {
       try
       {
-         return await _catalog.WhoAsksForTheProcessLockAsync(LockName).caf();
+         var asker = await _catalog.WhoAsksForTheProcessLockAsync(LockName, stopWatching).caf();
+         failedLooks.ALookSucceeded();
+         return asker;
       }
-#pragma warning disable CA1031 // One failed look of a watch that goes on: it is logged, and the next look comes within the interval.
+#pragma warning disable CA1031 // One failed look of a watch that goes on: it is logged once per run of failures, and the next look comes within the interval.
       catch(Exception failure)
 #pragma warning restore CA1031
       {
-         this.Log().Error(failure, $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to look for another process asking for it. It looks again in {TimeBetweenTheLooksForAnAsk}.");
+         //A driver may report a statement its token cut short as a failure of its own, as SqlClient does with a SqlException.
+         stopWatching.ThrowIfCancellationRequested();
+         failedLooks.TellOf(failure);
          return null;
+      }
+   }
+
+   ///<summary>The failed looks of one watch for an ask (<see cref="AskerOnceAskedAsync"/>), which it tells the log of once per run of them,<br/>
+   /// rather than twice a second: the first failure of a run, each later one that differs from the failure told before it, and the look that<br/>
+   /// succeeds again. A failure differs from another when its type or its message does, so a message that holds a time or an id tells of each.</summary>
+   ///<remarks>One watch looks once at a time, so its failed looks are told of one at a time.</remarks>
+   sealed class FailedLooksForAnAsk
+   {
+      //todo:compze: Compze.Internals.SystemCE's IFailuresToldOncePerRun, the wish on topic eef92eeb9ec94391a357b76f5f1d9164, would tell the
+      //   failures of any work done over and over once per run. Once Compze has it, the watch uses it, and this class goes.
+      readonly EndpointConfiguration _endpoint;
+      Exception? _toldLast;
+      int _failedLooksInTheRun;
+      readonly Stopwatch _sinceTheRunBegan = new();
+
+      internal FailedLooksForAnAsk(EndpointConfiguration endpoint) => _endpoint = endpoint;
+
+      ///<summary>Tells the log of <paramref name="failure"/>, a look's, if it begins a run of failed looks or differs from the failure told before it.</summary>
+      internal void TellOf(Exception failure)
+      {
+         if(_failedLooksInTheRun++ == 0) _sinceTheRunBegan.Restart();
+         if(_toldLast is {} toldLast && toldLast.GetType() == failure.GetType() && toldLast.Message == failure.Message) return;
+
+         this.Log().Error(failure, _toldLast == null
+                                      ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to look for another process asking for it. It looks again every {TimeBetweenTheLooksForAnAsk}, and the log tells again only of a failure that differs, and of the look that succeeds."
+                                      : $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) still fails to look for another process asking for it, now differently, after {_failedLooksInTheRun - 1} failed looks over {_sinceTheRunBegan.Elapsed}.");
+         _toldLast = failure;
+      }
+
+      ///<summary>Tells the log that a look has succeeded, if it ends a run of failed looks.</summary>
+      internal void ALookSucceeded()
+      {
+         if(_toldLast == null) return;
+         this.Log().Info($"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) looks for another process asking for it again, after {_failedLooksInTheRun} failed looks over {_sinceTheRunBegan.Elapsed}.");
+         _toldLast = null;
+         _failedLooksInTheRun = 0;
       }
    }
 
