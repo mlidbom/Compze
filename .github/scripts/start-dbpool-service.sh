@@ -33,7 +33,15 @@ if grep -q '^MySql:' "$combinations"; then
 fi
 if grep -q '^MsSql:' "$combinations"; then
   properties="$properties\"MicrosoftSql\": $(json_string "${COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING:-Data Source=localhost;Initial Catalog=master;User Id=sa;Password=Development!1;TrustServerCertificate=True;}"), "
-  if [ "$RUNNER_OS" = Windows ]; then properties="$properties\"MicrosoftSqlWindowsAuthenticationOnThisMachine\": true, "; fi
+  if [ "$RUNNER_OS" = Windows ]; then
+    properties="$properties\"MicrosoftSqlWindowsAuthenticationOnThisMachine\": true, "
+    # LocalDB creates a database whose files CREATE DATABASE doesn't name in its account's profile folder, on C:, the runner's
+    # operating-system disk, whose writes took 4 to 23 ms on average against under 1 ms on D:. As the tests started, creating
+    # eight databases there took up to 21 s, and in three jobs of 2026-12-09 no database was ready within the service's 30 s.
+    database_folder=$(cygpath -w "$RUNNER_TEMP/CompzeDbPoolSqlServerDatabases")
+    mkdir -p "$RUNNER_TEMP/CompzeDbPoolSqlServerDatabases"
+    properties="$properties\"MicrosoftSqlDatabaseFolder\": $(json_string "$database_folder"), "
+  fi
 fi
 if [ -z "$properties" ]; then
   echo "The combinations name no SQL server: no DbPool service is needed."
