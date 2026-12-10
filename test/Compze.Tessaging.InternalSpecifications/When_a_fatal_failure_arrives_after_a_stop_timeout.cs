@@ -65,10 +65,11 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
       await first.Finished.Task.WaitAsync(Patience);
       await InvokingAsync(() => running.WaitAsync(Patience)).Must().ThrowAsync<TessageOutcomeUnknownException>();
       await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(Patience)).Must().ThrowAsync<StoppedOnFatalFailureException>();
+      //The work has ended, so the host's disposal, retried, disposes the endpoint, which releases the lock, last.
+      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); //Throws nothing: StopAsync threw the timeout, and Stopped reported the fatal failure.
       await using var successorHost = CurrentTestsEndpointHost.Create(root);
       successorHost.RegisterEndpoint(new Owner(new HeldTuery()));
       await successorHost.StartAsync();
-      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); //Throws nothing: StopAsync threw the timeout, and Stopped reported the fatal failure.
    }
 
    static Task<TueryAnswer> CallAsync(Endpoint endpoint) =>

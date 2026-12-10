@@ -1,6 +1,7 @@
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading.Interprocess.ResourceAccess;
 using static Compze.Must.MustActions;
@@ -11,8 +12,9 @@ using Compze.Tests.Infrastructure.Hosting;
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
 ///<summary>A start that fails once the endpoint has claimed its process lock (<see cref="IEndpoint.StartAsync"/>) leaves no<br/>
-/// half-started endpoint: the start stops the endpoint, which retracts its address, stops listening and releases its process<br/>
-/// lock, then throws the failure. Here the endpoint announces its address to one registry and discovers its peers through<br/>
+/// half-started endpoint: the start stops the endpoint, which retracts its address and stops listening, then throws the failure.<br/>
+/// The endpoint keeps its process lock until it is disposed, as after any stop. Here the endpoint announces its address to one<br/>
+/// registry and discovers its peers through<br/>
 /// another, whose file is damaged: the start fails in its first discovery, once it has announced the address.</summary>
 public class When_the_registry_an_exactly_once_endpoint_discovers_through_is_unreadable_at_its_start : EndpointStartSpecification
 {
@@ -45,17 +47,21 @@ public class When_the_registry_an_exactly_once_endpoint_discovers_through_is_unr
 
    [PCT] public void its_Stopped_task_has_run_to_completion() => _endpoint.Stopped.Status.Must().Be(TaskStatus.RanToCompletion);
 
-   public class and_a_successor_built_from_the_same_declaration_then_starts : When_the_registry_an_exactly_once_endpoint_discovers_through_is_unreadable_at_its_start
+   [PCT] public async Task a_successor_built_from_the_same_declaration_is_refused_since_the_endpoint_keeps_its_process_lock_until_it_is_disposed() =>
+      await InvokingAsync(() => NewDiscoverer().StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+
+   public class and_it_is_then_disposed_and_a_successor_built_from_the_same_declaration_starts : When_the_registry_an_exactly_once_endpoint_discovers_through_is_unreadable_at_its_start
    {
       ExactlyOnceEndpoint _successor = null!;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
+         await _endpoint.DisposeAsync();
          _successor = NewDiscoverer();
          await _successor.StartAsync().WaitAsync(Patience);
       }
 
-      [PCT] public void the_successor_runs_because_the_failed_start_released_the_process_lock() => _successor.IsRunning.Must().BeTrue();
+      [PCT] public void the_successor_runs_because_the_disposal_released_the_process_lock() => _successor.IsRunning.Must().BeTrue();
    }
 }

@@ -136,7 +136,7 @@ public abstract partial class Endpoint : IEndpoint
       }
       catch(Exception failure) when(AnUnfinishedStartHoldsTheEndpoint)
       {
-         //A failed start unwinds as a cancelled one does, so that the endpoint's next process can claim it at once.
+         //A failed start unwinds as a cancelled one does: what it started stops, and the endpoint's disposal releases the rest.
          this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping: its start failed");
          await StopAfterAFailedStartAsync(failure, cancellationToken).caf();
          throw;
@@ -300,19 +300,26 @@ public abstract partial class Endpoint : IEndpoint
    /// start has left it. The best-effort endpoint has no process lock to ask for, so the base does nothing.</summary>
    private protected virtual Task StopWatchingForAnAskAsync() => Task.CompletedTask;
 
-   ///<summary>The exactly-once tier releases its process lock as the last act of stopping — after the observation drain,<br/>
-   /// once nothing in this process writes to the domain database anymore, telling <paramref name="reportStopPhase"/> of each<br/>
-   /// step. In a stop that hands the endpoint over (<paramref name="handingOver"/>), it leaves the release to the hand-over<br/>
-   /// (<see cref="HandOverAsync"/>). The best-effort endpoint has no database, so the base does nothing.</summary>
-   private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined, bool handingOver, Action<string> reportStopPhase) => Task.CompletedTask;
+   ///<summary>The exactly-once tier settles its process ownership as the last act of stopping — after the observation drain: it<br/>
+   /// joins the writers that remain, telling <paramref name="reportStopPhase"/> of each step, and, if <paramref name="writersJoined"/><br/>
+   /// and they join, leaves its process lock to be released once its container is disposed (<see cref="ReleaseTheProcessLockAsync"/>).<br/>
+   /// The best-effort endpoint has no database, so the base does nothing.</summary>
+   private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase) => Task.CompletedTask;
 
    ///<summary>The exactly-once tier hands the endpoint over, once the phases of a stop that hands it over have ended: it disposes the<br/>
-   /// endpoint's container, then releases its process lock, unless those phases kept the lock. The best-effort endpoint has no process<br/>
-   /// lock to hand over, so the base does nothing.</summary>
+   /// endpoint's container, which releases its process lock last, unless those phases kept the lock. The best-effort endpoint has no<br/>
+   /// process lock to hand over, so the base does nothing.</summary>
    private protected virtual Task HandOverAsync(Action<string> reportStopPhase) => Task.CompletedTask;
 
-   ///<summary>Starts the stop that hands the endpoint over to the process that asked for it, unless a stop has begun: that stop then<br/>
-   /// releases the process lock, as any stop does. Doesn't wait for the stop: <see cref="Stopped"/> reports it.</summary>
+   ///<summary>The exactly-once tier releases its process lock, once the endpoint's container is disposed, telling <paramref name="reportStep"/>,<br/>
+   /// unless its stop kept the lock, as when the writers it joins didn't join. Nothing in this process then writes to its domain<br/>
+   /// database, nor holds what the container held, such as a memory image state store's tables, so the process that claims the<br/>
+   /// endpoint next finds all of it free. The best-effort endpoint has no process lock, so the base does nothing.</summary>
+   private protected virtual Task ReleaseTheProcessLockAsync(Action<string> reportStep) => Task.CompletedTask;
+
+   ///<summary>Starts the stop that hands the endpoint over to the process that asked for it, unless a stop has begun: the process that<br/>
+   /// asked then gets the endpoint once that stop has ended and the endpoint is disposed, as after any stop. Doesn't wait for the stop:<br/>
+   /// <see cref="Stopped"/> reports it.</summary>
    private protected void StartTheStopToHandOver() => _ = StopToHandOverAsync();
 
    async Task StopToHandOverAsync() =>
@@ -391,7 +398,7 @@ public abstract partial class Endpoint : IEndpoint
 
       try
       {
-         await DisposeTheContainerOnceAsync().caf();
+         await DisposeTheContainerOnceAsync(reportStep: static _ => {}).caf();
       }
       finally
       {
@@ -400,10 +407,12 @@ public abstract partial class Endpoint : IEndpoint
       }
    }
 
-   ///<summary>Disposes the endpoint's container, unless that has begun: the endpoint's disposal does, once it has stopped, and so does the<br/>
-   /// stop of a hand-over, before it releases the process lock. A later call waits for that disposal to end, and throws nothing of what it<br/>
-   /// failed on, which the first call throws.</summary>
-   private protected async Task DisposeTheContainerOnceAsync()
+   ///<summary>Disposes the endpoint's container, then releases its process lock (<see cref="ReleaseTheProcessLockAsync"/>), telling<br/>
+   /// <paramref name="reportStep"/>, unless that has begun: the endpoint's disposal does, once it has stopped, and so does the stop of a<br/>
+   /// hand-over. The lock is released even when the container's disposal fails: the stop that left it to be released has joined the<br/>
+   /// endpoint's writers. A later call waits for the first to end, the release included, and throws nothing of what it failed on, which<br/>
+   /// the first call throws.</summary>
+   private protected async Task DisposeTheContainerOnceAsync(Action<string> reportStep)
    {
       if(Interlocked.Exchange(ref _containerDisposalStarted, 1) != 0)
       {
@@ -415,7 +424,9 @@ public abstract partial class Endpoint : IEndpoint
       {
          //The container disposes the transport server with the other components it created. The stopping phases have stopped
          //the server, so disposing it touches none of those, such as the request handler map the server served.
-         await _container.DisposeAsync().caf();
+         await FailureGatherer.RunEachAsync($"Endpoint '{_configuration.Name}' ({Id}) failed both to dispose its container and to release its process lock.",
+                                            () => _container.DisposeAsync().AsTask(),
+                                            () => ReleaseTheProcessLockAsync(reportStep)).caf();
       }
       finally
       {

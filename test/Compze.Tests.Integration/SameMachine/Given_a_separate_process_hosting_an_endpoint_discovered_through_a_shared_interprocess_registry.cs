@@ -37,6 +37,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
    static readonly TimeSpan ParentDatabaseReservation = TimeSpan.FromMinutes(3);
    readonly TemporaryDirectory _workDirectory = new();
    readonly InterprocessEndpointRegistry _registry;
+   readonly IDependencyInjectionContainer _root;
    readonly IEndpointHost _specificationHost;
    readonly ExactlyOnceEndpoint _specificationEndpoint;
    readonly ConcurrentQueue<TessageId> _publishedDeadlines = new();
@@ -49,9 +50,10 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var registryName = _workDirectory.Directory.Name;
       _registry = InterprocessEndpointRegistry.OpenOrCreate(registryName, _workDirectory.Directory);
 
-      _specificationHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                       ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(ParentDatabaseReservation)),
-                                                          new EnvironmentParticipatingInTheSharedRegistry(_registry));
+      //The test databases on a root that outlives the endpoint, as their packages say: the endpoint's process lock is released after its
+      //container's disposal, on a session the pool opened.
+      _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(ParentDatabaseReservation)).Build();
+      _specificationHost = EndpointHost.Production.Create(() => _root.CreateCloneContainerBuilder(), new EnvironmentParticipatingInTheSharedRegistry(_registry));
       _specificationEndpoint = _specificationHost.RegisterEndpoint(new SpecificationEndpointDeclaration(this));
    }
 
@@ -100,13 +102,14 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
    /// which the specification's pool shares, and the process's own pool joins: the same one for every process, as a replacement takes over<br/>
    /// what the process it replaces left behind.</summary>
    Task<DbPool.SharedReservation> TheEndpointHostProcessesDatabaseAsync() =>
-      _specificationEndpoint.ServiceLocator.Resolve<DbPool.IDbPool>().DatabaseFor("endpoint host process").SharedWithAnotherProcessAsync();
+      _root.Resolve<DbPool.IDbPool>().DatabaseFor("endpoint host process").SharedWithAnotherProcessAsync();
 
    protected override async Task DisposeAsyncInternal()
    {
       try
       {
          await _specificationHost.DisposeAsync();
+         await _root.DisposeAsync();
       }
       finally
       {

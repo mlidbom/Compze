@@ -133,8 +133,8 @@ layer the endpoint uses for that engine (`PgSqlTessagingSqlLayer()` and kin) reg
 ## The lifecycle phases
 
 Each endpoint drives its own lifecycle: `StartAsync` runs the up-phases in order — listen → announce →
-send — and `StopAsync` runs the mirror — retract → stop sending → stop listening, then the drain and the
-process lock's release. Disposal stops an endpoint not yet stopped, then disposes its container; a caller
+send — and `StopAsync` runs the mirror — retract → stop sending → stop listening, then the drain. Disposal
+stops an endpoint not yet stopped, then disposes its container, then releases the process lock; a caller
 whose components are bound to one thread stops first, so the container's disposal begins on the thread it
 disposes from. A stopped endpoint never starts again. The per-endpoint ordering is
 what makes "an announced address is always one that is actually listening" true in every process topology,
@@ -209,9 +209,11 @@ endpoints join one domain database (the whole story:
   crash recovery needs no waiting and no manual cleanup — while a claimant finding the lock held has proof
   of a live holder and fails its start loud, immediately
   (`EndpointAlreadyRunningInAnotherProcessException`, naming the holder); no pause, however long, can make a
-  live holder look dead. The lock is released last in the endpoint's stop, after the stop has closed the engine to
-  units of work that would begin publishing or sending, joined those that began before, and drained the observers:
-  once nothing in the process publishes or sends to the domain database.
+  live holder look dead. The lock is released last in the endpoint's disposal, after its container's disposal, and only
+  if its stop closed the engine to units of work that would begin publishing or sending, joined those that began
+  before, and drained the observers: once nothing in the process publishes or sends to the domain database, nor holds
+  what the container held, such as a memory image state store's tables. A stopped endpoint keeps the lock until it is
+  disposed, so a host that starts an endpoint anew in the same process disposes the old instance first.
 
 Because endpoints start in parallel under the host, several endpoints' first boot against one fresh domain
 database creates the shared schemas concurrently — schema creation therefore serializes under the engine's
