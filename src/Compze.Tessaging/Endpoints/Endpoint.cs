@@ -1,4 +1,3 @@
-using System.Runtime.ExceptionServices;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Discovery._private;
 using Compze.Contracts;
@@ -434,11 +433,11 @@ public abstract partial class Endpoint : IEndpoint
    /// is thrown as it is.</summary>
    void ThrowWhatDisposalFailedOn(Task releasing)
    {
-      List<Exception> failures = [.._engine.WhatOnlyDisposalReportsOfTheStop(), ..FailuresOf(releasing)];
+      var failures = new FailureGatherer();
+      failures.Add(_engine.WhatOnlyDisposalReportsOfTheStop());
+      failures.Add(FailuresOf(releasing));
       if(WhatOnlyDisposalSurfaces() is {} onlyDisposalSurfaces) failures.Add(onlyDisposalSurfaces);
-      if(failures.Count == 1) ExceptionDispatchInfo.Throw(failures[0]);
-      if(failures.Count > 1)
-         throw new AggregateException($"Endpoint '{_configuration.Name}' ({Id}) was disposed with several failures. Of what its stop failed on that no other call reported, the failure releasing its resources and the failures on background threads, these are the ones that occurred, in that order.", failures);
+      failures.ThrowIfAny($"Endpoint '{_configuration.Name}' ({Id}) was disposed with several failures. Of what its stop failed on that no other call reported, the failure releasing its resources and the failures on background threads, these are the ones that occurred, in that order.");
 
       static IEnumerable<Exception> FailuresOf(Task task) => task.IsCanceled ? [new TaskCanceledException(task)] : task.Exception?.InnerExceptions ?? [];
    }

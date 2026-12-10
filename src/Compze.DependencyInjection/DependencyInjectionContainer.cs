@@ -1,8 +1,8 @@
-using System.Runtime.ExceptionServices;
 using Compze.Contracts;
 using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
+using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Threading.Tasks;
@@ -134,14 +134,14 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
       if(_disposalHasBegun) return;
       _disposalHasBegun = true;
 
-      //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it holds
-      //   this thread, and stalls while the thread pool is busy, when a stop has work left. See
-      //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-      var failureToStop = FailureOf(() => StopsThatPrecedeDisposal.RunAsync().WaitUnwrappingException());
-      //review-naming: DisposeComponents and DisposeComponentsAsync, new protected abstract members that a container adapter implements
-      //   instead of overriding Dispose and DisposeAsync (2026-12-08).
-      var failureToDispose = FailureOf(DisposeComponents);
-      ThrowFailures(failureToStop, failureToDispose);
+      FailureGatherer.RunEach(BothTheStopAndTheDisposalOfTheComponentsFailed,
+                              //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see:
+                              //   it holds this thread, and stalls while the thread pool is busy, when a stop has work left. See
+                              //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
+                              () => StopsThatPrecedeDisposal.RunAsync().WaitUnwrappingException(),
+                              //review-naming: DisposeComponents and DisposeComponentsAsync, new protected abstract members that a container
+                              //   adapter implements instead of overriding Dispose and DisposeAsync (2026-12-08).
+                              DisposeComponents);
    }
 
    ///<summary>Disposes the container, as <see cref="IDependencyInjectionContainer"/> says. First, while it still begins scopes, it stops<br/>
@@ -154,11 +154,13 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
       if(_disposalHasBegun) return;
       _disposalHasBegun = true;
 
-      var failureToStop = await FailureOfAsync(StopsThatPrecedeDisposal.RunAsync).caf();
-      //review-naming: DisposeComponentsAsync, as DisposeComponents in Dispose.
-      var failureToDispose = await FailureOfAsync(() => DisposeComponentsAsync().AsTask()).caf();
-      ThrowFailures(failureToStop, failureToDispose);
+      await FailureGatherer.RunEachAsync(BothTheStopAndTheDisposalOfTheComponentsFailed,
+                                         StopsThatPrecedeDisposal.RunAsync,
+                                         //review-naming: DisposeComponentsAsync, as DisposeComponents in Dispose.
+                                         () => DisposeComponentsAsync().AsTask()).caf();
    }
+
+   const string BothTheStopAndTheDisposalOfTheComponentsFailed = "The container failed both to stop the singletons whose stop needs it, and to dispose its components.";
 
    ///<summary>Disposes every component the container created, as <see cref="IDependencyInjectionContainer"/> says: called once, by<br/>
    /// <see cref="Dispose"/>, after the stops that precede it.</summary>
@@ -167,40 +169,4 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
    ///<summary>Disposes every component the container created, as <see cref="IDependencyInjectionContainer"/> says: called once, by<br/>
    /// <see cref="DisposeAsync"/>, after the stops that precede it.</summary>
    protected abstract ValueTask DisposeComponentsAsync();
-
-   static Exception? FailureOf(Action action)
-   {
-      try
-      {
-         action();
-         return null;
-      }
-#pragma warning disable CA1031 // The components are disposed even when the stops fail, and every failure is thrown once they have been.
-      catch(Exception failure)
-#pragma warning restore CA1031
-      {
-         return failure;
-      }
-   }
-
-   static async Task<Exception?> FailureOfAsync(Func<Task> action)
-   {
-      try
-      {
-         await action().caf();
-         return null;
-      }
-#pragma warning disable CA1031 // The components are disposed even when the stops fail, and every failure is thrown once they have been.
-      catch(Exception failure)
-#pragma warning restore CA1031
-      {
-         return failure;
-      }
-   }
-
-   static void ThrowFailures(Exception? failureToStop, Exception? failureToDispose)
-   {
-      if(failureToStop != null && failureToDispose != null) throw new AggregateException(failureToStop, failureToDispose);
-      if((failureToStop ?? failureToDispose) is {} failure) ExceptionDispatchInfo.Throw(failure);
-   }
 }

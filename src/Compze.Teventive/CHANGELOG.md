@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.22.2-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.28.0-internal (was 0.26.0-internal), Compze.TypeIdentifiers 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.20.0-alpha (was 0.19.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.22.1-alpha
 
 - **The warnings of the structure of a taggregate's tevents, CompzeTeventive0001 to CompzeTeventive0008, are off by default for now,** while their rules are under review: your build shows none of them. A line for each in your `.editorconfig`'s `[*.cs]` section turns it on, such as `dotnet_diagnostic.CompzeTeventive0001.severity = warning`. Any lines you added to turn them off can go. The suppressions of the .NET SDK's warnings that tevent hierarchies break on purpose are unchanged.

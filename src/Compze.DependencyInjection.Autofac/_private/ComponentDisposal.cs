@@ -1,6 +1,6 @@
-using System.Runtime.ExceptionServices;
 using Autofac;
 using Autofac.Core;
+using Compze.Internals.SystemCE;
 
 namespace Compze.DependencyInjection.Autofac._private;
 
@@ -17,14 +17,14 @@ namespace Compze.DependencyInjection.Autofac._private;
 ///<remarks>
 /// <see cref="DisposeWithItsLifetimeScope"/> gives the lifetime scope's <see cref="IDisposer"/> a <see cref="Release"/> of the component,<br/>
 /// right where Autofac would have given it the component, so the components are disposed in the order Autofac would have,<br/>
-/// interleaved with those Autofac owns. A <see cref="Release"/> disposes its component and records a failure here instead of throwing it.<br/>
+/// interleaved with those Autofac owns. A <see cref="Release"/> disposes its component and gathers a failure here instead of throwing it.<br/>
 /// The scope's disposer was given this before any <see cref="Release"/>, and so disposes it after all of them. This then throws the<br/>
 /// failures, in the order they occurred, as Microsoft DI's <c>ServiceProviderEngineScope</c> does: one as itself, several as an<br/>
 /// <see cref="AggregateException"/>.
 ///</remarks>
 sealed partial class ComponentDisposal : IDisposable, IAsyncDisposable
 {
-   readonly List<Exception> _failures = [];
+   readonly FailureGatherer _failures = new();
 
    ///<summary>Registers <see cref="ComponentDisposal"/> in <paramref name="containerBuilder"/>: one for each lifetime scope, which Autofac disposes.</summary>
    internal static void RegisterIn(global::Autofac.ContainerBuilder containerBuilder) =>
@@ -55,22 +55,8 @@ sealed partial class ComponentDisposal : IDisposable, IAsyncDisposable
 #pragma warning restore CA2000
    }
 
-   void RecordFailure(Exception failure) => _failures.Add(failure);
-
    ///<summary>Throws the failures to dispose the components, if any: one as itself, several as an <see cref="AggregateException"/>.</summary>
-   public void Dispose()
-   {
-      switch(_failures.Count)
-      {
-         case 0:
-            return;
-         case 1:
-            ExceptionDispatchInfo.Throw(_failures[0]);
-            return;
-         default:
-            throw new AggregateException(_failures);
-      }
-   }
+   public void Dispose() => _failures.ThrowIfAny("Several components of an Autofac lifetime scope failed to dispose.");
 
    ///<inheritdoc cref="Dispose"/>
    public ValueTask DisposeAsync()

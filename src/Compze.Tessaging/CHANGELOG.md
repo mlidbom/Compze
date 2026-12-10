@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.41.0-alpha
+
+- **A stop that fails in several of its phases ends in an `AggregateException` whose message says so,** where its message was .NET's default, "One or more errors occurred." What it holds, and in what order, is unchanged: the stop, and an endpoint's disposal, gather their failures through Compze.Internals.SystemCE's `FailureGatherer`.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.28.0-internal (was 0.26.0-internal), Compze.TypeIdentifiers 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.20.0-alpha (was 0.19.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.40.3-alpha
 
 - **New: `ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses(WaitTimeout waitingAtMost)`: an exactly-once endpoint hands over between its processes,** as when a new version of an application replaces the running one. A new process's start asks the process that runs the endpoint to hand it over, through the endpoint's domain database, so across machines too, and waits at most `waitingAtMost`. Asked, the running endpoint stops as `StopAsync` does, disposes its container, then releases its process lock, and `IEndpoint.Stopped` completes, so the application can end its process on it. The new process then finds free whatever the old one's container held, such as a memory image state store, and handles the tessages the old one left, in their order. Each process that should take the endpoint over, or give it up, declares it: one that doesn't is refused at once, as before, and isn't asked. An endpoint that declares it looks for an ask every half second, with one statement that takes nothing.

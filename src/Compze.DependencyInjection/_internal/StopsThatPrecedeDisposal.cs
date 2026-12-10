@@ -1,4 +1,4 @@
-using System.Runtime.ExceptionServices;
+using Compze.Internals.SystemCE;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;
 
@@ -22,34 +22,12 @@ sealed class StopsThatPrecedeDisposal
    /// With no stop to run, it completes on the calling thread.</summary>
    internal async Task RunAsync()
    {
-      List<Exception> failures = [];
+      var failures = new FailureGatherer();
       while(TakeTheStopsNotYetRun() is { Count: > 0 } stops)
-      {
          foreach(var stop in stops)
-         {
-            try
-            {
-               await stop().caf();
-            }
-#pragma warning disable CA1031 // Every stop runs, and every failure is thrown once they have all run.
-            catch(Exception failure)
-#pragma warning restore CA1031
-            {
-               failures.Add(failure);
-            }
-         }
-      }
+            await failures.RunAsync(stop).caf();
 
-      switch(failures.Count)
-      {
-         case 0:
-            return;
-         case 1:
-            ExceptionDispatchInfo.Throw(failures[0]);
-            return;
-         default:
-            throw new AggregateException(failures);
-      }
+      failures.ThrowIfAny("Several of the stops a container runs as the first step of its disposal failed.");
    }
 
    IReadOnlyList<Func<Task>> TakeTheStopsNotYetRun() => _stopsNotYetRun.Locked(it =>
