@@ -105,7 +105,8 @@ live holder's lease went stale and a claimant legitimately split the endpoint ac
   claimant asks the holder to hand the endpoint over, by holding the lock's **asking lock**, a process lock of its own
   beside it (`IDatabaseProcessLocks.TryTakeAskingItsHolderAsync`), and waits. The holder looks for an ask every 500 ms
   with one statement that takes nothing (`WhoAsksForAsync`: `pg_locks`, `IS_USED_LOCK`, `APPLOCK_TEST`), and when asked,
-  stops, disposes its container, and releases the lock last. The design and its walk through the guarantees:
+  stops, disposes its container, and releases the lock last. The claimant releases its asking lock with a statement
+  before it holds the endpoint, so that it never finds its own ask. The design and its walk through the guarantees:
   [an exactly-once endpoint hands over between processes](DONE/an-exactly-once-endpoint-hands-over-between-processes.md).
 - **The held session is kept alive by a periodic ping** (`DatabaseProcessLockSession`), defeating infrastructure
   that reaps idle database sessions. The ping failing means the domain database is unreachable from the
