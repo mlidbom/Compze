@@ -181,6 +181,11 @@ public class ExactlyOnceEndpoint : Endpoint
       var cancelTheWork = _cancelTheWorkWhenAskedToHandOver._assert().NotNull();
       await stopWatching.CancelAsync().caf();
       var cancellingTheWorkWhenForced = stop.CancelledWhenForced.Register(cancelTheWork.Cancel);
+      //refactor: A stop that the work run when asked to hand over begins itself, by awaiting IEndpoint.StopAsync or the endpoint's
+      //   disposal, waits here for that work, which waits for the stop: a deadlock until the stop's 30-second grace and 5-second final
+      //   join have run out, when the stop's TimeoutException fails the work, and the stop goes on. It is documented on
+      //   ExactlyOnceEndpointBuilder.WhenAskedToHandOver, not refused: refusing it would need an async-local mark of the work, which
+      //   work that it starts and doesn't await would carry too (compze-owner-rep's review, 2026-12-10).
       await _watchingForAnAsk.caf(ConfigureAwaitOptions.SuppressThrowing);
       await cancellingTheWorkWhenForced.DisposeAsync().caf();
       if(_whatTheWorkWhenAskedToHandOverFailedOn is {} failure) stop.KeepWithoutForcing(failure);

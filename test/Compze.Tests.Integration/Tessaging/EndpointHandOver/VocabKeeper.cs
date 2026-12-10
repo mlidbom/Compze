@@ -5,6 +5,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Typermedia;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
@@ -21,7 +22,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 /// <see cref="AppendToTheMeaning"/> appends the tommand's number to the vocab's meaning, passing through the gate it is given at each try,<br/>
 /// and fails every try while it is told to. When claimed, it also sends itself an append of each number it is told to, and last passes<br/>
 /// through the gate it is given for that, or gives up waiting there once its start is interrupted. It runs the work it is given when asked<br/>
-/// to hand over, if it is given any.</summary>
+/// to hand over, if it is given any, and answers <see cref="TheMeaningOfTheVocab"/> with the meaning its store holds.</summary>
 sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpointIdentity
 {
    readonly EntityId _vocabId;
@@ -70,6 +71,9 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
          vocab.ChangeMeaning(vocab.Meaning + tommand.Number);
       });
 
+   protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
+      handle.ForTuery((TheMeaningOfTheVocab _, IScopeResolver scope) => new TheVocabsMeaning(scope.Resolve<ITaggregateStoreReader>().Get<StoredVocab>(_vocabId).Meaning));
+
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {
       if(_handOverWaitingAtMost is {} waitingAtMost) endpoint.HandsOverBetweenProcesses(waitingAtMost);
@@ -112,4 +116,14 @@ sealed class ComponentWhoseDisposalPassesThroughAGate(IThreadGate gate) : IDispo
 sealed class AppendToTheMeaning(int number) : Remotable.ExactlyOnce.Tommand
 {
    public int Number { get; } = number;
+}
+
+///<summary>Asks a <see cref="VocabKeeper"/> for the meaning of the vocab it keeps: a tuery another endpoint can send it, which its<br/>
+/// typermedia handler answers.</summary>
+sealed class TheMeaningOfTheVocab : Remotable.NonTransactional.Tueries.Tuery<TheVocabsMeaning>;
+
+///<summary>The meaning of the vocab a <see cref="VocabKeeper"/> keeps, as it answers <see cref="TheMeaningOfTheVocab"/>.</summary>
+sealed class TheVocabsMeaning(string meaning)
+{
+   public string Meaning { get; private set; } = meaning;
 }

@@ -40,6 +40,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Tessaging.MyReplyTommandHandledByTheFirstNeighbor>("d51f38c0-27a9-4e65-b3d8-94e0a6f172c5")
          .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.TommandToTheSecond>("805addcc-3ba8-4635-8c4e-58b29f5dcf29")
          .Map<Tessaging.EndpointHandOver.AppendToTheMeaning>("3e9d1f62-7b4a-4c85-9f20-6a1d8e5b7c43")
+         .Map<Tessaging.EndpointHandOver.TheMeaningOfTheVocab>("7a4c2e91-5d08-4b6f-9e13-c82f60d4a5b7")
          .Map<Tessaging.EndpointLifecycle.IPublishedWhenClaimed>("8b51e0c4-3d79-4f26-a1e8-5c2f94d07b63")
          .Map<Tessaging.EndpointLifecycle.PublishedWhenClaimed>("f0c37a95-6e12-4b48-8d9f-27a4e1b6c58d")
          .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.ReplyToTheFirst>("df567da4-1916-4e3d-a133-17381d05cff8")

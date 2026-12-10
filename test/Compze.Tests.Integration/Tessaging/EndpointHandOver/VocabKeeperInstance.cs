@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Hosting.SameMachine;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints;
@@ -29,12 +30,13 @@ sealed class VocabKeeperInstance : IAsyncDisposable
    ///<param name="handOverWaitingAtMost">Whether the instance hands over between processes, and how long its start waits for it. One that does<br/>
    /// declares work to run when asked to hand over too: <see cref="WorkWhenAskedToHandOver"/>.</param>
    ///<param name="declaresWorkWhenAskedToHandOverWithoutHandingOver">Whether it declares that work even when it doesn't hand over.</param>
-   internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost, bool declaresWorkWhenAskedToHandOverWithoutHandingOver = false)
+   ///<param name="participatesIn">The registry the instance announces itself to, and discovers its peers through, if any.</param>
+   internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost, bool declaresWorkWhenAskedToHandOverWithoutHandingOver = false, InterprocessEndpointRegistry? participatesIn = null)
    {
       var declaresWorkWhenAskedToHandOver = handOverWaitingAtMost != null || declaresWorkWhenAskedToHandOverWithoutHandingOver;
       _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal, TriesToAppend, () => FailsEveryTryToAppend, () => NumbersToSendItselfAnAppendOfWhenClaimed, WorkWhenClaimed,
                                      declaresWorkWhenAskedToHandOver ? RunTheWorkWhenAskedToHandOverAsync : null);
-      Endpoint = _declaration.Build(root.CreateCloneContainerBuilder(), new Environment());
+      Endpoint = _declaration.Build(root.CreateCloneContainerBuilder(), new Environment(participatesIn));
    }
 
    internal ExactlyOnceEndpoint Endpoint { get; }
@@ -97,13 +99,16 @@ sealed class VocabKeeperInstance : IAsyncDisposable
    public ValueTask DisposeAsync() => Endpoint.DisposeAsync();
 
    ///<summary>The current test's transport and serializer, and its persistence layer's domain database, named for the endpoint, with the<br/>
-   /// memory image state store's tables in it.</summary>
-   sealed class Environment : IEndpointEnvironment
+   /// memory image state store's tables in it; and a place in <paramref name="participatesIn"/>, if given.</summary>
+   sealed class Environment(InterprocessEndpointRegistry? participatesIn) : IEndpointEnvironment
    {
+      readonly InterprocessEndpointRegistry? _participatesIn = participatesIn;
+
       public void Configure(EndpointBuilder builder)
       {
          builder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
          builder.Serializer(registrar => registrar.CurrentTestsSerializersIfNotClonedContainer());
+         if(_participatesIn is {} registry) builder.ParticipateIn(registry);
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) =>
