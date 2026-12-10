@@ -51,7 +51,10 @@ endpoints when one of them stops on a fatal failure, and its own `Stopped` fault
 is the application's decision.
 
 Starting, stopping and the fatal stop pass through one gate, so a fatal failure reported while the endpoint starts or stops
-waits for that to finish rather than racing it.
+waits for that to finish rather than racing it. The fatal stop interrupts a start under way first, as every stop does, and
+the start throws once the endpoint has stopped: an exception that says a fatal failure of the endpoint ended its start, and
+names the endpoint, whose inner exception is what `Stopped` faults with. Not the interruption's `OperationCanceledException`,
+which the start's caller would read as its own cancellation, though nothing it did ended the start.
 
 ### What is retried, and what is fatal
 

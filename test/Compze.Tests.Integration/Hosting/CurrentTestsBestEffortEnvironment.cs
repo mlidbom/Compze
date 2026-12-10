@@ -27,6 +27,11 @@ class CurrentTestsBestEffortEnvironment : IEndpointEnvironment
    ///<summary>The endpoint announces where it listens to <paramref name="announcer"/>, without looking for anyone through it.</summary>
    internal static CurrentTestsBestEffortEnvironment AnnouncingItsAddressTo(IEndpointAddressAnnouncer announcer) => new(it => it.AnnounceAddressTo(announcer));
 
+   ///<summary>The endpoint announces where it listens to <paramref name="announcer"/>, and finds its peers through <paramref name="registry"/>,<br/>
+   /// another: those who find it there aren't those it finds.</summary>
+   internal static CurrentTestsBestEffortEnvironment AnnouncingItsAddressToAndDiscoveringEndpointsThrough(IEndpointAddressAnnouncer announcer, IEndpointRegistry registry) =>
+      new(it => it.AnnounceAddressTo(announcer).DiscoverEndpointsThrough(registry));
+
    ///<summary>The endpoint both announces itself to <paramref name="registry"/> and finds its peers through it.</summary>
    internal static CurrentTestsBestEffortEnvironment ParticipatingIn<TRegistry>(TRegistry registry) where TRegistry : IEndpointRegistry, IEndpointAddressAnnouncer =>
       new(it => it.ParticipateIn(registry));

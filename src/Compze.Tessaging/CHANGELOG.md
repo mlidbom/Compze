@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.48.1-alpha
 
 - **Docs: `IEndpointHost.StartAsync` says what it throws when endpoints fail to start:** an `AggregateException` of their failures, whose message names each endpoint that failed, with the type of its failure.
+- **Fixed: an endpoint that stops on a fatal failure of its own machinery while its start runs fails the start with that failure, not with an `OperationCanceledException`,** such as the `RemoteCallCanceledException` of the initial discovery the stop interrupted, which the start's caller read as its own cancellation, though nothing it did ended the start, and which said nothing of the failure. `IEndpoint.StartAsync` now throws once the endpoint has stopped, with an exception that says a fatal failure of the endpoint ended its start and names the endpoint, whose inner exception is what `IEndpoint.Stopped` faults with. `IEndpointHost.StartAsync` names that failure for the endpoint too.
 
 ## 0.48.0-alpha
 

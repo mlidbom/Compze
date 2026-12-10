@@ -8,6 +8,7 @@ using Compze.Threading;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging._private.HandlerAvailability;
@@ -138,6 +139,10 @@ public abstract partial class Endpoint : IEndpoint
       {
          throw new EndpointHandedOverDuringItsStartException(_configuration, interruption);
       }
+      catch(OperationCanceledException) when(_engine.HasAFatalStopBegun)
+      {
+         throw new EndpointStoppedOnAFatalFailureDuringItsStartException(_configuration, await WhatTheFatalStopStoppedTheEndpointOnAsync().caf());
+      }
       catch(Exception failure) when(AnUnfinishedStartHoldsTheEndpoint)
       {
          //A failed start unwinds as a cancelled one does: what it started stops, and the endpoint's disposal releases the rest.
@@ -155,6 +160,14 @@ public abstract partial class Endpoint : IEndpoint
    ///<summary>True when a start has claimed the endpoint - an exactly-once endpoint's process lock - and has not completed,<br/>
    /// while no stop has been requested: nothing but that start then unwinds what it acquired.</summary>
    bool AnUnfinishedStartHoldsTheEndpoint => _isListening && !_startCompleted && !_engine.HasAStopBegun;
+
+   ///<summary>What <see cref="Stopped"/> faults with, once the stop that a fatal failure of the endpoint began has ended: it faults<br/>
+   /// whenever a fatal failure stopped the endpoint. A fatal stop is forced, so it faults within its final join, five seconds, at most.</summary>
+   async Task<Exception> WhatTheFatalStopStoppedTheEndpointOnAsync()
+   {
+      await Stopped.caf(ConfigureAwaitOptions.SuppressThrowing);
+      return Stopped.Exception._assert().NotNull().InnerException._assert().NotNull();
+   }
 
    ///<summary>Stops the endpoint whose start failed with <paramref name="failure"/>, gracefully unless<br/>
    /// <paramref name="cancellationToken"/> is cancelled. When the stop fails too, throws both failures.</summary>
