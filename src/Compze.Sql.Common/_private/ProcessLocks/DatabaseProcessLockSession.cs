@@ -1,4 +1,5 @@
 using System.Data;
+using Compze.Internals.Logging;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Threading.Tasks;
@@ -18,6 +19,9 @@ namespace Compze.Sql.Common._private.ProcessLocks;
 /// which may have failed with the session still alive, as on a timeout. See <see cref="DatabaseServerProcessLocks{TConnection,TSettings}"/>.</remarks>
 ///<remarks>A session that something else closed before the release, such as a test database pool disposed with the container of what<br/>
 /// holds the lock, is refused a release, loudly, with what to do about it: closing it released the lock while its holder still held it.</remarks>
+///<remarks>A session that the database server ended, which the driver finds only as the release fails on it, closing the connection, is<br/>
+/// thrown away quietly, but for a log line: the lock ended with the session, and whatever made the server end it, such as an<br/>
+/// administrator or the server going down, is the failure to report, not this release's.</remarks>
 sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
 {
    ///<summary>Well inside every common window for reaping idle sessions (cloud database gateways commonly reap at several minutes), and the<br/>
@@ -93,12 +97,14 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
 #pragma warning restore VSTHRD002
          if(_sessionDiedUnderALiveHolder) return;
          ThrowIfSomethingElseClosedTheSession();
-         //After the keepalive loop has stopped, so that the release has the session to itself.
-         using(var release = _session.CreateCommand())
+         try
          {
+            //After the keepalive loop has stopped, so that the release has the session to itself.
+            using var release = _session.CreateCommand();
             _setUpTheRelease(release);
             release.ExecuteNonQuery();
          }
+         catch(DbException failure) when(TheReleaseFoundTheSessionEnded(failure)) { return; }
 
          released = true;
       }
@@ -120,13 +126,17 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
          await _keepaliveLoop.caf();
          if(_sessionDiedUnderALiveHolder) return;
          ThrowIfSomethingElseClosedTheSession();
-         //After the keepalive loop has stopped, so that the release has the session to itself.
-         var release = _session.CreateCommand();
-         await using(release.caf())
+         try
          {
-            _setUpTheRelease(release);
-            await release.ExecuteNonQueryAsync().caf();
+            //After the keepalive loop has stopped, so that the release has the session to itself.
+            var release = _session.CreateCommand();
+            await using(release.caf())
+            {
+               _setUpTheRelease(release);
+               await release.ExecuteNonQueryAsync().caf();
+            }
          }
+         catch(DbException failure) when(TheReleaseFoundTheSessionEnded(failure)) { return; }
 
          released = true;
       }
@@ -138,6 +148,17 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
    }
 
    bool IsTheFirstDisposal() => Interlocked.Exchange(ref _disposed, 1) == 0;
+
+   ///<summary>Whether <paramref name="failure"/>, of the release, is the driver finding that the database server had ended the session, as an<br/>
+   /// administrator or a server going down does: the driver then closes the connection, which was open as the release began. The lock ended<br/>
+   /// with the session, so there is nothing left to release, and the failure is only logged.</summary>
+   bool TheReleaseFoundTheSessionEnded(DbException failure)
+   {
+      if(_session.State == ConnectionState.Open) return false;
+      this.Log().Warning(failure, $"The database session that held the database process lock \"{_lockName}\" had ended before its hold released the lock, "
+                                + "as when the database server ends it: the lock ended with the session, at some moment since the session's last keepalive.");
+      return true;
+   }
 
    void ThrowIfSomethingElseClosedTheSession()
    {

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.2-alpha
 
+- **Disposing what holds a database process lock no longer throws when the database server had ended the lock's session,** as an administrator, or the server going down, does: the release failed with the driver's error, such as Npgsql's "Exception while writing to stream", piling a second failure onto the one the loss was reported with, such as an exactly-once endpoint's stop on the loss of its process lock. The lock ended with its session, so the hold throws the session away and logs a warning. A session that something else closed first, such as a test database pool, is still refused a release, loudly.
 - **Internal: a synchronous command that a cancellation token interrupts,** for Compze.Teventive.TeventStore's get for update. Nothing a consumer of this package sees changed.
 
 ## 0.18.1-alpha

@@ -44,15 +44,6 @@ public static class ServerDatabaseSessions
          return [server.OtherSessionsOnTheDatabase(control).Single(session => session == id)];
       });
 
-   ///<summary>Whether <paramref name="failure"/>, of a command on a connection whose session the server ended, is the driver reporting just that:<br/>
-   /// as when disposing what held the session tries to release a lock on it.</summary>
-   public static bool SayTheServerEndedTheSession(DbException failure) => failure switch
-   {
-      SqlException sqlServer => sqlServer.Class >= 20,
-      PostgresException postgreSql => postgreSql.SqlState == PostgresErrorCodes.AdminShutdown,
-      _ => failure.InnerException is IOException
-   };
-
    ///<summary>Ends the sessions on <paramref name="database"/> that <paramref name="sessionsToEnd"/> selects, given the server's way and a session<br/>
    /// of its own on the database, and returns once the server has ended each of them.</summary>
    static void EndSessionsOn(IReservedDatabase database, Func<ServerSessions, DbConnection, IReadOnlyList<long>> sessionsToEnd)

@@ -308,9 +308,8 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
 
       protected override async Task DisposeAsyncInternal()
       {
-         //The server ended the memory image's session. The driver can report that when disposal tries to release the lock on it.
-         try { DisposeTheMemoryImage(_theMemoryImage); }
-         catch(DbException failure) when(ServerDatabaseSessions.SayTheServerEndedTheSession(failure)) {}
+         //The server ended the memory image's session, so the release of its lock finds the session ended, and the disposal throws nothing.
+         DisposeTheMemoryImage(_theMemoryImage);
          await base.DisposeAsyncInternal();
       }
 
