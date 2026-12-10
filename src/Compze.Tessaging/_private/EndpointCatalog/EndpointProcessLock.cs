@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Globalization;
 using System.Transactions;
 using Compze.Contracts;
@@ -157,8 +156,8 @@ class EndpointProcessLock
    /// nothing. <paramref name="stopWatching"/> ends the wait, cutting a look under way short, with an <see cref="OperationCanceledException"/>.</summary>
    ///<remarks>A look that fails, as when the domain database can't be reached for a while, is logged, and the watch looks again: a failed<br/>
    /// look only delays a hand-over, and an endpoint that can't see an ask still serves. Losing the lock itself is what stops the endpoint, as a<br/>
-   /// fatal failure. The log tells of a run of failed looks once, and again of each failure that differs, and of the look that succeeds again<br/>
-   /// (<see cref="FailedLooksForAnAsk"/>).</remarks>
+   /// fatal failure. The log reports a run of failed looks once, and again each failure that differs, and the look that succeeds again<br/>
+   /// (<see cref="FailuresOfTheLooksForAnAsk"/>).</remarks>
    internal async Task<string> AskerOnceAskedAsync(CancellationToken stopWatching) =>
       (await LookUntilAsync(foundWhatItLooksFor: asker => asker != null, stopWatching).caf())._assert().NotNull();
 
@@ -170,27 +169,27 @@ class EndpointProcessLock
 
    ///<summary>Looks every <see cref="TimeBetweenTheLooksForAnAsk"/> who asks for the endpoint, until a look finds what<br/>
    /// <paramref name="foundWhatItLooksFor"/> is true of, and returns that: the asker, as it recorded itself, or null when none asks. A look<br/>
-   /// that fails is logged (<see cref="FailedLooksForAnAsk"/>), and doesn't count. <paramref name="stopLooking"/> ends the looks, cutting one<br/>
+   /// that fails is logged (<see cref="FailuresOfTheLooksForAnAsk"/>), and doesn't count. <paramref name="stopLooking"/> ends the looks, cutting one<br/>
    /// under way short, with an <see cref="OperationCanceledException"/>.</summary>
    async Task<string?> LookUntilAsync(Func<string?, bool> foundWhatItLooksFor, CancellationToken stopLooking)
    {
-      var failedLooks = new FailedLooksForAnAsk(_endpoint);
+      var failuresOfTheLooks = FailuresOfTheLooksForAnAsk();
       while(true)
       {
          await Task.Delay(TimeBetweenTheLooksForAnAsk, stopLooking).caf();
-         var look = await LookAsync(failedLooks, stopLooking).caf();
+         var look = await LookAsync(failuresOfTheLooks, stopLooking).caf();
          if(look.Succeeded && foundWhatItLooksFor(look.Asker)) return look.Asker;
       }
    }
 
-   ///<summary>One look of <see cref="LookUntilAsync"/> for who asks for the endpoint. A look that fails is told to <paramref name="failedLooks"/>.<br/>
+   ///<summary>One look of <see cref="LookUntilAsync"/> for who asks for the endpoint, reported to <paramref name="failuresOfTheLooks"/>.<br/>
    /// <paramref name="stopLooking"/> cuts the look short, with an <see cref="OperationCanceledException"/>.</summary>
-   async Task<ALookForAnAsk> LookAsync(FailedLooksForAnAsk failedLooks, CancellationToken stopLooking)
+   async Task<ALookForAnAsk> LookAsync(IFailuresReportedOncePerRun failuresOfTheLooks, CancellationToken stopLooking)
    {
       try
       {
          var asker = await _catalog.WhoAsksForTheProcessLockAsync(LockName, stopLooking).caf();
-         failedLooks.ALookSucceeded();
+         failuresOfTheLooks.ARoundSucceeded();
          return ALookForAnAsk.ThatFound(asker);
       }
 #pragma warning disable CA1031 // One failed look of a watch that goes on: it is logged once per run of failures, and the next look comes within the interval.
@@ -199,7 +198,7 @@ class EndpointProcessLock
       {
          //A driver may report a statement its token cut short as a failure of its own, as SqlClient does with a SqlException.
          stopLooking.ThrowIfCancellationRequested();
-         failedLooks.TellOf(failure);
+         failuresOfTheLooks.Report(failure);
          return ALookForAnAsk.ThatFailed;
       }
    }
@@ -225,42 +224,12 @@ class EndpointProcessLock
       internal string? Asker { get; }
    }
 
-   ///<summary>The failed looks for an ask of one <see cref="LookUntilAsync"/>, which it tells the log of once per run of them,<br/>
-   /// rather than twice a second: the first failure of a run, each later one that differs from the failure told before it, and the look that<br/>
-   /// succeeds again. A failure differs from another when its type or its message does, so a message that holds a time or an id tells of each.</summary>
-   ///<remarks>One watch looks once at a time, so its failed looks are told of one at a time.</remarks>
-   sealed class FailedLooksForAnAsk
-   {
-      //todo:compze: Compze.Internals.SystemCE's IFailuresToldOncePerRun, the wish on topic eef92eeb9ec94391a357b76f5f1d9164, would tell the
-      //   failures of any work done over and over once per run. Once Compze has it, the watch uses it, and this class goes.
-      readonly EndpointConfiguration _endpoint;
-      Exception? _toldLast;
-      int _failedLooksInTheRun;
-      readonly Stopwatch _sinceTheRunBegan = new();
-
-      internal FailedLooksForAnAsk(EndpointConfiguration endpoint) => _endpoint = endpoint;
-
-      ///<summary>Tells the log of <paramref name="failure"/>, a look's, if it begins a run of failed looks or differs from the failure told before it.</summary>
-      internal void TellOf(Exception failure)
-      {
-         if(_failedLooksInTheRun++ == 0) _sinceTheRunBegan.Restart();
-         if(_toldLast is {} toldLast && toldLast.GetType() == failure.GetType() && toldLast.Message == failure.Message) return;
-
-         this.Log().Error(failure, _toldLast == null
-                                      ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to look for another process asking for it. It looks again every {TimeBetweenTheLooksForAnAsk}, and the log tells again only of a failure that differs, and of the look that succeeds."
-                                      : $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) still fails to look for another process asking for it, now differently, after {_failedLooksInTheRun - 1} failed looks over {_sinceTheRunBegan.Elapsed}.");
-         _toldLast = failure;
-      }
-
-      ///<summary>Tells the log that a look has succeeded, if it ends a run of failed looks.</summary>
-      internal void ALookSucceeded()
-      {
-         if(_toldLast == null) return;
-         this.Log().Info($"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) looks for another process asking for it again, after {_failedLooksInTheRun} failed looks over {_sinceTheRunBegan.Elapsed}.");
-         _toldLast = null;
-         _failedLooksInTheRun = 0;
-      }
-   }
+   ///<summary>Reports the failed looks of one <see cref="LookUntilAsync"/> to the log once per run of them, rather than twice a second: the<br/>
+   /// first failure of a run, each later one that differs from the failure reported before it, and the look that succeeds again.</summary>
+   IFailuresReportedOncePerRun FailuresOfTheLooksForAnAsk() =>
+      IFailuresReportedOncePerRun.New(
+         reportAFailure: failure => this.Log().Error(failure, $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to look for another process asking for it. It looks again every {TimeBetweenTheLooksForAnAsk}, and the log reports again only a failure that differs, and the look that succeeds."),
+         reportTheRecovery: () => this.Log().Info($"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) succeeds again in looking for another process asking for it."));
 
    //Ownership belongs to the process until explicit release. If a stopping phase cannot join its writers,
    //collecting a disposed endpoint must not finalize its lock file or database connection under those writers.

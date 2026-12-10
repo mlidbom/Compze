@@ -60,6 +60,12 @@ class TessagingRouter : ITessagingRouter, IDisposable
    readonly FatalFailures _fatalFailures;
 
    readonly CancellationTokenSource _reconcileLoopCancellation = new();
+   ///<summary>Reports to the log the registered endpoint addresses the reconciliation passes fail to connect to, once per run of failures<br/>
+   /// of each, rather than at every pass.</summary>
+   readonly IFailuresReportedOncePerRunForEach<EndpointAddress> _failuresToConnect;
+   ///<summary>The registry's membership at the last reconciliation pass, this endpoint's own address left out: so that the next<br/>
+   /// pass forgets the failures to connect to those that left it.</summary>
+   HashSet<EndpointAddress> _registeredAddressesAtTheLastPass = [];
    Task? _reconcileLoop;
    IEndpointRegistry? _endpointRegistry;
    EndpointAddress? _ownAddress;
@@ -92,6 +98,9 @@ class TessagingRouter : ITessagingRouter, IDisposable
       _instance = instance;
       _taskRunner = taskRunner;
       _fatalFailures = fatalFailures;
+      _failuresToConnect = IFailuresReportedOncePerRunForEach.New<EndpointAddress>(
+         reportAFailure: (address, failure) => this.Log().Warning(failure, $"Connecting to registered endpoint address {address.Uri} failed; will retry on each reconciliation pass, and the log reports again only a failure that differs, and the connection that succeeds."),
+         reportTheRecovery: address => this.Log().Info($"Connecting to registered endpoint address {address.Uri} succeeds again."));
    }
 
    public async Task StartMaintainingConnectionsAsync(IEndpointRegistry? endpointRegistry, EndpointAddress ownAddress, EndpointAddressAnnouncement ownAnnouncement, CancellationToken cancellationToken)
@@ -154,6 +163,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
       var desiredAddresses = membership.ToHashSet();
       desiredAddresses.Remove(_ownAddress!);
       ForgetEndpointsOfAnotherProtocolVersionThatLeftTheRegistry(desiredAddresses);
+      ForgetTheFailuresToConnectToTheAddressesThatLeftTheRegistry(desiredAddresses);
 
       var (addressesToConnect, connectionsToDrop) = _monitor.Read<(List<(EndpointAddress, TessagingConnection?)>, List<TessagingConnection>)>(() =>
       {
@@ -177,15 +187,16 @@ class TessagingRouter : ITessagingRouter, IDisposable
          try
          {
             await ConnectAsync(address, current, cancellationToken).caf();
+            _failuresToConnect.ARoundSucceeded(address);
          }
          //Topology churn, not a bug: a listed address may have just crashed (the liveness filter has not pruned it yet) or not
          //be listening yet, or the endpoint there failed answering, which is that endpoint's to handle. The next pass retries;
-         //a persistent failure keeps being logged. Any other failure is this endpoint's own, and fatal.
+         //a persistent failure is logged once per run of failures. Any other failure is this endpoint's own, and fatal.
          catch(PeerExchangeFailedException exception)
          {
             if(exception.CallerException.InnerException is EndpointSpeaksAnotherProtocolVersionException whatTheTransportFound)
                RememberEndpointOfAnotherProtocolVersion(address, whatTheTransportFound);
-            this.Log().Warning(exception, $"Connecting to registered endpoint address {address.Uri} failed; will retry on the next reconciliation pass.");
+            _failuresToConnect.Report(address, exception);
          }
       }
    }
@@ -206,6 +217,15 @@ class TessagingRouter : ITessagingRouter, IDisposable
       var addressesThatLeft = _monitor.Read(() => _registeredEndpointsOfAnotherProtocolVersion.Keys.Where(address => !registeredAddresses.Contains(address)).ToList());
       if(addressesThatLeft.Count == 0) return;
       _monitor.Update(() => addressesThatLeft.ForEach(address => _registeredEndpointsOfAnotherProtocolVersion.Remove(address)));
+   }
+
+   ///<summary>Forgets the failures to connect to each address that has left the registry since the last pass: a run of failures to<br/>
+   /// connect to an address that comes back begins anew, and one that never does takes no room.</summary>
+   void ForgetTheFailuresToConnectToTheAddressesThatLeftTheRegistry(HashSet<EndpointAddress> registeredAddresses)
+   {
+      foreach(var address in _registeredAddressesAtTheLastPass.Where(address => !registeredAddresses.Contains(address)))
+         _failuresToConnect.Forget(address);
+      _registeredAddressesAtTheLastPass = registeredAddresses;
    }
 
    async Task DropConnectionAsync(TessagingConnection connection)

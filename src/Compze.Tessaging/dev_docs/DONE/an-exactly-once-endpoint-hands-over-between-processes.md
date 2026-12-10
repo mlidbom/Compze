@@ -87,9 +87,9 @@ Once its claim holds the lock, an endpoint declared to hand over watches, on the
 transaction, for an ask: every 500 ms it calls `IDatabaseProcessLocks.WhoAsksForAsync`, which tests whether the asking
 lock is held and, if it is, reads the asker's record. A look that fails, as when the database can't be reached for a
 while, is logged, and the watch looks again: a failed look only delays a hand-over, an endpoint that can't see an ask still
-serves, and losing the lock itself is the fatal failure that stops the endpoint. The log tells of a run of failed looks
-once, again of each failure that differs by its type or message, and of the look that succeeds again, written by hand
-for now, marked `todo:compze:` for the wish on topic `eef92eeb9ec94391a357b76f5f1d9164`. The stop's first phase cancels
+serves, and losing the lock itself is the fatal failure that stops the endpoint. The log reports a run of failed looks
+once, again each failure that differs by its type or message, and the look that succeeds again, with Compze.Internals.SystemCE's
+`IFailuresReportedOncePerRun` (topic `eef92eeb9ec94391a357b76f5f1d9164`). The stop's first phase cancels
 the watch, and the watch's token reaches the look's connection and both its statements, so a hung look doesn't delay a
 stop.
 
