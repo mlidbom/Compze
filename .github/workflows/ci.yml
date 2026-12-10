@@ -276,3 +276,8 @@ jobs:
         if: always() && matrix.persistence == 'MsSql'
         shell: pwsh
         run: .github/scripts/Show-SqlServerLocalDbLog.ps1
+
+      - name: What SQL Server LocalDB waited for
+        if: always() && matrix.persistence == 'MsSql'
+        shell: pwsh
+        run: .github/scripts/Show-SqlServerLocalDbWaits.ps1
