@@ -4,10 +4,14 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.47.0-alpha
+## 0.48.0-alpha
 
 - **`EndpointId` and `IEndpointIdentity` moved to the assembly Compze.Tessaging.Abstractions, in their namespace `Compze.Tessaging.Endpoints`,** so that a contracts assembly can name an endpoint without this package. Code that names them compiles unchanged, as this package depends on Compze.Tessaging.Abstractions, and compiled code keeps working: this assembly forwards both types there, with `[TypeForwardedTo]`. Their assembly-qualified names changed, which a consumer that stores such a name would notice.
 - **Breaking, for code compiled against an earlier version that calls `NavigateOn`: `NavigationSpecification` and `NavigationSpecification<TResult>` moved to the assembly Compze.Tessaging.Abstractions, in their namespace `Compze.Tessaging.Typermedia`, and their `NavigateOn` is an extension member of `NavigationSpecificationTessageExtensions` here, of the same name and parameters,** so that a contracts assembly can publish navigations without this package. Code compiles unchanged where `Compze.Tessaging.Typermedia` is in scope, as it is wherever `IRemotableTypermediaNavigator` is named; an assembly compiled against an earlier version that calls `NavigateOn` fails with a `MissingMethodException` until it is compiled again. Other compiled code keeps working: this assembly forwards both types there, with `[TypeForwardedTo]`. Their assembly-qualified names changed too.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.22.0-alpha (was 0.21.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.47.0-alpha
+
 - **A registered endpoint address the endpoint keeps failing to connect to is logged once per run of failures, not at every reconciliation pass, once a second:** the first failure, at Warning as before, each later failure that differs from the one logged before it, and, at Info, the connection that succeeds again. An address that leaves the registry ends its run.
 - **Work retried after a failure logs the failure once per run of failures, not at every retry:** the first failure, at the level it had before, each later failure that differs from the one logged before it, and the retry that succeeds:
   - an exactly-once delivery that fails, at Warning, for the tessage it tries again, and its delivery at Info;

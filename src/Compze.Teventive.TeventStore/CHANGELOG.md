@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.20.1-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Tessaging 0.48.0-alpha (was 0.47.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.26.1-alpha (was 0.26.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.20.0-alpha
 
 - **A get for update stops waiting for the taggregate's lock in the database when the caller's token is cancelled,** as Compze.Teventive's taggregate stores now promise, with an `OperationCanceledException` that carries the token, on SQL Server, PostgreSQL and MySQL.

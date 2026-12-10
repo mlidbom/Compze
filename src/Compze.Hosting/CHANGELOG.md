@@ -4,6 +4,10 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.18.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.48.0-alpha (was 0.47.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.18.0-alpha
 
 - **`NetworkEndpointRegistry` logs again an attempt to connect that fails another way:** it logged only the first attempt that found its registry server not there, at Warning, until it connected. It still logs that first one, and now also each later attempt that fails another way than the one logged before it, such as a refused connect after one that timed out, so the log tells why the server is still out of reach.
