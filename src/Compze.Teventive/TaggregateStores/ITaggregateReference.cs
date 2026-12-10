@@ -19,9 +19,11 @@ public interface ITaggregateReference<out TTaggregate> where TTaggregate : class
    ///<remarks>Each read of it is a read of the store, at the store's cost: for the memory image state store a lookup of the one instance<br/>
    /// it holds, for the tevent store a new instance built from the taggregate's history. So code that uses the taggregate several<br/>
    /// times in a row reads it once.</remarks>
-   ///<remarks>Throws an <see cref="ArgumentOutOfRangeException"/> while no store holds the taggregate: before it is added, and after it is<br/>
-   /// deleted. Inside the unit of work that deletes it, that is from its <see cref="Taggregates.Tevents.ITaggregateDeletedTevent"/> on;<br/>
-   /// everywhere else, once that unit of work has committed, and until then the taggregate as last committed is read.<br/>
+   ///<remarks>Throws an <see cref="ArgumentOutOfRangeException"/> while no store holds a <typeparamref name="TTaggregate"/> with the<br/>
+   /// <see cref="Id"/>: before it is added, and after it is deleted. Inside the unit of work that deletes it, that is from its<br/>
+   /// <see cref="Taggregates.Tevents.ITaggregateDeletedTevent"/> on; everywhere else, once that unit of work has committed, and until<br/>
+   /// then the taggregate as last committed is read. As for <see cref="ITaggregateStoreReader.Get{TTaggregate}"/>, the class and the id<br/>
+   /// together are the key, so it throws too for an id the store holds as a taggregate of another class.<br/>
    /// Read <see cref="ITaggregateReferenceCE.get_CurrentIfPresent{TTaggregate}">CurrentIfPresent</see> when the taggregate may already be gone.<br/>
    /// A view that may outlive a deletion, such as a row a UI reads between the commit and the notification that reaches it, keeps the<br/>
    /// last instance it got, and refreshes it when notified.</remarks>

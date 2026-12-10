@@ -27,15 +27,64 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
    static async Task<string> MessageOfTheExceptionThrownByAsync<TException>(Func<Task> work) where TException : Exception =>
       (await InvokingAsync(work).Must().ThrowAsync<TException>()).Which.Message;
 
+   ///<summary>The exception <paramref name="work"/> throws, which it must.</summary>
+   static async Task<Exception> ThrownByAsync(Func<Task> work) => (await InvokingAsync(work).Must().ThrowAsync<Exception>()).Which;
+
    public partial class after_one_unit_of_work_adds_a_user_and_a_vocab
    {
-      [PCT] public async Task getting_the_user_for_update_asynchronously_as_another_class_its_store_keeps_throws_naming_the_user_and_both_classes() =>
-         (await MessageOfTheExceptionThrownByAsync<InvalidOperationException>(() => InUnitOfWorkAsync(async taggregates => await taggregates.GetForUpdateAsync<TestTaggregate>(_userId))))
-        .Must().Satisfy(it => NamesTheTaggregateAndBothClasses(it, _userId, typeof(User), typeof(TestTaggregate)));
+      ///<summary>Each lookup reads what the unit of work hasn't got: the user's history, and the vocab as last committed.</summary>
+      public class and_a_second_unit_of_work_looks_both_up_for_update_asynchronously_as_another_class_their_stores_keep : after_one_unit_of_work_adds_a_user_and_a_vocab
+      {
+         TestTaggregate? _userTriedFor;
+         Exception? _thrownGettingTheUser;
+         StoredSentence? _vocabTriedFor;
+         Exception? _thrownGettingTheVocab;
 
-      [PCT] public async Task getting_the_vocab_for_update_asynchronously_as_another_class_its_store_keeps_throws_naming_the_vocab_and_both_classes() =>
-         (await MessageOfTheExceptionThrownByAsync<InvalidOperationException>(() => InUnitOfWorkAsync(async taggregates => await taggregates.GetForUpdateAsync<StoredSentence>(_vocabId))))
-        .Must().Satisfy(it => NamesTheTaggregateAndBothClasses(it, _vocabId, typeof(StoredVocab), typeof(StoredSentence)));
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            await InUnitOfWorkAsync(async taggregates =>
+            {
+               _userTriedFor = await taggregates.TryGetForUpdateAsync<TestTaggregate>(_userId);
+               _thrownGettingTheUser = await ThrownByAsync(() => taggregates.GetForUpdateAsync<TestTaggregate>(_userId));
+               _vocabTriedFor = await taggregates.TryGetForUpdateAsync<StoredSentence>(_vocabId);
+               _thrownGettingTheVocab = await ThrownByAsync(() => taggregates.GetForUpdateAsync<StoredSentence>(_vocabId));
+            });
+         }
+
+         [PCT] public void trying_for_the_user_gave_none() => _userTriedFor.Must().BeNull();
+         [PCT] public void getting_the_user_threw_an_ArgumentOutOfRangeException_naming_the_user_and_both_classes() => _thrownGettingTheUser.Must().Satisfy(IsTheNotFoundNamingTheUserAndBothClasses);
+         [PCT] public void trying_for_the_vocab_gave_none() => _vocabTriedFor.Must().BeNull();
+         [PCT] public void getting_the_vocab_threw_an_ArgumentOutOfRangeException_naming_the_vocab_and_both_classes() => _thrownGettingTheVocab.Must().Satisfy(IsTheNotFoundNamingTheVocabAndBothClasses);
+      }
+
+      ///<summary>Each lookup reads the unit of work's own instance of the user and of the vocab.</summary>
+      public class and_a_second_unit_of_work_gets_both_for_update_asynchronously_and_then_looks_them_up_for_update_asynchronously_as_another_class_their_stores_keep : after_one_unit_of_work_adds_a_user_and_a_vocab
+      {
+         TestTaggregate? _userTriedFor;
+         Exception? _thrownGettingTheUser;
+         StoredSentence? _vocabTriedFor;
+         Exception? _thrownGettingTheVocab;
+
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            await InUnitOfWorkAsync(async taggregates =>
+            {
+               await taggregates.GetForUpdateAsync<User>(_userId);
+               await taggregates.GetForUpdateAsync<StoredVocab>(_vocabId);
+               _userTriedFor = await taggregates.TryGetForUpdateAsync<TestTaggregate>(_userId);
+               _thrownGettingTheUser = await ThrownByAsync(() => taggregates.GetForUpdateAsync<TestTaggregate>(_userId));
+               _vocabTriedFor = await taggregates.TryGetForUpdateAsync<StoredSentence>(_vocabId);
+               _thrownGettingTheVocab = await ThrownByAsync(() => taggregates.GetForUpdateAsync<StoredSentence>(_vocabId));
+            });
+         }
+
+         [PCT] public void trying_for_the_user_gave_none() => _userTriedFor.Must().BeNull();
+         [PCT] public void getting_the_user_threw_an_ArgumentOutOfRangeException_naming_the_user_and_both_classes() => _thrownGettingTheUser.Must().Satisfy(IsTheNotFoundNamingTheUserAndBothClasses);
+         [PCT] public void trying_for_the_vocab_gave_none() => _vocabTriedFor.Must().BeNull();
+         [PCT] public void getting_the_vocab_threw_an_ArgumentOutOfRangeException_naming_the_vocab_and_both_classes() => _thrownGettingTheVocab.Must().Satisfy(IsTheNotFoundNamingTheVocabAndBothClasses);
+      }
 
       public class and_a_second_unit_of_work_gets_both_for_update_asynchronously_and_changes_them_after_an_await : after_one_unit_of_work_adds_a_user_and_a_vocab
       {

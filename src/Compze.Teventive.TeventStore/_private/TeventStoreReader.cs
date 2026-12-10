@@ -1,6 +1,5 @@
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions;
 using static Compze.Contracts.Contract;
@@ -20,9 +19,8 @@ sealed class TeventStoreReader : ITeventStoreReader
    {
       Argument.Assert(version > 0);
       var history = GetHistory(taggregateId);
-      if(history.Count == 0) throw new TaggregateNotFoundException(taggregateId);
+      var taggregate = _store.ReadOnlyVersionFrom<TTaggregate>(taggregateId, [..history.Where(it => it.Tevent.TaggregateVersion <= version)]).Taggregate;
       Argument.Assert(version <= history.Count, () => $"Taggregate {taggregateId} has no version {version}: its latest is {history.Count}.");
-
-      return _store.ReadOnlyVersionFrom<TTaggregate>([..history.Where(it => it.Tevent.TaggregateVersion <= version)]);
+      return taggregate;
    }
 }

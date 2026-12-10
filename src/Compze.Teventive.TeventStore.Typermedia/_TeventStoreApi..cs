@@ -21,6 +21,8 @@ public partial class TeventStoreApi
       public GetReadonlyCopyOfTaggregateVersion<TTaggregate> GetReadOnlyCopyOfVersion<TTaggregate>(EntityId id, int version) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity> =>
          new(id, version);
 
+      ///<summary>The history of the taggregate <paramref name="id"/>, if its tevents are <typeparamref name="TTevent"/>s: see<br/>
+      /// <see cref="GetTaggregateHistory{TTevent}"/>.</summary>
       public GetTaggregateHistory<TTevent> GetHistory<TTevent>(EntityId id) where TTevent : class, ITaggregateTeventWithIdentity =>
          new(id);
    }

@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
 
 namespace Compze.Teventive.TaggregateStores._internal;
@@ -10,12 +9,13 @@ namespace Compze.Teventive.TaggregateStores._internal;
 /// on it after that one, and takes it out of the store when the unit of work commits.</summary>
 interface ITaggregateStoreSession
 {
-   ///<summary>As <see cref="ITaggregateStoreUpdater.TryGetForUpdate{TTaggregate}"/>, for the taggregates of this store.</summary>
-   bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate;
+   ///<summary>What <see cref="ITaggregateStoreUpdater.GetForUpdate{TTaggregate}"/> and <see cref="ITaggregateStoreUpdater.TryGetForUpdate{TTaggregate}"/><br/>
+   /// find, for the taggregates of this store.</summary>
+   TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
-   ///<summary>As <see cref="TryGetForUpdate{TTaggregate}"/>, holding no thread while another unit of work holds the taggregate, and<br/>
-   /// null where it returns false. See <see cref="ITaggregateStoreUpdater.GetForUpdateAsync{TTaggregate}"/>.</summary>
-   Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
+   ///<summary>As <see cref="LookupForUpdate{TTaggregate}"/>, holding no thread while another unit of work holds the taggregate. See<br/>
+   /// <see cref="ITaggregateStoreUpdater.GetForUpdateAsync{TTaggregate}"/>.</summary>
+   Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="ITaggregateStoreUpdater.Create{TTaggregate}"/>, for a class this store keeps.</summary>
    TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate;

@@ -38,15 +38,17 @@ namespace Compze.Teventive.TaggregateStores;
 /// Compze.Teventive.MemoryImageStateStore.</remarks>
 public interface ITaggregateStoreUpdater : ITaggregateStoreReader
 {
-   ///<summary>This unit of work's own instance of the taggregate <paramref name="id"/>, which it may change. Waits while another unit of<br/>
-   /// work holds the taggregate, and throws an <see cref="ArgumentOutOfRangeException"/> if no store holds it.</summary>
-   ///<remarks>As <see cref="ITaggregateStoreReader.Get{TTaggregate}"/> does, it throws for an id the store holds as a taggregate of<br/>
-   /// another class. How long it waits, and what it costs, is the store's: see the store's registrar method.</remarks>
+   ///<summary>This unit of work's own instance of the <typeparamref name="TTaggregate"/> <paramref name="id"/>, which it may change. Waits<br/>
+   /// while another unit of work holds the taggregate, and throws an <see cref="ArgumentOutOfRangeException"/> if no store holds a<br/>
+   /// <typeparamref name="TTaggregate"/> with that id.</summary>
+   ///<remarks>As for <see cref="ITaggregateStoreReader.Get{TTaggregate}"/>, the class and the id together are the key: an id the store<br/>
+   /// holds as a taggregate of another class finds nothing. How long it waits, and what it costs, is the store's: see the store's<br/>
+   /// registrar method.</remarks>
    TTaggregate GetForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
-   ///<summary>As <see cref="GetForUpdate{TTaggregate}"/>, or false if the store that keeps <typeparamref name="TTaggregate"/> holds no<br/>
-   /// taggregate <paramref name="id"/>. The unit of work holds its lock either way, so no other unit of work can add it before this one<br/>
-   /// completes.</summary>
+   ///<summary>As <see cref="GetForUpdate{TTaggregate}"/>, or false if no store holds a <typeparamref name="TTaggregate"/> with that id: for<br/>
+   /// an id that no store holds, and for one that the store holds as a taggregate of another class. The unit of work holds the id's lock<br/>
+   /// either way, so no other unit of work can add a taggregate with it before this one completes.</summary>
    bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="GetForUpdate{TTaggregate}"/>, waiting while another unit of work holds the taggregate holding no thread: for<br/>
@@ -57,8 +59,8 @@ public interface ITaggregateStoreUpdater : ITaggregateStoreReader
    /// state store waits for its lock of the taggregate asynchronously, and reads nothing.</remarks>
    Task<TTaggregate> GetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
-   ///<summary>As <see cref="TryGetForUpdate{TTaggregate}"/>, waiting as <see cref="GetForUpdateAsync{TTaggregate}"/> does: null if the store<br/>
-   /// that keeps <typeparamref name="TTaggregate"/> holds no taggregate <paramref name="id"/>. The unit of work holds its lock either way.</summary>
+   ///<summary>As <see cref="TryGetForUpdate{TTaggregate}"/>, waiting as <see cref="GetForUpdateAsync{TTaggregate}"/> does: null if no store<br/>
+   /// holds a <typeparamref name="TTaggregate"/> with that id. The unit of work holds the id's lock either way.</summary>
    Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
    ///<summary>A new, empty <typeparamref name="TTaggregate"/>, built as the store that keeps the class is declared to build it, which this<br/>

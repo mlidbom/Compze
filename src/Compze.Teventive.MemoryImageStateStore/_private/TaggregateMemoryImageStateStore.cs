@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Teventive.MemoryImageStateStore._private.Indexes;
@@ -73,21 +72,13 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       Indexes.OfType<TaggregateIndex<TTaggregate, TKey>>().Single();
 
    ///<summary>Inside a unit of work, the taggregate as it left it: its copy, or none when it deleted it. Otherwise the committed instance.</summary>
-   public bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
+   public TaggregateLookup<TTaggregate> Lookup<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
       var unitOfWork = AmbientUnitOfWork;
       using var call = unitOfWork?.Calls.BeginSynchronous();
       EnsureLoaded();
       var found = SessionOf(unitOfWork) is {} session && session.TryGetHeld(id, out var held) ? held : Committed.InstanceOf(id);
-      if(found == null)
-      {
-         taggregate = null;
-         return false;
-      }
-
-      taggregate = found as TTaggregate;
-      State.Assert(taggregate != null, () => $"Taggregate {id} is a {found.GetType().FullName}, not a {typeof(TTaggregate).FullName}.");
-      return true;
+      return TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, found);
    }
 
    ///<summary>One reference for each taggregate, made at the first request, so that index lookups allocate none. A request for it as<br/>

@@ -7,6 +7,7 @@ using Compze.Must;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.TeventStore.Abstractions;
+using Compze.Teventive.TeventStore.Typermedia;
 using Compze.Tests.Common;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations;
 using Compze.Tests.Common.Wiring;
@@ -21,7 +22,9 @@ namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 
 ///<summary>A tevent store keeping users and <see cref="TestTaggregate"/>s, and a memory image state store keeping vocab, sentences and decks,<br/>
 /// in one container: one updater, one reader and one bulk reader serve both. Each store keeps a second class, for asking for a taggregate<br/>
-/// as another class its store keeps. Getting for update asynchronously is in the GettingForUpdateAsynchronously partial.</summary>
+/// as another class its store keeps. The container's engine handles the tevent store's typermedia tueries for both of its classes.<br/>
+/// Getting for update asynchronously is in the GettingForUpdateAsynchronously partial, and looking up as another class in the<br/>
+/// LookingUpAsAnotherClass partial.</summary>
 public partial class Given_a_tevent_store_and_a_memory_image_state_store : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
@@ -31,6 +34,11 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
    protected Given_a_tevent_store_and_a_memory_image_state_store() =>
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              configureContainer: register => register.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies)).Taggregate(dependencies => new StoredSentence(dependencies)).Taggregate(StoredDeck.Empty)),
+                                                             composeEngine: engine => engine.RegisterTypermediaHandlers(handle =>
+                                                             {
+                                                                TeventStoreApi.RegisterHandlersForTaggregate<User, IUserTevent>(handle);
+                                                                TeventStoreApi.RegisterHandlersForTaggregate<TestTaggregate, ITestTaggregateTevent>(handle);
+                                                             }),
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)).Taggregate(dependencies => new TestTaggregate(dependencies)));
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
@@ -68,38 +76,6 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
       [PCT] public void the_bulk_reader_gives_every_user_as_the_added_user() => BulkReader.ReferencesToAll<User>().Select(it => it.Id).Must().SequenceEqual([_userId]);
       [PCT] public void the_bulk_reader_gives_every_vocab_as_the_added_vocab() => BulkReader.ReferencesToAll<StoredVocab>().Select(it => it.Id).Must().SequenceEqual([_vocabId]);
       [PCT] public void the_reference_the_bulk_reader_gives_for_the_user_gives_its_email() => BulkReader.ReferencesToAll<User>().Single().Current.Email.Must().Be("registered@example.com");
-
-      [PCT] public void getting_the_user_as_another_class_its_store_keeps_throws_naming_the_user_and_both_classes() =>
-         MessageOfTheInvalidOperationExceptionThrownBy(() => Reader.Get<TestTaggregate>(_userId))
-           .Must().Satisfy(it => NamesTheTaggregateAndBothClasses(it, _userId, typeof(User), typeof(TestTaggregate)));
-
-      [PCT] public void inside_a_unit_of_work_trying_to_get_the_user_as_another_class_its_store_keeps_throws_naming_the_user_and_both_classes() =>
-         MessageOfTheInvalidOperationExceptionThrownBy(() => InUnitOfWork(_ => Reader.TryGet(_userId, out TestTaggregate? _)))
-           .Must().Satisfy(it => NamesTheTaggregateAndBothClasses(it, _userId, typeof(User), typeof(TestTaggregate)));
-
-      [PCT] public void getting_the_user_for_update_as_another_class_its_store_keeps_throws_naming_the_user_and_both_classes() =>
-         MessageOfTheInvalidOperationExceptionThrownBy(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<TestTaggregate>(_userId)))
-           .Must().Satisfy(it => NamesTheTaggregateAndBothClasses(it, _userId, typeof(User), typeof(TestTaggregate)));
-
-      [PCT] public void trying_to_get_the_user_for_update_as_another_class_its_store_keeps_throws_naming_the_user_and_both_classes() =>
-         MessageOfTheInvalidOperationExceptionThrownBy(() => InUnitOfWork(taggregates => taggregates.TryGetForUpdate(_userId, out TestTaggregate? _)))
-           .Must().Satisfy(it => NamesTheTaggregateAndBothClasses(it, _userId, typeof(User), typeof(TestTaggregate)));
-
-      [PCT] public void getting_the_vocab_as_another_class_its_store_keeps_throws_naming_the_vocab_and_both_classes() =>
-         MessageOfTheInvalidOperationExceptionThrownBy(() => Reader.Get<StoredSentence>(_vocabId))
-           .Must().Satisfy(it => NamesTheTaggregateAndBothClasses(it, _vocabId, typeof(StoredVocab), typeof(StoredSentence)));
-
-      [PCT] public void inside_a_unit_of_work_trying_to_get_the_vocab_as_another_class_its_store_keeps_throws_naming_the_vocab_and_both_classes() =>
-         MessageOfTheInvalidOperationExceptionThrownBy(() => InUnitOfWork(_ => Reader.TryGet(_vocabId, out StoredSentence? _)))
-           .Must().Satisfy(it => NamesTheTaggregateAndBothClasses(it, _vocabId, typeof(StoredVocab), typeof(StoredSentence)));
-
-      [PCT] public void getting_the_vocab_for_update_as_another_class_its_store_keeps_throws_naming_the_vocab_and_both_classes() =>
-         MessageOfTheInvalidOperationExceptionThrownBy(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredSentence>(_vocabId)))
-           .Must().Satisfy(it => NamesTheTaggregateAndBothClasses(it, _vocabId, typeof(StoredVocab), typeof(StoredSentence)));
-
-      [PCT] public void trying_to_get_the_vocab_for_update_as_another_class_its_store_keeps_throws_naming_the_vocab_and_both_classes() =>
-         MessageOfTheInvalidOperationExceptionThrownBy(() => InUnitOfWork(taggregates => taggregates.TryGetForUpdate(_vocabId, out StoredSentence? _)))
-           .Must().Satisfy(it => NamesTheTaggregateAndBothClasses(it, _vocabId, typeof(StoredVocab), typeof(StoredSentence)));
 
       public class and_a_second_unit_of_work_registers_another_user_deletes_the_first_and_asks_for_every_user : after_one_unit_of_work_adds_a_user_and_a_vocab
       {

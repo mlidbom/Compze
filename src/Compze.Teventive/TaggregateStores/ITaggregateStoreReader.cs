@@ -14,24 +14,25 @@ namespace Compze.Teventive.TaggregateStores;
 /// Compze.Teventive.MemoryImageStateStore, and <c>TeventStoreRegistrar.TeventStore</c>, in Compze.Teventive.TeventStore.</remarks>
 public interface ITaggregateStoreReader
 {
-   ///<summary>The taggregate <paramref name="id"/>: the ambient unit of work's own instance if it holds one, else the taggregate as last<br/>
-   /// committed. Throws an <see cref="ArgumentOutOfRangeException"/> if no store holds it.</summary>
+   ///<summary>The <typeparamref name="TTaggregate"/> <paramref name="id"/>: the ambient unit of work's own instance if it holds one, else the<br/>
+   /// taggregate as last committed. Throws an <see cref="ArgumentOutOfRangeException"/> if no store holds a <typeparamref name="TTaggregate"/><br/>
+   /// with that id.</summary>
+   ///<remarks><b>The class and the id together are the key.</b> An id that the store holds as a taggregate of another class, such as a<br/>
+   /// vocab's id asked for as a sentence, finds nothing, as an id that no store holds does. The exception's message then names the class<br/>
+   /// the id is held as.</remarks>
    ///<remarks><typeparamref name="TTaggregate"/> picks the store to ask: the one that keeps that class, or classes derived from it. A class<br/>
    /// that no store of the container keeps throws, naming the stores and the classes they keep.<br/>
-   /// <b>An id that the store holds as a taggregate of another class throws,</b> such as a vocab's id asked for as a sentence: that is a<br/>
-   /// bug in the caller, not an absence.<br/>
    /// Asked for as a base class of its own class, the memory image state store gives the taggregate. The tevent store gives it only<br/>
    /// when one class alone of those declared for it derives from the base class, since a history doesn't say which class it is the<br/>
    /// history of: get a taggregate of the tevent store as its own class.</remarks>
    TTaggregate Get<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 
-   ///<summary>As <see cref="Get{TTaggregate}"/>, or false if the store that keeps <typeparamref name="TTaggregate"/> holds no taggregate<br/>
-   /// <paramref name="id"/>. It throws where <see cref="Get{TTaggregate}"/> throws for another reason than the absence: for an id the<br/>
-   /// store holds as a taggregate of another class.</summary>
+   ///<summary>As <see cref="Get{TTaggregate}"/>, or false if no store holds a <typeparamref name="TTaggregate"/> with that id: for an id that<br/>
+   /// no store holds, and for one that the store holds as a taggregate of another class.</summary>
    bool TryGet<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate;
 
    ///<summary>The <see cref="ITaggregateReference{TTaggregate}"/> that stands for the taggregate <paramref name="id"/>: what to hold<br/>
    /// across units of work, instead of an instance. It reads nothing, so it is made for any id, held or not: its<br/>
-   /// <see cref="ITaggregateReference{TTaggregate}.Current"/> throws while no store holds the taggregate.</summary>
+   /// <see cref="ITaggregateReference{TTaggregate}.Current"/> throws while no store holds a <typeparamref name="TTaggregate"/> with that id.</summary>
    ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
 }

@@ -27,34 +27,45 @@ sealed class TaggregateStoreUpdater : ITaggregateStoreUpdater
 
    public ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => _reader.Reference<TTaggregate>(id);
 
-   public TTaggregate GetForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate =>
-      TryGetForUpdate(id, out TTaggregate? taggregate) ? taggregate : throw new TaggregateNotFoundException(id);
+   public TTaggregate GetForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => LookupForUpdate<TTaggregate>(id).Taggregate;
 
-   public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
-   {
-      var unitOfWork = _unitsOfWork.AmbientBeginningIt();
-      using var call = unitOfWork.Calls.BeginSynchronous();
-      return unitOfWork.SessionOf(_routing.StoreKeeping(typeof(TTaggregate))).TryGetForUpdate(id, out taggregate);
-   }
+   public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate =>
+      LookupForUpdate<TTaggregate>(id).WasFound(out taggregate);
 
    public Task<TTaggregate> GetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
-      return RequireTaggregateAsync(TryGetForUpdateAsync<TTaggregate>(id));
+      return TaggregateFoundAsync(LookupForUpdateAsync<TTaggregate>(id));
 
-      async Task<TTaggregate> RequireTaggregateAsync(Task<TTaggregate?> lookup) => await lookup.caf() ?? throw new TaggregateNotFoundException(id);
+      static async Task<TTaggregate> TaggregateFoundAsync(Task<TaggregateLookup<TTaggregate>> lookup) => (await lookup.caf()).Taggregate;
    }
 
    public Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
-      var unitOfWork = _unitsOfWork.AmbientBeginningIt();
-      return GetForUpdateDuringCallAsync(unitOfWork.Calls.BeginAsynchronous());
+      return TaggregateFoundOrNullAsync(LookupForUpdateAsync<TTaggregate>(id));
 
-      async Task<TTaggregate?> GetForUpdateDuringCallAsync(IDisposable call)
+      static async Task<TTaggregate?> TaggregateFoundOrNullAsync(Task<TaggregateLookup<TTaggregate>> lookup) => (await lookup.caf()).TaggregateOrNull;
+   }
+
+   TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   {
+      var unitOfWork = _unitsOfWork.AmbientBeginningIt();
+      using var call = unitOfWork.Calls.BeginSynchronous();
+      return unitOfWork.SessionOf(_routing.StoreKeeping(typeof(TTaggregate))).LookupForUpdate<TTaggregate>(id);
+   }
+
+   ///<remarks>Begins the unit of work, and the call, before it returns its task: a call that can't begin, such as one outside a<br/>
+   /// transaction or one that overlaps another, throws at once, not from the task.</remarks>
+   Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   {
+      var unitOfWork = _unitsOfWork.AmbientBeginningIt();
+      return LookupDuringCallAsync(unitOfWork.Calls.BeginAsynchronous());
+
+      async Task<TaggregateLookup<TTaggregate>> LookupDuringCallAsync(IDisposable call)
       {
          using(call)
          {
             var session = unitOfWork.Calls.InSynchronousCallback(() => unitOfWork.SessionOf(_routing.StoreKeeping(typeof(TTaggregate))));
-            return await session.TryGetForUpdateAsync<TTaggregate>(id).caf();
+            return await session.LookupForUpdateAsync<TTaggregate>(id).caf();
          }
       }
    }

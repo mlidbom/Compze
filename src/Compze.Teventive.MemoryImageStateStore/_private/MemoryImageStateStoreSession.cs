@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
@@ -68,41 +67,37 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    internal IEnumerable<TTaggregate> HeldInstancesOf<TTaggregate>() where TTaggregate : class, ITaggregate =>
       _heldTaggregates.Values.Where(it => !it.IsDeleted).Select(it => it.Taggregate).OfType<TTaggregate>();
 
-   public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate
+   public TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
       _store.AssertCanChangeStore();
       _store.AssertNoCommitInDoubt();
-      if(_heldTaggregates.TryGetValue(id, out var held))
-      {
-         taggregate = held.IsDeleted ? null : AsRequested<TTaggregate>(held.Taggregate);
-         return taggregate != null;
-      }
+      if(_heldTaggregates.TryGetValue(id, out var held)) return held.LookedUpAs<TTaggregate>();
 
       HoldUpdateLock(id); //Held also when the store holds no such taggregate, so no other unit of work adds one before this one completes.
-      taggregate = HoldACopyOfTheCommitted<TTaggregate>(id);
-      return taggregate != null;
+      return HoldACopyOfTheCommitted<TTaggregate>(id);
    }
 
-   public async Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   public async Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
       _store.AssertCanChangeStore();
       _store.AssertNoCommitInDoubt();
-      if(_heldTaggregates.TryGetValue(id, out var held)) return held.IsDeleted ? null : AsRequested<TTaggregate>(held.Taggregate);
+      if(_heldTaggregates.TryGetValue(id, out var held)) return held.LookedUpAs<TTaggregate>();
 
-      await HoldUpdateLockAsync(id).caf(); //Held also when the store holds no such taggregate, as in TryGetForUpdate.
+      await HoldUpdateLockAsync(id).caf(); //Held also when the store holds no such taggregate, as in LookupForUpdate.
       return _unitOfWork.Calls.InSynchronousCallback(() => HoldACopyOfTheCommitted<TTaggregate>(id));
    }
 
-   ///<summary>A copy of the committed taggregate <paramref name="id"/>, which this unit of work now holds, or null if the store holds no<br/>
-   /// such taggregate. This unit of work holds its update lock already.</summary>
-   TTaggregate? HoldACopyOfTheCommitted<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   ///<summary>A copy of the committed taggregate <paramref name="id"/>, which this unit of work now holds, if the store holds it as a<br/>
+   /// <typeparamref name="TTaggregate"/>. One the store holds as another class is not copied. This unit of work holds its update lock<br/>
+   /// already.</summary>
+   TaggregateLookup<TTaggregate> HoldACopyOfTheCommitted<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
    {
       var committed = _store.Committed.InstanceOf(id);
-      if(committed == null) return null;
+      if(committed is not TTaggregate) return TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, committed);
 
-      var copy = _store.DeclaredClassOf(committed.GetType()).CopyOf(committed);
+      var copy = (TTaggregate)_store.DeclaredClassOf(committed.GetType()).CopyOf(committed);
       Hold(new HeldTaggregate(copy, isNew: false));
-      return AsRequested<TTaggregate>(copy);
+      return TaggregateLookup<TTaggregate>.Found(id, copy);
    }
 
    public TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate
@@ -165,12 +160,6 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       await _store.UpdateLocks.TakeAsync(id, _transactionEnded).caf();
       _idsLockedForUpdate.Add(id);
       _store.AssertNoCommitInDoubt();
-   }
-
-   static TTaggregate AsRequested<TTaggregate>(ITaggregate taggregate) where TTaggregate : class, ITaggregate
-   {
-      State.Assert(taggregate is TTaggregate, () => $"Taggregate {taggregate.Id} is a {taggregate.GetType().FullName}, not a {typeof(TTaggregate).FullName}.");
-      return (TTaggregate)taggregate;
    }
 
    public void AssertNoPublishHasFailed()
@@ -243,5 +232,9 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
 
       ///<summary>Whether this unit of work both added the taggregate and deleted it, so that it was never stored, and its commit stores nothing of it.</summary>
       internal bool WasAddedAndDeleted => IsNew && IsDeleted;
+
+      ///<summary>What a lookup of the taggregate as a <typeparamref name="TTaggregate"/> finds in this unit of work: none once it is deleted.</summary>
+      internal TaggregateLookup<TTaggregate> LookedUpAs<TTaggregate>() where TTaggregate : class, ITaggregate =>
+         TaggregateLookup<TTaggregate>.ForTheInstanceHeld(Taggregate.Id, IsDeleted ? null : Taggregate);
    }
 }

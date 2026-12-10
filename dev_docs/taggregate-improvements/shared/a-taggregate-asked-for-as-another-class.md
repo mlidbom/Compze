@@ -1,5 +1,11 @@
 # A taggregate asked for as another class: the tevent store names both classes (end review defect D12)
 
+> **Superseded 2026-12-10.** Magnus decided on 2026-12-04 (topic `ff761fe42e7147c28194322e39eb9387`) that for a typed
+> lookup the class and the id together are the key. So an id a store holds as another class now finds nothing, as an
+> unknown id does: the `Try` forms give false or null, and the others throw the `ArgumentOutOfRangeException` of an
+> absent taggregate. Its message still names the id and both classes, which this fix first made possible for the tevent
+> store. What follows is the record of the fix as it was made.
+
 > Found by the end review's documentation pass, 2026-11-18, by reading `TaggregateTeventStore`; fixed without asking, as
 > the review's other defects were (`reviews/end-review-consolidated.md`, section 1).
 
