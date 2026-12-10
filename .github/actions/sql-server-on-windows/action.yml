@@ -15,7 +15,7 @@ runs:
     # trace, which records each table a test creates. With only the pool's databases on D:, a test still waited seconds for
     # SQL Server whenever C: stalled. So the folder LocalDB creates its instances in is a junction to one on D:, made before
     # the instance exists.
-    - name: Put SQL Server LocalDB's instance on D:
+    - name: "Put SQL Server LocalDB's instance on D:"
       shell: pwsh
       run: |
         $instances = Join-Path $env:LOCALAPPDATA 'Microsoft\Microsoft SQL Server Local DB\Instances'
