@@ -3,6 +3,8 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
@@ -15,18 +17,24 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 /// waits for no other memory image to release its tables, so its first load fails at once while another holds them. That first load runs<br/>
 /// once the endpoint is claimed, reading the vocab with the id the declaration is given, and the declaration records what it read.<br/>
 /// It hands over between processes if it is given how long to wait for that. The disposal of its container waits to pass through the gate it<br/>
-/// is given, so a specification can hold that disposal (<see cref="ComponentWhoseDisposalPassesThroughAGate"/>).</summary>
+/// is given, so a specification can hold that disposal (<see cref="ComponentWhoseDisposalPassesThroughAGate"/>). Its deferred handler of<br/>
+/// <see cref="AppendToTheMeaning"/> appends the tommand's number to the vocab's meaning, passing through the gate it is given at each try,<br/>
+/// and fails every try while it is told to.</summary>
 sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpointIdentity
 {
    readonly EntityId _vocabId;
    readonly WaitTimeout? _handOverWaitingAtMost;
    readonly IThreadGate _containerDisposal;
+   readonly IThreadGate _triesToAppend;
+   readonly Func<bool> _failsEveryTryToAppend;
 
-   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal)
+   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal, IThreadGate triesToAppend, Func<bool> failsEveryTryToAppend)
    {
       _vocabId = vocabId;
       _handOverWaitingAtMost = handOverWaitingAtMost;
       _containerDisposal = containerDisposal;
+      _triesToAppend = triesToAppend;
+      _failsEveryTryToAppend = failsEveryTryToAppend;
    }
 
    public static string Name => nameof(VocabKeeper);
@@ -44,6 +52,16 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
                .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                      .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")))
                .Register(Singleton.For<ComponentWhoseDisposalPassesThroughAGate>().CreatedBy(() => new ComponentWhoseDisposalPassesThroughAGate(_containerDisposal)));
+
+   protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
+      .ForTommand<AppendToTheMeaning>((tommand, unitOfWork) =>
+      {
+         _triesToAppend.AwaitPassThrough();
+         if(_failsEveryTryToAppend()) throw new InvalidOperationException($"This instance fails every try to append {tommand.Number} to the meaning.");
+         var vocab = unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(_vocabId);
+         vocab.ChangeMeaning(vocab.Meaning + tommand.Number);
+         return Task.CompletedTask;
+      });
 
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {
@@ -66,4 +84,11 @@ sealed class ComponentWhoseDisposalPassesThroughAGate(IThreadGate gate) : IDispo
    readonly IThreadGate _gate = gate;
 
    public void Dispose() => _gate.AwaitPassThrough();
+}
+
+///<summary>Appends <see cref="Number"/> to the meaning of the vocab a <see cref="VocabKeeper"/> keeps: a deferred tommand, which the endpoint's<br/>
+/// inbox handles, in the order the tommands were sent.</summary>
+sealed class AppendToTheMeaning(int number) : Remotable.ExactlyOnce.Tommand
+{
+   public int Number { get; } = number;
 }

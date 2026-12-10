@@ -6,6 +6,7 @@ using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.TessageBus;
 using Compze.Teventive.MemoryImageStateStore.MicrosoftSql.Wiring;
 using Compze.Teventive.MemoryImageStateStore.MySql.Wiring;
 using Compze.Teventive.MemoryImageStateStore.PostgreSql.Wiring;
@@ -26,7 +27,7 @@ sealed class VocabKeeperInstance : IAsyncDisposable
 
    internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost)
    {
-      _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal);
+      _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal, TriesToAppend, () => FailsEveryTryToAppend);
       Endpoint = _declaration.Build(root.CreateCloneContainerBuilder(), new Environment());
    }
 
@@ -34,6 +35,12 @@ sealed class VocabKeeperInstance : IAsyncDisposable
 
    ///<summary>The gate the disposal of the endpoint's container waits to pass through: open, unless a specification closes it to hold that disposal.</summary>
    internal IThreadGate ContainerDisposal { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "the disposal of a VocabKeeper's container");
+
+   ///<summary>The gate each try of the endpoint's handler of <see cref="AppendToTheMeaning"/> passes through: open, so it counts the tries.</summary>
+   internal IThreadGate TriesToAppend { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "the tries of a VocabKeeper to append to the meaning");
+
+   ///<summary>Whether every try of the endpoint's handler of <see cref="AppendToTheMeaning"/> fails: false unless a specification sets it.</summary>
+   internal bool FailsEveryTryToAppend { get; set; }
 
    ///<inheritdoc cref="VocabKeeper.QuestionReadOnceClaimed"/>
    internal string? QuestionReadOnceClaimed => _declaration.QuestionReadOnceClaimed;
@@ -53,6 +60,17 @@ sealed class VocabKeeperInstance : IAsyncDisposable
          unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(vocabId).ChangeMeaning(meaning);
          new VolatileLambdaTransactionParticipant(onPrepare: whilePreparingTheCommit).EnsureEnlistedInAnyAmbientTransaction();
       });
+
+   ///<summary>Sends the endpoint itself an <see cref="AppendToTheMeaning"/> of each of <paramref name="numbers"/>, in that order, in one unit of work.</summary>
+   internal Task SendItselfAnAppendOfEachAsync(IReadOnlyList<int> numbers) =>
+      Endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
+      {
+         var sender = unitOfWork.Resolve<IUnitOfWorkTommandSender>();
+         foreach(var number in numbers) await sender.SendAsync(new AppendToTheMeaning(number));
+      });
+
+   ///<summary>The meaning of the vocab with <paramref name="vocabId"/>, as the endpoint's store holds it.</summary>
+   internal string TheMeaningOf(EntityId vocabId) => Endpoint.ServiceLocator.Resolve<ITaggregateStoreReader>().Get<StoredVocab>(vocabId).Meaning;
 
    public ValueTask DisposeAsync() => Endpoint.DisposeAsync();
 
