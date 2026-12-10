@@ -52,7 +52,7 @@ navigated:
 A specification navigates on any remotable navigator, with `navigator.NavigateAsync(specification)`,
 `navigator.Navigate(specification)` or `specification.NavigateOn(navigator)`, and can be navigated as often as needed. So
 an API can publish its common navigations as specifications, for its clients to navigate as they are or to extend with
-more steps.
+more steps, from the assembly it shares with them, which needs only Compze.Tessaging.Abstractions.
 
 ## What a navigation guarantees
 
