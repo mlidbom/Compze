@@ -14,5 +14,4 @@
 # C-Prepare-Release removes it when it prepares the package's release. Comments go here, above the
 # lines. .github/scripts/lib/UnreleasedChanges.ps1 reads the file.
 
-Compze.Abstractions 3a843afe6c87bbcfdc3b4c24348644f7ae5ecda7 Doc comments of two internal types only: CollectionExpressionLists and CollectionInterfaces now describe the serializer as it writes collections behind interfaces again. No code changed.
 Compze.Teventive.TeventStore.Typermedia 190bbc37e3fb2b6cd414efaa84fa7bd0932cb570 Comments only: review-naming comments removed after Magnus approved the names.

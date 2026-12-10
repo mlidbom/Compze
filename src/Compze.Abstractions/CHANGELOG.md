@@ -4,9 +4,13 @@ All notable changes to Compze.Abstractions will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.13.0-alpha
+## 0.14.0-alpha
 
 - **Built against the Threading family 0.26.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.21.0-alpha (was 0.19.0-alpha), Compze.Internals.SystemCE 0.30.0-internal (was 0.22.0-internal), Compze.Threading 0.26.0-alpha (was 0.24.0-alpha), Compze.TypeIdentifiers 0.11.0-alpha (was 0.8.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.13.0-alpha
+
 - **Built against the Threading family 0.24.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.19.0-alpha (was 0.17.0-alpha), Compze.Internals.SystemCE 0.22.0-internal (was 0.21.0-internal), Compze.Threading 0.24.0-alpha (was 0.20.0-alpha), Compze.TypeIdentifiers 0.8.0-alpha (was 0.7.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

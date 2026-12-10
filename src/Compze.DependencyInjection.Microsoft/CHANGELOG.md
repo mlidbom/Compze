@@ -4,9 +4,13 @@ All notable changes to Compze.DependencyInjection.Microsoft will be documented i
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.11.1-alpha
+## 0.12.0-alpha
 
 - **Built against the Threading family 0.26.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.21.0-alpha (was 0.19.1-alpha), Compze.Internals.SystemCE 0.30.0-internal (was 0.24.0-internal), Compze.Threading 0.26.0-alpha (was 0.24.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.11.1-alpha
+
 - **A registration of a lifestyle the adapter doesn't know fails with an `ArgumentOutOfRangeException` that names the `registrations` argument,** where it named `Lifestyle`, which is no parameter.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.24.0-internal (was 0.22.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

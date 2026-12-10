@@ -4,9 +4,14 @@ All notable changes to Compze.Sql.MySql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.12.9-alpha
+## 0.13.0-alpha
 
 - **Uses DbPool 0.30.0-alpha,** whose service can create its SQL Server databases' files in a folder of your choosing, and creates them with AUTO_CLOSE off. [DbPool release notes](https://github.com/mlidbom/Compze.DbPool/releases/tag/v0.30.0-alpha).
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.30.0-alpha (was 0.28.0-alpha), Compze.DbPool.MySql 0.30.0-alpha (was 0.28.0-alpha), Compze.DependencyInjection 0.21.0-alpha (was 0.20.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.13.5-alpha (was 0.13.4-alpha), Compze.Sql.Testing 0.12.0-alpha (was 0.11.9-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.12.9-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.13.4-alpha (was 0.13.3-alpha), Compze.Sql.Testing 0.11.9-alpha (was 0.11.8-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.12.8-alpha
