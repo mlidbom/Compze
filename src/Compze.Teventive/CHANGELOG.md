@@ -4,7 +4,7 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.22.2-alpha
+## 0.23.0-alpha
 
 - **The warnings of the structure of a taggregate's tevents check its rules as settled, and are on by default:** your build shows each deviation from them. A line in your `.editorconfig`'s `[*.cs]` section turns one off, such as `dotnet_diagnostic.CompzeTeventive0001.severity = none`. Any lines you added to turn them on can go. [The structure of a taggregate's tevents](https://compze.net/Compze/Teventive/Taggregates/_docs/tevent-structure.html) has a section for each.
   - **New, CompzeTeventive0009: one root per taggregate,** which directly extends `ITaggregateTevent` or `ITaggregateTeventWithIdentity`, or the root of the one taggregate its taggregate inherits. A level that directly extends `ITaggregateTevent` warns, and so does a root that extends the roots of two taggregates.
@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **New, CompzeTeventive0011 and CompzeTeventive0012: a tevent class declares exactly one tevent interface, which extends the one the class it derives from declares.** They replace CompzeTeventive0006, a class that implements the tevents of two taggregates, which is gone.
   - **CompzeTeventive0008 is gone:** a taggregate that inherits another may be declared in another assembly than its tevents.
   - **CompzeTeventive0004's message names the class to derive from,** for a taggregate that inherits another too.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.19.0-alpha (was 0.18.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.22.2-alpha
+
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.28.0-internal (was 0.26.0-internal), Compze.TypeIdentifiers 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.20.0-alpha (was 0.19.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

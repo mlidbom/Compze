@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.20.6-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Tessaging.Abstractions 0.19.0-alpha (was 0.18.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.23.0-alpha (was 0.22.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.20.5-alpha
 
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.28.0-internal (was 0.26.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
