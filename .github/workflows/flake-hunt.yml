@@ -115,6 +115,9 @@ jobs:
       # "true": the whole project runs over and over in a second test process while the hunt lasts, so that the hunted tests meet
       # the load the rest of the project puts on the runner in CI. Each run then starts from the state the last one left.
       LOAD_WHILE_HUNTING: "false"
+      # "true", on Windows: C: is kept busy with writes while the hunt lasts (.github/scripts/Write-ToADriveUntilStopped.ps1), as a
+      # runner's C: now and then is by itself, for a flake that shows only then, such as one waiting for SQL Server LocalDB.
+      SLOW_C_DRIVE_WHILE_HUNTING: "false"
       SLOWEST_TESTS_PER_RUN: "3"
       RUNTIME_ASYNC: "true"
       COMPOSABLE_MACHINE_SLOWNESS: "5.0"
@@ -174,6 +177,10 @@ jobs:
             # The runner's load and how long each drive's writes took, as CI's Windows jobs record them: shown when the hunt ends.
             pwsh -NoProfile -File .github/scripts/Record-WindowsLoad.ps1 -Csv "$RUNNER_TEMP/windows-load.csv" &
             windows_load_pid=$!
+            if [ "$SLOW_C_DRIVE_WHILE_HUNTING" = "true" ]; then
+              pwsh -NoProfile -File .github/scripts/Write-ToADriveUntilStopped.ps1 -Drive C -StopFile stop-the-c-drive-load &
+              c_drive_load_pid=$!
+            fi
           fi
           if [ "$LOAD_WHILE_HUNTING" = "true" ]; then
             # The whole project, over and over in a test process of its own, until the hunt ends. Its failures are listed at the end.
@@ -243,6 +250,10 @@ jobs:
             for log in load-*.log; do echo "$log: $(grep -hE '^(Passed|Failed)!' "$log")"; grep -hE '^\s+Failed ' "$log"; done
           fi
           if [ "$RUNNER_OS" = "Windows" ]; then
+            if [ "$SLOW_C_DRIVE_WHILE_HUNTING" = "true" ]; then
+              touch stop-the-c-drive-load
+              wait "$c_drive_load_pid"
+            fi
             kill "$windows_load_pid" 2>/dev/null || true
             echo "===== Machine load during the hunt (Windows performance counters) ====="
             pwsh -NoProfile -File .github/scripts/Show-WindowsLoad.ps1 -Csv "$RUNNER_TEMP/windows-load.csv"
