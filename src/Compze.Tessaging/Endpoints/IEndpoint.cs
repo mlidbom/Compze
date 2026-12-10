@@ -13,6 +13,10 @@ namespace Compze.Tessaging.Endpoints;
 /// listening. An <see cref="IEndpointHost"/> is an optional convenience owning several endpoints' lifecycles in one process;
 /// it adds nothing an endpoint cannot do alone.
 ///</summary>
+///<remarks>An exactly-once endpoint holds its process lock from its start until it is disposed: its disposal disposes its<br/>
+/// container, then releases the lock. So another instance of the endpoint, in another process or in this one, claims it only<br/>
+/// once nothing of this one is left, such as a memory image state store holding its tables. To start the endpoint anew in the<br/>
+/// same process, dispose the instance that ran it first.</remarks>
 ///<remarks>Each failure is thrown by the call that reports it, and not again. Disposal throws what the stop failed on only<br/>
 /// when disposal itself stopped the endpoint. A failure that <see cref="StopAsync"/> threw, or that <see cref="Stopped"/><br/>
 /// reported of a fatal failure the endpoint stopped on by itself, isn't thrown again when the endpoint is disposed. Disposal<br/>
@@ -37,8 +41,8 @@ public interface IEndpoint : IAsyncDisposable
    ///<remarks>A start either completes with the endpoint started, or ends with nothing of it left running. Cancelling<br/>
    /// <paramref name="cancellationToken"/> before the start completes stops the endpoint, as <see cref="StopAsync"/> does when given<br/>
    /// a cancelled token: its address is retracted, its transport stops listening, what its inbox has not finished handling is<br/>
-   /// handled at its next start, and an exactly-once endpoint releases its process lock. The start throws once that stop has<br/>
-   /// ended, so the endpoint's next process can claim it at once. A start that fails once it has claimed the endpoint, such as<br/>
+   /// handled at its next start. The start throws once that stop has ended. An exactly-once endpoint then keeps its process lock<br/>
+   /// until it is disposed, as after any stop. A start that fails once it has claimed the endpoint, such as<br/>
    /// when its first discovery cannot read its registry, stops it the same way, gracefully unless <paramref name="cancellationToken"/> is<br/>
    /// cancelled, then throws the failure. A stopped endpoint never starts again: build a new one from its declaration. A start<br/>
    /// refused its claim, such as with <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, acquired nothing and<br/>
@@ -79,8 +83,8 @@ public interface IEndpoint : IAsyncDisposable
 
    ///<summary>Stops the endpoint for good, driving its lifecycle phases in the reverse order of <see cref="StartAsync"/>: retract<br/>
    /// (the address is withdrawn from every declared announcer), stop sending, stop listening — then drains: every tessage<br/>
-   /// already received finishes handling and every queued tevent observation runs, and an exactly-once endpoint releases its<br/>
-   /// process lock, so the endpoint's next process can claim it. The container keeps serving until the endpoint is disposed.<br/>
+   /// already received finishes handling and every queued tevent observation runs. The container keeps serving until the endpoint<br/>
+   /// is disposed, and an exactly-once endpoint keeps its process lock until then: its disposal releases it, after its container's.<br/>
    /// A stopped endpoint never starts again. Calling <see cref="StopAsync"/> again, even after <see cref="IAsyncDisposable.DisposeAsync"/>,<br/>
    /// joins the same stop. After cleanup the call reports its final outcome, including any later failures. What the stop<br/>
    /// failed on, the call throws, and disposing the endpoint once the stop has ended doesn't throw it again.</summary>

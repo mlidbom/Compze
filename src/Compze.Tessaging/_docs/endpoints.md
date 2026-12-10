@@ -152,8 +152,9 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   has started; finding the other endpoints goes on from there, and
   [readiness](readiness-and-waiting-sends.md) awaits it.
 - **Cancelling a start.** Cancelling the token passed to `StartAsync` before the start completes stops the endpoint, as
-  a stop with a cancelled token does: its address is retracted, it stops listening, and an exactly-once endpoint
-  releases its process lock. The start then throws `OperationCanceledException`. A host's `StartAsync` takes a token
+  a stop with a cancelled token does: its address is retracted, and it stops listening. The start then throws
+  `OperationCanceledException`. An exactly-once endpoint keeps its process lock until it is disposed, as after any
+  stop. A host's `StartAsync` takes a token
   too, and cancelling it stops every endpoint of the host, those that had already started too.
 - **Stopping.** Disposing an endpoint stops it first. A stopped endpoint never starts again. The endpoint closes remote admission, retracts its address and drains the work it accepted.
   Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
@@ -168,8 +169,8 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
 - **The application's own units of work aren't stopped by the endpoint's stop.** A stop cancels and joins the units of
   work the endpoint runs: its handlers' in its inbox, and those of the calls it admitted. A unit of work the application
   runs itself, such as through `IIndependentLocalTypermediaNavigator` or `IIndependentTommandSender`, is neither
-  cancelled nor joined, except that a stop waits for each that sent the endpoint a tessage to end before it releases the
-  endpoint's process lock. Stop that work, or wait for it to end, before stopping the endpoint.
+  cancelled nor joined, except that a stop waits for each that sent the endpoint a tessage to end, so that none commits
+  once the endpoint's next process may own its inbox. Stop that work, or wait for it to end, before stopping the endpoint.
 - **A handler can outlive the stop attempt.** Five seconds after forced stop, `StopAsync` throws a
   `TimeoutException` if work still holds endpoint resources. The exception names the outstanding phase, and when each
   phase began; when the stop waits for units of work the application runs itself, it names what each sent the endpoint.
@@ -184,7 +185,10 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   endpoint stopped on by itself, isn't thrown again. A host's disposal does the same for each of its endpoints.
 - **One process at a time.** An exactly-once endpoint runs in one process at a time: starting it in a second process
   fails with `EndpointAlreadyRunningInAnotherProcessException`. The lock that ensures it dies with its process, so after
-  a crash the endpoint can start again at once.
+  a crash the endpoint can start again at once. Otherwise the endpoint holds it until it is disposed: its disposal
+  disposes its container, then releases the lock, so whatever the container held, such as a memory image state store,
+  is free once another instance can claim the endpoint. A stopped endpoint keeps the lock until then: to start the
+  endpoint anew in the same process, dispose the old instance first.
 - **Handing over to a new process.** An exactly-once endpoint declared with `HandsOverBetweenProcesses(waitingAtMost)`
   hands itself over when a new process of it starts, as when a new version of an application replaces the running one.
   The new process's start asks the running one, through the endpoint's database, so the two may run on different

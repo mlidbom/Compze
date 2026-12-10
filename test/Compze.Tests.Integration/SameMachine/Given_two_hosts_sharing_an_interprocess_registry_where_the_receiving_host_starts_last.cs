@@ -24,6 +24,7 @@ namespace Compze.Tests.Integration.SameMachine;
 public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last : UniversalTestBase
 {
    readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly IDependencyInjectionContainer _root;
    readonly IEndpointHost _senderHost;
    readonly IEndpointHost _receiverHost;
    readonly ExactlyOnceEndpoint _senderEndpoint;
@@ -32,7 +33,9 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
    public Given_two_hosts_sharing_an_interprocess_registry_where_the_receiving_host_starts_last()
    {
       //Production hosts, and the shared interprocess registry - not a testing host's own registry - is how the endpoints
-      //find each other, exactly as separate processes would.
+      //find each other, exactly as separate processes would. The test databases on a root that outlives the endpoints, as their packages
+      //say: an endpoint's process lock is released after its container's disposal, on a session the pool opened.
+      _root = TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer()).Build();
       _senderHost = EndpointHost.Production.Create(CreateEndpointContainerBuilder, new EnvironmentParticipatingInTheSharedRegistry(_registry.Registry));
       _senderEndpoint = _senderHost.RegisterEndpoint(new SenderEndpointDeclaration());
 
@@ -40,8 +43,7 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
       _receiverHost.RegisterEndpoint(new ReceiverEndpointDeclaration(this));
    }
 
-   static IContainerBuilder CreateEndpointContainerBuilder() =>
-      TestEnv.DIContainer.CreateTestingContainerBuilder()._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer());
+   IContainerBuilder CreateEndpointContainerBuilder() => _root.CreateCloneContainerBuilder();
 
    ///<summary>The current test's transport and domain-database binding, plus participation in the specification's shared<br/>
    /// interprocess registry — the discovery this specification is about.</summary>
@@ -92,6 +94,7 @@ public class Given_two_hosts_sharing_an_interprocess_registry_where_the_receivin
    {
       await _senderHost.DisposeAsync();
       await _receiverHost.DisposeAsync();
+      await _root.DisposeAsync();
       _registry.Dispose();
    }
 

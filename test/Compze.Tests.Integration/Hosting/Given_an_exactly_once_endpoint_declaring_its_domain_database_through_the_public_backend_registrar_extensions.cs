@@ -41,13 +41,17 @@ namespace Compze.Tests.Integration.Hosting;
 ///</summary>
 public class Given_an_exactly_once_endpoint_declaring_its_domain_database_through_the_public_backend_registrar_extensions : UniversalTestBase
 {
+   readonly IDependencyInjectionContainer _root;
    readonly IEndpointHost _host;
    readonly ExactlyOnceEndpoint _endpoint;
    bool _tommandHandled;
 
    public Given_an_exactly_once_endpoint_declaring_its_domain_database_through_the_public_backend_registrar_extensions()
    {
-      _host = EndpointHost.Production.Create(CreateRootBuilder, new EnvironmentDeclaringTheDomainDatabaseThroughThePublicBackendRegistrarExtensions());
+      //The test databases on a root that outlives the endpoint, as their packages say: the endpoint's process lock is released after its
+      //container's disposal, on a session the pool opened.
+      _root = CreateRootBuilder().Build();
+      _host = EndpointHost.Production.Create(() => _root.CreateCloneContainerBuilder(), new EnvironmentDeclaringTheDomainDatabaseThroughThePublicBackendRegistrarExtensions());
 
       _endpoint = _host.RegisterEndpoint(new PublicApiDomainDatabaseEndpointDeclaration(this));
    }
@@ -116,7 +120,11 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
 
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync().caf();
 
-   protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync().caf();
+   protected override async Task DisposeAsyncInternal()
+   {
+      await _host.DisposeAsync().caf();
+      await _root.DisposeAsync().caf();
+   }
 
    [PCT] public void the_endpoint_starts_and_runs() => _endpoint.IsRunning.Must().BeTrue();
 

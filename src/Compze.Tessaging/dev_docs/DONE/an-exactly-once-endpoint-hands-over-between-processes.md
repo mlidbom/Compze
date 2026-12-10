@@ -98,7 +98,8 @@ The test, which takes nothing, runs on a connection of the database's own pool:
 | SQL Server | `1 - APPLOCK_TEST('public', @LockResource, 'Exclusive', 'Session')` |
 
 When asked, the endpoint logs who asks, and starts its one stop, with the new starter `StopStarter.AHandOver`, unless a
-stop has begun: that stop then releases the lock as any stop does. The watch starts at the claim, so an ask that comes
+stop has begun: the asker then gets the endpoint once that stop has ended and the endpoint is disposed, as after any
+stop (below, "Every stop keeps the lock until the endpoint is disposed"). The watch starts at the claim, so an ask that comes
 while the endpoint still starts, such as during long `WhenClaimed` work, interrupts the start. The start then throws
 `EndpointHandedOverDuringItsStartException`, internal, which says another process asked for the endpoint during the
 start, so the endpoint hands itself over instead of starting: an `OperationCanceledException`, which a concurrent stop
@@ -108,7 +109,8 @@ type stays internal.
 The hand-over's stop is the stop `StopAsync` runs, with three differences:
 
 1. **Its first phase after startup stops the watch** (any stop's does).
-2. **Its phases end once the writers have joined and the tommand runner is closed,** without releasing the lock.
+2. **Its phases end once the writers have joined and the tommand runner is closed,** without releasing the lock, as
+   every stop's now do.
 3. **Then the stop hands the endpoint over** (`IWireOfTheEngine.HandOverAsync`), outside the phases' 30-second grace and
    5-second final join, within `Stopping.HandOverBudget`, two minutes of its own: it disposes the endpoint's container,
    which releases the store, as the store refuses every later use and releases its tables once its writes under way
@@ -201,6 +203,23 @@ guards it.
 - The old process's stop and its container's disposal have to end within the new process's `waitingAtMost`. Otherwise
   the new process fails to start, and the next start tries again.
 
+## Every stop keeps the lock until the endpoint is disposed
+
+Magnus's yes, 2026-12-10, on topic `6998d2a6ae6a4c23b53b893b88a332da`, forwarded by compze-owner-rep: the review's
+finding 7. A stop already under way when an ask came, such as one `StopAsync` began, released the lock at its end,
+before the container was disposed, so the new process could claim the endpoint while the old store still held its
+tables.
+
+So no stop releases the lock now. A stop whose writers join leaves it to be released once the container is disposed
+(`ExactlyOnceEndpoint.ReleaseTheProcessLockAsync`), which `Endpoint.DisposeTheContainerOnceAsync` does after the
+container's disposal, once, for the hand-over and for the endpoint's disposal alike. A disposal that joins a hand-over
+returns once the release has ended. A stop whose writers didn't join keeps the lock until the process ends, as before.
+
+What it changes for consumers: a stopped exactly-once endpoint holds its process lock until it is disposed. A host, or
+a specification, that starts an endpoint anew in the same process disposes the old instance first; one that only stops
+it is refused the claim, or, declaring the hand-over, waits for the disposal. A cancelled or failed start stops the
+endpoint, and its disposal releases the lock.
+
 ## A crash
 
 | What crashes | What happens |
@@ -241,6 +260,11 @@ waits for no other memory image, and makes its first load in `WhenClaimed`.
   another process asked all the time it waited.
 - **An ask during the start:** a second instance is held in its `WhenClaimed` work while a third asks; the second's start
   fails saying another process asked during it, with no `OperationCanceledException`, and the third runs.
+- **Stopped, not disposed:** a first that doesn't declare the hand-over is stopped; a second's start is refused, naming
+  the first. Once the first is disposed, a third runs, and its first load reads the vocab the first added.
+- **An ask during an ordinary stop:** the first is stopped as a second that hands over starts; the second hasn't
+  claimed the endpoint once the stop has ended, nor while the first's container's disposal is held, and its first load
+  then reads the vocab: the race that made every stop keep the lock until the endpoint is disposed.
 - **Declaring it:** an endless wait, and no wait, are refused.
 
 Beside them, `Compze.Tests.Integration.Tessaging.EndpointLifecycle`: a tevent an endpoint publishes in `WhenClaimed`
@@ -276,8 +300,4 @@ What it can delete: `HandOverOfTheStore`; `WhoHasTheStore`, `HubOfTheStore` and 
 
 ## Open
 
-- **Whether every stop should keep the process lock until the container is disposed.** The review showed it matters: a
-  stop already under way when the ask comes, such as one `StopAsync` began, releases the lock before the container is
-  disposed, so the new process can find the store still held. compze-owner-rep put it to Magnus on a topic of its own;
-  until he answers, ordinary stops are as they were.
 - **A best-effort endpoint** has no process lock, so no hand-over. A store in its container keeps its own lock, as before.

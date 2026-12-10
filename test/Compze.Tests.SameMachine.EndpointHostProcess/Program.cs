@@ -186,7 +186,12 @@ public static class Program
       var declareTheTransport = TheTransportDeclarationFor(args[4]);
 
       using var registry = InterprocessEndpointRegistry.OpenOrCreate(registryName, workDirectory);
-      var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder());
+      //The shared database's pool on a root that outlives the endpoint, as the test databases' packages say: an exactly-once endpoint
+      //releases its process lock after its container's disposal, on a session the pool opened.
+      var rootBuilder = new MicrosoftContainerBuilder();
+      if(composition is ExactlyOnceTessagingComposition or ExactlyOnceWithDelayedAnnouncement or OutsideWorkComposition) TheSharedDatabase.JoinItsPool(rootBuilder.Registrar);
+      await using IDependencyInjectionContainer root = rootBuilder.Build();
+      var host = EndpointHost.Production.Create(() => root.CreateCloneContainerBuilder());
       await using(host)
       {
          var delayAnnouncement = composition == ExactlyOnceWithDelayedAnnouncement;
@@ -517,7 +522,7 @@ public static class Program
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => TheSharedDatabase.DeclareAsTheDomainDatabase(TheSharedDatabase.JoinItsPool(registrar)));
+         endpointBuilder.ConfigurePersistence(registrar => TheSharedDatabase.DeclareAsTheDomainDatabase(registrar));
    }
 
    ///<summary>The environment of the database-less composition: the specification's transport, and participation in<br/>

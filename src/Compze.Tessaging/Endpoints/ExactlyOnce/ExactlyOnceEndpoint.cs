@@ -35,9 +35,9 @@ public class ExactlyOnceEndpoint : Endpoint
    CancellationTokenSource? _stopWatchingForAnAsk;
    Task _watchingForAnAsk = Task.CompletedTask;
 
-   ///<summary>True once a stop that hands the endpoint over has joined the endpoint's writers, and left the release of its process lock to<br/>
-   /// the hand-over (<see cref="HandOverAsync"/>).</summary>
-   bool _theHandOverReleasesTheLock;
+   ///<summary>True once the endpoint's stop has joined its writers, and so left its process lock to be released once its container is<br/>
+   /// disposed (<see cref="ReleaseTheProcessLockAsync"/>). A stop whose writers didn't join keeps the lock until the process ends.</summary>
+   bool _theWritersHaveJoined;
 
    internal ExactlyOnceEndpoint(IDependencyInjectionContainer container,
                                 EndpointConfiguration configuration,
@@ -105,10 +105,10 @@ public class ExactlyOnceEndpoint : Endpoint
       foreach(var work in _workWhenClaimed) await work(ServiceLocator, cancellationToken).caf();
    }
 
-   ///<summary>Joins self-sent admissions and releases the process lock only when all writer joins succeeded. See<br/>
-   /// <see cref="IInbox.StopAdmittingTessagesSentToItselfAsync"/>. A stop that hands the endpoint over leaves the release to the<br/>
-   /// hand-over (<see cref="HandOverAsync"/>).</summary>
-   private protected override async Task FinishProcessOwnershipAsync(bool writersJoined, bool handingOver, Action<string> reportStopPhase)
+   ///<summary>Joins self-sent admissions and, when all writer joins succeeded, closes the tommand runner and leaves the process lock to be<br/>
+   /// released once the endpoint's container is disposed (<see cref="ReleaseTheProcessLockAsync"/>). See<br/>
+   /// <see cref="IInbox.StopAdmittingTessagesSentToItselfAsync"/>.</summary>
+   private protected override async Task FinishProcessOwnershipAsync(bool writersJoined, Action<string> reportStopPhase)
    {
       reportStopPhase("joining the admissions of the tessages it sent itself");
       await _inbox.StopAdmittingTessagesSentToItselfAsync(unitsOfWork => reportStopPhase(WaitingForTheApplicationsOwn(unitsOfWork))).caf();
@@ -116,33 +116,24 @@ public class ExactlyOnceEndpoint : Endpoint
 
       reportStopPhase("closing its tommand runner");
       await _inbox.CloseTommandRunnerAfterJoiningAsync().caf();
-      if(handingOver)
-      {
-         _theHandOverReleasesTheLock = true;
-         return;
-      }
-
-      reportStopPhase("releasing its process lock");
-      await _processLock.ReleaseAsync().caf();
+      _theWritersHaveJoined = true;
    }
 
-   ///<summary>Disposes the endpoint's container, then releases the process lock, once the phases of a stop that hands the endpoint over<br/>
-   /// have joined its writers: what the container holds alone, such as a memory image state store's lock, is then free once another<br/>
-   /// process can claim the endpoint. The lock is released even when that disposal fails: the endpoint's own writers have joined, and the<br/>
-   /// disposal's failure fails the stop.</summary>
+   ///<summary>Disposes the endpoint's container, which then releases the process lock, once the phases of a stop that hands the endpoint<br/>
+   /// over have joined its writers: what the container holds alone, such as a memory image state store's lock, is then free once another<br/>
+   /// process can claim the endpoint. The disposal's failure fails the stop.</summary>
    private protected override async Task HandOverAsync(Action<string> reportStopPhase)
    {
-      if(!_theHandOverReleasesTheLock) return;
-      try
-      {
-         reportStopPhase("disposing its container, to hand the endpoint over");
-         await DisposeTheContainerOnceAsync().caf();
-      }
-      finally
-      {
-         reportStopPhase("releasing its process lock");
-         await _processLock.ReleaseAsync().caf();
-      }
+      if(!_theWritersHaveJoined) return;
+      reportStopPhase("disposing its container, to hand the endpoint over");
+      await DisposeTheContainerOnceAsync(reportStopPhase).caf();
+   }
+
+   private protected override async Task ReleaseTheProcessLockAsync(Action<string> reportStep)
+   {
+      if(!_theWritersHaveJoined) return;
+      reportStep("releasing its process lock");
+      await _processLock.ReleaseAsync().caf();
    }
 
    ///<summary>The phase of the stop that waits for <paramref name="unitsOfWork"/>, units of work the application runs itself, each<br/>

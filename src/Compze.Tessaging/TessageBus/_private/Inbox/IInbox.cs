@@ -44,7 +44,7 @@ interface IInbox : IInboxAdministration
    ///<summary>Refuses the tommands the endpoint sends itself from now on (<see cref="AdmitTommandSentToItselfAsync"/>), and waits<br/>
    /// for those being admitted until their senders' transactions end, telling <paramref name="reportTheUnitsOfWorkItWaitsFor"/><br/>
    /// which units of work those are, each described by what it sent the endpoint, unless there are none. Called as the<br/>
-   /// endpoint's stop ends, before it releases its process lock, so that no tommand the endpoint sends itself commits once its<br/>
+   /// endpoint's stop ends, before its process lock can be released, so that no tommand the endpoint sends itself commits once its<br/>
    /// next process may own the inbox, behind what that process has already taken into its line.</summary>
    Task StopAdmittingTessagesSentToItselfAsync(Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor);
 

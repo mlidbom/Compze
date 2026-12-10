@@ -19,8 +19,9 @@ using static Compze.Must.MustActions;
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;
 
 ///<summary>Cancelling the token of a start (<see cref="IEndpoint.StartAsync"/>, <see cref="IEndpointHost.StartAsync"/>) leaves<br/>
-/// no half-started endpoint: the start stops the endpoint, which retracts its address, stops listening and releases its<br/>
-/// process lock, before it ends cancelled. A token cancelled once the start has completed changes nothing.</summary>
+/// no half-started endpoint: the start stops the endpoint, which retracts its address and stops listening, before it ends<br/>
+/// cancelled. The endpoint keeps its process lock until it is disposed, as after any stop. A token cancelled once the start has<br/>
+/// completed changes nothing.</summary>
 public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
 {
    readonly CancellationTokenSource _startsToken = new();
@@ -107,7 +108,10 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
          (await InvokingAsync(() => _endpoint.StartAsync()).Must().ThrowAsync<InvalidOperationException>())
            .Which.Message.Must().Contain("a stopped endpoint never starts again");
 
-      public class and_a_successor_built_from_the_same_declaration_then_starts : while_an_exactly_once_endpoints_start_waits_in_initial_discovery_for_a_peers_answer
+      [PCT] public async Task a_successor_built_from_the_same_declaration_is_refused_since_the_endpoint_keeps_its_process_lock_until_it_is_disposed() =>
+         await InvokingAsync(() => NewDiscoverer().StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+
+      public class and_it_is_then_disposed_and_a_successor_built_from_the_same_declaration_starts : while_an_exactly_once_endpoints_start_waits_in_initial_discovery_for_a_peers_answer
       {
          ExactlyOnceEndpoint _successor = null!;
 
@@ -115,11 +119,12 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
          {
             await base.InitializeAsyncInternal();
             RetractThePeerWithholdingItsAnswerFromTheRegistry();
+            await _endpoint.DisposeAsync();
             _successor = NewDiscoverer();
             await _successor.StartAsync().WaitAsync(Patience);
          }
 
-         [PCT] public void the_successor_runs_because_the_cancelled_start_released_the_process_lock() => _successor.IsRunning.Must().BeTrue();
+         [PCT] public void the_successor_runs_because_the_disposal_released_the_process_lock() => _successor.IsRunning.Must().BeTrue();
       }
    }
 
@@ -182,7 +187,7 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
       [PCT] public void the_registry_announces_only_the_peer_withholding_its_answer() =>
          AddressesAnnouncedInTheRegistry.Must().Satisfy(it => it.Count == 1 && it[0] == _peerWithholdingItsAnswer!.Address);
 
-      public class and_successors_built_from_both_declarations_then_start : while_a_host_starts_an_endpoint_that_has_started_and_one_that_waits_in_initial_discovery_for_a_peers_answer
+      public class and_the_host_is_then_disposed_and_successors_built_from_both_declarations_start : while_a_host_starts_an_endpoint_that_has_started_and_one_that_waits_in_initial_discovery_for_a_peers_answer
       {
          ExactlyOnceEndpoint _startedsSuccessor = null!;
          ExactlyOnceEndpoint _waitingInDiscoverysSuccessor = null!;
@@ -191,12 +196,13 @@ public class When_the_token_of_a_start_is_cancelled : EndpointStartSpecification
          {
             await base.InitializeAsyncInternal();
             RetractThePeerWithholdingItsAnswerFromTheRegistry();
+            await _host.DisposeAsync();
             _startedsSuccessor = NewAnnouncer();
             _waitingInDiscoverysSuccessor = NewDiscoverer();
             await Task.WhenAll(_startedsSuccessor.StartAsync(), _waitingInDiscoverysSuccessor.StartAsync()).WaitAsync(Patience);
          }
 
-         [PCT] public void both_successors_run_because_the_cancelled_start_released_both_process_locks() =>
+         [PCT] public void both_successors_run_because_the_hosts_disposal_released_both_process_locks() =>
             new { StartedsSuccessor = _startedsSuccessor.IsRunning, WaitingInDiscoverysSuccessor = _waitingInDiscoverysSuccessor.IsRunning }
               .Must().DeepEqual(new { StartedsSuccessor = true, WaitingInDiscoverysSuccessor = true });
       }
