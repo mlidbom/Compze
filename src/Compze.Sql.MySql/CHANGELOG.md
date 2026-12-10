@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.13.1-alpha
 
+- Internal: tests whether a database process lock is held, taking nothing, for Compze.Tessaging's endpoints that hand over between processes. Nothing changes for consumers.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.17.2-alpha (was 0.17.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.13.0-alpha
