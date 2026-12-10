@@ -18,6 +18,10 @@ Measured with the tooling's `ClaudeTooling.Hub.Typermedia.ForScripts.exe` (compo
 `ClientOfTheHubsTypermediaApi`), built from tooling commit b77b801, timed by `ClaudeTooling.exe measure-a-command 30
 [--split-dotnet-starts] -- <command>`.
 
+**JIT settings don't help (2026-12-10, same topic):** `DOTNET_TieredPGO=0` + `DOTNET_TC_CallCountingDelayMs=10000`, which
+the tooling's specifications gain from, saved at most ~15–30 ms processor time per run: they act after the first
+compilation, and a sub-second process barely tiers up. Only ahead-of-time compilation removes the first compilation.
+
 **Why it matters:** a hook or status line runs once per event, so start-up cost is paid on every run. Not yet split:
 the ~145 ms after Main (container, type map, serializer, pipe connect, call). That split would say what Compze could
 cut. Not checked: whether an endpoint keeps state for each short-lived client peer.
