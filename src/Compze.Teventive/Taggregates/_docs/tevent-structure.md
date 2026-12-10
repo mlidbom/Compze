@@ -11,6 +11,8 @@ where the taggregate's tevents are declared. So a taggregate's tevents keep to a
   it is nested in.
 * **Each of its tevent classes declares exactly one tevent interface,** which extends the one the class it derives from
   declares.
+* **A class implements each of its tevent interfaces,** or the taggregate can never publish it.
+* **Each property of a tevent class is read back** when a stored or sent tevent is read.
 
 Compze.Teventive's package gives your compiler analyzers that warn of each deviation from this structure, in every project that
 references the package, itself or through another package. Each warning says what is wrong and what to do instead, and links to
@@ -149,6 +151,40 @@ that extends both, and have the class implement it.
 `Registered` is a profile tevent by its class, but not by its interface, so a subscriber to `IUserTevent.IProfile` never gets
 it. Have its tevent interface extend the one of the class it derives from, or derive it from the class that implements the
 tevent interface its own extends.
+
+<a id="CompzeTeventive0015"></a>
+
+### CompzeTeventive0015: A taggregate's tevent interface has no tevent class
+
+[!code-csharp[](tevent-structure.cs#CompzeTeventive0015)]
+
+The taggregate publishes only instances of its tevent classes, and no class implements `IOrderTevent.IShipped`, so it can never
+publish one, and a subscriber to it never gets one. The warning is at each tevent interface with no tevent interface nested in
+it that no class implements; one with tevent interfaces nested in it is implemented by their classes.
+
+Apply the code fix, which adds the class. It declares the interface and derives from the class of the interface it is nested
+in, nested in that class, with a constructor parameter kept in a get-only property for each property of the interface, which
+Compze's serializer reads back:
+
+[!code-csharp[](tevent-structure.cs#CompzeTeventive0015-fixed)]
+
+Where the interfaces it is nested in have no class either, it adds theirs too, abstract, and where the root has none, the root's,
+in a new file beside the root's. The class of a created tevent takes the taggregate's id, for the constructor of the class it
+derives from that takes it. The code fix only adds: it changes no existing code, and writes no type id. In Rider or Visual Studio
+it is on the warning, for one interface or every one in the file, the project or the solution; from the command line, in the
+folder of the project or the solution: `dotnet format analyzers --diagnostics CompzeTeventive0015 --severity warn`.
+
+<a id="CompzeTeventive0016"></a>
+
+### CompzeTeventive0016: A tevent class's property is not read back when a stored or sent tevent is read
+
+[!code-csharp[](tevent-structure.cs#CompzeTeventive0016)]
+
+A stored tevent, and one sent to another endpoint, is read back by Compze's serializer: into properties with any setter and
+get-only auto-properties, and into the parameters of the constructor it creates the tevent with that are named as its properties.
+`Name` is computed, from a field set by the parameter `newName`, which no property is named as, so every `RenamedOnce` read back
+has no name. A property implemented explicitly, such as `string IUserTevent.IProfile.IRenamed.Name`, is never written at all.
+Make it a get-only auto-property set by the constructor: `public string Name { get; } = name;`.
 
 ## The warning of publishing
 

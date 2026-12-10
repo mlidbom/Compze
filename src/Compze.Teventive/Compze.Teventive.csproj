@@ -15,19 +15,20 @@
     <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
     <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
   </ItemGroup>
-  <!-- What the package gives its consumers' compilers: the analyzers that warn of each deviation from the structure of a taggregate's
-       tevents, and the suppressors of the .NET SDK's warnings that structure breaks on purpose: Compze.Teventive.Analyzers' assembly,
-       in the package's analyzers/dotnet/cs. Built before this project; neither referenced by its code, nor a dependency of its package.
+  <!-- What the package gives its consumers' compilers and IDEs: the analyzers that warn of each deviation from the structure of a
+       taggregate's tevents, the suppressors of the .NET SDK's warnings that structure breaks on purpose, and the code fix that adds a
+       missing tevent class: Compze.Teventive.Analyzers' and Compze.Teventive.CodeFixes' assemblies, in the package's analyzers/dotnet/cs. Built before this project; neither referenced by its code, nor a dependency of its package.
        NuGet gives a package's analyzers to every project that reaches it, itself or through another package or project, so a
        buildTransitive targets file that adds them again gives them twice. -->
   <ItemGroup>
     <ProjectReference Include="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="..\Compze.Teventive.CodeFixes\Compze.Teventive.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
   <PropertyGroup>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CompzePackTheAnalyzers</TargetsForTfmSpecificContentInPackage>
   </PropertyGroup>
   <Target Name="CompzePackTheAnalyzers">
-    <MSBuild Projects="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" Targets="GetTargetPath">
+    <MSBuild Projects="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj;..\Compze.Teventive.CodeFixes\Compze.Teventive.CodeFixes.csproj" Targets="GetTargetPath">
       <Output TaskParameter="TargetOutputs" ItemName="_CompzeTheAnalyzersAssembly" />
     </MSBuild>
     <ItemGroup>

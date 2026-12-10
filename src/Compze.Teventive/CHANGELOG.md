@@ -10,6 +10,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.26.0-alpha
 
+- **A taggregate's tevent interface that no class implements warns, CompzeTeventive0015, and its code fix adds the class:** nested in,
+  and deriving from, the tevent class of the interface it is nested in, with a constructor parameter kept in a get-only property for
+  each of the interface's properties, and abstract classes for the interfaces above it that have none; a root with no class gets
+  one in a new file. The fix only adds, and never writes a type id. Run it in Rider, Visual Studio, or with
+  `dotnet format analyzers --diagnostics CompzeTeventive0015`.
+- **A tevent class's property that Compze's serializer can't read back warns, CompzeTeventive0016:** one implemented explicitly,
+  which is never written, and one computed with no constructor parameter of its name, which is never read.
 - **`ITaggregateStoreUpdater.GetForUpdate`, `TryGetForUpdate` and their async forms take an optional `CancellationToken`.** Cancelling it ends a wait for a taggregate another unit of work holds, in both taggregate stores, with an `OperationCanceledException` that carries the token. Pass a handler's token, so that a forced stop of its endpoint doesn't wait for the lock or for the transaction's timeout.
 - **A cancelled get for update rolls the unit of work back,** even when the caller catches the exception, as a failed publish does: after a cancelled command a database's transaction can't be trusted to commit what it did before.
 - **Breaking for code compiled against an earlier version:** the four methods' signatures changed, so callers recompile, and a class that implements `ITaggregateStoreUpdater` itself adds the parameter.
