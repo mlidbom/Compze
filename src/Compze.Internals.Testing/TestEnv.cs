@@ -70,7 +70,7 @@ public static class TestEnv
          var environmentOverride = Environment.GetEnvironmentVariable(MachineSlownessEnvironmentVariable);
          if(environmentOverride != null)
          {
-            if(!double.TryParse(environmentOverride, NumberStyles.Any, CultureInfo.InvariantCulture, out var adjustment)) throw new Exception($"Environment variable har invalid value: {MachineSlownessEnvironmentVariable}. It should be parsable as a double.");
+            if(!double.TryParseInvariant(environmentOverride, NumberStyles.Any, out var adjustment)) throw new Exception($"Environment variable has invalid value: {MachineSlownessEnvironmentVariable}. It should be parsable as a double.");
 
             return adjustment;
          }
