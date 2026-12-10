@@ -23,8 +23,8 @@ namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 ///<summary>A tevent store keeping users and <see cref="TestTaggregate"/>s, and a memory image state store keeping vocab, sentences and decks,<br/>
 /// in one container: one updater, one reader and one bulk reader serve both. Each store keeps a second class, for asking for a taggregate<br/>
 /// as another class its store keeps. The container's engine handles the tevent store's typermedia tueries for both of its classes.<br/>
-/// Getting for update asynchronously is in the GettingForUpdateAsynchronously partial, and looking up as another class in the<br/>
-/// LookingUpAsAnotherClass partial.</summary>
+/// Getting for update asynchronously is in the GettingForUpdateAsynchronously partial, looking up as another class in the<br/>
+/// LookingUpAsAnotherClass partial, and cancelling a wait to get for update in the CancellingAWaitToGetForUpdate partial.</summary>
 public partial class Given_a_tevent_store_and_a_memory_image_state_store : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
@@ -39,7 +39,8 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
                                                                 TeventStoreApi.RegisterHandlersForTaggregate<User, IUserTevent>(handle);
                                                                 TeventStoreApi.RegisterHandlersForTaggregate<TestTaggregate, ITestTaggregateTevent>(handle);
                                                              }),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)).Taggregate(dependencies => new TestTaggregate(dependencies)));
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)).Taggregate(dependencies => new TestTaggregate(dependencies)),
+                                                             databaseName: TheDatabase);
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
 

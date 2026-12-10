@@ -67,23 +67,23 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    internal IEnumerable<TTaggregate> HeldInstancesOf<TTaggregate>() where TTaggregate : class, ITaggregate =>
       _heldTaggregates.Values.Where(it => !it.IsDeleted).Select(it => it.Taggregate).OfType<TTaggregate>();
 
-   public TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   public TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
       _store.AssertCanChangeStore();
       _store.AssertNoCommitInDoubt();
       if(_heldTaggregates.TryGetValue(id, out var held)) return held.LookedUpAs<TTaggregate>();
 
-      HoldUpdateLock(id); //Held also when the store holds no such taggregate, so no other unit of work adds one before this one completes.
+      HoldUpdateLock(id, cancellationToken); //Held also when the store holds no such taggregate, so no other unit of work adds one before this one completes.
       return HoldACopyOfTheCommitted<TTaggregate>(id);
    }
 
-   public async Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   public async Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
       _store.AssertCanChangeStore();
       _store.AssertNoCommitInDoubt();
       if(_heldTaggregates.TryGetValue(id, out var held)) return held.LookedUpAs<TTaggregate>();
 
-      await HoldUpdateLockAsync(id).caf(); //Held also when the store holds no such taggregate, as in LookupForUpdate.
+      await HoldUpdateLockAsync(id, cancellationToken).caf(); //Held also when the store holds no such taggregate, as in LookupForUpdate.
       return _unitOfWork.Calls.InSynchronousCallback(() => HoldACopyOfTheCommitted<TTaggregate>(id));
    }
 
@@ -118,7 +118,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    HeldTaggregate HoldTheCreated(ITaggregate taggregate)
    {
       State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), () => $"Taggregate {taggregate.Id} is already in this unit of work.");
-      HoldUpdateLock(taggregate.Id);
+      HoldUpdateLock(taggregate.Id, CancellationToken.None);
       State.Assert(_store.Committed.InstanceOf(taggregate.Id) == null, () => $"The memory image state store already holds a taggregate {taggregate.Id}.");
       var held = new HeldTaggregate(taggregate, isNew: true);
       Hold(held, followingItsTeventStream: false);
@@ -145,19 +145,19 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
 
    ///<summary>Takes the lock of the taggregate <paramref name="id"/>, unless this unit of work holds it already, as it does after trying<br/>
    /// to get for update a taggregate the store doesn't hold: a lock can't be taken twice, even by its holder.</summary>
-   void HoldUpdateLock(EntityId id)
+   void HoldUpdateLock(EntityId id, CancellationToken cancellationToken)
    {
       if(_idsLockedForUpdate.Contains(id)) return;
-      _store.UpdateLocks.Take(id, _transactionEnded, CancellationToken.None);
+      _store.UpdateLocks.Take(id, _transactionEnded, cancellationToken);
       _idsLockedForUpdate.Add(id);
       _store.AssertNoCommitInDoubt();
    }
 
    ///<summary>As <see cref="HoldUpdateLock"/>, holding no thread while another unit of work holds the lock.</summary>
-   async Task HoldUpdateLockAsync(EntityId id)
+   async Task HoldUpdateLockAsync(EntityId id, CancellationToken cancellationToken)
    {
       if(_idsLockedForUpdate.Contains(id)) return;
-      await _store.UpdateLocks.TakeAsync(id, _transactionEnded, CancellationToken.None).caf();
+      await _store.UpdateLocks.TakeAsync(id, _transactionEnded, cancellationToken).caf();
       _idsLockedForUpdate.Add(id);
       _store.AssertNoCommitInDoubt();
    }

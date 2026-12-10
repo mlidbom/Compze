@@ -27,35 +27,46 @@ sealed class TaggregateStoreUpdater : ITaggregateStoreUpdater
 
    public ITaggregateReference<TTaggregate> Reference<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => _reader.Reference<TTaggregate>(id);
 
-   public TTaggregate GetForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate => LookupForUpdate<TTaggregate>(id).Taggregate;
+   public TTaggregate GetForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate =>
+      LookupForUpdate<TTaggregate>(id, cancellationToken).Taggregate;
 
-   public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate =>
-      LookupForUpdate<TTaggregate>(id).WasFound(out taggregate);
+   public bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate =>
+      LookupForUpdate<TTaggregate>(id, cancellationToken).WasFound(out taggregate);
 
-   public Task<TTaggregate> GetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   public Task<TTaggregate> GetForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate
    {
-      return TaggregateFoundAsync(LookupForUpdateAsync<TTaggregate>(id));
+      return TaggregateFoundAsync(LookupForUpdateAsync<TTaggregate>(id, cancellationToken));
 
       static async Task<TTaggregate> TaggregateFoundAsync(Task<TaggregateLookup<TTaggregate>> lookup) => (await lookup.caf()).Taggregate;
    }
 
-   public Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   public Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate
    {
-      return TaggregateFoundOrNullAsync(LookupForUpdateAsync<TTaggregate>(id));
+      return TaggregateFoundOrNullAsync(LookupForUpdateAsync<TTaggregate>(id, cancellationToken));
 
       static async Task<TTaggregate?> TaggregateFoundOrNullAsync(Task<TaggregateLookup<TTaggregate>> lookup) => (await lookup.caf()).TaggregateOrNull;
    }
 
-   TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   ///<remarks>A get for update that <paramref name="cancellationToken"/> cancels rolls the unit of work back: see<br/>
+   /// <see cref="TaggregateUnitOfWork.RollBackAfter"/>.</remarks>
+   TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
       var unitOfWork = _unitsOfWork.AmbientBeginningIt();
       using var call = unitOfWork.Calls.BeginSynchronous();
-      return unitOfWork.SessionOf(_routing.StoreKeeping(typeof(TTaggregate))).LookupForUpdate<TTaggregate>(id);
+      try
+      {
+         return unitOfWork.SessionOf(_routing.StoreKeeping(typeof(TTaggregate))).LookupForUpdate<TTaggregate>(id, cancellationToken);
+      }
+      catch(OperationCanceledException cancelled) when(cancellationToken.IsCancellationRequested)
+      {
+         unitOfWork.RollBackAfter(cancelled);
+         throw;
+      }
    }
 
    ///<remarks>Begins the unit of work, and the call, before it returns its task: a call that can't begin, such as one outside a<br/>
    /// transaction or one that overlaps another, throws at once, not from the task.</remarks>
-   Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
       var unitOfWork = _unitsOfWork.AmbientBeginningIt();
       return LookupDuringCallAsync(unitOfWork.Calls.BeginAsynchronous());
@@ -65,7 +76,15 @@ sealed class TaggregateStoreUpdater : ITaggregateStoreUpdater
          using(call)
          {
             var session = unitOfWork.Calls.InSynchronousCallback(() => unitOfWork.SessionOf(_routing.StoreKeeping(typeof(TTaggregate))));
-            return await session.LookupForUpdateAsync<TTaggregate>(id).caf();
+            try
+            {
+               return await session.LookupForUpdateAsync<TTaggregate>(id, cancellationToken).caf();
+            }
+            catch(OperationCanceledException cancelled) when(cancellationToken.IsCancellationRequested)
+            {
+               unitOfWork.RollBackAfter(cancelled);
+               throw;
+            }
          }
       }
    }

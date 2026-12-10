@@ -19,6 +19,7 @@ namespace Compze.Teventive.TaggregateStores._internal;
 sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
 {
    readonly IUnitOfWorkResolver _unitOfWork;
+   readonly Transaction _transaction;
    readonly Dictionary<ITaggregateStore, ITaggregateStoreSession> _sessions = new();
    readonly List<ITaggregateStoreSession> _sessionsThatBeganPreparing = [];
    bool _hasPrepared;
@@ -29,9 +30,9 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
    internal TaggregateUnitOfWork(IUnitOfWorkResolver unitOfWork, Action ended) : base(EnlistmentOptions.EnlistDuringPrepareRequired)
    {
       _unitOfWork = unitOfWork;
-      var transaction = Transaction.Current._assert().NotNull();
+      _transaction = Transaction.Current._assert().NotNull();
       //Completion comes after the commit or rollback notification, so the next unit of work to take a lock finds the committed instance.
-      transaction.TransactionCompleted += (_, _) =>
+      _transaction.TransactionCompleted += (_, _) =>
       {
          ended();
          Calls.CompleteWhenIdle(() =>
@@ -66,6 +67,12 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
       AssertHasNotPrepared();
       _unitOfWork.Resolve<ITaggregateTeventPublisher>().Publish(tevent);
    }
+
+   ///<summary>Rolls the unit of work back now, since its caller cancelled a get for update, <paramref name="cancelled"/>: whatever the<br/>
+   /// code that called does next, the unit of work commits nothing. After a cancelled command, what a database's transaction can still<br/>
+   /// do differs between databases: PostgreSQL's fails every later command and rolls back at its commit; SQL Server's and MySQL's go on.<br/>
+   /// So the unit of work rolls back in every store and database alike, and releases the locks it holds at once.</summary>
+   internal void RollBackAfter(OperationCanceledException cancelled) => _transaction.Rollback(cancelled);
 
    internal void AssertHasNotPrepared() =>
       State.Assert(!_hasPrepared, () => "This unit of work has prepared to commit its taggregates, so it changes no taggregate any more.");

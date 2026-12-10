@@ -44,12 +44,18 @@ public interface ITaggregateStoreUpdater : ITaggregateStoreReader
    ///<remarks>As for <see cref="ITaggregateStoreReader.Get{TTaggregate}"/>, the class and the id together are the key: an id the store<br/>
    /// holds as a taggregate of another class finds nothing. How long it waits, and what it costs, is the store's: see the store's<br/>
    /// registrar method.</remarks>
-   TTaggregate GetForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
+   ///<remarks><b>Cancelling <paramref name="cancellationToken"/> ends the wait</b> with an <see cref="OperationCanceledException"/> that<br/>
+   /// carries the token. Pass the token of the work the unit of work does, such as a handler's, so that stopping the work doesn't wait<br/>
+   /// for another unit of work to release the taggregate, or for the transaction to time out.<br/>
+   /// <b>A cancelled get for update rolls the unit of work back,</b> even when the code that called it catches the exception, as a failed<br/>
+   /// publish does: after a cancelled command, a database's transaction can't be trusted to commit what it did before, PostgreSQL's<br/>
+   /// least of all.</remarks>
+   TTaggregate GetForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="GetForUpdate{TTaggregate}"/>, or false if no store holds a <typeparamref name="TTaggregate"/> with that id: for<br/>
    /// an id that no store holds, and for one that the store holds as a taggregate of another class. The unit of work holds the id's lock<br/>
    /// either way, so no other unit of work can add a taggregate with it before this one completes.</summary>
-   bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate) where TTaggregate : class, ITaggregate;
+   bool TryGetForUpdate<TTaggregate>(EntityId id, [NotNullWhen(true)] out TTaggregate? taggregate, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="GetForUpdate{TTaggregate}"/>, waiting while another unit of work holds the taggregate holding no thread: for<br/>
    /// a unit of work that awaits while it holds taggregates, such as an asynchronous handler's. Their waits for one another through<br/>
@@ -57,11 +63,11 @@ public interface ITaggregateStoreUpdater : ITaggregateStoreReader
    /// needs a free thread to resume on: with enough of them waiting, the thread pool has none to give it.</summary>
    ///<remarks>The tevent store waits for the taggregate's lock in its database, and reads its history, asynchronously. The memory image<br/>
    /// state store waits for its lock of the taggregate asynchronously, and reads nothing.</remarks>
-   Task<TTaggregate> GetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
+   Task<TTaggregate> GetForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="TryGetForUpdate{TTaggregate}"/>, waiting as <see cref="GetForUpdateAsync{TTaggregate}"/> does: null if no store<br/>
    /// holds a <typeparamref name="TTaggregate"/> with that id. The unit of work holds the id's lock either way.</summary>
-   Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
+   Task<TTaggregate?> TryGetForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken = default) where TTaggregate : class, ITaggregate;
 
    ///<summary>A new, empty <typeparamref name="TTaggregate"/>, built as the store that keeps the class is declared to build it, which this<br/>
    /// unit of work holds from the start: <c>var user = updater.Create&lt;User&gt;(); user.Register(email);</c> The tevent that creates it,<br/>

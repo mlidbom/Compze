@@ -39,20 +39,20 @@ sealed class TeventStoreSession : ITaggregateStoreSession
       return holds;
    }
 
-   public TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   public TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
       if(TryGetHeld(id, out var held)) return TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, held);
 
       //Read with the database's update lock, which the transaction holds until it completes.
-      return HoldTheInstanceFrom<TTaggregate>(id, _store.TeventStore.GetTaggregateHistoryForUpdate(id));
+      return HoldTheInstanceFrom<TTaggregate>(id, _store.TeventStore.GetTaggregateHistoryForUpdate(id, cancellationToken));
    }
 
-   public async Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate
+   public async Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate
    {
       if(TryGetHeld(id, out var held)) return TaggregateLookup<TTaggregate>.ForTheInstanceHeld(id, held);
 
       //Read with the database's update lock, as in LookupForUpdate, waiting for it holding no thread.
-      var history = await _store.TeventStore.GetTaggregateHistoryForUpdateAsync(id, _unitOfWork.Calls, CancellationToken.None).caf();
+      var history = await _store.TeventStore.GetTaggregateHistoryForUpdateAsync(id, _unitOfWork.Calls, cancellationToken).caf();
       return _unitOfWork.Calls.InSynchronousCallback(() => HoldTheInstanceFrom<TTaggregate>(id, history));
    }
 

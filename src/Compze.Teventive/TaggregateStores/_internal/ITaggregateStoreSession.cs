@@ -11,11 +11,12 @@ interface ITaggregateStoreSession
 {
    ///<summary>What <see cref="ITaggregateStoreUpdater.GetForUpdate{TTaggregate}"/> and <see cref="ITaggregateStoreUpdater.TryGetForUpdate{TTaggregate}"/><br/>
    /// find, for the taggregates of this store.</summary>
-   TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
+   ///<remarks><paramref name="cancellationToken"/> ends a wait for the taggregate's lock with an <see cref="OperationCanceledException"/>.</remarks>
+   TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="LookupForUpdate{TTaggregate}"/>, holding no thread while another unit of work holds the taggregate. See<br/>
    /// <see cref="ITaggregateStoreUpdater.GetForUpdateAsync{TTaggregate}"/>.</summary>
-   Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id) where TTaggregate : class, ITaggregate;
+   Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate;
 
    ///<summary>As <see cref="ITaggregateStoreUpdater.Create{TTaggregate}"/>, for a class this store keeps.</summary>
    TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate;
