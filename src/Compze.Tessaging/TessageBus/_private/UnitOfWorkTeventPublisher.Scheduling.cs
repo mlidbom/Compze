@@ -25,7 +25,7 @@ partial class UnitOfWorkTeventPublisher
    {
       Argument.NotNull(tevent);
       Argument.Assert(tevent is not IPublisherTevent<ITevent>, () => "Schedule the bare exactly-once tevent. It is wrapped when published.");
-      Argument.Assert(!tevent.RequiresImmediatePublication,
+      Argument.Assert(!tevent.IsTaggregateTevent,
                       () => "A taggregate tevent records a change at the version it gave the taggregate. Schedule a plain exactly-once tevent instead.");
       State.Assert(_exactlyOnceDeliveryLeg != null, () => "Scheduling a tevent requires an exactly-once endpoint with a durable inbox.");
       var wrapped = PublisherTevent.WrapTevent(tevent);
