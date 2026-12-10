@@ -17,18 +17,15 @@
   </ItemGroup>
   <!-- What the package gives its consumers' compilers: the analyzers that warn of each deviation from the structure of a taggregate's
        tevents, and the suppressors of the .NET SDK's warnings that structure breaks on purpose: Compze.Teventive.Analyzers' assembly,
-       in the package's analyzers/dotnet/cs. Built before this project; neither referenced by its code, nor a dependency of its package. -->
+       in the package's analyzers/dotnet/cs. Built before this project; neither referenced by its code, nor a dependency of its package.
+       NuGet gives a package's analyzers to every project that reaches it, itself or through another package or project, so a
+       buildTransitive targets file that adds them again gives them twice. -->
   <ItemGroup>
     <ProjectReference Include="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
   </ItemGroup>
   <PropertyGroup>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CompzePackTheAnalyzers</TargetsForTfmSpecificContentInPackage>
   </PropertyGroup>
-  <!-- buildTransitive/Compze.Teventive.targets gives the analyzers to the projects that reach Compze.Teventive through another
-       package, which the package's analyzers folder doesn't reach. -->
-  <ItemGroup>
-    <None Include="buildTransitive\Compze.Teventive.targets" Pack="true" PackagePath="buildTransitive" />
-  </ItemGroup>
   <Target Name="CompzePackTheAnalyzers">
     <MSBuild Projects="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" Targets="GetTargetPath">
       <Output TaskParameter="TargetOutputs" ItemName="_CompzeTheAnalyzersAssembly" />

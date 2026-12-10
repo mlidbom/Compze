@@ -15,11 +15,11 @@
   </ItemGroup>
   <!-- What the package gives its consumers' compilers: the suppressor of the .NET SDK's warnings that the structure of every tevent
        hierarchy breaks on purpose: Compze.Tessaging.Abstractions.Analyzers' assembly, in the package's analyzers/dotnet/cs. Built before
-       this project; neither referenced by its code, nor a dependency of its package. buildTransitive/Compze.Tessaging.Abstractions.targets
-       gives it to the projects that reach the package through another package or project, which the analyzers folder doesn't reach. -->
+       this project; neither referenced by its code, nor a dependency of its package. NuGet gives a package's analyzers to every project
+       that reaches it, itself or through another package or project, so a buildTransitive targets file that adds them again gives them
+       twice. -->
   <ItemGroup>
     <ProjectReference Include="..\Compze.Tessaging.Abstractions.Analyzers\Compze.Tessaging.Abstractions.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
-    <None Include="buildTransitive\Compze.Tessaging.Abstractions.targets" Pack="true" PackagePath="buildTransitive" />
   </ItemGroup>
   <PropertyGroup>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CompzePackTheAnalyzers</TargetsForTfmSpecificContentInPackage>
