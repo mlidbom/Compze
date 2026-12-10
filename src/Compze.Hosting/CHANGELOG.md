@@ -4,6 +4,11 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.18.3-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.33.0-internal (was 0.32.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.48.2-alpha (was 0.48.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.18.2-alpha
 
 - **`EndpointHost.StartAsync` names the endpoints that failed to start:** the `AggregateException` it throws when endpoints fail to start, one or several, says which endpoint failed with which type of failure, where its message was .NET's default, "One or more errors occurred.", followed by each failure's message. It still holds each failure, and .NET still appends their messages: "Endpoint 'Hub' (…) failed to start with IOException. (The file is in use.)" The same when a cancelled start's endpoints fail to start or to stop.
