@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.Internals.Logging;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Threading;
@@ -123,19 +124,29 @@ sealed class ClientConnection : IAsyncDisposable
    {
       using var opening = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
       using var patience = PoolFreeTimer.Schedule(PatienceForOpeningAndNegotiating, opening.Cancel);
-      var stream = OpenStream(opening.Token);
-      int window;
+      var stream = WithinThePatience(opening, "the connect to complete", OpenStream);
       //The stream is read and written with blocking calls, which only disposing it ends.
       using(opening.Token.Register(stream.Dispose))
       {
-         try { window = ExchangeFraming.NegotiateAsClient(stream, _introduction); }
-         catch(Exception cutShort) when(opening.IsCancellationRequested && !_closing.IsCancellationRequested)
-         {
-            throw new TimeoutException($"Could not open and negotiate a connection to {_address} within {PatienceForOpeningAndNegotiating.TotalSeconds:0} seconds.", cutShort);
-         }
+         var window = WithinThePatience(opening, "the endpoint to answer the negotiation", _ => ExchangeFraming.NegotiateAsClient(stream, _introduction));
+         _state.Update(() => { _window = window; });
       }
-      _state.Update(() => { _window = window; });
       return stream;
+   }
+
+   ///<summary>Runs <paramref name="step"/> of opening the connection, and turns its end by the patience running out into a<br/>
+   /// <see cref="TimeoutException"/> that names <paramref name="waitingFor"/>, which closes the connection.</summary>
+   ///<remarks>It logs the timeout too: the requests waiting for the connection are then sent over a new connection, and when that<br/>
+   /// one works, nothing else would ever tell that they waited <see cref="PatienceForOpeningAndNegotiating"/> first.</remarks>
+   T WithinThePatience<T>(CancellationTokenSource opening, string waitingFor, Func<CancellationToken, T> step)
+   {
+      try { return step(opening.Token); }
+      catch(Exception cutShort) when(opening.IsCancellationRequested && !_closing.IsCancellationRequested)
+      {
+         var timeout = new TimeoutException($"Could not open and negotiate a connection to {_address} within {PatienceForOpeningAndNegotiating.TotalSeconds:0} seconds: it waited for {waitingFor}.", cutShort);
+         this.Log().Warning(timeout, "Gave up opening a connection. The requests that waited for it are sent over a new connection.");
+         throw timeout;
+      }
    }
 
    ///<summary>Opens the stream and makes it this connection's, which disposes it from then on. A connection that was<br/>
