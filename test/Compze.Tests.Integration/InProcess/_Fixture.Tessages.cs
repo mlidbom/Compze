@@ -54,7 +54,8 @@ class MyStrictlyLocalRegisterGreeterReturningTotalCountTommand : StrictlyLocal.T
    public string Name { get; init; } = "";
 }
 
-///<summary>A hand-built <see cref="ITaggregateTevent"/>, for publishing through the <see cref="IUnitOfWorkTeventPublisher"/> without a taggregate or tevent store in the composition.</summary>
+///<summary>A hand-built <see cref="ITaggregateTevent"/>, with no taggregate: for specifying that <see cref="IUnitOfWorkTeventPublisher"/> and<br/>
+/// <see cref="IIndependentTeventPublisher"/> refuse a taggregate's tevent.</summary>
 class MyTaggregateTevent : ITaggregateTevent
 {
    public int TaggregateVersion => 1;

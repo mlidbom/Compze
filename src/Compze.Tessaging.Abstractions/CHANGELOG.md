@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.19.0-alpha
 
+- **`IUnitOfWorkTeventPublisher` and `IIndependentTeventPublisher` document that they refuse a taggregate's tevent,** wrapped in its wrapper tevent or not, with an `ArgumentException`: the refusal is Compze.Tessaging's, and its changelog says why. Internal: the publisher through which Compze.Teventive's taggregate stores publish their taggregates' tevents.
 - **New warnings of the nesting of every tevent hierarchy, a taggregate's or a plain one, on by default:** CompzeTeventive0013, a tevent interface nested in a type that is no tevent interface, such as a class; and CompzeTeventive0014, an interface that is no tevent nested in a tevent interface. A line in your `.editorconfig`'s `[*.cs]` section turns one off, such as `dotnet_diagnostic.CompzeTeventive0013.severity = none`. [Tessage types](https://compze.net/Compze/Tessaging/_docs/tessage-types.html#tevents-nest-only-in-tevents) says why.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.28.0-internal (was 0.26.0-internal), Compze.TypeIdentifiers 0.10.0-alpha (was 0.9.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
