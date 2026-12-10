@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MySql will be docu
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.19-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.22.0-alpha (was 0.21.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.7.18-alpha
 
 - **A first load inside a unit of work no longer waits for a connection only other units of work can give back:** a load reads on a connection pool of its own on the database, which the server shows as "Compze memory image loads": two connections, the load's transaction's and one for the check of the snapshot hash column outside it. It read on the pool units of work hold their transactions' connections from.

@@ -4,9 +4,13 @@ All notable changes to Compze.Teventive.TeventStore.Typermedia will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.10.0-alpha
+## 0.11.0-alpha
 
 - **Breaking: `TueryApi.GetHistory<TTevent>` of an id whose history is another taggregate class's gives no tevents,** as for an id the store keeps no history of, where enumerating what it gave threw an `InvalidCastException`.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.14.0-alpha (was 0.12.0-alpha), Compze.DependencyInjection 0.21.0-alpha (was 0.17.0-alpha), Compze.Tessaging 0.47.0-alpha (was 0.34.0-alpha), Compze.Teventive 0.25.0-alpha (was 0.17.0-alpha), Compze.Teventive.TeventStore 0.19.0-alpha (was 0.15.0-alpha), Compze.Teventive.TeventStore.Abstractions 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.10.0-alpha
+
 - **Breaking: `HandleTaggregate<TTaggregate, TTevent>` takes the factory of empty instances the tevent store declares the class with,** handed the container's `TaggregateDependencies`: `HandleTaggregate<User, IUserTevent>(dependencies => new User(dependencies))`.
 - **Breaking: `TommandApi.Add(taggregate)` becomes `TommandApi.Create<TTaggregate>()`,** a tommand whose result is a new, empty taggregate that the unit of work holds, as `ITaggregateStoreUpdater.Create` gives.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.12.0-alpha (was 0.8.0-alpha), Compze.DependencyInjection 0.17.0-alpha (was 0.13.0-alpha), Compze.Tessaging 0.34.0-alpha (was 0.19.0-alpha), Compze.Teventive 0.17.0-alpha (was 0.12.0-alpha), Compze.Teventive.TeventStore 0.15.0-alpha (was 0.11.1-alpha), Compze.Teventive.TeventStore.Abstractions 0.13.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

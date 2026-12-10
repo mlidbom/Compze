@@ -4,9 +4,13 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.24.0-alpha
+## 0.25.0-alpha
 
 - **Breaking: a typed lookup of an id held as another class finds nothing, where it threw.** For `ITaggregateStoreReader.Get` and `TryGet`, `ITaggregateStoreUpdater.GetForUpdate`, `TryGetForUpdate` and their async forms, and `ITaggregateReference<TTaggregate>.Current`, the class asked for and the id together are the key: an id that a store holds as another class is answered as an id no store holds is. The `Try` forms give false or null, and the others throw the `ArgumentOutOfRangeException` of an absent taggregate, where they threw an `InvalidOperationException`. Its message names the class asked for, and the class the id is held as.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.32.0-internal (was 0.30.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.24.0-alpha
+
 - **Built against the Threading family 0.26.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.14.0-alpha (was 0.13.0-alpha), Compze.Internals.SystemCE 0.30.0-internal (was 0.29.0-internal), Compze.Threading 0.26.0-alpha (was 0.24.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.21.0-alpha (was 0.20.1-alpha), Compze.Tessaging.Abstractions 0.21.0-alpha (was 0.20.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
