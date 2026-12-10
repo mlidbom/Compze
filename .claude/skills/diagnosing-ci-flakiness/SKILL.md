@@ -225,6 +225,20 @@ drive (`Show-SqlServerLocalDbWaits.ps1`), and how long each of the pool's databa
 ms, and eight creations at 21 s as the tests started. With DbPool's `MicrosoftSqlDatabaseFolder` on D:, the slowest
 creation took 6.3 s, and SQL Server's `WRITELOG` waits fell from 231 s to 32 s at most in a job.
 
+**LocalDB still waits for C: with the pool's databases on D:,** whose tempdb, system databases and default trace stay
+there. The 2026-12-09 case, CI run 48234352834: a scheduling specification went silent for 10 s and failed at the host's
+disposal, a tevent still held by its delivery stream. The 10 s was the disposal's own wait for no tessages in flight
+(`AwaitNoTessagesInFlightAsync`, 10 s by default), not a connection's patience; the database work of both endpoints was slow
+throughout, and a best-effort test beside it stalled at the same seconds. On 2026-12-10, run 48654995909, three such
+specifications took 10 s each exactly while C:'s writes took 1.4 to 2.4 s, with LocalDB's longest page latch wait at 6.3 s.
+The hunt of it (`flake-hunt/windows-silent-ten-seconds`): on runners whose C: was healthy, about 470 runs of the class showed
+no stall; with C: kept busy (`SLOW_C_DRIVE_WHILE_HUNTING`), 7 in 480 stalled 7 to 19 s, each in SQL Server or a DbPool lend,
+as a dump and a probe of SqlClient's slow operations showed (a DDL statement 5.3 s, an inbox insert 4.4 s), and none in
+the transport. What didn't move LocalDB off C:: a junction for its instances folder, which left SQL Server denied access to
+master's files, and `ALTER DATABASE tempdb MODIFY FILE` with a restart, after which tempdb was still on C:. With the default
+trace off alone, the same hunt had 3 stalls in 480: no telling it apart. A hunt's first run on each runner starts cold: its
+first scheduling specification took up to 9 s.
+
 **On a developer machine, Defender scans the temp folder, and a file open waits for its scan.** The 2026-12-05 case:
 the interprocess object's specifications in Compze.Threading.Specifications timed out in about one full suite in three on
 threadripper, never here, each call stuck in `CreateFile` under `InterprocessObjectFile.Read`. Threadripper's runs kept
