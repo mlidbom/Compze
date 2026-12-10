@@ -3,6 +3,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Tessaging.TessageBus;
+using Compze.Tessaging.TessageBus._internal;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Contracts;
 
@@ -10,7 +11,7 @@ namespace Compze.Teventive.TaggregateStores._internal;
 
 ///<summary>Coordinates the taggregate stores used by one unit of work. Its <see cref="Calls"/> guard begins with the first read or update.<br/>
 /// At the first update it enlists in the transaction. It holds each store's <see cref="ITaggregateStoreSession"/> and dispatches the tevents their taggregates publish<br/>
-/// through <see cref="IUnitOfWorkTeventPublisher"/> as each publish cascade ends, so participation handlers run synchronously,<br/>
+/// through Tessaging's <see cref="ITaggregateTeventPublisher"/> as each publish cascade ends, so participation handlers run synchronously,<br/>
 /// inside the transaction, and what they publish is dispatched as it's published. When the transaction prepares, each session<br/>
 /// prepares its write, and when the transaction commits, each makes it.</summary>
 ///<remarks>A tevent reaches the handlers once its taggregate is at rest: its own cascade has ended and its invariants hold. A tevent<br/>
@@ -58,10 +59,12 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
    ///<summary>Publishes a tevent that a taggregate of this unit of work published, synchronously, as the taggregate did: its<br/>
    /// participation handlers run on the calling thread, which runs only handlers registered in their synchronous form, and an<br/>
    /// exactly-once tevent's outbox rows are written by synchronous commands, in the unit of work's transaction.</summary>
+   ///<remarks>It publishes through <see cref="ITaggregateTeventPublisher"/>, since <see cref="IUnitOfWorkTeventPublisher"/> refuses a<br/>
+   /// taggregate's tevent: the publication is the same.</remarks>
    internal void Dispatch(ITaggregateTevent<ITaggregateTevent> tevent)
    {
       AssertHasNotPrepared();
-      _unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(tevent);
+      _unitOfWork.Resolve<ITaggregateTeventPublisher>().Publish(tevent);
    }
 
    internal void AssertHasNotPrepared() =>
