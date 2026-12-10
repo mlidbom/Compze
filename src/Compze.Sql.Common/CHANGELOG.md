@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.17.4-alpha
 
+- **Built against Compze.SystemCE 0.1.0-beta,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), where the conveniences of Compze.Internals.SystemCE that it uses moved. Nothing a consumer of this package sees changed.
 - Internal: releasing a database process lock whose session something else closed first, such as a test database pool disposed with the container of what holds the lock, throws, saying how to compose it instead, where it failed with the driver's "Connection must be Open". Nothing changes for consumers otherwise.
 
 ## 0.17.3-alpha
