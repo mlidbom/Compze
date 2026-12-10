@@ -909,21 +909,27 @@ function C-Get-CompzeUpgradeReport {
     function DescribeVersionThatPairs($PackageLeftBehind, $ProjectAtTheRelease, $Release, [bool]$ReleaseCheckedThePackagesAgainstEachOther) {
         # The version of a package left behind, and no release checked, that pairs with the upgrade: the one the release
         # of the upgrade's version had, or, for a package its repository has no project of, the one its binding check
-        # checked beside it.
+        # checked beside it. Never an older version than the solution's: moving to it would be a downgrade, and that it
+        # pairs says nothing of the version the solution runs.
         $theRelease = "The release of $($Release.PackageId) $($Release.Version)"
         $itsReleases = "$($Release.Repository.Name)'s releases"
         if (-not $ProjectAtTheRelease) {
             $versionChecked = FindVersionTheBindingCheckChecked $Release.PackageId $Release.Version $PackageLeftBehind.PackageId
-            # bug: advises a downgrade when the version checked is older than the one the solution has, as "The release of
-            #   Compze.Must 0.15.0-alpha checked it at 0.24.0-internal: upgrade it to that version too" for a solution with
-            #   Compze.Internals.SystemCE 0.26.0-internal. An older version checked says nothing of whether the newer pairs.
-            if ($versionChecked -and [semver]$versionChecked -ne [semver]$PackageLeftBehind.Version) { return "$theRelease checked it at $(FormatVersions $PackageLeftBehind.PackageId @($versionChecked)): upgrade it to that version too." }
-            return "$theRelease had no project $($PackageLeftBehind.PackageId), so the report knows no version of it that pairs with the upgrade."
+            if (-not $versionChecked -or [semver]$versionChecked -eq [semver]$PackageLeftBehind.Version) { return "$theRelease had no project $($PackageLeftBehind.PackageId), so the report knows no version of it that pairs with the upgrade." }
+            $theReleaseCheckedIt = "$theRelease checked it at $(FormatVersions $PackageLeftBehind.PackageId @($versionChecked))"
+            if ([semver]$versionChecked -lt [semver]$PackageLeftBehind.Version) { return DescribeOnlyAnOlderVersionPairs $theReleaseCheckedIt $PackageLeftBehind }
+            return "${theReleaseCheckedIt}: upgrade it to that version too."
         }
         $versionAtTheRelease = FormatVersions $PackageLeftBehind.PackageId @($ProjectAtTheRelease.Version)
         if ([semver]$ProjectAtTheRelease.Version -eq [semver]$PackageLeftBehind.Version) { return "$theRelease had it at this version, but came before $itsReleases checked the packages against each other." }
+        if ([semver]$ProjectAtTheRelease.Version -lt [semver]$PackageLeftBehind.Version) { return DescribeOnlyAnOlderVersionPairs "$theRelease had it at $versionAtTheRelease" $PackageLeftBehind }
         if ($ReleaseCheckedThePackagesAgainstEachOther) { return "$theRelease checked it at ${versionAtTheRelease}: upgrade it to that version too." }
         return "$theRelease had it at $versionAtTheRelease, though it came before $itsReleases checked the packages against each other: upgrade it to that version too."
+    }
+
+    function DescribeOnlyAnOlderVersionPairs([string]$WhatTheReleaseHad, $PackageLeftBehind) {
+        # For a release that had or checked a package left behind only at a version older than the solution's.
+        return "$WhatTheReleaseHad, older than the solution's $(FormatVersions $PackageLeftBehind.PackageId @($PackageLeftBehind.Version)), so no release checked the pair at the versions the solution runs, and the report knows no version of it that pairs with the upgrade."
     }
 
     function DescribeBuiltAgainst($PackageLeftBehind) {
