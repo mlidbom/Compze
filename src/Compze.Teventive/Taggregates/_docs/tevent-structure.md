@@ -1,5 +1,14 @@
 # The structure of a taggregate's tevents
 
+> [!NOTE]
+> The rules on this page are under review. Until they are settled, their warnings, CompzeTeventive0001 to
+> CompzeTeventive0008, are off by default. A line for each in your `.editorconfig` turns it on:
+>
+> ```ini
+> [*.cs]
+> dotnet_diagnostic.CompzeTeventive0001.severity = warning
+> ```
+
 A taggregate's tevents say what happened to it, and subscribers rely on that: a subscriber to a tevent type gets every tevent
 of that type, and nothing else. That holds only while each tevent of a taggregate is one the taggregate published, declared
 where the taggregate's tevents are declared. So a taggregate's tevents keep to a structure:
@@ -11,7 +20,7 @@ where the taggregate's tevents are declared. So a taggregate's tevents keep to a
 * **Each of its tevent interfaces is nested in its root tevent interface,** or in a level below the root, and is a level
   below the one it is nested in.
 
-Compze.Teventive's package gives your compiler analyzers that warn of each deviation from this structure, with no setup, in every project that references the package, itself or through another package.
+Compze.Teventive's package gives your compiler analyzers that warn of each deviation from this structure, in every project that references the package, itself or through another package: off by default for now, as the note above says.
 Each warning says what is wrong and what to do instead, and links to its section below.
 
 ## The parts of the structure

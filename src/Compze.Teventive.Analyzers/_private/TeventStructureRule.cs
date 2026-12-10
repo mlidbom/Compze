@@ -20,6 +20,8 @@ static class TeventStructureRule
           message,
           Category,
           DiagnosticSeverity.Warning,
-          isEnabledByDefault: true,
+          //wip: off by default until Magnus has signed off on the rules, which are Teventive's fundamental design rules (Magnus,
+          //   2026-12-10, topic d593be2e349e429d812d579a654bbc6e). Compze's own build turns them on in the repository's .editorconfig.
+          isEnabledByDefault: false,
           helpLinkUri: $"{ThePageOnTheStructure}#{id}");
 }

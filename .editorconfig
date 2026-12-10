@@ -67,3 +67,14 @@ dotnet_diagnostic.CA1303.severity = none # Take literal strings for messages fro
 dotnet_diagnostic.CA2201.severity = none # Maybe, In principle one should create a new specific Exception every place where one throws one. But unless there is reason to believe that catching that specific exception is meaningful.....
 dotnet_diagnostic.VSTHRD003.severity = none # Avoid awaiting foreign tasks: it guards against deadlocks with Visual Studio's JoinableTaskFactory main-thread scheduler, which Compze doesn't use. Awaiting the task of a TaskCompletionSource or a gate is how Compze's async code waits (Magnus, 2026-11-24).
 
+
+#Compze.Teventive's warnings of the structure of a taggregate's tevents are off by default until Magnus has signed off on the rules
+#(2026-12-10, topic d593be2e349e429d812d579a654bbc6e). Compze's own code keeps to them, so its build turns them on.
+dotnet_diagnostic.CompzeTeventive0001.severity = warning
+dotnet_diagnostic.CompzeTeventive0002.severity = warning
+dotnet_diagnostic.CompzeTeventive0003.severity = warning
+dotnet_diagnostic.CompzeTeventive0004.severity = warning
+dotnet_diagnostic.CompzeTeventive0005.severity = warning
+dotnet_diagnostic.CompzeTeventive0006.severity = warning
+dotnet_diagnostic.CompzeTeventive0007.severity = warning
+dotnet_diagnostic.CompzeTeventive0008.severity = warning
