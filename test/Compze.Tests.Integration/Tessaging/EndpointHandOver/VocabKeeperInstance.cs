@@ -1,16 +1,11 @@
-using System.Diagnostics;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting.SameMachine;
 using Compze.Internals.SystemCE.TransactionsCE;
-using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
-using Compze.Teventive.MemoryImageStateStore.MicrosoftSql.Wiring;
-using Compze.Teventive.MemoryImageStateStore.MySql.Wiring;
-using Compze.Teventive.MemoryImageStateStore.PostgreSql.Wiring;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
@@ -112,14 +107,6 @@ sealed class VocabKeeperInstance : IAsyncDisposable
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder builder) =>
-         builder.ConfigurePersistence(registrar => TheMemoryImageStateStoresSqlLayer(registrar.CurrentTestsEndpointPersistence(builder.Configuration.Id.ToString())));
-
-      static IComponentRegistrar TheMemoryImageStateStoresSqlLayer(IComponentRegistrar registrar) => TestEnv.SqlLayer switch
-      {
-         SqlLayer.MsSql => registrar.MsSqlMemoryImageStateStoreSqlLayer(),
-         SqlLayer.MySql => registrar.MySqlMemoryImageStateStoreSqlLayer(),
-         SqlLayer.PgSql => registrar.PgSqlMemoryImageStateStoreSqlLayer(),
-         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
-      };
+         builder.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(builder.Configuration.Id.ToString()).CurrentTestsMemoryImageStateStoresSqlLayer());
    }
 }
