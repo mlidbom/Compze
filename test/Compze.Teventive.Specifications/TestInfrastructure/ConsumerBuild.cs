@@ -160,8 +160,8 @@ static class ConsumerBuild
       var compzeTeventivesAnalyzers = AnalyzersIn(Path.Combine(AppContext.BaseDirectory, "Compze.Teventive.Analyzers.dll"));
       var compzeTessagingAbstractionsAnalyzers = AnalyzersIn(Path.Combine(AppContext.BaseDirectory, "Compze.Tessaging.Abstractions.Analyzers.dll"));
       sdkAnalyzers.Must().NotBeEmpty();
-      compzeTeventivesAnalyzers.Must().HaveCount(4);
-      compzeTessagingAbstractionsAnalyzers.Must().HaveCount(2);
+      compzeTeventivesAnalyzers.Must().HaveCount(3);
+      compzeTessagingAbstractionsAnalyzers.Must().HaveCount(4);
       return [..sdkAnalyzers, ..compzeTeventivesAnalyzers, ..compzeTessagingAbstractionsAnalyzers];
    }
 
