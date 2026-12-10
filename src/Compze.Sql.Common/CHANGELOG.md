@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.1-alpha
 
+- **Internal: a synchronous command that a cancellation token interrupts,** for Compze.Teventive.TeventStore's get for update. Nothing a consumer of this package sees changed.
 - **Reading who holds a database process lock, or asks for it, no longer waits for a connection only units of work can give back:** the read runs on a session of the locks' own pool, "Compze process locks". It ran on the database's pool, which units of work hold their transactions' connections from, so a take refused inside a unit of work, as a memory image state store's first load can be, waited for a second connection until the pool timed out, and failed with the driver's timeout instead of the refusal naming the holder.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.32.0-internal (was 0.30.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

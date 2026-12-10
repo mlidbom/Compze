@@ -77,10 +77,15 @@ Changing it:
   one completes. It throws an `ArgumentOutOfRangeException` if no store holds a user with that id.
 - **`TryGetForUpdate`** returns false instead. The unit of work holds the taggregate's lock either way, so that no other
   unit of work can add it before this one completes.
+- **Each get for update takes an optional `CancellationToken`.** Cancelling it ends a wait for a taggregate another unit
+  of work holds, with an `OperationCanceledException`, and rolls the unit of work back, even when the code that called
+  catches the exception. Pass the token of the work the unit of work does, such as a handler's, so that stopping the
+  work doesn't wait for the taggregate.
 - **Each store keeps the unit of work's instance apart in its own way.** The memory image state store copies the
   taggregate through its snapshot, and locks it until the unit of work completes: another unit of work waits for the
-  lock at most 30 seconds, then throws a `TimeoutException`. Two units of work that each wait for a lock the other holds
-  wait until one of them gives up. When the unit of work commits, its copy is what readers get. The tevent store
+  lock until it is free, or until its own transaction ends, which throws a `TransactionException`. Two units of work
+  that each wait for a lock the other holds wait until one of their transactions times out. When the unit of work
+  commits, its copy is what readers get. The tevent store
   builds the instance from the history, under the database's update lock, and writes each tevent to the database as it
   is published, inside the transaction.
 - **A unit of work that throws rolls back,** and the taggregates are as they were.
@@ -132,7 +137,9 @@ asynchronous traffic before enabling it in production. [Socket inline completion
   nothing, as an id that no store holds does. So it does for every lookup by id: `GetForUpdate`, `TryGetForUpdate` and
   a reference's `Current` too.
 - **`ITaggregateStoreBulkReader.ReferencesToAll<User>()`** gives a reference, as below, to every user, in no particular
-  order. It is a scan of every user the store holds.
+  order. It is a scan of every user the store holds. Given an interface or a base class, it reads every class kept that
+  is one: an `INote` that a vocab and a sentence class implement reads both. The tevent store reads through one only
+  when one class alone of those declared for it is one.
 
 An instance is one version of a taggregate's state, and a commit that changes the taggregate replaces it: an instance
 held across units of work goes stale. What code holds across units of work is an `ITaggregateReference<User>`, which

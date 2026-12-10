@@ -28,8 +28,8 @@ The **100 async declarations** include overloads, interface and concrete declara
 
 ## Callers' tokens added in December 2026
 
-Items 8 through 13 below are done: each seam takes its caller's token. Compze.Tessaging's and Compze.Hosting's changelogs
-list the public members that changed.
+Items 8 through 14 below are done: each seam takes its caller's token. Compze.Tessaging's, Compze.Hosting's and
+Compze.Teventive's changelogs list the public members that changed.
 
 - **Starting.** `IEndpoint.StartAsync` and `IEndpointHost.StartAsync` take a token. It reaches the wait for an earlier
   start or stop, the peer memory's load, the inbox's recovery scan and the first convergence on the registry. A cancelled
@@ -43,6 +43,11 @@ list the public members that changed.
   registration can now take. The independent navigator commits nothing once the token is cancelled.
 - **Administration.** `IAdministrationNavigator` takes a token to the inbox's reads and the retry's turn and write. A
   retry the endpoint has recorded completes, cancelled or not.
+- **Taggregate update locks.** `ITaggregateStoreUpdater.GetForUpdate`, `TryGetForUpdate` and their async forms take a
+  token to the wait for the lock: the memory image's own lock, and the tevent store's lock in the database. A cancelled
+  get for update rolls its unit of work back, even when the caller catches the exception. Compze calls neither with a
+  token of its own: the tevent store's typermedia tuery for update is a synchronous handler, and a synchronous tuery
+  handler registration receives no token.
 
 ## Pieces of work, in priority order
 
@@ -63,7 +68,7 @@ Each row can be assigned with its black-box specification. The send, inbox, deli
 | 11 | **Done.** Observation queue drain. The standalone `ILocalTessagingEngine` and the endpoint await observer queues. Coordinate endpoint ownership with topic 40. | Cancel a caller’s wait while an observer is executing. Its resources remain available until it exits. A subsequent drain observes completion. |
 | 12 | **Done.** Local typermedia. Carry a new local caller token through both local navigators and handler execution. | Cancel inside a strictly local handler, through both an independent call and an existing unit of work. |
 | 13 | **Done.** Endpoint administration. Carry the local administration caller’s token into failed-tessage paging and retry admission. | Block a page read or a retry turn and cancel. A retry already committed remains committed. |
-| 14 | Taggregate update locks. Pass the caller token through `ITaggregateStoreUpdater` and both store implementations. | Hold a taggregate for update and cancel a second waiter, including one for an absent id. A third unit of work can acquire the same id after release. |
+| 14 | **Done.** Taggregate update locks. Pass the caller token through `ITaggregateStoreUpdater` and both store implementations. | Hold a taggregate for update and cancel a second waiter, including one for an absent id. A third unit of work can acquire the same id after release. |
 | 15 | Async locks. Add contender cancellation to `IAsyncLockCE` and `IThrowOnReentrancyAsyncLock`. | Cancel one waiter. The holder finishes, a later contender succeeds, and both reentrancy rules still hold. |
 | 16 | Test gates. Thread a test token through `IThreadGate`, its visitor and both gates of `IGatedCodeSection`. | Cancel a visitor at the entrance and at the exit. Check queue counts, gate state and the next visitor’s passage. |
 | 17 | Performance-test turn. Let `TimeAsserter` cancel lock acquisition and retry pauses. | Cancel a performance test queued behind another. No timed action starts and the holder keeps its turn. |

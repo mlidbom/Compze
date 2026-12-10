@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.22.0-alpha
 
+- **A get for update stops waiting for a taggregate another unit of work holds when the caller's token is cancelled,** as Compze.Teventive's taggregate stores now promise, with an `OperationCanceledException` that carries the token.
 - **Breaking: a typed lookup of an id the store holds as another class finds nothing, where it threw,** as Compze.Teventive's taggregate stores now promise. Getting such an id for update copies nothing, and takes the id's lock, as for an id the store doesn't hold.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.25.0-alpha (was 0.24.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
