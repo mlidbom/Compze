@@ -167,6 +167,9 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.ISubscriptionTermTevent>("bdb62f14-2696-41f5-83fa-46c144258b38")
          .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.ISubscriptionTermTevent.IEnded>("fe17cedc-b706-4347-a92a-77e9c09e46b8")
          .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.SubscriptionTermTevent>("5980be96-d495-4685-91c3-c9785697249d")
-         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.SubscriptionTermTevent.Ended>("cb0f41e9-dca6-4ce5-9462-74e892610a11");
+         .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.SubscriptionTermTevent.Ended>("cb0f41e9-dca6-4ce5-9462-74e892610a11")
+         .Map<WithOneConnectionPerDatabase.An_exactly_once_handler_holding_its_claim.Keep>("2cebb050-f8a3-4c8e-ae58-e7055cf12ac4")
+         .Map<WithOneConnectionPerDatabase.An_exactly_once_handler_holding_its_claim.IKeptTevent>("0a9e19d6-474b-411a-af44-88f4fb0dbd66")
+         .Map<WithOneConnectionPerDatabase.An_exactly_once_handler_holding_its_claim.KeptTevent>("37bcbfb3-d37e-405d-b3c4-00cf68d5bd9f");
    }
 }
