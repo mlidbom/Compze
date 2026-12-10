@@ -55,7 +55,8 @@ public class When_an_inbox_write_acknowledgement_is_lost
          resolver.Resolve<TessageHandlerRoster>(), resolver.Resolve<IScopeFactory>(), storage, runner,
          RetryPolicy.GiveUpAfter(TimeSpan.Zero), administration, Receiver.Id, resolver.Resolve<InboxClock>());
       await using var inbox = new Inbox(engine, storage, resolver.Resolve<TeventObservationDispatcher>(), administration, runner, map, serializer, resolver.Resolve<FatalFailures>(), resolver.Resolve<EndpointConfiguration>());
-      await inbox.StartAsync(CancellationToken.None);
+      await inbox.OpenAsync(CancellationToken.None);
+      inbox.StartHandling();
       var sender = new EndpointId(Guid.NewGuid());
       await ReceiveAsync(head, 1);
       await ReceiveAsync(tail, 2);

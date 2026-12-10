@@ -44,6 +44,21 @@ sealed class PgSqlDatabaseProcessLocks : DatabaseServerProcessLocks<NpgsqlConnec
       AddParameter(command, "LockKey", KeyOf(command, lockName));
    }
 
+   ///<remarks><c>pg_locks</c> lists every session's advisory locks. An advisory lock keyed by a 64-bit integer shows its key's high and low<br/>
+   /// 32 bits as <c>classid</c> and <c>objid</c>, with <c>objsubid</c> 1, and the database it was taken in as <c>database</c>.</remarks>
+   protected override void SetUpTheTestOfWhetherHeld(DbCommand command, string lockName)
+   {
+      command.CommandText = """
+                            SELECT CASE WHEN EXISTS(
+                               SELECT 1 FROM pg_locks
+                               WHERE locktype = 'advisory' AND objsubid = 1 AND granted
+                                 AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                                 AND ((classid::bigint << 32) | objid::bigint) = @LockKey)
+                            THEN 1 ELSE 0 END
+                            """;
+      AddParameter(command, "LockKey", KeyOf(command, lockName));
+   }
+
    protected override string RecordTheHolderSql =>
       $"""
        INSERT INTO {Holders.TableName} ({Holders.LockName}, {Holders.Holder}) VALUES (@{Holders.LockName}, @{Holders.Holder})

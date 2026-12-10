@@ -46,6 +46,14 @@ partial class PgSqlEndpointCatalogSqlLayer(IPgSqlConnectionPool connectionFactor
 
    public async Task<string?> ProcessLockHolderAsync(string lockName) => await _processLocks.HolderOfAsync(lockName).caf();
 
+   public async Task<ITessagingSqlLayer.ProcessLockAskingTake> TryTakeProcessLockAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitingAtMost, Action<Exception> onLockLostWhileHeld, CancellationToken cancellationToken)
+   {
+      var take = await _processLocks.TryTakeAskingItsHolderAsync(lockName, purpose, waitingAtMost, onLockLostWhileHeld, cancellationToken).caf();
+      return new ITessagingSqlLayer.ProcessLockAskingTake(take.Hold, take.TimeItAsked);
+   }
+
+   public async Task<string?> WhoAsksForTheProcessLockAsync(string lockName, CancellationToken cancellationToken) => await _processLocks.WhoAsksForAsync(lockName, cancellationToken).caf();
+
    async Task<IReadOnlyList<ITessagingSqlLayer.EndpointCatalogEntry>> EntriesAsync(string filterClause, Action<NpgsqlCommand> addFilterParameter) =>
       await _connectionFactory.UseCommandAsync(
          async command =>

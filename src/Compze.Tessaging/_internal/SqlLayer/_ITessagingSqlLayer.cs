@@ -8,6 +8,7 @@ using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Contracts;
+using Compze.Threading;
 
 namespace Compze.Tessaging._internal.SqlLayer;
 
@@ -305,6 +306,18 @@ interface ITessagingSqlLayer
       /// released: the holding database session dying under a live holder — the domain database unreachable from this process.</summary>
       Task<IAsyncDisposable?> TryTakeProcessLockAsync(string lockName, string purpose, Action<Exception> onLockLostWhileHeld);
 
+      ///<summary>As <see cref="TryTakeProcessLockAsync"/>, but when another live process holds the lock, asks it to hand the lock over,<br/>
+      /// and waits at most <paramref name="waitingAtMost"/> for it: refused when it still holds the lock by then. The ask is the lock's<br/>
+      /// asking lock, a process lock of its own beside it, which this process holds while it waits, and which<br/>
+      /// <see cref="WhoAsksForTheProcessLockAsync"/> finds. While another process asks, this one waits for that ask to end before it<br/>
+      /// asks, within the same wait. <paramref name="cancellationToken"/> cancels the wait.</summary>
+      Task<ProcessLockAskingTake> TryTakeProcessLockAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitingAtMost, Action<Exception> onLockLostWhileHeld, CancellationToken cancellationToken);
+
+      ///<summary>Who asks for the process lock named <paramref name="lockName"/>, with <see cref="TryTakeProcessLockAskingItsHolderAsync"/>:<br/>
+      /// what for, which process, on which machine, and since when. Null when none asks. Takes nothing. <paramref name="cancellationToken"/><br/>
+      /// cuts the look short, its connection's opening and its statements included.</summary>
+      Task<string?> WhoAsksForTheProcessLockAsync(string lockName, CancellationToken cancellationToken);
+
       ///<summary>Who last recorded itself as the holder of the process lock named <paramref name="lockName"/>, as it took it: what for, which<br/>
       /// process, on which machine, and since when. Read when a claim is refused, which means the lock is held, so it names the live<br/>
       /// holder; null when that holder took the lock this instant and hasn't recorded itself yet.</summary>
@@ -315,6 +328,19 @@ interface ITessagingSqlLayer
       //todo: Removing an endpoint's storage = dropping its prefixed table-set and deleting its catalog entry (refused while
       //its process lock is held). Part of the future administration design - see
       //src/Compze.Tessaging/dev_docs/WIP/peer-administration.md - and awaits its first consumer.
+   }
+
+   ///<summary>How a take of a process lock that asks its holder to hand it over ended<br/>
+   /// (<see cref="IEndpointCatalogSqlLayer.TryTakeProcessLockAskingItsHolderAsync"/>): with the lock held (<see cref="Hold"/>), or refused,<br/>
+   /// either once it had asked the holder for <see cref="TimeItAsked"/>, or without ever asking, as another process asked for the lock all<br/>
+   /// the time it waited.</summary>
+   public class ProcessLockAskingTake(IAsyncDisposable? hold, TimeSpan? timeItAsked)
+   {
+      ///<summary>The hold of the lock: null when the take was refused. Disposing it releases the lock.</summary>
+      internal IAsyncDisposable? Hold { get; } = hold;
+
+      ///<summary>How long the take asked the lock's holder to hand it over before it was refused: null when it took the lock, or never asked.</summary>
+      internal TimeSpan? TimeItAsked { get; } = timeItAsked;
    }
 
    ///<summary>One endpoint's row in the domain database's endpoint catalog: its name and identity (see <see cref="IEndpointCatalogSqlLayer"/>).</summary>

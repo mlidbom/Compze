@@ -135,6 +135,10 @@ partial class Inbox
          /// endpoint's previous process left unhandled, which must have its place in the line first, being older.</summary>
          internal void StartAdmittingTessagesSentToItself() => _implementation.Update(implementation => implementation.StartAdmittingTessagesSentToItself());
 
+         ///<summary>Starts dispatching what the line holds, in its order: once the admission of the tessages the endpoint sends itself<br/>
+         /// has opened, behind what the recovery scan took into the line, and once the endpoint's work when claimed has run.</summary>
+         internal void StartHandling() => _implementation.Update(implementation => implementation.StartHandling());
+
          ///<summary>Begins admitting a tessage the endpoint sends itself, <paramref name="whatItAdmits"/>, which <paramref name="sendersTransaction"/><br/>
          /// writes, and which ends as that transaction does — see <see cref="AdmissionOfATessageSentToItself"/>. Throws before the admission<br/>
          /// opens (<see cref="StartAdmittingTessagesSentToItself"/>), and once it has closed (<see cref="StopAdmittingTessagesSentToItselfAsync"/>).</summary>
@@ -303,14 +307,15 @@ partial class Inbox
             /// tried again, and no waiting tessage can be dispatched until one of them is. A tessage that keeps its place in the<br/>
             /// order and waits to be tried again holds up the waiting tessages that keep theirs. A waiting tessage whose sender<br/>
             /// hasn't committed counts as one that can be dispatched: its sender's end makes it ready, or withdraws it.</summary>
-            internal bool IsDrained => RecoveryIsStillLoadingTheLine
+            internal bool IsDrained => !_handlingHasStarted
                                     || ExecutingCount == _waitingToBeTriedAgainCount
                                        && _tessagesWaitingToExecute.All(it => !HasCapacityFor(it) || IsHeldUpByTheExecutingTessageKeepingItsPlace(it));
 
-            ///<summary>A recovered handler can send the endpoint a tommand or schedule a tevent. It may start only
-            /// once self-admission has opened behind the recovered rows. If recovery fails, none of them has started
-            /// and the next endpoint process recovers them.</summary>
-            bool RecoveryIsStillLoadingTheLine => _admissionOfTessagesSentToItself == AdmissionOfTessagesSentToItself.NotYetOpen;
+            ///<summary>False until the endpoint starts handling (<see cref="StartHandling"/>): nothing is dispatched until then. A recovered<br/>
+            /// handler can send the endpoint a tommand or schedule a tevent, so handling starts only once the admission of the tessages the<br/>
+            /// endpoint sends itself has opened behind the recovered rows. If recovery fails, none of them has started, and the next endpoint<br/>
+            /// process recovers them. And it starts only once the endpoint's work when claimed has run, which its handlers may rely on.</summary>
+            bool _handlingHasStarted;
             internal int WaitingCount => _tessagesWaitingToExecute.Count;
             internal int ExecutingCount => _executing.Count;
 
@@ -336,7 +341,7 @@ partial class Inbox
             /// committed. Other streams don't wait for it.</remarks>
             internal HandlerExecutionTask? FirstDispatchableTessage()
             {
-               if(RecoveryIsStillLoadingTheLine || _dispatchingStopped) return null;
+               if(!_handlingHasStarted || _dispatchingStopped) return null;
                var aTessageSentToItselfKeepingItsPlaceAwaitsItsSendersCommit = false;
                foreach(var waiting in _tessagesWaitingToExecute)
                {
@@ -405,6 +410,13 @@ partial class Inbox
             {
                State.Assert(_admissionOfTessagesSentToItself == AdmissionOfTessagesSentToItself.NotYetOpen);
                _admissionOfTessagesSentToItself = AdmissionOfTessagesSentToItself.Open;
+            }
+
+            internal void StartHandling()
+            {
+               State.Assert(_admissionOfTessagesSentToItself == AdmissionOfTessagesSentToItself.Open,
+                            () => $"Handling starts once the admission of the tessages the endpoint sends itself has opened behind what the recovery scan took into the line, and before the endpoint's stop closes it. It is {_admissionOfTessagesSentToItself}.");
+               _handlingHasStarted = true;
             }
 
             internal void BeginAdmittingATessageSentToItself(AdmissionOfATessageSentToItself admission)

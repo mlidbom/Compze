@@ -54,6 +54,9 @@ partial class Inbox
       /// <see cref="Coordinator.StartAdmittingTessagesSentToItself"/>.</summary>
       internal void StartAdmittingTessagesSentToItself() => _coordinator.StartAdmittingTessagesSentToItself();
 
+      ///<summary>Starts dispatching what the line holds — see <see cref="Coordinator.StartHandling"/>.</summary>
+      internal void StartHandling() => _coordinator.StartHandling();
+
       ///<summary>Begins admitting a tessage the endpoint sends itself — see <see cref="Coordinator.BeginAdmittingATessageSentToItself"/>.</summary>
       internal Coordinator.AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself(string whatItAdmits, Transaction sendersTransaction) =>
          _coordinator.BeginAdmittingATessageSentToItself(whatItAdmits, sendersTransaction);

@@ -29,6 +29,27 @@ interface IDatabaseProcessLocks
    ///<summary>As <see cref="TryTake(string,string,WaitTimeout,Action{Exception})"/>, holding no thread while it waits.</summary>
    Task<IDatabaseProcessLockHold?> TryTakeAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld);
 
+   ///<summary>As <see cref="TryTakeAsync"/>, asking the lock's holder to let go of it, should another hold it: while it waits, it holds the<br/>
+   /// lock's asking lock, a lock of its own beside it, which a holder that watches for an ask finds with <see cref="WhoAsksForAsync"/>. What<br/>
+   /// it came to, <see cref="AskingTake"/> tells: the hold, or whether and how long it asked before it was refused.<br/>
+   /// <paramref name="cancellationToken"/> cancels the wait.</summary>
+   ///<remarks>It asks only when another holds the lock as it begins. While another asks for the same lock, it waits for that ask to end<br/>
+   /// before it asks, within the same <paramref name="waitTimeout"/>. Taking the asking lock records this process as its holder, for<br/>
+   /// <paramref name="purpose"/> once the lock's holder lets go of it, which is what <see cref="WhoAsksForAsync"/> reads.</remarks>
+   ///<remarks>The ask ends before this returns, however it ends: taken, refused, cancelled or failed. Before the hold is handed out, the server<br/>
+   /// has released the asking lock, which ending its session alone does only once the server notices the session's end: a new holder that<br/>
+   /// watches for an ask would otherwise find its own meanwhile, and let go to no one. Should ending the ask fail, the take hands out no hold,<br/>
+   /// and throws away the session that took the lock too, throwing every failure.</remarks>
+   ///<remarks>While it asks, a ping keeps the asking session alive, as it keeps a held lock's, so that what reaps idle sessions, such as a<br/>
+   /// cloud database gateway, doesn't end the ask however long the wait: <paramref name="waitTimeout"/> may be minutes. Should the ping find<br/>
+   /// the session dead, the server may still hold the ask, so the take hands out no hold either, and throws.</remarks>
+   Task<AskingTake> TryTakeAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, CancellationToken cancellationToken);
+
+   ///<summary>Who asks for the lock named <paramref name="lockName"/>, with <see cref="TryTakeAskingItsHolderAsync"/>: what it asks for it for,<br/>
+   /// which process it is, on which machine, and since when. Null when none asks. Takes nothing, so it can be asked as often as a holder<br/>
+   /// watches for an ask. <paramref name="cancellationToken"/> cuts it short, the opening of its connection and its statements included.</summary>
+   Task<string?> WhoAsksForAsync(string lockName, CancellationToken cancellationToken);
+
    ///<summary>Takes the lock named <paramref name="lockName"/> for <paramref name="purpose"/>, as <see cref="TryTakeAsync"/> does, runs<br/>
    /// <paramref name="whileHeld"/> on the database session that holds it, then releases it: whether it ran, false when another holder still<br/>
    /// held the lock once <paramref name="waitTimeout"/> had passed. <paramref name="cancellationToken"/> cancels the wait. For work that<br/>

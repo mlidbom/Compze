@@ -4,6 +4,11 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.17.3-alpha
+
+- Internal: a database process lock can be taken asking its holder to let go of it, and its holder can learn who asks, for Compze.Tessaging's endpoints that hand over between processes. Nothing changes for consumers.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.20.0-alpha (was 0.19.1-alpha), Compze.Internals.SystemCE 0.28.0-internal (was 0.24.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.17.2-alpha
 
 - Internal: SQL that is constant is declared so, and comparisons go through Compze.Internals.SystemCE's ordinal helpers. Nothing changes for consumers.

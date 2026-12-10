@@ -1,12 +1,17 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Globalization;
 using System.Transactions;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.Logging;
+using Compze.Threading;
 using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Exceptions;
+using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging._internal.SqlLayer;
 
@@ -14,12 +19,14 @@ namespace Compze.Tessaging._private.EndpointCatalog;
 
 static class EndpointProcessLockRegistrar
 {
-   internal static IComponentRegistrar EndpointProcessLock(this IComponentRegistrar @this) =>
+   ///<summary>Registers the endpoint's process lock: one that, when <paramref name="handOverWaitingAtMost"/> is given, has its claim ask the<br/>
+   /// process holding it to hand it over, and wait at most that long, and watches for another process asking for it once it holds it.</summary>
+   internal static IComponentRegistrar EndpointProcessLock(this IComponentRegistrar @this, WaitTimeout? handOverWaitingAtMost) =>
       @this.Register(Singleton.For<EndpointProcessLock>()
                               .CreatedBy((ITessagingSqlLayer.IEndpointCatalogSqlLayer catalog,
                                           EndpointConfiguration endpoint,
                                           FatalFailures fatalFailures)
-                                            => new EndpointProcessLock(catalog, endpoint, fatalFailures)));
+                                            => new EndpointProcessLock(catalog, endpoint, fatalFailures, handOverWaitingAtMost)));
 }
 
 ///<summary>The endpoint's process lock: the enforcement of "an endpoint runs in exactly one process at a time", a process lock of the<br/>
@@ -33,11 +40,19 @@ static class EndpointProcessLockRegistrar
 /// released by the infrastructure, so the endpoint's next process claims it with no waiting and no manual cleanup.<br/>
 /// Every catalog act suppresses the ambient transaction: the lock is its own act — enlisting a claim in a business<br/>
 /// transaction would defer it to that transaction's commit.</remarks>
+///<remarks>An endpoint that hands over between processes (<see cref="ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) claims the<br/>
+/// lock asking its holder to hand it over, and waiting for it: the ask is the lock's asking lock, which the claim holds while it waits.<br/>
+/// Once it holds the lock, it watches for another process asking for it, with <see cref="AskerOnceAskedAsync"/>.</remarks>
 class EndpointProcessLock
 {
+   ///<summary>How long a watch for an ask waits between its looks: the longest a process that asks for the endpoint waits for its holder to<br/>
+   /// learn of it. Each look is one statement that takes nothing.</summary>
+   static readonly TimeSpan TimeBetweenTheLooksForAnAsk = TimeSpan.FromMilliseconds(500);
+
    readonly ITessagingSqlLayer.IEndpointCatalogSqlLayer _catalog;
    readonly EndpointConfiguration _endpoint;
    readonly FatalFailures _fatalFailures;
+   readonly WaitTimeout? _handOverWaitingAtMost;
 
    IAsyncDisposable? _hold;
    internal bool IsHeld => Volatile.Read(ref _hold) != null &&
@@ -52,29 +67,165 @@ class EndpointProcessLock
 
    internal EndpointProcessLock(ITessagingSqlLayer.IEndpointCatalogSqlLayer catalog,
                                 EndpointConfiguration endpoint,
-                                FatalFailures fatalFailures)
+                                FatalFailures fatalFailures,
+                                WaitTimeout? handOverWaitingAtMost)
    {
       _catalog = catalog;
       _endpoint = endpoint;
       _fatalFailures = fatalFailures;
+      _handOverWaitingAtMost = handOverWaitingAtMost;
    }
+
+   ///<summary>Whether the endpoint hands over between processes: its claim asks the lock's holder to hand it over, and once it holds the<br/>
+   /// lock, it hands itself over when another process asks.</summary>
+   internal bool HandsOverBetweenProcesses => _handOverWaitingAtMost != null;
 
    ///<summary>The name of the process lock in the domain database of the endpoint named <paramref name="endpointName"/>.</summary>
    internal static string LockNameOf(string endpointName) => $"Compze.Tessaging.Endpoint:{endpointName}";
 
    string LockName => LockNameOf(_endpoint.Name);
 
-   public async Task AcquireAsync() =>
+   ///<summary>Claims the lock: at once, or, for an endpoint that hands over between processes, asking the process holding it to hand it<br/>
+   /// over, and waiting for it. Throws <see cref="EndpointAlreadyRunningInAnotherProcessException"/> when another process still holds it.</summary>
+   ///<param name="cancellationToken">Cancels a claim that waits for a hand-over, which then holds nothing.</param>
+   public async Task AcquireAsync(CancellationToken cancellationToken) =>
       await TransactionScopeCe.ExecuteAsync(async () =>
       {
          await _catalog.InitAsync().caf();
          await RegisterTheEndpointInTheCatalogAsync().caf();
          //Taking the lock records its holder in the same act, so a live lock and its recorded holder are one fact: a process
          //refused here reads this holder's identity, never a blank left by a gap between taking the lock and recording it.
-         _hold = await _catalog.TryTakeProcessLockAsync(LockName, $"running the endpoint {_endpoint.Name}", ReportTheLockLostWhileHeld).caf();
-         if(_hold == null) await ThrowRefusedBecauseALiveProcessHoldsTheLockAsync().caf();
-         else HeldByThisProcess.TryAdd(_hold, 0);
+         if(_handOverWaitingAtMost is {} waitingAtMost) await TakeTheLockAskingItsHolderAsync(waitingAtMost, cancellationToken).caf();
+         else await TakeTheLockAsync().caf();
       }, TransactionScopeOption.Suppress).caf();
+
+   ///<summary>Takes the lock at once, or throws <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, naming the live process that holds it.</summary>
+   async Task TakeTheLockAsync()
+   {
+      if(await _catalog.TryTakeProcessLockAsync(LockName, Purpose, ReportTheLockLostWhileHeld).caf() is not {} hold)
+         throw new EndpointAlreadyRunningInAnotherProcessException(
+            $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is already running in another process: its process lock is held {await HeldByAsync().caf()}. "
+          + "The lock is held by a live process - a dead one's lock is released by the infrastructure - so there is nothing to wait out. "
+          + "An endpoint runs in exactly one process at a time; two processes claiming it is a misconfiguration, typically a double deployment. "
+          + $"Processes that take the endpoint over from each other declare {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}.");
+      KeepTheHold(hold);
+   }
+
+   ///<summary>Takes the lock asking the process that holds it to hand the endpoint over, waiting at most <paramref name="waitingAtMost"/>, or<br/>
+   /// throws <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, saying how the take was refused: once it asked, and how long, or<br/>
+   /// without asking, as another process asked all the time it waited. <paramref name="cancellationToken"/> cancels the wait.</summary>
+   async Task TakeTheLockAskingItsHolderAsync(WaitTimeout waitingAtMost, CancellationToken cancellationToken)
+   {
+      var take = await _catalog.TryTakeProcessLockAskingItsHolderAsync(LockName, Purpose, waitingAtMost, ReportTheLockLostWhileHeld, cancellationToken).caf();
+      if(take.Hold is {} hold)
+      {
+         KeepTheHold(hold);
+         return;
+      }
+
+      var heldBy = await HeldByAsync().caf();
+      throw new EndpointAlreadyRunningInAnotherProcessException(take.TimeItAsked is {} timeItAsked
+         ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which didn't answer this process's ask to hand the endpoint over "
+         + $"within the {InSeconds(timeItAsked)} this process asked: its process lock is still held {heldBy}. A process that runs the endpoint answers only if it "
+         + $"declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}, and answers by stopping, disposing its "
+         + "container and then releasing the lock, which may take longer: 30 seconds to drain, and up to two minutes to dispose its container."
+         : $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which this process never asked to hand the endpoint over: another "
+         + $"process asked for it all the {InSeconds(waitingAtMost.Value)} this one waits, and a process asks only once another's ask has ended. Its process lock "
+         + $"is held {heldBy}.");
+
+      static string InSeconds(TimeSpan time) => string.Create(CultureInfo.InvariantCulture, $"{time.TotalSeconds:0.#} seconds");
+   }
+
+   ///<summary>Keeps <paramref name="hold"/>, the hold of the lock this process took, until it releases it.</summary>
+   void KeepTheHold(IAsyncDisposable hold)
+   {
+      _hold = hold;
+      HeldByThisProcess.TryAdd(hold, 0);
+   }
+
+   ///<summary>Whom the lock is held by, as the holder it took it recorded, for a refusal: so it is held, by a live process.</summary>
+   async Task<string> HeldByAsync() =>
+      //The holder is recorded in the same act as taking the lock, so a live holder reads back non-null - a null here is the one
+      //remaining sliver: another process took the lock this instant and has not finished recording itself yet. Named as that.
+      await _catalog.ProcessLockHolderAsync(LockName).caf() ?? "by a process that took the lock this instant and is still recording itself";
+
+   string Purpose => $"running the endpoint {_endpoint.Name}";
+
+   ///<summary>Waits until another process asks for the endpoint, claiming it with <see cref="ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>,<br/>
+   /// and returns who asks, as it recorded itself. It looks every <see cref="TimeBetweenTheLooksForAnAsk"/>, with one statement that takes<br/>
+   /// nothing. <paramref name="stopWatching"/> ends the wait, cutting a look under way short, with an <see cref="OperationCanceledException"/>.</summary>
+   ///<remarks>A look that fails, as when the domain database can't be reached for a while, is logged, and the watch looks again: a failed<br/>
+   /// look only delays a hand-over, and an endpoint that can't see an ask still serves. Losing the lock itself is what stops the endpoint, as a<br/>
+   /// fatal failure. The log tells of a run of failed looks once, and again of each failure that differs, and of the look that succeeds again<br/>
+   /// (<see cref="FailedLooksForAnAsk"/>).</remarks>
+   internal async Task<string> AskerOnceAskedAsync(CancellationToken stopWatching)
+   {
+      var failedLooks = new FailedLooksForAnAsk(_endpoint);
+      while(true)
+      {
+         await Task.Delay(TimeBetweenTheLooksForAnAsk, stopWatching).caf();
+         if(await WhoAsksAsync(failedLooks, stopWatching).caf() is {} asker) return asker;
+      }
+   }
+
+   ///<summary>Who asks for the endpoint, as one look of <see cref="AskerOnceAskedAsync"/> finds: null when none does, or when the look failed,<br/>
+   /// which it tells <paramref name="failedLooks"/> of. <paramref name="stopWatching"/> cuts the look short, with an<br/>
+   /// <see cref="OperationCanceledException"/>.</summary>
+   async Task<string?> WhoAsksAsync(FailedLooksForAnAsk failedLooks, CancellationToken stopWatching)
+   {
+      try
+      {
+         var asker = await _catalog.WhoAsksForTheProcessLockAsync(LockName, stopWatching).caf();
+         failedLooks.ALookSucceeded();
+         return asker;
+      }
+#pragma warning disable CA1031 // One failed look of a watch that goes on: it is logged once per run of failures, and the next look comes within the interval.
+      catch(Exception failure)
+#pragma warning restore CA1031
+      {
+         //A driver may report a statement its token cut short as a failure of its own, as SqlClient does with a SqlException.
+         stopWatching.ThrowIfCancellationRequested();
+         failedLooks.TellOf(failure);
+         return null;
+      }
+   }
+
+   ///<summary>The failed looks of one watch for an ask (<see cref="AskerOnceAskedAsync"/>), which it tells the log of once per run of them,<br/>
+   /// rather than twice a second: the first failure of a run, each later one that differs from the failure told before it, and the look that<br/>
+   /// succeeds again. A failure differs from another when its type or its message does, so a message that holds a time or an id tells of each.</summary>
+   ///<remarks>One watch looks once at a time, so its failed looks are told of one at a time.</remarks>
+   sealed class FailedLooksForAnAsk
+   {
+      //todo:compze: Compze.Internals.SystemCE's IFailuresToldOncePerRun, the wish on topic eef92eeb9ec94391a357b76f5f1d9164, would tell the
+      //   failures of any work done over and over once per run. Once Compze has it, the watch uses it, and this class goes.
+      readonly EndpointConfiguration _endpoint;
+      Exception? _toldLast;
+      int _failedLooksInTheRun;
+      readonly Stopwatch _sinceTheRunBegan = new();
+
+      internal FailedLooksForAnAsk(EndpointConfiguration endpoint) => _endpoint = endpoint;
+
+      ///<summary>Tells the log of <paramref name="failure"/>, a look's, if it begins a run of failed looks or differs from the failure told before it.</summary>
+      internal void TellOf(Exception failure)
+      {
+         if(_failedLooksInTheRun++ == 0) _sinceTheRunBegan.Restart();
+         if(_toldLast is {} toldLast && toldLast.GetType() == failure.GetType() && toldLast.Message == failure.Message) return;
+
+         this.Log().Error(failure, _toldLast == null
+                                      ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) failed to look for another process asking for it. It looks again every {TimeBetweenTheLooksForAnAsk}, and the log tells again only of a failure that differs, and of the look that succeeds."
+                                      : $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) still fails to look for another process asking for it, now differently, after {_failedLooksInTheRun - 1} failed looks over {_sinceTheRunBegan.Elapsed}.");
+         _toldLast = failure;
+      }
+
+      ///<summary>Tells the log that a look has succeeded, if it ends a run of failed looks.</summary>
+      internal void ALookSucceeded()
+      {
+         if(_toldLast == null) return;
+         this.Log().Info($"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) looks for another process asking for it again, after {_failedLooksInTheRun} failed looks over {_sinceTheRunBegan.Elapsed}.");
+         _toldLast = null;
+         _failedLooksInTheRun = 0;
+      }
+   }
 
    //Ownership belongs to the process until explicit release. If a stopping phase cannot join its writers,
    //collecting a disposed endpoint must not finalize its lock file or database connection under those writers.
@@ -113,17 +264,6 @@ class EndpointProcessLock
       var entryForThisId = await _catalog.GetEntryByEndpointIdAsync(_endpoint.Id).caf();
       State.Assert(entryForThisId == null,
                    () => $"Endpoint id {_endpoint.Id} is registered in this domain database's endpoint catalog under the name '{entryForThisId!.EndpointName}', but this endpoint claims the name '{_endpoint.Name}'. The name keys the endpoint's table-set: renaming an endpoint means decommissioning the old storage, never silently re-keying it.");
-   }
-
-   async Task ThrowRefusedBecauseALiveProcessHoldsTheLockAsync()
-   {
-      var holder = await _catalog.ProcessLockHolderAsync(LockName).caf();
-      //The holder is recorded in the same act as taking the lock, so a live holder reads back non-null - a null here is the one
-      //remaining sliver: another process took the lock this instant and has not finished recording itself yet. Named as that.
-      throw new EndpointAlreadyRunningInAnotherProcessException(
-         $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is already running in another process: its process lock is held {holder ?? "by a process that took the lock this instant and is still recording itself"}. "
-       + "The lock is held by a live process - a dead one's lock is released by the infrastructure - so there is nothing to wait out. "
-       + "An endpoint runs in exactly one process at a time; two processes claiming it is a misconfiguration, typically a double deployment.");
    }
 
    void ReportTheLockLostWhileHeld(Exception sessionDeath) =>

@@ -94,7 +94,9 @@ instance in the listening phase, before the instance announces or discovers anyt
 (`EndpointAlreadyRunningInAnotherProcessException`; specified by
 `Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id`). Two of its instances meet only when they keep their
 state in different domain databases, a misconfiguration under which neither is the endpoint: whichever meets the other
-stops, as before this change.
+stops, as before this change. One that hands over between processes has the new instance wait for the old one to stop
+and hand it over, so the two never run at once either:
+[an exactly-once endpoint hands over between processes](DONE/an-exactly-once-endpoint-hands-over-between-processes.md).
 
 ## Two instances in one process
 

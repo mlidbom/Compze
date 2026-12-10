@@ -12,6 +12,7 @@ using Compze.Tessaging.TessageBus.AtLeastOnce;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.Tessaging.TessageBus._private;
+using Compze.Threading;
 
 namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 
@@ -27,6 +28,8 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    ExactlyOnce.RetryPolicy? _retryPolicy;
    DirectoryInfo? _folderOfTheTommandRunnerLocks;
    DirectoryInfo? _folderOfTheTommandRunnerLocksOfTests;
+   WaitTimeout? _handOverWaitingAtMost;
+   readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenClaimed = [];
 
    ///<summary>Has a testing host keep the endpoint's tommand runner locks in <paramref name="folder"/>, unless the endpoint declares a folder of<br/>
    /// its own with <see cref="KeepTheTommandRunnerLocksIn"/>: the host's environment configures the endpoint before the endpoint declares itself.</summary>
@@ -88,6 +91,51 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       return this;
    }
 
+   ///<summary>Has the endpoint hand over between its processes, as when a new version of the application replaces the running one: a new<br/>
+   /// process's start asks the process that runs the endpoint to hand it over, and waits at most <paramref name="waitingAtMost"/> for it.<br/>
+   /// Once running, the endpoint hands itself over when another process asks: it stops, as <see cref="IEndpoint.StopAsync"/> does, disposes<br/>
+   /// its container, then releases its process lock, and <see cref="IEndpoint.Stopped"/> completes. So the new process finds free whatever<br/>
+   /// the old one's container held, such as a memory image state store, once its start holds the endpoint. Declared at most once.</summary>
+   ///<remarks>Every process of the endpoint that should take it over, or give it up, declares it: a process that doesn't is refused at once<br/>
+   /// while another runs the endpoint, and isn't asked, as it doesn't watch for an ask. Asking and watching work through the endpoint's<br/>
+   /// domain database, so the processes may run on different machines.</remarks>
+   ///<remarks><paramref name="waitingAtMost"/> is positive and finite, and must cover the running process's whole stop: its 30 seconds to<br/>
+   /// drain, and its container's disposal, which waits for writes still under way, with up to two minutes of its own. A start whose wait<br/>
+   /// runs out first fails, with <see cref="Exceptions.EndpointAlreadyRunningInAnotherProcessException"/>, naming the process that still runs<br/>
+   /// the endpoint. While another process asks for the endpoint, a start waits for that ask to end before it asks, within the same wait.<br/>
+   /// Cancelling the start's token ends the wait.</remarks>
+   ///<remarks>The endpoint disposes its container on a thread-pool thread. An application whose components are bound to one thread, such as<br/>
+   /// a UI thread, can't have its endpoint hand over.</remarks>
+   public ExactlyOnceEndpointBuilder HandsOverBetweenProcesses(WaitTimeout waitingAtMost)
+   {
+      //review-naming: HandsOverBetweenProcesses, and its parameter waitingAtMost (design study, topic adf313065cef41478d1a9e7dea3364ba).
+      AssertStillComposing();
+      State.Assert(_handOverWaitingAtMost is null, () => "The endpoint already declared that it hands over between processes: it declares it once.");
+      Argument.Assert(!waitingAtMost.IsInfinite && waitingAtMost.Value > TimeSpan.Zero,
+                      () => "A start that asks for the endpoint waits for the process running it to stop and hand it over: as long as that process's whole stop may take, and no longer. "
+                          + "So it waits some time, and not without end, which would hide a process that never hands over, such as one that doesn't declare it, and keep every other process that asks meanwhile waiting behind it.");
+      _handOverWaitingAtMost = waitingAtMost;
+      return this;
+   }
+
+   ///<summary>Runs <paramref name="work"/> as the endpoint starts, once it has claimed the endpoint: work that must run while this process<br/>
+   /// alone runs the endpoint, and before the endpoint handles anything or listens, such as a memory image state store's first load. Several<br/>
+   /// run in the order declared. A <paramref name="work"/> that throws fails the start, which then stops the endpoint.</summary>
+   ///<remarks><paramref name="work"/> gets the endpoint's resolver and the start's cancellation token, which a concurrent stop cancels too.</remarks>
+   ///<remarks>It runs once the endpoint has loaded the peers it has met and its storage is ready, so what it publishes or sends in a unit<br/>
+   /// of work is delivered as from any other: exactly once, in order, and the tommands the endpoint sends itself behind what its previous<br/>
+   /// process left unhandled. But the endpoint meets its peers anew only once it has started: a tevent the work publishes reaches the<br/>
+   /// subscribers the endpoint has met before, and a tommand it sends binds to a handler the endpoint has met before, or else waits out the<br/>
+   /// endpoint's patience and fails.</remarks>
+   public ExactlyOnceEndpointBuilder WhenClaimed(Func<IRootResolver, CancellationToken, Task> work)
+   {
+      //review-naming: WhenClaimed, and its parameter work (design study, topic adf313065cef41478d1a9e7dea3364ba). It was OnceClaimed, which
+      //   reads as "one time" as well as "as soon as" (compze-owner-rep's review, 2026-12-10). Others weighed: AfterClaiming, BeforeServing.
+      AssertStillComposing();
+      _workWhenClaimed.Add(work);
+      return this;
+   }
+
    //todo:review: This just dealing in an IComponentRegistrar feels questionable
    ///<summary>Declares the domain database this endpoint joins — where the domain data its executions touch lives, and where<br/>
    /// its durable vertical lives with it. Declared exactly once, with a database package's named extensions, such as<br/>
@@ -123,7 +171,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       Registrar.Register(Registrar.IsRegistered<EndpointTableNumbering>()
                             ? Singleton.For<EndpointTableSet>().CreatedBy((EndpointTableNumbering numbering) => numbering.TableSetFor(Configuration))
                             : Singleton.For<EndpointTableSet>().Instance(tablesNamedAfterTheEndpoint));
-      Registrar.EndpointProcessLock()
+      Registrar.EndpointProcessLock(_handOverWaitingAtMost)
                .Outbox()
                .Inbox()
                .UnitOfWorkTommandSender()
@@ -135,7 +183,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       BuildEndpoint(container =>
       {
          TakeItsPlaceInItsDomainDatabaseNow(container);
-         return new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry);
+         return new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry, [.._workWhenClaimed]);
       });
 
    ///<summary>Has the endpoint take its place in its domain database as it is built, rather than as it starts: its <see cref="EndpointTableSet"/>,<br/>

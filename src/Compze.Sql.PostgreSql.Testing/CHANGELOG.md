@@ -4,6 +4,11 @@ All notable changes to Compze.Sql.PostgreSql.Testing will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.12.7-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.20.0-alpha (was 0.19.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.PostgreSql 0.12.2-alpha (was 0.12.1-alpha), Compze.Sql.Testing 0.11.7-alpha (was 0.11.6-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.12.6-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.PostgreSql 0.12.1-alpha (was 0.12.0-alpha), Compze.Sql.Testing 0.11.6-alpha (was 0.11.5-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

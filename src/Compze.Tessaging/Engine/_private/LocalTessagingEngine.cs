@@ -99,8 +99,11 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
    /// container, this throws what only a disposal reports: all the stop failed on when the disposal started it, else what the stop<br/>
    /// failed on after <see cref="Stopped"/> reported a fatal failure, and the fatal failures reported after the stop. A stop still<br/>
    /// waiting after its final join throws its <see cref="TimeoutException"/>, and the container disposes its components all the same.</remarks>
+   ///<remarks>The stop of a hand-over disposes its endpoint's container itself, once it has stopped the engine, and waits for that<br/>
+   /// disposal before it ends: so this doesn't wait for that stop, which would wait for itself.</remarks>
    async Task StopForTheContainersDisposalAsync()
    {
+      if(_stopping?.StartedBy == StopStarter.AHandOver) return;
       var stopping = StartOrJoinTheStopAsync(StopStarter.Disposal, CancellationToken.None);
       await stopping.caf(ConfigureAwaitOptions.SuppressThrowing);
       if(_wire != null) return;

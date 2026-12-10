@@ -43,10 +43,17 @@ public interface IEndpoint : IAsyncDisposable
    /// cancelled, then throws the failure. A stopped endpoint never starts again: build a new one from its declaration. A start<br/>
    /// refused its claim, such as with <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, acquired nothing and<br/>
    /// stops nothing: the endpoint can be started again.</remarks>
+   ///<remarks>An exactly-once endpoint that hands over between processes<br/>
+   /// (<see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) claims itself asking the process that runs it, if<br/>
+   /// one does, to hand it over, and waits for it, as long as it declares. Once an exactly-once endpoint is claimed and its storage is<br/>
+   /// ready, and before it handles anything or listens, it runs the work its declaration gives with<br/>
+   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.WhenClaimed"/>. Should another process ask for it once it is claimed, before the<br/>
+   /// start completes, it hands itself over to that process at once: the start throws an exception that says so, and <see cref="Stopped"/><br/>
+   /// completes once the hand-over has ended.</remarks>
    ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint had<br/>
-   /// started, and the endpoint has stopped; or a concurrent stop interrupted the start.</exception>
+   /// started, and the endpoint has stopped; or a concurrent stop, such as a call of <see cref="StopAsync"/>, interrupted the start.</exception>
    ///<exception cref="TimeoutException">The stop of a cancelled start still had work running five seconds after it was cancelled:<br/>
    /// see <see cref="StopAsync"/>.</exception>
    Task StartAsync(CancellationToken cancellationToken = default);
@@ -59,6 +66,15 @@ public interface IEndpoint : IAsyncDisposable
    /// the lock is itself a possible fatal failure. Unhandled tessages stay in storage for the next start.</remarks>
    ///<remarks>A fatal failure the endpoint stopped on by itself is reported here alone: disposing the endpoint doesn't throw<br/>
    /// it again.</remarks>
+   ///<remarks>An exactly-once endpoint that hands itself over to another process, as one declared with<br/>
+   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/> does when one asks for it, stops as<br/>
+   /// <see cref="StopAsync"/> does, disposes its container, then releases its process lock: this completes after all of it, so an<br/>
+   /// application can end its process on it. What that stop fails on is reported here alone, as for a fatal failure. Disposing the<br/>
+   /// endpoint afterwards disposes nothing more, and throws only what disposal always throws, such as failures on background threads.<br/>
+   /// The container's disposal and the release have two minutes of their own, apart from the stop's 30 seconds to drain: a hand-over<br/>
+   /// that takes longer is logged as it overruns, keeps the lock until its disposal has ended, and then faults this with a<br/>
+   /// <see cref="TimeoutException"/>. Once the stop is forced, by a cancelled token or a fatal failure, the hand-over has no more than<br/>
+   /// the five-second final join, as the stop's other work has: a fatal failure during a slow disposal then faults this at once.</remarks>
    Task Stopped { get; }
 
    ///<summary>Stops the endpoint for good, driving its lifecycle phases in the reverse order of <see cref="StartAsync"/>: retract<br/>
@@ -83,7 +99,8 @@ public interface IEndpoint : IAsyncDisposable
    /// runs tueries.</remarks>
    ///<remarks>The whole endpoint has 30 seconds to drain. Cancelling <paramref name="cancellationToken"/> or a fatal<br/>
    /// failure ends the grace period early, signals active calls and inbox tries, and stops new inbox dispatch. If the work<br/>
-   /// still owns resources five seconds later, the attempt throws <see cref="TimeoutException"/> naming the phase.<br/>
+   /// still owns resources five seconds later, the disposal of its container in a hand-over to another process included, the<br/>
+   /// attempt throws <see cref="TimeoutException"/> naming the phase.<br/>
    /// A fatal failure faults <see cref="Stopped"/> at that point. Stopping continues while the work holds its scopes.<br/>
    /// Disposal can be retried after that work ends if an earlier disposal timed out.</remarks>
    ///<param name="cancellationToken">Ends the graceful drain and requests cancellation of handlers.</param>

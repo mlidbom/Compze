@@ -185,6 +185,25 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
 - **One process at a time.** An exactly-once endpoint runs in one process at a time: starting it in a second process
   fails with `EndpointAlreadyRunningInAnotherProcessException`. The lock that ensures it dies with its process, so after
   a crash the endpoint can start again at once.
+- **Handing over to a new process.** An exactly-once endpoint declared with `HandsOverBetweenProcesses(waitingAtMost)`
+  hands itself over when a new process of it starts, as when a new version of an application replaces the running one.
+  The new process's start asks the running one, through the endpoint's database, so the two may run on different
+  machines, and waits at most `waitingAtMost`. Asked, the running endpoint stops as `StopAsync` does, disposes its
+  container, then releases its process lock, and its `Stopped` task completes: the application ends its process on it.
+  The new process's start then claims the endpoint, and finds free whatever the old one's container held, such as a
+  [memory image state store](~/Compze/Teventive/Taggregates/_docs/the-memory-image-state-store.md). Tessages the old
+  process hadn't handled are handled by the new one, in their order. Each process that should take the endpoint over,
+  or give it up, declares it: one that doesn't is refused at once, as above, and isn't asked. `waitingAtMost` is finite,
+  and must cover the running process's whole stop: its 30 seconds of grace, and its container's disposal, which has up
+  to two minutes of its own. A start refused once it asked says the running process didn't answer; one that waited
+  behind another process's ask all the time says it never asked. A process asked while its own start still runs, such
+  as during its `WhenClaimed` work (below), hands the endpoint over at once: its start throws an exception that says so.
+- **Work when claimed.** `WhenClaimed(work)` runs `work` as the endpoint starts, once its process holds the endpoint
+  and its storage is ready, and before it handles anything or listens: work that must run while that process alone runs
+  the endpoint, and before any handler, such as a memory image state store's first load. What the work publishes or
+  sends in a unit of work is delivered as from any other, the tommands the endpoint sends itself behind what its
+  previous process left unhandled. It reaches the peers the endpoint has met before: it meets them anew only once it has
+  started. Work that throws fails the start, which stops the endpoint.
 - **A best-effort endpoint started again while it runs.** A best-effort endpoint has no such lock, so a new instance of
   it can start while the old one still runs, as in a handover to a new process. When the two meet through the registry
   they share, the instance that started last runs on, and the registry lists it alone. The other one stops: its

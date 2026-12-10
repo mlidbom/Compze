@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Transactions;
+using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Threading.Tasks;
 using Compze.Sql.Common._private.ProcessLocks;
@@ -46,7 +47,8 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       _sessionsThatHoldLocks = sessionsThatHoldLocks;
    }
 
-   ///<summary>Whether the driver reported an interrupted keepalive as a database error during release.</summary>
+   ///<summary>Whether the driver reports a command that a cancellation interrupted as this database error, rather than as an<br/>
+   /// <see cref="OperationCanceledException"/>: a keepalive interrupted by the release, or a take interrupted by its caller's token.</summary>
    protected virtual bool IsCommandCancellation(DbException failure) => false;
 
    ///<summary>Creates the holder table, <see cref="Holders.TableName"/>, unless it exists: the engine's schema manager does, once.</summary>
@@ -58,6 +60,10 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
 
    ///<summary>Sets up <paramref name="command"/>, on the session that holds it, to release the lock named <paramref name="lockName"/>.</summary>
    protected abstract void SetUpTheRelease(DbCommand command, string lockName);
+
+   ///<summary>Sets up <paramref name="command"/>, on a connection of the database's own pool, to test whether a session holds the lock named<br/>
+   /// <paramref name="lockName"/>, taking nothing: its scalar is 1 when one does, and 0 when none does.</summary>
+   protected abstract void SetUpTheTestOfWhetherHeld(DbCommand command, string lockName);
 
    ///<summary>The command that records <c>@Holder</c> as the holder of the lock named <c>@LockName</c> in the holder table, adding its row or<br/>
    /// changing it.</summary>
@@ -117,6 +123,92 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          ? TheHoldOfTheLockOn(session, lockName, onLostWhileHeld)
          : null;
 
+   public async Task<AskingTake> TryTakeAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, CancellationToken cancellationToken)
+   {
+      var waited = Stopwatch.StartNew();
+      if(await SessionThatTookTheLockAsync(lockName, purpose, WaitTimeout.Zero, cancellationToken).caf() is {} free) return AskingTake.Taken(TheHoldOfTheLockOn(free, lockName, onLostWhileHeld));
+
+      var askingLockName = AskingLockNameOf(lockName);
+      if(await SessionThatTookTheLockAsync(askingLockName, $"{purpose}, once its holder lets go of it", TheRestOf(waitTimeout, waited), cancellationToken).caf() is not {} asking)
+         return AskingTake.RefusedWhileAnotherAsked;
+
+      var asked = Stopwatch.StartNew();
+      return await SessionThatTookTheLockOnceAskedAsync(asking, askingLockName, lockName, purpose, TheRestOf(waitTimeout, waited), cancellationToken).caf() is {} taken
+                ? AskingTake.Taken(TheHoldOfTheLockOn(taken, lockName, onLostWhileHeld))
+                : AskingTake.RefusedOnceAsked(asked.Elapsed);
+   }
+
+   ///<summary>A session that took the lock named <paramref name="lockName"/> while <paramref name="asking"/> held its asking lock, named<br/>
+   /// <paramref name="askingLockName"/>: or null if the lock's holder still held it once <paramref name="waitTimeout"/> had passed. The ask is<br/>
+   /// held as a lock is (<see cref="DatabaseProcessLockSession"/>), so a ping keeps its session alive however long the wait lasts: what reaps<br/>
+   /// idle sessions, such as a cloud database gateway, would otherwise end it. However the wait ends, it ends the ask: it releases the asking<br/>
+   /// lock, which the server has released once the release returns. Should the wait or the ask's end fail, or the ask's session die meanwhile,<br/>
+   /// it throws away the session that took the lock too, if one did, and throws every failure: no hold is handed out while the ask may still<br/>
+   /// be held.</summary>
+   async Task<TConnection?> SessionThatTookTheLockOnceAskedAsync(TConnection asking, string askingLockName, string lockName, string purpose, WaitTimeout waitTimeout, CancellationToken cancellationToken)
+   {
+      Exception? theAsksSessionDied = null;
+      TConnection? taken = null;
+      var failures = new FailureGatherer();
+      //The ask's hold releases the ask with a statement as it is disposed: ending the asking session alone releases it only once the server
+      //notices the session's end. The outer run gathers what that disposal fails on, the inner what the wait fails on.
+      await failures.RunAsync(async () =>
+      {
+         var ask = TheHoldOfTheLockOn(asking, askingLockName, sessionDeath => theAsksSessionDied = sessionDeath);
+         await using(ask.caf()) await failures.RunAsync(async () => taken = await SessionThatTookTheLockAsync(lockName, purpose, waitTimeout, cancellationToken).caf()).caf();
+      }).caf();
+      if(theAsksSessionDied is {} sessionDeath) failures.Add(TheAskMayStillBeHeld(sessionDeath));
+      if(failures.Count != 0 && taken is {} takenButNotHandedOut) await failures.RunAsync(() => _sessionsThatHoldLocks.ThrowAwayAsync(takenButNotHandedOut).AsTask()).caf();
+      failures.ThrowIfAny($"Taking the database process lock \"{lockName}\" asking its holder to let go of it failed in several of its steps: waiting for the lock, ending the ask, and throwing away the session that took the lock.");
+      return taken;
+
+      InvalidOperationException TheAskMayStillBeHeld(Exception sessionDeath) =>
+         new($"The database session that held this process's ask for the database process lock \"{lockName}\" died while it waited for the lock's holder to let go of it, so the server may hold the ask still. No hold is handed out while it may: holding the lock, this process would find its own ask, and let go of the lock to no one.", sessionDeath);
+   }
+
+   ///<remarks>On a connection of the database's own pool, outside any ambient transaction: the test and the read of the record hold no lock.</remarks>
+   public async Task<string?> WhoAsksForAsync(string lockName, CancellationToken cancellationToken)
+   {
+      var askingLockName = AskingLockNameOf(lockName);
+      DatabaseProcessLockHolder.AssertIsALockName(askingLockName);
+      EnsureTheHolderTableExists();
+      return await TransactionScopeCe.SuppressAmbientAsync(async () =>
+      {
+         var session = await _databasesConnections.OpenAsync(cancellationToken).caf();
+         await using(session.caf())
+         {
+            if(!await IsHeldAsync(session, askingLockName, cancellationToken).caf()) return null;
+            //An asker records itself as it takes the asking lock, so a null here is one that took it this instant.
+            return await HolderOfAsync(session, askingLockName, cancellationToken).caf() ?? "by a process that asked for it this instant and is still recording itself";
+         }
+      }).caf();
+   }
+
+   ///<summary>The name of the asking lock of the lock named <paramref name="lockName"/>: see <see cref="IDatabaseProcessLocks.TryTakeAskingItsHolderAsync"/>.</summary>
+   static string AskingLockNameOf(string lockName) => $"Asking for {lockName}";
+
+   ///<summary>Whether a session holds the lock named <paramref name="lockName"/>, as <paramref name="session"/>, a connection of the database's<br/>
+   /// own pool, finds by testing it, which takes nothing. <paramref name="cancellationToken"/> cuts the test short.</summary>
+   async Task<bool> IsHeldAsync(TConnection session, string lockName, CancellationToken cancellationToken)
+   {
+      var test = session.CreateCommand();
+      await using(test.caf())
+      {
+         SetUpTheTestOfWhetherHeld(test, lockName);
+         var answer = await test.ExecuteScalarAsync(cancellationToken).caf();
+         return answer is null or DBNull
+                   ? throw FailedToAnswer()
+                   : Convert.ToInt64(answer, CultureInfo.InvariantCulture) switch
+                   {
+                      1 => true,
+                      0 => false,
+                      _ => throw FailedToAnswer()
+                   };
+
+         InvalidOperationException FailedToAnswer() => new($"Testing whether a session holds the database process lock \"{lockName}\" failed instead of answering: it returned {answer ?? "null"}.");
+      }
+   }
+
    ///<remarks>The session is never given back to its driver pool, as <paramref name="whileHeld"/> may leave anything on it, such as a<br/>
    /// setting, a temporary table or a lock of its own: it is thrown away. Should <paramref name="whileHeld"/> throw, the session's end<br/>
    /// releases the lock, as the release itself might fail on what <paramref name="whileHeld"/> left behind.</remarks>
@@ -161,6 +253,11 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          await using(record.caf()) await record.ExecuteNonQueryAsync(cancellationToken).caf();
          isHandedOut = true; //The caller owns the session now: it holds the lock by holding the session.
          return session;
+      }
+      catch(DbException failure) when(cancellationToken.IsCancellationRequested && IsCommandCancellation(failure))
+      {
+         //SqlClient reports a command that cancellationToken interrupted as a database error, not as a cancellation.
+         throw new OperationCanceledException(failure.Message, failure, cancellationToken);
       }
       finally
       {
@@ -221,17 +318,21 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       return await TransactionScopeCe.SuppressAmbientAsync(async () =>
       {
          var session = await _databasesConnections.OpenAsync(CancellationToken.None).caf();
-         await using(session.caf())
-         {
-            var read = session.CreateCommand();
-            await using(read.caf())
-            {
-               read.CommandText = ReadTheHolderSql;
-               AddParameter(read, Holders.LockName, lockName);
-               return await read.ExecuteScalarAsync().caf() as string;
-            }
-         }
+         await using(session.caf()) return await HolderOfAsync(session, lockName, CancellationToken.None).caf();
       }).caf();
+   }
+
+   ///<summary>The holder of the lock named <paramref name="lockName"/>, as the holder table records it, read on <paramref name="session"/>.<br/>
+   /// <paramref name="cancellationToken"/> cuts the read short.</summary>
+   static async Task<string?> HolderOfAsync(TConnection session, string lockName, CancellationToken cancellationToken)
+   {
+      var read = session.CreateCommand();
+      await using(read.caf())
+      {
+         read.CommandText = ReadTheHolderSql;
+         AddParameter(read, Holders.LockName, lockName);
+         return await read.ExecuteScalarAsync(cancellationToken).caf() as string;
+      }
    }
 
    DbCommand RecordTheHolderCommand(DbConnection session, string lockName, string holder)
@@ -275,4 +376,10 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       var timeLeft = waitTimeout.Value - waited.Elapsed;
       return timeLeft > TimeSpan.Zero ? timeLeft : null;
    }
+
+   ///<summary>What is left of <paramref name="waitTimeout"/> once <paramref name="waited"/> has run: none once it has all passed.</summary>
+   static WaitTimeout TheRestOf(WaitTimeout waitTimeout, Stopwatch waited) =>
+      waitTimeout.IsInfinite ? waitTimeout
+      : waitTimeout.Value > waited.Elapsed ? new WaitTimeout(waitTimeout.Value - waited.Elapsed)
+      : WaitTimeout.Zero;
 }

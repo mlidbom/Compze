@@ -74,16 +74,22 @@ static class InboxRegistrar
       _republishingOfTheTessagesMarkedFailed = new RepublishingOfTheTessagesMarkedFailed(tessageStorage, typeMap, serializer, administrationTevents, taskRunner);
    }
 
-   public async Task StartAsync(CancellationToken cancellationToken)
+   public async Task OpenAsync(CancellationToken cancellationToken)
    {
-      this.Log().Info("Starting");
+      this.Log().Info("Opening");
       _handlerExecutionEngine.Start();
       await _storage.StartAsync().caf();
       await _handlerExecutionEngine.OpenTommandRunnerAsync(cancellationToken).caf();
       await ReEnqueueUnHandledTessagesAsync(cancellationToken).caf();
       _handlerExecutionEngine.StartAdmittingTessagesSentToItself();
+      this.Log().Info("Opened");
+   }
+
+   public void StartHandling()
+   {
+      _handlerExecutionEngine.StartHandling();
       _republishingOfTheTessagesMarkedFailed.Start();
-      this.Log().Info("Started");
+      this.Log().Info("Handling");
    }
 
    //The recovery scan: a hard crash between a tessage's admission and its handler-commit leaves the row UnHandled with no
