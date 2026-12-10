@@ -51,11 +51,11 @@ public class When_a_tuery_handler_outlives_forced_stop
 
       await declaration.ScopeSurvived.Task.WaitAsync(patience);
       (await InvokingAsync(() => endpoint.Stopped.WaitAsync(patience)).Must().ThrowAsync<TimeoutException>()).Which.Must().Be(failure);
-      //The handler finished and the lock was released even though nobody called stop again.
+      //The handler finished, so the host's disposal, retried, disposes the endpoint, which releases the lock, last.
+      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); //Throws nothing: the stop threw the timeout, and Stopped reported it.
       await using var successor = CurrentTestsEndpointHost.Create(root);
       successor.RegisterEndpoint(new Receiver());
       await successor.StartAsync();
-      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); //Throws nothing: the stop threw the timeout, and Stopped reported it.
    }
 
    sealed class Receiver : ExactlyOnceEndpointDeclaration<Receiver>, IEndpointIdentity
