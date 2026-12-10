@@ -14,7 +14,7 @@ public sealed class TommandHandlerResult
    public TommandHandlerResult(params IAtLeastOnceTessage[] tessages)
    {
       Argument.NotNull(tessages);
-      Tessages = tessages.ToArray();
+      Tessages = [..tessages];
       foreach(var tessage in Tessages)
       {
          Argument.Assert(tessage is IExactlyOnceTevent ^ tessage is IAtLeastOnceTommand,
