@@ -17,3 +17,18 @@ CompzeTeventive0005 | Design | Warning | TeventClassAnalyzer: a tevent class is 
 CompzeTeventive0006 | Design | Warning | TeventClassAnalyzer: a class implements the tevents of two taggregates
 CompzeTeventive0007 | Design | Warning | TeventPublishingAnalyzer: a taggregate's tevent is published from outside the taggregate
 CompzeTeventive0008 | Design | Warning | TeventInterfaceAnalyzer: a tevent interface extends the root of a taggregate's tevent hierarchy where no taggregate inherits that taggregate
+
+## Release 0.22.1
+
+### Changed Rules
+
+Rule ID | New Category | New Severity | Old Category | Old Severity | Notes
+--------|--------------|--------------|--------------|--------------|-------
+CompzeTeventive0001 | Design | Disabled | Design | Warning | Off by default until Magnus has signed off on the rules
+CompzeTeventive0002 | Design | Disabled | Design | Warning | Off by default until Magnus has signed off on the rules
+CompzeTeventive0003 | Design | Disabled | Design | Warning | Off by default until Magnus has signed off on the rules
+CompzeTeventive0004 | Design | Disabled | Design | Warning | Off by default until Magnus has signed off on the rules
+CompzeTeventive0005 | Design | Disabled | Design | Warning | Off by default until Magnus has signed off on the rules
+CompzeTeventive0006 | Design | Disabled | Design | Warning | Off by default until Magnus has signed off on the rules
+CompzeTeventive0007 | Design | Disabled | Design | Warning | Off by default until Magnus has signed off on the rules
+CompzeTeventive0008 | Design | Disabled | Design | Warning | Off by default until Magnus has signed off on the rules
