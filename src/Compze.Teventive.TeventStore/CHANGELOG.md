@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.17.7-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Tessaging 0.44.0-alpha (was 0.43.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.23.1-alpha (was 0.23.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.17.6-alpha
 
 - **Requires newer minor versions of other Compze packages:** Compze.Tessaging 0.43.1-alpha (was 0.41.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

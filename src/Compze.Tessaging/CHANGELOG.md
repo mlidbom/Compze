@@ -4,9 +4,13 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.44.0-alpha
+
+- **Breaking: `IUnitOfWorkTeventPublisher` and `IIndependentTeventPublisher` refuse a taggregate's tevent, wrapped in its wrapper tevent or not, with an `ArgumentException`,** from `Publish` and `PublishAsync` alike, as `PublishAt` already did. So does `TommandHandlerResult`, given one to publish when its tommand completes. Only the taggregate publishes its tevents: published from anywhere else, a taggregate's tevent changes no taggregate, and tells subscribers of a change that never happened. Compze.Teventive's warning CompzeTeventive0007 catches it at build time; the refusal also catches what the warning can't see, such as a tevent held as an `ITevent`. Have the taggregate publish it, or publish a plain tevent instead. A taggregate store publishes its taggregates' tevents as before, through a publisher of its own, from Compze.Teventive 0.23.1-alpha: upgrade Compze.Tessaging.Abstractions, Compze.Tessaging and Compze.Teventive together.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.20.0-alpha (was 0.19.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.43.1-alpha
 
-- **Breaking: `IUnitOfWorkTeventPublisher` and `IIndependentTeventPublisher` refuse a taggregate's tevent, wrapped in its wrapper tevent or not, with an `ArgumentException`,** from `Publish` and `PublishAsync` alike, as `PublishAt` already did. So does `TommandHandlerResult`, given one to publish when its tommand completes. Only the taggregate publishes its tevents: published from anywhere else, a taggregate's tevent changes no taggregate, and tells subscribers of a change that never happened. Compze.Teventive's warning CompzeTeventive0007 catches it at build time; the refusal also catches what the warning can't see, such as a tevent held as an `ITevent`. Have the taggregate publish it, or publish a plain tevent instead. A taggregate store publishes its taggregates' tevents as before, through a publisher of its own: upgrade Compze.Teventive with this version.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.19.0-alpha (was 0.18.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.43.0-alpha

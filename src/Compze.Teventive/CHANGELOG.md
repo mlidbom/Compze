@@ -4,9 +4,13 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.23.1-alpha
+
+- **Its taggregate stores publish their taggregates' tevents through a publisher of Tessaging's own,** since `IUnitOfWorkTeventPublisher` and `IIndependentTeventPublisher` refuse a taggregate's tevent as of Compze.Tessaging 0.44.0-alpha: upgrade Compze.Tessaging.Abstractions, Compze.Tessaging and Compze.Teventive together. The publication is the same: the participation handlers, then an exactly-once tevent's outbox rows, in the unit of work's transaction. CompzeTeventive0007's message says that the publisher refuses the tevent.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.20.0-alpha (was 0.19.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.23.0-alpha
 
-- **Its taggregate stores publish their taggregates' tevents through a publisher of Tessaging's own,** since `IUnitOfWorkTeventPublisher` and `IIndependentTeventPublisher` refuse a taggregate's tevent as of this release of Compze.Tessaging. The publication is the same: the participation handlers, then an exactly-once tevent's outbox rows, in the unit of work's transaction. CompzeTeventive0007's message says that the publisher refuses the tevent.
 - **The warnings of the structure of a taggregate's tevents check its rules as settled, and are on by default:** your build shows each deviation from them. A line in your `.editorconfig`'s `[*.cs]` section turns one off, such as `dotnet_diagnostic.CompzeTeventive0001.severity = none`. Any lines you added to turn them on can go. [The structure of a taggregate's tevents](https://compze.net/Compze/Teventive/Taggregates/_docs/tevent-structure.html) has a section for each.
   - **New, CompzeTeventive0009: one root per taggregate,** which directly extends `ITaggregateTevent` or `ITaggregateTeventWithIdentity`, or the root of the one taggregate its taggregate inherits. A level that directly extends `ITaggregateTevent` warns, and so does a root that extends the roots of two taggregates.
   - **CompzeTeventive0001: every other tevent interface of a taggregate is nested in its root.** It warns of the same code as before.
