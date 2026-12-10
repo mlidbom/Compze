@@ -45,7 +45,7 @@ public sealed class TeventInterfaceAnalyzer : DiagnosticAnalyzer
       OneRootPerTaggregate,
       $"'{{0}}' is nested in '{{1}}', a tevent interface of a taggregate's, yet directly extends '{{2}}', as only the root of a taggregate's tevents does. {WhatTheRootExtends} Remove '{{2}}' from what '{{0}}' extends.");
 
-   static readonly DiagnosticDescriptor ARootExtendsAnotherRootAndWhatARootOfItsOwnExtends = TeventStructureRule.Warning(
+   static readonly DiagnosticDescriptor ARootExtendsAnotherTaggregatesRootAndWhatOnlyARootExtends = TeventStructureRule.Warning(
       "CompzeTeventive0009",
       OneRootPerTaggregate,
       $"'{{0}}' extends '{{1}}', the root of another taggregate's tevents, and directly '{{2}}' too. {WhatTheRootExtends} Remove '{{2}}' from what '{{0}}' extends.");
@@ -60,7 +60,7 @@ public sealed class TeventInterfaceAnalyzer : DiagnosticAnalyzer
       OneRootPerTaggregate,
       "'{0}' extends '{1}' and '{2}', the roots of the tevents of two taggregates. The root of a taggregate's tevents extends the root of one other taggregate's at most: that of the taggregate its taggregate inherits, as a taggregate inherits one other at most. Every tevent of '{0}' reaches the subscribers of both, though one of those taggregates never published it. Have '{0}' extend the root of the taggregate its taggregate inherits, and no other. Where its taggregate has something to tell the subscribers of the other's tevents, have it publish a tevent of its own, which they subscribe to.");
 
-   static readonly DiagnosticDescriptor ARootExtendsNoRoot = TeventStructureRule.Warning(
+   static readonly DiagnosticDescriptor ARootExtendsNeitherITaggregateTeventNorAnotherRoot = TeventStructureRule.Warning(
       "CompzeTeventive0009",
       OneRootPerTaggregate,
       $"'{{0}}' is nested in no tevent interface of a taggregate's, so it is the root of a taggregate's tevents, yet it directly extends neither ITaggregateTevent nor ITaggregateTeventWithIdentity nor another taggregate's root. {WhatTheRootExtends} If '{{0}}' roots a taggregate's tevents, have it extend ITaggregateTevent or ITaggregateTeventWithIdentity, or, for a taggregate that inherits another, the other's root. If it is a tevent of a taggregate, nest it in the root of that taggregate's tevents, in the level it is a kind of.");
@@ -81,8 +81,8 @@ public sealed class TeventInterfaceAnalyzer : DiagnosticAnalyzer
    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
    [
       IsNotNestedInItsRoot, DoesNotImplementTheTeventInterfaceItIsNestedIn, ExtendsATaggregateItsTaggregateNeitherIsNorInherits,
-      ALevelExtendsWhatOnlyARootExtends, ARootExtendsAnotherRootAndWhatARootOfItsOwnExtends, ARootExtendsWhatItIsAlready,
-      ARootExtendsTheRootsOfTwoTaggregates, ARootExtendsNoRoot, ARootHasNoLevels, ARootExtendingAnotherHasNoLevels
+      ALevelExtendsWhatOnlyARootExtends, ARootExtendsAnotherTaggregatesRootAndWhatOnlyARootExtends, ARootExtendsWhatItIsAlready,
+      ARootExtendsTheRootsOfTwoTaggregates, ARootExtendsNeitherITaggregateTeventNorAnotherRoot, ARootHasNoLevels, ARootExtendingAnotherHasNoLevels
    ];
 
    /// <inheritdoc/>
@@ -128,7 +128,7 @@ public sealed class TeventInterfaceAnalyzer : DiagnosticAnalyzer
       {
          var rootsItExtends = _interface.Interfaces.Where(_tevents.IsATeventInterface).ToList();
          if(rootsItExtends.Count == 0 && !_interface.Interfaces.Any(_tevents.IsWhatOnlyARootDirectlyExtends))
-            Report(ARootExtendsNoRoot, _interface);
+            Report(ARootExtendsNeitherITaggregateTeventNorAnotherRoot, _interface);
 
          if(!HasATeventInterfaceNestedIn(_interface))
          {
@@ -220,7 +220,7 @@ public sealed class TeventInterfaceAnalyzer : DiagnosticAnalyzer
       void CheckWhatOnlyARootExtends(BaseTypeSyntax syntax, INamedTypeSymbol compzesInterface, IReadOnlyList<INamedTypeSymbol> roots)
       {
          if(roots.Count > 0)
-            Report(ARootExtendsAnotherRootAndWhatARootOfItsOwnExtends, syntax, _interface!, roots[0], compzesInterface);
+            Report(ARootExtendsAnotherTaggregatesRootAndWhatOnlyARootExtends, syntax, _interface!, roots[0], compzesInterface);
          else if(_interface!.Interfaces.FirstOrDefault(other => _tevents.IsWhatOnlyARootDirectlyExtends(other) && TaggregateTevents.Extends(other, compzesInterface)) is {} other)
             Report(ARootExtendsWhatItIsAlready, syntax, _interface!, compzesInterface, other);
       }
