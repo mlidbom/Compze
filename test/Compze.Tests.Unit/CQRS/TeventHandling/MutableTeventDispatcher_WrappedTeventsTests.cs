@@ -142,7 +142,7 @@ public class MutableTeventDispatcher_WrappedTeventsTests : UniversalTestBase
 
    interface IAdminUserTevent : IUserTevent
    {
-      interface Created : IAdminUserTevent, IUserTevent.Created;
+      new interface Created : IAdminUserTevent, IUserTevent.Created;
    }
    class AdminUserCreatedTevent : IAdminUserTevent.Created;
 }
