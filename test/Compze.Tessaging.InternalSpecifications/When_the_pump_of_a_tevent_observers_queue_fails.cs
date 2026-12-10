@@ -40,7 +40,7 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
 
       var failure = await host.AwaitFatalStopOfAsync(endpoint, Patience);
       failure.Flatten().InnerExceptions.Must().Satisfy(it => it is [TaskRunnerException]);
-      failure.Flatten().InnerExceptions[0].InnerException!.Message.Must().Contain(nameof(ISequencedBestEffortTevent)).Contain("dropped the 2 observations");
+      failure.Flatten().InnerExceptions[0].InnerException!.Message.Must().Contain(nameof(INumberTevent.Published)).Contain("dropped the 2 observations");
       observer.ObservedSequenceNumbers.Must().SequenceEqual([1]);
 
       //Disposing it doesn't throw the fatal failure again, which Stopped reported, and releases the process lock, last.
@@ -57,7 +57,7 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
       internal ConcurrentQueue<int> ObservedSequenceNumbers { get; } = new();
 
       internal void Register(ITeventObservationRegistrar observe) =>
-         observe.ForTevent<ISequencedBestEffortTevent>(async (tevent, _) =>
+         observe.ForTevent<INumberTevent.Published>(async (tevent, _) =>
          {
             ObservedSequenceNumbers.Enqueue(tevent.SequenceNumber);
             Entered.TrySetResult();

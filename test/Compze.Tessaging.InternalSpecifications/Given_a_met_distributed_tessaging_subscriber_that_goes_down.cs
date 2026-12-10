@@ -51,7 +51,7 @@ public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : Unive
    //Shared across the subscriber's incarnations: whichever incarnation receives a tevent records it here, so the assertion reads
    //one uninterrupted sequence across the downtime.
    readonly IThreadGate _subscriberTeventHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "subscriberBestEffortTeventHandler");
-   readonly ConcurrentQueue<ISequencedBestEffortTevent> _teventsHandledOnTheSubscriber = new();
+   readonly ConcurrentQueue<INumberTevent.Published> _teventsHandledOnTheSubscriber = new();
 
    public Given_a_met_distributed_tessaging_subscriber_that_goes_down()
    {
@@ -88,7 +88,7 @@ public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : Unive
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((ISequencedBestEffortTevent tevent) =>
+         .ForTevent((INumberTevent.Published tevent) =>
           {
              _specification._teventsHandledOnTheSubscriber.Enqueue(tevent);
              _specification._subscriberTeventHandlerGate.AwaitPassThrough();
