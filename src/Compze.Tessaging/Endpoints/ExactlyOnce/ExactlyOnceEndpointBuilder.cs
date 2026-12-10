@@ -30,6 +30,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    DirectoryInfo? _folderOfTheTommandRunnerLocksOfTests;
    WaitTimeout? _handOverWaitingAtMost;
    readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenClaimed = [];
+   readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenAskedToHandOver = [];
 
    ///<summary>Has a testing host keep the endpoint's tommand runner locks in <paramref name="folder"/>, unless the endpoint declares a folder of<br/>
    /// its own with <see cref="KeepTheTommandRunnerLocksIn"/>: the host's environment configures the endpoint before the endpoint declares itself.</summary>
@@ -93,17 +94,18 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
 
    ///<summary>Has the endpoint hand over between its processes, as when a new version of the application replaces the running one: a new<br/>
    /// process's start asks the process that runs the endpoint to hand it over, and waits at most <paramref name="waitingAtMost"/> for it.<br/>
-   /// Once running, the endpoint hands itself over when another process asks: it stops, as <see cref="IEndpoint.StopAsync"/> does, disposes<br/>
-   /// its container, then releases its process lock, and <see cref="IEndpoint.Stopped"/> completes. So the new process finds free whatever<br/>
-   /// the old one's container held, such as a memory image state store, once its start holds the endpoint. Declared at most once.</summary>
+   /// Once running, the endpoint hands itself over when another process asks: it runs the work declared with <see cref="WhenAskedToHandOver"/>,<br/>
+   /// then stops, as <see cref="IEndpoint.StopAsync"/> does, disposes its container, then releases its process lock, and<br/>
+   /// <see cref="IEndpoint.Stopped"/> completes. So the new process finds free whatever the old one's container held, such as a memory image<br/>
+   /// state store, once its start holds the endpoint. Declared at most once.</summary>
    ///<remarks>Every process of the endpoint that should take it over, or give it up, declares it: a process that doesn't is refused at once<br/>
    /// while another runs the endpoint, and isn't asked, as it doesn't watch for an ask. Asking and watching work through the endpoint's<br/>
    /// domain database, so the processes may run on different machines.</remarks>
-   ///<remarks><paramref name="waitingAtMost"/> is positive and finite, and must cover the running process's whole stop: its 30 seconds to<br/>
-   /// drain, and its container's disposal, which waits for writes still under way, with up to two minutes of its own. A start whose wait<br/>
-   /// runs out first fails, with <see cref="Exceptions.EndpointAlreadyRunningInAnotherProcessException"/>, naming the process that still runs<br/>
-   /// the endpoint. While another process asks for the endpoint, a start waits for that ask to end before it asks, within the same wait.<br/>
-   /// Cancelling the start's token ends the wait.</remarks>
+   ///<remarks><paramref name="waitingAtMost"/> is positive and finite, and must cover the running process's whole hand-over: the work it<br/>
+   /// runs when asked, its stop's 30 seconds to drain, and its container's disposal, which waits for writes still under way, with up to two<br/>
+   /// minutes of its own. A start whose wait runs out first fails, with <see cref="Exceptions.EndpointAlreadyRunningInAnotherProcessException"/>,<br/>
+   /// naming the process that still runs the endpoint. While another process asks for the endpoint, a start waits for that ask to end before<br/>
+   /// it asks, within the same wait. Cancelling the start's token ends the wait.</remarks>
    ///<remarks>The endpoint disposes its container on a thread-pool thread. An application whose components are bound to one thread, such as<br/>
    /// a UI thread, can't have its endpoint hand over.</remarks>
    public ExactlyOnceEndpointBuilder HandsOverBetweenProcesses(WaitTimeout waitingAtMost)
@@ -136,6 +138,34 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       return this;
    }
 
+   ///<summary>Runs <paramref name="work"/> when another process asks for the endpoint, before the endpoint stops to hand itself over<br/>
+   /// (<see cref="HandsOverBetweenProcesses"/>): work that stops what the application runs through the endpoint outside its handlers, such<br/>
+   /// as loops, timers or hosted services that publish or send through it. It runs while the endpoint still runs fully, so it can still publish<br/>
+   /// and send. Several run in the order declared, each whatever the ones before it threw. Only an endpoint that hands over between processes<br/>
+   /// declares it: building one that declares it without is refused.</summary>
+   ///<remarks><paramref name="work"/> gets the endpoint's resolver and a cancellation token, and runs on a thread-pool thread with no ambient<br/>
+   /// transaction. The token is cancelled once no process asks for the endpoint any more, as when the process that asked has given up<br/>
+   /// waiting, and once a stop of the endpoint that began while the work runs is forced, by a cancelled token or a fatal failure. The endpoint<br/>
+   /// waits for the work to end, however long it takes: it never stops under work that may still use it.</remarks>
+   ///<remarks>The work's time counts against the wait of the process that asks, which must cover the whole hand-over. Should the work outlast<br/>
+   /// it, that process's start fails, and the work's token is cancelled. Once the work has ended, the endpoint stops all the same, and the<br/>
+   /// next process that claims it finds it free.</remarks>
+   ///<remarks>What the work throws doesn't keep the endpoint from handing itself over, and the stop that follows is the same:<br/>
+   /// <see cref="IEndpoint.Stopped"/> then faults, with an exception that holds what it threw. Work that ends on its token without throwing<br/>
+   /// reports nothing.</remarks>
+   ///<remarks>An ask that comes while the endpoint still starts interrupts the start without running the work: the start then throws, before<br/>
+   /// the application could begin any work through the endpoint. A stop the application begins itself runs no work: stop the application's<br/>
+   /// work before it, as <see cref="IEndpoint.StopAsync"/> says. Such a stop waits for work already running, so the work mustn't stop or<br/>
+   /// dispose the endpoint itself: that stop would wait for the work, and the work for it.</remarks>
+   public ExactlyOnceEndpointBuilder WhenAskedToHandOver(Func<IRootResolver, CancellationToken, Task> work)
+   {
+      //review-naming: WhenAskedToHandOver, and its parameter work: the working name of the tooling's haigent that asked for it, the
+      //   counterpart of WhenClaimed (hand-over-hook, 2026-12-10).
+      AssertStillComposing();
+      _workWhenAskedToHandOver.Add(work);
+      return this;
+   }
+
    //todo:review: This just dealing in an IComponentRegistrar feels questionable
    ///<summary>Declares the domain database this endpoint joins — where the domain data its executions touch lives, and where<br/>
    /// its durable vertical lives with it. Declared exactly once, with a database package's named extensions, such as<br/>
@@ -153,6 +183,9 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       base.AssertTheFoundationIsDeclared();
       State.Assert(_registerDomainDatabase is not null,
                    () => "The endpoint declares no domain database. An exactly-once endpoint's durable vertical — inbox, outbox, durable peer memory — lives in the domain database it joins: declare it in the environment's ConfigureDomainDatabase, e.g. endpointBuilder.ConfigurePersistence(registrar => registrar.PgSqlDomainDatabase(...).PgSqlTessagingSqlLayer()). An endpoint that deliberately persists nothing is a best-effort endpoint instead (BestEffortEndpointDeclaration).");
+      State.Assert(_workWhenAskedToHandOver.Count == 0 || _handOverWaitingAtMost != null,
+                   () => $"The endpoint declares work to run when asked to hand over ({nameof(WhenAskedToHandOver)}), but not that it hands over between processes ({nameof(HandsOverBetweenProcesses)}): "
+                       + "no process asks it to hand over, so the work would never run. Declare both, or neither, as in a build of the application that never gives up the endpoint.");
    }
 
    ///<summary>The durable vertical: the declared domain database, the endpoint's place in it (the table-set and the endpoint<br/>
@@ -183,7 +216,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       BuildEndpoint(container =>
       {
          TakeItsPlaceInItsDomainDatabaseNow(container);
-         return new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry, [.._workWhenClaimed]);
+         return new ExactlyOnceEndpoint(container, Configuration, AddressAnnouncers, EndpointRegistry, [.._workWhenClaimed], [.._workWhenAskedToHandOver]);
       });
 
    ///<summary>Has the endpoint take its place in its domain database as it is built, rather than as it starts: its <see cref="EndpointTableSet"/>,<br/>

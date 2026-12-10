@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
@@ -6,6 +8,7 @@ using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.EndpointCatalog;
+using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.Typermedia;
@@ -32,8 +35,17 @@ public class ExactlyOnceEndpoint : Endpoint
    readonly IOutbox _outbox;
    readonly EndpointProcessLock _processLock;
    readonly IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> _workWhenClaimed;
+   readonly IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> _workWhenAskedToHandOver;
    CancellationTokenSource? _stopWatchingForAnAsk;
    Task _watchingForAnAsk = Task.CompletedTask;
+
+   ///<summary>Cancels the work run when asked to hand over (<see cref="ExactlyOnceEndpointBuilder.WhenAskedToHandOver"/>): once no process<br/>
+   /// asks for the endpoint any more, or once a stop under way is forced. Created with the watch for an ask, and disposed once it has ended.</summary>
+   CancellationTokenSource? _cancelTheWorkWhenAskedToHandOver;
+
+   ///<summary>What the work run when asked to hand over failed on, once it has run: null until then, and when it failed on nothing. The stop<br/>
+   /// that waits for the watch for an ask, the hand-over's or one already under way, keeps it without forcing itself.</summary>
+   Exception? _whatTheWorkWhenAskedToHandOverFailedOn;
 
    ///<summary>True once the endpoint's stop has joined its writers, and so left its process lock to be released once its container is<br/>
    /// disposed (<see cref="ReleaseTheProcessLockAsync"/>). A stop whose writers didn't join keeps the lock until the process ends.</summary>
@@ -43,13 +55,15 @@ public class ExactlyOnceEndpoint : Endpoint
                                 EndpointConfiguration configuration,
                                 IReadOnlyList<IEndpointAddressAnnouncer> addressAnnouncers,
                                 IEndpointRegistry? endpointRegistry,
-                                IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> workWhenClaimed)
+                                IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> workWhenClaimed,
+                                IReadOnlyList<Func<IRootResolver, CancellationToken, Task>> workWhenAskedToHandOver)
       : base(container, configuration, addressAnnouncers, endpointRegistry)
    {
       _inbox = ServiceLocator.Resolve<IInbox>();
       _outbox = ServiceLocator.Resolve<IOutbox>();
       _processLock = ServiceLocator.Resolve<EndpointProcessLock>();
       _workWhenClaimed = workWhenClaimed;
+      _workWhenAskedToHandOver = workWhenAskedToHandOver;
    }
 
    private protected override string DescribeProcessLock(IReadOnlyList<Exception> reportedFailures) => _processLock.DescribeHold(reportedFailures);
@@ -64,10 +78,12 @@ public class ExactlyOnceEndpoint : Endpoint
    }
 
    ///<summary>Watches, on the thread pool, for another process asking for the endpoint, and starts the stop that hands the endpoint over to<br/>
-   /// it once one asks. With no ambient transaction: the stop must never be started from inside a unit of work, which it would wait for.</summary>
+   /// it once one asks: once the work run when asked to hand over has run, if the endpoint's start has completed. With no ambient<br/>
+   /// transaction: neither that work nor the stop may begin inside a unit of work, which the stop would wait for.</summary>
    void StartWatchingForAnAsk()
    {
       _stopWatchingForAnAsk = new CancellationTokenSource();
+      _cancelTheWorkWhenAskedToHandOver = new CancellationTokenSource();
       var stopWatching = _stopWatchingForAnAsk.Token;
       //Never cancelled before it runs, which would fault the stop's join of it: it ends by its own token.
       _watchingForAnAsk = Task.Run(() => TransactionScopeCe.SuppressAmbientAsync(() => HandOverOnceAskedAsync(stopWatching)), CancellationToken.None);
@@ -86,17 +102,91 @@ public class ExactlyOnceEndpoint : Endpoint
       }
 
       this.Log().Info($"Endpoint '{Name}' ({Id}) handing itself over to the process that asks for it: {asker}");
-      StartTheStopToHandOver();
+      if(HandOverAtOnceIfStillStarting()) return;
+      try
+      {
+         _whatTheWorkWhenAskedToHandOverFailedOn = await RunTheWorkWhenAskedToHandOverAsync(stopWatching).caf();
+      }
+      finally
+      {
+         StartTheStopToHandOver();
+      }
    }
 
-   ///<summary>Ends the watch for an ask, if the endpoint watches, and waits for it to end. The watch that started a hand-over's stop has<br/>
-   /// ended as it started it.</summary>
-   private protected override async Task StopWatchingForAnAskAsync()
+   ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.WhenAskedToHandOver"/>, in the order declared, each whatever<br/>
+   /// the work before it threw, with the token of <see cref="_cancelTheWorkWhenAskedToHandOver"/>, and returns what it failed on: null when<br/>
+   /// nothing. While the work runs, the endpoint looks whether a process still asks for it, until the work has ended, or until<br/>
+   /// <paramref name="stopWatching"/> ends the looks, as a stop does.</summary>
+   async Task<Exception?> RunTheWorkWhenAskedToHandOverAsync(CancellationToken stopWatching)
+   {
+      if(_workWhenAskedToHandOver.Count == 0) return null;
+      var cancelTheWork = _cancelTheWorkWhenAskedToHandOver._assert().NotNull();
+      //The work and the looks run at once, and both keep what they throw.
+      ConcurrentQueue<Exception> failures = [];
+      using var stopLooking = CancellationTokenSource.CreateLinkedTokenSource(stopWatching);
+      await Task.WhenAll(RunEachWorkThenStopLookingAsync(),
+                         KeepWhatItThrowsAsync(() => CancelTheWorkOnceNoProcessAsksAsync(cancelTheWork, stopLooking.Token))).caf();
+
+      return failures.IsEmpty ? null : new AggregateException(
+         $"Endpoint '{Name}' ({Id}) was asked to hand itself over to another process, and the work its declaration gives it to run when asked, with "
+       + $"{nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.WhenAskedToHandOver)}, failed. The endpoint handed itself over all the same, "
+       + "so work of the application's that still ran through it may have been refused, or found the endpoint's container disposed.", failures);
+
+      async Task RunEachWorkThenStopLookingAsync()
+      {
+         foreach(var work in _workWhenAskedToHandOver) await KeepWhatItThrowsAsync(() => work(ServiceLocator, cancelTheWork.Token)).caf();
+         await KeepWhatItThrowsAsync(stopLooking.CancelAsync).caf();
+      }
+
+      async Task KeepWhatItThrowsAsync(Func<Task> step)
+      {
+         try
+         {
+            await step().caf();
+         }
+#pragma warning disable CA1031 // Kept for the stop that follows, which reports it, with Stopped: the hand-over goes on whatever the work threw.
+         catch(Exception failure)
+#pragma warning restore CA1031
+         {
+            failures.Enqueue(failure);
+         }
+      }
+   }
+
+   ///<summary>Cancels the work run when asked to hand over, with <paramref name="cancelTheWork"/>, once no process asks for the endpoint any<br/>
+   /// more: as when the process that asked gave up waiting, so that the hand-over goes to no process, and the work only keeps the endpoint<br/>
+   /// from stopping. Ends without cancelling it once <paramref name="stopLooking"/> is cancelled, as when the work has ended.</summary>
+   async Task CancelTheWorkOnceNoProcessAsksAsync(CancellationTokenSource cancelTheWork, CancellationToken stopLooking)
+   {
+      try
+      {
+         await _processLock.OnceNoProcessAsksAsync(stopLooking).caf();
+      }
+      catch(OperationCanceledException) when(stopLooking.IsCancellationRequested)
+      {
+         return;
+      }
+
+      this.Log().Warning($"Endpoint '{Name}' ({Id}) cancels the work it runs when asked to hand over: no process asks for it any more, as when the process that asked gave up waiting. "
+                       + "Once the work has ended, the endpoint stops all the same, as it does once asked, and the next process that claims it finds it free.");
+      await cancelTheWork.CancelAsync().caf();
+   }
+
+   ///<summary>Ends the watch for an ask, if the endpoint watches, and waits for it to end, with the work run when asked to hand over, if that<br/>
+   /// runs: <paramref name="stop"/> forcing itself cancels that work. Then gives <paramref name="stop"/> what the work failed on, which doesn't<br/>
+   /// force it. The watch that started a hand-over's stop has ended as it started it, its work too.</summary>
+   private protected override async Task StopWatchingForAnAskAsync(LocalTessagingEngine.Stopping stop)
    {
       if(_stopWatchingForAnAsk is not {} stopWatching) return;
+      var cancelTheWork = _cancelTheWorkWhenAskedToHandOver._assert().NotNull();
       await stopWatching.CancelAsync().caf();
+      var cancellingTheWorkWhenForced = stop.CancelledWhenForced.Register(cancelTheWork.Cancel);
+      await _watchingForAnAsk.caf(ConfigureAwaitOptions.SuppressThrowing);
+      await cancellingTheWorkWhenForced.DisposeAsync().caf();
+      if(_whatTheWorkWhenAskedToHandOverFailedOn is {} failure) stop.KeepWithoutForcing(failure);
       await _watchingForAnAsk.caf();
       stopWatching.Dispose();
+      cancelTheWork.Dispose();
    }
 
    ///<summary>Runs the work declared with <see cref="ExactlyOnceEndpointBuilder.WhenClaimed"/>, in the order declared.</summary>

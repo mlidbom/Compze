@@ -20,7 +20,8 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 /// is given, so a specification can hold that disposal (<see cref="ComponentWhoseDisposalPassesThroughAGate"/>). Its deferred handler of<br/>
 /// <see cref="AppendToTheMeaning"/> appends the tommand's number to the vocab's meaning, passing through the gate it is given at each try,<br/>
 /// and fails every try while it is told to. When claimed, it also sends itself an append of each number it is told to, and last passes<br/>
-/// through the gate it is given for that, or gives up waiting there once its start is interrupted.</summary>
+/// through the gate it is given for that, or gives up waiting there once its start is interrupted. It runs the work it is given when asked<br/>
+/// to hand over, if it is given any.</summary>
 sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpointIdentity
 {
    readonly EntityId _vocabId;
@@ -30,8 +31,9 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    readonly Func<bool> _failsEveryTryToAppend;
    readonly Func<IReadOnlyList<int>> _numbersToSendItselfAnAppendOfWhenClaimed;
    readonly IThreadGate _workWhenClaimed;
+   readonly Func<IRootResolver, CancellationToken, Task>? _workWhenAskedToHandOver;
 
-   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal, IThreadGate triesToAppend, Func<bool> failsEveryTryToAppend, Func<IReadOnlyList<int>> numbersToSendItselfAnAppendOfWhenClaimed, IThreadGate workWhenClaimed)
+   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal, IThreadGate triesToAppend, Func<bool> failsEveryTryToAppend, Func<IReadOnlyList<int>> numbersToSendItselfAnAppendOfWhenClaimed, IThreadGate workWhenClaimed, Func<IRootResolver, CancellationToken, Task>? workWhenAskedToHandOver)
    {
       _vocabId = vocabId;
       _handOverWaitingAtMost = handOverWaitingAtMost;
@@ -40,6 +42,7 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
       _failsEveryTryToAppend = failsEveryTryToAppend;
       _numbersToSendItselfAnAppendOfWhenClaimed = numbersToSendItselfAnAppendOfWhenClaimed;
       _workWhenClaimed = workWhenClaimed;
+      _workWhenAskedToHandOver = workWhenAskedToHandOver;
    }
 
    public static string Name => nameof(VocabKeeper);
@@ -70,6 +73,7 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {
       if(_handOverWaitingAtMost is {} waitingAtMost) endpoint.HandsOverBetweenProcesses(waitingAtMost);
+      if(_workWhenAskedToHandOver is {} workWhenAskedToHandOver) endpoint.WhenAskedToHandOver(workWhenAskedToHandOver);
       endpoint.WhenClaimed(async (resolver, cancellationToken) =>
       {
          resolver.Resolve<ComponentWhoseDisposalPassesThroughAGate>(); //Created, so that the container disposes it.

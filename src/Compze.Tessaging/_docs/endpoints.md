@@ -170,7 +170,8 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   work the endpoint runs: its handlers' in its inbox, and those of the calls it admitted. A unit of work the application
   runs itself, such as through `IIndependentLocalTypermediaNavigator` or `IIndependentTommandSender`, is neither
   cancelled nor joined, except that a stop waits for each that sent the endpoint a tessage to end, so that none commits
-  once the endpoint's next process may own its inbox. Stop that work, or wait for it to end, before stopping the endpoint.
+  once the endpoint's next process may own its inbox. Stop that work, or wait for it to end, before stopping the endpoint:
+  at a hand-over to another process, in the endpoint's work when asked to hand over (below).
 - **A handler can outlive the stop attempt.** Five seconds after forced stop, `StopAsync` throws a
   `TimeoutException` if work still holds endpoint resources. The exception names the outstanding phase, and when each
   phase began; when the stop waits for units of work the application runs itself, it names what each sent the endpoint.
@@ -192,14 +193,15 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
 - **Handing over to a new process.** An exactly-once endpoint declared with `HandsOverBetweenProcesses(waitingAtMost)`
   hands itself over when a new process of it starts, as when a new version of an application replaces the running one.
   The new process's start asks the running one, through the endpoint's database, so the two may run on different
-  machines, and waits at most `waitingAtMost`. Asked, the running endpoint stops as `StopAsync` does, disposes its
-  container, then releases its process lock, and its `Stopped` task completes: the application ends its process on it.
+  machines, and waits at most `waitingAtMost`. Asked, the running endpoint runs its work when asked to hand over (below),
+  stops as `StopAsync` does, disposes its container, then releases its process lock, and its `Stopped` task completes:
+  the application ends its process on it.
   The new process's start then claims the endpoint, and finds free whatever the old one's container held, such as a
   [memory image state store](~/Compze/Teventive/Taggregates/_docs/the-memory-image-state-store.md). Tessages the old
   process hadn't handled are handled by the new one, in their order. Each process that should take the endpoint over,
   or give it up, declares it: one that doesn't is refused at once, as above, and isn't asked. `waitingAtMost` is finite,
-  and must cover the running process's whole stop: its 30 seconds of grace, and its container's disposal, which has up
-  to two minutes of its own. A start refused once it asked says the running process didn't answer; one that waited
+  and must cover the running process's whole hand-over: its work when asked, its stop's 30 seconds of grace, and its
+  container's disposal, which has up to two minutes of its own. A start refused once it asked says the running process didn't answer; one that waited
   behind another process's ask all the time says it never asked. A process asked while its own start still runs, such
   as during its `WhenClaimed` work (below), hands the endpoint over at once: its start throws an exception that says so.
 - **Work when claimed.** `WhenClaimed(work)` runs `work` as the endpoint starts, once its process holds the endpoint
@@ -208,6 +210,16 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   sends in a unit of work is delivered as from any other, the tommands the endpoint sends itself behind what its
   previous process left unhandled. It reaches the peers the endpoint has met before: it meets them anew only once it has
   started. Work that throws fails the start, which stops the endpoint.
+- **Work when asked to hand over.** An endpoint that hands over stops itself when asked, so the application can't stop
+  its own work first, as it does before `StopAsync`. `WhenAskedToHandOver(work)` runs `work` when another process asks,
+  before the endpoint stops: work that stops what the application runs through the endpoint outside its handlers, such
+  as loops, timers or hosted services that publish or send through it. It runs while the endpoint still runs fully, so it
+  can still publish and send, and the endpoint waits for it to end, however long it takes. Its time counts against the
+  asking process's `waitingAtMost`. Its cancellation token is cancelled once no process asks any more, as when the
+  asking process gave up waiting, and once a stop of the endpoint that began meanwhile is forced. Once it has ended,
+  the endpoint stops and hands itself over all the same. What it throws, `Stopped` reports. Several run in the order
+  declared. An ask during the endpoint's start interrupts the start without running it, and only an endpoint that
+  declares `HandsOverBetweenProcesses` may declare it.
 - **A best-effort endpoint started again while it runs.** A best-effort endpoint has no such lock, so a new instance of
   it can start while the old one still runs, as in a handover to a new process. When the two meet through the registry
   they share, the instance that started last runs on, and the registry lists it alone. The other one stops: its

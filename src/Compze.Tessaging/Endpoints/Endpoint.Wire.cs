@@ -60,7 +60,7 @@ public abstract partial class Endpoint
          stop.ReportPhase("waiting for startup");
          await endpoint._lifecycleGate.WaitAsync().caf();
          endpoint._lifecycleGate.Release();
-         await stop.PhaseAsync("stopping its watch for another process asking for it", endpoint.StopWatchingForAnAskAsync).caf();
+         await stop.PhaseAsync("stopping its watch for another process asking for it, and waiting for any work it runs when asked to hand over to end", () => endpoint.StopWatchingForAnAskAsync(stop)).caf();
          await stop.PhaseAsync("retracting its address", () => endpoint.RetractAddressAsync(stop.ReportPhase)).caf();
          //An announcement failure is reported but says nothing about the lifetime of a writer.
          var failuresBeforeJoining = stop.FailuresSoFar;

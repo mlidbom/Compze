@@ -24,14 +24,33 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 sealed class VocabKeeperInstance : IAsyncDisposable
 {
    readonly VocabKeeper _declaration;
+   int _runsOfTheWorkWhenAskedToHandOver;
 
-   internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost)
+   ///<param name="handOverWaitingAtMost">Whether the instance hands over between processes, and how long its start waits for it. One that does<br/>
+   /// declares work to run when asked to hand over too: <see cref="WorkWhenAskedToHandOver"/>.</param>
+   ///<param name="declaresWorkWhenAskedToHandOverWithoutHandingOver">Whether it declares that work even when it doesn't hand over.</param>
+   internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost, bool declaresWorkWhenAskedToHandOverWithoutHandingOver = false)
    {
-      _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal, TriesToAppend, () => FailsEveryTryToAppend, () => NumbersToSendItselfAnAppendOfWhenClaimed, WorkWhenClaimed);
+      var declaresWorkWhenAskedToHandOver = handOverWaitingAtMost != null || declaresWorkWhenAskedToHandOverWithoutHandingOver;
+      _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal, TriesToAppend, () => FailsEveryTryToAppend, () => NumbersToSendItselfAnAppendOfWhenClaimed, WorkWhenClaimed,
+                                     declaresWorkWhenAskedToHandOver ? RunTheWorkWhenAskedToHandOverAsync : null);
       Endpoint = _declaration.Build(root.CreateCloneContainerBuilder(), new Environment());
    }
 
    internal ExactlyOnceEndpoint Endpoint { get; }
+
+   ///<summary>The work the endpoint runs when asked to hand over, given the cancellation token the endpoint gives it: nothing, unless a<br/>
+   /// specification sets it.</summary>
+   internal Func<CancellationToken, Task> WorkWhenAskedToHandOver { get; set; } = _ => Task.CompletedTask;
+
+   ///<summary>How many times the endpoint has run its work when asked to hand over (<see cref="WorkWhenAskedToHandOver"/>).</summary>
+   internal int RunsOfTheWorkWhenAskedToHandOver => Volatile.Read(ref _runsOfTheWorkWhenAskedToHandOver);
+
+   Task RunTheWorkWhenAskedToHandOverAsync(IRootResolver resolver, CancellationToken cancellationToken)
+   {
+      Interlocked.Increment(ref _runsOfTheWorkWhenAskedToHandOver);
+      return WorkWhenAskedToHandOver(cancellationToken);
+   }
 
    ///<summary>The gate the disposal of the endpoint's container waits to pass through: open, unless a specification closes it to hold that disposal.</summary>
    internal IThreadGate ContainerDisposal { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(60), "the disposal of a VocabKeeper's container");

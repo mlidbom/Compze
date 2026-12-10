@@ -127,8 +127,9 @@ class EndpointProcessLock
       throw new EndpointAlreadyRunningInAnotherProcessException(take.TimeItAsked is {} timeItAsked
          ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which didn't answer this process's ask to hand the endpoint over "
          + $"within the {InSeconds(timeItAsked)} this process asked: its process lock is still held {heldBy}. A process that runs the endpoint answers only if it "
-         + $"declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}, and answers by stopping, disposing its "
-         + "container and then releasing the lock, which may take longer: 30 seconds to drain, and up to two minutes to dispose its container."
+         + $"declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}, and answers by running the work it declares "
+         + $"with {nameof(ExactlyOnceEndpointBuilder.WhenAskedToHandOver)}, stopping, disposing its container and then releasing the lock, which may take longer: "
+         + "as long as that work takes, 30 seconds to drain, and up to two minutes to dispose its container."
          : $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which this process never asked to hand the endpoint over: another "
          + $"process asked for it all the {InSeconds(waitingAtMost.Value)} this one waits, and a process asks only once another's ask has ended. Its process lock "
          + $"is held {heldBy}.");
@@ -158,39 +159,73 @@ class EndpointProcessLock
    /// look only delays a hand-over, and an endpoint that can't see an ask still serves. Losing the lock itself is what stops the endpoint, as a<br/>
    /// fatal failure. The log tells of a run of failed looks once, and again of each failure that differs, and of the look that succeeds again<br/>
    /// (<see cref="FailedLooksForAnAsk"/>).</remarks>
-   internal async Task<string> AskerOnceAskedAsync(CancellationToken stopWatching)
+   internal async Task<string> AskerOnceAskedAsync(CancellationToken stopWatching) =>
+      (await LookUntilAsync(foundWhatItLooksFor: asker => asker != null, stopWatching).caf())._assert().NotNull();
+
+   ///<summary>Waits until no process asks for the endpoint any more, once one did (<see cref="AskerOnceAskedAsync"/>): as when the process<br/>
+   /// that asked gave up waiting, crashed, or its start was cancelled. It looks as <see cref="AskerOnceAskedAsync"/> does, and a look that<br/>
+   /// fails tells nothing either way. <paramref name="stopLooking"/> ends the wait, with an <see cref="OperationCanceledException"/>.</summary>
+   internal async Task OnceNoProcessAsksAsync(CancellationToken stopLooking) =>
+      await LookUntilAsync(foundWhatItLooksFor: asker => asker == null, stopLooking).caf();
+
+   ///<summary>Looks every <see cref="TimeBetweenTheLooksForAnAsk"/> who asks for the endpoint, until a look finds what<br/>
+   /// <paramref name="foundWhatItLooksFor"/> is true of, and returns that: the asker, as it recorded itself, or null when none asks. A look<br/>
+   /// that fails is logged (<see cref="FailedLooksForAnAsk"/>), and doesn't count. <paramref name="stopLooking"/> ends the looks, cutting one<br/>
+   /// under way short, with an <see cref="OperationCanceledException"/>.</summary>
+   async Task<string?> LookUntilAsync(Func<string?, bool> foundWhatItLooksFor, CancellationToken stopLooking)
    {
       var failedLooks = new FailedLooksForAnAsk(_endpoint);
       while(true)
       {
-         await Task.Delay(TimeBetweenTheLooksForAnAsk, stopWatching).caf();
-         if(await WhoAsksAsync(failedLooks, stopWatching).caf() is {} asker) return asker;
+         await Task.Delay(TimeBetweenTheLooksForAnAsk, stopLooking).caf();
+         var look = await LookAsync(failedLooks, stopLooking).caf();
+         if(look.Succeeded && foundWhatItLooksFor(look.Asker)) return look.Asker;
       }
    }
 
-   ///<summary>Who asks for the endpoint, as one look of <see cref="AskerOnceAskedAsync"/> finds: null when none does, or when the look failed,<br/>
-   /// which it tells <paramref name="failedLooks"/> of. <paramref name="stopWatching"/> cuts the look short, with an<br/>
-   /// <see cref="OperationCanceledException"/>.</summary>
-   async Task<string?> WhoAsksAsync(FailedLooksForAnAsk failedLooks, CancellationToken stopWatching)
+   ///<summary>One look of <see cref="LookUntilAsync"/> for who asks for the endpoint. A look that fails is told to <paramref name="failedLooks"/>.<br/>
+   /// <paramref name="stopLooking"/> cuts the look short, with an <see cref="OperationCanceledException"/>.</summary>
+   async Task<ALookForAnAsk> LookAsync(FailedLooksForAnAsk failedLooks, CancellationToken stopLooking)
    {
       try
       {
-         var asker = await _catalog.WhoAsksForTheProcessLockAsync(LockName, stopWatching).caf();
+         var asker = await _catalog.WhoAsksForTheProcessLockAsync(LockName, stopLooking).caf();
          failedLooks.ALookSucceeded();
-         return asker;
+         return ALookForAnAsk.ThatFound(asker);
       }
 #pragma warning disable CA1031 // One failed look of a watch that goes on: it is logged once per run of failures, and the next look comes within the interval.
       catch(Exception failure)
 #pragma warning restore CA1031
       {
          //A driver may report a statement its token cut short as a failure of its own, as SqlClient does with a SqlException.
-         stopWatching.ThrowIfCancellationRequested();
+         stopLooking.ThrowIfCancellationRequested();
          failedLooks.TellOf(failure);
-         return null;
+         return ALookForAnAsk.ThatFailed;
       }
    }
 
-   ///<summary>The failed looks of one watch for an ask (<see cref="AskerOnceAskedAsync"/>), which it tells the log of once per run of them,<br/>
+   ///<summary>What one look for an ask (<see cref="LookAsync"/>) came to: who asks, or that none does; or that the look failed, which tells<br/>
+   /// neither.</summary>
+   sealed class ALookForAnAsk
+   {
+      internal static readonly ALookForAnAsk ThatFailed = new(succeeded: false, asker: null);
+
+      internal static ALookForAnAsk ThatFound(string? asker) => new(succeeded: true, asker);
+
+      ALookForAnAsk(bool succeeded, string? asker)
+      {
+         Succeeded = succeeded;
+         Asker = asker;
+      }
+
+      ///<summary>False when the look failed, and so tells neither who asks nor that none does.</summary>
+      internal bool Succeeded { get; }
+
+      ///<summary>Who asks, as it recorded itself: null when none does, or when the look failed.</summary>
+      internal string? Asker { get; }
+   }
+
+   ///<summary>The failed looks for an ask of one <see cref="LookUntilAsync"/>, which it tells the log of once per run of them,<br/>
    /// rather than twice a second: the first failure of a run, each later one that differs from the failure told before it, and the look that<br/>
    /// succeeds again. A failure differs from another when its type or its message does, so a message that holds a time or an id tells of each.</summary>
    ///<remarks>One watch looks once at a time, so its failed looks are told of one at a time.</remarks>

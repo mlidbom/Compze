@@ -26,7 +26,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 /// runs, and has added a vocab, so its store holds the tables. Each instance is a container of its own, as each process of an endpoint is<br/>
 /// (<see cref="VocabKeeperInstance"/>), and each instance's store waits for no other to release the tables: its first load, once the<br/>
 /// instance has claimed the endpoint, fails at once if another holds them.</summary>
-public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_its_memory_image_state_store : UniversalTestBase
+public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_its_memory_image_state_store : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;
    readonly List<VocabKeeperInstance> _instances = [];
@@ -72,7 +72,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
       await _root.DisposeAsync();
    }
 
-   public class that_hands_over_between_processes() : Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_its_memory_image_state_store(WaitTimeout.Seconds(30))
+   public partial class that_hands_over_between_processes() : Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_its_memory_image_state_store(WaitTimeout.Seconds(30))
    {
       public class when_another_instance_that_hands_over_starts : that_hands_over_between_processes
       {
@@ -89,6 +89,8 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
          [PCT] public void the_second_runs() => _theSecond.Endpoint.IsRunning.Must().BeTrue();
 
          [PCT] public void the_first_has_stopped() => TheFirst.Endpoint.Stopped.IsCompletedSuccessfully.Must().BeTrue();
+
+         [PCT] public void the_first_has_run_its_work_when_asked_to_hand_over_once() => TheFirst.RunsOfTheWorkWhenAskedToHandOver.Must().Be(1);
 
          [PCT] public void the_seconds_first_load_when_claimed_finds_the_tables_free_and_reads_the_vocab_the_first_added() =>
             _theSecond.QuestionReadWhenClaimed.Must().Be("taberu");
@@ -338,6 +340,8 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
 
          [PCT] public void the_seconds_start_fails_with_no_OperationCanceledException() =>
             _whatTheSecondsStartThrew.GetType().Must().Satisfy(it => !it.IsAssignableTo(typeof(OperationCanceledException)));
+
+         [PCT] public void the_second_never_runs_its_work_when_asked_to_hand_over() => _theSecond.RunsOfTheWorkWhenAskedToHandOver.Must().Be(0);
 
          [PCT] public void the_third_runs() => _theThird.Endpoint.IsRunning.Must().BeTrue();
       }

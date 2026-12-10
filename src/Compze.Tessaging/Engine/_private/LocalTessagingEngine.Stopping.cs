@@ -101,6 +101,11 @@ sealed partial class LocalTessagingEngine
          if(!await _failures.RunAsync(phase).caf()) Force();
       }
 
+      ///<summary>Keeps <paramref name="failure"/>, of work a phase waited for rather than of the phase itself, such as the work an endpoint<br/>
+      /// runs when asked to hand over: it is thrown with the phases' failures once every phase has run, and, unlike theirs, doesn't force the<br/>
+      /// stop, which goes on as it would have. Called by a phase, as it runs.</summary>
+      internal void KeepWithoutForcing(Exception failure) => _failures.Add(failure);
+
       async Task FinishAsync()
       {
          var theFinalJoinEnds = TheEndOfTheFinalJoinAsync();

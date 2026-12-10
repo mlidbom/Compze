@@ -6,6 +6,10 @@ watch's cancellation and its logging, the asking claim's end and its refusals. T
 `HandsOverBetweenProcesses` and `WhenClaimed` (first `OnceClaimed`, which read as "one time" too), are marked
 `review-naming:`.
 
+Extended the same day: asked, the endpoint first runs the work its declaration gives with `WhenAskedToHandOver`, so the
+application can stop its own work before the stop. See
+[an endpoint runs work when asked to hand over](an-endpoint-runs-work-when-asked-to-hand-over.md).
+
 **When a new process of an exactly-once endpoint starts, its claim asks the process that runs the endpoint to hand it
 over, and waits. Asked, the running endpoint stops, disposes its container, and releases its process lock last. So once
 the new process holds the endpoint, everything the old one held is free, its memory image state store included. The

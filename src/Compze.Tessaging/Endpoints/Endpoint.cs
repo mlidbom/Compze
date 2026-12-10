@@ -4,6 +4,7 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
+using Compze.Threading;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -69,6 +70,9 @@ public abstract partial class Endpoint : IEndpoint
    bool _isListening;
    bool _isSending;
    bool _startCompleted;
+   ///<summary>Orders the start's completion against a hand-over that another process's ask begins: see<br/>
+   /// <see cref="CompleteTheStartUnlessAHandOverHasBegun"/> and <see cref="HandOverAtOnceIfStillStarting"/>.</summary>
+   readonly IMonitor _theStartsCompletion = IMonitor.New();
 
    private protected Endpoint(IDependencyInjectionContainer container,
                               EndpointConfiguration configuration,
@@ -181,11 +185,21 @@ public abstract partial class Endpoint : IEndpoint
          await StartListeningAsync(cancelledOrStopRequested.Token).caf();
          await AnnounceAddressAsync(cancelledOrStopRequested.Token).caf();
          await StartSendingAsync(cancelledOrStopRequested.Token).caf();
-         _startCompleted = true;
+         CompleteTheStartUnlessAHandOverHasBegun();
          return null;
       }
       finally { _lifecycleGate.Release(); }
    }
+
+   ///<summary>Completes the start, unless another process's ask began a hand-over while it ran (<see cref="HandOverAtOnceIfStillStarting"/>):<br/>
+   /// then throws the <see cref="OperationCanceledException"/> of a start the hand-over interrupted. So once a start has completed, the<br/>
+   /// endpoint runs its work when asked to hand over before any hand-over, and the application never begins work through an endpoint that a<br/>
+   /// hand-over then stops without that work.</summary>
+   void CompleteTheStartUnlessAHandOverHasBegun() => _theStartsCompletion.Locked(() =>
+   {
+      if(_engine.HasAHandOverBegun) throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was interrupted as it completed: another process asked for the endpoint.");
+      _startCompleted = true;
+   });
 
    async Task StartListeningAsync(CancellationToken cancellationToken)
    {
@@ -297,8 +311,9 @@ public abstract partial class Endpoint : IEndpoint
    private protected virtual void StartHandling() {}
 
    ///<summary>The exactly-once tier stops watching for another process asking for the endpoint, as a stop's first act once the endpoint's<br/>
-   /// start has left it. The best-effort endpoint has no process lock to ask for, so the base does nothing.</summary>
-   private protected virtual Task StopWatchingForAnAskAsync() => Task.CompletedTask;
+   /// start has left it, and waits for the work it runs when asked to hand over, if that runs, to end: <paramref name="stop"/> forcing<br/>
+   /// itself cancels that work, and keeps what it failed on. The best-effort endpoint has no process lock to ask for, so the base does nothing.</summary>
+   private protected virtual Task StopWatchingForAnAskAsync(LocalTessagingEngine.Stopping stop) => Task.CompletedTask;
 
    ///<summary>The exactly-once tier settles its process ownership as the last act of stopping — after the observation drain: it<br/>
    /// joins the writers that remain, telling <paramref name="reportStopPhase"/> of each step, and, if <paramref name="writersJoined"/><br/>
@@ -321,6 +336,17 @@ public abstract partial class Endpoint : IEndpoint
    /// asked then gets the endpoint once that stop has ended and the endpoint is disposed, as after any stop. Doesn't wait for the stop:<br/>
    /// <see cref="Stopped"/> reports it.</summary>
    private protected void StartTheStopToHandOver() => _ = StopToHandOverAsync();
+
+   ///<summary>Starts the stop that hands the endpoint over (<see cref="StartTheStopToHandOver"/>) at once, if the endpoint's start hasn't<br/>
+   /// completed, and returns true: an ask during the start interrupts it, and the start throws, saying so, before the application could<br/>
+   /// begin any work through the endpoint. Returns false once the start has completed: the application may then run work through the<br/>
+   /// endpoint, which the work the endpoint runs when asked to hand over stops before the stop begins.</summary>
+   private protected bool HandOverAtOnceIfStillStarting() => _theStartsCompletion.Locked(() =>
+   {
+      if(_startCompleted) return false;
+      StartTheStopToHandOver();
+      return true;
+   });
 
    async Task StopToHandOverAsync() =>
       await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.AHandOver, CancellationToken.None).caf(ConfigureAwaitOptions.SuppressThrowing);
