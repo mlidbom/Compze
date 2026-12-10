@@ -14,8 +14,8 @@ namespace Compze.Teventive.Specifications.TestInfrastructure;
 /// <summary>
 /// Code a consumer of Compze.Teventive writes, compiled as the consumer's build compiles it: with the analyzers Compze.Teventive's and<br/>
 /// Compze.Tessaging.Abstractions' packages give their consumers' compilers, and with the .NET SDK's warnings that the structure of<br/>
-/// tevents breaks on purpose turned on: CA1715, CA1034 and CA1812. The warnings of the structure of tevents, CompzeTeventive0001 to<br/>
-/// CompzeTeventive0014, are off by default, so it turns them on, as a consumer's .editorconfig does.
+/// tevents breaks on purpose turned on: CA1715, CA1034 and CA1812, which the SDK's default analysis level leaves off. The warnings of the<br/>
+/// structure of tevents, CompzeTeventive0001 to CompzeTeventive0014, are on by default.
 /// </summary>
 /// <remarks>
 /// The consumer's code may use Compze.Teventive's types, Tessaging's tessage types and Compze.Abstractions' without imports. A<br/>

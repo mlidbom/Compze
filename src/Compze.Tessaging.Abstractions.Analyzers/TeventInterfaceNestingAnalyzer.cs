@@ -70,9 +70,6 @@ public sealed class TeventInterfaceNestingAnalyzer : DiagnosticAnalyzer
           message,
           Category,
           DiagnosticSeverity.Warning,
-          //wip: off by default until Magnus has signed off on releasing the rules of the structure of tevents, and decided whether
-          //   they come on by default (2026-12-10, topic d593be2e349e429d812d579a654bbc6e). Compze's own build turns them on in the
-          //   repository's .editorconfig.
-          isEnabledByDefault: false,
+          isEnabledByDefault: true,
           helpLinkUri: $"{ThePageOnTessageTypes}#{id}");
 }

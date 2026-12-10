@@ -46,8 +46,8 @@ A tevent hierarchy is named by nesting its interfaces, each in the tevent interf
 [tevent naming](~/Compze/Teventive/Taggregates/_docs/tevent-naming.md) page shows: read from its root down, a tevent's name
 says what it is, and everything nested in a tevent interface is a kind of it, which a subscriber to it gets.
 Compze.Tessaging.Abstractions' package gives your compiler analyzers that warn of what breaks that nesting, in every project
-that references the package, itself or through another package. They are off by default; a line for each in your
-`.editorconfig` turns it on, such as `dotnet_diagnostic.CompzeTeventive0013.severity = warning`.
+that references the package, itself or through another package. A line in your `.editorconfig`'s `[*.cs]` section turns one off,
+such as `dotnet_diagnostic.CompzeTeventive0013.severity = none`.
 
 <a id="CompzeTeventive0013"></a>
 

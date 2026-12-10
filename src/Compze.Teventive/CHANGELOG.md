@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.22.2-alpha
 
-- **The warnings of the structure of a taggregate's tevents check its rules as settled, and stay off by default:** a line for each in your `.editorconfig` turns it on. [The structure of a taggregate's tevents](https://compze.net/Compze/Teventive/Taggregates/_docs/tevent-structure.html) has a section for each.
+- **The warnings of the structure of a taggregate's tevents check its rules as settled, and are on by default:** your build shows each deviation from them. A line in your `.editorconfig`'s `[*.cs]` section turns one off, such as `dotnet_diagnostic.CompzeTeventive0001.severity = none`. Any lines you added to turn them on can go. [The structure of a taggregate's tevents](https://compze.net/Compze/Teventive/Taggregates/_docs/tevent-structure.html) has a section for each.
   - **New, CompzeTeventive0009: one root per taggregate,** which directly extends `ITaggregateTevent` or `ITaggregateTeventWithIdentity`, or the root of the one taggregate its taggregate inherits. A level that directly extends `ITaggregateTevent` warns, and so does a root that extends the roots of two taggregates.
   - **CompzeTeventive0001: every other tevent interface of a taggregate is nested in its root.** It warns of the same code as before.
   - **CompzeTeventive0002: a tevent interface nested in a taggregate's tevent interface implements it.** It now concerns tevent interfaces only: an enum, a class or another interface nested in a level no longer gets it.

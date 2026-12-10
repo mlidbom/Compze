@@ -1,13 +1,5 @@
 # The structure of a taggregate's tevents
 
-> [!NOTE]
-> The warnings on this page are off by default. A line for each in your `.editorconfig` turns it on:
->
-> ```ini
-> [*.cs]
-> dotnet_diagnostic.CompzeTeventive0001.severity = warning
-> ```
-
 A taggregate's tevents say what happened to it, and subscribers rely on that: a subscriber to a tevent type gets every tevent
 of that type, and nothing else. That holds only while each tevent of a taggregate is one the taggregate published, declared
 where the taggregate's tevents are declared. So a taggregate's tevents keep to a structure:
@@ -22,7 +14,8 @@ where the taggregate's tevents are declared. So a taggregate's tevents keep to a
 
 Compze.Teventive's package gives your compiler analyzers that warn of each deviation from this structure, in every project that
 references the package, itself or through another package. Each warning says what is wrong and what to do instead, and links to
-its section below. Compze.Tessaging.Abstractions' package warns of the nesting of every tevent hierarchy, a taggregate's or any
+its section below. A line in your `.editorconfig`'s `[*.cs]` section turns one off, such as
+`dotnet_diagnostic.CompzeTeventive0001.severity = none`. Compze.Tessaging.Abstractions' package warns of the nesting of every tevent hierarchy, a taggregate's or any
 other: see [tessage types](~/Compze/Tessaging/_docs/tessage-types.md#tevents-nest-only-in-tevents).
 
 ## The parts of the structure

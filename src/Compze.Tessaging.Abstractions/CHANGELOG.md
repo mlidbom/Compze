@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.1-alpha
 
-- **New warnings of the nesting of every tevent hierarchy, a taggregate's or a plain one, off by default:** CompzeTeventive0013, a tevent interface nested in a type that is no tevent interface, such as a class; and CompzeTeventive0014, an interface that is no tevent nested in a tevent interface. A line for each in your `.editorconfig` turns it on. [Tessage types](https://compze.net/Compze/Tessaging/_docs/tessage-types.html#tevents-nest-only-in-tevents) says why.
+- **New warnings of the nesting of every tevent hierarchy, a taggregate's or a plain one, on by default:** CompzeTeventive0013, a tevent interface nested in a type that is no tevent interface, such as a class; and CompzeTeventive0014, an interface that is no tevent nested in a tevent interface. A line in your `.editorconfig`'s `[*.cs]` section turns one off, such as `dotnet_diagnostic.CompzeTeventive0013.severity = none`. [Tessage types](https://compze.net/Compze/Tessaging/_docs/tessage-types.html#tevents-nest-only-in-tevents) says why.
 - **The compiler gets the package's suppressor once, not twice,** in a project that reaches the package through another package or project. NuGet gives such a project the suppressor itself, so the `buildTransitive` targets that 0.18.0-alpha added gave it a second time. The targets are gone; every project that reaches the package, itself or through another package or project, still gets the suppressor.
 
 ## 0.18.0-alpha
