@@ -19,11 +19,15 @@ namespace Compze.Tessaging.Abstractions.Analyzers._private;
 /// </remarks>
 sealed class TeventHierarchies
 {
-   /// <summary>Compze's base tevent interfaces, which a root directly extends: those of Compze.Teventive, where the compilation references it.</summary>
+   /// <summary>
+   /// Compze's base tevent interfaces, which a root directly extends: those of Compze.Teventive, a taggregate's and a shared tentity's,<br/>
+   /// where the compilation references it.
+   /// </summary>
    static readonly ImmutableArray<string> TheMetadataNamesOfCompzesBaseTeventInterfaces =
    [
       "Compze.Tessaging.TessageTypes.ITevent", "Compze.Tessaging.TessageTypes.IRemotableTevent", "Compze.Tessaging.TessageTypes.IExactlyOnceTevent",
-      "Compze.Teventive.Taggregates.Tevents.ITaggregateTevent", "Compze.Teventive.Taggregates.Tevents.ITaggregateTeventWithIdentity"
+      "Compze.Teventive.Taggregates.Tevents.ITaggregateTevent", "Compze.Teventive.Taggregates.Tevents.ITaggregateTeventWithIdentity",
+      "Compze.Teventive.Taggregates.BaseClasses.Shared.ISharedTentityTevent"
    ];
 
    readonly INamedTypeSymbol _teventInterface;
