@@ -126,7 +126,7 @@ sealed class BaselineTopology : IAsyncDisposable
       public static EndpointId Id { get; } = new(Guid.Parse("ce10717c-e6e2-41da-9a7e-2b2b13df7d4d"));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
-         handle.ForTevent((ICountedPublication it) =>
+         handle.ForTevent((INumberTevent.Published it) =>
          {
             _topology._tevents.Writer.TryWrite(it.Number);
          });

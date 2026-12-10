@@ -177,8 +177,8 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_choose_a_tra
          .ForTevent((IRemotableTevent _, IUnitOfWorkResolver _, CancellationToken _) => Task.CompletedTask, transactionTimeout: ASecond);
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((ITeventWhoseHandlersAllHaveATransactionTimeoutOfASecond tevent, IUnitOfWorkResolver unitOfWork) => _specification.HandleAsync(tevent, unitOfWork), transactionTimeout: ASecond)
-         .ForTevent((ITeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond tevent, IUnitOfWorkResolver unitOfWork) => _specification.HandleAsync(tevent, unitOfWork), transactionTimeout: ASecond)
-         .ForTevent((ITeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond _, IUnitOfWorkResolver _) => Task.CompletedTask);
+         .ForTevent((ITransactionTimeoutTevent.WhoseHandlersAllChooseASecond tevent, IUnitOfWorkResolver unitOfWork) => _specification.HandleAsync(tevent, unitOfWork), transactionTimeout: ASecond)
+         .ForTevent((ITransactionTimeoutTevent.OneOfWhoseHandlersChoosesASecond tevent, IUnitOfWorkResolver unitOfWork) => _specification.HandleAsync(tevent, unitOfWork), transactionTimeout: ASecond)
+         .ForTevent((ITransactionTimeoutTevent.OneOfWhoseHandlersChoosesASecond _, IUnitOfWorkResolver _) => Task.CompletedTask);
    }
 }

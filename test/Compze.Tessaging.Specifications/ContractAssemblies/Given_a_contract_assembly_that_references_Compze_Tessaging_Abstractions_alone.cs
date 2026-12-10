@@ -70,7 +70,7 @@ public class Given_a_contract_assembly_that_references_Compze_Tessaging_Abstract
             .ForTuery((GreetingTuery tuery) => new Greeting { Text = $"Hello, {tuery.Name}" });
       }
 
-      ///<summary>Subscribes to the greeter's <see cref="IGreeted"/>, and names the greeter by the contract's <see cref="EndpointId"/><br/>
+      ///<summary>Subscribes to the greeter's <see cref="IGreeterTevent.Greeted"/>, and names the greeter by the contract's <see cref="EndpointId"/><br/>
       /// to hear when delivery from it starts.</summary>
       sealed class SubscriberDeclaration : BestEffortEndpointDeclaration<SubscriberDeclaration>, IEndpointIdentity
       {
@@ -82,7 +82,7 @@ public class Given_a_contract_assembly_that_references_Compze_Tessaging_Abstract
 
          protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<GreeterEndpoint>();
 
-         protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle.ForTevent((IGreeted _) => {});
+         protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle.ForTevent((IGreeterTevent.Greeted _) => {});
 
          protected override void Declare(BestEffortEndpointBuilder endpoint) =>
             endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(GreeterEndpoint.Id, (_, _) =>

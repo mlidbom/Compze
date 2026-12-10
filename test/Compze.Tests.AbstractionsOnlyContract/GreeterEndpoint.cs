@@ -2,7 +2,7 @@ using Compze.Tessaging.Endpoints;
 
 namespace Compze.Tests.AbstractionsOnlyContract;
 
-///<summary>The identity of the endpoint that serves <see cref="GreeterApi"/> and publishes <see cref="IGreeted"/>: a type of its<br/>
+///<summary>The identity of the endpoint that serves <see cref="GreeterApi"/> and publishes <see cref="IGreeterTevent.Greeted"/>: a type of its<br/>
 /// own, beside the tessages, so that the endpoints that converse with it can name it without its declaration.</summary>
 public sealed class GreeterEndpoint : IEndpointIdentity
 {

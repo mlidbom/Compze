@@ -183,6 +183,6 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_wait_for_the
          .ForTommand((TommandWhoseHandlerWaitsForItsCancellation tommand, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _specification.WaitForTheCancellationAsync(tommand, cancellationToken));
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((ITeventWhoseHandlerWaitsForItsCancellation tevent, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _specification.WaitForTheCancellationAsync(tevent, cancellationToken));
+         .ForTevent((ICancellationTevent.WhoseHandlerWaitsForIt tevent, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _specification.WaitForTheCancellationAsync(tevent, cancellationToken));
    }
 }

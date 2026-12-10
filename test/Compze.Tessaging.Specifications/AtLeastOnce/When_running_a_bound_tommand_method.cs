@@ -148,7 +148,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       return Task.FromResult(dependency.Perform(step));
    }
 
-   void ReceiveResult(INumberedExactlyOnceTevent tevent, IUnitOfWorkResolver scope)
+   void ReceiveResult(INumberTevent.Published tevent, IUnitOfWorkResolver scope)
    {
       _participation.Enqueue(tevent.Id);
       if(_failCompletionOnce && _participation.Count == 1)
@@ -178,7 +178,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
          });
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar registrar) =>
-         registrar.ForTevent<INumberedExactlyOnceTevent>(_specification.ReceiveResult);
+         registrar.ForTevent<INumberTevent.Published>(_specification.ReceiveResult);
 
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar registrar) =>
          registrar.ForTevent((ITessageTryFailed _, IScopeResolver _) => { _specification._failed.TrySetResult(); return Task.CompletedTask; });

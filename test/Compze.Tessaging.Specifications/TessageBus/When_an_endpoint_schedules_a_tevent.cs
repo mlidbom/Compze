@@ -35,7 +35,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    readonly ConcurrentQueue<int> _remote = new();
    readonly TaskCompletionSource _remoteHandledTwo = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _failedTry = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   Action<INumberedExactlyOnceTevent, IUnitOfWorkResolver>? _duringParticipation;
+   Action<INumberTevent.Published, IUnitOfWorkResolver>? _duringParticipation;
    RetryPolicy? _retryPolicy;
    TestingEndpointHost _host = null!;
    ExactlyOnceEndpoint _publisher = null!;
@@ -273,7 +273,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       finally { await _root.DisposeAsync(); }
    }
 
-   void Participate(INumberedExactlyOnceTevent tevent, IUnitOfWorkResolver scope)
+   void Participate(INumberTevent.Published tevent, IUnitOfWorkResolver scope)
    {
       scope.OnCommittedSuccessfully(() =>
       {
@@ -293,9 +293,9 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(specification._clock));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent<INumberedExactlyOnceTevent>(specification.Participate);
+         .ForTevent<INumberTevent.Published>(specification.Participate);
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
-         .ForTevent<INumberedExactlyOnceTevent>(tevent => specification._locallyObserved.Enqueue(tevent.Id));
+         .ForTevent<INumberTevent.Published>(tevent => specification._locallyObserved.Enqueue(tevent.Id));
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
          .ForTevent((ITessageTryFailed _, IScopeResolver _) =>
          {
@@ -319,11 +319,11 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(specification._subscriberClock));
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
-         .ForTevent<INumberedExactlyOnceTevent>(tevent => specification._remotelyObserved.Enqueue(tevent.Id));
+         .ForTevent<INumberTevent.Published>(tevent => specification._remotelyObserved.Enqueue(tevent.Id));
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((DeferredStep _, IUnitOfWorkResolver scope) => scope.OnCommittedSuccessfully(() => specification._subscriberServingAgain.TrySetResult()));
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((INumberedExactlyOnceTevent tevent, IUnitOfWorkResolver scope) =>
+         .ForTevent((INumberTevent.Published tevent, IUnitOfWorkResolver scope) =>
             scope.OnCommittedSuccessfully(() =>
             {
                specification._remote.Enqueue(tevent.Number);

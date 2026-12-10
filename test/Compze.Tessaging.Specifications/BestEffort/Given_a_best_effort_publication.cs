@@ -151,7 +151,7 @@ public class Given_a_best_effort_publication
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       internal int LocalPublications { get; private set; }
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
-         handle.ForTevent((ICountedPublication _) => LocalPublications++);
+         handle.ForTevent((INumberTevent.Published _) => LocalPublications++);
    }
 
    abstract class Subscriber<TIdentity> : BestEffortEndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
@@ -160,7 +160,7 @@ public class Given_a_best_effort_publication
       internal Task<int> NextAsync() => _received.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
-         handle.ForTevent((ICountedPublication it) => { _received.Writer.TryWrite(it.Number); });
+         handle.ForTevent((INumberTevent.Published it) => { _received.Writer.TryWrite(it.Number); });
    }
 
    sealed class OrdinarySubscriber : Subscriber<OrdinarySubscriber>, IEndpointIdentity
