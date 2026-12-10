@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.20.1-alpha
+
+- **Built against Compze.SystemCE 0.1.0-beta,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), where the conveniences of Compze.Internals.SystemCE that it uses moved. Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.29.0-internal (was 0.28.0-internal), Compze.TypeIdentifiers 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.20.0-alpha
 
 - **`IUnitOfWorkTeventPublisher` and `IIndependentTeventPublisher` document that they refuse a taggregate's tevent,** wrapped in its wrapper tevent or not, with an `ArgumentException`: the refusal is Compze.Tessaging's, and its changelog says why. Internal: the publisher through which Compze.Teventive's taggregate stores publish their taggregates' tevents.
