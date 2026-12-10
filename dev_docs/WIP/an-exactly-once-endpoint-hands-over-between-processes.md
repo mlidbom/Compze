@@ -1,5 +1,8 @@
 # An exactly-once endpoint hands over between processes: a design study, 2026-12-10
 
+**Decided:** Magnus said yes to building it this way, 2026-12-10, on topic `adf313065cef41478d1a9e7dea3364ba`. The names
+marked `review-naming:` are still open.
+
 **Recommendation: when a new process of an exactly-once endpoint starts, its claim asks the process that runs the
 endpoint to hand it over, and waits. Asked, the running endpoint stops, disposes its container, and releases its
 process lock last. So once the new process holds the endpoint, everything the old one held is free, its memory image
