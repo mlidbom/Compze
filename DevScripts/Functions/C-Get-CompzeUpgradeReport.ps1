@@ -1046,6 +1046,7 @@ function C-Get-CompzeUpgradeReport {
         # $null for a repository without release families.
         if (-not $Repository.ReleaseFamilies -or $null -eq $Files['ReleaseFamilies.props']) { return $null }
         $family = $Repository.ReleaseFamilies[$PackageId]
+        if (-not $family) { throw "C-Get-CompzeUpgradeReport: Get-CompzeReleaseRepositories names no release family of $($Repository.Name) for $PackageId. Add the package, with its family as ReleaseFamilies.props sets it, to that repository's ReleaseFamilies there." }
         $versions = ([xml]($Files['ReleaseFamilies.props'] -join "`n")).SelectNodes('//Version')
         return $versions | Where-Object { $_.GetAttribute('Condition') -match "==\s*'$([regex]::Escape($family))'" } | Select-Object -First 1
     }

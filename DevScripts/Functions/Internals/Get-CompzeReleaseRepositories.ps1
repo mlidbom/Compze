@@ -50,6 +50,7 @@ function Get-CompzeReleaseRepositories {
         'Compze.xUnitBDD'               = 'Compze.xUnit'
         'Compze.xUnitMatrix'            = 'Compze.xUnit'
         'Compze.Must'                   = 'Compze.Must'
+        'Compze.SystemCE'               = 'Compze.SystemCE'
         'Compze.Threading'              = 'Compze.Threading'
         'Compze.Threading.Interprocess' = 'Compze.Threading'
         'Compze.Threading.Testing'      = 'Compze.Threading'
