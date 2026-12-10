@@ -28,8 +28,9 @@ releases and the haigents that work on them. You decide what is yours to decide,
 - **The release freeze:** one release at a time. A haigent asks you for the freeze before `C-Prepare-Release`, runs
   `C-SimulateRelease` and `C-Verify-ReleaseCommit`, and sends you the SHA. Before your go, check that it contains
   origin/main, that CI passed on that exact SHA, the count of versions, that no changelog lines were removed, and that
-  nuget.org lists the previous release. On your go, it fast-forwards main and starts Create Releases. When the publish
-  succeeds, it tells you, and the freeze passes on. A change with no package merges on your go too, but never into another
+  the shared feed serves the previous release. On your go, it fast-forwards main and starts Create Releases. When the
+  shared feed serves its versions, it tells you, and the freeze passes on. Nothing waits for nuget.org (Magnus,
+  2026-12-10: "We created our own feed specifically so we don't need to wait for nuget"). A change with no package merges on your go too, but never into another
   haigent's freeze. DbPool and Utilities release by a tag on your go. The details are in the
   `releasing-compze-packages` skill.
 - **At each release,** the consumers whose workarounds it ends are told, through their owners or the haigent.
