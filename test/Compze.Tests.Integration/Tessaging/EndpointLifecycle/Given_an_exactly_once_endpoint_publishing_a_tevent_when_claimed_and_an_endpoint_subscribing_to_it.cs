@@ -113,7 +113,7 @@ public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_cl
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent(async (IPublishedWhenClaimed tevent) =>
+         .ForTevent(async (IPublisherStartTevent.Claimed tevent) =>
           {
              _specification.StartsNamedByTheTeventsTheSubscriberHandled.Enqueue(tevent.Start);
              await _specification.TheSubscribersHandling.AwaitPassThroughAsync();
@@ -121,14 +121,17 @@ public abstract class Given_an_exactly_once_endpoint_publishing_a_tevent_when_cl
    }
 }
 
-///<summary>Published when claimed, in the start of the publisher that it names.</summary>
-public interface IPublishedWhenClaimed : IExactlyOnceTevent
+///<summary>A start of the publisher, which the tevent names by its number.</summary>
+public interface IPublisherStartTevent : IExactlyOnceTevent
 {
    int Start { get; }
+
+   ///<summary>The publisher's endpoint was claimed in the start: its work when claimed published this.</summary>
+   interface Claimed : IPublisherStartTevent;
 }
 
-///<inheritdoc cref="IPublishedWhenClaimed"/>
-public class PublishedWhenClaimed(int start) : IPublishedWhenClaimed
+///<inheritdoc cref="IPublisherStartTevent.Claimed"/>
+public class PublishedWhenClaimed(int start) : IPublisherStartTevent.Claimed
 {
    public TessageId Id { get; private set; } = TessageId.New();
    public int Start { get; private set; } = start;

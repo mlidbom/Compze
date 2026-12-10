@@ -32,9 +32,9 @@ public class Given_one_method_declaring_an_applications_handlers_and_observers :
    readonly IThreadGate _observerGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), nameof(_observerGate));
 
    void DeclareTheApplication(ILocalTessagingEngineBuilder engine) => engine
-      .RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((INumberPublished published) => _numbersTheHandlerHandled.Add(published.Number)))
+      .RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((INumberTevent.Published published) => _numbersTheHandlerHandled.Add(published.Number)))
       .RegisterTypermediaHandlers(handle => handle.Tueries.ForTuery((TheApplicationsTuery _) => new NumberResource { Value = TheTuerysAnswer }))
-      .ObserveTevents(observe => observe.ForTevent((INumberPublished _) => _observerGate.AwaitPassThrough()));
+      .ObserveTevents(observe => observe.ForTevent((INumberTevent.Published _) => _observerGate.AwaitPassThrough()));
 
    async Task PublishANumberAndAwaitItsObservationAsync(IRootResolver theApplication)
    {
@@ -99,12 +99,14 @@ public class Given_one_method_declaring_an_applications_handlers_and_observers :
       }
    }
 
-   interface INumberPublished : ITevent
+   interface INumberTevent : ITevent
    {
       int Number { get; }
+
+      interface Published : INumberTevent;
    }
 
-   sealed class NumberPublished(int number) : INumberPublished
+   sealed class NumberPublished(int number) : INumberTevent.Published
    {
       public int Number { get; } = number;
    }

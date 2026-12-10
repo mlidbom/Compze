@@ -48,7 +48,7 @@ public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not
    BestEffortEndpoint _subscriberEndpoint = null!;
 
    readonly IThreadGate _subscriberTeventHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "notQueuedForSubscriberBestEffortTeventHandler");
-   readonly ConcurrentQueue<ISequencedBestEffortTevent> _teventsHandledOnTheSubscriber = new();
+   readonly ConcurrentQueue<INumberTevent.Published> _teventsHandledOnTheSubscriber = new();
 
    public Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not_queue_tevents_for()
    {
@@ -88,7 +88,7 @@ public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((ISequencedBestEffortTevent tevent) =>
+         .ForTevent((INumberTevent.Published tevent) =>
           {
              _specification._teventsHandledOnTheSubscriber.Enqueue(tevent);
              _specification._subscriberTeventHandlerGate.AwaitPassThrough();

@@ -5,7 +5,7 @@ using Compze.Tessaging.Endpoints._private;
 
 namespace Compze.Tessaging.Endpoints;
 
-///<summary>Durably identifies an endpoint across processes and restarts, unlike <see cref="EndpointConfiguration.Name"/>, which is for humans and may change.<br/>
+///<summary>Durably identifies an endpoint across processes and restarts, unlike its name, such as <see cref="IEndpointIdentity.Name"/>, which is for humans and may change.<br/>
 /// Used for routing and as the endpoint's identity in persisted data, so production endpoints must pass a fixed Guid rather than use <see cref="New"/>.<br/>
 /// Two are equal when their <see cref="Value"/>s are.</summary>
 ///<remarks>System.Text.Json writes it as its <see cref="Guid"/>'s string, as a value and as the key of a dictionary.</remarks>

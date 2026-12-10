@@ -31,7 +31,7 @@ public class When_a_fatal_failure_is_reported_in_the_engine_of_a_plain_container
    public When_a_fatal_failure_is_reported_in_the_engine_of_a_plain_container()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((ISequencedBestEffortTevent tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
+      builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((INumberTevent.Published tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
       _container = builder.Build();
    }
 

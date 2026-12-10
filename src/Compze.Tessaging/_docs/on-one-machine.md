@@ -40,7 +40,8 @@ nothing, is noticed within a second.
 This application's indexer process reports its progress to its desktop process, with best-effort tevents: neither
 process stores anything, so neither needs a database.
 
-The tevents, and the identities of the two endpoints, are in an assembly both processes reference. An endpoint's
+The tevents, and the identities of the two endpoints, are in an assembly both processes reference, which needs only
+Compze.Tessaging.Abstractions. An endpoint's
 identity is a type of its own here, rather than its declaration, because the indexer refers to the desktop's endpoint,
 which only the desktop process declares:
 

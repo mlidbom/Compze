@@ -15,14 +15,17 @@ public class TueryAnswer
 
 public class TueryOnlyADownPeerServes : Remotable.NonTransactional.Tueries.Tuery<TueryAnswer>;
 
-///<summary>A best-effort tevent that records which publish it was, so a specification can assert exactly which of a series of
-/// publishes reached a subscriber — and, just as importantly, which did not.</summary>
-public interface ISequencedBestEffortTevent : IRemotableTevent
+///<summary>A number a specification publishes best-effort, which records which publish it was, so a specification can assert<br/>
+/// exactly which of a series of publishes reached a subscriber — and, just as importantly, which did not.</summary>
+public interface INumberTevent : IRemotableTevent
 {
    int SequenceNumber { get; }
+
+   ///<summary>The specification published the number.</summary>
+   interface Published : INumberTevent;
 }
 
-public class SequencedBestEffortTevent : ISequencedBestEffortTevent
+public class SequencedBestEffortTevent : INumberTevent.Published
 {
    public int SequenceNumber { get; set; }
 }
@@ -42,7 +45,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<MyExactlyOnceTommandWhoseHandlerKeepsFailing>("e4a7c2d9-6b15-4f83-a0d6-92c8b5f31e70")
             .Map<MyExactlyOnceTommandWhoseAdmissionIsTheOpenTransactionsWrite>("2fafd23c-e4cf-4fa4-8d2a-0b7917ca090c")
             .Map<MyExactlyOnceTommandItsSenderHasNotMarkedAsReceived>("a488b337-289b-4f19-9adc-fa121de6b1af")
-            .Map<ISequencedBestEffortTevent>("9f31c0a7-6b2e-4854-a1d9-38e7052bc46f")
+            .Map<INumberTevent>("170d8a8f-ad59-4968-bb0e-147e4d477986")
+            .Map<INumberTevent.Published>("9f31c0a7-6b2e-4854-a1d9-38e7052bc46f")
             .Map<SequencedBestEffortTevent>("2e8b56c3-1a94-4d07-b3f8-5c60d729ae13")
             .Map<MyAtLeastOnceTommandHandledOutsideTheDatabase>("645a64b0-9909-4f4b-946c-af8ceba92736");
 }

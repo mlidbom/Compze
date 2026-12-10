@@ -84,7 +84,7 @@ public partial class When_delivery_is_interrupted
       var transport = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
       var posts = new Posting(async (outgoing, address, predecessor, token) =>
       {
-         var number = ((IPublisherTevent<ISequencedBestEffortTevent>)outgoing.Tessage).Tevent.SequenceNumber;
+         var number = ((IPublisherTevent<INumberTevent.Published>)outgoing.Tessage).Tevent.SequenceNumber;
          posted.Enqueue(number);
          if(number == 1)
          {

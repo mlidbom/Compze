@@ -221,7 +221,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
             scope.OnCommittedSuccessfully(() => scenario.Seen(step.Number).TrySetResult()));
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar registrar) =>
-         registrar.ForTevent((INumberedExactlyOnceTevent result, IUnitOfWorkResolver scope) =>
+         registrar.ForTevent((INumberTevent.Published result, IUnitOfWorkResolver scope) =>
          {
             if(scenario._loseCompletionReply && result.Number == 7) _ = scope.Resolve<LoseCompletionReplyOnDisposal>();
          });
@@ -240,7 +240,7 @@ public class When_a_tommand_has_a_nontransactional_handler : UniversalTestBase
       public static EndpointId Id { get; } = new(Guid.Parse("936c3d6c-5e76-458a-a3f2-4c7bd391ca57"));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar registrar) =>
-         registrar.ForTevent((INumberedExactlyOnceTevent result, IUnitOfWorkResolver scope) => scope.OnCommittedSuccessfully(() =>
+         registrar.ForTevent((INumberTevent.Published result, IUnitOfWorkResolver scope) => scope.OnCommittedSuccessfully(() =>
          {
             if(result.Number < 0) scenario._beginsRecords.Enqueue(-result.Number);
             else scenario._remoteResults.Enqueue(result.Number);

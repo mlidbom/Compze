@@ -888,7 +888,7 @@ function C-Get-CompzeUpgradeReport {
         # GitHub release has, as one only the pending-release feed has.
         $repository = FindReleaseRepository (ReadReleaseManifest $PackageId $Version)
         if (-not $repository.BindingCheckedVersionsAsset) { return $null }
-        $url = "$($repository.Url)/releases/download/$(ExpandForPackage $repository $repository.ReleaseTag $PackageId $Version)/$($repository.BindingCheckedVersionsAsset)"
+        $url = "$($repository.ReleaseDownloadsUrl)/$(ExpandForPackage $repository $repository.ReleaseTag $PackageId $Version)/$($repository.BindingCheckedVersionsAsset)"
         if (-not $versionsCheckedByRelease.ContainsKey($url)) {
             # -SkipHttpErrorCheck: a release with no record answers 404, which is an answer, not a failure.
             $response = Invoke-WebRequest -Uri $url -SkipHttpErrorCheck -TimeoutSec 30

@@ -44,9 +44,11 @@ public interface IEndpoint : IAsyncDisposable
    /// handled at its next start. The start throws once that stop has ended. An exactly-once endpoint then keeps its process lock<br/>
    /// until it is disposed, as after any stop. A start that fails once it has claimed the endpoint, such as<br/>
    /// when its first discovery cannot read its registry, stops it the same way, gracefully unless <paramref name="cancellationToken"/> is<br/>
-   /// cancelled, then throws the failure. A stopped endpoint never starts again: build a new one from its declaration. A start<br/>
-   /// refused its claim, such as with <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, acquired nothing and<br/>
-   /// stops nothing: the endpoint can be started again.</remarks>
+   /// cancelled, then throws the failure. An endpoint that stops on a fatal failure of its own machinery while the start runs<br/>
+   /// (<see cref="Stopped"/>) ends the start too: the start throws once the endpoint has stopped, with an exception that says so, whose<br/>
+   /// inner exception is what <see cref="Stopped"/> faults with. A stopped endpoint never starts again: build a new one from its<br/>
+   /// declaration. A start refused its claim, such as with <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, acquired<br/>
+   /// nothing and stops nothing: the endpoint can be started again.</remarks>
    ///<remarks>An exactly-once endpoint that hands over between processes<br/>
    /// (<see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) claims itself asking the process that runs it, if<br/>
    /// one does, to hand it over, and waits for it, as long as it declares. Once an exactly-once endpoint is claimed and its storage is<br/>
@@ -58,7 +60,8 @@ public interface IEndpoint : IAsyncDisposable
    ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint had<br/>
-   /// started, and the endpoint has stopped; or a concurrent stop, such as a call of <see cref="StopAsync"/>, interrupted the start.</exception>
+   /// started, and the endpoint has stopped; or a stop that the application asked for meanwhile, by a call of <see cref="StopAsync"/> or a<br/>
+   /// disposal, interrupted the start.</exception>
    ///<exception cref="TimeoutException">The stop of a cancelled start still had work running five seconds after it was cancelled:<br/>
    /// see <see cref="StopAsync"/>.</exception>
    Task StartAsync(CancellationToken cancellationToken = default);

@@ -32,7 +32,7 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
    //TestingEndpointHost.DisposeAsync is idempotent, so the spec that disposes (and catches the rethrown failures) itself is not disturbed by this second call.
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   void CreateHostWithAnEndpointObserving(Action<IMyGreetingRequestedTevent> observer)
+   void CreateHostWithAnEndpointObserving(Action<IMyGreetingTevent.Requested> observer)
    {
       _host = CurrentTestsEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new ObservingEndpointDeclaration(observer));
@@ -43,13 +43,13 @@ public class Tevent_observation_at_host_disposal_tests : UniversalTestBase
       public static string Name => "Observing";
       public static EndpointId Id => new(Guid.Parse("2F8B5C1A-9D64-4E07-B3A2-6C815E9D40F7"));
 
-      readonly Action<IMyGreetingRequestedTevent> _observer;
-      internal ObservingEndpointDeclaration(Action<IMyGreetingRequestedTevent> observer) => _observer = observer;
+      readonly Action<IMyGreetingTevent.Requested> _observer;
+      internal ObservingEndpointDeclaration(Action<IMyGreetingTevent.Requested> observer) => _observer = observer;
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void ObserveTevents(ITeventObservationRegistrar observe) =>
-         observe.ForTevent<IMyGreetingRequestedTevent>((tevent, _) => _observer(tevent));
+         observe.ForTevent<IMyGreetingTevent.Requested>((tevent, _) => _observer(tevent));
    }
 
    void PublishAnObservedTevent() =>

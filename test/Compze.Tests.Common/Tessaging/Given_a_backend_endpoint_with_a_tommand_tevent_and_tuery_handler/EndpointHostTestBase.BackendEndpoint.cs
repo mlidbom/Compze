@@ -38,11 +38,11 @@ public abstract partial class EndpointHostTestBase
          .ForTommand((MyExactlyOnceTommand _) => _fixture.MyExactlyOnceTommandHandlerThreadGate.AwaitPassThroughAsync());
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyExactlyOnceTevent _) => _fixture.MyExactlyOnceTeventLocalHandlerThreadGate.AwaitPassThroughAsync())
+         .ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventLocalHandlerThreadGate.AwaitPassThroughAsync())
          .ForTevent((IMyTaggregateTevent _) => _fixture.MyLocalTaggregateTeventHandlerThreadGate.AwaitPassThrough());
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyBestEffortTevent _) => _fixture.MyBestEffortTeventLocalHandlerThreadGate.AwaitPassThrough());
+         .ForTevent((IMyPriceTevent.Quoted _) => _fixture.MyBestEffortTeventLocalHandlerThreadGate.AwaitPassThrough());
 
       protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
          .ForTommand((MyCreateTaggregateTommand tommand, ILocalTypermediaNavigatorSession navigator) =>
@@ -73,7 +73,7 @@ public abstract partial class EndpointHostTestBase
       //this observer when their publishing unit of work commits, and dispatched off-thread.
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
          .ForTevent((IMyTaggregateTevent _) => _fixture.MyTaggregateTeventBackendObserverThreadGate.AwaitPassThrough())
-         .ForTevent((IMyExactlyOnceTevent _) => _fixture.MyExactlyOnceTeventBackendObserverThreadGate.AwaitPassThrough());
+         .ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventBackendObserverThreadGate.AwaitPassThrough());
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
          endpoint.RegisterTeventStore()

@@ -45,7 +45,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    ///<summary>Passed through once by each tommand handled.</summary>
    protected IThreadGate HandledGate { get; } = IThreadGate.NewOpen(GateTimeout, nameof(HandledGate));
 
-   ///<summary>Passed through once by each <see cref="INumberedExactlyOnceTevent"/> handled.</summary>
+   ///<summary>Passed through once by each <see cref="INumberTevent.Published"/> handled.</summary>
    protected IThreadGate HandledTeventsGate { get; } = IThreadGate.NewOpen(GateTimeout, nameof(HandledTeventsGate));
 
    ///<summary>Passed through once by each administration tevent the Receiver's observer of every administration tevent observes.</summary>
@@ -291,7 +291,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       await HandledGate.AwaitPassThroughAsync(CancellationToken.None);
    }
 
-   async Task HandleTeventAsync(INumberedExactlyOnceTevent tevent)
+   async Task HandleTeventAsync(INumberTevent.Published tevent)
    {
       _handledTeventNumbers.Enqueue(tevent.Number);
       await HandledTeventsGate.AwaitPassThroughAsync(CancellationToken.None);
@@ -358,11 +358,11 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
          .ForTommand((NumberedExactlyOnceTommand tommand, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _specification.HandleAsync(tommand, cancellationToken));
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((INumberedExactlyOnceTevent tevent, IUnitOfWorkResolver _) => _specification.HandleTeventAsync(tevent));
+         .ForTevent((INumberTevent.Published tevent, IUnitOfWorkResolver _) => _specification.HandleTeventAsync(tevent));
 
       //The observer has the inbox deserialize an arriving tevent as it registers it, to queue it for observation.
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
-         .ForTevent((INumberedExactlyOnceTevent tevent, IScopeResolver _) => _specification._observedTeventNumbers.Enqueue(tevent.Number));
+         .ForTevent((INumberTevent.Published tevent, IScopeResolver _) => _specification._observedTeventNumbers.Enqueue(tevent.Number));
 
       protected override void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe) => observe
          .ForTevent((IAdministrationTevent tevent, IScopeResolver _) => _specification.ObserveAdministrationTeventAsync(tevent))

@@ -40,7 +40,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       protected with_a_dynamic_observer_of_numbered_tevents()
       {
          ComposeContainerWithEngine(_ => {});
-         Observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberedTevent tevent) => ObservedSequenceNumbers.Enqueue(tevent.SequenceNumber)));
+         Observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => ObservedSequenceNumbers.Enqueue(tevent.SequenceNumber)));
       }
 
       public class after_a_unit_of_work_that_rolls_back_publishes_tevent_1_and_one_that_commits_publishes_tevent_2 : with_a_dynamic_observer_of_numbered_tevents
@@ -86,7 +86,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       public with_an_async_dynamic_observer_that_awaits_before_recording_each_tevent()
       {
          ComposeContainerWithEngine(_ => {});
-         DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent tevent) =>
+         DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published tevent) =>
          {
             await Task.Delay(TimeSpan.FromMilliseconds(50));
             _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
@@ -113,7 +113,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       public with_a_dynamic_observer_that_disposes_its_own_observation_when_it_observes_a_tevent()
       {
          ComposeContainerWithEngine(_ => {});
-         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberedTevent tevent) =>
+         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) =>
          {
             _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
             _observation!.Dispose(); //Assigned before the tevent it observes is published.
@@ -141,7 +141,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       protected with_a_dynamic_observer_that_disposes_its_own_observation_and_then_waits_at_a_closed_gate_when_it_observes_a_tevent()
       {
          ComposeContainerWithEngine(_ => {});
-         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent _) =>
+         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published _) =>
          {
             _observation!.Dispose(); //Assigned before the tevent it observes is published.
             await _gateAfterDisposing.AwaitPassThroughAsync();
@@ -182,16 +182,16 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
    public class with_dynamic_observers_of_a_tevents_base_interface_and_of_an_unrelated_interface : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly ConcurrentQueue<IMyGreetingRequestedTevent> _observedByTheObserverOfTheBaseInterface = [];
-      readonly ConcurrentQueue<IMyUnrelatedTevent> _observedByTheObserverOfTheUnrelatedInterface = [];
+      readonly ConcurrentQueue<IMyGreetingTevent.Requested> _observedByTheObserverOfTheBaseInterface = [];
+      readonly ConcurrentQueue<IMyWeatherTevent.Changed> _observedByTheObserverOfTheUnrelatedInterface = [];
       readonly MySpecialGreetingRequestedTevent _publishedTevent = new();
 
       public with_dynamic_observers_of_a_tevents_base_interface_and_of_an_unrelated_interface()
       {
          ComposeContainerWithEngine(_ => {});
          DynamicTeventObservers.ObserveTevents(observe => observe
-                                            .ForTevent((IMyGreetingRequestedTevent tevent) => _observedByTheObserverOfTheBaseInterface.Enqueue(tevent))
-                                            .ForTevent((IMyUnrelatedTevent tevent) => _observedByTheObserverOfTheUnrelatedInterface.Enqueue(tevent)));
+                                            .ForTevent((IMyGreetingTevent.Requested tevent) => _observedByTheObserverOfTheBaseInterface.Enqueue(tevent))
+                                            .ForTevent((IMyWeatherTevent.Changed tevent) => _observedByTheObserverOfTheUnrelatedInterface.Enqueue(tevent)));
          PublishInAUnitOfWork(_publishedTevent);
       }
 
@@ -208,7 +208,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       public with_a_dynamic_observer_that_throws_when_it_observes_tevent_1()
       {
          ComposeContainerWithEngine(_ => {});
-         DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberedTevent tevent) =>
+         DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) =>
          {
             if(tevent.SequenceNumber == 1) throw new Exception("thrown by the dynamic observer");
             _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
@@ -224,16 +224,16 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
    public class with_dynamic_observers_of_each_unit_of_works_tevents_and_of_each_tevent_and_nothing_subscribed_for_them : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly ConcurrentQueue<IMySpecialGreetingRequestedTevent> _observedTevents = [];
-      readonly ConcurrentQueue<IReadOnlyList<IMyGreetingRequestedTevent>> _observedLists = [];
+      readonly ConcurrentQueue<IMyGreetingTevent.SpeciallyRequested> _observedTevents = [];
+      readonly ConcurrentQueue<IReadOnlyList<IMyGreetingTevent.Requested>> _observedLists = [];
       readonly MySpecialGreetingRequestedTevent _publishedTevent = new();
 
       public with_dynamic_observers_of_each_unit_of_works_tevents_and_of_each_tevent_and_nothing_subscribed_for_them()
       {
          ComposeContainerWithEngine(_ => {});
          DynamicTeventObservers.ObserveTevents(observe => observe
-                                            .ForTevent((IMySpecialGreetingRequestedTevent tevent) => _observedTevents.Enqueue(tevent))
-                                            .ForTeventsOfEachUnitOfWork((IReadOnlyList<IMyGreetingRequestedTevent> tevents) => _observedLists.Enqueue(tevents)));
+                                            .ForTevent((IMyGreetingTevent.SpeciallyRequested tevent) => _observedTevents.Enqueue(tevent))
+                                            .ForTeventsOfEachUnitOfWork((IReadOnlyList<IMyGreetingTevent.Requested> tevents) => _observedLists.Enqueue(tevents)));
          PublishInAUnitOfWork(_publishedTevent);
       }
 
@@ -250,7 +250,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       protected override async Task InitializeAsyncInternal() => await Engine.StopAsync();
 
       [PCT] public void creating_a_dynamic_observer_throws_stating_that_the_engine_has_stopped() =>
-         Invoking(() => DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberedTevent _) => {})))
+         Invoking(() => DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published _) => {})))
             .Must().Throw<Exception>()
             .Which.Message.Must().Contain("has stopped");
    }

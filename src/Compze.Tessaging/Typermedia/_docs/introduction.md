@@ -58,4 +58,5 @@ pages build on Tessaging's: tueries and tommands are tessages, and remote APIs a
 3. [Typermedia in one process](in-one-process.md): strictly-local tueries and tommands, and the navigators that execute
    them.
 
-Typermedia is part of the Compze.Tessaging package; its tessage types are in Compze.Tessaging.Abstractions.
+Typermedia is part of the Compze.Tessaging package; its tessage types and navigation specifications are in
+Compze.Tessaging.Abstractions.

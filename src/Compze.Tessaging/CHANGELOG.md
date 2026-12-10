@@ -4,6 +4,21 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.48.2-alpha
+
+- **Fixed: an endpoint that stops on a fatal failure of its own machinery while its start runs fails the start with that failure, not with an `OperationCanceledException`,** such as the `RemoteCallCanceledException` of the initial discovery the stop interrupted, which the start's caller read as its own cancellation, though nothing it did ended the start, and which said nothing of the failure. `IEndpoint.StartAsync` now throws once the endpoint has stopped, with an exception that says a fatal failure of the endpoint ended its start and names the endpoint, whose inner exception is what `IEndpoint.Stopped` faults with. `IEndpointHost.StartAsync` names that failure for the endpoint too.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.33.0-internal (was 0.32.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.48.1-alpha
+
+- **Docs: `IEndpointHost.StartAsync` says what it throws when endpoints fail to start:** an `AggregateException` of their failures, whose message names each endpoint that failed, with the type of its failure.
+
+## 0.48.0-alpha
+
+- **`EndpointId` and `IEndpointIdentity` moved to the assembly Compze.Tessaging.Abstractions, in their namespace `Compze.Tessaging.Endpoints`,** so that a contracts assembly can name an endpoint without this package. Code that names them compiles unchanged, as this package depends on Compze.Tessaging.Abstractions, and compiled code keeps working: this assembly forwards both types there, with `[TypeForwardedTo]`. Their assembly-qualified names changed, which a consumer that stores such a name would notice.
+- **Breaking, for code compiled against an earlier version that calls `NavigateOn`: `NavigationSpecification` and `NavigationSpecification<TResult>` moved to the assembly Compze.Tessaging.Abstractions, in their namespace `Compze.Tessaging.Typermedia`, and their `NavigateOn` is an extension member of `NavigationSpecificationTessageExtensions` here, of the same name and parameters,** so that a contracts assembly can publish navigations without this package. Code compiles unchanged where `Compze.Tessaging.Typermedia` is in scope, as it is wherever `IRemotableTypermediaNavigator` is named; an assembly compiled against an earlier version that calls `NavigateOn` fails with a `MissingMethodException` until it is compiled again. Other compiled code keeps working: this assembly forwards both types there, with `[TypeForwardedTo]`. Their assembly-qualified names changed too.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.22.0-alpha (was 0.21.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.47.0-alpha
 
 - **A registered endpoint address the endpoint keeps failing to connect to is logged once per run of failures, not at every reconciliation pass, once a second:** the first failure, at Warning as before, each later failure that differs from the one logged before it, and, at Info, the connection that succeeds again. An address that leaves the registry ends its run.

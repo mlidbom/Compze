@@ -60,7 +60,7 @@ Publishing a tevent runs every handler whose type it is compatible with:
 
 | Package | What it brings |
 |---|---|
-| Compze.Tessaging.Abstractions | The tessage types and the publishing and sending interfaces: all a contracts assembly needs. |
+| Compze.Tessaging.Abstractions | The tessage types, the publishing and sending interfaces, endpoint identities and navigation specifications: all a contracts assembly needs. |
 | Compze.Tessaging | The LocalTessagingEngine, endpoints, and the named-pipe transport. |
 | Compze.DependencyInjection.Microsoft | A container to compose in. Autofac has a package too. |
 | Compze.Hosting | `EndpointHost`, and the `InterprocessEndpointRegistry` that endpoints on one machine discover each other through. |

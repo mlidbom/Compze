@@ -74,7 +74,6 @@ and `ThreadPool.DescribeState()`. `ContinueWithAsync` stays out of Compze.Thread
 | `ReflectionCE.AssemblyCE` | `SimpleName` and `PublicKeyTokenString`: small gain over `GetName()`, shaped for Compze's checks. |
 | `IStaticInstancePropertySingleton<T>` | Meant for Compze's serializer. |
 | `CompzeEnvironment` | Whether Compze's CI runs it. |
-| `UncatchableExceptionsGatherer` | For Compze's tests; nothing uses it. |
 | `ThreadingCE.TasksCE.TaskCEExceptionHandling`, `ThreadingCE.SyncOrAsyncCE` | Compze's own adapters. |
 | `ThreadingCE.TasksCE.TaskCE`: `ResultUnwrappingException`, `WaitUnwrappingException` | Compze's bridges from synchronous code to async, each caller marked `todo:urgent`. JAStudio uses one (1). |
 | `ReentrancyGuard` | Not thread-safe; one use in Compze. |
@@ -94,7 +93,7 @@ and `ThreadPool.DescribeState()`. `ContinueWithAsync` stays out of Compze.Thread
 | `StringIndenter` | Indents by three spaces, Compze's house style. |
 | `StringCE.RemoveLinesWhere`, `StringCE.Pluralize` | Line handling shaped for Compze's messages; English plurals by adding "s". |
 | `CollectionsCE.GenericCE.LinkedListCE`, `ReadonlyCollectionsCE`, `ReadOnlyDictionaryCE` | Narrow, a few uses in Compze. `AddToCopy` returns a mutable `Dictionary` from a read-only one, where the BCL's `ImmutableDictionary.Add` does the job. |
-| `DisposableCECollections.DisposeAll` | Stops at the first `Dispose` that throws, leaving the rest undisposed: it should gather the failures with `FailureGatherer`. |
+| `DisposableCECollections.DisposeAll` | Stopped at the first `Dispose` that threw, leaving the rest undisposed. It gathers the failures with `FailureGatherer` since Compze.Internals.SystemCE 0.33.0-internal. |
 | `ObjectCE.ToStringNotNull`, `CastCE.CastTo` | Compze's convention of asserting non-null; a cast does the rest. |
 | `LinqCE.ExpressionUtil` | Nothing calls it; Must keeps a copy of its own. |
 

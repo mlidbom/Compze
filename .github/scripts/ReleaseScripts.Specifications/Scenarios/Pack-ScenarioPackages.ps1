@@ -1,6 +1,7 @@
 # Packs a scenario repository's packages as C-Pack -CI packs Compze's: a nupkg for each package under src whose version
 # releases publish, at the version its project file states, named <PackageId>.<Version>.nupkg. Each holds what the release
-# scripts read of a package: its manifest, with its id, its version, the commit it was built from and its dependencies.
+# scripts read of a package: its manifest, with its id, its version, the repository and the commit it was built from, and
+# its dependencies.
 # It compiles nothing, so a nupkg holds no assembly, and the post-release binding check finds nothing to fail.
 #
 # Each dependency is what packing Compze's projects gives it:
@@ -14,6 +15,9 @@
 param(
     [Parameter(Mandatory)][string]$RepositoryRoot,
     [Parameter(Mandatory)][string]$OutputDirectory,
+    # The repository the manifests name, as the .NET SDK writes it: Compze's, unless the scenario's repository stands in
+    # for another of Compze's release repositories, such as Compze.Utilities.
+    [string]$RepositoryUrl = 'https://github.com/mlidbom/Compze.git',
     # Pack only these packages, separated by commas. All of them when left out.
     [string]$PackageId
 )
@@ -65,7 +69,7 @@ function ManifestOf([string]$Package, [string]$Version, [string]$Commit) {
         "    <version>$Version</version>"
         '    <authors>A release scripts scenario</authors>'
         "    <description>$Package, packed by a release scripts scenario.</description>"
-        "    <repository type=`"git`" commit=`"$Commit`" />"
+        "    <repository type=`"git`" url=`"$RepositoryUrl`" commit=`"$Commit`" />"
         '    <dependencies>'
         "      <group targetFramework=`"$targetFramework`">"
         $dependencies

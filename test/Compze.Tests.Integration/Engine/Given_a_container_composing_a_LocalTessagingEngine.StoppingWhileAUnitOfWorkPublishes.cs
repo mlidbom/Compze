@@ -26,7 +26,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       int[] _observedWhenTheStopCompleted = [];
 
       public when_the_engine_stops_while_a_unit_of_work_that_has_published_a_tevent_has_not_committed() =>
-         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberedTevent tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
 
       protected override async Task InitializeAsyncInternal()
       {
@@ -69,7 +69,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public when_the_engine_is_stopped_in_a_unit_of_work_that_has_published_a_tevent()
       {
-         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberedTevent tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
             unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(1));

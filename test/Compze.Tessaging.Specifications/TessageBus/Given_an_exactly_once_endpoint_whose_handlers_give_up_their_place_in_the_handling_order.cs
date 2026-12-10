@@ -244,8 +244,8 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_give_up_thei
          .ForTevent((IRemotableTevent _, IUnitOfWorkResolver _, CancellationToken _) => Task.CompletedTask, HandlingOrder.None);
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((ITeventWhoseHandlersAllGiveUpTheirPlace tevent, IUnitOfWorkResolver _) => _specification.HandleAsync(tevent), HandlingOrder.None)
-         .ForTevent((ITeventOneOfWhoseHandlersKeepsItsPlace tevent, IUnitOfWorkResolver _) => _specification.HandleAsync(tevent), HandlingOrder.None)
-         .ForTevent((ITeventOneOfWhoseHandlersKeepsItsPlace _, IUnitOfWorkResolver _) => Task.CompletedTask);
+         .ForTevent((IHandlingOrderTevent.WhoseHandlersAllGiveUpTheirPlace tevent, IUnitOfWorkResolver _) => _specification.HandleAsync(tevent), HandlingOrder.None)
+         .ForTevent((IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace tevent, IUnitOfWorkResolver _) => _specification.HandleAsync(tevent), HandlingOrder.None)
+         .ForTevent((IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace _, IUnitOfWorkResolver _) => Task.CompletedTask);
    }
 }

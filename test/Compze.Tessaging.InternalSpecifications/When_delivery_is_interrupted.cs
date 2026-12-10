@@ -170,6 +170,6 @@ public partial class When_delivery_is_interrupted
             return Task.CompletedTask;
          });
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
-         handle.ForTevent((ISequencedBestEffortTevent tevent) => Tevents.Enqueue(tevent.SequenceNumber));
+         handle.ForTevent((INumberTevent.Published tevent) => Tevents.Enqueue(tevent.SequenceNumber));
    }
 }

@@ -29,12 +29,17 @@ public class MyTueryResult;
 public class MyTuery : Remotable.NonTransactional.Tueries.Tuery<MyTueryResult>;
 ///<summary>An exactly-once tevent of no taggregate's, which specifications publish through <see cref="Compze.Tessaging.TessageBus.IUnitOfWorkTeventPublisher"/><br/>
 /// and <see cref="Compze.Tessaging.TessageBus.IIndependentTeventPublisher"/> themselves: only a taggregate publishes its own tevents.</summary>
-public class MyExactlyOnceTevent : IMyExactlyOnceTevent
+public class MyExactlyOnceTevent : IMyPaymentTevent.Received
 {
    public TessageId Id { get; private set; } = TessageId.New();
 }
 
-public interface IMyExactlyOnceTevent : IExactlyOnceTevent;
+///<summary>A payment, whose tevents are exactly-once: none may be lost or handled twice.</summary>
+public interface IMyPaymentTevent : IExactlyOnceTevent
+{
+   ///<summary>The payment was received.</summary>
+   interface Received : IMyPaymentTevent;
+}
 public class MyExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 
 ///<summary>An exactly-once tommand whose handler lives on the Remote endpoint (<see cref="MyExactlyOnceTommand"/>'s lives on the<br/>
@@ -45,15 +50,19 @@ public class MyExactlyOnceTommandHandledByTheRemoteEndpoint : Remotable.ExactlyO
 /// whichever endpoint advertises its type, and nothing advertises this one.</summary>
 public class MyUnhandledExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
 
-///<summary>A best-effort tevent: plain <see cref="IRemotableTevent"/> IS the best-effort delivery tier — best-effort across the wire,<br/>
-/// no store, no dedup, no retry (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>).</summary>
-public interface IMyBestEffortTevent : IRemotableTevent
+///<summary>A price, whose tevents are best-effort, as a stream of quotes is, where a lost quote is superseded by the next: plain<br/>
+/// <see cref="IRemotableTevent"/> IS the best-effort delivery tier — best-effort across the wire, no store, no dedup, no retry<br/>
+/// (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>).</summary>
+public interface IMyPriceTevent : IRemotableTevent
 {
    ///<summary>Which publish this was, in publish order — lets specifications assert that best-effort tevents arrive in the order they were published.</summary>
    int SequenceNumber { get; }
+
+   ///<summary>The price was quoted.</summary>
+   interface Quoted : IMyPriceTevent;
 }
 
-public class MyBestEffortTevent : IMyBestEffortTevent
+public class MyBestEffortTevent : IMyPriceTevent.Quoted
 {
    public int SequenceNumber { get; set; }
 }

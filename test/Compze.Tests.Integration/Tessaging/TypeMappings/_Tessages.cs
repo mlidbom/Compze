@@ -10,10 +10,10 @@ namespace Compze.Tests.Integration.Tessaging.TypeMappings;
 /// mappings doesn't map it.</summary>
 public interface IBestEffortTeventOfTheIntegrationTests : IRemotableTevent;
 
-///<summary>A tevent of a type in this test assembly that is also an <see cref="IMyBestEffortTevent"/>, of the common test<br/>
-/// assembly: what a newer version of a contract assembly adds, and an endpoint subscribing to <see cref="IMyBestEffortTevent"/><br/>
+///<summary>A tevent of a type in this test assembly that is also an <see cref="IMyPriceTevent.Quoted"/>, of the common test<br/>
+/// assembly: what a newer version of a contract assembly adds, and an endpoint subscribing to <see cref="IMyPriceTevent.Quoted"/><br/>
 /// with only the common test type mappings, like one running the older version, lacks.</summary>
-public class BestEffortTeventOfTheIntegrationTests : IMyBestEffortTevent, IBestEffortTeventOfTheIntegrationTests
+public class BestEffortTeventOfTheIntegrationTests : IMyPriceTevent.Quoted, IBestEffortTeventOfTheIntegrationTests
 {
    public int SequenceNumber { get; set; }
 }
@@ -31,5 +31,5 @@ public class TeventWithASupertypeNoTypeMapperMaps : ITeventInterfaceNoTypeMapper
 public interface IContravariantTevent<in TSomething> : IRemotableTevent;
 
 ///<summary>A tevent whose type-closure has a contravariant type parameter: a subscription to<br/>
-/// <c>IContravariantTevent</c> of any <see cref="IMyBestEffortTevent"/>, in any assembly, matches it.</summary>
-public class ContravariantTevent : IContravariantTevent<IMyBestEffortTevent>;
+/// <c>IContravariantTevent</c> of any <see cref="IMyPriceTevent.Quoted"/>, in any assembly, matches it.</summary>
+public class ContravariantTevent : IContravariantTevent<IMyPriceTevent.Quoted>;
