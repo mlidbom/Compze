@@ -27,7 +27,7 @@ sealed class VocabKeeperInstance : IAsyncDisposable
 
    internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost)
    {
-      _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal, TriesToAppend, () => FailsEveryTryToAppend, () => NumbersToSendItselfAnAppendOfWhenClaimed);
+      _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal, TriesToAppend, () => FailsEveryTryToAppend, () => NumbersToSendItselfAnAppendOfWhenClaimed, WorkWhenClaimed);
       Endpoint = _declaration.Build(root.CreateCloneContainerBuilder(), new Environment());
    }
 
@@ -38,6 +38,10 @@ sealed class VocabKeeperInstance : IAsyncDisposable
 
    ///<summary>The gate each try of the endpoint's handler of <see cref="AppendToTheMeaning"/> passes through: open, so it counts the tries.</summary>
    internal IThreadGate TriesToAppend { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "the tries of a VocabKeeper to append to the meaning");
+
+   ///<summary>The gate the endpoint's work when claimed passes through last, unless its start is interrupted first: open, unless a<br/>
+   /// specification closes it to hold the start in that work.</summary>
+   internal IThreadGate WorkWhenClaimed { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "the work of a VocabKeeper when claimed");
 
    ///<summary>Whether every try of the endpoint's handler of <see cref="AppendToTheMeaning"/> fails: false unless a specification sets it.</summary>
    internal bool FailsEveryTryToAppend { get; set; }

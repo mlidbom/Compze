@@ -308,6 +308,40 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
             _whatTheFirstsStoppedFaultedWith.Must().Contain("Work is still running (disposing its container, to hand the endpoint over)");
       }
 
+      ///<summary>The first is disposed. Another instance that hands over then starts, claims the endpoint at once, and is held in its work when<br/>
+      /// claimed, at its gate, while a third instance that hands over starts, and asks for the endpoint.</summary>
+      public class when_a_third_instance_that_hands_over_asks_for_the_endpoint_while_another_is_held_in_its_work_when_claimed : that_hands_over_between_processes
+      {
+         readonly VocabKeeperInstance _theSecond;
+         readonly VocabKeeperInstance _theThird;
+         Exception _whatTheSecondsStartThrew = null!;
+
+         public when_a_third_instance_that_hands_over_asks_for_the_endpoint_while_another_is_held_in_its_work_when_claimed()
+         {
+            _theSecond = AnotherInstance(WaitTimeout.Seconds(30));
+            _theThird = AnotherInstance(WaitTimeout.Seconds(30));
+         }
+
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            await TheFirst.DisposeAsync();
+            _theSecond.WorkWhenClaimed.Close();
+            var theSecondsStart = InvokingAsync(() => _theSecond.Endpoint.StartAsync()).Must().ThrowAsync<Exception>();
+            await _theSecond.WorkWhenClaimed.AwaitQueueLengthEqualToAsync(1);
+            await _theThird.Endpoint.StartAsync();
+            _whatTheSecondsStartThrew = (await theSecondsStart).Which;
+         }
+
+         [PCT] public void the_seconds_start_fails_saying_another_process_asked_for_the_endpoint_during_it_so_it_hands_itself_over_instead_of_starting() =>
+            _whatTheSecondsStartThrew.Message.Must().Contain("was interrupted: another process asked for the endpoint during the start, so the endpoint hands itself over to that process instead of starting");
+
+         [PCT] public void the_seconds_start_fails_with_no_OperationCanceledException() =>
+            _whatTheSecondsStartThrew.GetType().Must().Satisfy(it => !it.IsAssignableTo(typeof(OperationCanceledException)));
+
+         [PCT] public void the_third_runs() => _theThird.Endpoint.IsRunning.Must().BeTrue();
+      }
+
       ///<summary>A unit of work of the first changes the vocab's meaning, and its commit is held while it prepares, with the store's write under<br/>
       /// way. Another instance that hands over then starts, and once the first has begun to hand itself over, the commit goes on.</summary>
       public class when_another_instance_that_hands_over_starts_while_a_unit_of_work_of_the_first_changing_the_vocab_commits : that_hands_over_between_processes

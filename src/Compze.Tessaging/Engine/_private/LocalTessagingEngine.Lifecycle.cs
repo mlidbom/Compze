@@ -36,6 +36,9 @@ sealed partial class LocalTessagingEngine
    ///<summary>Whether the engine's one stop has begun.</summary>
    internal bool HasAStopBegun => _stopping != null;
 
+   ///<summary>Whether the engine's one stop has begun as a hand-over to another process, which asked for its endpoint.</summary>
+   internal bool HasAHandOverBegun => _stopping?.StartedBy == StopStarter.AHandOver;
+
    ///<summary>The attempt of the stop that has begun, or null before one has.</summary>
    internal Task? AttemptOfTheStopBegun => _stopping?.Attempt;
 

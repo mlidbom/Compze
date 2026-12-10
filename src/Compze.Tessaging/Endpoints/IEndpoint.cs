@@ -47,11 +47,13 @@ public interface IEndpoint : IAsyncDisposable
    /// (<see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) claims itself asking the process that runs it, if<br/>
    /// one does, to hand it over, and waits for it, as long as it declares. Once an exactly-once endpoint is claimed and its storage is<br/>
    /// ready, and before it handles anything or listens, it runs the work its declaration gives with<br/>
-   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.WhenClaimed"/>.</remarks>
+   /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.WhenClaimed"/>. Should another process ask for it once it is claimed, before the<br/>
+   /// start completes, it hands itself over to that process at once: the start throws an exception that says so, and <see cref="Stopped"/><br/>
+   /// completes once the hand-over has ended.</remarks>
    ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
    ///<exception cref="ObjectDisposedException"><see cref="IAsyncDisposable.DisposeAsync"/> has been called on this endpoint.</exception>
    ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled before the endpoint had<br/>
-   /// started, and the endpoint has stopped; or a concurrent stop interrupted the start.</exception>
+   /// started, and the endpoint has stopped; or a concurrent stop, such as a call of <see cref="StopAsync"/>, interrupted the start.</exception>
    ///<exception cref="TimeoutException">The stop of a cancelled start still had work running five seconds after it was cancelled:<br/>
    /// see <see cref="StopAsync"/>.</exception>
    Task StartAsync(CancellationToken cancellationToken = default);

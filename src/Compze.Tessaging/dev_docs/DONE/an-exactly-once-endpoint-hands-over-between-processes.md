@@ -99,8 +99,11 @@ The test, which takes nothing, runs on a connection of the database's own pool:
 
 When asked, the endpoint logs who asks, and starts its one stop, with the new starter `StopStarter.AHandOver`, unless a
 stop has begun: that stop then releases the lock as any stop does. The watch starts at the claim, so an ask that comes
-while the endpoint still starts, such as during long `WhenClaimed` work, interrupts the start, which throws
-`OperationCanceledException`, as for any concurrent stop.
+while the endpoint still starts, such as during long `WhenClaimed` work, interrupts the start. The start then throws
+`EndpointHandedOverDuringItsStartException`, internal, which says another process asked for the endpoint during the
+start, so the endpoint hands itself over instead of starting: an `OperationCanceledException`, which a concurrent stop
+of another kind still gives, would read as the caller's own cancellation. Its caller can't recover the endpoint, so the
+type stays internal.
 
 The hand-over's stop is the stop `StopAsync` runs, with three differences:
 
@@ -236,6 +239,8 @@ waits for no other memory image, and makes its first load in `WhenClaimed`.
   the second's ask ended with its wait. This also proves each engine's test sees a free lock.
 - **Behind another's ask:** a third instance starts while a second asks; its start fails saying it never asked, as
   another process asked all the time it waited.
+- **An ask during the start:** a second instance is held in its `WhenClaimed` work while a third asks; the second's start
+  fails saying another process asked during it, with no `OperationCanceledException`, and the third runs.
 - **Declaring it:** an endless wait, and no wait, are refused.
 
 Beside them, `Compze.Tests.Integration.Tessaging.EndpointLifecycle`: a tevent an endpoint publishes in `WhenClaimed`

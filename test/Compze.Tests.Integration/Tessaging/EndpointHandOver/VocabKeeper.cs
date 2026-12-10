@@ -19,7 +19,8 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 /// It hands over between processes if it is given how long to wait for that. The disposal of its container waits to pass through the gate it<br/>
 /// is given, so a specification can hold that disposal (<see cref="ComponentWhoseDisposalPassesThroughAGate"/>). Its deferred handler of<br/>
 /// <see cref="AppendToTheMeaning"/> appends the tommand's number to the vocab's meaning, passing through the gate it is given at each try,<br/>
-/// and fails every try while it is told to. When claimed, it also sends itself an append of each number it is told to.</summary>
+/// and fails every try while it is told to. When claimed, it also sends itself an append of each number it is told to, and last passes<br/>
+/// through the gate it is given for that, or gives up waiting there once its start is interrupted.</summary>
 sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpointIdentity
 {
    readonly EntityId _vocabId;
@@ -28,8 +29,9 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    readonly IThreadGate _triesToAppend;
    readonly Func<bool> _failsEveryTryToAppend;
    readonly Func<IReadOnlyList<int>> _numbersToSendItselfAnAppendOfWhenClaimed;
+   readonly IThreadGate _workWhenClaimed;
 
-   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal, IThreadGate triesToAppend, Func<bool> failsEveryTryToAppend, Func<IReadOnlyList<int>> numbersToSendItselfAnAppendOfWhenClaimed)
+   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal, IThreadGate triesToAppend, Func<bool> failsEveryTryToAppend, Func<IReadOnlyList<int>> numbersToSendItselfAnAppendOfWhenClaimed, IThreadGate workWhenClaimed)
    {
       _vocabId = vocabId;
       _handOverWaitingAtMost = handOverWaitingAtMost;
@@ -37,6 +39,7 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
       _triesToAppend = triesToAppend;
       _failsEveryTryToAppend = failsEveryTryToAppend;
       _numbersToSendItselfAnAppendOfWhenClaimed = numbersToSendItselfAnAppendOfWhenClaimed;
+      _workWhenClaimed = workWhenClaimed;
    }
 
    public static string Name => nameof(VocabKeeper);
@@ -67,7 +70,7 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {
       if(_handOverWaitingAtMost is {} waitingAtMost) endpoint.HandsOverBetweenProcesses(waitingAtMost);
-      endpoint.WhenClaimed(async (resolver, _) =>
+      endpoint.WhenClaimed(async (resolver, cancellationToken) =>
       {
          resolver.Resolve<ComponentWhoseDisposalPassesThroughAGate>(); //Created, so that the container disposes it.
          if(resolver.Resolve<ITaggregateStoreReader>().TryGet<StoredVocab>(_vocabId, out var vocab))
@@ -77,6 +80,7 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
          }
 
          if(_numbersToSendItselfAnAppendOfWhenClaimed() is [_, ..] numbers) await SendItselfAnAppendOfEachAsync(resolver, numbers);
+         await _workWhenClaimed.AwaitPassThroughAsync(cancellationToken);
       });
    }
 

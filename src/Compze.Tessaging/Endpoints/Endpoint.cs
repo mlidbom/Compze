@@ -8,6 +8,7 @@ using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Engine._private;
+using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging._private.HandlerAvailability;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
@@ -128,6 +129,10 @@ public abstract partial class Endpoint : IEndpoint
          this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping: its start was cancelled");
          await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.ACallOfStopAsync, cancellationToken).caf();
          throw new OperationCanceledException($"The start of endpoint '{_configuration.Name}' ({Id}) was cancelled, and the endpoint has stopped.", cancellation, cancellationToken);
+      }
+      catch(OperationCanceledException interruption) when(_engine.HasAHandOverBegun)
+      {
+         throw new EndpointHandedOverDuringItsStartException(_configuration, interruption);
       }
       catch(Exception failure) when(AnUnfinishedStartHoldsTheEndpoint)
       {
