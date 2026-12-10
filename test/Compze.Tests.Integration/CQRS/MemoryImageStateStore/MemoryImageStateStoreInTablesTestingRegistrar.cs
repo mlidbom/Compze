@@ -1,8 +1,5 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Sql.MicrosoftSql.Wiring;
-using Compze.Sql.MySql.Wiring;
-using Compze.Sql.PostgreSql.Wiring;
 using Compze.Teventive.MemoryImageStateStore.MicrosoftSql.Wiring;
 using Compze.Teventive.MemoryImageStateStore.MySql.Wiring;
 using Compze.Teventive.MemoryImageStateStore.PostgreSql.Wiring;
@@ -18,12 +15,16 @@ static class MemoryImageStateStoreInTablesTestingRegistrar
    internal static IComponentRegistrar CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(this IComponentRegistrar registrar, string connectionStringName)
    {
       registrar.CurrentTestsDbPoolIfNotCloneContainer();
-      return TestEnv.SqlLayer switch
-      {
-         SqlLayer.MsSql => registrar.MsSqlDomainDatabase(connectionStringName).MsSqlMemoryImageStateStoreSqlLayer(),
-         SqlLayer.MySql => registrar.MySqlDomainDatabase(connectionStringName).MySqlMemoryImageStateStoreSqlLayer(),
-         SqlLayer.PgSql => registrar.PgSqlDomainDatabase(connectionStringName).PgSqlMemoryImageStateStoreSqlLayer(),
-         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
-      };
+      return TestEnv.SqlLayer.DeclareDatabase(registrar, connectionStringName).CurrentTestsMemoryImageStateStoresSqlLayer();
    }
+
+   ///<summary>Registers the memory image state store's SQL layer of the current test's persistence layer, for the domain database the<br/>
+   /// container declares already, beside whatever other SQL layers keep their tables in it.</summary>
+   internal static IComponentRegistrar CurrentTestsMemoryImageStateStoresSqlLayer(this IComponentRegistrar registrar) => TestEnv.SqlLayer switch
+   {
+      SqlLayer.MsSql => registrar.MsSqlMemoryImageStateStoreSqlLayer(),
+      SqlLayer.MySql => registrar.MySqlMemoryImageStateStoreSqlLayer(),
+      SqlLayer.PgSql => registrar.PgSqlMemoryImageStateStoreSqlLayer(),
+      _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
+   };
 }

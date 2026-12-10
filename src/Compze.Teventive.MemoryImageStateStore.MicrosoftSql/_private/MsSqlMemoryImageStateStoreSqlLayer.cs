@@ -15,12 +15,18 @@ namespace Compze.Teventive.MemoryImageStateStore.MicrosoftSql._private;
 partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLayer
 {
    readonly IMsSqlConnectionPool _connectionPool;
+
+   ///<summary>The pool of its own on the database that the reads of a load run on, of one connection, the load's transaction's: see<br/>
+   /// <see cref="IMemoryImageStateStoreSqlLayer"/>.</summary>
+   readonly IMsSqlConnectionPool _loadsConnectionPool;
+
    readonly MsSqlSqlLayerSchemaManager _schemaManager;
    readonly IDatabaseProcessLocks _processLocks;
 
    internal MsSqlMemoryImageStateStoreSqlLayer(IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks)
    {
       _connectionPool = connectionPool;
+      _loadsConnectionPool = connectionPool.APoolOfItsOwn(IMemoryImageStateStoreSqlLayer.ApplicationNameOfTheLoadsConnections, maxPoolSize: 1);
       _schemaManager = schemaManager;
       _processLocks = processLocks;
    }
@@ -92,7 +98,7 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)
    {
       _schemaManager.EnsureSchemaInitialized();
-      _connectionPool.UseCommand(command =>
+      _loadsConnectionPool.UseCommand(command =>
       {
          command.SetCommandText($"""
                                  SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
@@ -106,7 +112,7 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> classNames)
    {
       _schemaManager.EnsureSchemaInitialized();
-      return _connectionPool.UseCommand(command =>
+      return _loadsConnectionPool.UseCommand(command =>
       {
          command.SetCommandText($"""
                                  SELECT {Schema.Id}, {Schema.ClassName}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
@@ -118,7 +124,7 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    ///<remarks>In commands of at most <see cref="IdsPerCommand"/> ids each: SQL Server takes at most 2,100 parameters in a command.</remarks>
    public void ReadRows(IReadOnlyCollection<EntityId> ids, Action<TaggregateRow> eachRow) =>
-      _connectionPool.UseConnection(connection =>
+      _loadsConnectionPool.UseConnection(connection =>
       {
          foreach(var someIds in ids.Chunk(IdsPerCommand))
             connection.UseCommand(command =>

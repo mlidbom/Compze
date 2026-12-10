@@ -21,26 +21,33 @@ using Compze.Threading.Testing;
 
 namespace Compze.Tests.Integration.CQRS.TeventStore;
 
-///<summary>A tevent store holding a user, which more units of work at once get for update than the database provider's connection pool<br/>
-/// has connections: twice the ten a test database's pool has.</summary>
-///<remarks>A unit of work that waits for the user's lock holds a connection of the pool, its transaction's, until it completes. So with<br/>
-/// as many waiting as the pool has connections, the unit of work holding the lock finds none free, and completes only if it needs no<br/>
-/// connection but its transaction's.<br/>
-/// Twice, not more: the units of work get the lock one at a time, and those queued for a connection behind them time out after the<br/>
-/// provider's connection timeout, fifteen seconds by default, as 128 did on MySQL.</remarks>
+///<summary>A tevent store holding a user.</summary>
 public class Given_a_tevent_store_holding_a_user : UniversalTestBase
 {
+   ///<summary>How many units of work at once get the user for update below: more than the database provider's connection pool has<br/>
+   /// connections, on a test database pool that gives the database one pooled connection (<see cref="OnOnePooledConnection"/>).</summary>
+   ///<remarks>A unit of work holds a connection of the pool, its transaction's, until it completes, and the others wait for it, some for the<br/>
+   /// user's lock too. So each completes only if it needs no connection but its transaction's.<br/>
+   /// Twenty, not more: the units of work get a connection one at a time, and those queued for one behind them time out after the<br/>
+   /// provider's connection timeout, fifteen seconds by default.</remarks>
    const int UnitsOfWork = 20;
 
    readonly IDependencyInjectionContainer _container;
    readonly EntityId _userId = EntityId.New();
 
-   protected Given_a_tevent_store_holding_a_user()
+   protected Given_a_tevent_store_holding_a_user() : this(selectTheDbPool: null) {}
+
+   ///<summary>The tevent store, on the test database pool <paramref name="selectTheDbPool"/> selects, or the current test's default when it's null.</summary>
+   protected Given_a_tevent_store_holding_a_user(Action<IComponentRegistrar>? selectTheDbPool)
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)));
+                                                             declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)),
+                                                             selectTheDbPool: selectTheDbPool);
       InUnitOfWork(taggregates => User.Register(taggregates, "registered@example.com", "password", _userId));
    }
+
+   ///<summary>Selects a test database pool that gives the database one pooled connection: see <see cref="UnitsOfWork"/>.</summary>
+   static void OnOnePooledConnection(IComponentRegistrar registrar) => registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase();
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
 
@@ -70,6 +77,8 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
    /// stored before.</summary>
    public class whose_email_has_never_changed : Given_a_tevent_store_holding_a_user
    {
+      protected whose_email_has_never_changed() : base(OnOnePooledConnection) {}
+
       public class and_more_units_of_work_at_once_than_the_connection_pool_has_connections_each_get_it_for_update_and_change_its_email : whose_email_has_never_changed
       {
          protected override async Task InitializeAsyncInternal()
@@ -96,7 +105,7 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
    ///<summary>The user's email has changed once, so the units of work below store no type of tevent that the store hasn't stored before.</summary>
    public class whose_email_a_unit_of_work_has_changed : Given_a_tevent_store_holding_a_user
    {
-      protected whose_email_a_unit_of_work_has_changed() => InUnitOfWork(taggregates => taggregates.GetForUpdate<User>(_userId).ChangeEmail("changed@example.com"));
+      protected whose_email_a_unit_of_work_has_changed() : base(OnOnePooledConnection) => InUnitOfWork(taggregates => taggregates.GetForUpdate<User>(_userId).ChangeEmail("changed@example.com"));
 
       public class and_more_units_of_work_at_once_than_the_connection_pool_has_connections_each_get_it_for_update_and_change_its_email : whose_email_a_unit_of_work_has_changed
       {

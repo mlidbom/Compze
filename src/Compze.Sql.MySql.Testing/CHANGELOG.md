@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.MySql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.14.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.13.6-alpha (was 0.13.5-alpha), Compze.Sql.Testing 0.13.1-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.14.0-alpha
 
 - **Uses DbPool 0.31.0-alpha,** whose service creates its SQL Server databases one at a time, so that none fails on the model database's lock (error 1807), and whose connection opens that their cancellation token cancels always throw an `OperationCanceledException`. [DbPool release notes](https://github.com/mlidbom/Compze.DbPool/releases/tag/v0.31.0-alpha).

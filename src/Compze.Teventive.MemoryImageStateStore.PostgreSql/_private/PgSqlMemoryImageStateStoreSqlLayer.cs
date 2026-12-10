@@ -21,12 +21,18 @@ namespace Compze.Teventive.MemoryImageStateStore.PostgreSql._private;
 partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLayer
 {
    readonly IPgSqlConnectionPool _connectionPool;
+
+   ///<summary>The pool of its own on the database that the reads of a load run on, of one connection, the load's transaction's: see<br/>
+   /// <see cref="IMemoryImageStateStoreSqlLayer"/>.</summary>
+   readonly IPgSqlConnectionPool _loadsConnectionPool;
+
    readonly PgSqlSqlLayerSchemaManager _schemaManager;
    readonly IDatabaseProcessLocks _processLocks;
 
    internal PgSqlMemoryImageStateStoreSqlLayer(IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks)
    {
       _connectionPool = connectionPool;
+      _loadsConnectionPool = connectionPool.APoolOfItsOwn(IMemoryImageStateStoreSqlLayer.ApplicationNameOfTheLoadsConnections, maxPoolSize: 1);
       _schemaManager = schemaManager;
       _processLocks = processLocks;
    }
@@ -68,7 +74,7 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)
    {
       WaitForOutstandingWritesAndKeepTheRowsFromChanging();
-      _connectionPool.UseCommand(command =>
+      _loadsConnectionPool.UseCommand(command =>
       {
          command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} = ANY(@ClassNames);")
                 .Parameters.AddWithValue("ClassNames", classNames.ToArray()); //A string array, which Npgsql sends as text[].
@@ -79,7 +85,7 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> classNames)
    {
       WaitForOutstandingWritesAndKeepTheRowsFromChanging();
-      return _connectionPool.UseCommand(command =>
+      return _loadsConnectionPool.UseCommand(command =>
       {
          command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} = ANY(@ClassNames);")
                 .Parameters.AddWithValue("ClassNames", classNames.ToArray());
@@ -88,7 +94,7 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    }
 
    public void ReadRows(IReadOnlyCollection<EntityId> ids, Action<TaggregateRow> eachRow) =>
-      _connectionPool.UseCommand(command =>
+      _loadsConnectionPool.UseCommand(command =>
       {
          command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} = ANY(@Ids);")
                 .Parameters.AddWithValue("Ids", ids.Select(it => it.Value).ToArray()); //A Guid array, which Npgsql sends as uuid[].
@@ -100,7 +106,7 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    void WaitForOutstandingWritesAndKeepTheRowsFromChanging()
    {
       _schemaManager.EnsureSchemaInitialized();
-      _connectionPool.ExecuteNonQuery($"LOCK TABLE {Schema.TaggregateTable} IN SHARE MODE");
+      _loadsConnectionPool.ExecuteNonQuery($"LOCK TABLE {Schema.TaggregateTable} IN SHARE MODE");
    }
 
    ///<summary>Hands <paramref name="eachRow"/> each row of <paramref name="command"/>'s result as it is read: its id, class name, snapshot and hash.</summary>

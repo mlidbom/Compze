@@ -66,6 +66,13 @@ handles it in a transaction that also records that it was handled, so its handle
   transaction times out rolls back, and is tried again as any failing handling is. The timeout is at most .NET's
   `TransactionManager.MaximumTimeout`, 10 minutes unless the process raises it, and a tevent's handling gets the longest
   of its handlers'. A long transaction holds its locks while it runs.
+- **A handler's transaction holds a connection to the domain database, and its locks, for the handler's whole run.**
+  The endpoint claims the tessage, records it handled and runs the handler in one transaction, which keeps its
+  connection out of the connection pool until it commits. So a handler mustn't wait, while it runs, for other work that
+  needs a connection to the same database, such as another unit of work, or a call whose handler stores in it: once
+  handlers waiting so hold every connection of the pool, none is left for what they wait for. Slow work outside the
+  database belongs after the commit, in a [nontransactional tommand handler](nontransactional-tommand-handlers.md),
+  which runs outside any transaction.
 - **A handler can be cancelled.** A handler that takes a `CancellationToken`, after the unit of work, is handed the
   token of the execution it serves: for a tessage the endpoint received, one the endpoint's stop cancels; for a handler
   run within a send or a publish, the token given to `SendAsync` or `PublishAsync`. A try that a stop cancels doesn't
