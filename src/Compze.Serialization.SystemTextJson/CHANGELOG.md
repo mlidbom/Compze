@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.7.3-alpha
 
+- **Compze.Internals.SystemCE's `ImmutableValueEqualityList<T>`, as `ListWithValueEquality<T>` is now named, is written and read as before,** as the JSON array of its items, and what was stored of it reads back as the renamed type. Declare a member as `ImmutableValueEqualityList<T>` itself, never as an `IReadOnlyList<T>`, which says nothing of the equality the member relies on. One stored behind an interface anyway is written with its `$type` and read back as itself, so that the serializer loses nothing.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.40.3-alpha (was 0.40.2-alpha), Compze.Teventive 0.22.1-alpha (was 0.22.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.7.2-alpha

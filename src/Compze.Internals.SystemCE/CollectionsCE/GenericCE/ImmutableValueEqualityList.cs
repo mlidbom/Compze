@@ -12,14 +12,17 @@ public static class ImmutableValueEqualityList
 }
 
 ///<summary>An immutable list that equals any other such list holding equal items in the same order, with a hash code to match. A class or a<br/>
-/// record with a member of this type has value equality with no <c>Equals</c> written by hand, which a member declared as an array, a<br/>
-/// <see cref="List{T}"/>, an <see cref="IReadOnlyList{T}"/> or an <c>ImmutableArray&lt;T&gt;</c> doesn't give it: each of those equals<br/>
-/// only itself.</summary>
+/// record with a member declared as this type has value equality with no <c>Equals</c> written by hand, which a member declared as an<br/>
+/// array, a <see cref="List{T}"/>, an <see cref="IReadOnlyList{T}"/> or an <c>ImmutableArray&lt;T&gt;</c> doesn't give it: each of those<br/>
+/// equals only itself.</summary>
 ///<remarks>Made with a collection expression, such as <c>["red", "green"]</c>, or from any sequence, with<br/>
-/// <see cref="EnumerableCE.extension{T}(IEnumerable{T}).ToImmutableValueEqualityList"/>. It copies the items it is made from, so a change<br/>
-/// to the source afterwards changes nothing in it.</remarks>
-///<remarks>Items are compared with <see cref="EqualityComparer{T}.Default"/>. The hash code is computed once, as the list is made, from each<br/>
-/// item's: as with a dictionary's keys, an item's hash code must not change while the list holds it.</remarks>
+/// <see cref="EnumerableCE.extension{T}(IEnumerable{T}).ToImmutableValueEqualityList"/>.<br/>
+/// Declare a member as this type itself, never as an <see cref="IReadOnlyList{T}"/> or another interface it implements, and never rely<br/>
+/// on its equality through one: an interface says nothing about equality, so nothing keeps a <see cref="List{T}"/> out of such a member,<br/>
+/// silently breaking the value equality of what holds it.</remarks>
+///<remarks>It copies the items it is made from, so a change to the source afterwards changes nothing in it. Items are compared with<br/>
+/// <see cref="EqualityComparer{T}.Default"/>. The hash code is computed once, as the list is made, from each item's: as with a<br/>
+/// dictionary's keys, an item's hash code must not change while the list holds it.</remarks>
 [CollectionBuilder(typeof(ImmutableValueEqualityList), nameof(ImmutableValueEqualityList.Create))]
 public sealed class ImmutableValueEqualityList<T> : IReadOnlyList<T>, IEquatable<ImmutableValueEqualityList<T>>
 {

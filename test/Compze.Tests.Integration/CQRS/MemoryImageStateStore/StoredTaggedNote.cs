@@ -10,8 +10,9 @@ using JetBrains.Annotations;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 #pragma warning disable CA1812 //Uninstantiated class (used via reflection)
 
-///<summary>A note with tags: a taggregate whose snapshot holds an <see cref="ImmutableValueEqualityList{T}"/> in each of the two ways a consumer<br/>
-/// declares one, as the type itself and as an <see cref="IReadOnlyList{T}"/>.</summary>
+///<summary>A note with tags: a taggregate whose snapshot holds an <see cref="ImmutableValueEqualityList{T}"/> declared as the type itself, as a<br/>
+/// consumer declares one, and, to show that the serializer loses nothing even so, one declared as an <see cref="IReadOnlyList{T}"/>, which<br/>
+/// hides its equality.</summary>
 class StoredTaggedNote : Taggregate<StoredTaggedNote, IStoredTaggedNoteTevent, StoredTaggedNoteTevent, IStoredTaggedNoteTevent<IStoredTaggedNoteTevent>, StoredTaggedNoteTevent<StoredTaggedNoteTevent>>,
                          ISnapshotable<StoredTaggedNote, StoredTaggedNoteSnapshot>
 {

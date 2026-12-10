@@ -39,8 +39,8 @@ public sealed class TypeMapBuilder
    readonly HashSet<string> _stablePublicKeyTokens = [..MicrosoftPublicKeyTokens];
 
    ///<summary>A builder that has declared nothing yet but what every map has: the mappings of the types of Compze.Internals.SystemCE that a<br/>
-   /// consumer may store or send, such as an <see cref="ImmutableValueEqualityList{T}"/>, which<br/>
-   /// can't declare its own, as Compze.TypeIdentifiers is built on it.</summary>
+   /// consumer may store or send, such as an <see cref="ImmutableValueEqualityList{T}"/>. That assembly can't declare its own, as<br/>
+   /// Compze.TypeIdentifiers is built on it.</summary>
    public TypeMapBuilder()
    {
       DeclareStrategyFor(SystemCEAssemblyTypeMapper.Assembly, AssemblyTypeIdentityStrategy.MappedToDeclaredGuids);
