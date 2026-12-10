@@ -127,7 +127,10 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
    }
 
    public interface IUserRegistrarTevent<out T> : ITaggregateTevent<T> where T : IUserRegistrarTevent;
-   public interface IUserRegistrarTevent : ITaggregateTeventWithIdentity;
+   public interface IUserRegistrarTevent : ITaggregateTeventWithIdentity
+   {
+      public interface Created : IUserRegistrarTevent, ITaggregateCreatedTevent;
+   }
 
    public class UserRegistrarTevent<T>(T tevent) : TaggregateTevent<T>(tevent), IUserRegistrarTevent<T> where T : IUserRegistrarTevent;
 
@@ -135,7 +138,7 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
    {
       UserRegistrarTevent(EntityId taggregateId) : base(taggregateId) {}
 
-      public class Created() : UserRegistrarTevent(UserRegistrarTaggregate.SingletonId), ITaggregateCreatedTevent;
+      public class Created() : UserRegistrarTevent(UserRegistrarTaggregate.SingletonId), IUserRegistrarTevent.Created;
    }
 
    public sealed class UserRegistrarTaggregate : Taggregate<UserRegistrarTaggregate, IUserRegistrarTevent, UserRegistrarTevent, IUserRegistrarTevent<IUserRegistrarTevent>, UserRegistrarTevent<UserRegistrarTevent>>

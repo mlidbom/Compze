@@ -41,7 +41,7 @@ class CatTaggregate : AnimalTaggregate, ISnapshotable<CatTaggregate, AnimalSnaps
    protected override TeventRouting TeventAppliers => CatAppliers;
 
    public CatTaggregate(TaggregateDependencies dependencies) : base(dependencies) {}
-   protected override Type WrapperTeventImplementation => typeof(CatTevent<CatTevent>);
+   protected override Type WrapperTeventImplementation => typeof(CatTevent<>);
 
    ///<summary>A new cat, in no store, whose birth is registered.</summary>
    public static CatTaggregate Born()
@@ -65,7 +65,7 @@ class DogTaggregate : AnimalTaggregate
    protected override TeventRouting TeventAppliers => DogAppliers;
 
    public DogTaggregate(TaggregateDependencies dependencies) : base(dependencies) {}
-   protected override Type WrapperTeventImplementation => typeof(DogTevent<DogTevent>);
+   protected override Type WrapperTeventImplementation => typeof(DogTevent<>);
 }
 
 
@@ -86,15 +86,7 @@ class AnimalTevent : TaggregateTevent, IAnimalTevent
     internal class Born(EntityId taggregateId) : AnimalTevent(taggregateId), IAnimalTevent.Born;
 }
 
-interface ICatTevent : IAnimalTevent;
 interface ICatTevent<out T> : IAnimalTevent<T> where T : IAnimalTevent;
 class CatTevent<T>(T tevent) : AnimalTevent<T>(tevent), ICatTevent<T> where T : IAnimalTevent;
-class CatTevent : AnimalTevent, ICatTevent;
-interface IDogTevent : IAnimalTevent;
 interface IDogTevent<out T> : IAnimalTevent<T> where T : IAnimalTevent;
 class DogTevent<T>(T tevent) : AnimalTevent<T>(tevent), IDogTevent<T> where T : IAnimalTevent;
-class DogTevent : AnimalTevent, IDogTevent;
-
-
-
-

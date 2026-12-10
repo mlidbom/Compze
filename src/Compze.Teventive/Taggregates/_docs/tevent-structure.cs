@@ -41,6 +41,31 @@ namespace Website.Teventive.Taggregates.TeventStructure
    }
    #endregion
 
+   namespace TwoRoots
+   {
+      #region CompzeTeventive0009
+      interface IAccountTevent : ITaggregateTevent
+      {
+         interface IClosed : IAccountTevent, ITaggregateTevent;
+      }
+
+      interface ICatOwnerTevent : ICatTevent, IUserTevent
+      {
+         interface IAdopted : ICatOwnerTevent;
+      }
+      #endregion
+
+      interface IAnimalTevent : ITaggregateTevent
+      {
+         interface IBorn : IAnimalTevent, ITaggregateCreatedTevent;
+      }
+
+      interface ICatTevent : IAnimalTevent
+      {
+         interface IMeowed : ICatTevent;
+      }
+   }
+
    namespace ExtendingALevelFromOutside
    {
       #region CompzeTeventive0001
@@ -48,12 +73,12 @@ namespace Website.Teventive.Taggregates.TeventStructure
       #endregion
    }
 
-   namespace ATypeInALevelThatIsNoLevel
+   namespace ANestedTeventInterfaceThatDoesNotImplementWhatItIsNestedIn
    {
       #region CompzeTeventive0002
       interface IAccountTevent : ITaggregateTevent
       {
-         static class PropertyUpdated
+         interface IPropertyUpdated : IAccountTevent
          {
             interface IEmail : IAccountTevent
             {
@@ -64,7 +89,7 @@ namespace Website.Teventive.Taggregates.TeventStructure
       #endregion
    }
 
-   namespace ATypeInALevelThatIsNoLevelMadeALevel
+   namespace ANestedTeventInterfaceThatImplementsWhatItIsNestedIn
    {
       #region CompzeTeventive0002-fixed
       interface IAccountTevent : ITaggregateTevent
@@ -77,6 +102,14 @@ namespace Website.Teventive.Taggregates.TeventStructure
             }
          }
       }
+      #endregion
+   }
+
+   namespace AFlatHierarchy
+   {
+      #region CompzeTeventive0010
+      interface IAccountTevent : ITaggregateTevent;
+      interface IAccountClosed : IAccountTevent;
       #endregion
    }
 
@@ -100,18 +133,22 @@ namespace Website.Teventive.Taggregates.TeventStructure
       #endregion
    }
 
-   namespace TheTeventsOfTwoTaggregates
+   namespace NotExactlyOneTeventInterface
    {
-      interface IAccountTevent : ITaggregateTevent
-      {
-         interface IClosed : IAccountTevent;
-      }
+      #region CompzeTeventive0011
+      class RenamedByAnAdministrator(string name) : UserTevent.Profile.Renamed(name);
 
-      #region CompzeTeventive0006
-      class RenamedAndClosed(string name) : UserTevent, IUserTevent.IProfile.IRenamed, IAccountTevent.IClosed
+      class RegisteredAndRenamed(EntityId userId, string name) : UserTevent.Registered(userId), IUserTevent.IRegistered, IUserTevent.IProfile.IRenamed
       {
          public string Name { get; } = name;
       }
+      #endregion
+   }
+
+   namespace ATeventInterfaceThatDoesNotExtendTheBaseClasses
+   {
+      #region CompzeTeventive0012
+      class Registered : UserTevent.Profile, IUserTevent.IRegistered;
       #endregion
    }
 
@@ -126,13 +163,6 @@ namespace Website.Teventive.Taggregates.TeventStructure
             #endregion
          }
       }
-   }
-
-   namespace ExtendingTheRootFromOutside
-   {
-      #region CompzeTeventive0008
-      interface IUserImportedTevent : IUserTevent;
-      #endregion
    }
 
    namespace ATeventOfItsOwn

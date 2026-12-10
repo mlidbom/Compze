@@ -55,6 +55,9 @@ interface IVocabTevent : INoteTevent
       interface Edited : Example { string Text { get; } }
       interface Removed : Example;
    }
+
+   ///<summary>The adopting wrapper tevent of a vocab's audio-list slot.</summary>
+   interface Audio<out T> : IVocabTevent, IPublisherTevent<T> where T : IAudioListTevent;
 }
 
 interface IVocabTevent<out T> : INoteTevent<T> where T : INoteTevent;
@@ -111,6 +114,8 @@ class VocabTevent : NoteTevent, IVocabTevent
       internal class Edited(string text) : Example, IVocabTevent.Example.Edited { public string Text { get; } = text; }
       internal class Removed : Example, IVocabTevent.Example.Removed;
    }
+
+   internal class Audio<T>(T tevent) : VocabTevent, IVocabTevent.Audio<T> where T : IAudioListTevent { public T Tevent { get; } = tevent; }
 }
 
 ///<summary>A shared tomponent: its tevents are bare <see cref="ITevent"/>s of its own hierarchy.</summary>
@@ -123,10 +128,6 @@ class AudioListTevent : IAudioListTevent
 {
    internal class Added(string file) : AudioListTevent, IAudioListTevent.Added { public string File { get; } = file; }
 }
-
-///<summary>The adopting wrapper tevent of a vocab's audio-list slot.</summary>
-interface IVocabAudioTevent<out T> : IVocabTevent, IPublisherTevent<T> where T : IAudioListTevent;
-class VocabAudioTevent<T>(T tevent) : VocabTevent, IVocabAudioTevent<T> where T : IAudioListTevent { public T Tevent { get; } = tevent; }
 
 ///<summary>The root of an inheritance hierarchy of taggregates, as JAStudio's JPNote is: it closes the <see cref="Taggregate{TTaggregate,TTaggregateTevent,TTaggregateTeventImplementation,TWrapperTeventInterface,TWrapperTeventImplementation}"/> generic.</summary>
 class Note : Taggregate<Note, INoteTevent, NoteTevent, INoteTevent<INoteTevent>, NoteTevent<NoteTevent>>
@@ -162,8 +163,8 @@ class VocabNote : Note
 {
    static class Slots
    {
-      internal static readonly SharedTomponentSlot<VocabNote, INoteTevent, NoteTevent, IAudioListTevent, IVocabAudioTevent<IAudioListTevent>> Audio =
-         new(typeof(VocabAudioTevent<>), static vocab => vocab.Audio);
+      internal static readonly SharedTomponentSlot<VocabNote, INoteTevent, NoteTevent, IAudioListTevent, IVocabTevent.Audio<IAudioListTevent>> Audio =
+         new(typeof(VocabTevent.Audio<>), static vocab => vocab.Audio);
    }
 
    static readonly TeventRouting<VocabNote, INoteTevent> VocabNoteAppliers = NoteAppliers.Extend<VocabNote>(it => it

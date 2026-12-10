@@ -83,8 +83,8 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         Compose(participation: handle => handle.ForTevent((IStoredVocabCreated it) => ParticipationLog.Enqueue($"created {it.Question}, add had returned: {_addHasReturned}")),
-                 observation: observe => observe.ForTevent((IStoredVocabCreated it) => ObservationLog.Enqueue($"created {it.Question}")));
+         Compose(participation: handle => handle.ForTevent((IStoredVocabTevent.Created it) => ParticipationLog.Enqueue($"created {it.Question}, add had returned: {_addHasReturned}")),
+                 observation: observe => observe.ForTevent((IStoredVocabTevent.Created it) => ObservationLog.Enqueue($"created {it.Question}")));
 
          InUnitOfWork(taggregates =>
          {
@@ -125,7 +125,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
 
       public after_a_unit_of_work_changes_the_meaning_of_an_added_vocab_twice()
       {
-         Compose(participation: handle => handle.ForTevent((IStoredVocabMeaningChanged it, ITaggregateStoreUpdater taggregates) =>
+         Compose(participation: handle => handle.ForTevent((IStoredVocabTevent.MeaningChanged it, ITaggregateStoreUpdater taggregates) =>
             ParticipationLog.Enqueue($"{it.Meaning}; both domain calls had returned: {_bothDomainCallsHaveReturned}; the copy's meaning: {taggregates.GetForUpdate<StoredVocab>(VocabId).Meaning}")));
          InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
          _instanceCommittedBefore = CommittedVocab(VocabId);
@@ -176,8 +176,8 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         Compose(participation: handle => handle.ForTevent((IStoredVocabMeaningChanged it) => ParticipationLog.Enqueue(it.Meaning)),
-                 observation: observe => observe.ForTevent((IStoredVocabMeaningChanged it) => ObservationLog.Enqueue(it.Meaning)));
+         Compose(participation: handle => handle.ForTevent((IStoredVocabTevent.MeaningChanged it) => ParticipationLog.Enqueue(it.Meaning)),
+                 observation: observe => observe.ForTevent((IStoredVocabTevent.MeaningChanged it) => ObservationLog.Enqueue(it.Meaning)));
          InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
          Invoking(() => InUnitOfWork(taggregates =>
@@ -201,11 +201,11 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         Compose(participation: handle => handle.ForTevent((IStoredVocabMeaningChanged it, ITaggregateStoreUpdater taggregates) =>
+         Compose(participation: handle => handle.ForTevent((IStoredVocabTevent.MeaningChanged it, ITaggregateStoreUpdater taggregates) =>
                  {
                     if(it.TaggregateId == VocabId) taggregates.GetForUpdate<StoredVocab>(_followingVocabId).ChangeMeaning($"follows: {it.Meaning}");
                  }),
-                 observation: observe => observe.ForTevent((IStoredVocabMeaningChanged it) => ObservationLog.Enqueue(it.Meaning)));
+                 observation: observe => observe.ForTevent((IStoredVocabTevent.MeaningChanged it) => ObservationLog.Enqueue(it.Meaning)));
          InUnitOfWork(taggregates =>
          {
             StoredVocab.Create(taggregates, VocabId, "taberu");
@@ -226,12 +226,12 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       {
          await base.InitializeAsyncInternal();
          Compose(participation: handle => handle
-                                         .ForTevent((IStoredVocabMeaningChanged it, ITaggregateStoreUpdater taggregates) =>
+                                         .ForTevent((IStoredVocabTevent.MeaningChanged it, ITaggregateStoreUpdater taggregates) =>
                                           {
                                              if(it.Meaning != it.Meaning.Trim()) taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning(it.Meaning.Trim());
                                           })
-                                         .ForTevent((IStoredVocabMeaningChanged it) => ParticipationLog.Enqueue(it.Meaning)),
-                 observation: observe => observe.ForTevent((IStoredVocabMeaningChanged it) => ObservationLog.Enqueue(it.Meaning)));
+                                         .ForTevent((IStoredVocabTevent.MeaningChanged it) => ParticipationLog.Enqueue(it.Meaning)),
+                 observation: observe => observe.ForTevent((IStoredVocabTevent.MeaningChanged it) => ObservationLog.Enqueue(it.Meaning)));
          InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
          InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("  to eat  "));
@@ -275,7 +275,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
 
       public after_a_participation_handler_throws_when_a_vocab_changes_its_meaning()
       {
-         Compose(participation: handle => handle.ForTevent<IStoredVocabMeaningChanged>(TheHandlerFails));
+         Compose(participation: handle => handle.ForTevent<IStoredVocabTevent.MeaningChanged>(TheHandlerFails));
          InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
          _exception = Invoking(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))
@@ -284,7 +284,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
 
       ///<summary>A method rather than a lambda: a lambda that only throws fits the asynchronous registration form too, and C# binds it<br/>
       /// to that one, which a taggregate's synchronous publish refuses to run.</summary>
-      static void TheHandlerFails(IStoredVocabMeaningChanged _) => throw new InvalidOperationException("The handler fails.");
+      static void TheHandlerFails(IStoredVocabTevent.MeaningChanged _) => throw new InvalidOperationException("The handler fails.");
 
       [PCT] public void the_domain_call_throws_the_handlers_exception() => _exception.Message.Must().Be("The handler fails.");
       [PCT] public void the_reader_gets_the_meaning_committed_before() => CommittedVocab(VocabId).Meaning.Must().Be("");
@@ -298,7 +298,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
 
       public after_two_participation_handlers_cause_each_others_tevents_without_end()
       {
-         Compose(participation: handle => handle.ForTevent((IStoredVocabMeaningChanged it, ITaggregateStoreUpdater taggregates) =>
+         Compose(participation: handle => handle.ForTevent((IStoredVocabTevent.MeaningChanged it, ITaggregateStoreUpdater taggregates) =>
             taggregates.GetForUpdate<StoredVocab>(it.TaggregateId == VocabId ? _otherVocabId : VocabId).ChangeMeaning($"change {++_changes}")));
          InUnitOfWork(taggregates =>
          {
@@ -320,7 +320,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public after_a_participation_handler_changes_a_new_vocab_while_it_is_added()
       {
          Compose(participation: handle => handle
-                   .ForTevent((IStoredVocabCreated it, ITaggregateStoreUpdater taggregates) => taggregates.GetForUpdate<StoredVocab>(it.TaggregateId).ChangeMeaning("to eat"))
+                   .ForTevent((IStoredVocabTevent.Created it, ITaggregateStoreUpdater taggregates) => taggregates.GetForUpdate<StoredVocab>(it.TaggregateId).ChangeMeaning("to eat"))
                    .ForTevent((IStoredVocabTevent it) => ParticipationLog.Enqueue(it.GetType().Name)));
          InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
       }
@@ -668,7 +668,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          var reportFile = Environment.GetEnvironmentVariable("TAGGREGATE_STORE_MEASUREMENT_FILE");
          if(reportFile == null) return;
 
-         Compose(participation: handle => handle.ForTevent((IStoredVocabMeaningChanged _) => {}));
+         Compose(participation: handle => handle.ForTevent((IStoredVocabTevent.MeaningChanged _) => {}));
          InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
          var committed = CommittedVocab(VocabId);
          var instantiator = Container.RootResolver.Resolve<ITaggregateInstantiator>();

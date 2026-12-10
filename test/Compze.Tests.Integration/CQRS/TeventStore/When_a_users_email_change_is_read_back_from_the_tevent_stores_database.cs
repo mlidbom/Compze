@@ -85,17 +85,17 @@ public class When_a_users_email_change_is_read_back_from_the_tevent_stores_datab
       public void ChangeEmailWith(UserTevent emailChange) => Publish(emailChange);
    }
 
-   internal class EmailChangeSetByAConstructorParameterOfItsName(string email) : UserTevent, IUserChangedEmail
+   internal class EmailChangeSetByAConstructorParameterOfItsName(string email) : UserTevent, IUserTevent.ChangedEmail
    {
       public string Email { get; } = email;
    }
 
-   internal class EmailChangeSetByAConstructorParameterOfAnotherName(string newEmail) : UserTevent, IUserChangedEmail
+   internal class EmailChangeSetByAConstructorParameterOfAnotherName(string newEmail) : UserTevent, IUserTevent.ChangedEmail
    {
       public string Email { get; } = newEmail;
    }
 
-   internal class EmailChangeWithAPrivateParameterlessConstructor : UserTevent, IUserChangedEmail
+   internal class EmailChangeWithAPrivateParameterlessConstructor : UserTevent, IUserTevent.ChangedEmail
    {
       [UsedImplicitly] EmailChangeWithAPrivateParameterlessConstructor() => Email = ""; //The constructor the serializer uses.
       public EmailChangeWithAPrivateParameterlessConstructor(string newEmail) => Email = newEmail;

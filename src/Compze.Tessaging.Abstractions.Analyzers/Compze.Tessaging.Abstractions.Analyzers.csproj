@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- What Compze.Tessaging.Abstractions' package gives its consumers' compilers: the suppressor of the .NET SDK's warnings that the
-       structure of every tevent hierarchy breaks on purpose. Compze.Tessaging.Abstractions.csproj packs this assembly into the
-       package's analyzers/dotnet/cs. Not a package of its own: the release scripts count a change here as a change to
-       Compze.Tessaging.Abstractions' package, as it references this project privately. The analyzers of a taggregate's tevents are
-       Compze.Teventive's, in Compze.Teventive.Analyzers.
+  <!-- What Compze.Tessaging.Abstractions' package gives its consumers' compilers: the analyzer that warns of what breaks the nesting
+       of every tevent hierarchy, and the suppressor of the .NET SDK's warnings that the structure of every tevent hierarchy breaks on
+       purpose. Compze.Tessaging.Abstractions.csproj packs this assembly into the package's analyzers/dotnet/cs. Not a package of its
+       own: the release scripts count a change here as a change to Compze.Tessaging.Abstractions' package, as it references this
+       project privately. The analyzers of a taggregate's tevents are Compze.Teventive's, in Compze.Teventive.Analyzers.
        netstandard2.0, as every compiler host loads, and Microsoft.CodeAnalysis 4.14, the version the .NET SDK's code-quality
        analyzers are built against: CA1715 and CA1034, whose warnings the suppressor suppresses, are among them, so this loads
        wherever they run. -->
@@ -14,6 +14,11 @@
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
   </PropertyGroup>
+  <!-- Roslyn's release tracking of the rules: which release of Compze.Tessaging.Abstractions shipped each, and what is new since. -->
+  <ItemGroup>
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />

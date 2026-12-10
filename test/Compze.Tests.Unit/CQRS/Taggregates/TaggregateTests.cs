@@ -51,33 +51,45 @@ public class TaggregateTests : UniversalTestBase
       }
 
       receivedTevents.Count.Must().Be(2);
-      receivedTevents[0].GetType().Must().Be(typeof(TriggeringTevent));
-      receivedTevents[1].GetType().Must().Be(typeof(TriggeredTevent));
+      receivedTevents[0].GetType().Must().Be(typeof(CascadingTevent.Triggering));
+      receivedTevents[1].GetType().Must().Be(typeof(CascadingTevent.Triggered));
    }
 
-   class CascadingTeventsTaggregate : Taggregate<CascadingTeventsTaggregate, ITaggregateTevent, TaggregateTevent, ITaggregateTevent<ITaggregateTevent>, TaggregateTevent<TaggregateTevent>>
+   class CascadingTeventsTaggregate : Taggregate<CascadingTeventsTaggregate, ICascadingTevent, CascadingTevent, ICascadingTevent<ICascadingTevent>, CascadingTevent<CascadingTevent>>
    {
       public CascadingTeventsTaggregate(TaggregateDependencies dependencies) : base(dependencies) {}
 
-      static readonly TeventRouting<CascadingTeventsTaggregate, ITaggregateTevent> Appliers = DeclareAppliers(it => it
-        .For<ITriggeringTevent>(static (taggregate, _) => taggregate.TriggeringTeventApplied = true)
-        .For<ITriggeredTevent>(static (taggregate, _) => taggregate.TriggeredTeventApplied = true));
+      static readonly TeventRouting<CascadingTeventsTaggregate, ICascadingTevent> Appliers = DeclareAppliers(it => it
+        .For<ICascadingTevent.Triggering>(static (taggregate, _) => taggregate.TriggeringTeventApplied = true)
+        .For<ICascadingTevent.Triggered>(static (taggregate, _) => taggregate.TriggeredTeventApplied = true));
 
-      static readonly TeventRouting<CascadingTeventsTaggregate, ITaggregateTevent> Handlers = DeclareHandlers(it => it
-        .For<ITriggeringTevent>(static (taggregate, _) => taggregate.Publish(new TriggeredTevent())));
+      static readonly TeventRouting<CascadingTeventsTaggregate, ICascadingTevent> Handlers = DeclareHandlers(it => it
+        .For<ICascadingTevent.Triggering>(static (taggregate, _) => taggregate.Publish(new CascadingTevent.Triggered())));
 
       protected override TeventRouting TeventAppliers => Appliers;
       protected override TeventRouting TeventHandlers => Handlers;
 
       public bool TriggeredTeventApplied { get; private set; }
       public bool TriggeringTeventApplied { get; private set; }
-      public void RaiseTriggeringTevent() => Publish(new TriggeringTevent());
+      public void RaiseTriggeringTevent() => Publish(new CascadingTevent.Triggering());
    }
 
-   interface ITriggeringTevent : ITaggregateCreatedTevent;
+   interface ICascadingTevent : ITaggregateTevent
+   {
+      interface Triggering : ICascadingTevent, ITaggregateCreatedTevent;
+      interface Triggered : ICascadingTevent;
+   }
 
-   class TriggeringTevent() : TaggregateTevent(EntityId.New()), ITriggeringTevent;
+   interface ICascadingTevent<out T> : ITaggregateTevent<T> where T : ICascadingTevent;
 
-   interface ITriggeredTevent : ITaggregateTevent;
-   class TriggeredTevent : TaggregateTevent, ITriggeredTevent;
+   abstract class CascadingTevent : TaggregateTevent, ICascadingTevent
+   {
+      protected CascadingTevent() {}
+      CascadingTevent(EntityId taggregateId) : base(taggregateId) {}
+
+      internal class Triggering() : CascadingTevent(EntityId.New()), ICascadingTevent.Triggering;
+      internal class Triggered : CascadingTevent, ICascadingTevent.Triggered;
+   }
+
+   class CascadingTevent<T>(T tevent) : TaggregateTevent<T>(tevent), ICascadingTevent<T> where T : ICascadingTevent;
 }

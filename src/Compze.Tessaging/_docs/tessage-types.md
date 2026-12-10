@@ -40,6 +40,39 @@ handlers, have nothing left to do.
 Designing a hierarchy of tevents, for an entity that publishes them, is what
 [Teventive](~/Compze/Teventive/Taggregates/_docs/definition.md) is about.
 
+### Tevents nest only in tevents
+
+A tevent hierarchy is named by nesting its interfaces, each in the tevent interface it is a kind of, as the
+[tevent naming](~/Compze/Teventive/Taggregates/_docs/tevent-naming.md) page shows: read from its root down, a tevent's name
+says what it is, and everything nested in a tevent interface is a kind of it, which a subscriber to it gets.
+Compze.Tessaging.Abstractions' package gives your compiler analyzers that warn of what breaks that nesting, in every project
+that references the package, itself or through another package. A line in your `.editorconfig`'s `[*.cs]` section turns one off,
+such as `dotnet_diagnostic.CompzeTeventive0013.severity = none`.
+
+<a id="CompzeTeventive0013"></a>
+
+#### CompzeTeventive0013: A tevent interface is nested in a type that is no tevent interface
+
+[!code-csharp[](tevent-nesting.cs#CompzeTeventive0013)]
+
+A class groups nothing a subscriber can subscribe to, and its name reads as part of the tevent's. If the tevent is a kind of
+another tevent, nest it in that tevent's interface, and have it extend that interface. If it roots tevents of its own,
+declare it in a namespace.
+
+<a id="CompzeTeventive0014"></a>
+
+#### CompzeTeventive0014: An interface that is no tevent is nested in a tevent interface
+
+[!code-csharp[](tevent-nesting.cs#CompzeTeventive0014)]
+
+`IAccountTevent.INamed` reads as a kind of account tevent, yet it is none. Where it says what several tevents have in
+common, make it a tevent interface that extends the one it is nested in, and nest those tevents in it, so that a subscriber
+to it gets them all:
+
+[!code-csharp[](tevent-nesting.cs#CompzeTeventive0014-fixed)]
+
+An interface that is no tevent belongs outside the hierarchy.
+
 ### What a tevent's type promises about its delivery
 
 Three interfaces declare how far a tevent travels and what its delivery guarantees. The publisher and the subscribers

@@ -36,4 +36,18 @@ public class still_warn_of
                                                     class Registrar;
                                                     """))
      .Must().SequenceEqual(["CA1812 at Registrar warns"]);
+
+   [XF] public async Task a_visible_class_nested_in_a_tevent_class_that_does_not_derive_from_it() =>
+      (await ConsumerBuild.TheSdksWarningsCompiling("""
+                                                    public interface IUserTevent : ITaggregateTevent
+                                                    {
+                                                       interface Renamed : IUserTevent;
+                                                    }
+
+                                                    public abstract class UserTevent : TaggregateTevent, IUserTevent
+                                                    {
+                                                       public class Formatting;
+                                                    }
+                                                    """))
+     .Must().Satisfy(it => it.Contains("CA1034 at Formatting warns") && it.Count(warning => warning.EndsWith("warns", StringComparison.Ordinal)) == 1);
 }

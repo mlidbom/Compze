@@ -93,7 +93,7 @@ abstract class RootTevent : TaggregateTevent, IRootTevent
          public EntityId NestedEntityId { get; private set; } = null!;
 
 #pragma warning disable CA1812 // Used via reflection in taggregate infrastructure
-         [UsedImplicitly] public new class IdGetterSetter : NestedEntity, IGetSetTaggregateEntityTeventEntityId<NestedEntity, IRootTevent.Entity.NestedEntity>
+         [UsedImplicitly] public new class IdGetterSetter : IGetSetTaggregateEntityTeventEntityId<NestedEntity, IRootTevent.Entity.NestedEntity>
 #pragma warning restore CA1812
          {
             public void SetEntityId(NestedEntity tevent, EntityId id) => tevent.NestedEntityId = id;

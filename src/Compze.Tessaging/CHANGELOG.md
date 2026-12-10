@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.43.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.19.0-alpha (was 0.18.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.43.0-alpha
 
 - **Breaking: an exactly-once endpoint keeps its process lock until it is disposed: `StopAsync` no longer releases it.** Its disposal disposes its container, then releases the lock, as a hand-over between processes does, so another instance claims the endpoint only once whatever the container held, such as a memory image state store, is free. A host, or a test, that starts an endpoint anew in the same process must dispose the old instance first: one only stopped still holds the endpoint, so the new instance's start is refused, or, declaring `HandsOverBetweenProcesses`, waits for that disposal. A cancelled or failed start stops the endpoint, and its disposal releases the lock too. So the test databases of Compze.Sql.*.Testing go on a root container that outlives the endpoint, with the endpoint in a clone of it, as their packages say: an exactly-once endpoint whose own container holds them now fails its disposal, saying so, as that disposal closes the session of the endpoint's process lock before the endpoint releases it.
