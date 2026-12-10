@@ -48,6 +48,8 @@
   </Folder>
   <Folder Name="/Compze.TypeIdentifiers/">
     <Project Path="src/Compze.TypeIdentifiers.DependencyInjection/Compze.TypeIdentifiers.DependencyInjection.csproj" />
+    <Project Path="src/Compze.TypeIdentifiers.CodeFixes/Compze.TypeIdentifiers.CodeFixes.csproj" />
+    <Project Path="src/Compze.TypeIdentifiers.Analyzers/Compze.TypeIdentifiers.Analyzers.csproj" />
     <Project Path="src/Compze.TypeIdentifiers/Compze.TypeIdentifiers.csproj" />
   </Folder>
   <Folder Name="/Compze.TypeIdentifiers/Interning/">

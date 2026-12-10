@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What Compze.TypeIdentifiers' package gives its consumers' compilers: the analyzer that warns of a type that can be a value and
+       has no type id, in an assembly whose type mapper says it maps every such type. Compze.TypeIdentifiers.csproj packs this assembly
+       into the package's analyzers/dotnet/cs, beside Compze.TypeIdentifiers.CodeFixes, whose code fix writes the missing mappings. Not a
+       package of its own: the release scripts count a change here as a change to Compze.TypeIdentifiers' package, as it references
+       this project privately.
+       netstandard2.0, as every compiler host loads, and Microsoft.CodeAnalysis 4.14, as Compze's other analyzers. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+  </PropertyGroup>
+  <!-- Roslyn's release tracking of the rules: which release of Compze.TypeIdentifiers shipped each, and what is new since. -->
+  <ItemGroup>
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Compze.TypeIdentifiers.CodeFixes" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+  </ItemGroup>
+</Project>
