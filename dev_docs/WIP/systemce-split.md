@@ -74,7 +74,6 @@ and `ThreadPool.DescribeState()`. `ContinueWithAsync` stays out of Compze.Thread
 | `ReflectionCE.AssemblyCE` | `SimpleName` and `PublicKeyTokenString`: small gain over `GetName()`, shaped for Compze's checks. |
 | `IStaticInstancePropertySingleton<T>` | Meant for Compze's serializer. |
 | `CompzeEnvironment` | Whether Compze's CI runs it. |
-| `UncatchableExceptionsGatherer` | For Compze's tests; nothing uses it. |
 | `ThreadingCE.TasksCE.TaskCEExceptionHandling`, `ThreadingCE.SyncOrAsyncCE` | Compze's own adapters. |
 | `ThreadingCE.TasksCE.TaskCE`: `ResultUnwrappingException`, `WaitUnwrappingException` | Compze's bridges from synchronous code to async, each caller marked `todo:urgent`. JAStudio uses one (1). |
 | `ReentrancyGuard` | Not thread-safe; one use in Compze. |

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.32.0-internal
 
+- **Breaking: `UncatchableExceptionsGatherer`, which gathered failures that a finalizer could not throw, is gone.** Nothing used it, in Compze or in the repositories that use Compze.
 - **`IFailuresReportedOncePerRun`, which reports the failures of work done over and over once for each run of them,** with `using Compze.Internals.SystemCE;`: the first failure after a round that succeeded, each later failure that differs from the one reported before it, and the round that succeeds after them, rather than the same failure at every round, as a polling loop's log otherwise gets it every second. `IFailuresReportedOncePerRun.New(reportAFailure, reportTheRecovery)` makes one, the recovery's callback being optional; tell it of each round with `Report(failure)` or `ARoundSucceeded()`. Two failures are the same when they are of the same type, with the same message, so a failure whose message holds a time, an id or a count is reported at each round. Rounds may be reported from any thread, and the callbacks run outside its lock, so a callback may itself report a round. `IFailuresReportedOncePerRunForEach.New<TThing>(reportAFailure, reportTheRecovery, comparer)` does the same for each of several things, such as each file a look reads, with `Report(thing, failure)`, `ARoundSucceeded(thing)`, and `Forget(thing)` for a thing that is gone; it keeps a thing's run only while the run is under way.
 
 ## 0.31.0-internal
