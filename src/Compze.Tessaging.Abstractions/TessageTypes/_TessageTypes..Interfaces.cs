@@ -13,7 +13,9 @@ public interface ITessage;
 ///<summary>A type routed message that informs that something happened.</summary>
 public interface ITevent : ITessage
 {
-   internal virtual bool RequiresImmediatePublication => false;
+   ///<summary>Whether this is a taggregate's tevent: one that records a change of a taggregate, which only that taggregate publishes.<br/>
+   /// Compze.Teventive's taggregate tevents say yes.</summary>
+   internal bool IsTaggregateTevent => false;
 }
 
 public interface IExactlyOneReceiverTessage : ITessage;

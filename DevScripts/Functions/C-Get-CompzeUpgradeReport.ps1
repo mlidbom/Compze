@@ -6,7 +6,8 @@ function C-Get-CompzeUpgradeReport {
 
     .DESCRIPTION
     Run it in a repository that uses Compze, before upgrading its Compze packages. It restores the solution and reads
-    each project's restore graph (Read-SolutionRestoreGraphs). Then it reports:
+    each project's restore graph (Read-SolutionRestoreGraphs), and reads every Directory.Packages.props and sproj of the
+    repository (Read-RepositoryPackageVersionFiles). Then it reports:
     - Each Compze package the solution uses, at the versions it references directly (or, for a package it gets only
       through other packages, the versions it resolves), and the newest version on nuget.org, the shared release feed,
       or this machine's pending-release feed. (shared feed) identifies a release available to CI before nuget.org
@@ -14,19 +15,23 @@ function C-Get-CompzeUpgradeReport {
     - Whether the public feeds have every version the solution names or resolves, naming each one CI cannot restore.
     - How the solution sets its versions: with central package management, and with transitive pinning or without it.
       Without pinning, a project that gets a package only through other packages gets the lowest version they allow, not
-      the one Directory.Packages.props names, so the report recommends turning it on, and names the Compze packages no
-      PackageVersion line covers.
+      the one its Directory.Packages.props names, so the report recommends turning it on, and names the Compze packages no
+      PackageVersion line covers. Where its projects take their versions from several Directory.Packages.props, as
+      Deskmancer's MachineLoad has one of its own, which projects take them from each.
     - The packages its projects resolve at different versions: for each older version, the chain that holds it there,
-      as dotnet nuget why shows one, how to raise it, and whether Compze's release has checked the package that holds
-      it, which was built against the older version, beside the newer one.
+      as dotnet nuget why shows one, how to raise it, and whether a release has checked the package that holds it,
+      which was built against the older version, beside the newer one, judged as for the packages an upgrade leaves
+      behind (below), so the report says the same of a pair wherever it shows it.
     - For each retired package the solution uses (RetiredNuGetPackageIds.txt), what to replace it with, instead of an
       upgrade: the package that replaced it, at its newest version, and whether that version pairs with the newest
       versions of the packages it requires exactly; where the solution names the retired package, and the packages that
       bring it in; and what the replacement's changelog says about the retired package, which is how to move from it. Or,
       for a retired package no one package replaced, what its record says to use instead.
     - For each package the solution names a version for (references directly, or pins in Directory.Packages.props), not
-      retired, and that has a newer version: the other Compze packages the upgrade brings along, calling out a patch that brings a
-      minor version, the references to raise with it, and the changelog sections in between as released. A Compze
+      retired, and that has a newer version: the PackageVersion line to raise in each Directory.Packages.props that names
+      it, with the version each names, the oldest of which the upgrade starts from; the other Compze packages the upgrade
+      brings along, calling out a patch that brings a minor version, the references to raise with it, and the changelog
+      sections in between as released. A Compze
       package requires an exact version of each Compze package whose internals it uses, so it brings that one along at
       exactly its version, and the report names any the solution has newer versions of: NuGet warns about such a pairing
       (NU1608), or refuses it (NU1107).
@@ -35,15 +40,20 @@ function C-Get-CompzeUpgradeReport {
       each, whether it may use that package's internals (an InternalsVisibleTo grant in that package's project); whether
       a release checked it beside the new version: Compze's, as the post-release binding check checks the newest version
       of each package in the release against the newest published version of every other package, on nuget.org or the
-      shared feed, or that of the repository the upgrade was released from, as DbPool's checks its family together, or as
-      Compze.Utilities' checks its family beside the newest published version of every other package and records the
-      versions it checked in its GitHub release; and the version of it that the release of the upgrade's version had, or
+      shared feed; or the release of either of the two versions, in the repository it was released from, as DbPool's
+      checks its family together, or as Compze.Utilities' checks its family beside the newest published version of every
+      other package and records the versions it checked in its GitHub release; and the version of it that the release of
+      the upgrade's version had, or
       checked, to upgrade it to as well. One that may use
       internals and no release checked is marked UNCHECKED, ON
       INTERNALS: that is what fails at run time. One whose version requires an exact version of what the upgrade raises,
       as Compze's packages released since they require exact versions do, says itself that it uses those internals: it is
       marked REQUIRES EXACT VERSIONS, and NuGet warns about it or refuses it. Read at the commit the upgrade's package
       records as its build, or, for an older release that records none, at its release tag.
+    - The Compze versions named outside the solution: in each Directory.Packages.props of the repository that none of
+      its projects takes its versions from, and each sproj it doesn't contain, which neither its restore nor its build
+      reads, with the newest version of each. What git ignores, such as bin and obj, is left out, and so is a worktree
+      nested in the repository.
 
     It reads each upgrade's changelogs and projects in the repository that released the version, its release repository
     (Get-CompzeReleaseRepositories), which the version's package names: this Compze checkout for the packages Compze
@@ -91,8 +101,8 @@ function C-Get-CompzeUpgradeReport {
 
     function GetCompzePackagesUsed {
         # For each Compze package any project resolves: its uses (one per project), the versions resolved, and the
-        # versions the solution names for it: those it references directly, and under transitive pinning the version its
-        # PackageVersion line names, since that line sets the version wherever the solution gets the package.
+        # versions the solution names for it: those it references directly, and under transitive pinning the versions its
+        # PackageVersion lines name, since each sets the version wherever its projects get the package.
         $packageIds = @($graphs | ForEach-Object { $_.Packages.Keys } | Where-Object { $_ -like 'Compze.*' } | Sort-Object -Unique)
         foreach ($packageId in $packageIds) {
             $uses = @(foreach ($graph in $graphs) {
@@ -101,7 +111,7 @@ function C-Get-CompzeUpgradeReport {
                 }
             })
             $isPinned = TestIsPinned $packageId
-            $namedVersions = @(if ($isPinned) { GetCentralVersion $packageId } else { SortVersions @($uses | Where-Object IsDirectReference | ForEach-Object { $_.Version }) })
+            $namedVersions = @(SortVersions @(if ($isPinned) { GetPins $packageId | ForEach-Object { $_.Version } } else { $uses | Where-Object IsDirectReference | ForEach-Object { $_.Version } }))
             [PSCustomObject]@{
                 PackageId            = $packageId
                 Uses                 = $uses
@@ -152,11 +162,70 @@ function C-Get-CompzeUpgradeReport {
     }
 
     function DescribeWhyEveryReleaseDoesNotCheck([string]$PackageId, [string]$Version) {
-        if (-not (TestIsNewestRelease $PackageId $Version)) { return "$PackageId $Version isn't its package's newest version" }
+        # Why Compze's releases don't check the version beside the newest of every other package, as a sentence.
+        if (-not (TestIsNewestRelease $PackageId $Version)) { return "$PackageId $Version isn't its package's newest version." }
         $otherReleaseRepository = $releaseRepositories | Where-Object { $_.PackageIds -contains $PackageId } | Select-Object -First 1
-        if ($otherReleaseRepository) { return "$PackageId is released from $($otherReleaseRepository.Url), and Compze's releases check only the packages Compze builds" }
+        if ($otherReleaseRepository) { return "$PackageId is released from $($otherReleaseRepository.Url)." }
         $retirement = FindRetirement $PackageId
-        return "Compze no longer builds $PackageId$(if ($retirement) { ", which $($retirement.ReplacedBy) replaced" })"
+        return "Compze no longer builds $PackageId$(if ($retirement) { ", which $($retirement.ReplacedBy) replaced" })."
+    }
+
+    function NewPackageVersion([string]$PackageId, [string]$Version) {
+        return [PSCustomObject]@{ PackageId = $PackageId; Version = $Version }
+    }
+
+    function DescribeReleaseThatCheckedThePair($PackageVersion, $OtherPackageVersion) {
+        # Which release checked two package versions beside each other, as a sentence: Compze's releases, when both are the
+        # newest versions of packages Compze builds (TestIsCheckedByEveryRelease); else the release of either version, when
+        # it checked the other at that version (FindVersionTheReleaseChecked). $null when no release the report can read
+        # checked them. The left-behind packages of an upgrade and the packages resolved at different versions are judged
+        # by this one function, so the report says the same of a pair wherever it shows it.
+        if ((TestIsCheckedByEveryRelease $PackageVersion.PackageId $PackageVersion.Version) -and (TestIsCheckedByEveryRelease $OtherPackageVersion.PackageId $OtherPackageVersion.Version)) {
+            return "Compze's releases checked that pair: each checks the newest version of every package Compze builds against the newest of every other, and both are."
+        }
+        if (TestReleaseCheckedTheOther $PackageVersion $OtherPackageVersion) { return "The release of $($PackageVersion.PackageId) $($PackageVersion.Version) checked that pair." }
+        if (TestReleaseCheckedTheOther $OtherPackageVersion $PackageVersion) { return "The release of $($OtherPackageVersion.PackageId) $($OtherPackageVersion.Version) checked that pair." }
+        return $null
+    }
+
+    function TestReleaseCheckedTheOther($PackageVersion, $OtherPackageVersion) {
+        $versionChecked = FindVersionTheReleaseChecked $PackageVersion.PackageId $PackageVersion.Version $OtherPackageVersion.PackageId
+        return [bool]$versionChecked -and [semver]$versionChecked -eq [semver]$OtherPackageVersion.Version
+    }
+
+    function DescribeWhyNoReleaseCheckedThePair($PackageVersion, $OtherPackageVersion) {
+        # Why no release checked two package versions beside each other, a sentence for each reason: what keeps Compze's
+        # releases from checking them, and the version of the other package that the release of each checked, where the
+        # report can tell.
+        $whyCompzesReleasesDoNot = @(foreach ($pairedVersion in @($PackageVersion, $OtherPackageVersion)) {
+            if (-not (TestIsCheckedByEveryRelease $pairedVersion.PackageId $pairedVersion.Version)) { DescribeWhyEveryReleaseDoesNotCheck $pairedVersion.PackageId $pairedVersion.Version }
+        })
+        if ($whyCompzesReleasesDoNot.Count -gt 0) {
+            "Compze's releases check only the newest version of each package Compze builds, beside the newest of every other."
+            $whyCompzesReleasesDoNot
+        }
+        foreach ($ordered in @([PSCustomObject]@{ Released = $PackageVersion; Other = $OtherPackageVersion }, [PSCustomObject]@{ Released = $OtherPackageVersion; Other = $PackageVersion })) {
+            $versionChecked = FindVersionTheReleaseChecked $ordered.Released.PackageId $ordered.Released.Version $ordered.Other.PackageId
+            if ($versionChecked) { "The release of $($ordered.Released.PackageId) $($ordered.Released.Version) checked $($ordered.Other.PackageId) at $(FormatVersions $ordered.Other.PackageId @($versionChecked))." }
+        }
+    }
+
+    function FindVersionTheReleaseChecked([string]$PackageId, [string]$Version, [string]$OtherPackageId) {
+        # The version of another Compze package that the release of a published version checked it beside: the one its
+        # GitHub release records (FindVersionTheBindingCheckChecked), for a release repository whose releases record them;
+        # else, for a release that checked the packages against each other (TestCheckedThePackagesAgainstEachOther), the
+        # version of the other package its build revision had, as Compze's binding check checks each package of a release
+        # beside the newest of every other, which is the version its project has. $null when the report can't tell, as for
+        # a version only the pending-release feed has, which no release checked.
+        if ($publishedVersions[$PackageId] -notcontains $Version) { return $null }
+        $manifest = ReadReleaseManifest $PackageId $Version
+        $repository = FindReleaseRepository $manifest
+        if ($repository.BindingCheckedVersionsAsset) { return FindVersionTheBindingCheckChecked $PackageId $Version $OtherPackageId }
+        $release = ReadRelease $PackageId $Version $manifest
+        if (-not $release.BuildRevision -or -not (TestCheckedThePackagesAgainstEachOther $repository $release.BuildRevision)) { return $null }
+        $otherProject = ReadProjectAtRevision $repository $OtherPackageId $release.BuildRevision
+        if ($otherProject) { return $otherProject.Version }
+        return $null
     }
 
     function FindRetirement([string]$PackageId) {
@@ -212,15 +281,81 @@ function C-Get-CompzeUpgradeReport {
         }
     }
 
-    function GetCentralVersion([string]$PackageId) {
-        # The version a Directory.Packages.props names for the package; $null when none does.
-        return @($graphs | Where-Object { $_.CentralPackageVersions.ContainsKey($PackageId) } | ForEach-Object { $_.CentralPackageVersions[$PackageId] }) | Select-Object -First 1
+    function GetPins([string]$PackageId) {
+        # The PackageVersion lines that name a version of the package for the solution's projects, which take their
+        # versions from central package management: one for each Directory.Packages.props that has one, as an object with
+        # PackagesProps, the file (FindPackagesPropsPinning); Version, the version it names, as the restore read it; and
+        # Graphs, the projects that take that version from it. Ordered by the file's name. A solution's projects may take
+        # their versions from several files, as Deskmancer's MachineLoad has one of its own: each names its own version.
+        if (-not $pinsByPackageId.ContainsKey($PackageId)) {
+            $pinningGraphs = @($graphs | Where-Object { $_.UsesCentralPackageManagement -and $_.CentralPackageVersions.ContainsKey($PackageId) })
+            $pinsByPackageId[$PackageId] = @($pinningGraphs | Group-Object { (FindPackagesPropsPinning $_ $PackageId).Name } | Sort-Object Name | ForEach-Object {
+                [PSCustomObject]@{ PackagesProps = FindPackagesPropsPinning $_.Group[0] $PackageId; Version = $_.Group[0].CentralPackageVersions[$PackageId]; Graphs = $_.Group }
+            })
+        }
+        return $pinsByPackageId[$PackageId]
+    }
+
+    function FormatPackageVersionLines($Pins) {
+        # As "its PackageVersion lines in Directory.Packages.props (0.26.0-alpha) and MachineLoad/Directory.Packages.props (0.25.0-alpha)".
+        $lines = if (@($Pins).Count -gt 1) { "lines" } else { "line" }
+        return "its PackageVersion $lines in $(JoinWithAnd @($Pins | ForEach-Object { "$($_.PackagesProps.Name) ($($_.Version))" }))"
+    }
+
+    function FindPackagesPropsPinning($Graph, [string]$PackageId) {
+        # The Directory.Packages.props whose PackageVersion line names the version of a package for a project that takes
+        # its versions from central package management: the one it takes them from (FindPackagesPropsOf), or, where that
+        # one has no line for the package, the nearest above it that has, as a file it imports.
+        $packagesProps = FindPackagesPropsOf $Graph
+        for ($candidate = $packagesProps; $candidate; $candidate = FindNearestPackagesProps (Split-Path -Parent (Split-Path -Parent $candidate.Path))) {
+            if ($candidate.PackageVersions.ContainsKey($PackageId)) { return $candidate }
+        }
+        return $packagesProps
+    }
+
+    function FindPackagesPropsOf($Graph) {
+        # The Directory.Packages.props a project that manages its versions centrally takes them from: the nearest in its
+        # folder or above, as MSBuild finds it.
+        $packagesProps = FindNearestPackagesProps (Split-Path -Parent $Graph.ProjectPath)
+        if (-not $packagesProps) { throw "C-Get-CompzeUpgradeReport: $($Graph.ProjectName) manages its package versions centrally, but the repository has no Directory.Packages.props in its folder or above." }
+        return $packagesProps
+    }
+
+    function FindNearestPackagesProps([string]$Folder) {
+        # The repository's Directory.Packages.props in the folder or the nearest folder above it; $null when there is none.
+        for ($current = $Folder; $current; $current = Split-Path -Parent $current) {
+            $packagesProps = $repositoryFiles.PackagesProps | Where-Object { (Split-Path -Parent $_.Path) -eq $current } | Select-Object -First 1
+            if ($packagesProps) { return $packagesProps }
+        }
+        return $null
+    }
+
+    function GetPackagesPropsInUse {
+        # Each Directory.Packages.props that projects of the solution take their versions from, as an object with
+        # PackagesProps and Graphs, the projects, ordered by the file's name.
+        return @($graphs | Where-Object UsesCentralPackageManagement | Group-Object { (FindPackagesPropsOf $_).Name } | Sort-Object Name | ForEach-Object {
+            [PSCustomObject]@{ PackagesProps = FindPackagesPropsOf $_.Group[0]; Graphs = $_.Group }
+        })
     }
 
     function TestIsPinned([string]$PackageId) {
-        # Whether the package's PackageVersion line sets its version wherever the solution gets it, as under transitive
+        # Whether the package's PackageVersion lines set its version wherever the solution gets it, as under transitive
+        # pinning they do.
+        return $usesTransitivePinningEverywhere -and @(GetPins $PackageId).Count -gt 0
+    }
+
+    function TestIsPinnedIn($Graph, [string]$PackageId) {
+        # Whether a PackageVersion line sets the package's version in the project wherever it gets it, as under transitive
         # pinning it does.
-        return $usesTransitivePinningEverywhere -and [bool](GetCentralVersion $PackageId)
+        return $Graph.UsesTransitivePinning -and $Graph.CentralPackageVersions.ContainsKey($PackageId)
+    }
+
+    function TestIsSetByItsPackageVersionLine($Graph, [string]$PackageId) {
+        # Whether the version the project resolves of the package is the one a PackageVersion line names for it: under
+        # transitive pinning, or for a package it references directly without a VersionOverride.
+        return $Graph.UsesCentralPackageManagement -and $Graph.CentralPackageVersions.ContainsKey($PackageId) -and
+               ($Graph.UsesTransitivePinning -or $Graph.DirectPackageReferences.ContainsKey($PackageId)) -and
+               $Graph.CentralPackageVersions[$PackageId] -eq $Graph.Packages[$PackageId].Version
     }
 
     function FormatProjectNames($Graphs) {
@@ -245,7 +380,7 @@ function C-Get-CompzeUpgradeReport {
                       elseif ([semver]$newestRelease.Version -gt [semver]$usedPackage.ResolvedVersions[-1]) { "$(FormatVersions $usedPackage.PackageId $newestRelease.Version) is out" }
                       else { "newest" }
             $reference = if ($usedPackage.IsReferencedDirectly) { "referenced directly" }
-                         elseif ($usedPackage.IsPinned) { "pinned in Directory.Packages.props" }
+                         elseif ($usedPackage.IsPinned) { "pinned in $(JoinWithAnd @(GetPins $usedPackage.PackageId | ForEach-Object { $_.PackagesProps.Name }))" }
                          else { "only through other packages" }
             $differentVersions = if ($usedPackage.ResolvedVersions.Count -gt 1) { "; projects resolve different versions, see below" } else { "" }
             "  {0}  {1}  {2}; {3}{4}" -f $usedPackage.PackageId.PadRight($idWidth), $versionTexts[$usedPackage.PackageId].PadRight($versionWidth), $status, $reference, $differentVersions
@@ -253,6 +388,10 @@ function C-Get-CompzeUpgradeReport {
         if ($restore.ProjectsWithoutRestoreOutput.Count -gt 0) {
             ""
             "These projects of the solution have no restore output in obj/, so the report leaves them out: $($restore.ProjectsWithoutRestoreOutput -join ', ')."
+        }
+        if ($filesOutsideTheSolution.Count -gt 0) {
+            ""
+            "Files of the repository that the solution doesn't use name Compze versions too: see the last section."
         }
         $missingVersions = @(GetVersionsMissingFromPublicFeeds)
         $usesOrCanUpgradeToAPendingVersion = @($missingVersions | Where-Object { TestIsOnlyInThePendingReleaseFeed $_.PackageId $_.Version }).Count -gt 0 -or
@@ -290,21 +429,33 @@ function C-Get-CompzeUpgradeReport {
             ""
         }
         if ($usesTransitivePinningEverywhere) {
-            "Central package management with transitive pinning: every project gets the version Directory.Packages.props names for each package listed there, also where it gets the package only through other packages."
+            "Central package management with transitive pinning: every project gets the version its Directory.Packages.props names for each package listed there, also where it gets the package only through other packages."
         } elseif ($usesCentralPackageManagementEverywhere) {
             "Central package management without transitive pinning: Directory.Packages.props sets the versions of the packages a project references directly, but a project that gets a package only through other packages gets the lowest version they allow, which is often older than the one named. Turn on transitive pinning, in Directory.Packages.props:"
             ""
             "  <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>"
             ""
-            "Every project then gets the version Directory.Packages.props names and builds against it, and a restore that would need a newer version fails with NuGet's package-downgrade error (NU1109), where without pinning the mismatch shows only when the code runs."
+            "Every project then gets the version its Directory.Packages.props names and builds against it, and a restore that would need a newer version fails with NuGet's package-downgrade error (NU1109), where without pinning the mismatch shows only when the code runs."
         } else {
             "Each project names its own package versions, without central package management, so projects can reference different versions of a package, and get different ones through other packages. Central package management with transitive pinning gives every project the one version a Directory.Packages.props names: https://learn.microsoft.com/nuget/consume-packages/central-package-management#transitive-pinning"
         }
+        $packagesPropsInUse = @(GetPackagesPropsInUse)
+        if ($packagesPropsInUse.Count -gt 1) {
+            ""
+            "Its projects take their versions from $($packagesPropsInUse.Count) Directory.Packages.props files, each naming versions of its own:"
+            foreach ($inUse in $packagesPropsInUse) { "  $($inUse.PackagesProps.Name): $(FormatProjectNames $inUse.Graphs)" }
+        }
         if ($usesCentralPackageManagementEverywhere) {
-            $packagesNoLineNames = @($usedPackages | Where-Object { -not (GetCentralVersion $_.PackageId) } | ForEach-Object { $_.PackageId })
-            if ($packagesNoLineNames.Count -gt 0) {
+            $packagesNoLineNamesByFile = @(foreach ($inUse in $packagesPropsInUse) {
+                $packagesNoLineNames = @($usedPackages | ForEach-Object PackageId | Where-Object {
+                    $packageId = $_
+                    @($inUse.Graphs | Where-Object { $_.Packages.ContainsKey($packageId) -and -not $_.CentralPackageVersions.ContainsKey($packageId) }).Count -gt 0
+                })
+                if ($packagesNoLineNames.Count -gt 0) { [PSCustomObject]@{ PackagesProps = $inUse.PackagesProps; PackageIds = $packagesNoLineNames -join ', ' } }
+            })
+            foreach ($sameMissingLines in @($packagesNoLineNamesByFile | Group-Object PackageIds)) {
                 ""
-                "No PackageVersion line names these Compze packages, which the solution gets only through other packages, so transitive pinning can't set their versions: $($packagesNoLineNames -join ', '). Add a line for each to pin it."
+                "No PackageVersion line in $(JoinWithAnd @($sameMissingLines.Group | ForEach-Object { $_.PackagesProps.Name })) names these Compze packages, which the projects get only through other packages, so transitive pinning can't set their versions: $($sameMissingLines.Name). Add a line for each to pin it."
             }
         }
     }
@@ -323,47 +474,57 @@ function C-Get-CompzeUpgradeReport {
             ""
             "$($usedPackage.PackageId): $(FormatVersions $usedPackage.PackageId $usedPackage.ResolvedVersions)"
             $holdersBuiltAgainstAnOlderVersion = @()
-            $isHeldBackThroughOtherPackages = $false
+            $graphsHeldBackThroughOtherPackages = @()
             $isReferencedDirectlyAtAnOlderVersion = $false
+            $packagesPropsNamingAnOlderVersion = @()
             foreach ($olderVersion in @($usedPackage.ResolvedVersions | Select-Object -SkipLast 1)) {
-                $chains = @($usedPackage.Uses | Where-Object Version -eq $olderVersion | ForEach-Object {
+                $usesAtTheOlderVersion = @($usedPackage.Uses | Where-Object Version -eq $olderVersion)
+                $usesSetByAPackageVersionLine = @($usesAtTheOlderVersion | Where-Object { TestIsSetByItsPackageVersionLine $_.Graph $usedPackage.PackageId })
+                foreach ($setting in @($usesSetByAPackageVersionLine | Group-Object { (FindPackagesPropsPinning $_.Graph $usedPackage.PackageId).Name } | Sort-Object Name)) {
+                    $packagesPropsNamingAnOlderVersion += $setting.Name
+                    "  $olderVersion in $(FormatProjectNames @($setting.Group | ForEach-Object { $_.Graph })): the version its PackageVersion line in $($setting.Name) names."
+                }
+                $chains = @($usesAtTheOlderVersion | Where-Object { $usesSetByAPackageVersionLine -notcontains $_ } | ForEach-Object {
                     [PSCustomObject]@{ Graph = $_.Graph; Chain = Find-DependencyChain -Graph $_.Graph -PackageId $usedPackage.PackageId }
                 })
                 foreach ($holding in @($chains | Group-Object { if ($_.Chain.Holder) { "$($_.Chain.Holder.Name) $($_.Chain.Holder.Version)" } else { "" } })) {
                     $holder = $holding.Group[0].Chain.Holder
+                    $holdingGraphs = @($holding.Group | ForEach-Object { $_.Graph })
                     $cause = if (-not $holder) { $isReferencedDirectlyAtAnOlderVersion = $true; "referenced directly" }
                              elseif ($holder.IsProject) { $isReferencedDirectlyAtAnOlderVersion = $true; "referenced directly by (project) $($holder.Name)" }
-                             else { $isHeldBackThroughOtherPackages = $true; $holdersBuiltAgainstAnOlderVersion += $holder; "only through other packages, held there by $($holder.Name) $($holder.Version), which requires it" }
-                    "  $olderVersion in $(FormatProjectNames @($holding.Group | ForEach-Object { $_.Graph })): $cause."
+                             else { $graphsHeldBackThroughOtherPackages += $holdingGraphs; $holdersBuiltAgainstAnOlderVersion += $holder; "only through other packages, held there by $($holder.Name) $($holder.Version), which requires it" }
+                    "  $olderVersion in $(FormatProjectNames $holdingGraphs): $cause."
                     "    $((@($holding.Group | Sort-Object { $_.Chain.Links.Count }, { $_.Graph.ProjectName }))[0].Chain.Text)"
                 }
+            }
+            if ($packagesPropsNamingAnOlderVersion.Count -gt 0) {
+                "  Raise its PackageVersion line in $(JoinWithAnd @($packagesPropsNamingAnOlderVersion | Sort-Object -Unique)) to $newerVersion."
             }
             if ($isReferencedDirectlyAtAnOlderVersion) {
                 "  Raise those direct references to $newerVersion."
             }
-            if ($isHeldBackThroughOtherPackages) {
-                $centralVersion = GetCentralVersion $usedPackage.PackageId
+            if ($graphsHeldBackThroughOtherPackages.Count -gt 0) {
+                $pinsOfTheHeldBackProjects = @(GetPins $usedPackage.PackageId | Where-Object { @($_.Graphs | Where-Object { $graphsHeldBackThroughOtherPackages -contains $_ }).Count -gt 0 })
                 if ($usesTransitivePinningEverywhere) {
-                    "  No PackageVersion line names it, so transitive pinning can't raise it: add one, at $newerVersion or newer."
-                } elseif ($usesCentralPackageManagementEverywhere -and $centralVersion) {
-                    "  Transitive pinning would give these projects $centralVersion, the version Directory.Packages.props names."
+                    $packagesPropsWithoutALine = @($graphsHeldBackThroughOtherPackages | ForEach-Object { (FindPackagesPropsOf $_).Name } | Sort-Object -Unique)
+                    "  No PackageVersion line in $(JoinWithAnd $packagesPropsWithoutALine) names it, so transitive pinning can't raise it there: add one, at $newerVersion or newer."
+                } elseif ($usesCentralPackageManagementEverywhere -and $pinsOfTheHeldBackProjects.Count -gt 0) {
+                    "  Transitive pinning would give these projects the version $(FormatPackageVersionLines $pinsOfTheHeldBackProjects) names."
                 } elseif ($usesCentralPackageManagementEverywhere) {
                     "  Add a PackageVersion line for it and turn on transitive pinning, or reference it directly in those projects."
                 } else {
                     "  A direct reference to $newerVersion raises it in those projects; central package management with transitive pinning would in all of them."
                 }
                 foreach ($holder in @($holdersBuiltAgainstAnOlderVersion | Where-Object { $_.Name -like 'Compze.*' } | Sort-Object Name, Version -Unique)) {
-                    # bug: calls a pair unchecked that a release did check, when the holder was its package's newest
-                    #   version as the newer version was released, and isn't any more: that release checked the version
-                    #   of the holder it had. WriteLeftBehind reads that at the release's build commit (FindBuildCommit,
-                    #   ReadProjectAtRevision); this should too, from the newer version's manifest.
-                    $whyUnchecked = @(foreach ($pairedVersion in @(@{ PackageId = $holder.Name; Version = $holder.Version }, @{ PackageId = $usedPackage.PackageId; Version = $newerVersion })) {
-                        if (-not (TestIsCheckedByEveryRelease $pairedVersion.PackageId $pairedVersion.Version)) { DescribeWhyEveryReleaseDoesNotCheck $pairedVersion.PackageId $pairedVersion.Version }
-                    })
-                    if ($whyUnchecked.Count -eq 0) {
-                        "  Where $($holder.Name) $($holder.Version) runs beside $($usedPackage.PackageId) $newerVersion, it runs against a version it wasn't built against. Compze's release checked that pair: it checks the newest version of every Compze package against the newest of every other, and both are."
+                    $holderVersion = NewPackageVersion $holder.Name $holder.Version
+                    $newerPackageVersion = NewPackageVersion $usedPackage.PackageId $newerVersion
+                    $pair = "Where $($holder.Name) $($holder.Version) runs beside $($usedPackage.PackageId) $newerVersion, it runs against a version it wasn't built against"
+                    $checkedBy = DescribeReleaseThatCheckedThePair $holderVersion $newerPackageVersion
+                    if ($checkedBy) {
+                        "  $pair. $checkedBy"
                     } else {
-                        "  Where $($holder.Name) $($holder.Version) runs beside $($usedPackage.PackageId) $newerVersion, it runs against a version it wasn't built against, and no Compze release has checked that pair: $($whyUnchecked -join ' and ')."
+                        "  $pair, and no release has checked that pair."
+                        "    $((DescribeWhyNoReleaseCheckedThePair $holderVersion $newerPackageVersion) -join ' ')"
                     }
                 }
                 "  The projects that resolve an older version build against it: where their own code uses $($usedPackage.PackageId) and runs beside $newerVersion, nothing has checked it."
@@ -404,10 +565,10 @@ function C-Get-CompzeUpgradeReport {
         if ($directReferences.Count -gt 0) {
             "  Referenced directly by $(FormatProjectNames $directReferences): $(if ($SuccessorId) { "reference $SuccessorId in its place" } else { "remove those references" })."
         }
-        $centralVersion = GetCentralVersion $PackageId
-        if ($centralVersion) {
-            $instead = if ($SuccessorRelease -and -not (GetCentralVersion $SuccessorId)) { "replace that line with one for $SuccessorId $(FormatVersions $SuccessorId @($SuccessorRelease.Version))" } else { "remove that line" }
-            "  Named in Directory.Packages.props, at ${centralVersion}: $instead."
+        $packagesPropsNamingTheSuccessor = @(if ($SuccessorId) { GetPins $SuccessorId | ForEach-Object { $_.PackagesProps.Name } })
+        foreach ($pin in @(GetPins $PackageId)) {
+            $instead = if ($SuccessorRelease -and $packagesPropsNamingTheSuccessor -notcontains $pin.PackagesProps.Name) { "replace that line with one for $SuccessorId $(FormatVersions $SuccessorId @($SuccessorRelease.Version))" } else { "remove that line" }
+            "  Named in $($pin.PackagesProps.Name), at $($pin.Version): $instead."
         }
         $bringers = @($graphs | ForEach-Object { $_.Packages.GetEnumerator() } | Where-Object { $_.Value.Dependencies.ContainsKey($PackageId) } |
                       ForEach-Object { [PSCustomObject]@{ PackageId = $_.Key; Version = $_.Value.Version } } | Sort-Object PackageId, { [semver]$_.Version } -Unique)
@@ -477,10 +638,10 @@ function C-Get-CompzeUpgradeReport {
     }
 
     function TestIsRaisedByTheUpgrade($Graph, $UsedPackage) {
-        # Whether raising the version the solution names for the package raises it in the graph: everywhere it is pinned,
-        # and otherwise when the project references it directly, or through a project that does.
+        # Whether raising the versions the solution names for the package raises it in the graph: where a PackageVersion
+        # line pins it, and otherwise when the project references it directly, or through a project that does.
         $PackageId = $UsedPackage.PackageId
-        if ($UsedPackage.IsPinned) { return $Graph.Packages.ContainsKey($PackageId) }
+        if (TestIsPinnedIn $Graph $PackageId) { return $Graph.Packages.ContainsKey($PackageId) }
         if ($Graph.DirectPackageReferences.ContainsKey($PackageId)) { return $true }
         return @($Graph.Projects.Values | Where-Object { $_.Dependencies.ContainsKey($PackageId) }).Count -gt 0
     }
@@ -521,6 +682,11 @@ function C-Get-CompzeUpgradeReport {
 
         ""
         "== $packageId $fromVersion -> $(FormatVersions $packageId $NewestRelease.Version) =="
+        $pinsToRaise = @(GetPins $packageId | Where-Object { [semver]$_.Version -lt [semver]$NewestRelease.Version })
+        if ($pinsToRaise.Count -gt 0) {
+            ""
+            "Raise $(FormatPackageVersionLines $pinsToRaise) to $($NewestRelease.Version)."
+        }
         if ((-not (TestCrossesAMinorVersion $fromVersion $NewestRelease.Version)) -and $upgradedAlongAcrossAMinorVersion.Count -gt 0) {
             ""
             "A patch upgrade that upgrades other Compze packages across a minor version: $(($upgradedAlongAcrossAMinorVersion | ForEach-Object { $_.PackageId }) -join ', '). Their changes come with it."
@@ -639,7 +805,7 @@ function C-Get-CompzeUpgradeReport {
         foreach ($graph in $graphs) {
             $raisedInTheGraph = @($raisedVersions.Keys | Where-Object {
                 if ($_ -eq $UsedPackage.PackageId) { $RaisedGraphs -contains $graph }
-                else { $graph.Packages.ContainsKey($_) -and [semver]$graph.Packages[$_].Version -lt [semver]$raisedVersions[$_] -and (($RaisedGraphs -contains $graph) -or (TestIsPinned $_)) }
+                else { $graph.Packages.ContainsKey($_) -and [semver]$graph.Packages[$_].Version -lt [semver]$raisedVersions[$_] -and (($RaisedGraphs -contains $graph) -or (TestIsPinnedIn $graph $_)) }
             })
             if ($raisedInTheGraph.Count -eq 0) { continue }
             foreach ($packageId in @($graph.Packages.Keys | Where-Object { $_ -like 'Compze.*' -and -not $raisedVersions.Contains($_) -and -not (FindRetirement $_) })) {
@@ -704,58 +870,66 @@ function C-Get-CompzeUpgradeReport {
             "    $(DescribeVersionThatPairs $package $atTheRelease $Release $releaseCheckedThePackagesAgainstEachOther)"
         }
         if ($checked.Count -gt 0) {
-            "  Checked beside it by $($repository.Name)'s release, at the versions the solution has: $($checked -join '; ')."
+            "  Checked by a release beside what it raises, at the versions the solution has: $($checked -join '; ')."
         }
     }
 
     function TestIsCheckedBeside($PackageLeftBehind, $RaisedDependency) {
         # Whether a release checked the package left behind, at its version, beside a package the upgrade raises, at the
-        # version it raises it to: every Compze release since the post-release binding check, when both are their packages'
-        # newest and Compze builds both, which matters for a release from before it; or the release of the raised version,
-        # when its binding check recorded checking the left-behind version beside it, as Compze.Utilities' releases record.
-        if ((TestIsCheckedByEveryRelease $PackageLeftBehind.PackageId $PackageLeftBehind.Version) -and (TestIsCheckedByEveryRelease $RaisedDependency.PackageId $RaisedDependency.RaisedTo)) { return $true }
-        $versionChecked = FindVersionTheBindingCheckChecked $RaisedDependency.PackageId $RaisedDependency.RaisedTo $PackageLeftBehind.PackageId
-        return [bool]$versionChecked -and [semver]$versionChecked -eq [semver]$PackageLeftBehind.Version
+        # version it raises it to (DescribeReleaseThatCheckedThePair).
+        return [bool](DescribeReleaseThatCheckedThePair (NewPackageVersion $PackageLeftBehind.PackageId $PackageLeftBehind.Version) (NewPackageVersion $RaisedDependency.PackageId $RaisedDependency.RaisedTo))
     }
 
     function FindVersionTheBindingCheckChecked([string]$PackageId, [string]$Version, [string]$OtherPackageId) {
         # The version of another Compze package that the binding check of a version's release checked it beside, as the
-        # release's GitHub release records it (BindingCheckedVersionsAsset of Get-CompzeReleaseRepositories). $null when the
-        # record names none, and for a release with no record: one from a repository whose releases record none, one made
-        # before its repository recorded them, or a version no GitHub release has, as one only the pending-release feed has.
+        # release's GitHub release records it (BindingCheckedVersionsAsset of Get-CompzeReleaseRepositories): a package of
+        # the same release, or a published one. $null when the record names none, and for a release with no record: one
+        # from a repository whose releases record none, one made before its repository recorded them, or a version no
+        # GitHub release has, as one only the pending-release feed has.
         $repository = FindReleaseRepository (ReadReleaseManifest $PackageId $Version)
         if (-not $repository.BindingCheckedVersionsAsset) { return $null }
         $url = "$($repository.Url)/releases/download/$(ExpandForPackage $repository $repository.ReleaseTag $PackageId $Version)/$($repository.BindingCheckedVersionsAsset)"
-        if (-not $publishedVersionsCheckedByRelease.ContainsKey($url)) {
+        if (-not $versionsCheckedByRelease.ContainsKey($url)) {
             # -SkipHttpErrorCheck: a release with no record answers 404, which is an answer, not a failure.
             $response = Invoke-WebRequest -Uri $url -SkipHttpErrorCheck -TimeoutSec 30
             if ($response.StatusCode -ne 200 -and $response.StatusCode -ne 404) { throw "C-Get-CompzeUpgradeReport: GitHub answered $($response.StatusCode) for $url." }
             # GitHub serves a release's assets as bytes, whatever they hold. Package ids are case-insensitive.
-            $publishedVersionsCheckedByRelease[$url] = if ($response.StatusCode -eq 200) {
+            $versionsCheckedByRelease[$url] = if ($response.StatusCode -eq 200) {
                 $record = [System.Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray()) | ConvertFrom-Json -AsHashtable
-                [hashtable]::new($record.published, [StringComparer]::OrdinalIgnoreCase)
+                $versionsChecked = [hashtable]::new($record.published, [StringComparer]::OrdinalIgnoreCase)
+                foreach ($releasedPackageId in @($record.thisRelease.Keys)) { $versionsChecked[$releasedPackageId] = $record.thisRelease[$releasedPackageId] }
+                $versionsChecked
             } else { $null }
         }
-        $publishedVersionsChecked = $publishedVersionsCheckedByRelease[$url]
-        if ($null -eq $publishedVersionsChecked) { return $null }
-        return $publishedVersionsChecked[$OtherPackageId]
+        $versionsChecked = $versionsCheckedByRelease[$url]
+        if ($null -eq $versionsChecked) { return $null }
+        return $versionsChecked[$OtherPackageId]
     }
 
     function DescribeVersionThatPairs($PackageLeftBehind, $ProjectAtTheRelease, $Release, [bool]$ReleaseCheckedThePackagesAgainstEachOther) {
         # The version of a package left behind, and no release checked, that pairs with the upgrade: the one the release
         # of the upgrade's version had, or, for a package its repository has no project of, the one its binding check
-        # checked beside it.
+        # checked beside it. Never an older version than the solution's: moving to it would be a downgrade, and that it
+        # pairs says nothing of the version the solution runs.
         $theRelease = "The release of $($Release.PackageId) $($Release.Version)"
         $itsReleases = "$($Release.Repository.Name)'s releases"
         if (-not $ProjectAtTheRelease) {
             $versionChecked = FindVersionTheBindingCheckChecked $Release.PackageId $Release.Version $PackageLeftBehind.PackageId
-            if ($versionChecked -and [semver]$versionChecked -ne [semver]$PackageLeftBehind.Version) { return "$theRelease checked it at $(FormatVersions $PackageLeftBehind.PackageId @($versionChecked)): upgrade it to that version too." }
-            return "$theRelease had no project $($PackageLeftBehind.PackageId), so the report knows no version of it that pairs with the upgrade."
+            if (-not $versionChecked -or [semver]$versionChecked -eq [semver]$PackageLeftBehind.Version) { return "$theRelease had no project $($PackageLeftBehind.PackageId), so the report knows no version of it that pairs with the upgrade." }
+            $theReleaseCheckedIt = "$theRelease checked it at $(FormatVersions $PackageLeftBehind.PackageId @($versionChecked))"
+            if ([semver]$versionChecked -lt [semver]$PackageLeftBehind.Version) { return DescribeOnlyAnOlderVersionPairs $theReleaseCheckedIt $PackageLeftBehind }
+            return "${theReleaseCheckedIt}: upgrade it to that version too."
         }
         $versionAtTheRelease = FormatVersions $PackageLeftBehind.PackageId @($ProjectAtTheRelease.Version)
         if ([semver]$ProjectAtTheRelease.Version -eq [semver]$PackageLeftBehind.Version) { return "$theRelease had it at this version, but came before $itsReleases checked the packages against each other." }
+        if ([semver]$ProjectAtTheRelease.Version -lt [semver]$PackageLeftBehind.Version) { return DescribeOnlyAnOlderVersionPairs "$theRelease had it at $versionAtTheRelease" $PackageLeftBehind }
         if ($ReleaseCheckedThePackagesAgainstEachOther) { return "$theRelease checked it at ${versionAtTheRelease}: upgrade it to that version too." }
         return "$theRelease had it at $versionAtTheRelease, though it came before $itsReleases checked the packages against each other: upgrade it to that version too."
+    }
+
+    function DescribeOnlyAnOlderVersionPairs([string]$WhatTheReleaseHad, $PackageLeftBehind) {
+        # For a release that had or checked a package left behind only at a version older than the solution's.
+        return "$WhatTheReleaseHad, older than the solution's $(FormatVersions $PackageLeftBehind.PackageId @($PackageLeftBehind.Version)), so no release checked the pair at the versions the solution runs, and the report knows no version of it that pairs with the upgrade."
     }
 
     function DescribeBuiltAgainst($PackageLeftBehind) {
@@ -880,6 +1054,77 @@ function C-Get-CompzeUpgradeReport {
         return "$($Repository.Name):$PackageId@$Revision"
     }
 
+    function GetFilesOutsideTheSolution {
+        # The files of the repository that name Compze versions and that the solution doesn't use, so neither the report's
+        # restore nor the solution's build reads them: each Directory.Packages.props that none of its projects takes its
+        # versions from, and each sproj it doesn't contain. Each as an object with Name; VersionsFrom, for a sproj that
+        # names no version of a package itself, the Directory.Packages.props it takes them from ($null otherwise); and
+        # CompzeVersions, for each Compze package it names, an object with PackageId and Version, as written: for a sproj
+        # that names none, the one its VersionsFrom names ($null when none does).
+        $pinnedPackageIds = @($graphs | ForEach-Object { $_.CentralPackageVersions.Keys } | Where-Object { $_ -like 'Compze.*' } | Sort-Object -Unique)
+        $namesOfPackagesPropsInUse = @(@(GetPackagesPropsInUse | ForEach-Object { $_.PackagesProps.Name }) +
+                                       @($pinnedPackageIds | ForEach-Object { GetPins $_ } | ForEach-Object { $_.PackagesProps.Name }) | Sort-Object -Unique)
+        foreach ($packagesProps in @($repositoryFiles.PackagesProps | Where-Object { $namesOfPackagesPropsInUse -notcontains $_.Name })) {
+            $compzeVersions = @(GetCompzeVersionsNamed $packagesProps.PackageVersions $null)
+            if ($compzeVersions.Count -gt 0) { [PSCustomObject]@{ Name = $packagesProps.Name; VersionsFrom = $null; CompzeVersions = $compzeVersions } }
+        }
+        foreach ($sproj in @($repositoryFiles.Sprojs | Where-Object { $restore.ProjectPaths -notcontains $_.Path })) {
+            $versionsFrom = FindNearestPackagesProps (Split-Path -Parent $sproj.Path)
+            $compzeVersions = @(GetCompzeVersionsNamed $sproj.PackageReferences $versionsFrom)
+            if ($compzeVersions.Count -gt 0) {
+                $takesVersionsFromIt = @($compzeVersions | Where-Object { -not $sproj.PackageReferences[$_.PackageId] }).Count -gt 0
+                [PSCustomObject]@{ Name = $sproj.Name; VersionsFrom = if ($takesVersionsFromIt) { $versionsFrom } else { $null }; CompzeVersions = $compzeVersions }
+            }
+        }
+    }
+
+    function GetCompzeVersionsNamed($VersionsByPackageId, $VersionsFrom) {
+        # Each Compze package of the file's items, with the version the item names, or else the one the
+        # Directory.Packages.props it takes its versions from names.
+        foreach ($packageId in @($VersionsByPackageId.Keys | Where-Object { $_ -like 'Compze.*' } | Sort-Object)) {
+            $version = if ($VersionsByPackageId[$packageId]) { $VersionsByPackageId[$packageId] } elseif ($VersionsFrom) { $VersionsFrom.PackageVersions[$packageId] } else { $null }
+            [PSCustomObject]@{ PackageId = $packageId; Version = $version }
+        }
+    }
+
+    function WriteOutsideTheSolution {
+        ""
+        "== Compze versions outside the solution =="
+        ""
+        if ($filesOutsideTheSolution.Count -eq 0) {
+            "None: the solution uses every Directory.Packages.props and sproj of the repository that names a Compze package."
+            return
+        }
+        "$(Split-Path -Leaf $solutionPath) doesn't use these files of the repository, so the report didn't restore them, and the solution's build doesn't build them. Raise their Compze versions with the solution's, and build each after the upgrade:"
+        $idWidth = ($filesOutsideTheSolution.CompzeVersions | ForEach-Object { $_.PackageId.Length } | Measure-Object -Maximum).Maximum
+        $versionWidth = ($filesOutsideTheSolution.CompzeVersions | ForEach-Object { "$($_.Version)".Length } | Measure-Object -Maximum).Maximum
+        foreach ($file in $filesOutsideTheSolution) {
+            ""
+            $description = if ($file.Name -match '(^|/)Directory\.Packages\.props$') { "which no project of the solution takes its versions from" }
+                           elseif ($file.VersionsFrom) { "which the solution doesn't contain, with versions from $($file.VersionsFrom.Name)" }
+                           else { "which the solution doesn't contain" }
+            "  $($file.Name), ${description}:"
+            foreach ($compzeVersion in $file.CompzeVersions) {
+                "    {0}  {1}  {2}" -f $compzeVersion.PackageId.PadRight($idWidth), "$($compzeVersion.Version)".PadRight($versionWidth), (DescribeVersionOutsideTheSolution $compzeVersion.PackageId $compzeVersion.Version)
+            }
+        }
+    }
+
+    function DescribeVersionOutsideTheSolution([string]$PackageId, [string]$Version) {
+        if (-not $Version) { return "no file names its version" }
+        if (-not (TestIsVersion $Version)) { return "a version the report can't read without MSBuild" }
+        $successor = if (FindRetirement $PackageId) { FindSuccessor $PackageId } else { $null }
+        if ($successor -and $successor.PackageId) { return "retired: replace it with $($successor.PackageId)" }
+        if ($successor) { return "retired, with no one successor. RetiredNuGetPackageIds.txt says: $($successor.Retirement.ReplacedBy)" }
+        $newestRelease = FindNewestReleaseOfAnyPackage $PackageId
+        if (-not $newestRelease) { return "absent from the public feeds and this machine's pending-release feed" }
+        if ([semver]$Version -ge [semver]$newestRelease.Version) { return "newest" }
+        $raise = "-> $(FormatVersions $PackageId @($newestRelease.Version))"
+        if ($upgradedPackageIds -contains $PackageId) { return "$raise, as in its upgrade above" }
+        if (@($usedPackages | Where-Object { $_.PackageId -eq $PackageId -and $_.IsNamedBySolution }).Count -gt 0) { return "$raise, the version the solution names" }
+        return "$raise; the solution names no version of it, so the report shows no upgrade of it"
+    }
+
     function JoinWithAnd($Texts) {
         $all = @($Texts)
         if ($all.Count -le 1) { return $all -join '' }
@@ -899,16 +1144,16 @@ function C-Get-CompzeUpgradeReport {
     }
 
     function DescribeWhatToRaise($Dependency, [string]$UpgradedPackageId) {
-        $centralVersion = GetCentralVersion $Dependency.PackageId
-        if ($usesCentralPackageManagementEverywhere -and $centralVersion -and [semver]$centralVersion -lt [semver]$Dependency.Floor) {
+        $olderPins = @(GetPins $Dependency.PackageId | Where-Object { [semver]$_.Version -lt [semver]$Dependency.Floor })
+        if ($usesCentralPackageManagementEverywhere -and $olderPins.Count -gt 0) {
             if ($usesTransitivePinningEverywhere) {
-                return "Directory.Packages.props pins it at ${centralVersion}: raise that line too, or the restore fails with NuGet's package-downgrade error (NU1109)."
+                return "Raise $(FormatPackageVersionLines $olderPins) too, or the restore fails with NuGet's package-downgrade error (NU1109)."
             }
             if ($Dependency.RaisedGraphsReferencingItOlder.Count -gt 0) {
-                return "Directory.Packages.props names it at $centralVersion, and projects that use $UpgradedPackageId reference it directly: $(FormatProjectNames $Dependency.RaisedGraphsReferencingItOlder). Raise that line too, or their restore fails with NuGet's package-downgrade error (NU1605)."
+                return "Projects that use $UpgradedPackageId reference it directly: $(FormatProjectNames $Dependency.RaisedGraphsReferencingItOlder). Raise $(FormatPackageVersionLines $olderPins) too, or their restore fails with NuGet's package-downgrade error (NU1605)."
             }
             if ($Dependency.OtherGraphsReferencingItOlder.Count -gt 0) {
-                return "Directory.Packages.props names it at $centralVersion for projects that don't use ${UpgradedPackageId}: $(FormatProjectNames $Dependency.OtherGraphsReferencingItOlder). Raise that line too: where their code runs beside $UpgradedPackageId, it would run against a newer version than it was built against."
+                return "Projects that don't use $UpgradedPackageId reference it directly: $(FormatProjectNames $Dependency.OtherGraphsReferencingItOlder). Raise $(FormatPackageVersionLines $olderPins) too: where their code runs beside $UpgradedPackageId, it would run against a newer version than it was built against."
             }
             return "The restore raises it by itself."
         }
@@ -990,11 +1235,14 @@ function C-Get-CompzeUpgradeReport {
     $solutionPath = FindSolution
     $restore = Read-SolutionRestoreGraphs -SolutionPath $solutionPath
     $graphs = @($restore.Graphs)
+    $repositoryFiles = Read-RepositoryPackageVersionFiles -SolutionPath $solutionPath
+    $pinsByPackageId = @{}
     $usesCentralPackageManagementEverywhere = @($graphs | Where-Object { -not $_.UsesCentralPackageManagement }).Count -eq 0
     $usesTransitivePinningEverywhere = @($graphs | Where-Object { -not $_.UsesTransitivePinning }).Count -eq 0
     $usedPackages = @(GetCompzePackagesUsed)
+    $filesOutsideTheSolution = @(GetFilesOutsideTheSolution)
     if ($usedPackages.Count -eq 0) {
-        "$solutionPath uses no Compze packages."
+        "$solutionPath uses no Compze packages.$(if ($filesOutsideTheSolution.Count -gt 0) { " These files of the repository, which the solution doesn't use, name Compze versions: $(JoinWithAnd @($filesOutsideTheSolution.Name)). Report on a solution that uses them." })"
         return
     }
 
@@ -1017,7 +1265,7 @@ function C-Get-CompzeUpgradeReport {
     $projectsAtRevisions = @{}
     $manifests = @{}
     $releasesThatCheckedThePackagesAgainstEachOther = @{}
-    $publishedVersionsCheckedByRelease = @{}
+    $versionsCheckedByRelease = @{}
     # A retired package is replaced, not upgraded: an upgrade to its last version would hold back what it requires exactly.
     $upgrades = @($usedPackages | Where-Object { $_.IsNamedBySolution -and $retiredPackagesUsed -notcontains $_ -and $newestReleases.ContainsKey($_.PackageId) -and [semver]$newestReleases[$_.PackageId].Version -gt [semver]$_.NamedVersions[0] })
     $upgradedPackageIds = @($upgrades | ForEach-Object { $_.PackageId })
@@ -1027,4 +1275,5 @@ function C-Get-CompzeUpgradeReport {
     WriteDifferentVersions
     foreach ($retiredPackage in $retiredPackagesUsed) { WriteReplacement $retiredPackage }
     foreach ($upgradedPackage in $upgrades) { WriteUpgrade $upgradedPackage $newestReleases[$upgradedPackage.PackageId] }
+    WriteOutsideTheSolution
 }

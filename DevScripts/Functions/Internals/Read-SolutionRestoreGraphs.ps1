@@ -19,15 +19,17 @@ function Read-SolutionRestoreGraphs {
     An object with:
     - Graphs: for each project, an object with
       - ProjectName
+      - ProjectPath: its project file.
       - UsesCentralPackageManagement: whether its package versions come from a Directory.Packages.props.
       - UsesTransitivePinning: whether those versions also apply to packages it gets only through other packages.
-      - CentralPackageVersions: package id to the version Directory.Packages.props names.
+      - CentralPackageVersions: package id to the version its Directory.Packages.props names.
       - DirectPackageReferences: package id to the lowest version its reference allows.
       - DirectDependencies: the names of the packages and projects it references directly.
       - Packages: package id to an object with Version (the version resolved), Dependencies (package or project
         name to the lowest version allowed) and ExactVersionDependencies (the names of the packages it requires one
         exact version of, [x.y.z], as a Compze package does of each Compze package whose internals it uses).
       - Projects: the projects it references, directly or not: project name to an object with Dependencies.
+    - ProjectPaths: the project file of each of the solution's projects.
     - ProjectsWithoutRestoreOutput: the solution's projects with no obj/project.assets.json, which no graph describes.
     #>
     [CmdletBinding()]
@@ -42,7 +44,7 @@ function Read-SolutionRestoreGraphs {
     $projectListing = dotnet sln $SolutionPath list 2>&1
     if ($LASTEXITCODE -ne 0) { throw "Listing the projects of $SolutionPath failed:`n$($projectListing -join "`n")" }
     $solutionDirectory = Split-Path -Parent $SolutionPath
-    $projectPaths = @($projectListing | Where-Object { $_ -match '\.\w*proj\s*$' } | ForEach-Object { Join-Path $solutionDirectory $_.Trim() })
+    $projectPaths = @($projectListing | Where-Object { $_ -match '\.\w*proj\s*$' } | ForEach-Object { [System.IO.Path]::GetFullPath((Join-Path $solutionDirectory $_.Trim())) })
 
     $graphs = @()
     $projectsWithoutRestoreOutput = @()
@@ -54,7 +56,7 @@ function Read-SolutionRestoreGraphs {
         }
         $graphs += ConvertFromRestoreAssets (Get-Content -LiteralPath $assetsPath -Raw | ConvertFrom-Json -AsHashtable) $assetsPath
     }
-    return [PSCustomObject]@{ Graphs = $graphs; ProjectsWithoutRestoreOutput = $projectsWithoutRestoreOutput }
+    return [PSCustomObject]@{ Graphs = $graphs; ProjectPaths = $projectPaths; ProjectsWithoutRestoreOutput = $projectsWithoutRestoreOutput }
 }
 
 function ConvertFromRestoreAssets($Assets, [string]$AssetsPath) {
@@ -90,6 +92,7 @@ function ConvertFromRestoreAssets($Assets, [string]$AssetsPath) {
 
         [PSCustomObject]@{
             ProjectName                  = if ($frameworks.Count -gt 1) { "$($restore.projectName) ($frameworkName)" } else { $restore.projectName }
+            ProjectPath                  = [System.IO.Path]::GetFullPath($restore.projectPath)
             UsesCentralPackageManagement = [bool]$restore['centralPackageVersionsManagementEnabled']
             UsesTransitivePinning        = [bool]$restore['CentralPackageTransitivePinningEnabled']
             CentralPackageVersions       = $centralPackageVersions
