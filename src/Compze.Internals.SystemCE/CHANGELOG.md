@@ -4,9 +4,12 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.31.0-internal
+## 0.32.0-internal
 
 - **`IFailuresReportedOncePerRun`, which reports the failures of work done over and over once for each run of them,** with `using Compze.Internals.SystemCE;`: the first failure after a round that succeeded, each later failure that differs from the one reported before it, and the round that succeeds after them, rather than the same failure at every round, as a polling loop's log otherwise gets it every second. `IFailuresReportedOncePerRun.New(reportAFailure, reportTheRecovery)` makes one, the recovery's callback being optional; tell it of each round with `Report(failure)` or `ARoundSucceeded()`. Two failures are the same when they are of the same type, with the same message, so a failure whose message holds a time, an id or a count is reported at each round. Rounds may be reported from any thread, and the callbacks run outside its lock, so a callback may itself report a round. `IFailuresReportedOncePerRunForEach.New<TThing>(reportAFailure, reportTheRecovery, comparer)` does the same for each of several things, such as each file a look reads, with `Report(thing, failure)`, `ARoundSucceeded(thing)`, and `Forget(thing)` for a thing that is gone; it keeps a thing's run only while the run is under way.
+
+## 0.31.0-internal
+
 - **Breaking: `AppendInvariant` on a `StringBuilder` moved to Compze.SystemCE,** in its 0.2.0-beta, which this release requires, beside its new twin `AppendLineInvariant`: replace `using Compze.Internals.SystemCE.TextCE;` with `using Compze.SystemCE.TextCE;`. The calls stay as they are. Its handler, `StringBuilderCE.AppendInvariantHandler`, which no call names, is gone with it.
 - **Breaking: `DateTimeCE.ParseInvariant(text)` is gone:** call `DateTime.ParseInvariant(text)`, with `using Compze.SystemCE;`, which Compze.SystemCE 0.2.0-beta has for every `IParsable<T>`, as it has `ToStringInvariant(format)` for every `IFormattable` and `Invariant($"…")` for an interpolated string.
 - **Requires newer minor versions of other Compze packages:** Compze.SystemCE 0.2.0-beta (was 0.1.0-beta). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
