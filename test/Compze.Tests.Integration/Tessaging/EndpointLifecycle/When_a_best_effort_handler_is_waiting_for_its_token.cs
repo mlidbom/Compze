@@ -64,7 +64,7 @@ public class When_a_best_effort_handler_is_waiting_for_its_token
       public static EndpointId Id { get; } = new(Guid.Parse("9765bf4a-ef42-4bc4-a4a0-81ab98acd71a"));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
-         handle.ForTevent(async (IMyBestEffortTevent _, IUnitOfWorkResolver _, CancellationToken token) =>
+         handle.ForTevent(async (IMyPriceTevent.Quoted _, IUnitOfWorkResolver _, CancellationToken token) =>
          {
             _handling.SetResult(token);
             try { await Task.Delay(TimeSpan.FromSeconds(20), token); }

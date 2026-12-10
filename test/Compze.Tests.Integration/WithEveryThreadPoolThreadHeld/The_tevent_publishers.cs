@@ -38,7 +38,7 @@ public class The_tevent_publishers : Given_a_container_composing_a_LocalTessagin
    public class with_a_synchronous_participation_handler : The_tevent_publishers
    {
       public with_a_synchronous_participation_handler() =>
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IMyGreetingRequestedTevent _) => _participations++)));
+         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent((IMyGreetingTevent.Requested _) => _participations++)));
 
       [PCT] public void a_synchronous_publish_through_the_unit_of_work_tevent_publisher_runs_the_participation_handler() =>
          ParticipationsAfterASynchronousPublishThroughTheUnitOfWorkTeventPublisher().Must().Be(1);
@@ -54,7 +54,7 @@ public class The_tevent_publishers : Given_a_container_composing_a_LocalTessagin
    public class with_a_participation_handler_registered_in_its_asynchronous_form : The_tevent_publishers
    {
       public with_a_participation_handler_registered_in_its_asynchronous_form() =>
-         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent(async (IMyGreetingRequestedTevent _) =>
+         ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents.ForTevent(async (IMyGreetingTevent.Requested _) =>
          {
             await Task.Yield();
             _participations++;

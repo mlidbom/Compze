@@ -65,7 +65,7 @@ public class TessageHandlerRoster_specification : UniversalTestBase
 
       ///<summary>Tevents are the multi-subscriber kind: zero matching handlers is a legal fan-out of zero, not a missing handler.</summary>
       [PCT] public void the_tevent_handler_lookup_returns_an_empty_list_rather_than_throwing() =>
-         _roster.GetTeventHandlers(typeof(IPublisherTevent<IUnsubscribedTevent>)).Must().BeEmpty();
+         _roster.GetTeventHandlers(typeof(IPublisherTevent<ISampleTevent.Unsubscribed>)).Must().BeEmpty();
    }
 
    public class declaring_a_second_handler_for_a_single_handler_tessage_type_explodes_at_declaration_naming_the_type : TessageHandlerRoster_specification
@@ -102,9 +102,9 @@ public class TessageHandlerRoster_specification : UniversalTestBase
    {
       [PCT] public void naming_the_subscribed_type_and_the_exactly_once_registrar_it_belongs_in() =>
          Invoking(() => ComposeContainerWithEngineAndGetItsRoster(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-                          .ForTevent((IHandledExactlyOnceTevent _) => {}))))
+                          .ForTevent((ISampleTevent.HandledExactlyOnce _) => {}))))
             .Must().Throw<Exception>()
-            .Which.Message.Must().Contain(typeof(IHandledExactlyOnceTevent).FullName!).Contain(nameof(ITessageBusHandlerRegistrar.ExactlyOnceTevents));
+            .Which.Message.Must().Contain(typeof(ISampleTevent.HandledExactlyOnce).FullName!).Contain(nameof(ITessageBusHandlerRegistrar.ExactlyOnceTevents));
    }
 
    protected class Answer;
@@ -114,6 +114,12 @@ public class TessageHandlerRoster_specification : UniversalTestBase
    protected class HandledTuery : Remotable.NonTransactional.Tueries.Tuery<Answer>;
    protected class HandledVoidTommand : Remotable.AtMostOnce.AtMostOnceTypermediaTommand;
    protected class HandledExactlyOnceTommand : Remotable.ExactlyOnce.Tommand;
-   protected interface IHandledExactlyOnceTevent : IExactlyOnceTevent;
-   interface IUnsubscribedTevent : ITevent;
+   ///<summary>The tevents the roster is asked about: one that is handled, and one nothing subscribes to.</summary>
+   protected interface ISampleTevent : ITevent
+   {
+      ///<summary>A tevent whose handlers are registered for exactly-once delivery.</summary>
+      interface HandledExactlyOnce : ISampleTevent, IExactlyOnceTevent;
+      ///<summary>A tevent nothing subscribes to.</summary>
+      interface Unsubscribed : ISampleTevent;
+   }
 }

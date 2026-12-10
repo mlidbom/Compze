@@ -26,7 +26,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       protected with_an_observer_held_while_observing_the_first_of_its_tevents() =>
          ComposeContainerWithEngine(components => components.Register(Scoped.For<ComponentOfTheObserversScope>().CreatedBy(() => new ComponentOfTheObserversScope())),
-                                    engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent tevent, IScopeResolver scope) =>
+                                    engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published tevent, IScopeResolver scope) =>
                                     {
                                        await _observerGate.AwaitPassThroughAsync();
                                        WhatTheObserverDidWithAComponentOfItsScope.Enqueue(scope.Resolve<ComponentOfTheObserversScope>().Describe(tevent));
@@ -55,7 +55,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       sealed class ComponentOfTheObserversScope
       {
-         internal string Describe(IMyNumberedTevent tevent) => $"observed {tevent.SequenceNumber}";
+         internal string Describe(IMyNumberTevent.Published tevent) => $"observed {tevent.SequenceNumber}";
       }
    }
 
@@ -112,7 +112,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       }
 
       [PCT] public void the_stop_throws_a_timeout_five_seconds_after_the_cancellation_naming_the_observer_it_still_waits_for() =>
-         _whatTheCancelledStopThrew.Must().Contain("after forced stop").Contain($"the observer of {typeof(IMyNumberedTevent).FullName}");
+         _whatTheCancelledStopThrew.Must().Contain("after forced stop").Contain($"the observer of {typeof(IMyNumberTevent.Published).FullName}");
 
       [PCT] public void the_engine_has_not_stopped_while_the_observer_is_held() => _theEngineHadStoppedWhileTheObserverWasHeld.Must().BeFalse();
 

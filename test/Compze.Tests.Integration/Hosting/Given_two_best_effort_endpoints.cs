@@ -42,7 +42,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _publisherEndpoint;
    readonly IThreadGate _subscriberBestEffortTeventHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "subscriberBestEffortTeventHandler");
-   readonly ConcurrentQueue<IMyBestEffortTevent> _bestEffortTeventsHandledOnTheSubscriber = new();
+   readonly ConcurrentQueue<IMyPriceTevent.Quoted> _bestEffortTeventsHandledOnTheSubscriber = new();
 
    public Given_two_best_effort_endpoints()
    {
@@ -77,7 +77,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyBestEffortTevent tevent) =>
+         .ForTevent((IMyPriceTevent.Quoted tevent) =>
           {
              _specification._bestEffortTeventsHandledOnTheSubscriber.Enqueue(tevent);
              _specification._subscriberBestEffortTeventHandlerGate.AwaitPassThrough();
@@ -154,7 +154,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>
-         endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTevents.ForTevent((ITeventDeclaringTheExactlyOnceContract _) => Task.CompletedTask));
+         endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTevents.ForTevent((ISampleTevent.DeclaringTheExactlyOnceContract _) => Task.CompletedTask));
    }
 
    ///<summary>The <c>ObserveTevents</c> override is shared across the tiers, so this exactly-once demand is expressible at<br/>
@@ -166,7 +166,7 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
-      protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe.ForTevent((ITeventDeclaringTheExactlyOnceContract _) => {});
+      protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe.ForTevent((ISampleTevent.DeclaringTheExactlyOnceContract _) => {});
    }
 
    ///<summary>The tier's declaration base makes an exactly-once tommand handler structurally inexpressible — there is no<br/>
@@ -221,9 +221,14 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
       await _publisherEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
                                                                                                  await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent));
 
-   protected internal interface ITeventDeclaringTheExactlyOnceContract : IExactlyOnceTevent;
+   ///<summary>The tevents the specification publishes on its own: none of the common fixture's.</summary>
+   protected internal interface ISampleTevent : ITevent
+   {
+      ///<summary>A tevent that declares the exactly-once contract, which a best-effort endpoint can't keep.</summary>
+      interface DeclaringTheExactlyOnceContract : ISampleTevent, IExactlyOnceTevent;
+   }
 
-   protected internal class TeventDeclaringTheExactlyOnceContract : ITeventDeclaringTheExactlyOnceContract
+   protected internal class TeventDeclaringTheExactlyOnceContract : ISampleTevent.DeclaringTheExactlyOnceContract
    {
       public TessageId Id { get; } = TessageId.New();
    }

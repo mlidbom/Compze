@@ -50,7 +50,7 @@ public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : Univ
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyBestEffortTevent _) => {});
+         .ForTevent((IMyPriceTevent.Quoted _) => {});
    }
 
    class PublisherMappingTheIntegrationTestTypes : BestEffortEndpointDeclaration<PublisherMappingTheIntegrationTestTypes>, IEndpointIdentity

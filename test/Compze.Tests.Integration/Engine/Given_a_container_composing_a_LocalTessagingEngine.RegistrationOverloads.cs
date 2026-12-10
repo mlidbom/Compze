@@ -144,30 +144,30 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public with_tessage_bus_handlers_declared_through_every_ForTevent_overload() =>
          ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-            .ForTevent((IMyGreetingRequestedTevent _) => _receivingOverloads.Add("action"))
-            .ForTevent((IMyGreetingRequestedTevent _) =>
+            .ForTevent((IMyGreetingTevent.Requested _) => _receivingOverloads.Add("action"))
+            .ForTevent((IMyGreetingTevent.Requested _) =>
              {
                 _receivingOverloads.Add("async");
                 return Task.CompletedTask;
              })
-            .ForTevent((IMyGreetingRequestedTevent _, FirstServiceResolvedIntoHandlers resolved) =>
+            .ForTevent((IMyGreetingTevent.Requested _, FirstServiceResolvedIntoHandlers resolved) =>
              {
                 _receivingOverloads.Add("action with one dependency");
                 _dependenciesResolvedIntoTeventHandlers.Add(resolved);
              })
-            .ForTevent((IMyGreetingRequestedTevent _, SecondServiceResolvedIntoHandlers resolved) =>
+            .ForTevent((IMyGreetingTevent.Requested _, SecondServiceResolvedIntoHandlers resolved) =>
              {
                 _receivingOverloads.Add("async with one dependency");
                 _dependenciesResolvedIntoTeventHandlers.Add(resolved);
                 return Task.CompletedTask;
              })
-            .ForTevent((IMyGreetingRequestedTevent _, FirstServiceResolvedIntoHandlers first, SecondServiceResolvedIntoHandlers second) =>
+            .ForTevent((IMyGreetingTevent.Requested _, FirstServiceResolvedIntoHandlers first, SecondServiceResolvedIntoHandlers second) =>
              {
                 _receivingOverloads.Add("action with two dependencies");
                 _dependenciesResolvedIntoTeventHandlers.Add(first);
                 _dependenciesResolvedIntoTeventHandlers.Add(second);
              })
-            .ForTevent((IMyGreetingRequestedTevent _, ThirdServiceResolvedIntoHandlers third, FourthServiceResolvedIntoHandlers fourth) =>
+            .ForTevent((IMyGreetingTevent.Requested _, ThirdServiceResolvedIntoHandlers third, FourthServiceResolvedIntoHandlers fourth) =>
              {
                 _receivingOverloads.Add("async with two dependencies");
                 _dependenciesResolvedIntoTeventHandlers.Add(third);
@@ -195,18 +195,18 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public with_tevent_observers_declared_through_every_registration_overload() =>
          ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.ObserveTevents(observe => observe
-            .ForTevent((IMyGreetingRequestedTevent _) =>
+            .ForTevent((IMyGreetingTevent.Requested _) =>
              {
                 _observingOverloads.Add("plain");
                 _observerGate.AwaitPassThrough();
              })
-            .ForTevent((IMyGreetingRequestedTevent _, FirstServiceResolvedIntoHandlers resolved) =>
+            .ForTevent((IMyGreetingTevent.Requested _, FirstServiceResolvedIntoHandlers resolved) =>
              {
                 _observingOverloads.Add("one dependency");
                 _dependenciesResolvedIntoObservers.Add(resolved);
                 _observerGate.AwaitPassThrough();
              })
-            .ForTevent((IMyGreetingRequestedTevent _, SecondServiceResolvedIntoHandlers second, ThirdServiceResolvedIntoHandlers third) =>
+            .ForTevent((IMyGreetingTevent.Requested _, SecondServiceResolvedIntoHandlers second, ThirdServiceResolvedIntoHandlers third) =>
              {
                 _observingOverloads.Add("two dependencies");
                 _dependenciesResolvedIntoObservers.Add(second);
@@ -236,20 +236,20 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public with_async_tevent_observers_declared_through_every_registration_overload() =>
          ComposeContainerWithEngine(RegisterServicesResolvedIntoHandlers, engine => engine.ObserveTevents(observe => observe
-            .ForTevent(async (IMyGreetingRequestedTevent _) =>
+            .ForTevent(async (IMyGreetingTevent.Requested _) =>
              {
                 await Task.Yield();
                 _observingOverloads.Add("plain");
                 await _observerGate.AwaitPassThroughAsync();
              })
-            .ForTevent(async (IMyGreetingRequestedTevent _, FirstServiceResolvedIntoHandlers resolved) =>
+            .ForTevent(async (IMyGreetingTevent.Requested _, FirstServiceResolvedIntoHandlers resolved) =>
              {
                 await Task.Yield();
                 _observingOverloads.Add("one dependency");
                 _dependenciesResolvedIntoObservers.Add(resolved);
                 await _observerGate.AwaitPassThroughAsync();
              })
-            .ForTevent(async (IMyGreetingRequestedTevent _, SecondServiceResolvedIntoHandlers second, ThirdServiceResolvedIntoHandlers third) =>
+            .ForTevent(async (IMyGreetingTevent.Requested _, SecondServiceResolvedIntoHandlers second, ThirdServiceResolvedIntoHandlers third) =>
              {
                 await Task.Yield();
                 _observingOverloads.Add("two dependencies");
@@ -257,7 +257,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
                 _dependenciesResolvedIntoObservers.Add(third);
                 await _observerGate.AwaitPassThroughAsync();
              })
-            .ForTevent(async (IMyGreetingRequestedTevent _, IScopeResolver scope) =>
+            .ForTevent(async (IMyGreetingTevent.Requested _, IScopeResolver scope) =>
              {
                 await Task.Yield();
                 _observingOverloads.Add("scope");

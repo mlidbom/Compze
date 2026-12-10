@@ -47,7 +47,7 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
    ///<summary>A dynamic observer on the observing endpoint, which records the sequence number of each tevent it observes<br/>
    /// and passes through <paramref name="gate"/>.</summary>
    IDisposable ObserveOnTheObservingEndpoint(ConcurrentQueue<int> observedSequenceNumbers, IThreadGate gate) =>
-      _observingEndpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe => observe.ForTevent((IMyBestEffortTevent tevent) =>
+      _observingEndpoint.ServiceLocator.Resolve<IDynamicTeventObservers>().ObserveTevents(observe => observe.ForTevent((IMyPriceTevent.Quoted tevent) =>
       {
          observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
          gate.AwaitPassThrough();
@@ -111,6 +111,6 @@ public class Given_an_endpoint_observing_best_effort_tevents_from_other_endpoint
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
-      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.SubscribeForDynamicObservers<IMyBestEffortTevent>();
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.SubscribeForDynamicObservers<IMyPriceTevent.Quoted>();
    }
 }

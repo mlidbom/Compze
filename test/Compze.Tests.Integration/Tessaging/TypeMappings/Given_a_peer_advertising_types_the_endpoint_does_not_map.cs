@@ -73,7 +73,7 @@ public class Given_a_peer_advertising_types_the_endpoint_does_not_map : Universa
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
         .ForTevent((IBestEffortTeventOfTheIntegrationTests _) => {})
-        .ForTevent((IMyBestEffortTevent tevent) =>
+        .ForTevent((IMyPriceTevent.Quoted tevent) =>
          {
             _specification._sequenceNumbersThePeerReceived.Enqueue(tevent.SequenceNumber);
             _specification._peersHandlerGate.AwaitPassThrough();

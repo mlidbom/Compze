@@ -25,8 +25,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       protected with_a_dynamic_observer_of_numbered_tevents_that_waits_at_a_closed_gate_and_then_publishes_tevent_3_when_it_observes_tevent_1()
       {
          ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-            .ForTevent((IMyNumberedTevent tevent) => _handledSequenceNumbers.Enqueue(tevent.SequenceNumber))));
-         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent tevent) =>
+            .ForTevent((IMyNumberTevent.Published tevent) => _handledSequenceNumbers.Enqueue(tevent.SequenceNumber))));
+         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published tevent) =>
          {
             _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
             if(tevent.SequenceNumber != 1) return;
@@ -119,7 +119,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       public with_a_dynamic_observer_of_numbered_tevents_that_ends_its_own_observation_with_EndAsync_when_it_observes_tevent_1()
       {
          ComposeContainerWithEngine(_ => {});
-         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberedTevent tevent) =>
+         _observation = DynamicTeventObservers.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) =>
          {
             _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
             if(tevent.SequenceNumber != 1) return;

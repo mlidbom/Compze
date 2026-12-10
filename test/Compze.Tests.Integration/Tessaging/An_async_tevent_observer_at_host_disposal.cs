@@ -33,7 +33,7 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
    //TestingEndpointHost.DisposeAsync is idempotent, so the specifications that dispose the host themselves are not disturbed by this second call.
    protected override async Task DisposeAsyncInternal() => await Host.DisposeAsync();
 
-   private protected async Task StartAHostWithAnEndpointObservingAsync(Func<IMyGreetingRequestedTevent, Task> observer)
+   private protected async Task StartAHostWithAnEndpointObservingAsync(Func<IMyGreetingTevent.Requested, Task> observer)
    {
       Host = CurrentTestsEndpointHost.Create();
       _endpoint = Host.RegisterEndpoint(new AsyncObservingEndpointDeclaration(observer));
@@ -49,8 +49,8 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
       public static string Name => "AsyncObserving";
       public static EndpointId Id => new(Guid.Parse("7C3E9A21-5B8D-4F16-A0E4-92D1C6B8F357"));
 
-      readonly Func<IMyGreetingRequestedTevent, Task> _observer;
-      internal AsyncObservingEndpointDeclaration(Func<IMyGreetingRequestedTevent, Task> observer) => _observer = observer;
+      readonly Func<IMyGreetingTevent.Requested, Task> _observer;
+      internal AsyncObservingEndpointDeclaration(Func<IMyGreetingTevent.Requested, Task> observer) => _observer = observer;
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
@@ -58,7 +58,7 @@ public class An_async_tevent_observer_at_host_disposal : UniversalTestBase
          handle.ForTuery((MyTuery _) => new MyTueryResult());
 
       protected override void ObserveTevents(ITeventObservationRegistrar observe) =>
-         observe.ForTevent<IMyGreetingRequestedTevent>((tevent, _) => _observer(tevent));
+         observe.ForTevent<IMyGreetingTevent.Requested>((tevent, _) => _observer(tevent));
    }
 
    public class that_navigates_loopback_during_the_drain : An_async_tevent_observer_at_host_disposal

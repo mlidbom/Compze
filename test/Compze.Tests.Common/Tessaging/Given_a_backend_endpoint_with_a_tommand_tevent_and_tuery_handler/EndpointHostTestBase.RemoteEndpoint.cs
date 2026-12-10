@@ -48,14 +48,14 @@ public abstract partial class EndpointHostTestBase
          handle.ForTevent((IMyTaggregateTevent _) => _fixture.MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassThroughAsync())
                //Publisher-conscious subscription: subscribing to the taggregate's wrapper type receives the wrapped tevent as MyTaggregate published it.
                .ForTevent((IMyTaggregateTevent<IMyTaggregateTevent> _) => _fixture.MyRemotePublisherConsciousTeventHandlerThreadGate.AwaitPassThroughAsync())
-               .ForTevent((IMyExactlyOnceTevent _) => _fixture.MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassThroughAsync());
+               .ForTevent((IMyPaymentTevent.Received _) => _fixture.MyExactlyOnceTeventRemoteHandlerThreadGate.AwaitPassThroughAsync());
       }
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle)
       {
          if(!_withItsTeventSubscriptions) return;
 
-         handle.ForTevent((IMyBestEffortTevent tevent) =>
+         handle.ForTevent((IMyPriceTevent.Quoted tevent) =>
          {
             _fixture.RemotelyReceivedBestEffortTevents.Enqueue(tevent);
             _fixture.MyBestEffortTeventRemoteHandlerThreadGate.AwaitPassThrough();
@@ -69,7 +69,7 @@ public abstract partial class EndpointHostTestBase
          if(!_withItsTeventSubscriptions) return;
 
          observe.ForTevent((IMyTaggregateTevent _) => _fixture.MyTaggregateTeventRemoteObserverThreadGate.AwaitPassThrough())
-                .ForTevent((IMyBestEffortTevent _) => _fixture.MyBestEffortTeventRemoteObserverThreadGate.AwaitPassThrough());
+                .ForTevent((IMyPriceTevent.Quoted _) => _fixture.MyBestEffortTeventRemoteObserverThreadGate.AwaitPassThrough());
       }
    }
 }
