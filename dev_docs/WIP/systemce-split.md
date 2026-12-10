@@ -54,6 +54,9 @@ two packages sharing a namespace is ordinary in .NET.
 
 ### It belongs in Compze.Threading, a question of its own
 
+Moved since, on topic `76a3b652d48346dbbb2ccce20c2ca054`: Compze.Threading 0.26.0-alpha has `Task.RunOnThreadPoolAsync`, `Task.RunOnDedicatedThreadAsync`
+and `ThreadPool.DescribeState()`. `ContinueWithAsync` stays out of Compze.Threading; whether Compze.Internals.SystemCE keeps it is open on that topic.
+
 | Type | Why it stays |
 |---|---|
 | `ThreadingCE.TasksCE.TaskCE`: `RunAsync`, `RunOnDedicatedThreadAsync`, `ContinueWithAsync` | Running work on threads is Compze.Threading's concept, not a convenience over the BCL. Compze.Threading.Testing and DbPool keep copies, and its own `refactor:` comment waits for Compze.Threading to offer it. JAStudio (15) and the tooling (20) use it, so moving it to Compze.Threading is put to Magnus separately. |

@@ -105,7 +105,7 @@ with no wait logged). Windows' synchronous socket reads block for real, so it ne
 case: the memory image state store's deck specification ran forty synchronous units of work through `Task.Run`, all
 but one blocked their pool threads waiting for the deck, and the one holding it waited 7–30 s for a reply that had
 arrived; endpoint tests beside it timed out in the same starvation. Blocking actors of a test belong on threads of
-their own (`TaskCE.RunOnDedicatedThreadAsync`, `TestingTaskRunner`).
+their own (`Task.RunOnDedicatedThreadAsync` from Compze.Threading, `TestingTaskRunner`).
 
 A specification that holds every pool thread on purpose belongs in its project's `WithEveryThreadPoolThreadHeld`
 namespace, which CI runs on Linux with `DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1`, so that the epoll thread wakes
