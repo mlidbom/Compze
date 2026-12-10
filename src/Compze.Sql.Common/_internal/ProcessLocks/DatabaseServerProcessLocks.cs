@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Transactions;
+using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Threading.Tasks;
 using Compze.Sql.Common._private.ProcessLocks;
@@ -121,25 +122,40 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          ? TheHoldOfTheLockOn(session, lockName, onLostWhileHeld)
          : null;
 
-   public async Task<IDatabaseProcessLockHold?> TryTakeAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, CancellationToken cancellationToken)
+   public async Task<AskingTake> TryTakeAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, CancellationToken cancellationToken)
    {
       var waited = Stopwatch.StartNew();
-      if(await SessionThatTookTheLockAsync(lockName, purpose, WaitTimeout.Zero, cancellationToken).caf() is {} free) return TheHoldOfTheLockOn(free, lockName, onLostWhileHeld);
+      if(await SessionThatTookTheLockAsync(lockName, purpose, WaitTimeout.Zero, cancellationToken).caf() is {} free) return AskingTake.Taken(TheHoldOfTheLockOn(free, lockName, onLostWhileHeld));
 
       var askingLockName = AskingLockNameOf(lockName);
-      if(await SessionThatTookTheLockAsync(askingLockName, $"{purpose}, once its holder lets go of it", TheRestOf(waitTimeout, waited), cancellationToken).caf() is not {} asking) return null;
-      TConnection? taken;
-      try
-      {
-         taken = await SessionThatTookTheLockAsync(lockName, purpose, TheRestOf(waitTimeout, waited), cancellationToken).caf();
-      }
-      finally
-      {
-         //Ending the asking session releases the ask with certainty, however the wait ended, and before the hold is handed out.
-         await _sessionsThatHoldLocks.ThrowAwayAsync(asking).caf();
-      }
+      if(await SessionThatTookTheLockAsync(askingLockName, $"{purpose}, once its holder lets go of it", TheRestOf(waitTimeout, waited), cancellationToken).caf() is not {} asking)
+         return AskingTake.RefusedWhileAnotherAsked;
 
-      return taken is null ? null : TheHoldOfTheLockOn(taken, lockName, onLostWhileHeld);
+      var asked = Stopwatch.StartNew();
+      return await SessionThatTookTheLockOnceAskedAsync(asking, askingLockName, lockName, purpose, TheRestOf(waitTimeout, waited), cancellationToken).caf() is {} taken
+                ? AskingTake.Taken(TheHoldOfTheLockOn(taken, lockName, onLostWhileHeld))
+                : AskingTake.RefusedOnceAsked(asked.Elapsed);
+   }
+
+   ///<summary>A session that took the lock named <paramref name="lockName"/> while <paramref name="asking"/> held its asking lock, named<br/>
+   /// <paramref name="askingLockName"/>: or null if the lock's holder still held it once <paramref name="waitTimeout"/> had passed. However the<br/>
+   /// wait ends, it ends the ask: it releases the asking lock, which the server has released once the release returns, and throws<br/>
+   /// <paramref name="asking"/> away. Should the wait or the ask's end fail, it throws away the session that took the lock too, if one did,<br/>
+   /// and throws every failure: no hold is handed out while the ask may still be held.</summary>
+   async Task<TConnection?> SessionThatTookTheLockOnceAskedAsync(TConnection asking, string askingLockName, string lockName, string purpose, WaitTimeout waitTimeout, CancellationToken cancellationToken)
+   {
+      TConnection? taken = null;
+      var failures = new FailureGatherer();
+      await failures.RunAsync(async () =>
+      {
+         taken = await SessionThatTookTheLockAsync(lockName, purpose, waitTimeout, cancellationToken).caf();
+         //Ending the asking session alone releases the ask only once the server notices the session's end.
+         await ReleaseAsync(asking, askingLockName).caf();
+      }).caf();
+      await failures.RunAsync(() => _sessionsThatHoldLocks.ThrowAwayAsync(asking).AsTask()).caf();
+      if(failures.Count != 0 && taken is {} takenButNotHandedOut) await failures.RunAsync(() => _sessionsThatHoldLocks.ThrowAwayAsync(takenButNotHandedOut).AsTask()).caf();
+      failures.ThrowIfAny($"Taking the database process lock \"{lockName}\" asking its holder to let go of it failed in several of its steps: waiting for the lock, ending the ask, and throwing away the session that took the lock.");
+      return taken;
    }
 
    ///<remarks>On a connection of the database's own pool, outside any ambient transaction: the test and the read of the record hold no lock.</remarks>

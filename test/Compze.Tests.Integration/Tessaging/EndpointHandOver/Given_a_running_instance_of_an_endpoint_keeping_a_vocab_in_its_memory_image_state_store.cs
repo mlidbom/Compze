@@ -234,14 +234,14 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
             _refusal = (await InvokingAsync(() => _theSecond.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>()).Which;
          }
 
-         [PCT] public void the_seconds_start_fails_saying_it_asked_for_the_endpoint_and_waited_a_second() =>
-            _refusal.Message.Must().Contain("this one asked it to hand the endpoint over, and waited 00:00:01 for it");
+         [PCT] public void the_seconds_start_fails_saying_the_process_running_the_endpoint_did_not_answer_its_ask() =>
+            _refusal.Message.Must().Contain("is still running in another process, which didn't answer this process's ask to hand the endpoint over");
 
          [PCT] public void the_refusal_names_the_process_running_the_endpoint() =>
             _refusal.Message.Must().Contain($"held for running the endpoint {nameof(VocabKeeper)}, by process {Environment.ProcessId}");
 
-         [PCT] public void the_refusal_says_the_running_process_must_declare_the_hand_over_too() =>
-            _refusal.Message.Must().Contain(nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses));
+         [PCT] public void the_refusal_says_only_a_process_declaring_the_hand_over_answers() =>
+            _refusal.Message.Must().Contain($"answers only if it declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}");
 
          [PCT] public void the_first_runs_on() => TheFirst.Endpoint.IsRunning.Must().BeTrue();
 
@@ -263,6 +263,36 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
 
             [PCT] public void the_third_runs_on_since_the_second_asked_no_longer_once_it_gave_up() => _theThird.Endpoint.IsRunning.Must().BeTrue();
          }
+      }
+
+      ///<summary>Another instance that hands over, waiting ten seconds, starts, and asks the first to hand the endpoint over. Three seconds later,<br/>
+      /// while it still asks, a third instance that hands over, waiting two seconds, starts.</summary>
+      public class when_another_instance_that_hands_over_asks_and_a_third_that_hands_over_waiting_two_seconds_starts_while_it_asks : that_does_not_hand_over_between_processes
+      {
+         readonly VocabKeeperInstance _theSecond;
+         readonly VocabKeeperInstance _theThird;
+         EndpointAlreadyRunningInAnotherProcessException _theThirdsRefusal = null!;
+
+         public when_another_instance_that_hands_over_asks_and_a_third_that_hands_over_waiting_two_seconds_starts_while_it_asks()
+         {
+            _theSecond = AnotherInstance(WaitTimeout.Seconds(10));
+            _theThird = AnotherInstance(WaitTimeout.Seconds(2));
+         }
+
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            var theSecondsStart = InvokingAsync(() => _theSecond.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            _theThirdsRefusal = (await InvokingAsync(() => _theThird.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>()).Which;
+            await theSecondsStart;
+         }
+
+         [PCT] public void the_thirds_start_fails_saying_it_never_asked_since_another_process_asked_all_the_two_seconds_it_waited() =>
+            _theThirdsRefusal.Message.Must().Contain("which this process never asked to hand the endpoint over: another process asked for it all the 2 seconds this one waits");
+
+         [PCT] public void the_thirds_refusal_names_the_process_running_the_endpoint() =>
+            _theThirdsRefusal.Message.Must().Contain($"held for running the endpoint {nameof(VocabKeeper)}, by process {Environment.ProcessId}");
       }
    }
 }
