@@ -43,10 +43,13 @@ public interface IEndpointHost : IAsyncDisposable
     IReadOnlyList<IEndpoint> Endpoints { get; }
 
     ///<summary>Starts every registered endpoint (<see cref="IEndpoint.StartAsync"/>), each driving its own phase ordering; completes when all have started.</summary>
+    ///<remarks>When endpoints fail to start, one or several, the start throws an <see cref="AggregateException"/> of their failures, once each<br/>
+    /// endpoint's start has ended. Its message names each endpoint that failed, with the type of its failure, and .NET appends each failure's<br/>
+    /// own message, in the same order: "Endpoint 'Hub' (…) failed to start with IOException. (The file is in use.)"</remarks>
     ///<remarks>Cancelling <paramref name="cancellationToken"/> before every endpoint has started stops every endpoint, those<br/>
     /// that had already started too, so that a cancelled start leaves none running: see <see cref="IEndpoint.StartAsync"/>.<br/>
     /// The start then throws an <see cref="OperationCanceledException"/> once they have stopped, or, when an endpoint failed to<br/>
-    /// start or to stop, an <see cref="AggregateException"/> of those failures.</remarks>
+    /// start or to stop, an <see cref="AggregateException"/> of those failures, whose message names them as above.</remarks>
     ///<param name="cancellationToken">Cancels the start, such as when the application is shut down while its endpoints start.</param>
     Task StartAsync(CancellationToken cancellationToken = default);
 

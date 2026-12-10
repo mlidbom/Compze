@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.1-alpha
 
+- **`EndpointHost.StartAsync` names the endpoints that failed to start:** the `AggregateException` it throws when endpoints fail to start, one or several, says which endpoint failed with which type of failure, where its message was .NET's default, "One or more errors occurred.", followed by each failure's message. It still holds each failure, and .NET still appends their messages: "Endpoint 'Hub' (…) failed to start with IOException. (The file is in use.)" The same when a cancelled start's endpoints fail to start or to stop.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.48.0-alpha (was 0.47.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.18.0-alpha
