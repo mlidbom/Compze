@@ -8,25 +8,26 @@ public abstract class StepsThatSayWhatTheyDid
 {
    protected const string WhatWasBeingDone = "Running the steps of the specification failed in several of them.";
 
-   protected List<string> WhatTheStepsDid { get; } = [];
+   readonly List<string> _whatTheStepsDid = [];
+   protected IReadOnlyList<string> WhatTheStepsDid => _whatTheStepsDid;
    protected InvalidOperationException TheFirstFailure { get; } = new("the first failure");
    protected ArgumentException TheSecondFailure { get; } = new("the second failure");
 
-   protected void First() => WhatTheStepsDid.Add("first");
-   protected void Second() => WhatTheStepsDid.Add("second");
-   protected void Third() => WhatTheStepsDid.Add("third");
+   protected void First() => _whatTheStepsDid.Add("first");
+   protected void Second() => _whatTheStepsDid.Add("second");
+   protected void Third() => _whatTheStepsDid.Add("third");
 
    [MethodImpl(MethodImplOptions.NoInlining)]
    protected void FirstFails()
    {
-      WhatTheStepsDid.Add("first");
+      _whatTheStepsDid.Add("first");
       throw TheFirstFailure;
    }
 
    [MethodImpl(MethodImplOptions.NoInlining)]
    protected void SecondFails()
    {
-      WhatTheStepsDid.Add("second");
+      _whatTheStepsDid.Add("second");
       throw TheSecondFailure;
    }
 
@@ -45,7 +46,7 @@ public abstract class StepsThatSayWhatTheyDid
    [MethodImpl(MethodImplOptions.NoInlining)]
    protected Task SecondFailsAsItIsCalled()
    {
-      WhatTheStepsDid.Add("second starts");
+      _whatTheStepsDid.Add("second starts");
       throw TheSecondFailure;
    }
 
@@ -53,8 +54,8 @@ public abstract class StepsThatSayWhatTheyDid
    /// interleave what they say.</summary>
    async Task StepAsync(string step)
    {
-      WhatTheStepsDid.Add($"{step} starts");
+      _whatTheStepsDid.Add($"{step} starts");
       await Task.Yield();
-      WhatTheStepsDid.Add($"{step} ends");
+      _whatTheStepsDid.Add($"{step} ends");
    }
 }
