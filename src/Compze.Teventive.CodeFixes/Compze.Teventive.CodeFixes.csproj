@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What Compze.Teventive's package gives its consumers' IDEs, and dotnet format: the code fix that adds the tevent class of a
+       taggregate's tevent interface that Compze.Teventive.Analyzers warns has none. Compze.Teventive.csproj packs this assembly into the
+       package's analyzers/dotnet/cs, beside the analyzers'. An assembly of its own, as a code fix needs Roslyn's workspaces, which a
+       compiler doesn't load: the analyzers' assembly must not reference them. Not a package of its own: the release scripts count a
+       change here as a change to Compze.Teventive's package, as it references this project privately. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsRoslynComponent>true</IsRoslynComponent>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+  </ItemGroup>
+</Project>

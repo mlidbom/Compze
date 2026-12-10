@@ -19,6 +19,8 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true' And '$(MSBuildProjectName)' != 'Compze.Teventive' And '$(IsRoslynComponent)' != 'true'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Teventive.Analyzers/Compze.Teventive.Analyzers.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Teventive.CodeFixes/Compze.Teventive.CodeFixes.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true' And '$(MSBuildProjectName)' != 'Compze.Tessaging.Abstractions' And '$(IsRoslynComponent)' != 'true'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Tessaging.Abstractions.Analyzers/Compze.Tessaging.Abstractions.Analyzers.csproj"

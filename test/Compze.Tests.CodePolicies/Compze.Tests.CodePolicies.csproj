@@ -32,6 +32,7 @@
     <ProjectReference Include="..\Compze.Teventive.TeventStore.InternalSpecifications\Compze.Teventive.TeventStore.InternalSpecifications.csproj" />
     <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions.Analyzers\Compze.Tessaging.Abstractions.Analyzers.csproj" />
     <ProjectReference Include="..\..\src\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" />
+    <ProjectReference Include="..\..\src\Compze.Teventive.CodeFixes\Compze.Teventive.CodeFixes.csproj" />
     <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.Analyzers\Compze.TypeIdentifiers.Analyzers.csproj" />
     <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.CodeFixes\Compze.TypeIdentifiers.CodeFixes.csproj" />
     <ProjectReference Include="..\Compze.TypeIdentifiers.InternalSpecifications\Compze.TypeIdentifiers.InternalSpecifications.csproj" />

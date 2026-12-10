@@ -1,6 +1,6 @@
 using Microsoft.CodeAnalysis;
 
-namespace Compze.Teventive.Analyzers._private;
+namespace Compze.Teventive.Analyzers._internal;
 
 /// <summary>
 /// The tevents of taggregates as one compilation sees them: Compze's types that every taggregate's tevents build on, and what<br/>
@@ -100,6 +100,24 @@ sealed class TaggregateTevents
    /// deep. One nested in a class nested in a taggregate's tevent interface is no root.
    /// </summary>
    internal bool IsARoot(INamedTypeSymbol teventInterface) => IsATeventInterface(teventInterface) && !IsWithinATaggregatesTevents(teventInterface);
+
+   /// <summary>
+   /// Whether <paramref name="type"/> is an innermost level: a level of a taggregate's tevents, not generic, with no tevent interface of a<br/>
+   /// taggregate's nested in it, so that only a tevent class of its own implements it, not the classes of levels nested in it.
+   /// </summary>
+   internal bool IsAnInnermostLevel(INamedTypeSymbol type) =>
+      IsATeventInterface(type) && !type.IsGenericType && IsWithinATaggregatesTevents(type) && !type.GetTypeMembers().Any(IsATeventInterface);
+
+   /// <summary>
+   /// The root <paramref name="teventInterface"/> is nested in, however deep: the outermost tevent interface of a taggregate's that holds it;<br/>
+   /// <paramref name="teventInterface"/> itself where it is a root.
+   /// </summary>
+   internal INamedTypeSymbol TheRootItIsNestedIn(INamedTypeSymbol teventInterface)
+   {
+      var root = teventInterface;
+      while(root.ContainingType is {} container && IsATeventInterface(container)) root = container;
+      return root;
+   }
 
    /// <summary>
    /// The roots <paramref name="type"/> is, or implements: those of the taggregate whose tevent it is, and of each taggregate that<br/>

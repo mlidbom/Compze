@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Compze.Teventive.Analyzers._internal;
 using Microsoft.CodeAnalysis;
 
 namespace Compze.Teventive.Analyzers._private;

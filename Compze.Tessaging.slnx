@@ -7,6 +7,7 @@
   <Project Path="src/Compze.Tessaging.MySql/Compze.Tessaging.MySql.csproj" />
   <Project Path="src/Compze.Tessaging.PostgreSql/Compze.Tessaging.PostgreSql.csproj" />
   <Project Path="src/Compze.Teventive/Compze.Teventive.csproj" />
+  <Project Path="src/Compze.Teventive.CodeFixes/Compze.Teventive.CodeFixes.csproj" />
   <Project Path="src/Compze.Teventive.Analyzers/Compze.Teventive.Analyzers.csproj" />
   <Project Path="src/Compze.Teventive.MemoryImageStateStore/Compze.Teventive.MemoryImageStateStore.csproj" />
   <Project Path="src/Compze.Teventive.MemoryImageStateStore.MySql/Compze.Teventive.MemoryImageStateStore.MySql.csproj" />
