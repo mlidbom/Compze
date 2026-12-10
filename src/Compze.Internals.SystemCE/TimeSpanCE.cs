@@ -1,5 +1,3 @@
-using System.Globalization;
-
 // ReSharper disable UnusedMember.Global
 namespace Compze.Internals.SystemCE;
 
@@ -9,8 +7,6 @@ public static partial class TimeSpanCE
    public static TimeSpan MultiplyBy(this TimeSpan @this, double times) => TimeSpan.FromTicks((long)(@this.Ticks * times));
 
    public static TimeSpan DivideBy(this TimeSpan @this, double divideBy) => TimeSpan.FromTicks((long)(@this.Ticks / divideBy));
-
-   static string ToStringInvariant(this TimeSpan @this, string format) => @this.ToString(format, CultureInfo.InvariantCulture);
 
    public static string FormatReadable(this TimeSpan? time) => time == null ? "" : time.Value.FormatReadable();
 
@@ -26,8 +22,8 @@ public static partial class TimeSpanCE
          return $"{time.ToStringInvariant(WholeSecondsFormat())}.{FractionOfASecondInGroupsOfThreeDigits()}";
 
       return time >= OneMicrosecond
-                ? $"{time.TotalMicroseconds.ToString(CultureInfo.InvariantCulture)} microseconds"
-                : $"{time.TotalNanoseconds.ToString(CultureInfo.InvariantCulture)} nanoseconds";
+                ? $"{time.TotalMicroseconds.ToStringInvariant()} microseconds"
+                : $"{time.TotalNanoseconds.ToStringInvariant()} nanoseconds";
 
       string WholeSecondsFormat() => time.Days > 0 ? @"d\.hh\:mm\:ss"
                                      : time >= OneMinute ? @"hh\:mm\:ss"

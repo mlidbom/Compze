@@ -1,4 +1,3 @@
-using System.Globalization;
 using Compze.Contracts;
 
 namespace Compze.Internals.SystemCE;
@@ -12,9 +11,6 @@ public static class DateTimeCE
    //todo:review: Do we also need ToLocalTimeSafely?
    ///<summary>Like <see cref="DateTime.ToUniversalTime"/> except it will throw an exception if <paramref name="this"/>.Kind == <see cref="DateTimeKind.Unspecified"/> instead of assuming that Kind == <see cref="DateTimeKind.Local"/> and converting based on that assumption like <see cref="DateTime.ToUniversalTime"/> does.</summary>
    public static DateTime ToUniversalTimeSafely(this DateTime @this) => @this.AssertHasKind().ToUniversalTime();
-
-   ///<summary>Parses a DateTime string using invariant culture to avoid locale-dependent behavior</summary>
-   public static DateTime ParseInvariant(string dateTimeString) => DateTime.Parse(dateTimeString, CultureInfo.InvariantCulture);
 
    ///<summary>Ensures that a DateTime instance has a Kind specified so that it can be accurately stored, restored, and passed between systems with different time zones without losing information</summary>
    static DateTime AssertHasKind(this DateTime @this) =>
