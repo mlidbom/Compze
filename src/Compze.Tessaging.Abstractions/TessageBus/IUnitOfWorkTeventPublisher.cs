@@ -5,8 +5,7 @@ namespace Compze.Tessaging.TessageBus;
 
 ///<summary>Publishes tevents within the caller's unit of work: the publisher is scoped, participation delivers through the<br/>
 /// caller's scope, and the caller's ambient transaction decides when remote delivery happens. Anything running inside a unit of<br/>
-/// work can publish — a taggregate's tevent store forwarding its committed tevents is just this interface's most common client —<br/>
-/// while code outside any unit of work publishes through <see cref="IIndependentTeventPublisher"/>, the independent counterpart<br/>
+/// work can publish through it, while code outside any unit of work publishes through <see cref="IIndependentTeventPublisher"/>, the independent counterpart<br/>
 /// that gives each publish its own. The publisher routes each tevent by the delivery contract its type declares<br/>
 /// (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>):<br/>
 /// every tevent is delivered to this process's subscribed handlers within the caller's transaction — the participation rung,<br/>
@@ -27,14 +26,20 @@ namespace Compze.Tessaging.TessageBus;
 /// for an asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. An<br/>
 /// <see cref="IExactlyOnceTevent"/>'s outbox rows are written within the caller's transaction by either: by synchronous commands<br/>
 /// from <see cref="Publish"/>.</remarks>
+///<remarks>Neither publishes a taggregate's tevent, wrapped in its wrapper tevent or not: each throws an <see cref="ArgumentException"/>.<br/>
+/// Only the taggregate publishes its tevents. Published from anywhere else, a taggregate's tevent changes no taggregate, and tells<br/>
+/// subscribers of a change that never happened.</remarks>
 public interface IUnitOfWorkTeventPublisher
 {
    ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, on the calling thread: its participation<br/>
    /// handlers, then, for an <see cref="IExactlyOnceTevent"/>, the durable outbox write its contract demands.</summary>
    ///<remarks>It runs only participation handlers registered in their synchronous form: when any handler the tevent would run was<br/>
    /// registered in its asynchronous form, it throws an <see cref="InvalidOperationException"/> before any handler runs. Publish such<br/>
-   /// a tevent with <see cref="PublishAsync"/>, or register the handler in its synchronous form. A taggregate publishes its tevents<br/>
-   /// with this form, so a participation handler of a taggregate's tevents is registered in its synchronous form.</remarks>
+   /// a tevent with <see cref="PublishAsync"/>, or register the handler in its synchronous form. A taggregate's tevents are published<br/>
+   /// the same way, synchronously, as the taggregate publishes them, so a participation handler of a taggregate's tevents is<br/>
+   /// registered in its synchronous form.</remarks>
+   ///<exception cref="ArgumentException"><paramref name="tevent"/> is a taggregate's tevent, or wraps one: only its taggregate<br/>
+   /// publishes it.</exception>
    void Publish(ITevent tevent);
 
    ///<summary>Schedules a plain <see cref="IExactlyOnceTevent"/> in this exactly-once endpoint's inbox, in the caller's
@@ -52,5 +57,7 @@ public interface IUnitOfWorkTeventPublisher
    ///<param name="cancellationToken">The participating handlers and an exactly-once tevent's outbox write honour this token. Cancellation<br/>
    /// during persistence throws an <see cref="OperationCanceledException"/> and rolls back the publisher's unit of work.<br/>
    /// Once the publish returns, delivery follows the outcome of that unit of work independently of this token.</param>
+   ///<exception cref="ArgumentException"><paramref name="tevent"/> is a taggregate's tevent, or wraps one: only its taggregate<br/>
+   /// publishes it.</exception>
    Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default);
 }

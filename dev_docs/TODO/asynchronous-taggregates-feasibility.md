@@ -38,8 +38,9 @@ The code's own terms, used as the code uses them:
   `HandOutTheTeventsUnlessHandingOutAlready` hands each tevent of the ended cascade, in the order published, to the
   observers of `ITaggregate.TeventStream`. A store's session is such an observer. For each tevent, the tevent store
   writes it to its database (`TeventStoreSession.WriteAndDispatch`), and both stores then call
-  `TaggregateUnitOfWork.Dispatch`, which publishes it through `IUnitOfWorkTeventPublisher`: participation handlers, then
-  the outbox for an exactly-once tevent.
+  `TaggregateUnitOfWork.Dispatch`, which publishes it through Tessaging's internal `ITaggregateTeventPublisher`, the
+  same publication as `IUnitOfWorkTeventPublisher.Publish`, which refuses a taggregate's tevent: participation
+  handlers, then the outbox for an exactly-once tevent.
 - **Participation handler:** a tevent handler that runs inside the publisher's unit of work and transaction.
 
 Coined here:
@@ -63,7 +64,7 @@ Coined here:
 | `Taggregate.Publish`, `TeventiveComponent.Publish`, `Tentity.Publish`, `Tentity.CollectionManager.AddByPublishing`, `SharedTomponent.Publish`, `SharedTentity.Publish`, `SharedTentityCollection.AddByPublishing`, and the internal `ITeventiveInternals.PublishInternal`, `ISharedTomponentInternals.PublishInternal`, `ISharedTomponentSlot.PublishInternal` | **each gets an asynchronous twin** | A part's publish reaches the root's; the root's outermost publish hands out. |
 | Creating a taggregate (`ITaggregateStoreUpdater.Create`) | stays synchronous | Since 2026-12-08 the store creates the empty taggregate and follows its `TeventStream` from the start, so its first publish hands out as any other does: `Add`, `ITaggregate.Commit` and `_unCommittedTevents` are gone (compze-clock-is-timeprovider). |
 | `GetForUpdateAsync`, `TryGetForUpdateAsync` | exist already | Built 2026-11-26. |
-| `TaggregateUnitOfWork.Dispatch` | **`DispatchAsync` added** | Calls `IUnitOfWorkTeventPublisher.PublishAsync`, which exists. |
+| `TaggregateUnitOfWork.Dispatch` | **`DispatchAsync` added** | Calls a `PublishAsync` added to the internal `ITaggregateTeventPublisher`, the same publication as `IUnitOfWorkTeventPublisher.PublishAsync`, which refuses a taggregate's tevent since 2026-12-10. |
 
 So **the invariants hold at every await**: the only awaits are in the hand-out, which begins after the cascade has
 ended and `AssertInvariants` has passed. A taggregate is never awaited on mid-change.

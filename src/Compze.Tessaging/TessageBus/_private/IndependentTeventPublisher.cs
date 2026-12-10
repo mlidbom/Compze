@@ -29,12 +29,14 @@ static class IndependentTeventPublisherRegistrar
 
    public void Publish(ITevent tevent)
    {
+      PublishingFromOutsideATaggregate.AssertIsNotATaggregatesTevent(tevent);
       AssertStandsOutsideAnyAmbientTransaction();
       _scopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(tevent));
    }
 
    public async Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default)
    {
+      PublishingFromOutsideATaggregate.AssertIsNotATaggregatesTevent(tevent);
       AssertStandsOutsideAnyAmbientTransaction();
       await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent, cancellationToken).caf()).caf();
    }

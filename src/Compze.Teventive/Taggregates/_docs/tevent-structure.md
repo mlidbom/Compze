@@ -160,8 +160,9 @@ tevent interface its own extends.
 
 Only the taggregate publishes its tevents, with its own `Publish`: that sets the taggregate's id, its version and the time
 on the tevent, applies the tevent to the taggregate, and has the [taggregate store](taggregate-stores.md) keep it. Published
-through `IUnitOfWorkTeventPublisher` or `IIndependentTeventPublisher`, it changes no taggregate, and tells every subscriber
-of something that never happened to one.
+through `IUnitOfWorkTeventPublisher` or `IIndependentTeventPublisher`, it would change no taggregate, and tell every
+subscriber of something that never happened to one, so they refuse it, wrapped in its wrapper tevent or not, with an
+`ArgumentException`. The refusal also catches what this warning can't see, such as a tevent held as an `ITevent`.
 
 * **Have the taggregate publish it:** get the taggregate for update in a unit of work, and call its method that publishes
   the tevent.

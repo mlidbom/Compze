@@ -14,6 +14,8 @@ namespace Compze.Tessaging.TessageBus;
 ///<remarks>Independence is asserted, not assumed: publishing from within an ambient transaction throws, because the publish<br/>
 /// would silently join that transaction instead of standing alone. Inside a unit of work, publish through<br/>
 /// <see cref="IUnitOfWorkTeventPublisher"/>, which deliberately joins it.</remarks>
+///<remarks>Neither publishes a taggregate's tevent, wrapped in its wrapper tevent or not: each throws an <see cref="ArgumentException"/>,<br/>
+/// as <see cref="IUnitOfWorkTeventPublisher"/> does. Only the taggregate publishes its tevents.</remarks>
 public interface IIndependentTeventPublisher
 {
    ///<summary>Publishes <paramref name="tevent"/> as its own unit of work, routed per the delivery contract its type declares, on the<br/>
@@ -22,6 +24,8 @@ public interface IIndependentTeventPublisher
    /// exactly-once tevent is durably on its way.</summary>
    ///<remarks>It runs only participation handlers registered in their synchronous form, as<br/>
    /// <see cref="IUnitOfWorkTeventPublisher.Publish"/> does.</remarks>
+   ///<exception cref="ArgumentException"><paramref name="tevent"/> is a taggregate's tevent, or wraps one: only its taggregate<br/>
+   /// publishes it.</exception>
    void Publish(ITevent tevent);
 
    ///<summary>Publishes <paramref name="tevent"/> as its own unit of work, awaiting participation and the durable outbox write an<br/>
@@ -30,5 +34,7 @@ public interface IIndependentTeventPublisher
    ///<param name="tevent">The tevent to publish.</param>
    ///<param name="cancellationToken">Gives up the publish, as for <see cref="IUnitOfWorkTeventPublisher.PublishAsync"/>: the<br/>
    /// unit of work then rolls back.</param>
+   ///<exception cref="ArgumentException"><paramref name="tevent"/> is a taggregate's tevent, or wraps one: only its taggregate<br/>
+   /// publishes it.</exception>
    Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default);
 }
