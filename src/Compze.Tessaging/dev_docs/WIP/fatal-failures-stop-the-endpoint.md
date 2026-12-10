@@ -46,9 +46,9 @@ The endpoint stops at once, as `StopAsync` with a token already cancelled does:
    process claims it once nothing of this one holds anything; a process that ends releases it too.
 
 The application learns of it through `IEndpoint.Stopped`, a task that completes when the endpoint has stopped and faults
-when a fatal failure stopped it. `StopAsync` and `DisposeAsync` throw it too. `EndpointHost` stops its other endpoints when
-one of them stops on a fatal failure, and its own `Stopped` faults the same way. What happens to the process is the
-application's decision.
+when a fatal failure stopped it. `StopAsync` throws it too; disposal doesn't throw it again. `EndpointHost` stops its other
+endpoints when one of them stops on a fatal failure, and its own `Stopped` faults the same way. What happens to the process
+is the application's decision.
 
 Starting, stopping and the fatal stop pass through one gate, so a fatal failure reported while the endpoint starts or stops
 waits for that to finish rather than racing it.
