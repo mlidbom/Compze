@@ -16,7 +16,8 @@ always-loaded rule on diagnosing CI flakiness says why. This is how to find the 
 The evidence is already captured — read it before theorising. The CI `Build and Test` step
 (`.github/actions/build-and-test/action.yml`) prints a `vmstat` load summary every run, pass or fail:
 peak/avg run-queue (`r`), min idle CPU%, iowait, and the busiest samples — judge them against the printed
-`logical CPUs`. Separately, `NamedPipeTransportClient` puts the ThreadPool state (free workers, pending
+`logical CPUs`. On Windows it prints the same from performance counters, with how long each drive's writes took.
+Separately, `NamedPipeTransportClient` puts the ThreadPool state (free workers, pending
 items) into the exception when a connect times out. Saturated looks like run-queue far above the CPU count
 with idle near 0, sustained; healthy looks like run-queue near/below it with idle to spare.
 
@@ -212,6 +213,17 @@ none on D:, and the suite twice as fast. CI kept them in `RUNNER_TEMP`, on D:, f
 drives are excluded. AccountManagement.Tests had taken 45 s to 2 m 45 s in 11 of the last 150 or so runs of the two
 SQLite jobs on Windows, against 30-40 s otherwise, unnoticed while no test failed.
 A stall on Windows with the CPU idle and no backlog in the pool: look at what the test keeps on C: first.
+
+**SQL Server LocalDB keeps a database on C: unless CREATE DATABASE names its files.** It puts one in the profile folder
+of its Windows account, whatever its default folder is set to (the machine-wide `DefaultData` of its version is ignored:
+probed 2026-12-10). The 2026-12-09 cases, CI runs 48431315825 and 48447626773: the DbPool service readied no database
+within its 30 s as the tests started ("8 being created or set up"), and in run 48428318008 a deck specification's commit
+waited past 10 s for the server, with the thread pool idle. The Windows jobs print, since: the runner's load and each
+drive's write times (`Record-WindowsLoad.ps1`, `Show-WindowsLoad.ps1`), LocalDB's waits and its reads and writes by
+drive (`Show-SqlServerLocalDbWaits.ps1`), and how long each of the pool's databases took to create
+(`Show-SqlServerLocalDbLog.ps1`). They showed C:'s writes at 4 to 23 ms on average with seconds up to 460 ms, D:'s under 1
+ms, and eight creations at 21 s as the tests started. With DbPool's `MicrosoftSqlDatabaseFolder` on D:, the slowest
+creation took 6.3 s, and SQL Server's `WRITELOG` waits fell from 231 s to 32 s at most in a job.
 
 **On a developer machine, Defender scans the temp folder, and a file open waits for its scan.** The 2026-12-05 case:
 the interprocess object's specifications in Compze.Threading.Specifications timed out in about one full suite in three on
