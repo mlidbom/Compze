@@ -34,7 +34,7 @@ sealed class VocabKeeperInstance : IAsyncDisposable
    internal ExactlyOnceEndpoint Endpoint { get; }
 
    ///<summary>The gate the disposal of the endpoint's container waits to pass through: open, unless a specification closes it to hold that disposal.</summary>
-   internal IThreadGate ContainerDisposal { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "the disposal of a VocabKeeper's container");
+   internal IThreadGate ContainerDisposal { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(60), "the disposal of a VocabKeeper's container");
 
    ///<summary>The gate each try of the endpoint's handler of <see cref="AppendToTheMeaning"/> passes through: open, so it counts the tries.</summary>
    internal IThreadGate TriesToAppend { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "the tries of a VocabKeeper to append to the meaning");

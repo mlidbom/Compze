@@ -68,7 +68,10 @@ public interface IEndpoint : IAsyncDisposable
    /// <see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/> does when one asks for it, stops as<br/>
    /// <see cref="StopAsync"/> does, disposes its container, then releases its process lock: this completes after all of it, so an<br/>
    /// application can end its process on it. What that stop fails on is reported here alone, as for a fatal failure. Disposing the<br/>
-   /// endpoint afterwards disposes nothing more, and throws only what disposal always throws, such as failures on background threads.</remarks>
+   /// endpoint afterwards disposes nothing more, and throws only what disposal always throws, such as failures on background threads.<br/>
+   /// The container's disposal and the release have two minutes of their own, apart from the stop's 30 seconds to drain: a hand-over<br/>
+   /// that takes longer is logged as it overruns, keeps the lock until its disposal has ended, and then faults this with a<br/>
+   /// <see cref="TimeoutException"/>.</remarks>
    Task Stopped { get; }
 
    ///<summary>Stops the endpoint for good, driving its lifecycle phases in the reverse order of <see cref="StartAsync"/>: retract<br/>

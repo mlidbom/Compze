@@ -24,9 +24,10 @@ sealed partial class LocalTessagingEngine
       /// <see cref="LocalTessagingEngine.Stopped"/> does.</summary>
       ItsOwnFatalFailure,
 
-      ///<summary>Another process asking for the endpoint the engine is the engine of, which hands itself over to that process: its stop<br/>
-      /// also disposes the endpoint's container before it releases the endpoint's process lock. No call reports what the stop fails on,<br/>
-      /// only <see cref="LocalTessagingEngine.Stopped"/> does.</summary>
+      ///<summary>Another process asking for the endpoint the engine is the engine of, which hands itself over to that process: once its<br/>
+      /// stop's phases have ended, it disposes the endpoint's container, then releases the endpoint's process lock, outside the phases'<br/>
+      /// grace, within a budget of its own (<see cref="Stopping.HandOverBudget"/>). No call reports what the stop fails on, only<br/>
+      /// <see cref="LocalTessagingEngine.Stopped"/> does.</summary>
       AHandOver
    }
 
@@ -39,6 +40,11 @@ sealed partial class LocalTessagingEngine
 #pragma warning restore CA1001
       static readonly TimeSpan Grace = TimeSpan.FromSeconds(30);
       static readonly TimeSpan FinalJoin = TimeSpan.FromSeconds(5);
+
+      ///<summary>How long a stop that hands the endpoint over gives the hand-over, once its phases have ended: the disposal of the endpoint's<br/>
+      /// container, which waits for writes still under way, such as a memory image state store's, then the release of its process lock.<br/>
+      /// Apart from the phases' grace, so that a hand-over whose disposal is slow but succeeds reports no failure.</summary>
+      internal static readonly TimeSpan HandOverBudget = TimeSpan.FromMinutes(2);
       readonly LocalTessagingEngine _engine;
       readonly IMonitor _signals = IMonitor.New();
       readonly CancellationTokenSource _abortDrain = new();
@@ -136,9 +142,33 @@ sealed partial class LocalTessagingEngine
          if(work.Exception != null) failures.AddRange(work.Exception.InnerExceptions);
          if(work.IsCanceled) failures.Add(new TaskCanceledException(work));
          if(notifying.Exception != null) failures.AddRange(notifying.Exception.InnerExceptions);
+         if(StartedBy == StopStarter.AHandOver && _engine._wire is {} wire) failures.AddRange(await HandOverAsync(wire).caf());
          _engine.CompleteStopped(failures.Count switch { 0 => null, 1 => failures[0], _ => new AggregateException(failures) });
          if(_engine.StoppingFinished.Exception is {} failure) _attempt.TrySetException(failure.InnerExceptions);
          else _attempt.TrySetResult();
+      }
+
+      ///<summary>Hands the endpoint over (<see cref="IWireOfTheEngine.HandOverAsync"/>), once the stop's phases have ended, outside their grace<br/>
+      /// and final join, within <see cref="HandOverBudget"/>, and returns what it failed on. A hand-over that outlives its budget fails the<br/>
+      /// stop's attempt at once, as a stop's work that outlives its final join does, and is waited for: <see cref="LocalTessagingEngine.Stopped"/><br/>
+      /// reports the timeout once it has ended.</summary>
+      async Task<IReadOnlyList<Exception>> HandOverAsync(IWireOfTheEngine wire)
+      {
+         //On a thread of the pool, so that a disposal that blocks doesn't hold off the budget, and in no transaction, as the phases.
+         var handingOver = Task.Run(() => TransactionScopeCe.SuppressAmbientAsync(() => wire.HandOverAsync(ReportPhase)));
+         await handingOver.WaitAsync(HandOverBudget).caf(ConfigureAwaitOptions.SuppressThrowing);
+         List<Exception> failures = [];
+         if(!handingOver.IsCompleted)
+         {
+            var overran = new TimeoutException($"{_engine.WhatItsStopStops} had not handed itself over {HandOverBudget} after its stop's phases had ended: it is still {_timeline.CurrentPhase}, and keeps its process lock until that has ended. {_timeline.Describe()}");
+            _engine.Log().Critical(overran, overran.Message);
+            _attempt.TrySetException(overran);
+            failures.Add(overran);
+            await handingOver.caf(ConfigureAwaitOptions.SuppressThrowing);
+         }
+
+         if(handingOver.Exception != null) failures.AddRange(handingOver.Exception.InnerExceptions);
+         return failures;
       }
 
       ///<summary>Runs the stop's phases: those of the engine's wire, if it has one, with the engine's own among them, else the engine's<br/>

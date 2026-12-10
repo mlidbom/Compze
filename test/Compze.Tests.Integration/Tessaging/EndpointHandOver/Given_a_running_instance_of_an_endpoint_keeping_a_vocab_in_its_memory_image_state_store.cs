@@ -150,6 +150,39 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
          [PCT] public void the_second_runs_once_the_firsts_container_is_disposed() => _theSecond.Endpoint.IsRunning.Must().BeTrue();
       }
 
+      ///<summary>Another instance that hands over, waiting a minute, starts while a component of the first's container is slower to dispose than<br/>
+      /// the first's stop is given to drain: as the first hands itself over, its container's disposal is held in that component for 36 seconds,<br/>
+      /// past the stop's 30-second grace and 5-second final join.</summary>
+      [LongRunning]
+      public class when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_takes_longer_to_dispose_than_the_stop_is_given_to_drain : that_hands_over_between_processes
+      {
+         readonly VocabKeeperInstance _theSecond;
+
+         public when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_takes_longer_to_dispose_than_the_stop_is_given_to_drain() => _theSecond = AnotherInstance(WaitTimeout.Seconds(60));
+
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            TheFirst.ContainerDisposal.Close();
+            Task starting = Task.CompletedTask;
+            try
+            {
+               starting = _theSecond.Endpoint.StartAsync();
+               await TheFirst.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
+               await Task.Delay(TimeSpan.FromSeconds(36));
+            }
+            finally
+            {
+               TheFirst.ContainerDisposal.Open();
+               await starting;
+            }
+         }
+
+         [PCT] public async Task the_firsts_stop_completes_without_failure() => await TheFirst.Endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(10));
+
+         [PCT] public void the_second_runs() => _theSecond.Endpoint.IsRunning.Must().BeTrue();
+      }
+
       ///<summary>A unit of work of the first changes the vocab's meaning, and its commit is held while it prepares, with the store's write under<br/>
       /// way. Another instance that hands over then starts, and once the first has begun to hand itself over, the commit goes on.</summary>
       public class when_another_instance_that_hands_over_starts_while_a_unit_of_work_of_the_first_changing_the_vocab_commits : that_hands_over_between_processes

@@ -35,6 +35,10 @@ public class ExactlyOnceEndpoint : Endpoint
    CancellationTokenSource? _stopWatchingForAnAsk;
    Task _watchingForAnAsk = Task.CompletedTask;
 
+   ///<summary>True once a stop that hands the endpoint over has joined the endpoint's writers, and left the release of its process lock to<br/>
+   /// the hand-over (<see cref="HandOverAsync"/>).</summary>
+   bool _theHandOverReleasesTheLock;
+
    internal ExactlyOnceEndpoint(IDependencyInjectionContainer container,
                                 EndpointConfiguration configuration,
                                 IReadOnlyList<IEndpointAddressAnnouncer> addressAnnouncers,
@@ -102,10 +106,8 @@ public class ExactlyOnceEndpoint : Endpoint
    }
 
    ///<summary>Joins self-sent admissions and releases the process lock only when all writer joins succeeded. See<br/>
-   /// <see cref="IInbox.StopAdmittingTessagesSentToItselfAsync"/>. A stop that hands the endpoint over disposes the endpoint's container<br/>
-   /// first: what the container holds alone, such as a memory image state store's lock, is then free once another process can claim the<br/>
-   /// endpoint. The lock is released even when that disposal fails: the endpoint's own writers have joined, and the disposal's failure<br/>
-   /// fails the stop.</summary>
+   /// <see cref="IInbox.StopAdmittingTessagesSentToItselfAsync"/>. A stop that hands the endpoint over leaves the release to the<br/>
+   /// hand-over (<see cref="HandOverAsync"/>).</summary>
    private protected override async Task FinishProcessOwnershipAsync(bool writersJoined, bool handingOver, Action<string> reportStopPhase)
    {
       reportStopPhase("joining the admissions of the tessages it sent itself");
@@ -114,13 +116,27 @@ public class ExactlyOnceEndpoint : Endpoint
 
       reportStopPhase("closing its tommand runner");
       await _inbox.CloseTommandRunnerAfterJoiningAsync().caf();
+      if(handingOver)
+      {
+         _theHandOverReleasesTheLock = true;
+         return;
+      }
+
+      reportStopPhase("releasing its process lock");
+      await _processLock.ReleaseAsync().caf();
+   }
+
+   ///<summary>Disposes the endpoint's container, then releases the process lock, once the phases of a stop that hands the endpoint over<br/>
+   /// have joined its writers: what the container holds alone, such as a memory image state store's lock, is then free once another<br/>
+   /// process can claim the endpoint. The lock is released even when that disposal fails: the endpoint's own writers have joined, and the<br/>
+   /// disposal's failure fails the stop.</summary>
+   private protected override async Task HandOverAsync(Action<string> reportStopPhase)
+   {
+      if(!_theHandOverReleasesTheLock) return;
       try
       {
-         if(handingOver)
-         {
-            reportStopPhase("disposing its container, to hand the endpoint over");
-            await DisposeTheContainerOnceAsync().caf();
-         }
+         reportStopPhase("disposing its container, to hand the endpoint over");
+         await DisposeTheContainerOnceAsync().caf();
       }
       finally
       {

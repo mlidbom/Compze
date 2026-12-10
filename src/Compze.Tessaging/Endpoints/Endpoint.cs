@@ -298,9 +298,14 @@ public abstract partial class Endpoint : IEndpoint
 
    ///<summary>The exactly-once tier releases its process lock as the last act of stopping — after the observation drain,<br/>
    /// once nothing in this process writes to the domain database anymore, telling <paramref name="reportStopPhase"/> of each<br/>
-   /// step. In a stop that hands the endpoint over (<paramref name="handingOver"/>), it disposes the endpoint's container before<br/>
-   /// it releases the lock. The best-effort endpoint has no database, so the base does nothing.</summary>
+   /// step. In a stop that hands the endpoint over (<paramref name="handingOver"/>), it leaves the release to the hand-over<br/>
+   /// (<see cref="HandOverAsync"/>). The best-effort endpoint has no database, so the base does nothing.</summary>
    private protected virtual Task FinishProcessOwnershipAsync(bool writersJoined, bool handingOver, Action<string> reportStopPhase) => Task.CompletedTask;
+
+   ///<summary>The exactly-once tier hands the endpoint over, once the phases of a stop that hands it over have ended: it disposes the<br/>
+   /// endpoint's container, then releases its process lock, unless those phases kept the lock. The best-effort endpoint has no process<br/>
+   /// lock to hand over, so the base does nothing.</summary>
+   private protected virtual Task HandOverAsync(Action<string> reportStopPhase) => Task.CompletedTask;
 
    ///<summary>Starts the stop that hands the endpoint over to the process that asked for it, unless a stop has begun: that stop then<br/>
    /// releases the process lock, as any stop does. Doesn't wait for the stop: <see cref="Stopped"/> reports it.</summary>
