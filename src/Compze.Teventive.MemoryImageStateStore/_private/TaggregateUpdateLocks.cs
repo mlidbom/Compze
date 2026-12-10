@@ -17,34 +17,38 @@ sealed class TaggregateUpdateLocks
 
    readonly IThreadShared<Dictionary<EntityId, UpdateLock>> _locksHeldOrWaitedFor = IThreadShared.New(new Dictionary<EntityId, UpdateLock>());
 
-   ///<summary>Takes the lock of the taggregate <paramref name="id"/>, waiting while another unit of work holds it.</summary>
-   internal void Take(EntityId id, CancellationToken transactionEnded)
+   ///<summary>Takes the lock of the taggregate <paramref name="id"/>, waiting while another unit of work holds it: until the lock is free,<br/>
+   /// the waiting unit of work's transaction ends, which throws a <see cref="TransactionException"/>, or the caller cancels<br/>
+   /// <paramref name="cancellationToken"/>, which throws an <see cref="OperationCanceledException"/>.</summary>
+   internal void Take(EntityId id, CancellationToken transactionEnded, CancellationToken cancellationToken)
    {
       var updateLock = Use(id);
+      using var waitEnded = CancellationTokenSource.CreateLinkedTokenSource(transactionEnded, cancellationToken);
       try
       {
-         updateLock.Semaphore.Wait(transactionEnded);
+         updateLock.Semaphore.Wait(waitEnded.Token);
       }
       catch(OperationCanceledException canceled)
       {
          Leave(updateLock);
-         throw updateLock.TransactionEndedWhileWaiting(canceled);
+         throw updateLock.WaitEnded(canceled, cancellationToken);
       }
       updateLock.ReleaseWhenTheTransactionEnds(transactionEnded);
    }
 
    ///<summary>As <see cref="Take"/>, holding no thread while another unit of work holds the lock.</summary>
-   internal async Task TakeAsync(EntityId id, CancellationToken transactionEnded)
+   internal async Task TakeAsync(EntityId id, CancellationToken transactionEnded, CancellationToken cancellationToken)
    {
       var updateLock = Use(id);
+      using var waitEnded = CancellationTokenSource.CreateLinkedTokenSource(transactionEnded, cancellationToken);
       try
       {
-         await updateLock.Semaphore.WaitAsync(transactionEnded).caf();
+         await updateLock.Semaphore.WaitAsync(waitEnded.Token).caf();
       }
       catch(OperationCanceledException canceled)
       {
          Leave(updateLock);
-         throw updateLock.TransactionEndedWhileWaiting(canceled);
+         throw updateLock.WaitEnded(canceled, cancellationToken);
       }
       updateLock.ReleaseWhenTheTransactionEnds(transactionEnded);
    }
@@ -74,7 +78,14 @@ sealed class TaggregateUpdateLocks
       ///<summary>The units of work holding or waiting for this lock. Read and written only under the lock of the table of locks.</summary>
       internal int Users { get; set; }
 
-      internal TransactionException TransactionEndedWhileWaiting(Exception? cause = null) =>
+      ///<summary>Why a wait for this lock ended unheld, with <paramref name="canceled"/>: the caller cancelled<br/>
+      /// <paramref name="cancellationToken"/>, or else the waiting transaction ended.</summary>
+      internal Exception WaitEnded(OperationCanceledException canceled, CancellationToken cancellationToken) =>
+         cancellationToken.IsCancellationRequested
+            ? new OperationCanceledException($"The wait to get taggregate {Id} for update was cancelled.", canceled, cancellationToken)
+            : TransactionEndedWhileWaiting(canceled);
+
+      TransactionException TransactionEndedWhileWaiting(Exception? cause = null) =>
          new($"The waiting transaction ended before it could get taggregate {Id} for update.", cause);
 
       internal void ReleaseWhenTheTransactionEnds(CancellationToken transactionEnded)

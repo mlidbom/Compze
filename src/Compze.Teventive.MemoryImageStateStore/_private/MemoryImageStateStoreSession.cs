@@ -153,7 +153,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    void HoldUpdateLock(EntityId id)
    {
       if(_idsLockedForUpdate.Contains(id)) return;
-      _store.UpdateLocks.Take(id, _transactionEnded);
+      _store.UpdateLocks.Take(id, _transactionEnded, CancellationToken.None);
       _idsLockedForUpdate.Add(id);
       _store.AssertNoCommitInDoubt();
    }
@@ -162,7 +162,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    async Task HoldUpdateLockAsync(EntityId id)
    {
       if(_idsLockedForUpdate.Contains(id)) return;
-      await _store.UpdateLocks.TakeAsync(id, _transactionEnded).caf();
+      await _store.UpdateLocks.TakeAsync(id, _transactionEnded, CancellationToken.None).caf();
       _idsLockedForUpdate.Add(id);
       _store.AssertNoCommitInDoubt();
    }
