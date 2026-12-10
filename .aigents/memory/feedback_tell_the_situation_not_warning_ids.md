@@ -17,3 +17,9 @@ suppression": "Please do not assume I know what something like VSTHRD002 means. 
 **How to apply:** say what the warning objects to in general, why it fires at this code, what I did or recommend, and the
 alternatives. The ID may follow in parentheses, never stand in for the explanation. Applies to topics, reports and messages
 that other aigents forward to him, such as those through compze-owner-rep ([[feedback-route-what-needs-magnus-through-compze-owner-rep]]).
+
+**Compze's own analyzer rules too, and their short forms.** On 2026-12-10, reviewing the tevent analyzers, I wrote "0003
+warns", "rule 2 of 0006" and "0004's case" across a dozen topics whose lines carried the ids, and Magnus: "I'm BEGGING YOU,
+BEGGING YOU. Stop refering to rules by number I do NOT memorize them". An id in a topic's line is no licence to use it in
+the thread. Name each rule by what it says, such as "the rule that a nested tevent interface implements the one it's nested
+in", the same words every time.
