@@ -4,9 +4,13 @@ All notable changes to Compze.DocumentDb will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.10.1-alpha
+## 0.10.2-alpha
 
 - **Built against Compze.SystemCE 0.1.0-beta,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), where the conveniences of Compze.Internals.SystemCE that it uses moved. Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.20.1-alpha (was 0.19.1-alpha), Compze.Internals.SystemCE 0.29.0-internal (was 0.24.0-internal), Compze.Tessaging 0.44.1-alpha (was 0.40.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.10.1-alpha
+
 - Internal: calls Compze.Internals.SystemCE's `GetHashCodeOrdinal`, its new name for `GetHashcodeOrdinal`, so an earlier version of this package can't run beside the SystemCE that has the new name. Nothing else changes for consumers.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.24.0-internal (was 0.22.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
