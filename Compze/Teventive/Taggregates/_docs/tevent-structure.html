@@ -87,33 +87,32 @@
         <article data-uid="">
 <h1 id="the-structure-of-a-taggregates-tevents">The structure of a taggregate's tevents</h1>
 
-<div class="NOTE">
-<h5>Note</h5>
-<p>The rules on this page are under review. Until they are settled, their warnings, CompzeTeventive0001 to
-CompzeTeventive0008, are off by default. A line for each in your <code>.editorconfig</code> turns it on:</p>
-<pre><code class="lang-ini">[*.cs]
-dotnet_diagnostic.CompzeTeventive0001.severity = warning
-</code></pre>
-</div>
 <p>A taggregate's tevents say what happened to it, and subscribers rely on that: a subscriber to a tevent type gets every tevent
 of that type, and nothing else. That holds only while each tevent of a taggregate is one the taggregate published, declared
 where the taggregate's tevents are declared. So a taggregate's tevents keep to a structure:</p>
 <ul>
 <li><strong>Only the taggregate publishes its tevents,</strong> with its own <code>Publish</code>.</li>
 <li><strong>Only the taggregate, or a taggregate that inherits it, implements its tevent interfaces.</strong></li>
-<li><strong>A taggregate's tevents, their interfaces and their classes, live in the assembly of its tevent hierarchy,</strong> beside the
-taggregate.</li>
-<li><strong>Each of its tevent interfaces is nested in its root tevent interface,</strong> or in a level below the root, and is a level
-below the one it is nested in.</li>
+<li><strong>A taggregate's tevents, their interfaces and their classes, live in one assembly.</strong></li>
+<li><strong>Its tevent interfaces have one root, and every other one is nested in the root,</strong> each implementing the tevent interface
+it is nested in.</li>
+<li><strong>Each of its tevent classes declares exactly one tevent interface,</strong> which extends the one the class it derives from
+declares.</li>
 </ul>
-<p>Compze.Teventive's package gives your compiler analyzers that warn of each deviation from this structure, in every project that references the package, itself or through another package: off by default for now, as the note above says.
-Each warning says what is wrong and what to do instead, and links to its section below.</p>
+<p>Compze.Teventive's package gives your compiler analyzers that warn of each deviation from this structure, in every project that
+references the package, itself or through another package. Each warning says what is wrong and what to do instead, and links to
+its section below. A line in your <code>.editorconfig</code>'s <code>[*.cs]</code> section turns one off, such as
+<code>dotnet_diagnostic.CompzeTeventive0001.severity = none</code>. Compze.Tessaging.Abstractions' package warns of the nesting of every tevent hierarchy, a taggregate's or any
+other: see <a href="../../../Tessaging/_docs/tessage-types.html#tevents-nest-only-in-tevents">tessage types</a>.</p>
 <h2 id="the-parts-of-the-structure">The parts of the structure</h2>
-<p>A taggregate's <strong>tevent hierarchy</strong> is its <strong>root</strong> tevent interface, which extends <code>ITaggregateTevent</code>, and the
-<strong>levels</strong> nested in it. A level extends the level it is nested in, or a level below that one, so a subscriber to a level gets
-every tevent below it. Its name, read from the root down, says what it is, as the <a href="tevent-naming.html">tevent naming</a> page
-shows. The <strong>tevent classes</strong> mirror the levels: the class that implements the root derives from <code>TaggregateTevent</code>, and
-every other tevent class derives from it.</p>
+<p>A taggregate's tevents have one <strong>root</strong> tevent interface, which directly extends <code>ITaggregateTevent</code> or
+<code>ITaggregateTeventWithIdentity</code>. Every other tevent interface of the taggregate is a <strong>level</strong>, nested in the root, or in a level
+below it, and implementing the tevent interface it is nested in, so a subscriber to a level gets every tevent below it. Its name,
+read from the root down, says what it is, as the <a href="tevent-naming.html">tevent naming</a> page shows. Compze's own interfaces, such as
+<code>ITaggregateCreatedTevent</code> or <code>IExactlyOnceTevent</code>, may stand beside what a root or a level extends.</p>
+<p>The <strong>tevent classes</strong> mirror the levels: the class that implements the root derives from <code>TaggregateTevent</code>, and every other
+tevent class derives from it. Each declares exactly one tevent interface, the one it implements, which extends the tevent
+interface of the class it derives from: a tevent's interface says in full what it is, and its class only implements it.</p>
 <pre><code class="lang-csharp">interface IUserTevent : ITaggregateTevent
 {
    interface IRegistered : IUserTevent, ITaggregateCreatedTevent;
@@ -143,19 +142,36 @@ abstract class UserTevent : TaggregateTevent, IUserTevent
    }
 }
 </code></pre>
-<p>A taggregate that <a href="taggregate-inheritance.html">inherits another</a> publishes the other's tevents too. It roots its own tevents in
-an interface that extends the other's root, such as <code>ICatTevent : IAnimalTevent</code>, and its tevent classes derive from the
-other's.</p>
+<p>A taggregate that <a href="taggregate-inheritance.html">inherits another</a> publishes the other's tevents too. The root of its own tevents
+extends the other's root, such as <code>ICatTevent : IAnimalTevent</code>, and its tevent classes derive from the other's.</p>
 <p>The levels of a tevent hierarchy may drop their <code>I</code>, and are visible nested types: the analyzers turn off the .NET SDK's
 warnings about those, CA1715 and CA1034, for them, and CA1812 for the wrapper tevent classes, whose instances Compze makes.
 Every other warning of those kinds stands.</p>
-<h2 id="the-warnings">The warnings</h2>
+<h2 id="the-warnings-of-the-tevent-interfaces">The warnings of the tevent interfaces</h2>
+<p><a id="CompzeTeventive0009"></a></p>
+<h3 id="compzeteventive0009-a-taggregates-tevents-dont-have-exactly-one-root">CompzeTeventive0009: A taggregate's tevents don't have exactly one root</h3>
+<pre><code class="lang-csharp">interface IAccountTevent : ITaggregateTevent
+{
+   interface IClosed : IAccountTevent, ITaggregateTevent;
+}
+
+interface ICatOwnerTevent : ICatTevent, IUserTevent
+{
+   interface IAdopted : ICatOwnerTevent;
+}
+</code></pre>
+<p>The root of a taggregate's tevents, and it alone, directly extends <code>ITaggregateTevent</code> or <code>ITaggregateTeventWithIdentity</code>, or
+the root of the one taggregate its taggregate inherits, so that every tevent of the taggregate is in one hierarchy, read from
+that root. <code>IClosed</code> is an <code>ITaggregateTevent</code> through <code>IAccountTevent</code> already: remove <code>ITaggregateTevent</code> from what it
+extends. <code>ICatOwnerTevent</code>'s tevents reach the subscribers of both a cat's tevents and a user's, though a taggregate inherits
+one other at most: extend the root of the taggregate it inherits, and where it has something to tell the other's subscribers,
+publish a tevent of its own, which they subscribe to.</p>
 <p><a id="CompzeTeventive0001"></a></p>
-<h3 id="compzeteventive0001-a-tevent-interface-extends-a-level-of-a-taggregates-tevent-hierarchy-from-outside-it">CompzeTeventive0001: A tevent interface extends a level of a taggregate's tevent hierarchy from outside it</h3>
+<h3 id="compzeteventive0001-a-taggregates-tevent-interface-other-than-its-root-is-not-nested-in-the-root">CompzeTeventive0001: A taggregate's tevent interface other than its root is not nested in the root</h3>
 <pre><code class="lang-csharp">interface IRenamedByAnAdministrator : IUserTevent.IProfile.IRenamed;
 </code></pre>
 <p><code>IRenamedByAnAdministrator</code> is a <code>IUserTevent.IProfile.IRenamed</code>, so every subscriber to a user's renaming gets it, though the
-user's hierarchy doesn't show it.</p>
+user's root doesn't show it.</p>
 <ul>
 <li><strong>If the taggregate publishes it,</strong> nest it in the level it extends: <code>IUserTevent.IProfile.IRenamed.IByAnAdministrator</code>.</li>
 <li><strong>If something else publishes it,</strong> it is no tevent of the taggregate. Root it in a tevent hierarchy of its own, and have
@@ -171,10 +187,10 @@ a subscriber that wants both subscribe to both:</li>
 }
 </code></pre>
 <p><a id="CompzeTeventive0002"></a></p>
-<h3 id="compzeteventive0002-a-type-nested-in-a-level-of-a-taggregates-tevent-hierarchy-is-no-level-below-it">CompzeTeventive0002: A type nested in a level of a taggregate's tevent hierarchy is no level below it</h3>
+<h3 id="compzeteventive0002-a-tevent-interface-nested-in-a-taggregates-tevent-interface-doesnt-implement-it">CompzeTeventive0002: A tevent interface nested in a taggregate's tevent interface doesn't implement it</h3>
 <pre><code class="lang-csharp">interface IAccountTevent : ITaggregateTevent
 {
-   static class PropertyUpdated
+   interface IPropertyUpdated : IAccountTevent
    {
       interface IEmail : IAccountTevent
       {
@@ -183,8 +199,8 @@ a subscriber that wants both subscribe to both:</li>
    }
 }
 </code></pre>
-<p>Everything nested in a level is a level below it. <code>PropertyUpdated</code> is a class, so a subscriber can't subscribe to every
-property update of an account. Make it a level:</p>
+<p><code>IEmail</code> reads as a property update, yet a subscriber to <code>IPropertyUpdated</code> never gets it. Have it extend the tevent interface
+it is nested in, or a level below that one:</p>
 <pre><code class="lang-csharp">interface IAccountTevent : ITaggregateTevent
 {
    interface IPropertyUpdated : IAccountTevent
@@ -196,17 +212,27 @@ property update of an account. Make it a level:</p>
    }
 }
 </code></pre>
-<p>A type that isn't a tevent of the hierarchy belongs outside it.</p>
+<p><a id="CompzeTeventive0010"></a></p>
+<h3 id="compzeteventive0010-the-root-of-a-taggregates-tevents-has-no-levels-nested-in-it">CompzeTeventive0010: The root of a taggregate's tevents has no levels nested in it</h3>
+<pre><code class="lang-csharp">interface IAccountTevent : ITaggregateTevent;
+interface IAccountClosed : IAccountTevent;
+</code></pre>
+<p>A root holds its taggregate's tevents, each nested in it, so that it shows in one place everything the taggregate publishes. A
+hierarchy declared flat warns at each of its interfaces: nest <code>IAccountClosed</code> in <code>IAccountTevent</code>, as
+<code>IAccountTevent.IClosed</code>. The root of the own tevents of a taggregate that inherits another has its levels nested in it too; a
+taggregate that publishes no tevents of its own needs no root of its own.</p>
 <p><a id="CompzeTeventive0003"></a></p>
-<h3 id="compzeteventive0003-a-tevent-interface-extends-the-tevent-hierarchy-of-another-taggregate">CompzeTeventive0003: A tevent interface extends the tevent hierarchy of another taggregate</h3>
+<h3 id="compzeteventive0003-a-taggregates-tevent-interface-extends-a-tevent-interface-of-a-taggregate-its-taggregate-neither-is-nor-inherits">CompzeTeventive0003: A taggregate's tevent interface extends a tevent interface of a taggregate its taggregate neither is nor inherits</h3>
 <pre><code class="lang-csharp">interface IAccountTevent : ITaggregateTevent
 {
    interface IClosed : IAccountTevent, IUserTevent.IProfile;
 }
 </code></pre>
-<p>An account's closing is now a <code>IUserTevent.IProfile</code>, so every subscriber to a user's profile gets it, though no user
-published it. If the two taggregates have something in common, declare it in the hierarchy of each, or make it a
-<a href="shared-tomponents.html">shared tomponent</a> of each.</p>
+<p>A taggregate's tevent interface directly extends only tevent interfaces of its own taggregate, or of a taggregate its taggregate
+inherits; Compze's own interfaces don't count. An account's closing is now a <code>IUserTevent.IProfile</code>, so every subscriber to a
+user's profile gets it, though no user published it. If the two taggregates have something in common, declare it in the tevents
+of each, or make it a <a href="shared-tomponents.html">shared tomponent</a> of each.</p>
+<h2 id="the-warnings-of-the-tevent-classes">The warnings of the tevent classes</h2>
 <p><a id="CompzeTeventive0004"></a></p>
 <h3 id="compzeteventive0004-a-class-implements-a-taggregates-tevent-without-being-one-of-that-taggregates-tevent-classes">CompzeTeventive0004: A class implements a taggregate's tevent without being one of that taggregate's tevent classes</h3>
 <pre><code class="lang-csharp">class RenamedForATest(string name) : TaggregateTevent, IUserTevent.IProfile.IRenamed
@@ -222,22 +248,34 @@ instance of any other class tells every subscriber of something that never happe
 <li><strong>If something else publishes it,</strong> root it in a tevent hierarchy of its own.</li>
 </ul>
 <p><a id="CompzeTeventive0005"></a></p>
-<h3 id="compzeteventive0005-a-tevent-class-is-declared-in-another-assembly-than-its-taggregates-tevent-hierarchy">CompzeTeventive0005: A tevent class is declared in another assembly than its taggregate's tevent hierarchy</h3>
-<p>A taggregate's tevents, their interfaces and their classes, are declared in the assembly of its tevent hierarchy, beside the
-taggregate that publishes them, so that one place shows everything it publishes. A tevent class in another assembly that
-implements a level of <code>IUserTevent</code> belongs in the assembly that declares <code>IUserTevent</code>. If something in its own assembly
-publishes it, it is no tevent of the taggregate: root it in a tevent hierarchy of its own.</p>
+<h3 id="compzeteventive0005-a-tevent-class-is-declared-in-another-assembly-than-its-taggregates-tevent-interfaces">CompzeTeventive0005: A tevent class is declared in another assembly than its taggregate's tevent interfaces</h3>
+<p>A taggregate's tevents, their interfaces and their classes, are declared in one assembly, so that one place shows everything the
+taggregate publishes. A tevent class in another assembly that implements a level of <code>IUserTevent</code> belongs in the assembly that
+declares <code>IUserTevent</code>. If something in its own assembly publishes it, it is no tevent of the taggregate: root it in a tevent
+hierarchy of its own.</p>
 <p>A taggregate that inherits another, in an assembly of its own, declares its own tevents there, rooted in an interface that
 extends the other's root.</p>
-<p><a id="CompzeTeventive0006"></a></p>
-<h3 id="compzeteventive0006-a-class-implements-the-tevents-of-two-taggregates">CompzeTeventive0006: A class implements the tevents of two taggregates</h3>
-<pre><code class="lang-csharp">class RenamedAndClosed(string name) : UserTevent, IUserTevent.IProfile.IRenamed, IAccountTevent.IClosed
+<p><a id="CompzeTeventive0011"></a></p>
+<h3 id="compzeteventive0011-a-tevent-class-doesnt-declare-exactly-one-tevent-interface">CompzeTeventive0011: A tevent class doesn't declare exactly one tevent interface</h3>
+<pre><code class="lang-csharp">class RenamedByAnAdministrator(string name) : UserTevent.Profile.Renamed(name);
+
+class RegisteredAndRenamed(EntityId userId, string name) : UserTevent.Registered(userId), IUserTevent.IRegistered, IUserTevent.IProfile.IRenamed
 {
    public string Name { get; } = name;
 }
 </code></pre>
-<p>A taggregate publishes only its own tevents, so an instance of this class is a tevent one of them never published. Implement
-the tevents of one taggregate only, and where the other has something to say of the same thing, give it a tevent of its own.</p>
+<p>Subscribers get tevents by their interfaces, so a tevent's interface says in full what it is, and its class only implements it.
+What <code>RenamedByAnAdministrator</code> is apart from a renaming, no subscriber can tell: give it a tevent interface of its own,
+extending <code>IUserTevent.IProfile.IRenamed</code>. What <code>RegisteredAndRenamed</code> is, its class alone says: declare one tevent interface
+that extends both, and have the class implement it.</p>
+<p><a id="CompzeTeventive0012"></a></p>
+<h3 id="compzeteventive0012-a-tevent-classs-tevent-interface-doesnt-extend-the-tevent-interface-of-the-class-it-derives-from">CompzeTeventive0012: A tevent class's tevent interface doesn't extend the tevent interface of the class it derives from</h3>
+<pre><code class="lang-csharp">class Registered : UserTevent.Profile, IUserTevent.IRegistered;
+</code></pre>
+<p><code>Registered</code> is a profile tevent by its class, but not by its interface, so a subscriber to <code>IUserTevent.IProfile</code> never gets
+it. Have its tevent interface extend the one of the class it derives from, or derive it from the class that implements the
+tevent interface its own extends.</p>
+<h2 id="the-warning-of-publishing">The warning of publishing</h2>
 <p><a id="CompzeTeventive0007"></a></p>
 <h3 id="compzeteventive0007-a-taggregates-tevent-is-published-from-outside-the-taggregate">CompzeTeventive0007: A taggregate's tevent is published from outside the taggregate</h3>
 <pre><code class="lang-csharp">publisher.Publish(new UserTevent.Profile.Renamed(&quot;Ada&quot;));
@@ -251,18 +289,6 @@ of something that never happened to one.</p>
 the tevent.</li>
 <li><strong>If what happened is no change to the taggregate,</strong> it is a tevent of whatever publishes it: root it in a tevent hierarchy
 of its own.</li>
-</ul>
-<p><a id="CompzeTeventive0008"></a></p>
-<h3 id="compzeteventive0008-a-tevent-interface-extends-the-root-of-a-taggregates-tevent-hierarchy-where-no-taggregate-inherits-that-taggregate">CompzeTeventive0008: A tevent interface extends the root of a taggregate's tevent hierarchy where no taggregate inherits that taggregate</h3>
-<pre><code class="lang-csharp">interface IUserImportedTevent : IUserTevent;
-</code></pre>
-<p>Only the root of the own tevents of a taggregate that inherits another extends that other's root, and its assembly declares
-the inheriting taggregate.</p>
-<ul>
-<li><strong>If the taggregate publishes it,</strong> nest it in the root: <code>IUserTevent.IImported</code>.</li>
-<li><strong>If it roots the tevents of a taggregate that inherits the user,</strong> declare that taggregate in its assembly, as on the
-<a href="taggregate-inheritance.html">taggregate inheritance</a> page.</li>
-<li><strong>If something else publishes it,</strong> root it in a tevent hierarchy of its own.</li>
 </ul>
 
 </article>

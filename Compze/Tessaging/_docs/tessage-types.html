@@ -180,6 +180,51 @@ later, and the classes are the publisher's implementation detail to refactor as 
 </div>
 <p>Designing a hierarchy of tevents, for an entity that publishes them, is what
 <a href="../../Teventive/Taggregates/_docs/definition.html">Teventive</a> is about.</p>
+<h3 id="tevents-nest-only-in-tevents">Tevents nest only in tevents</h3>
+<p>A tevent hierarchy is named by nesting its interfaces, each in the tevent interface it is a kind of, as the
+<a href="../../Teventive/Taggregates/_docs/tevent-naming.html">tevent naming</a> page shows: read from its root down, a tevent's name
+says what it is, and everything nested in a tevent interface is a kind of it, which a subscriber to it gets.
+Compze.Tessaging.Abstractions' package gives your compiler analyzers that warn of what breaks that nesting, in every project
+that references the package, itself or through another package. A line in your <code>.editorconfig</code>'s <code>[*.cs]</code> section turns one off,
+such as <code>dotnet_diagnostic.CompzeTeventive0013.severity = none</code>.</p>
+<p><a id="CompzeTeventive0013"></a></p>
+<h4 id="compzeteventive0013-a-tevent-interface-is-nested-in-a-type-that-is-no-tevent-interface">CompzeTeventive0013: A tevent interface is nested in a type that is no tevent interface</h4>
+<pre><code class="lang-csharp">public static class Accounts
+{
+   public interface IAccountTevent : ITevent;
+}
+</code></pre>
+<p>A class groups nothing a subscriber can subscribe to, and its name reads as part of the tevent's. If the tevent is a kind of
+another tevent, nest it in that tevent's interface, and have it extend that interface. If it roots tevents of its own,
+declare it in a namespace.</p>
+<p><a id="CompzeTeventive0014"></a></p>
+<h4 id="compzeteventive0014-an-interface-that-is-no-tevent-is-nested-in-a-tevent-interface">CompzeTeventive0014: An interface that is no tevent is nested in a tevent interface</h4>
+<pre><code class="lang-csharp">public interface IAccountTevent : ITevent
+{
+   interface INamed
+   {
+      string Name { get; }
+   }
+
+   interface IRegistered : IAccountTevent, INamed;
+   interface IRenamed : IAccountTevent, INamed;
+}
+</code></pre>
+<p><code>IAccountTevent.INamed</code> reads as a kind of account tevent, yet it is none. Where it says what several tevents have in
+common, make it a tevent interface that extends the one it is nested in, and nest those tevents in it, so that a subscriber
+to it gets them all:</p>
+<pre><code class="lang-csharp">public interface IAccountTevent : ITevent
+{
+   interface INamed : IAccountTevent
+   {
+      string Name { get; }
+
+      interface IRegistered : INamed;
+      interface IRenamed : INamed;
+   }
+}
+</code></pre>
+<p>An interface that is no tevent belongs outside the hierarchy.</p>
 <h3 id="what-a-tevents-type-promises-about-its-delivery">What a tevent's type promises about its delivery</h3>
 <p>Three interfaces declare how far a tevent travels and what its delivery guarantees. The publisher and the subscribers
 choose none of it:</p>
