@@ -4,9 +4,13 @@ All notable changes to Compze.Sql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.12.0-alpha
+## 0.13.0-alpha
 
 - **Uses DbPool 0.31.0-alpha,** whose service creates its SQL Server databases one at a time, so that none fails on the model database's lock (error 1807), and whose connection opens that their cancellation token cancels always throw an `OperationCanceledException`. [DbPool release notes](https://github.com/mlidbom/Compze.DbPool/releases/tag/v0.31.0-alpha).
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.31.0-alpha (was 0.30.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.12.0-alpha
+
 - **Uses DbPool 0.30.0-alpha,** whose service can create its SQL Server databases' files in a folder of your choosing, and creates them with AUTO_CLOSE off. [DbPool release notes](https://github.com/mlidbom/Compze.DbPool/releases/tag/v0.30.0-alpha).
 - **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.30.0-alpha (was 0.28.0-alpha), Compze.DependencyInjection 0.21.0-alpha (was 0.20.1-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.18.0-alpha (was 0.17.5-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
