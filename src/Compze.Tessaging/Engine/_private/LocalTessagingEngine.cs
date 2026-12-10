@@ -1,4 +1,3 @@
-using System.Runtime.ExceptionServices;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection._internal;
@@ -111,8 +110,9 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
          return;
       }
 
-      List<Exception> failures = [..WhatOnlyDisposalReportsOfTheStop(), ..FatalFailuresTheStopDidNotSurface];
-      if(failures.Count == 1) ExceptionDispatchInfo.Throw(failures[0]);
-      if(failures.Count > 1) throw new AggregateException($"{WhatItsStopStops} was stopped by its container's disposal with several failures.", failures);
+      var failures = new FailureGatherer();
+      failures.Add(WhatOnlyDisposalReportsOfTheStop());
+      failures.Add(FatalFailuresTheStopDidNotSurface);
+      failures.ThrowIfAny($"{WhatItsStopStops} was stopped by its container's disposal with several failures.");
    }
 }

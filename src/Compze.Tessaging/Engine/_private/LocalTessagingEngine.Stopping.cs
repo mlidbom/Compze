@@ -1,5 +1,4 @@
 using Compze.Internals.Logging;
-using System.Runtime.ExceptionServices;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Threading;
 using Compze.Threading.Tasks;
@@ -39,7 +38,7 @@ sealed partial class LocalTessagingEngine
       readonly CancellationTokenSource _abortDrain = new();
       readonly TaskCompletionSource _forced = new(TaskCreationOptions.RunContinuationsAsynchronously);
       readonly TaskCompletionSource _attempt = new(TaskCreationOptions.RunContinuationsAsynchronously);
-      readonly List<Exception> _failures = [];
+      readonly FailureGatherer _failures = new();
       Task _notifying = Task.CompletedTask;
       bool _finished;
       readonly StopTimeline _timeline = new("waiting for its stopping work to start");
@@ -84,14 +83,7 @@ sealed partial class LocalTessagingEngine
       internal async Task PhaseAsync(string description, Func<Task> phase)
       {
          _timeline.Began(description);
-         try { await phase().caf(); }
-#pragma warning disable CA1031 // Continue the remaining drains and surface every phase failure through Stopped.
-         catch(Exception failure)
-#pragma warning restore CA1031
-         {
-            _failures.Add(failure);
-            Force();
-         }
+         if(!await _failures.RunAsync(phase).caf()) Force();
       }
 
       async Task FinishAsync()
@@ -142,8 +134,7 @@ sealed partial class LocalTessagingEngine
       {
          if(_engine._wire is {} wire) await wire.RunTheStopsPhasesAsync(this, RunTheEnginesOwnPhasesAsync).caf();
          else await RunTheEnginesOwnPhasesAsync(unitsOfWork => ReportPhase(WaitingForTheUnitsOfWorkAdmitted(unitsOfWork))).caf();
-         if(_failures.Count == 1) ExceptionDispatchInfo.Throw(_failures[0]);
-         if(_failures.Count != 0) throw new AggregateException(_failures);
+         _failures.ThrowIfAny($"{_engine.WhatItsStopStops} failed in several phases of its stop.");
       }
 
       ///<summary>The engine's own phases: closing it to units of work, telling <paramref name="reportTheUnitsOfWorkItWaitsFor"/> of those<br/>

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.40.3-alpha
 
+- **A stop that fails in several of its phases ends in an `AggregateException` whose message says so,** where its message was .NET's default, "One or more errors occurred." What it holds, and in what order, is unchanged: the stop, and an endpoint's disposal, gather their failures through Compze.Internals.SystemCE's `FailureGatherer`.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.18.1-alpha (was 0.18.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.40.2-alpha
