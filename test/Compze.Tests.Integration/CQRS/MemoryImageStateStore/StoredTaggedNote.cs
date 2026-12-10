@@ -10,7 +10,7 @@ using JetBrains.Annotations;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 #pragma warning disable CA1812 //Uninstantiated class (used via reflection)
 
-///<summary>A note with tags: a taggregate whose snapshot holds a <see cref="ListWithValueEquality{T}"/> in each of the two ways a consumer<br/>
+///<summary>A note with tags: a taggregate whose snapshot holds an <see cref="ImmutableValueEqualityList{T}"/> in each of the two ways a consumer<br/>
 /// declares one, as the type itself and as an <see cref="IReadOnlyList{T}"/>.</summary>
 class StoredTaggedNote : Taggregate<StoredTaggedNote, IStoredTaggedNoteTevent, StoredTaggedNoteTevent, IStoredTaggedNoteTevent<IStoredTaggedNoteTevent>, StoredTaggedNoteTevent<StoredTaggedNoteTevent>>,
                          ISnapshotable<StoredTaggedNote, StoredTaggedNoteSnapshot>
@@ -26,11 +26,11 @@ class StoredTaggedNote : Taggregate<StoredTaggedNote, IStoredTaggedNoteTevent, S
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   public ListWithValueEquality<string> Tags { get; private set; } = [];
+   public ImmutableValueEqualityList<string> Tags { get; private set; } = [];
 
    public IReadOnlyList<string> TagsDeclaredAsAReadOnlyList { get; private set; } = [];
 
-   public static StoredTaggedNote Create(ITaggregateStoreUpdater taggregates, EntityId id, ListWithValueEquality<string> tags)
+   public static StoredTaggedNote Create(ITaggregateStoreUpdater taggregates, EntityId id, ImmutableValueEqualityList<string> tags)
    {
       var note = taggregates.Create<StoredTaggedNote>();
       note.Publish(new StoredTaggedNoteCreated(id, tags));
@@ -47,10 +47,10 @@ class StoredTaggedNote : Taggregate<StoredTaggedNote, IStoredTaggedNoteTevent, S
    }
 }
 
-class StoredTaggedNoteSnapshot(EntityId id, ListWithValueEquality<string> tags, IReadOnlyList<string> tagsDeclaredAsAReadOnlyList)
+class StoredTaggedNoteSnapshot(EntityId id, ImmutableValueEqualityList<string> tags, IReadOnlyList<string> tagsDeclaredAsAReadOnlyList)
 {
    public EntityId Id { get; } = id;
-   public ListWithValueEquality<string> Tags { get; } = tags;
+   public ImmutableValueEqualityList<string> Tags { get; } = tags;
    public IReadOnlyList<string> TagsDeclaredAsAReadOnlyList { get; } = tagsDeclaredAsAReadOnlyList;
 }
 
@@ -59,7 +59,7 @@ interface IStoredTaggedNoteTevent : ITaggregateTevent
 {
    interface ICreated : IStoredTaggedNoteTevent, ITaggregateCreatedTevent
    {
-      ListWithValueEquality<string> Tags { get; }
+      ImmutableValueEqualityList<string> Tags { get; }
    }
 }
 
@@ -70,7 +70,7 @@ abstract class StoredTaggedNoteTevent : TaggregateTevent, IStoredTaggedNoteTeven
    protected StoredTaggedNoteTevent(EntityId taggregateId) : base(taggregateId) {}
 }
 
-class StoredTaggedNoteCreated(EntityId id, ListWithValueEquality<string> tags) : StoredTaggedNoteTevent(id), IStoredTaggedNoteTevent.ICreated
+class StoredTaggedNoteCreated(EntityId id, ImmutableValueEqualityList<string> tags) : StoredTaggedNoteTevent(id), IStoredTaggedNoteTevent.ICreated
 {
-   public ListWithValueEquality<string> Tags { get; private set; } = tags;
+   public ImmutableValueEqualityList<string> Tags { get; private set; } = tags;
 }

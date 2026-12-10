@@ -17,11 +17,11 @@ using Compze.Tests.Infrastructure.XUnit;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>A memory image state store keeping tagged notes in JSON files, in a fresh folder of its own, after a unit of work adds a note whose<br/>
-/// snapshot holds its tags, red and green, as a <see cref="ListWithValueEquality{T}"/> declared as the type itself, and as one declared as an<br/>
+/// snapshot holds its tags, red and green, as an <see cref="ImmutableValueEqualityList{T}"/> declared as the type itself, and as one declared as an<br/>
 /// <see cref="IReadOnlyList{T}"/>. Each store started is a container of its own on the same folder, as each start of an application is.</summary>
 public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green : UniversalTestBase
 {
-   static readonly ListWithValueEquality<string> RedAndGreen = ["red", "green"];
+   static readonly ImmutableValueEqualityList<string> RedAndGreen = ["red", "green"];
 
    readonly List<IDependencyInjectionContainer> _containers = [];
    readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-of-tagged-notes");
@@ -93,7 +93,7 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
 
       [PCT] public void the_tags_declared_as_the_type_itself_equal_a_list_with_value_equality_of_red_and_green() => Note.Tags.Must().Be(RedAndGreen);
 
-      [PCT] public void the_tags_declared_as_an_IReadOnlyList_are_a_list_with_value_equality() => Note.TagsDeclaredAsAReadOnlyList.Must().BeExactType<ListWithValueEquality<string>>();
+      [PCT] public void the_tags_declared_as_an_IReadOnlyList_are_a_list_with_value_equality() => Note.TagsDeclaredAsAReadOnlyList.Must().BeExactType<ImmutableValueEqualityList<string>>();
 
       [PCT] public void the_tags_declared_as_an_IReadOnlyList_equal_a_list_with_value_equality_of_red_and_green() => Note.TagsDeclaredAsAReadOnlyList.Must().Be(RedAndGreen);
    }
