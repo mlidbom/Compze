@@ -18,7 +18,7 @@ Topic `3db0645793aa402fa98d75c7ed524096`, "Specify that Compze never holds one c
 
 | Operation | Specification |
 |---|---|
-| A unit of work over the tevent store, the document db and the memory image state store kept in the database's tables, synchronous and asynchronous: their first use, creating their tables, the memory image's first load inside the unit of work, getting each for update, deleting each | `A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory_image` |
+| A unit of work over the tevent store, the document db and the memory image state store kept in the database's tables, synchronous and asynchronous: their first use, creating their tables, the memory image's first load inside the unit of work, and its refusal of the tables while another start holds them, getting each for update, deleting each | `A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory_image` |
 | An exactly-once handler holding its claim, with the endpoint that sent its tommand on the same database: the claim, the handler's work in all three stores, its exactly-once tevent's outbox and the subscriber's own claim, and a failed try recorded and tried again | `An_exactly_once_handler_holding_its_claim` |
 | The type-id interner, which reads and writes through a pool of its own: interning inside a unit of work holding the only connection, while another holds it, and committing whatever the unit of work does | `The_interner` |
 | More units of work at once than the pool has connections, getting one user for update | `CQRS.TeventStore.Given_a_tevent_store_holding_a_user` |
@@ -31,3 +31,6 @@ Topic `3db0645793aa402fa98d75c7ed524096`, "Specify that Compze never holds one c
 - **The memory image's first load,** 2026-12-10: it read in a transaction of its own on the domain database's pool, so a
   first load inside a unit of work waited for a second connection. Loads now read on a pool of their own, "Compze memory
   image loads".
+- **A refused take of a database process lock,** 2026-12-10: the process locks read the holder for the refusal on the
+  database's pool, so a memory image refused its tables inside a unit of work failed with the driver's pool timeout, not the
+  refusal naming the holder. They read it on a session of their own pool, "Compze process locks", now.
