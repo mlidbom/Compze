@@ -4,6 +4,11 @@ All notable changes to Compze.TypeIdentifiers will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.10.0-alpha
+
+- **Every type map identifies Compze.Internals.SystemCE's `ImmutableValueEqualityList<T>`, as `ListWithValueEquality<T>` is now named, by the GUID it identified it by before,** so what was stored with its `$type` reads back as the renamed type.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.27.0-internal (was 0.25.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.9.0-alpha
 
 - **Every type map identifies Compze.Internals.SystemCE's `ListWithValueEquality<T>`,** mapped to a GUID of its own, with no declaration of the consumer's: Compze's serializer writes one behind an interface, such as `IReadOnlyList<T>`, with its `$type`. Compze.Internals.SystemCE can't declare its own mappings, as Compze.TypeIdentifiers is built on it, so each `TypeMapBuilder` starts with them. Declaring that assembly stable-named throws, as declaring any assembly both mapped and stable-named does.

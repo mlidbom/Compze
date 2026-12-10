@@ -20,7 +20,7 @@ public static class EnumerableCE
 
    extension<T>(IEnumerable<T> @this)
    {
-      ///<summary>A <see cref="ListWithValueEquality{T}"/> holding the items of this sequence, in the order it gives them.</summary>
-      public ListWithValueEquality<T> ToListWithValueEquality() => new([..@this]);
+      ///<summary>A <see cref="ImmutableValueEqualityList{T}"/> holding the items of this sequence, in the order it gives them.</summary>
+      public ImmutableValueEqualityList<T> ToImmutableValueEqualityList() => new([..@this]);
    }
 }

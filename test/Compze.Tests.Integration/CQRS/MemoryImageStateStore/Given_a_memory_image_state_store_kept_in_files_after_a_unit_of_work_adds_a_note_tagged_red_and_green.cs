@@ -17,11 +17,12 @@ using Compze.Tests.Infrastructure.XUnit;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>A memory image state store keeping tagged notes in JSON files, in a fresh folder of its own, after a unit of work adds a note whose<br/>
-/// snapshot holds its tags, red and green, as a <see cref="ListWithValueEquality{T}"/> declared as the type itself, and as one declared as an<br/>
-/// <see cref="IReadOnlyList{T}"/>. Each store started is a container of its own on the same folder, as each start of an application is.</summary>
+/// snapshot holds its tags, red and green, as an <see cref="ImmutableValueEqualityList{T}"/> declared as the type itself, as a consumer declares<br/>
+/// one, and, to show that the serializer loses nothing even so, as one declared as an <see cref="IReadOnlyList{T}"/>, which hides its equality.<br/>
+/// Each store started is a container of its own on the same folder, as each start of an application is.</summary>
 public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green : UniversalTestBase
 {
-   static readonly ListWithValueEquality<string> RedAndGreen = ["red", "green"];
+   static readonly ImmutableValueEqualityList<string> RedAndGreen = ["red", "green"];
 
    readonly List<IDependencyInjectionContainer> _containers = [];
    readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-state-store-of-tagged-notes");
@@ -69,7 +70,7 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 
-   [PCT] public void the_notes_file_holds_the_tags_declared_as_the_type_itself_as_a_json_array_and_those_declared_as_an_IReadOnlyList_beside_the_type_id_of_a_list_with_value_equality_of_strings() =>
+   [PCT] public void the_notes_file_holds_the_tags_declared_as_the_type_itself_as_a_json_array_and_those_declared_as_an_IReadOnlyList_beside_the_type_id_of_an_immutable_value_equality_list_of_strings() =>
       File.ReadAllText(NoteFile).Must().Be($$"""
                                              {
                                                "Id": "{{NoteId.Value}}",
@@ -91,10 +92,10 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
    {
       public and_another_store_is_started_on_the_folder() => StartAnotherStore();
 
-      [PCT] public void the_tags_declared_as_the_type_itself_equal_a_list_with_value_equality_of_red_and_green() => Note.Tags.Must().Be(RedAndGreen);
+      [PCT] public void the_tags_declared_as_the_type_itself_equal_an_immutable_value_equality_list_of_red_and_green() => Note.Tags.Must().Be(RedAndGreen);
 
-      [PCT] public void the_tags_declared_as_an_IReadOnlyList_are_a_list_with_value_equality() => Note.TagsDeclaredAsAReadOnlyList.Must().BeExactType<ListWithValueEquality<string>>();
+      [PCT] public void the_serializer_lost_nothing_of_the_tags_declared_as_an_IReadOnlyList_which_are_still_an_immutable_value_equality_list() => Note.TagsDeclaredAsAReadOnlyList.Must().BeExactType<ImmutableValueEqualityList<string>>();
 
-      [PCT] public void the_tags_declared_as_an_IReadOnlyList_equal_a_list_with_value_equality_of_red_and_green() => Note.TagsDeclaredAsAReadOnlyList.Must().Be(RedAndGreen);
+      [PCT] public void the_tags_declared_as_an_IReadOnlyList_still_equal_an_immutable_value_equality_list_of_red_and_green() => Note.TagsDeclaredAsAReadOnlyList.Must().Be(RedAndGreen);
    }
 }

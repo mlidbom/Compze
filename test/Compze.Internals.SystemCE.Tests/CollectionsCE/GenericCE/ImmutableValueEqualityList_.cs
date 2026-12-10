@@ -2,19 +2,19 @@ using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
 
 namespace Compze.Internals.SystemCE.Tests.CollectionsCE.GenericCE;
 
-public class ListWithValueEquality_
+public class ImmutableValueEqualityList_
 {
    public class two_lists_holding_equal_items_in_the_same_order
    {
-      readonly ListWithValueEquality<string> _first = ["red", "green"];
-      readonly ListWithValueEquality<string> _second = new List<string> { "red", "green" }.ToListWithValueEquality();
+      readonly ImmutableValueEqualityList<string> _first = ["red", "green"];
+      readonly ImmutableValueEqualityList<string> _second = new List<string> { "red", "green" }.ToImmutableValueEqualityList();
 
       [XF] public void are_equal() => _first.Equals(_second).Must().BeTrue();
 
       [XF] public void are_equal_as_objects() => _first.Equals((object)_second).Must().BeTrue();
 
       [XF] public void are_equal_by_the_default_equality_comparer_which_a_record_compares_its_members_with() =>
-         EqualityComparer<ListWithValueEquality<string>>.Default.Equals(_first, _second).Must().BeTrue();
+         EqualityComparer<ImmutableValueEqualityList<string>>.Default.Equals(_first, _second).Must().BeTrue();
 
       [XF] public void are_equal_by_the_equality_operator() => (_first == _second).Must().BeTrue();
 
@@ -22,13 +22,13 @@ public class ListWithValueEquality_
 
       [XF] public void have_the_same_hash_code() => _first.GetHashCode().Must().Be(_second.GetHashCode());
 
-      [XF] public void find_each_other_in_a_hash_set() => new HashSet<ListWithValueEquality<string>> { _first }.Contains(_second).Must().BeTrue();
+      [XF] public void find_each_other_in_a_hash_set() => new HashSet<ImmutableValueEqualityList<string>> { _first }.Contains(_second).Must().BeTrue();
    }
 
    public class two_lists_holding_the_same_items_in_another_order
    {
-      readonly ListWithValueEquality<string> _first = ["red", "green"];
-      readonly ListWithValueEquality<string> _second = ["green", "red"];
+      readonly ImmutableValueEqualityList<string> _first = ["red", "green"];
+      readonly ImmutableValueEqualityList<string> _second = ["green", "red"];
 
       [XF] public void are_not_equal() => _first.Equals(_second).Must().BeFalse();
 
@@ -37,8 +37,8 @@ public class ListWithValueEquality_
 
    public class two_lists_of_which_one_holds_an_item_more
    {
-      readonly ListWithValueEquality<string> _first = ["red", "green"];
-      readonly ListWithValueEquality<string> _second = ["red", "green", "blue"];
+      readonly ImmutableValueEqualityList<string> _first = ["red", "green"];
+      readonly ImmutableValueEqualityList<string> _second = ["red", "green", "blue"];
 
       [XF] public void are_not_equal() => _first.Equals(_second).Must().BeFalse();
 
@@ -47,8 +47,8 @@ public class ListWithValueEquality_
 
    public class two_empty_lists
    {
-      static ListWithValueEquality<string> First => [];
-      readonly ListWithValueEquality<string> _second = Array.Empty<string>().ToListWithValueEquality();
+      static ImmutableValueEqualityList<string> First => [];
+      readonly ImmutableValueEqualityList<string> _second = Array.Empty<string>().ToImmutableValueEqualityList();
 
       [XF] public void are_equal() => First.Equals(_second).Must().BeTrue();
 
@@ -58,18 +58,18 @@ public class ListWithValueEquality_
    public class lists_holding_nulls
    {
       [XF] public void are_equal_when_their_nulls_and_their_other_items_are_at_the_same_indexes() =>
-         ((ListWithValueEquality<string?>)[null, "red"]).Equals([null, "red"]).Must().BeTrue();
+         ((ImmutableValueEqualityList<string?>)[null, "red"]).Equals([null, "red"]).Must().BeTrue();
 
       [XF] public void have_the_same_hash_code_when_equal() =>
-         ((ListWithValueEquality<string?>)[null, "red"]).GetHashCode().Must().Be(((ListWithValueEquality<string?>)[null, "red"]).GetHashCode());
+         ((ImmutableValueEqualityList<string?>)[null, "red"]).GetHashCode().Must().Be(((ImmutableValueEqualityList<string?>)[null, "red"]).GetHashCode());
 
       [XF] public void are_not_equal_when_one_holds_a_null_where_the_other_holds_an_item() =>
-         ((ListWithValueEquality<string?>)[null, "red"]).Equals(["green", "red"]).Must().BeFalse();
+         ((ImmutableValueEqualityList<string?>)[null, "red"]).Equals(["green", "red"]).Must().BeFalse();
    }
 
    public class a_list
    {
-      readonly ListWithValueEquality<string> _list = ["red", "green"];
+      readonly ImmutableValueEqualityList<string> _list = ["red", "green"];
       readonly object _aListOfTheSameItems = new List<string> { "red", "green" };
 
       [XF] public void is_not_equal_to_null() => _list.Equals(null).Must().BeFalse();
@@ -86,20 +86,20 @@ public class ListWithValueEquality_
    public class lists_of_lists
    {
       [XF] public void are_equal_when_their_lists_hold_equal_items_in_the_same_order() =>
-         ((ListWithValueEquality<ListWithValueEquality<int>>)[[1, 2], [3]]).Equals([[1, 2], [3]]).Must().BeTrue();
+         ((ImmutableValueEqualityList<ImmutableValueEqualityList<int>>)[[1, 2], [3]]).Equals([[1, 2], [3]]).Must().BeTrue();
 
       [XF] public void are_not_equal_when_one_of_their_lists_differs() =>
-         ((ListWithValueEquality<ListWithValueEquality<int>>)[[1, 2], [3]]).Equals([[1, 2], [4]]).Must().BeFalse();
+         ((ImmutableValueEqualityList<ImmutableValueEqualityList<int>>)[[1, 2], [3]]).Equals([[1, 2], [4]]).Must().BeFalse();
    }
 
    public class a_list_made_from_a_List_that_changes_afterwards
    {
       readonly List<string> _source = ["red", "green"];
-      readonly ListWithValueEquality<string> _list;
+      readonly ImmutableValueEqualityList<string> _list;
 
       public a_list_made_from_a_List_that_changes_afterwards()
       {
-         _list = _source.ToListWithValueEquality();
+         _list = _source.ToImmutableValueEqualityList();
          _source[0] = "blue";
          _source.Add("yellow");
       }
@@ -112,7 +112,7 @@ public class ListWithValueEquality_
    public class a_list_made_by_a_collection_expression_from_an_array_that_changes_afterwards
    {
       readonly string[] _source = ["red", "green"];
-      readonly ListWithValueEquality<string> _list;
+      readonly ImmutableValueEqualityList<string> _list;
 
       public a_list_made_by_a_collection_expression_from_an_array_that_changes_afterwards()
       {
@@ -126,11 +126,11 @@ public class ListWithValueEquality_
    public class a_list_made_from_a_span_that_changes_afterwards
    {
       readonly string[] _source = ["red", "green"];
-      readonly ListWithValueEquality<string> _list;
+      readonly ImmutableValueEqualityList<string> _list;
 
       public a_list_made_from_a_span_that_changes_afterwards()
       {
-         _list = ListWithValueEquality.Create(_source);
+         _list = ImmutableValueEqualityList.Create(_source);
          _source[0] = "blue";
       }
 

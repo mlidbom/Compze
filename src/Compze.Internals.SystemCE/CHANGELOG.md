@@ -4,6 +4,10 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.27.0-internal
+
+- **Breaking: `ListWithValueEquality<T>` is renamed `ImmutableValueEqualityList<T>`,** its sname now saying that it never changes. With it, `ToListWithValueEquality()` is renamed `ToImmutableValueEqualityList()`, and the class of the `Create` method that collection expressions call, `ListWithValueEquality`, is renamed `ImmutableValueEqualityList`. Declare a member that is to have value equality as `ImmutableValueEqualityList<T>` itself, never as an `IReadOnlyList<T>` or another interface it implements, and never rely on its equality through one: an interface says nothing about equality, so nothing keeps a `List<T>`, which equals only itself, out of such a member, silently breaking the value equality of the class or record holding it.
+
 ## 0.26.0-internal
 
 - **`ToLowerInvariantIntentional()`, on `string`,** with `using Compze.Internals.SystemCE;`: exactly what .NET's `ToLowerInvariant()` returns, for where lower case is the form the string is wanted in, such as configuration keys, heading anchors and file names. The .NET analyzers' rule CA1308, "Normalize strings to uppercase", warns at every `ToLowerInvariant()`, taking it to be a normalization for comparing; a call of this method says the lower case is wanted, with no suppression at the call, and the rule goes on catching lower-casing done to compare. To compare while ignoring case, use the `*OrdinalIgnoreCase` methods, such as `EqualsOrdinalIgnoreCase`, instead.
