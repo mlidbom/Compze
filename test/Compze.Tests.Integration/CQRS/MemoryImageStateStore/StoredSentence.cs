@@ -11,7 +11,8 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>A sentence note, much reduced: a second taggregate class, for a unit of work that holds one class and looks up another.</summary>
 class StoredSentence : Taggregate<StoredSentence, IStoredSentenceTevent, StoredSentenceTevent, IStoredSentenceTevent<IStoredSentenceTevent>, StoredSentenceTevent<StoredSentenceTevent>>,
-                       ISnapshotable<StoredSentence, StoredSentenceSnapshot>
+                       ISnapshotable<StoredSentence, StoredSentenceSnapshot>,
+                       IStoredNote
 {
    public StoredSentence(TaggregateDependencies dependencies) : base(dependencies) {}
 

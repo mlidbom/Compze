@@ -7,6 +7,11 @@ namespace Compze.Teventive.TaggregateStores;
 public interface ITaggregateStoreBulkReader : ITaggregateStoreReader
 {
    ///<summary>A reference to every <typeparamref name="TTaggregate"/> that the store keeping the class holds, in no particular order.</summary>
+   ///<remarks><typeparamref name="TTaggregate"/> may be an interface or a base class: it reads a taggregate of every kept class assignable to<br/>
+   /// it, such as both the vocab and the sentence notes through an <c>INote</c> that the two classes implement. The kept classes that are<br/>
+   /// <typeparamref name="TTaggregate"/>s must all be kept by one store, the one it asks.<br/>
+   /// The memory image state store reads through any interface or base class. The tevent store does only when one class alone of those<br/>
+   /// declared for it is a <typeparamref name="TTaggregate"/>, since a history doesn't say which class it is the history of.</remarks>
    ///<remarks>No order, because putting millions of taggregates in one would cost every call more than many callers spend on what they<br/>
    /// read. A caller that needs an order sorts the collection itself.</remarks>
    ///<remarks>The store as it was at the call. Inside a unit of work, the unit of work's view: the taggregates it has added are included,<br/>

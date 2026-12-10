@@ -13,7 +13,8 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>A vocab note, much reduced: a taggregate that a memory image state store keeps as its state.</summary>
 class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTevent, IStoredVocabTevent<IStoredVocabTevent>, StoredVocabTevent<StoredVocabTevent>>,
-                    ISnapshotable<StoredVocab, StoredVocabSnapshot>
+                    ISnapshotable<StoredVocab, StoredVocabSnapshot>,
+                    IStoredNote
 {
    ///<summary>The vocab's routing, for a class derived from the vocab to extend.</summary>
    protected static readonly TeventRouting<StoredVocab, IStoredVocabTevent> Appliers = DeclareAppliers(it => it
