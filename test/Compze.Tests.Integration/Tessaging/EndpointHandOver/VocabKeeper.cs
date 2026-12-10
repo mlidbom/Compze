@@ -54,13 +54,12 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
                .Register(Singleton.For<ComponentWhoseDisposalPassesThroughAGate>().CreatedBy(() => new ComponentWhoseDisposalPassesThroughAGate(_containerDisposal)));
 
    protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
-      .ForTommand<AppendToTheMeaning>((tommand, unitOfWork) =>
+      .ForTommand<AppendToTheMeaning>(async (tommand, unitOfWork) =>
       {
-         _triesToAppend.AwaitPassThrough();
+         await _triesToAppend.AwaitPassThroughAsync();
          if(_failsEveryTryToAppend()) throw new InvalidOperationException($"This instance fails every try to append {tommand.Number} to the meaning.");
-         var vocab = unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(_vocabId);
+         var vocab = await unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdateAsync<StoredVocab>(_vocabId);
          vocab.ChangeMeaning(vocab.Meaning + tommand.Number);
-         return Task.CompletedTask;
       });
 
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
