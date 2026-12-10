@@ -19,10 +19,10 @@ namespace Website.Teventive.Taggregates
 {
    namespace NoCollision3
    {
+      interface IName : ITevent;
+
       class Unhelpful
       {
-         interface IName : ITevent;
-
          public void IllustrateTeventListening()
          {
             IBestEffortTeventHandlerRegistrar registrar = null!;
