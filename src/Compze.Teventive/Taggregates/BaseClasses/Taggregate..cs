@@ -1,6 +1,6 @@
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.Internals.SystemCE.ReactiveCE;
+using Compze.SystemCE.ReactiveCE;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive._internal;
 using Compze.Teventive._private.Implementation;

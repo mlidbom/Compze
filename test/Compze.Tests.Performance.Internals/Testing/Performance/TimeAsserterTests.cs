@@ -1,6 +1,6 @@
 using Compze.Internals.Testing.Performance;
+using Compze.SystemCE;
 using Compze.Tests.Infrastructure;
-using Compze.Internals.SystemCE;
 using Compze.xUnitBDD;
 using Compze.Threading;
 using Compze.Threading.Testing;

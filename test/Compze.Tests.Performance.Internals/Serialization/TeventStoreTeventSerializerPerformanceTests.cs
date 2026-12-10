@@ -1,4 +1,5 @@
 using Compze.DependencyInjection;
+using Compze.SystemCE;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;
@@ -6,7 +7,6 @@ using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.TeventStore.Abstractions._internal;
 

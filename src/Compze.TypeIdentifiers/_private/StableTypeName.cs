@@ -1,6 +1,6 @@
 using System.Reflection;
 using System.Reflection.Metadata;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 
 namespace Compze.TypeIdentifiers._private;
 

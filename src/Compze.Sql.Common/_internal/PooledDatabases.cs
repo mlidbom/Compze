@@ -1,7 +1,7 @@
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemCE.CollectionsCE.GenericCE;
 using Compze.Threading.ResourceAccess;
 
 namespace Compze.Sql.Common._internal;

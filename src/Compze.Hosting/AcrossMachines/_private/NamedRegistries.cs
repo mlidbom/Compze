@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemCE.CollectionsCE.GenericCE;
 
 namespace Compze.Hosting.AcrossMachines._private;
 

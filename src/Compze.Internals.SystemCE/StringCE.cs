@@ -5,14 +5,9 @@ namespace Compze.Internals.SystemCE;
 ///<summary>Contains extensions on <see cref="string"/></summary>
 public static partial class StringCE
 {
-   public static string Join(this IEnumerable<string> @this) => string.Join("", @this.ToArray());
-
    ///<summary>returns true if me is null, empty or only whitespace</summary>
    [ContractAnnotation("null => true")]
    public static bool IsNullEmptyOrWhiteSpace(this string? @this) => string.IsNullOrWhiteSpace(@this);
-
-   /// <summary>Delegates to <see cref="string.Join(string,string[])"/> </summary>
-   public static string Join(this IEnumerable<string> @this, string separator) => string.Join(separator, @this);
 
    /// <summary>
    /// The string without the lines that <paramref name="predicate"/> matches, its lines ending in <see cref="Environment.NewLine"/>.<br/>

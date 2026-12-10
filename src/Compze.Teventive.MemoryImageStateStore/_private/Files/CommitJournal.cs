@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Compze.Contracts;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 

@@ -1,8 +1,8 @@
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.LinqCE;
+using Compze.SystemCE;
 using Compze.Tessaging;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;

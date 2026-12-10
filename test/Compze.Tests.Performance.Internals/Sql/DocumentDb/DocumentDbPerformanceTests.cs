@@ -1,3 +1,4 @@
+using Compze.SystemCE;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;
@@ -5,7 +6,6 @@ using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.DependencyInjection;
-using Compze.Internals.SystemCE;
 
 
 namespace Compze.Tests.Performance.Internals.Sql.DocumentDb;

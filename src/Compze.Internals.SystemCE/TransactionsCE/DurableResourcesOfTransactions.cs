@@ -1,8 +1,7 @@
 using System.Transactions;
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
 using Compze.Contracts;
+using Compze.SystemCE.CollectionsCE.GenericCE;
 using Compze.Threading.ResourceAccess;
-using static Compze.Contracts.Contract;
 
 namespace Compze.Internals.SystemCE.TransactionsCE;
 

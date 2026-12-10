@@ -1,3 +1,4 @@
+using Compze.SystemCE;
 using Compze.Tests.Infrastructure.Teventive;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Abstractions;
@@ -12,11 +13,9 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.TeventRefactoring.Migrations;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Contracts;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations.Tevents;
-using Compze.Teventive;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
 
 namespace Compze.Tests.Performance.Internals.CQRS.TeventRefactoring.Migrations;

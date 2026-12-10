@@ -4,6 +4,12 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.23.2-alpha
+
+- **Built against Compze.SystemCE 0.1.0-beta,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), where the conveniences of Compze.Internals.SystemCE that it uses moved. Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.29.0-internal (was 0.28.0-internal), Compze.TypeIdentifiers 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.20.1-alpha (was 0.20.0-alpha), Compze.Tessaging.Abstractions 0.20.1-alpha (was 0.20.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.23.1-alpha
 
 - **Its taggregate stores publish their taggregates' tevents through a publisher of Tessaging's own,** since `IUnitOfWorkTeventPublisher` and `IIndependentTeventPublisher` refuse a taggregate's tevent as of Compze.Tessaging 0.44.0-alpha: upgrade Compze.Tessaging.Abstractions, Compze.Tessaging and Compze.Teventive together. The publication is the same: the participation handlers, then an exactly-once tevent's outbox rows, in the unit of work's transaction. CompzeTeventive0007's message says that the publisher refuses the tevent.

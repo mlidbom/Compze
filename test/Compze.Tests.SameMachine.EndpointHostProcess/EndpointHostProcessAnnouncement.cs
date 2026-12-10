@@ -1,6 +1,6 @@
 using System.IO.Pipes;
 using Compze.Hosting.SameMachine;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 using Compze.Tessaging.Endpoints.Discovery;
 
 namespace Compze.Tests.SameMachine.EndpointHostProcess;

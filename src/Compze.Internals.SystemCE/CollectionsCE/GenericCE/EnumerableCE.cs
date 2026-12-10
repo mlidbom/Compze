@@ -17,10 +17,4 @@ public static class EnumerableCE
 
    ///<summary>Returns a sequence of types matching the supplied type arguments</summary>
    public static IEnumerable<Type> OfTypes<T1, T2, T3, T4, T5>() => OfTypes<T1, T2, T3, T4>().Append(typeof(T5));
-
-   extension<T>(IEnumerable<T> @this)
-   {
-      ///<summary>A <see cref="ImmutableValueEqualityList{T}"/> holding the items of this sequence, in the order it gives them.</summary>
-      public ImmutableValueEqualityList<T> ToImmutableValueEqualityList() => new([..@this]);
-   }
 }

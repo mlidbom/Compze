@@ -1,6 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
-using Compze.Internals.SystemCE;
-using Compze.TypeIdentifiers._private;
+using Compze.SystemCE;
 
 namespace Compze.TypeIdentifiers._private;
 

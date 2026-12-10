@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
+using Compze.SystemCE;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Threading.Tasks;

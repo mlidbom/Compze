@@ -1,5 +1,5 @@
 using Compze.Contracts;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;

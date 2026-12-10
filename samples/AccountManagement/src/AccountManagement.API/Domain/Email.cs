@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 
 namespace AccountManagement.Domain;
 

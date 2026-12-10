@@ -4,14 +4,13 @@ using System.Diagnostics.CodeAnalysis;
 using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DocumentDb.Exceptions;
 using Compze.Abstractions;
+using Compze.SystemCE.CollectionsCE.GenericCE;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.Interning;
 using Compze.Abstractions.Serialization._internal;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE;
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
 
 namespace Compze.DocumentDb._private;
 
@@ -57,7 +56,7 @@ sealed class DocumentDb : IDocumentDb
 
       //Things such as TimeZone etc can cause roundtripping serialization to result in different values from the original so don't cache the read string. Cache the result of serializing it again.
       //performance: Try to find a way to remove the need to do this so that we can get rid of the overhead of an extra serialization.
-      persistentTDocuments.GetOrAddDefault(found.GetType())[idString] = _serializer.Serialize(found);
+      persistentTDocuments.GetOrAddNewValue(found.GetType())[idString] = _serializer.Serialize(found);
 
       value = found;
       return true;
@@ -96,7 +95,7 @@ sealed class DocumentDb : IDocumentDb
       if(!MutateKey(idString, type, inserting: true, mutation => _sqlLayer.Add(row, mutation)))
          throw new AttemptToSaveAlreadyPersistedValueException(idString, value);
 
-      persistentValues.GetOrAddDefault(value.GetType())[idString] = serializedDocument;
+      persistentValues.GetOrAddNewValue(value.GetType())[idString] = serializedDocument;
    }
 
    public static string GetIdString(object id) => id.ToStringNotNull().ToUpperInvariant().TrimEnd(' ');
@@ -116,7 +115,7 @@ sealed class DocumentDb : IDocumentDb
 
    void UpdateDocument(string key, TypeId type, string serialized, Dictionary<Type, Dictionary<string, string>> persistentValues)
    {
-      var originals = persistentValues.GetOrAddDefault(type.Type);
+      var originals = persistentValues.GetOrAddNewValue(type.Type);
       if(originals.TryGetValue(key, out var original) && original == serialized) return;
 
       // A low-level update can arrive without a prior GetForUpdate. Establish that this key has a
