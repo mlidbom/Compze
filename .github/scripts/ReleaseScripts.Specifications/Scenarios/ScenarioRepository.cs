@@ -30,7 +30,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 
    static readonly string FilesFromCompze = Path.Combine(AppContext.BaseDirectory, "ScenarioRepositoryFiles");
 
-   /// <summary>The scenario's folder, which holds this repository, <see cref="Root"/>, and everything else of the scenario's.</summary>
+   /// <summary>The scenario's folder, which holds this repository, <see cref="ScenarioGitRepository.Root"/>, and everything else of the scenario's.</summary>
    readonly string _scenarioFolder;
 
    /// <summary>The temporary folder of the scripts the scenario runs, which holds what they keep there, such as their clones of Compze's other release repositories.</summary>
