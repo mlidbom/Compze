@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.7.17-alpha
 
+- **A first load inside a unit of work no longer waits for a connection only other units of work can give back:** a load reads on a connection pool of its own on the database, which the server shows as "Compze memory image loads": one connection, the load's transaction's. It read on the pool units of work hold their transactions' connections from.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.18.0-alpha (was 0.17.5-alpha), Compze.Sql.MicrosoftSql 0.13.5-alpha (was 0.13.4-alpha), Compze.Teventive.MemoryImageStateStore 0.21.0-alpha (was 0.20.8-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.7.16-alpha

@@ -7,10 +7,16 @@ namespace Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 ///<summary>A memory image state store's tables in one database's SQL: implemented for SQL Server, PostgreSQL and MySQL, each in a<br/>
 /// package of its own, on the connection pool of the domain database. See the tables' design, the-memory-image-state-store-in-tables.md<br/>
 /// in Compze's dev_docs.</summary>
-///<remarks>What runs outside any transaction runs on a connection of its own when the caller suppresses the ambient transaction;<br/>
-/// what runs inside one runs on the transaction's connection. The layer itself suppresses nothing.</remarks>
+///<remarks>The writes run on the domain database's pool, on the ambient transaction's connection. The reads of a load run on a pool of the<br/>
+/// layer's own on the database, whose connections the server shows as <see cref="ApplicationNameOfTheLoadsConnections"/>'s, in the load's<br/>
+/// transaction of its own: a first load runs at the store's first use, which may be in a unit of work, and a unit of work holds a connection<br/>
+/// of the domain database's pool until it completes. From that pool, the load would wait for a connection while units of work hold every<br/>
+/// one, those waiting for the load included, until the pool timed out.</remarks>
 interface IMemoryImageStateStoreSqlLayer
 {
+   ///<summary>The name the database server shows for the connections of the pool the reads of a load run on.</summary>
+   const string ApplicationNameOfTheLoadsConnections = "Compze memory image loads";
+
    ///<summary>Hands <paramref name="eachRow"/> every committed row of the classes named <paramref name="classNames"/>, each as it is read,<br/>
    /// waiting for outstanding writes to settle first. Called in a read-committed transaction of its own, in which it keeps the rows from<br/>
    /// changing until the transaction ends. A snapshot read could miss a commit still under way on the database server.</summary>

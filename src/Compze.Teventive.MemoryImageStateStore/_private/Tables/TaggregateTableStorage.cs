@@ -60,17 +60,10 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    /// those still committing, and must hold that lock only for the load. In the caller's unit of work, which a first load may run in, the<br/>
    /// lock would last until that unit of work completed, so every other unit of work's write would wait for it as it prepared, while the<br/>
    /// caller might wait for a taggregate's lock one of them held: a deadlock no database can see. Only the reading thread is in the<br/>
-   /// transaction: the snapshots are deserialized, and the taggregates restored, outside it.</remarks>
-   public IReadOnlyList<TaggregateSnapshot> LoadAll() => _theTablesLock.WhileLoading(() =>
-   {
-      //bug: the read's transaction of its own takes a second connection from the domain database's pool, the pool units of work hold their
-      //   transactions' connections from. The first load runs at the store's first use, which may be in a unit of work that holds its
-      //   transaction's connection, and a lock other units of work wait for holding theirs, such as a tevent-store taggregate's lock:
-      //   with every connection held, the load gets none, and all wait until the pool times out. Those waiting at the loading monitor
-      //   may hold theirs too. Found 2026-11-27 while fixing the tevent stores' second connections, the same deadlock: see
-      //   Given_a_tevent_store_holding_a_user. No specification reproduces it yet.
-      return _loadCache is {} loadCache ? LoadThrough(loadCache) : LoadEveryRow();
-   });
+   /// transaction: the snapshots are deserialized, and the taggregates restored, outside it. The transaction's connection is of the SQL<br/>
+   /// layer's pool for loads, never of the domain database's pool, whose connections the units of work hold: see<br/>
+   /// <see cref="IMemoryImageStateStoreSqlLayer"/>.</remarks>
+   public IReadOnlyList<TaggregateSnapshot> LoadAll() => _theTablesLock.WhileLoading(() => _loadCache is {} loadCache ? LoadThrough(loadCache) : LoadEveryRow());
 
    ///<summary>Reads every row, and deserializes and restores each on the loading threads as it arrives.</summary>
    IReadOnlyList<TaggregateSnapshot> LoadEveryRow() =>

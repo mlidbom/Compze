@@ -17,6 +17,12 @@ namespace Compze.Teventive.MemoryImageStateStore.MySql._private;
 partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLayer
 {
    readonly IMySqlConnectionPool _connectionPool;
+
+   ///<summary>The pool of its own on the database that the reads of a load run on, of two connections: the load's transaction's, and one<br/>
+   /// for the check outside it that <see cref="EnsureTheSchemaIsInitialized"/> makes as the first load reads. See<br/>
+   /// <see cref="IMemoryImageStateStoreSqlLayer"/>.</summary>
+   readonly IMySqlConnectionPool _loadsConnectionPool;
+
    readonly MySqlSqlLayerSchemaManager _schemaManager;
    readonly IDatabaseProcessLocks _processLocks;
    readonly RunOnce _givingATableOfAnEarlierVersionItsSnapshotHash = new();
@@ -24,6 +30,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    internal MySqlMemoryImageStateStoreSqlLayer(IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks)
    {
       _connectionPool = connectionPool;
+      _loadsConnectionPool = connectionPool.APoolOfItsOwn(IMemoryImageStateStoreSqlLayer.ApplicationNameOfTheLoadsConnections, maxPoolSize: 2);
       _schemaManager = schemaManager;
       _processLocks = processLocks;
    }
@@ -67,7 +74,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)
    {
       EnsureTheSchemaIsInitialized();
-      _connectionPool.UseCommand(command =>
+      _loadsConnectionPool.UseCommand(command =>
       {
          command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)}) FOR SHARE;");
          ReadEachRow(command, eachRow);
@@ -78,7 +85,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> classNames)
    {
       EnsureTheSchemaIsInitialized();
-      return _connectionPool.UseCommand(command =>
+      return _loadsConnectionPool.UseCommand(command =>
       {
          command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)}) FOR SHARE;");
          return command.ExecuteReaderAndSelect(reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), new SnapshotHash(reader.GetFieldValue<byte[]>(2))));
@@ -96,14 +103,14 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _schemaManager.EnsureSchemaInitialized();
       _givingATableOfAnEarlierVersionItsSnapshotHash.RunIfFirstCall(() => TransactionScopeCe.SuppressAmbient(() =>
       {
-         if(Convert.ToInt64(_connectionPool.ExecuteScalar(TheSnapshotHashColumnExists), CultureInfo.InvariantCulture) == 0)
-            _connectionPool.ExecuteNonQuery(AddTheSnapshotHashColumn);
+         if(Convert.ToInt64(_loadsConnectionPool.ExecuteScalar(TheSnapshotHashColumnExists), CultureInfo.InvariantCulture) == 0)
+            _loadsConnectionPool.ExecuteNonQuery(AddTheSnapshotHashColumn);
       }));
    }
 
    ///<remarks>In commands of at most <see cref="IdsPerCommand"/> ids each, so that no command's text grows with the store.</remarks>
    public void ReadRows(IReadOnlyCollection<EntityId> ids, Action<TaggregateRow> eachRow) =>
-      _connectionPool.UseConnection(connection =>
+      _loadsConnectionPool.UseConnection(connection =>
       {
          foreach(var someIds in ids.Chunk(IdsPerCommand))
             connection.UseCommand(command =>

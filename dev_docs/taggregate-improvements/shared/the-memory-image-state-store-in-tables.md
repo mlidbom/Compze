@@ -162,6 +162,13 @@ What .NET's transactions do, verified on .NET 11 with Compze's participants:
   doubt. SQL Server takes a shared table lock, MySQL uses a locking read, and PostgreSQL takes a shared table lock
   before the SELECT takes its snapshot. The transaction is never the caller's, so that lock lasts only for the read: held
   until a caller's unit of work completed, it would keep every other unit of work from writing its rows as it prepared.
+- **The load reads on a connection pool of its own,** which the server shows as "Compze memory image loads": one
+  connection on SQL Server and PostgreSQL, two on MySQL, whose check of the hash column (below) runs outside the load's
+  transaction. A first load can run inside a unit of work, which holds a connection of the domain database's pool until
+  it completes. From that pool, the load waited for a second connection while units of work held every one, those
+  waiting for the load included, until the pool timed out. Found 2026-12-10 by
+  `A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory_image`, which runs on a pool of one connection
+  (topic 3db0645793aa402fa98d75c7ed524096, "Specify that Compze never holds one connection while waiting for another").
 - **`LoadFromStorage`** reads every row again, and reports a taggregate changed when the state its row holds isn't the state
   the store held, as the store's serializer and the consumer's options write state: the row's text is compared with what
   the store would write for the taggregate it held, and where it differs, the snapshot loaded from it is serialized too, as
