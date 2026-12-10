@@ -121,7 +121,7 @@ sealed class HandoverTopology : IAsyncDisposable
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle.ForTuery((AddTuery it) => new NumberResource { Value = it.Left + it.Right });
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
-         handle.ForTevent(async (INumberTevent.Published it, IUnitOfWorkResolver _) =>
+         handle.ForTevent(async (ICountTevent.Published it, IUnitOfWorkResolver _) =>
          {
             _topology.Happenings.Add(Began(it.Number));
             if(_topology._heldHandlings.TryGetValue(it.Number, out var held)) await held.Task.WaitAsync(Patience);

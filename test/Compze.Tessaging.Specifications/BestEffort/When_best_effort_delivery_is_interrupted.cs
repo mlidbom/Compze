@@ -135,7 +135,7 @@ public class When_best_effort_delivery_is_interrupted
       internal int Baselines;
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
-         handle.ForTevent((INumberTevent.Published _) => { Received.TrySetResult(); });
+         handle.ForTevent((ICountTevent.Published _) => { Received.TrySetResult(); });
       protected override void Declare(BestEffortEndpointBuilder endpoint) =>
          endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(BaselineTopology.PublisherId, (_, _) =>
          {

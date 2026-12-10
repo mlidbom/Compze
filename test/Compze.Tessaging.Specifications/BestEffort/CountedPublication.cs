@@ -2,17 +2,17 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
-///<summary>A number a best-effort specification publishes: which of its publications it is.</summary>
-public interface INumberTevent : IRemotableTevent
+///<summary>A count a best-effort specification publishes: which of its publications it is.</summary>
+public interface ICountTevent : IRemotableTevent
 {
    int Number { get; }
 
-   ///<summary>The specification published the number.</summary>
-   interface Published : INumberTevent;
+   ///<summary>The specification published the count.</summary>
+   interface Published : ICountTevent;
 }
 
 ///<summary>A published number that counts how often its <see cref="Payload"/> is read, and can fail its serialization.</summary>
-public class CountedPublication : INumberTevent.Published
+public class CountedPublication : ICountTevent.Published
 {
    int _payloadReads;
    string _payload = "";
