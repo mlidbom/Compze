@@ -67,6 +67,8 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
   stops on a fatal failure again, as before the workaround.
 - **Could replace it:** nothing on our side; a .NET whose completion knows the cancelled token in this race makes the
   workaround never fire.
+- **Also used by:** DbPool, from 0.31.0-alpha, in every asynchronous open of its own, the DbPool service's included:
+  the entry of the same name in mlidbom/Compze.DbPool's `dev_docs/hacks-and-fragile-ways.md`.
 
 ### Recognising SqlClient cancellation before a command is sent
 
