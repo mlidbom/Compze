@@ -9,8 +9,8 @@ applications. So:
   offers, and would its own code then be better than with our shortcut? Many requests belong in Compze; none is added
   because it is convenient for one consumer now. Magnus, 2026-11-16, on what to catch: "kitchen sink style types and/or
   methods crammed in to make JAStudio's life a bit easier, or even just to prevent refactorings in JAStudio that would
-  actually result in better code than the shortcuts our added stuff gave them." Compze.Internals.SystemCE is the
-  exception: see [the frameworks keep their public surface minimal](011-the-frameworks-keep-their-public-surface-minimal.md).
+  actually result in better code than the shortcuts our added stuff gave them." Compze.SystemCE and Compze.Internals.SystemCE
+  are the exception: see [the frameworks keep their public surface minimal](011-the-frameworks-keep-their-public-surface-minimal.md).
 - **Never judge a public type's guarantees, semantics or completeness by how Compze itself uses it.** "Nothing in
   Compze needs X" is no argument about public API: the callers that matter aren't in this repository. Surveying
   Compze's call sites tells you what Compze needs, never what a consumer may rely on.
