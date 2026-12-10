@@ -28,6 +28,25 @@ $script:SharedFeedPackageBaseAddress = "$($script:SharedFeedAddress)flatcontaine
 # The index of the whole shared feed that Sleet, the tool that writes the feed, keeps beside it.
 $script:SharedFeedPackageIndex = "$($script:SharedFeedAddress)sleet.packageindex.json"
 
+function InvokePublicFeedRequest {
+    # Invoke-WebRequest, with its parameters, retrying a request whose connection the feed dropped. nuget.org at times
+    # closes connections while 20 requests to it run at once: on 2026-12-10 two runs of C-SimulateRelease in a row failed
+    # on "An existing connection was forcibly closed by the remote host", and the third passed. A fourth dropped
+    # connection in a row fails, as any other error does at once.
+    #
+    # ForEach-Object -Parallel runs its block in runspaces of their own, which don't see this file's functions: such a block
+    # defines this one from its definition, as GetNuGetOrgRestorableVersionsMap's does.
+    $attempt = 1
+    while ($true) {
+        try { return Invoke-WebRequest @args }
+        catch [System.Net.Http.HttpRequestException] {
+            if ($attempt -ge 4) { throw }
+            Start-Sleep -Seconds $attempt
+            $attempt++
+        }
+    }
+}
+
 function GetPublishedVersionsMap($PackageNames) {
     # Returns a hashtable: package name -> its published versions, those on either public feed, normalized, lowercase and
     # in ascending semver order; an empty array for a package neither has.
@@ -61,11 +80,13 @@ function GetNuGetOrgRestorableVersionsMap($PackageNames) {
     # Fails when nuget.org can't be reached or answers with an error, rather than reporting the package as unpublished.
     # Queries in parallel.
     $nuGetOrgPackageBaseAddress = $script:NuGetOrgPackageBaseAddress
+    $invokePublicFeedRequest = ${function:InvokePublicFeedRequest}.ToString()
     $results = $PackageNames | Sort-Object -Unique | ForEach-Object -Parallel {
         $ProgressPreference = 'SilentlyContinue'
+        ${function:InvokePublicFeedRequest} = $using:invokePublicFeedRequest
         $name = $_
         # -SkipHttpErrorCheck: a never-published package answers 404, which is an answer, not a failure.
-        $response = Invoke-WebRequest -Uri "$($using:nuGetOrgPackageBaseAddress)$($name.ToLowerInvariant())/index.json" -SkipHttpErrorCheck -TimeoutSec 30
+        $response = InvokePublicFeedRequest -Uri "$($using:nuGetOrgPackageBaseAddress)$($name.ToLowerInvariant())/index.json" -SkipHttpErrorCheck -TimeoutSec 30
         if ($response.StatusCode -eq 404) { return [PSCustomObject]@{ Name = $name; Versions = @() } }
         if ($response.StatusCode -ne 200) { throw "nuget.org returned $($response.StatusCode) for $name" }
         [PSCustomObject]@{ Name = $name; Versions = @(($response.Content | ConvertFrom-Json).versions) }
@@ -83,7 +104,7 @@ function ReadSharedFeedVersionsMap {
     # Reads the feed's package index, which lists the whole feed in one small response. GitHub Pages serves it, and
     # caches each URL at its edge for 10 minutes, so the query string makes the URL one no earlier request cached: an index
     # cached before a release would lack the release.
-    $index = Invoke-WebRequest -Uri "$($script:SharedFeedPackageIndex)?as-of=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" -TimeoutSec 30
+    $index = InvokePublicFeedRequest -Uri "$($script:SharedFeedPackageIndex)?as-of=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" -TimeoutSec 30
     $packages = ($index.Content | ConvertFrom-Json -AsHashtable).packages
     $versionsByPackageName = @{} # Case-insensitive, as NuGet package ids are.
     foreach ($name in $packages.Keys) { $versionsByPackageName[$name] = @($packages[$name] | ForEach-Object { $_.ToLowerInvariant() }) }
@@ -105,7 +126,7 @@ function GetPublishedPackageFileUris([string]$PackageId, [string]$Version, [Vali
 function ReadPublishedPackageManifestXml([string]$PackageId, [string]$Version) {
     # The text of the manifest (the .nuspec) of a published version, from the public feed that has it.
     foreach ($uri in GetPublishedPackageFileUris $PackageId $Version 'nuspec') {
-        $response = Invoke-WebRequest -Uri $uri -SkipHttpErrorCheck -TimeoutSec 30
+        $response = InvokePublicFeedRequest -Uri $uri -SkipHttpErrorCheck -TimeoutSec 30
         if ($response.StatusCode -eq 404) { continue }
         if ($response.StatusCode -ne 200) { throw "$uri returned $($response.StatusCode)" }
         # Read as XML from the bytes: the shared feed serves a .nuspec as binary content, nuget.org as text.
@@ -125,11 +146,13 @@ function SavePublishedNupkgs($Packages, [string]$Directory) {
             Path = Join-Path $Directory "$($_.PackageName.ToLowerInvariant()).$($_.Version.ToLowerInvariant()).nupkg"
         }
     })
+    $invokePublicFeedRequest = ${function:InvokePublicFeedRequest}.ToString()
     $downloads | ForEach-Object -Parallel {
         $ErrorActionPreference = 'Stop'
         $ProgressPreference = 'SilentlyContinue'
+        ${function:InvokePublicFeedRequest} = $using:invokePublicFeedRequest
         foreach ($uri in $_.Uris) {
-            $response = Invoke-WebRequest -Uri $uri -OutFile $_.Path -PassThru -SkipHttpErrorCheck -TimeoutSec 60
+            $response = InvokePublicFeedRequest -Uri $uri -OutFile $_.Path -PassThru -SkipHttpErrorCheck -TimeoutSec 60
             if ($response.StatusCode -eq 200) { return }
             if ($response.StatusCode -ne 404) { throw "$uri returned $($response.StatusCode)" }
         }
