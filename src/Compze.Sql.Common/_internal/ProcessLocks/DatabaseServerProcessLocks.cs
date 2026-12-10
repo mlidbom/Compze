@@ -47,7 +47,8 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       _sessionsThatHoldLocks = sessionsThatHoldLocks;
    }
 
-   ///<summary>Whether the driver reported an interrupted keepalive as a database error during release.</summary>
+   ///<summary>Whether the driver reports a command that a cancellation interrupted as this database error, rather than as an<br/>
+   /// <see cref="OperationCanceledException"/>: a keepalive interrupted by the release, or a take interrupted by its caller's token.</summary>
    protected virtual bool IsCommandCancellation(DbException failure) => false;
 
    ///<summary>Creates the holder table, <see cref="Holders.TableName"/>, unless it exists: the engine's schema manager does, once.</summary>
@@ -138,24 +139,31 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    }
 
    ///<summary>A session that took the lock named <paramref name="lockName"/> while <paramref name="asking"/> held its asking lock, named<br/>
-   /// <paramref name="askingLockName"/>: or null if the lock's holder still held it once <paramref name="waitTimeout"/> had passed. However the<br/>
-   /// wait ends, it ends the ask: it releases the asking lock, which the server has released once the release returns, and throws<br/>
-   /// <paramref name="asking"/> away. Should the wait or the ask's end fail, it throws away the session that took the lock too, if one did,<br/>
-   /// and throws every failure: no hold is handed out while the ask may still be held.</summary>
+   /// <paramref name="askingLockName"/>: or null if the lock's holder still held it once <paramref name="waitTimeout"/> had passed. The ask is<br/>
+   /// held as a lock is (<see cref="DatabaseProcessLockSession"/>), so a ping keeps its session alive however long the wait lasts: what reaps<br/>
+   /// idle sessions, such as a cloud database gateway, would otherwise end it. However the wait ends, it ends the ask: it releases the asking<br/>
+   /// lock, which the server has released once the release returns. Should the wait or the ask's end fail, or the ask's session die meanwhile,<br/>
+   /// it throws away the session that took the lock too, if one did, and throws every failure: no hold is handed out while the ask may still<br/>
+   /// be held.</summary>
    async Task<TConnection?> SessionThatTookTheLockOnceAskedAsync(TConnection asking, string askingLockName, string lockName, string purpose, WaitTimeout waitTimeout, CancellationToken cancellationToken)
    {
+      Exception? theAsksSessionDied = null;
       TConnection? taken = null;
       var failures = new FailureGatherer();
+      //The ask's hold releases the ask with a statement as it is disposed: ending the asking session alone releases it only once the server
+      //notices the session's end. The outer run gathers what that disposal fails on, the inner what the wait fails on.
       await failures.RunAsync(async () =>
       {
-         taken = await SessionThatTookTheLockAsync(lockName, purpose, waitTimeout, cancellationToken).caf();
-         //Ending the asking session alone releases the ask only once the server notices the session's end.
-         await ReleaseAsync(asking, askingLockName).caf();
+         var ask = TheHoldOfTheLockOn(asking, askingLockName, sessionDeath => theAsksSessionDied = sessionDeath);
+         await using(ask.caf()) await failures.RunAsync(async () => taken = await SessionThatTookTheLockAsync(lockName, purpose, waitTimeout, cancellationToken).caf()).caf();
       }).caf();
-      await failures.RunAsync(() => _sessionsThatHoldLocks.ThrowAwayAsync(asking).AsTask()).caf();
+      if(theAsksSessionDied is {} sessionDeath) failures.Add(TheAskMayStillBeHeld(sessionDeath));
       if(failures.Count != 0 && taken is {} takenButNotHandedOut) await failures.RunAsync(() => _sessionsThatHoldLocks.ThrowAwayAsync(takenButNotHandedOut).AsTask()).caf();
       failures.ThrowIfAny($"Taking the database process lock \"{lockName}\" asking its holder to let go of it failed in several of its steps: waiting for the lock, ending the ask, and throwing away the session that took the lock.");
       return taken;
+
+      InvalidOperationException TheAskMayStillBeHeld(Exception sessionDeath) =>
+         new($"The database session that held this process's ask for the database process lock \"{lockName}\" died while it waited for the lock's holder to let go of it, so the server may hold the ask still. No hold is handed out while it may: holding the lock, this process would find its own ask, and let go of the lock to no one.", sessionDeath);
    }
 
    ///<remarks>On a connection of the database's own pool, outside any ambient transaction: the test and the read of the record hold no lock.</remarks>
@@ -245,6 +253,11 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          await using(record.caf()) await record.ExecuteNonQueryAsync(cancellationToken).caf();
          isHandedOut = true; //The caller owns the session now: it holds the lock by holding the session.
          return session;
+      }
+      catch(DbException failure) when(cancellationToken.IsCancellationRequested && IsCommandCancellation(failure))
+      {
+         //SqlClient reports a command that cancellationToken interrupted as a database error, not as a cancellation.
+         throw new OperationCanceledException(failure.Message, failure, cancellationToken);
       }
       finally
       {

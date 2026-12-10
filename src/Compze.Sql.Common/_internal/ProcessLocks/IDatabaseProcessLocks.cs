@@ -38,8 +38,11 @@ interface IDatabaseProcessLocks
    /// <paramref name="purpose"/> once the lock's holder lets go of it, which is what <see cref="WhoAsksForAsync"/> reads.</remarks>
    ///<remarks>The ask ends before this returns, however it ends: taken, refused, cancelled or failed. Before the hold is handed out, the server<br/>
    /// has released the asking lock, which ending its session alone does only once the server notices the session's end: a new holder that<br/>
-   /// watches for an ask would otherwise find its own meanwhile, and let go to no one. The asking session is then thrown away. Should ending<br/>
-   /// the ask fail, the take hands out no hold, and throws away the session that took the lock too, throwing every failure.</remarks>
+   /// watches for an ask would otherwise find its own meanwhile, and let go to no one. Should ending the ask fail, the take hands out no hold,<br/>
+   /// and throws away the session that took the lock too, throwing every failure.</remarks>
+   ///<remarks>While it asks, a ping keeps the asking session alive, as it keeps a held lock's, so that what reaps idle sessions, such as a<br/>
+   /// cloud database gateway, doesn't end the ask however long the wait: <paramref name="waitTimeout"/> may be minutes. Should the ping find<br/>
+   /// the session dead, the server may still hold the ask, so the take hands out no hold either, and throws.</remarks>
    Task<AskingTake> TryTakeAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, CancellationToken cancellationToken);
 
    ///<summary>Who asks for the lock named <paramref name="lockName"/>, with <see cref="TryTakeAskingItsHolderAsync"/>: what it asks for it for,<br/>

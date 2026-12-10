@@ -60,12 +60,16 @@ statements a second, which an endpoint that never hands over doesn't pay.
 2. Refused, it takes the asking lock, `Asking for Compze.Tessaging.Endpoint:{name}`, recording itself as its holder: "for
    running the endpoint Hub, once its holder lets go of it, by process 4242 (ClaudeTooling) on MACHINE, since …". While
    another process asks, it waits for that ask to end before it asks, within the same wait.
-3. It retries the endpoint's lock every 100 ms for the rest of `waitingAtMost`.
+3. It retries the endpoint's lock every 100 ms for the rest of `waitingAtMost`. The ask is held as a lock is, by a
+   `DatabaseProcessLockSession`, whose ping keeps the asking session alive every 30 seconds: covering the holder's whole
+   stop, `waitingAtMost` is over 2.5 minutes, near what reaps idle sessions waits, such as a cloud load balancer's idle
+   timeout of 4 minutes.
 4. However that ends, it ends the ask before it hands out a hold: it releases the asking lock with a statement, which the
-   server has done when it returns, then throws the asking session away. Ending the session alone would release the ask
-   only once the server noticed, and a new holder that watches could find its own ask meanwhile, and hand over to no one.
-   The wait, the release and the throw-away run through a `FailureGatherer`: should any fail, the session that took the
-   endpoint's lock is thrown away too, no hold is handed out, and every failure is thrown.
+   server has done when it returns, and the asking session goes back to its driver pool, holding no lock. Ending the
+   session alone would release the ask only once the server noticed, and a new holder that watches could find its own ask
+   meanwhile, and hand over to no one. The wait and the release run through a `FailureGatherer`: should either fail, or the
+   ping find the asking session dead, so that the server may still hold the ask, the session that took the endpoint's lock
+   is thrown away too, no hold is handed out, and every failure is thrown.
 
 What the take came to, `AskingTake` says: taken, refused once it had asked for how long, or refused without ever asking.
 Refused, the start throws `EndpointAlreadyRunningInAnotherProcessException`, naming the holder, and saying which: the
