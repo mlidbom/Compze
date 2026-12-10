@@ -108,6 +108,10 @@ What lets tessages cross between the parts of a system that don't share a contai
 through which the other endpoints reach it, and an identity that stays the same across processes and restarts.
 See [Endpoints](~/Compze/Tessaging/_docs/endpoints.md).
 
+### Type id
+The GUID by which Compze stores and sends a type, which the type's assembly maps it to in its type mapper: a type renamed or
+moved keeps it, so what was stored and sent before still reads as that type. [Type ids](~/Compze/TypeIdentifiers/_docs/type-ids.md)
+
 ### Scheduled tevent
 A plain exactly-once tevent an endpoint commits to publish once its UTC clock reaches a specified time. The
 publishing endpoint keeps it in its inbox until then. Publication selects the subscribers.
