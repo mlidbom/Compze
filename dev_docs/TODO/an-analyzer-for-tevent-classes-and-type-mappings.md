@@ -45,7 +45,25 @@ The design, and the alternatives weighed on the way to it, are in
   exception's message, and `TypeMapperSourceCodeGenerator` wrote a mapping file. Both were removed in `70e50b757`,
   "Cruft.", on 2026-03-21.
 
+### Refined by Magnus, 2026-12-10 (topic cd2aa15451e04f518b0fdaa37c658fb5)
+
+- **Turned on per assembly,** not for every assembly with an `IAssemblyTypeMapper`: an assembly such as Compze.Tessaging
+  maps its tessages and also holds many services, which never need ids. An assembly of values, such as the tooling's
+  contracts, turns it on, and then every type in it that can be a value needs an id: interfaces and abstract types
+  included, since an array or a generic over them is written with an id; an open generic needs `MapOpenGeneric`.
+- **The fix adds a line and never removes or changes an existing mapping.** Magnus: "Just take VERY great care that the
+  autofix never removes or modifies existing mappings. That would be Bad(TM)". A specification of the fix checks every
+  existing line byte for byte, odd formatting, comments and `ReadRetiredTypeAs` included.
+- **The exact rule of which types count goes to Magnus before it ships.**
+- **The tevent class rules decided on 2026-12-10** (one tevent interface per class, its base class declaring the
+  interface's parent) are what the class fix generates against.
+- **The round-trip diagnostic** was written against the Newtonsoft settings; Compze now serializes with its System.Text.Json
+  serializer, so it is redone against that.
+
 ## What it needs that Compze doesn't have yet
+
+Compze ships analyzers since 2026-12: `Compze.Teventive.Analyzers` and `Compze.Tessaging.Abstractions.Analyzers`.
+
 
 - An analyzer project, and its packaging in NuGet: inside Compze.Teventive's package, or one of its own.
 - FlexRef's handling of an analyzer reference within Compze's own build, where projects reference each other.
