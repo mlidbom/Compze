@@ -106,13 +106,19 @@ runs:
         # On Linux, sample machine load throughout the test run so a timeout can be checked against whether the box was
         # actually saturated: vmstat's `r` is the run-queue depth (threads wanting a CPU), `id` is idle CPU%. Against the
         # runner's logical-CPU count, sustained r far above it with id~0 is real oversubscription; r near or below it with
-        # idle to spare is not - a timeout is then a code defect, not a starved machine. vmstat (procps) is Linux-only, and
-        # the DB matrix that most stresses the box runs only on Linux anyway, so on Windows we just run the tests.
+        # idle to spare is not - a timeout is then a code defect, not a starved machine. vmstat (procps) is Linux-only: on
+        # Windows, Record-WindowsLoad.ps1 records the processors and, for each drive, how long its writes took, which the
+        # SQL Server LocalDB that the MsSql jobs run waits for.
         sample_load=false
+        record_windows_load=false
         if [ "$RUNNER_OS" = "Linux" ]; then
           sample_load=true
           vmstat -t 1 > vmstat-during-tests.log 2>&1 &
           vmstat_pid=$!
+        elif [ "$RUNNER_OS" = "Windows" ]; then
+          record_windows_load=true
+          pwsh -NoProfile -File .github/scripts/Record-WindowsLoad.ps1 -Csv "$RUNNER_TEMP/windows-load.csv" &
+          windows_load_pid=$!
         fi
 
         # errexit stays OFF for the rest of the step (GitHub runs bash with -e -o pipefail): the load summary below is
@@ -208,6 +214,12 @@ runs:
                }' vmstat-during-tests.log
           echo "----- busiest 10 samples by run-queue -----"
           awk '$1 ~ /^[0-9]+$/ && NR > 3' vmstat-during-tests.log | sort -k1,1 -nr | head -n 10
+        fi
+
+        if [ "$record_windows_load" = true ]; then
+          kill "$windows_load_pid" 2>/dev/null || true
+          echo "===== Machine load during the test run (Windows performance counters) ====="
+          pwsh -NoProfile -File .github/scripts/Show-WindowsLoad.ps1 -Csv "$RUNNER_TEMP/windows-load.csv"
         fi
 
         exit $test_exit
