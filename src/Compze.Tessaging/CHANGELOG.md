@@ -4,11 +4,14 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.44.1-alpha
+## 0.45.0-alpha
 
 - **New: `ExactlyOnceEndpointBuilder.WhenAskedToHandOver(Func<IRootResolver, CancellationToken, Task> work)`: work that an endpoint declared with `HandsOverBetweenProcesses` runs when another process asks for it, before it stops to hand itself over,** so that the application can stop what it runs through the endpoint outside its handlers, such as loops, timers or hosted services, as it does before calling `StopAsync`. Without it, such work learned of a hand-over only from `Stopped`, once the endpoint's container was disposed, and its publishes and sends during the stop were refused. The work runs while the endpoint still runs fully, so it can still publish and send, and the endpoint waits for it to end, however long it takes; its time counts against the asking process's `waitingAtMost`. Its cancellation token is cancelled once no process asks for the endpoint any more, as when the asking process gave up waiting, and once a stop that began meanwhile is forced. Once it has ended, the endpoint stops and hands itself over as before, whatever it threw, and `Stopped` faults with what it threw. Several run in the order declared, each whatever the ones before it threw. An ask during the endpoint's start interrupts the start, as before, without running the work. Declaring it without `HandsOverBetweenProcesses` is refused as the endpoint is built.
 - **A stop that an application begins while an endpoint runs its work when asked to hand over waits for that work,** within the stop's grace, and forcing the stop cancels the work's token. What the work threw, the stop reports, without being forced by it.
 - **A start that completes just as another process asks for the endpoint now throws, as one the ask interrupts earlier does,** where it could return as started while the endpoint handed itself over: an application never begins its work through an endpoint that then hands itself over without running its work when asked to hand over.
+
+## 0.44.1-alpha
+
 - **Built against Compze.SystemCE 0.1.0-beta,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities), where the conveniences of Compze.Internals.SystemCE that it uses moved. Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.29.0-internal (was 0.28.0-internal), Compze.TypeIdentifiers 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.20.1-alpha (was 0.20.0-alpha), Compze.Tessaging.Abstractions 0.20.1-alpha (was 0.20.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
