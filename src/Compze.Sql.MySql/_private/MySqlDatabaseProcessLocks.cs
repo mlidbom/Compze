@@ -48,6 +48,13 @@ sealed class MySqlDatabaseProcessLocks : DatabaseServerProcessLocks<MySqlConnect
       AddParameter(command, "LockName", NameOf(command, lockName));
    }
 
+   ///<remarks>IS_USED_LOCK answers the id of the session that holds the lock, or NULL when none does.</remarks>
+   protected override void SetUpTheTestOfWhetherHeld(DbCommand command, string lockName)
+   {
+      command.CommandText = "SELECT IS_USED_LOCK(@LockName) IS NOT NULL";
+      AddParameter(command, "LockName", NameOf(command, lockName));
+   }
+
    protected override string RecordTheHolderSql =>
       $"""
        INSERT INTO {Holders.TableName} ({Holders.LockName}, {Holders.Holder}) VALUES (@{Holders.LockName}, @{Holders.Holder})

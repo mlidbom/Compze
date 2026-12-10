@@ -49,6 +49,14 @@ sealed class MsSqlDatabaseProcessLocks : DatabaseServerProcessLocks<SqlConnectio
       AddParameter(command, "LockResource", ResourceOf(lockName));
    }
 
+   ///<remarks>APPLOCK_TEST answers 1 when the lock could be granted to this session now, and 0 when another session holds it. With the<br/>
+   /// <c>Session</c> owner it needs no transaction, and it takes nothing.</remarks>
+   protected override void SetUpTheTestOfWhetherHeld(DbCommand command, string lockName)
+   {
+      command.CommandText = "SELECT 1 - APPLOCK_TEST('public', @LockResource, 'Exclusive', 'Session')";
+      AddParameter(command, "LockResource", ResourceOf(lockName));
+   }
+
    protected override string RecordTheHolderSql =>
       $"""
        UPDATE {Holders.TableName} SET {Holders.Holder} = @{Holders.Holder} WHERE {Holders.LockName} = @{Holders.LockName};
