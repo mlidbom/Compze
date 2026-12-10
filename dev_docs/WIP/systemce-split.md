@@ -3,7 +3,7 @@
 Topic `088d0298ff9c4bf8853aa10467c27cac`. Magnus decided the split on 2026-12-10: what consumers can rely on moves into a
 new, stable release family, `Compze.SystemCE`, in the Compze.Utilities fproj; `Compze.Internals.SystemCE` stays in
 Compze as the internal kitchen sink, and may depend on the stable family. This document is step 1, the inventory, for his
-call. Nothing has moved yet.
+call. Magnus approved it on 2026-12-10 ("go"); what was built is under [As built](#as-built), at the end.
 
 **Recommended: 12 of `Compze.Internals.SystemCE`'s 72 public types move whole, and parts of 4 more: the string helpers,
 the TimeSpan factories, `ImmutableValueEqualityList<T>`, `FailureGatherer` and a few more. The rest stays.** A type
@@ -126,3 +126,21 @@ Compze.Utilities' Must, xUnitMatrix and Threading.Testing keep private copies of
 there (`dev_docs/moving-in-from-compze.md` in Compze.Utilities). Must's `StringCE` copy is mostly the ordinal helpers, and
 xUnitMatrix's is `CartesianProduct`. Whether they take the new family instead is a question of their own dependencies, for
 after this release.
+
+## As built
+
+- **Compze.SystemCE 0.1.0-beta,** a release family of its own in Compze.Utilities (branch `systemce-split` there). Beta: most
+  of it is years old and settled, while `FailureGatherer` is days old and some snames are marked `review-naming:`.
+- **The move changed a few things on the way,** each in the package's CHANGELOG.md:
+  - `Through`, `Until` and `By` are in `IntCE`, with the other conveniences on `int`, so `using Compze.SystemCE;` brings them.
+    Their class in `LinqCE` would have shared the sname `EnumerableCE` with Compze.Internals.SystemCE's, and been ambiguous
+    wherever both namespaces are imported.
+  - `Through` and `Until` end at the ends of `int`, counting in a `long`; `By(0)` throws.
+  - `GetOrAddDefault` is `GetOrAddNewValue`: it adds `new TValue()`, never `default`. CA1711 refuses an sname ending in `New`.
+  - `SimpleObservable<T>` and `Disposable` are sealed, and `SimpleObservable`'s type parameter is `T`, not `TTevent`.
+  - `FailureGatherer` awaits with `ConfigureAwait(false)`, marked `review:` at each await: the family stays below
+    Compze.Threading, where `caf()` is, so that every library may use it.
+- **In Compze:** Compze.Internals.SystemCE depends on Compze.SystemCE. Compze.TypeIdentifiers maps Compze.SystemCE's
+  `ImmutableValueEqualityList<T>` by the GUID it had, so stored data reads back as before.
+- **The rules** that named Compze.Internals.SystemCE as the home of small conveniences name both packages, in Compze and in
+  Compze.Utilities.
