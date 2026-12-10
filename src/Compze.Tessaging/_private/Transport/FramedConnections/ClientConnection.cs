@@ -124,14 +124,24 @@ sealed class ClientConnection : IAsyncDisposable
    {
       using var opening = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
       using var patience = PoolFreeTimer.Schedule(PatienceForOpeningAndNegotiating, opening.Cancel);
-      var stream = WithinThePatience(opening, "the connect to complete", OpenStream);
-      //The stream is read and written with blocking calls, which only disposing it ends.
-      using(opening.Token.Register(stream.Dispose))
+      //hack: flake-hunt instrumentation, never merged.
+      var started = System.Diagnostics.Stopwatch.GetTimestamp();
+      this.Log().Debug($"FLAKE-HUNT opening connection {_introduction.ConnectionNumber} to {_address}");
+      try
       {
-         var window = WithinThePatience(opening, "the endpoint to answer the negotiation", _ => ExchangeFraming.NegotiateAsClient(stream, _introduction));
-         _state.Update(() => { _window = window; });
+         var stream = WithinThePatience(opening, "the connect to complete", OpenStream);
+         //The stream is read and written with blocking calls, which only disposing it ends.
+         using(opening.Token.Register(stream.Dispose))
+         {
+            var window = WithinThePatience(opening, "the endpoint to answer the negotiation", _ => ExchangeFraming.NegotiateAsClient(stream, _introduction));
+            _state.Update(() => { _window = window; });
+         }
+         return stream;
       }
-      return stream;
+      finally
+      {
+         this.Log().Debug($"FLAKE-HUNT opening connection {_introduction.ConnectionNumber} to {_address} ended after {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:F0} ms");
+      }
    }
 
    ///<summary>Runs <paramref name="step"/> of opening the connection, and turns its end by the patience running out into a<br/>

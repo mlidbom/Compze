@@ -41,8 +41,43 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    ExactlyOnceEndpoint _publisher = null!;
    ExactlyOnceEndpoint _subscriber = null!;
 
+   //hack: flake-hunt instrumentation, never merged: a test that takes longer than SlowTest fails with what the process looked like
+   //   every half second while it ran, and the first one in the process dumps it while it is still slow.
+   static readonly TimeSpan SlowTest = TimeSpan.FromSeconds(7);
+   static int _hasDumped;
+   readonly System.Diagnostics.Stopwatch _sinceConstruction = System.Diagnostics.Stopwatch.StartNew();
+   readonly List<string> _samples = [];
+   readonly ManualResetEventSlim _isDone = new();
+   Thread? _watchdog;
+
+   void Watch()
+   {
+      while(!_isDone.Wait(500))
+      {
+         Record(Sample());
+         if(_sinceConstruction.Elapsed > SlowTest && Environment.GetEnvironmentVariable("FLAKE_HUNT_DUMP") == "true" && Interlocked.Exchange(ref _hasDumped, 1) == 0)
+            Record($"{DateTime.UtcNow:HH:mm:ss.fff} dump written: {Compze.Tests.Infrastructure.Diagnostics.TestProcessDump.Write("flake-hunt slow scheduling test").FullName}");
+      }
+   }
+
+   void Record(string sample)
+   {
+      lock(_samples) _samples.Add(sample);
+   }
+
+   static string Sample()
+   {
+      using var process = System.Diagnostics.Process.GetCurrentProcess();
+      return $"{DateTime.UtcNow:HH:mm:ss.fff} pool threads {ThreadPool.ThreadCount}, pending {ThreadPool.PendingWorkItemCount}, completed {ThreadPool.CompletedWorkItemCount}, "
+           + $"process threads {process.Threads.Count}, process cpu {process.TotalProcessorTime.TotalMilliseconds:F0} ms, "
+           + $"gc pauses {GC.GetTotalPauseDuration().TotalMilliseconds:F0} ms, gen2 collections {GC.CollectionCount(2)}";
+   }
+
    protected override async Task InitializeAsyncInternal()
    {
+      FlakeHuntSlowSqlClientOperations.EnsureSubscribed();
+      _watchdog = new Thread(Watch) { IsBackground = true, Name = "flake-hunt watchdog" };
+      _watchdog.Start();
       BuildHost();
       await _publisher.StartAsync();
    }
@@ -269,8 +304,22 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal()
    {
-      try { await _host.DisposeAsync(); }
-      finally { await _root.DisposeAsync(); }
+      try
+      {
+         try { await _host.DisposeAsync(); }
+         finally { await _root.DisposeAsync(); }
+      }
+      finally
+      {
+         _isDone.Set();
+         _watchdog?.Join();
+      }
+
+      if(_sinceConstruction.Elapsed > SlowTest)
+      {
+         lock(_samples)
+            throw new TimeoutException($"FLAKE-HUNT: the test took {_sinceConstruction.Elapsed.TotalSeconds:F1} s. Every half second:{Environment.NewLine}{string.Join(Environment.NewLine, _samples)}");
+      }
    }
 
    void Participate(INumberTevent.Published tevent, IUnitOfWorkResolver scope)

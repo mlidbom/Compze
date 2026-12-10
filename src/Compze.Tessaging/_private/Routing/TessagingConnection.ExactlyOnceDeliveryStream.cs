@@ -164,7 +164,10 @@ partial class TessagingConnection
 #pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the waits hold no thread-pool thread.
          //Freshly computed per attempt: sender-side stranding can punch a hole below the pending tessage
          //between attempts, and a refused attempt heals exactly by redeclaring the predecessor the durable rows now name.
+         //hack: flake-hunt instrumentation, never merged.
+         this.Log().Debug($"FLAKE-HUNT reading the predecessor of tessage {pending.TessageId} to endpoint {_connection.EndpointInformation.Id}");
          var predecessorSequenceNumber = _tessageStorage.GetDeliveryStreamPredecessorSequenceNumberAsync(_connection.EndpointInformation.Id, pending.DeliveryStreamSequenceNumber._assert().NotNull().Value, _connection._cancellationSource.Token).GetAwaiter().GetResult();
+         this.Log().Debug($"FLAKE-HUNT posting tessage {pending.TessageId} to endpoint {_connection.EndpointInformation.Id} at {_connection.RemoteAddress}");
          try
          {
             _connection._transportMessagePoster.PostAsync(pending, _connection.RemoteAddress, predecessorSequenceNumber, _connection._cancellationSource.Token).GetAwaiter().GetResult();

@@ -68,11 +68,11 @@ jobs:
       fail-fast: false
       max-parallel: 8
       matrix:
-        runner: [1, 2, 3, 4, 5, 6, 7, 8]
-        os: [ubuntu-latest]
-        persistence: [PgSql]
+        runner: [1, 2, 3, 4]
+        os: [windows-latest]
+        persistence: [MsSql]
         di: [Microsoft]
-        transport: [NamedPipes]
+        transport: [NamedPipes, Tcp]
 
     name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.transport }})"
 
@@ -102,21 +102,21 @@ jobs:
           --health-retries 10
 
     env:
-      HUNTED_TEST_PROJECT: test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj
+      HUNTED_TEST_PROJECT: test/Compze.Tessaging.Specifications/Compze.Tessaging.Specifications.csproj
       # Empty runs every test of the project. Otherwise dotnet test's --filter, such as FullyQualifiedName~When_a_thing_happens:
       # a hunt of a few tests of a big project then runs them many more times in a job's time.
-      HUNTED_TEST_FILTER: ""
+      HUNTED_TEST_FILTER: "FullyQualifiedName~When_an_endpoint_schedules_a_tevent"
       # Empty, or an environment variable for the test process, NAME=value, which dotnet test's --environment sets: such as
       # DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1, with which CI runs the specifications that hold every thread-pool thread.
-      HUNTED_TEST_ENVIRONMENT: ""
-      RUNS_PER_RUNNER: "20"
+      HUNTED_TEST_ENVIRONMENT: "FLAKE_HUNT_DUMP=true"
+      RUNS_PER_RUNNER: "60"
       # No run starts after this many minutes, so that a hunt of many short runs leaves time to analyze its dumps before the job's timeout.
-      HUNT_MINUTES: "40"
+      HUNT_MINUTES: "35"
       # "true": the whole project runs over and over in a second test process while the hunt lasts, so that the hunted tests meet
       # the load the rest of the project puts on the runner in CI. Each run then starts from the state the last one left.
-      LOAD_WHILE_HUNTING: "false"
+      LOAD_WHILE_HUNTING: "true"
       SLOWEST_TESTS_PER_RUN: "3"
-      RUNTIME_ASYNC: "true"
+      RUNTIME_ASYNC: "false"
       COMPOSABLE_MACHINE_SLOWNESS: "5.0"
       COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
