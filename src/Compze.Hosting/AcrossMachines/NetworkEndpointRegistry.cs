@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using Compze.Hosting.AcrossMachines._private;
@@ -36,7 +37,9 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    readonly IAwaitableThreadShared<Participation> _participation = IAwaitableThreadShared.New(new Participation());
    readonly CancellationTokenSource _disposing = new();
    readonly Task _participating;
-   bool _theServerIsKnownNotToBeThere;
+   ///<summary>Reports to the log the attempts to connect that find the server not there once per run of them, rather than at every<br/>
+   /// attempt, every <see cref="PauseBetweenAttemptsToConnect"/>: the first, and each later one that fails another way.</summary>
+   readonly IFailuresReportedOncePerRun _attemptsThatFindTheServerNotThere;
 
    ///<summary>Opens the registry named <paramref name="registryName"/> on the <see cref="EndpointRegistryServer"/> that<br/>
    /// listens at <paramref name="registryServerListensAt"/>: an <see cref="IPEndPoint"/>, or a <see cref="DnsEndPoint"/> for a<br/>
@@ -47,6 +50,7 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
    {
       _registryName = registryName;
       _registryServerListensAt = registryServerListensAt;
+      _attemptsThatFindTheServerNotThere = IFailuresReportedOncePerRun.New(failure => this.Log().Warning($"The registry '{_registryName}' has no connection to its registry server at {_registryServerListensAt}: {WhyTheServerIsNotThere(failure)}. It lists no endpoints until it has one, and tries to connect every {PauseBetweenAttemptsToConnect.TotalSeconds} s; the log reports again only an attempt that fails another way."));
       _participating = Task.RunOnDedicatedThreadAsync(ParticipateUntilDisposed);
    }
 
@@ -107,15 +111,15 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
          }
          catch(SocketException noConnection) //Nothing listens at the address, or the network has no way to it.
          {
-            NoteThatTheServerIsNotThere($"no connection could be made: {noConnection.Message}");
+            NoteThatTheServerIsNotThere(noConnection);
          }
          catch(IOException connectionEnded) //The server stopped or its process ended, or its machine vanished and the operating system gave the connection up.
          {
-            NoteThatTheServerIsNotThere($"the connection ended: {connectionEnded.Message}");
+            NoteThatTheServerIsNotThere(connectionEnded);
          }
-         catch(TimeoutException) //Nothing answered the connect: the server's machine is not there, or a firewall drops the connect.
+         catch(TimeoutException nothingAnswered) //Nothing answered the connect: the server's machine is not there, or a firewall drops the connect.
          {
-            NoteThatTheServerIsNotThere($"nothing answered a connect within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds");
+            NoteThatTheServerIsNotThere(nothingAnswered);
          }
 
          _disposing.Token.WaitHandle.WaitOne(PauseBetweenAttemptsToConnect);
@@ -172,19 +176,27 @@ public sealed class NetworkEndpointRegistry : IEndpointRegistryAndAnnouncer, IAs
       }
    }
 
-   ///<summary>Logs that the server is not there the first time an attempt finds it so, not on every attempt: an attempt is<br/>
-   /// made every second for as long as it is away. Logs nothing while this registry is being disposed: what ends its<br/>
+   ///<summary>Reports that an attempt found the server not there, failing with <paramref name="failure"/>, once per run of such attempts<br/>
+   /// (<see cref="_attemptsThatFindTheServerNotThere"/>). Reports nothing while this registry is being disposed: what ends its<br/>
    /// connection then is the disposal, which says nothing of the server.</summary>
-   void NoteThatTheServerIsNotThere(string why)
+   void NoteThatTheServerIsNotThere(Exception failure)
    {
-      if(_disposing.IsCancellationRequested || _theServerIsKnownNotToBeThere) return;
-      _theServerIsKnownNotToBeThere = true;
-      this.Log().Warning($"The registry '{_registryName}' has no connection to its registry server at {_registryServerListensAt}: {why}. It lists no endpoints until it has one, and tries to connect every {PauseBetweenAttemptsToConnect.TotalSeconds} s.");
+      if(_disposing.IsCancellationRequested) return;
+      _attemptsThatFindTheServerNotThere.Report(failure);
    }
+
+   ///<summary>Why an attempt that failed with <paramref name="failure"/> found the server not there, for the log.</summary>
+   static string WhyTheServerIsNotThere(Exception failure) => failure switch
+   {
+      SocketException => $"no connection could be made: {failure.Message}",
+      IOException => $"the connection ended: {failure.Message}",
+      TimeoutException => $"nothing answered a connect within {VanishedMachineDetection.PatienceForTheConnect.TotalSeconds:0} seconds",
+      _ => throw new UnreachableException($"An attempt to connect that failed with {failure.GetType()} isn't one that finds the server not there.")
+   };
 
    void NoteThatTheServerIsThere()
    {
-      _theServerIsKnownNotToBeThere = false;
+      _attemptsThatFindTheServerNotThere.ARoundSucceeded();
       this.Log().Info($"The registry '{_registryName}' is connected to its registry server at {_registryServerListensAt}.");
    }
 
