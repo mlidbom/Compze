@@ -4,9 +4,13 @@ All notable changes to Compze.DependencyInjection.Autofac will be documented in 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.10.1-alpha
+## 0.11.0-alpha
 
 - **Disposing a lifetime scope whose components fail to dispose, several of them, throws an `AggregateException` whose message says so,** where its message was .NET's default, "One or more errors occurred." What is thrown, and in what order, is unchanged: the disposal goes through Compze.Internals.SystemCE's `FailureGatherer`.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.20.0-alpha (was 0.19.1-alpha), Compze.Internals.SystemCE 0.28.0-internal (was 0.24.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.10.1-alpha
+
 - **A registration of a lifestyle the adapter doesn't know fails with an `ArgumentOutOfRangeException` that names the `registrations` argument,** where it named `Lifestyle`, which is no parameter.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.24.0-internal (was 0.22.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
