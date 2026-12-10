@@ -6,15 +6,15 @@ using System.Xml.Linq;
 namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>
-/// A package in a <see cref="ScenarioRepository"/>, laid out as Compze's are: its project folder, <c>src/&lt;PackageId&gt;</c>, with its<br/>
+/// A package in a <see cref="ReleaseRepository"/>, laid out as Compze's are: its project folder, <c>src/&lt;PackageId&gt;</c>, with its<br/>
 /// project file, which states its <see cref="Version"/>, its <c>CHANGELOG.md</c>, and a source file. Its members change those files, as<br/>
 /// a developer would; the scenario commits the changes.
 /// </summary>
 public sealed partial class ScenarioPackage
 {
-   readonly ScenarioRepository _repository;
+   readonly ReleaseRepository _repository;
 
-   internal ScenarioPackage(ScenarioRepository repository, string id, string version)
+   internal ScenarioPackage(ReleaseRepository repository, string id, string version)
    {
       _repository = repository;
       Id = id;
@@ -43,7 +43,7 @@ public sealed partial class ScenarioPackage
    /// <summary>The version the package's project file states.</summary>
    public string Version => VersionElement().Match(_repository.ReadFile(ProjectFile)).Groups[1].Value;
 
-   /// <summary>The release tag of the package's <see cref="Version"/>, <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>.</summary>
+   /// <summary>The release tag of the package's <see cref="Version"/> as Compze tags its releases, <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>.</summary>
    public string ReleaseTag => $"{Id}/v{Version}";
 
    /// <summary>Changes the package's code: a file it ships.</summary>

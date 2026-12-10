@@ -4,10 +4,15 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// The small throwaway git repository a scenario builds, laid out as Compze's: packages under <c>src</c>, each with its project file,<br/>
 /// its version and its changelog, release tags, and a copy of Compze's release scripts and DevScripts, which work on the repository<br/>
 /// they are in. What the scenario publishes goes to its own <see cref="PublicFeedsStandIn"/>, which the scripts read as the public<br/>
-/// feeds. Lives in a folder under the temporary folder, which <see cref="Dispose"/> deletes.
+/// feeds, and what they would read of GitHub, its own <see cref="GitHubStandIn"/>. A scenario may add Compze's other release<br/>
+/// repositories (<see cref="AddOtherReleaseRepository"/>), and a repository that uses Compze's packages<br/>
+/// (<see cref="AddConsumerRepository"/>). All of it lives in a folder under the temporary folder, which <see cref="Dispose"/> deletes.
 /// </summary>
-public sealed class ScenarioRepository : IDisposable
+public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 {
+   /// <summary>The repository Compze's packages name in their manifests.</summary>
+   static readonly Uri CompzeUrl = new("https://github.com/mlidbom/Compze.git");
+
    /// <summary>The folder, in the repository, of what the scenarios add to run the scripts: not Compze's, and not committed.</summary>
    const string HarnessFolder = "scenario-harness";
 
@@ -20,20 +25,30 @@ public sealed class ScenarioRepository : IDisposable
    /// </summary>
    const string BuildWidePropertiesFile = "CompzePackagesFromOtherRepositories.props";
 
-   static readonly TimeSpan GitTimeout = TimeSpan.FromMinutes(1);
-
    /// <summary>Long enough for the release checks to evaluate the packages' projects with MSBuild, and to build and run the post-release binding check.</summary>
    static readonly TimeSpan ScriptTimeout = TimeSpan.FromMinutes(5);
 
    static readonly string FilesFromCompze = Path.Combine(AppContext.BaseDirectory, "ScenarioRepositoryFiles");
 
-   readonly PublicFeedsStandIn _publicFeeds = PublicFeedsStandIn.Start();
-   readonly Dictionary<string, ScenarioPackage> _packages = [];
+   /// <summary>The scenario's folder, which holds this repository, <see cref="Root"/>, and everything else of the scenario's.</summary>
+   readonly string _scenarioFolder;
+
+   /// <summary>The temporary folder of the scripts the scenario runs, which holds what they keep there, such as their clones of Compze's other release repositories.</summary>
+   readonly string _temporaryFolder;
+
+   readonly GitHubStandIn _gitHub;
    readonly SortedDictionary<string, string> _buildWideProperties = new(StringComparer.Ordinal);
 
-   public ScenarioRepository()
+   public ScenarioRepository() : this(Path.Combine(Path.GetTempPath(), $"release-scripts-scenario-{Guid.NewGuid():N}"), PublicFeedsStandIn.Start()) {}
+
+   ScenarioRepository(string scenarioFolder, PublicFeedsStandIn publicFeeds)
+      : base(Path.Combine(scenarioFolder, "Compze"), CompzeUrl, publicFeeds, Path.Combine(scenarioFolder, "Temp"),
+             "/.github/scripts/*", $"!/{AcknowledgedUnreleasedChangesFile}", "/DevScripts/", "/nupkgs/", "/release/", $"/{HarnessFolder}/")
    {
-      Root = Path.Combine(Path.GetTempPath(), $"release-scripts-scenario-{Guid.NewGuid():N}");
+      _scenarioFolder = scenarioFolder;
+      _temporaryFolder = Path.Combine(scenarioFolder, "Temp");
+      Directory.CreateDirectory(_temporaryFolder);
+      _gitHub = GitHubStandIn.Start(Path.Combine(scenarioFolder, "GitHub"));
       CopyFolder(FilesFromCompze, Root);
       CopyFolder(Path.Combine(AppContext.BaseDirectory, "ScenarioHarness"), Path.Combine(Root, HarnessFolder));
 
@@ -42,24 +57,12 @@ public sealed class ScenarioRepository : IDisposable
       WriteFile("Directory.Build.targets", "<Project>", $"""  <Import Project="{BuildWidePropertiesFile}" />""", "</Project>");
       WriteBuildWideProperties();
       WriteFile(AcknowledgedUnreleasedChangesFile, "# Acknowledged unreleased changes: one line per package, <PackageId> <full commit id> <reason>.");
+      // As Compze's, which records the packages it retired: none, to begin with.
+      WriteFile("RetiredNuGetPackageIds.txt", "# Package identities Compze no longer publishes under, one line per retired id: <retired package id> -> <what replaced it>");
       // The binding check's project takes its Compze.Contracts version from Compze's build files, which the repository's own don't have.
       WriteFile(".github/scripts/PostReleaseBindingCheck/Directory.Build.props", "<Project>", """  <Import Project="CompzePackagesFromOtherRepositories.props" />""", "</Project>");
-
-      Git("init", "--quiet", "--initial-branch=main");
-      foreach(var (name, value) in new[]
-                                   {
-                                      ("user.name", "A release scripts scenario"), ("user.email", "scenario@example.invalid"),
-                                      ("commit.gpgsign", "false"), ("tag.gpgsign", "false"),
-                                      ("core.hooksPath", ".git/no-hooks")
-                                   })
-         Git("config", name, value);
-      File.WriteAllLines(Path.Combine(Root, ".git", "info", "exclude"),
-                         ["/.github/scripts/*", $"!/{AcknowledgedUnreleasedChangesFile}", "/DevScripts/", "/nupkgs/", "/release/", $"/{HarnessFolder}/"]);
       Commit("The repository");
    }
-
-   /// <summary>The repository's root folder.</summary>
-   public string Root { get; }
 
    /// <summary>
    /// Sets an MSBuild property for every project, in the build-wide file that Directory.Build.targets imports: such as<br/>
@@ -74,24 +77,6 @@ public sealed class ScenarioRepository : IDisposable
    void WriteBuildWideProperties() =>
       WriteFile(BuildWidePropertiesFile, ["<Project>", "  <PropertyGroup>", .._buildWideProperties.Select(property => $"    <{property.Key}>{property.Value}</{property.Key}>"), "  </PropertyGroup>", "</Project>"]);
 
-   /// <summary>The packages under <c>src</c>.</summary>
-   public IReadOnlyCollection<ScenarioPackage> Packages => _packages.Values;
-
-   /// <summary>Adds a package under <c>src</c>, at <paramref name="version"/>, with a changelog whose one section is that version's.</summary>
-   public ScenarioPackage AddPackage(string id, string version = "1.0.0")
-   {
-      var package = new ScenarioPackage(this, id, version);
-      _packages.Add(id, package);
-      return package;
-   }
-
-   /// <summary>Commits every change in the repository.</summary>
-   public void Commit(string message)
-   {
-      Git("add", "--all");
-      Git("commit", "--quiet", "--message", message);
-   }
-
    /// <summary>
    /// Releases the packages at the commit checked out, as Create Releases does: publishes each at its version, then tags the version,<br/>
    /// <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>.
@@ -102,17 +87,6 @@ public sealed class ScenarioRepository : IDisposable
       foreach(var package in packages) TagTheRelease(package);
    }
 
-   /// <summary>Publishes each package at its version, packed from the commit checked out, to the public feeds, and tags nothing.</summary>
-   public void Publish(params ScenarioPackage[] packages)
-   {
-      foreach(var package in packages) AssertIsCommitted(package);
-      var packed = Path.Combine(Root, HarnessFolder, $"packed-{Guid.NewGuid():N}");
-      RunPowerShell(["-File", Path.Combine(HarnessFolder, "Pack-ScenarioPackages.ps1"), "-RepositoryRoot", Root, "-OutputDirectory", packed, "-PackageId", string.Join(',', packages.Select(package => package.Id))])
-        .Succeeded($"Packing {string.Join(", ", packages.Select(package => package.Id))}");
-      foreach(var package in packages) _publicFeeds.Publish(package.Id, package.Version, File.ReadAllBytes(Path.Combine(packed, $"{package.Id}.{package.Version}.nupkg")));
-      Directory.Delete(packed, recursive: true);
-   }
-
    /// <summary>Tags the package's version, <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>, at the commit checked out, and publishes nothing.</summary>
    public void TagTheRelease(ScenarioPackage package)
    {
@@ -120,19 +94,14 @@ public sealed class ScenarioRepository : IDisposable
       Git("tag", package.ReleaseTag);
    }
 
-   /// <summary>A release is of what is committed: a scenario that releases a package it hasn't committed is a scenario's mistake.</summary>
-   void AssertIsCommitted(ScenarioPackage package)
-   {
-      if(Git("status", "--porcelain", "--", package.ProjectFolder).Output.Count > 0)
-         throw new InvalidOperationException($"The scenario releases {package.Id} with changes it hasn't committed. Commit them first.");
-   }
+   /// <summary>
+   /// Adds the repository of another of Compze's release repositories, <c>https://github.com/mlidbom/&lt;<paramref name="name"/>&gt;</c>,<br/>
+   /// such as Compze.Utilities, as the scenario's <see cref="GitHubStandIn"/> serves it.
+   /// </summary>
+   public OtherReleaseRepository AddOtherReleaseRepository(string name) => new(name, PublicFeeds, _gitHub, _temporaryFolder);
 
-   /// <summary>Removes the package's folder: the package leaves the repository, as Compze's DbPool and Threading did.</summary>
-   public void Remove(ScenarioPackage package)
-   {
-      Directory.Delete(Path.Combine(Root, package.ProjectFolder), recursive: true);
-      _packages.Remove(package.Id);
-   }
+   /// <summary>Adds a repository that uses Compze's packages, as Deskmancer does, which restores them from the scenario's public feeds.</summary>
+   public ConsumerRepository AddConsumerRepository() => new(Path.Combine(_scenarioFolder, "Consumer"), PublicFeeds.NuGetOrgServiceIndex, Path.Combine(Root, "global.json"));
 
    /// <summary>
    /// Packs every package and runs the release checks, as Create Releases' pack job does: <c>C-Pack -CI</c>, then<br/>
@@ -149,8 +118,19 @@ public sealed class ScenarioRepository : IDisposable
    /// PowerShell, but that it neither asks GitHub whether a release is still publishing nor builds: <c>C-Pack</c> packs as<br/>
    /// <c>Pack-ScenarioPackages.ps1</c> does.
    /// </summary>
-   public ScriptRun RunDevScriptsCommand(string commandLine) =>
-      new(RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine]));
+   public ScriptRun RunDevScriptsCommand(string commandLine) => new(RunDevScriptsCommandLine(commandLine));
+
+   /// <summary>
+   /// Runs <c>C-Get-CompzeUpgradeReport</c> in <paramref name="consumer"/>, as a person runs it there with this repository's DevScripts,<br/>
+   /// as <see cref="RunDevScriptsCommand"/> runs a command. What the report's restore downloads goes to a NuGet global packages folder<br/>
+   /// of the scenario's own, so that the scenario's packages never reach this machine's.
+   /// </summary>
+   public UpgradeReportRun RunUpgradeReport(ConsumerRepository consumer) =>
+      new(new ScriptRun(RunDevScriptsCommandLine($"Set-Location -LiteralPath '{consumer.Root}'; C-Get-CompzeUpgradeReport",
+                                                 new Dictionary<string, string> { ["NUGET_PACKAGES"] = Path.Combine(_scenarioFolder, "NuGetPackages") })));
+
+   ProgramRun RunDevScriptsCommandLine(string commandLine, IReadOnlyDictionary<string, string>? environment = null) =>
+      RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine], environment);
 
    /// <summary>Acknowledges the package's changes since its release up to the commit checked out, with <c>C-Acknowledge-UnreleasedChanges</c>.</summary>
    public void AcknowledgeUnreleasedChanges(ScenarioPackage package, string reason) =>
@@ -165,36 +145,30 @@ public sealed class ScenarioRepository : IDisposable
       if(run.ExitCode != 0) throw new InvalidOperationException($"{commandLine} failed:{Environment.NewLine}{run.PrintedText}");
    }
 
-   /// <summary>The full id of the commit checked out.</summary>
-   public string HeadCommit() => Git("rev-parse", "HEAD").Output.Single();
-
-   /// <summary>The files that differ from the commit checked out, as <c>git status --porcelain</c> lists them.</summary>
-   public IReadOnlyList<string> ChangedFiles() => Git("status", "--porcelain").Output;
-
-   /// <summary>Writes <paramref name="lines"/> to the file at <paramref name="path"/>, a path from the repository's root.</summary>
-   public void WriteFile(string path, params string[] lines)
-   {
-      var file = Path.Combine(Root, path);
-      Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-      File.WriteAllText(file, string.Join(Environment.NewLine, lines) + Environment.NewLine);
-   }
-
-   /// <summary>The text of the file at <paramref name="path"/>, a path from the repository's root, with its lines ending in <c>\n</c>.</summary>
-   public string ReadFile(string path) => File.ReadAllText(Path.Combine(Root, path)).ReplaceLineEndings("\n");
-
    public void Dispose()
    {
-      _publicFeeds.Dispose();
+      PublicFeeds.Dispose();
+      _gitHub.Dispose();
       // Git writes its objects read-only, which Windows doesn't delete.
-      foreach(var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
-      Directory.Delete(Root, recursive: true);
+      foreach(var file in Directory.EnumerateFiles(_scenarioFolder, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
+      Directory.Delete(_scenarioFolder, recursive: true);
    }
 
-   ProgramRun Git(params string[] arguments) => ProgramRun.Of("git", arguments, Root, GitTimeout).Succeeded($"git {string.Join(' ', arguments)}");
-
-   ProgramRun RunPowerShell(IEnumerable<string> arguments) =>
+   /// <summary>
+   /// Runs PowerShell in the repository with the scenario's stand-ins in place of the public feeds and GitHub, and with the scenario's<br/>
+   /// temporary folder as its own.
+   /// </summary>
+   ProgramRun RunPowerShell(IEnumerable<string> arguments, IReadOnlyDictionary<string, string>? environment = null) =>
       ProgramRun.Of("pwsh", ["-NoProfile", "-NonInteractive", ..arguments], Root, ScriptTimeout,
-                    new Dictionary<string, string> { [PublicFeedsStandIn.EnvironmentVariable] = _publicFeeds.Address });
+                    new Dictionary<string, string>
+                    {
+                       [PublicFeedsStandIn.EnvironmentVariable] = PublicFeeds.Address,
+                       ["TEMP"] = _temporaryFolder,
+                       ["TMP"] = _temporaryFolder,
+                       ["TMPDIR"] = _temporaryFolder
+                    }.Concat(_gitHub.EnvironmentOfTheScripts)
+                     .Concat(environment ?? new Dictionary<string, string>())
+                     .ToDictionary());
 
    static void CopyFolder(string source, string destination)
    {

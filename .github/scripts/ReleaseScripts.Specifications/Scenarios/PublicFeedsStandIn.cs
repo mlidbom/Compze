@@ -12,7 +12,7 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// A local web server that stands in for the public feeds, nuget.org and the shared feed, for one scenario: it serves what the<br/>
 /// scenario published, as the feeds' package content APIs lay it out, at the paths the release scripts' <c>lib/PublicFeeds.ps1</c><br/>
 /// reads when <see cref="EnvironmentVariable"/> names its <see cref="Address"/>. What a scenario publishes is on nuget.org, and the<br/>
-/// shared feed is empty, as it is once nuget.org serves every release.
+/// shared feed is empty, as it is once nuget.org serves every release. A restore reads its nuget.org at <see cref="NuGetOrgServiceIndex"/>.
 /// </summary>
 sealed class PublicFeedsStandIn : IDisposable
 {
@@ -30,6 +30,13 @@ sealed class PublicFeedsStandIn : IDisposable
       builder.Logging.ClearProviders();
       builder.WebHost.UseUrls("http://127.0.0.1:0");
       _server = builder.Build();
+      // A restore needs only the package content API, which NuGet's service index calls the package base address.
+      _server.MapGet("/nuget.org/v3/index.json", (HttpRequest request) =>
+                        Results.Json(new Dictionary<string, object>
+                                     {
+                                        ["version"] = "3.0.0",
+                                        ["resources"] = new[] { new Dictionary<string, string> { ["@id"] = $"{request.Scheme}://{request.Host}/nuget.org/v3-flatcontainer/", ["@type"] = "PackageBaseAddress/3.0.0" } }
+                                     }));
       _server.MapGet("/nuget.org/v3-flatcontainer/{id}/index.json", (string id) =>
                         _nupkgs.TryGetValue(id, out var versions)
                            ? Results.Json(new { versions = versions.Keys.OrderBy(it => it, StringComparer.Ordinal).ToArray() })
@@ -45,6 +52,9 @@ sealed class PublicFeedsStandIn : IDisposable
 
    /// <summary>The server's address, such as <c>http://127.0.0.1:50123/</c>.</summary>
    public string Address { get; }
+
+   /// <summary>The service index of its nuget.org, which a NuGet.config names as a package source.</summary>
+   public string NuGetOrgServiceIndex => $"{Address}nuget.org/v3/index.json";
 
    public static PublicFeedsStandIn Start() => new();
 
