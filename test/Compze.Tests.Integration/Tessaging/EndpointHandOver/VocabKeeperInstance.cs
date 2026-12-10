@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -12,6 +13,7 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using Compze.Threading;
+using Compze.Threading.Testing;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 
@@ -24,18 +26,33 @@ sealed class VocabKeeperInstance : IAsyncDisposable
 
    internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost)
    {
-      _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost);
+      _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal);
       Endpoint = _declaration.Build(root.CreateCloneContainerBuilder(), new Environment());
    }
 
    internal ExactlyOnceEndpoint Endpoint { get; }
 
+   ///<summary>The gate the disposal of the endpoint's container waits to pass through: open, unless a specification closes it to hold that disposal.</summary>
+   internal IThreadGate ContainerDisposal { get; } = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "the disposal of a VocabKeeper's container");
+
    ///<inheritdoc cref="VocabKeeper.QuestionReadOnceClaimed"/>
    internal string? QuestionReadOnceClaimed => _declaration.QuestionReadOnceClaimed;
+
+   ///<inheritdoc cref="VocabKeeper.MeaningReadOnceClaimed"/>
+   internal string? MeaningReadOnceClaimed => _declaration.MeaningReadOnceClaimed;
 
    ///<summary>Adds a vocab with <paramref name="vocabId"/> and <paramref name="question"/>, in a unit of work of the endpoint's own.</summary>
    internal void AddAVocab(EntityId vocabId, string question) =>
       Endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork => StoredVocab.Create(unitOfWork.Resolve<ITaggregateStoreUpdater>(), vocabId, question));
+
+   ///<summary>Changes the meaning of the vocab with <paramref name="vocabId"/> to <paramref name="meaning"/>, in a unit of work of the endpoint's<br/>
+   /// own, which runs <paramref name="whilePreparingTheCommit"/> as its transaction prepares to commit: while the store's write is under way.</summary>
+   internal void ChangeTheMeaning(EntityId vocabId, string meaning, Action whilePreparingTheCommit) =>
+      Endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
+      {
+         unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(vocabId).ChangeMeaning(meaning);
+         new VolatileLambdaTransactionParticipant(onPrepare: whilePreparingTheCommit).EnsureEnlistedInAnyAmbientTransaction();
+      });
 
    public ValueTask DisposeAsync() => Endpoint.DisposeAsync();
 

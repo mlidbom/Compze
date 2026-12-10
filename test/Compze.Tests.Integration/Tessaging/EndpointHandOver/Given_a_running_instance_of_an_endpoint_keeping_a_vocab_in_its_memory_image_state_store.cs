@@ -1,6 +1,8 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Internals.Testing;
+using Compze.Internals.Testing.Utilities.Awaiting;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Endpoints.Exceptions;
@@ -8,6 +10,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
+using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -78,6 +81,76 @@ public abstract class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in
             _theSecond.QuestionReadOnceClaimed.Must().Be("taberu");
 
          [PCT] public async Task disposing_the_first_throws_nothing() => await TheFirst.DisposeAsync();
+      }
+
+      ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose: as the first hands<br/>
+      /// itself over, its container's disposal is held in that component until half a second has passed, five times as long as the other<br/>
+      /// instance waits between its tries to claim the endpoint.</summary>
+      public class when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_is_slow_to_dispose : that_hands_over_between_processes
+      {
+         readonly VocabKeeperInstance _theSecond;
+         TaskStatus _theSecondsStartHalfASecondIntoTheDisposal;
+
+         public when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_is_slow_to_dispose() => _theSecond = AnotherInstance(WaitTimeout.Seconds(30));
+
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            TheFirst.ContainerDisposal.Close();
+            Task starting = Task.CompletedTask;
+            try
+            {
+               starting = _theSecond.Endpoint.StartAsync();
+               await TheFirst.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
+               await Task.Delay(TimeSpan.FromMilliseconds(500));
+               _theSecondsStartHalfASecondIntoTheDisposal = starting.Status;
+            }
+            finally
+            {
+               TheFirst.ContainerDisposal.Open();
+               await starting;
+            }
+         }
+
+         [PCT] public void the_second_has_not_claimed_the_endpoint_while_the_firsts_container_is_being_disposed() =>
+            _theSecondsStartHalfASecondIntoTheDisposal.Must().Be(TaskStatus.WaitingForActivation);
+
+         [PCT] public void the_second_runs_once_the_firsts_container_is_disposed() => _theSecond.Endpoint.IsRunning.Must().BeTrue();
+      }
+
+      ///<summary>A unit of work of the first changes the vocab's meaning, and its commit is held while it prepares, with the store's write under<br/>
+      /// way. Another instance that hands over then starts, and once the first has begun to hand itself over, the commit goes on.</summary>
+      public class when_another_instance_that_hands_over_starts_while_a_unit_of_work_of_the_first_changing_the_vocab_commits : that_hands_over_between_processes
+      {
+         readonly VocabKeeperInstance _theSecond;
+         bool _theSecondHadStartedBeforeTheCommitWentOn;
+
+         public when_another_instance_that_hands_over_starts_while_a_unit_of_work_of_the_first_changing_the_vocab_commits() => _theSecond = AnotherInstance(WaitTimeout.Seconds(30));
+
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            var committing = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
+            var unitOfWork = TaskCE.RunOnDedicatedThreadAsync(() => TheFirst.ChangeTheMeaning(VocabId, "to eat", whilePreparingTheCommit: () => committing.AwaitPassThrough()));
+            Task starting = Task.CompletedTask;
+            try
+            {
+               await committing.AwaitQueueLengthEqualToAsync(1);
+               starting = _theSecond.Endpoint.StartAsync();
+               await TheFirst.Endpoint.PollAwaitAsync(it => !it.IsRunning, timeout: WaitTimeout.Seconds(10));
+               _theSecondHadStartedBeforeTheCommitWentOn = starting.IsCompleted;
+            }
+            finally
+            {
+               committing.Open();
+               await unitOfWork;
+               await starting;
+            }
+         }
+
+         [PCT] public void the_second_has_not_started_while_the_firsts_store_is_still_writing() => _theSecondHadStartedBeforeTheCommitWentOn.Must().BeFalse();
+
+         [PCT] public void the_seconds_first_load_once_claimed_reads_the_meaning_the_unit_of_work_committed() => _theSecond.MeaningReadOnceClaimed.Must().Be("to eat");
       }
    }
 

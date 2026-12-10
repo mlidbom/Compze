@@ -7,22 +7,26 @@ using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using Compze.Threading;
+using Compze.Threading.Testing;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 
 ///<summary>An exactly-once endpoint whose container keeps vocabs in a memory image state store in the endpoint's domain database. The store<br/>
 /// waits for no other memory image to release its tables, so its first load fails at once while another holds them. That first load runs<br/>
-/// once the endpoint is claimed, reading the vocab with the id the declaration is given, and the declaration records the question it read.<br/>
-/// It hands over between processes if it is given how long to wait for that.</summary>
+/// once the endpoint is claimed, reading the vocab with the id the declaration is given, and the declaration records what it read.<br/>
+/// It hands over between processes if it is given how long to wait for that. The disposal of its container waits to pass through the gate it<br/>
+/// is given, so a specification can hold that disposal (<see cref="ComponentWhoseDisposalPassesThroughAGate"/>).</summary>
 sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpointIdentity
 {
    readonly EntityId _vocabId;
    readonly WaitTimeout? _handOverWaitingAtMost;
+   readonly IThreadGate _containerDisposal;
 
-   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost)
+   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal)
    {
       _vocabId = vocabId;
       _handOverWaitingAtMost = handOverWaitingAtMost;
+      _containerDisposal = containerDisposal;
    }
 
    public static string Name => nameof(VocabKeeper);
@@ -32,18 +36,34 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    /// such vocab.</summary>
    internal string? QuestionReadOnceClaimed { get; private set; }
 
+   ///<summary>The meaning of the vocab the store's first load read once the endpoint was claimed, as <see cref="QuestionReadOnceClaimed"/>.</summary>
+   internal string? MeaningReadOnceClaimed { get; private set; }
+
    protected override void RegisterComponents(IComponentRegistrar registrar) =>
       registrar.RequireIntegrationTestTypeMappings()
                .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                     .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")));
+                                                     .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")))
+               .Register(Singleton.For<ComponentWhoseDisposalPassesThroughAGate>().CreatedBy(() => new ComponentWhoseDisposalPassesThroughAGate(_containerDisposal)));
 
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {
       if(_handOverWaitingAtMost is {} waitingAtMost) endpoint.HandsOverBetweenProcesses(waitingAtMost);
       endpoint.OnceClaimed((resolver, _) =>
       {
-         QuestionReadOnceClaimed = resolver.Resolve<ITaggregateStoreReader>().TryGet<StoredVocab>(_vocabId, out var vocab) ? vocab.Question : null;
+         resolver.Resolve<ComponentWhoseDisposalPassesThroughAGate>(); //Created, so that the container disposes it.
+         if(!resolver.Resolve<ITaggregateStoreReader>().TryGet<StoredVocab>(_vocabId, out var vocab)) return Task.CompletedTask;
+         QuestionReadOnceClaimed = vocab.Question;
+         MeaningReadOnceClaimed = vocab.Meaning;
          return Task.CompletedTask;
       });
    }
+}
+
+///<summary>A component of an endpoint's container whose disposal waits to pass through <paramref name="gate"/>: a specification holds the<br/>
+/// container's disposal by closing the gate.</summary>
+sealed class ComponentWhoseDisposalPassesThroughAGate(IThreadGate gate) : IDisposable
+{
+   readonly IThreadGate _gate = gate;
+
+   public void Dispose() => _gate.AwaitPassThrough();
 }
