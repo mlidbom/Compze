@@ -914,6 +914,9 @@ function C-Get-CompzeUpgradeReport {
         $itsReleases = "$($Release.Repository.Name)'s releases"
         if (-not $ProjectAtTheRelease) {
             $versionChecked = FindVersionTheBindingCheckChecked $Release.PackageId $Release.Version $PackageLeftBehind.PackageId
+            # bug: advises a downgrade when the version checked is older than the one the solution has, as "The release of
+            #   Compze.Must 0.15.0-alpha checked it at 0.24.0-internal: upgrade it to that version too" for a solution with
+            #   Compze.Internals.SystemCE 0.26.0-internal. An older version checked says nothing of whether the newer pairs.
             if ($versionChecked -and [semver]$versionChecked -ne [semver]$PackageLeftBehind.Version) { return "$theRelease checked it at $(FormatVersions $PackageLeftBehind.PackageId @($versionChecked)): upgrade it to that version too." }
             return "$theRelease had no project $($PackageLeftBehind.PackageId), so the report knows no version of it that pairs with the upgrade."
         }
