@@ -13,7 +13,9 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.Allocation;
 /// more as headroom, so that what Compze adds to them can't grow unseen.</summary>
 ///<remarks>Measured on the calling thread, in a Debug build, where the JIT allocates every object on the heap. CI runs these on Windows<br/>
 /// in a Debug build and on Linux in a Release build, which allocates the same or less. When the bounds were set (2026-11-16): an empty<br/>
-/// book 1,264 B, a copy 1,712 B, and a published tevent 776 B in the book, 768 B in its component and 936 B in its shared tomponent.</remarks>
+/// book 1,264 B, a copy 1,712 B, and a published tevent 776 B in the book, 768 B in its component and 936 B in its shared tomponent.<br/>
+/// On 2026-12-11: an empty book 1,240 B, a copy 1,688 B, and a published tevent 784 B, 776 B and 944 B. The 8 B more for each tevent<br/>
+/// are its time stamp, a <see cref="DateTimeOffset"/> since 2026-12-08, where it was a <see cref="DateTime"/>.</remarks>
 public class Allocating_a_book
 {
    readonly BookServices _services = new(SnapshotHandling.Correctly);

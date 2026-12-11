@@ -1,6 +1,6 @@
 # An exactly-once endpoint runs work when asked to hand over
 
-**Built, 2026-12-10,** on Magnus's go on topic `4dd5515c1a9444dea5c562c36e9e7602`, from the tooling's haigent that moves
+**Built, 2026-12-10,** on Magnus's go on topic `4dd5515c1a9444dea5c562c36e9e7602`, from Cloyt's haigent that moves
 the hub onto .NET's generic host. The public name, `WhenAskedToHandOver`, is that haigent's working name, marked
 `review-naming:`.
 

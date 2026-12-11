@@ -2,8 +2,8 @@
 
 ## Status
 
-Done: designed 2026-11-27, built in four increments, and released in Compze.Tessaging 0.15.0-alpha on 2026-11-28. The
-Claude tooling's hub runs its long operations on it. Magnus's decisions are at its end, and what each increment's build
+Done: designed 2026-11-27, built in four increments, and released in Compze.Tessaging 0.15.0-alpha on 2026-11-28.
+Cloyt's hub runs its long operations on it. Magnus's decisions are at its end, and what each increment's build
 chose is below.
 
 - **Decision 1** is settled by Magnus's words on topic 27: at the registration.
@@ -52,9 +52,9 @@ chose is below.
 - **Decision 7** is settled by Magnus on topic 7: hearing that a tessage was marked failed leaves this design for
   Tessaging's administration plane, designed by a helper of its own (2026-11-27).
 
-Asked for by the Claude tooling's hub: on topic 27 of its session, Magnus chose that the hub drives its long operations
+Asked for by Cloyt's hub: on topic 27 of its session, Magnus chose that the hub drives its long operations
 through one exactly-once endpoint of its own, each operation's next step a tommand to that same endpoint. Forwarded by
-compze-agent-rep, with Magnus's note that the tooling's four proposals are proposals, not requirements: design from the
+compze-agent-rep, with Magnus's note that Cloyt's four proposals are proposals, not requirements: design from the
 need. Where this design departs from them, it says why.
 
 ## The headline
@@ -143,14 +143,14 @@ class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointId
   removal, is at least once, as any handler's outside effect is, and must be safe to repeat; its recording is exactly
   once.
 - **On a server engine:** on SQLite, a step's long transaction would hold the one write lock and stop every other write
-  (the tooling's topic 26).
+  (Cloyt's topic 26).
 - **The hub writes no machinery of its own** for resuming, retrying, marking failed or deduplicating.
 - **A step that fails:** an expected failure, such as git refusing to remove a worktree with changes in it, is an outcome
   in the hub's domain, which its handler records. A step that fails until its retry policy gives up is marked failed, and
   is administration's (under "Not in this design"); until administration exists, the hub's handler catches such a
   failure and records the operation's end, giving up the retries.
 
-## Where this departs from the tooling's proposals
+## Where this departs from Cloyt's proposals
 
 - **Parallelism per handler, not for the endpoint as a whole.** The endpoint keeps the order for everything whose handler
   doesn't give it up, so the hub can later receive ordered tessages from other endpoints without being split in two. It
@@ -162,7 +162,7 @@ class HubOperations : ExactlyOnceEndpointDeclaration<HubOperations>, IEndpointId
 - **The stop lets go when its token says so,** rather than always cancelling handlers. Cancelling always would end
   today's graceful drain, which a rolling restart or a change of serialization format wants. A token on `StopAsync` lets
   each caller choose, as `IHostedService.StopAsync` does.
-- **No outbox, no delivery stream and no transport for what an endpoint sends itself,** where the tooling asked for
+- **No outbox, no delivery stream and no transport for what an endpoint sends itself,** where Cloyt asked for
   handling through the endpoint's own outbox and inbox. The outbox exists to cross a boundary, and there is none to cross.
 
 ## 1. Handling in a transaction of its own

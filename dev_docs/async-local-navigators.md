@@ -25,7 +25,7 @@ The synchronous forms stay as they were. The changelogs of the packages concerne
 - **The navigator:** while a handler awaits, `ExecuteAsync` holds no thread. 200 navigations at once, each started on a
   pool thread, whose handlers await a second: 1.0 s through `ExecuteAsync`; 11.6 s through `Execute` on a cold pool,
   which grew to 201 threads; 42–58 s through `Execute` beside other specifications. A handler that completes without
-  awaiting holds its thread for its whole run either way, which is the tooling's case today.
+  awaiting holds its thread for its whole run either way, which is Cloyt's case today.
 - **Getting for update:** a unit of work that awaits while it holds a taggregate, with others waiting for that taggregate,
   starved the thread pool through `GetForUpdate`. The waiters held their pool threads in the store's lock wait, and the
   holder got no thread to resume on. 128 such units of work at once, through the navigator, on the memory image state

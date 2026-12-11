@@ -2,7 +2,7 @@
 
 ## Status
 
-Found 2026-11-20 by reading the code, answering whether the Claude tooling could publish a Tessaging endpoint with
+Found 2026-11-20 by reading the code, answering whether Cloyt could publish a Tessaging endpoint with
 Native AOT. Not tried, and nothing decided.
 
 ## What reading found

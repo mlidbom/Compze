@@ -8,11 +8,11 @@ when the lost tevent was the last thing it will ever publish.
 An interested attachment sends a small acknowledged notice at startup or after a coalesced gap. A subscriber that discovers its publisher can also ask it to confirm the new subscriber instance. An ordinary successful delivery carries
 zero extra bytes. Closing the race with a transaction already in progress costs a comparison at commit, including a
 completion callback when a publish had no takers. Skipping serialization for those publishes is the largest measured
-opportunity in Cloyd's case.
+opportunity in the case of Cloyt's UI.
 
-For Cloyd, the baseline is the result of the topic-list tuery against the hub. Reading it can restore a topic that
-a missed snapshot would have added, and remove a list that disappeared. Cloyd uses the delivery notification to schedule this read.
-Only Cloyd knows which resource to read and how to install the answer alongside incoming tevents.
+For Cloyt's UI, the baseline is the result of the topic-list tuery against the hub. Reading it can restore a topic that
+a missed snapshot would have added, and remove a list that disappeared. The UI uses the delivery notification to schedule this read.
+Only the UI knows which resource to read and how to install the answer alongside incoming tevents.
 
 ## Before delivery notifications
 
@@ -58,7 +58,7 @@ public interface IBestEffortSubscriptionNotifications
 // Property on EndpointBuilder
 public IBestEffortSubscriptionNotifications BestEffortSubscriptionNotifications { get; }
 
-// Example in Cloyd's endpoint declaration. The application types are illustrative.
+// Example in the UI's endpoint declaration. The application types are illustrative.
 protected override void Declare(BestEffortEndpointBuilder endpoint)
 {
    endpoint.BestEffortSubscriptionNotifications.OnDeliveryStartedOrResumedFrom(
@@ -72,7 +72,7 @@ The first notification confirms that the publisher installed this subscriber ins
 under the normal type-matching rules. A connection alone cannot establish that fact. A later notification can
 arrive on the same connection. Multiple gaps may be coalesced, and an uneventful reconnect can produce another
 invocation. The notification carries neither a count of lost tevents nor a position in an application history.
-Each registration runs its own handler in an isolated scope outside a transaction. Cloyd uses its handler to reread
+Each registration runs its own handler in an isolated scope outside a transaction. The UI uses its handler to reread
 the authoritative topic lists. Other subscribers choose their own response.
 
 ### Need 1. Recover from loss, including the last tevent
@@ -99,7 +99,7 @@ this subscriber does its ordinary data delivery.
    retired attachment. For discovery that can reuse an address between reconciliation passes, have the starting
    subscriber identify its fresh instance on discovery of its chosen publisher and request fresh confirmation
    until it arrives. This fallback needs a route from the subscriber to its declared publisher, as the baseline tuery
-   in Cloyd already does. For a one-way deployment the registry must expose instance replacement, for example by
+   in the UI already does. For a one-way deployment the registry must expose instance replacement, for example by
    assigning a distinct subscriber address on each start. Re-fetch the advertisement and replace a stale route
    through ordinary reconciliation. The publisher verifies registry membership and the served instance before confirming. The subscriber's ability to
    reach the publisher by itself can never produce a notification.
@@ -132,8 +132,8 @@ from the lifecycle transition and do the network I/O outside the router monitor.
 callback may overlap. The guarantee is forward fan-out plus eventual notification of any gap. It gives the caller
 no exclusive interval in which the publisher stops changing.
 
-**A transaction can straddle first contact.** Suppose a unit of work changes a topic and publishes before Cloyd is
-a taker. Cloyd attaches and reads the old committed value. The unit of work then commits and the publisher goes
+**A transaction can straddle first contact.** Suppose a unit of work changes a topic and publishes before the UI is
+a taker. The UI attaches and reads the old committed value. The unit of work then commits and the publisher goes
 quiet. A notice on attach alone leaves the list wrong forever. This also happens on reattach if a disconnected
 peer was skipped before serialization. Comparing only the two endpoints' startup times misses both cases.
 
@@ -162,9 +162,9 @@ transaction.
 
 ### Applying the answer alongside incoming tevents
 
-Cloyd should register its normal tevent subscriptions before start. If it uses dynamic observers, the observer that
+The UI should register its normal tevent subscriptions before start. If it uses dynamic observers, the observer that
 keeps the view current must also be installed before its baseline read. Incoming snapshots and baseline answers can
-race in **both** directions. A slow tuery can return an older state after Cloyd has applied a newer snapshot. A
+race in **both** directions. A slow tuery can return an older state after the UI has applied a newer snapshot. A
 queued pre-gap snapshot can also arrive after a newer baseline, particularly on a queue that retains its tail.
 Serializing callbacks alone cannot determine which value is newer.
 
@@ -173,7 +173,7 @@ A full collection needs revisions that also cover membership and deletions. Scop
 issues them across a restart. Without such a contract, a correct simple consumer treats a tevent as an invalidation
 of the resource it affects. Run one authoritative read at a time, retaining a pending reread when a tevent or a
 notice arrives during it. A gap invalidates the whole view from that publisher. Directly replacing values from
-unversioned tevents and concurrent tuery results has no general freshness guarantee. Cloyd chose to treat the tevent as an invalidation and reread the resource. The measured full list was about 8.3 MB.
+unversioned tevents and concurrent tuery results has no general freshness guarantee. The UI chose to treat the tevent as an invalidation and reread the resource. The measured full list was about 8.3 MB.
 
 ## Check for a taker before serializing
 
@@ -199,7 +199,7 @@ the only destination would require keeping a wire-ready copy or moving serializa
 The ordinary queues and required first-contact queues retain their existing admission. There is no public lazy
 publish API or public connection predicate.
 
-The tooling measured 150 publishes per size after disconnect with System.Text.Json on named pipes in
+Cloyt measured 150 publishes per size after disconnect with System.Text.Json on named pipes in
 `0.23.0-alpha`. All 450 serialized. Median **whole Publish** times on an already-built resource were 91 µs
 (1.7 KB), 354 µs (9.9 KB) and 3.17 ms (75 KB). Separate construction medians were 1.23, 7.11 and 14.35 µs.
 These were the consumer measurements before this change. The paired measurements below use the same three resources. Eligibility adds
@@ -282,14 +282,14 @@ relay in front of the real subscriber. They control delivery or loss of individu
 ASP.NET Core, named pipes and TCP. A blocked application callback can overlap a lost durable admission reply,
 a sender restart and discovery of a different receiver advertising the same handler.
 
-The design request and consumer measurements are recorded on Cloyd topics `58d89563372f43d78778da4e6f35c529`,
+The design request and consumer measurements are recorded on Cloyt topics `58d89563372f43d78778da4e6f35c529`,
 `2ca857aec06e4420bf04f3b076598361`, `ea0f2e361e5d419082fab99441f8ba5f` and `c1cbb80c76be4cf3a3669cffe92be6e0`.
 
 ## Measurements on threadripper
 
 The same named-pipe consumer ran on the unchanged publisher, after queue admission moved ahead of serialization,
 and with the subscriber's handler registered for delivery starting or resuming. Each run used Microsoft DI and System.Text.Json.
-The three already-built Cloyd topic resources occupy 1,721, 9,875 and 75,385 bytes in the consumer's JSON.
+The UI's three already-built topic resources occupy 1,721, 9,875 and 75,385 bytes in the consumer's JSON.
 Each size had 150 independent publishes with one connected subscriber, then 150 after it disconnected.
 The connected loop awaited each delivery outside the timer. The time covers the call to publish, including its
 unit of work. Allocations cover the publishing thread. Medians discard the first 20 iterations of each series.

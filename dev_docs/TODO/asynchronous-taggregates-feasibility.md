@@ -356,7 +356,7 @@ agent-days, and it closes today's gap.
 - **How much scalability is lost today, in real consumers.** The strongest evidence is the 2026-11-26 measurement:
   128 units of work waiting for one another's taggregates through `GetForUpdate` starved the pool and timed out, 4 runs
   of 4, and completed in 1.4 to 3.7 s through `GetForUpdateAsync`. Nothing has measured participation handlers
-  specifically. JAStudio's, Deskmancer's and the tooling's handlers are all synchronous today.
+  specifically. JAStudio's, Deskmancer's and Cloyt's handlers are all synchronous today.
 - **Whether any consumer needs option A's timing,** an asynchronous handler that must run before the publishing method
   returns. No consumer has asked.
 - **The synchronous commit on Linux,** above: how much it matters under load is unmeasured.

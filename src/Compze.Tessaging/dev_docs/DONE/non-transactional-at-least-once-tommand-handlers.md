@@ -40,7 +40,7 @@ deferred transactional handlers continue to take `IExactlyOnceTommand`.
 ### The domain registers a method and its execution policy
 
 Magnus accepted this shape in entry 16 of `8af19babb6f64cf1a21602a7a59dd802`. In entry 17
-tessaging-and-taggregates confirmed that it fits all eight tooling operations. The exactly-once endpoint builder
+tessaging-and-taggregates confirmed that it fits all eight of Cloyt's operations. The exactly-once endpoint builder
 hands the registrar to the domain type. The declaration also exposes `RegisterNonTransactionalAtLeastOnceTommandHandlers`
 alongside `RegisterDeferredTommandHandlers`.
 
@@ -70,7 +70,7 @@ class Worktree
 ```
 
 Here `IGitWorktrees.Delete` must recognize a deletion that an earlier try already performed. If the step needs
-to reconcile a particular previous try, it requests `ITommandAttempt` as another dependency. Each of the tooling's
+to reconcile a particular previous try, it requests `ITommandAttempt` as another dependency. Each of Cloyt's
 step classes can itself be the handler's one dependency.
 
 **Registration and execution.** The `ForTommand` overloads take exactly two arguments, the handler method and a
@@ -261,7 +261,7 @@ must find or await that job, use an idempotent request, or return an uncertain r
    the answer, this marker proves it *might* have asked. On takeover the new delegate reads the marker and checks
    the host. A stable request key/receipt lets it adopt an existing run. With an authoritative absence and
    idempotent reissue it can start one. A busy place alone establishes neither identity nor success.
-3. The tooling aigent confirmed that today's places accept no idempotency key and offer no lookup by exact request.
+3. Cloyt's aigent confirmed that today's places accept no idempotency key and offer no lookup by exact request.
    A host permits at most one live run. The watcher can recognize a known conversation, but attribution for a new
    aigent's first run after a lost reply is uncertain. In that case return a domain outcome asking for human
    attention rather than starting again on an assumption. Git can often answer a different question conclusively,
@@ -302,7 +302,7 @@ admitted in completion-transaction commit order. Local participating effects sha
 | **Short claim and completion, recommended** | Two short write transactions on success after admission. Each failed try adds its durable failure and policy decision. One OS hold per active endpoint runner, one durable owner record and attempt metadata, one slot per active delegate. The ordinary endpoint process lock can already use one unpooled server session. Each added run holds zero database connections during the outside action. |
 | Keep the existing deferred transactional handler | Simplest for short database work. The connection and row lock are held throughout the action. Multiple steps can occupy every connection needed by their own callbacks. SQLite's writer is occupied by one such action. |
 | A larger/separate pool or a lower inbox concurrency | Can pass a particular load case while a handler is still waiting for a dependent writer. Cannot release an application lock, the SQLite writer or a parent waiting for a child. |
-| Application-owned durable worker | Can give the same guarantees if the consumer builds and verifies ownership, crash recovery, outbox atomicity and retry administration. The tooling would need those mechanisms across eight operation kinds. |
+| Application-owned durable worker | Can give the same guarantees if the consumer builds and verifies ownership, crash recovery, outbox atomicity and retry administration. Cloyt would need those mechanisms across eight operation kinds. |
 
 **Outside the design** are a workflow engine, compensating actions, distributed exactly-once external effects,
 permanent attempt archives, guaranteed diagnostic log delivery and a general-purpose scheduler. A success removes

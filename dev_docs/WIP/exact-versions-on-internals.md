@@ -74,7 +74,7 @@ compatibility promise: any release of the package that grants them can break any
 
 With an exact version, only the pairing built from one commit restores without a word from NuGet:
 
-- **NU1608, a warning,** when the consumer references both packages directly, as the tooling does: "Detected package version
+- **NU1608, a warning,** when the consumer references both packages directly, as Cloyt does: "Detected package version
   outside of dependency constraint".
 - **NU1107, an error,** when two packages require different exact versions of a third, and the consumer doesn't reference
   the third directly.
@@ -351,9 +351,9 @@ internals:
   - **Its left-behind section reads a left-behind version's exact-version dependencies from its manifest:** such a pairing
     restores with NU1608, or fails with NU1107, and the section says which. For versions released before exact versions,
     it keeps today's inference from the grants at the build commit.
-- **The skill upgrading-compze-packages,** which is user-level, so the tooling owner's: what NU1608 and NU1107 on a Compze
+- **The skill upgrading-compze-packages,** which is user-level, so cloyt-owner-rep's: what NU1608 and NU1107 on a Compze
   exact-version dependency mean, and that the fix is to upgrade the package named to the version required, never to
-  suppress the warning. I'll send it to the tooling owner when this is built.
+  suppress the warning. I'll send it to cloyt-owner-rep when this is built.
 - **The pending-release feed.** It publishes the release's packages with their exact-version dependencies, which name
   versions in the feed or on nuget.org: check (b). One change: `-Replace` republishes a version whose package source
   changed. A package that uses its internals was built against the old source, so it is republished too.
@@ -397,7 +397,7 @@ Change the wording if you like: it is a proposal.
 
 ### Decision 3: NU1608 in the repositories that use Compze
 
-With exact versions, a repository that references both packages directly, as the tooling does, gets a warning, not an
+With exact versions, a repository that references both packages directly, as Cloyt does, gets a warning, not an
 error, for a pairing that breaks at run time.
 
 - **Option A: it stays a warning.** *Recommended.* The upgrade report names the package to upgrade, and the skill
@@ -419,7 +419,7 @@ Built in this order, each step one commit or more:
    packages each release would release.
 6. The pending-release feed's `-Replace`.
 7. The upgrade report's exact versions.
-8. The skill releasing-compze-packages and the rule on releasing; the message to the tooling owner about the skill
+8. The skill releasing-compze-packages and the rule on releasing; the message to cloyt-owner-rep about the skill
    upgrading-compze-packages.
 
 Verified by `C-Build` at 0 warnings, the full suite on MsSql, PgSql, MySql, Sqlite and SqliteMemory with

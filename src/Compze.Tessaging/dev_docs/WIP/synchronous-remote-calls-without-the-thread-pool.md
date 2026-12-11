@@ -37,7 +37,7 @@ DbPool's 128 synchronous units of work on 4 processors do, the reply arrives in 
 Cost: two threads for each open client connection, which is one for each peer address a process calls over named pipes
 or TCP, and one `PoolFreeTimer` thread per process. They block in reads and waits, and use no processor while they do.
 The endpoint's side costs no thread: only a synchronous caller needs a path without the pool, and a caller is always on
-the client side. A hub serving hundreds of clients, such as Cloyd and every CLI invocation, keeps serving them
+the client side. A hub serving hundreds of clients, such as Cloyt's UI and every CLI invocation, keeps serving them
 asynchronously; each of those clients pays two threads in its own process for its connection to the hub. Keeping the
 server asynchronous costs nothing extra, since the client and the server share only `ExchangeFraming`, and
 `ClientConnection` and `ServerConnection` are separate classes already.

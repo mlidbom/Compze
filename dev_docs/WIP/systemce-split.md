@@ -18,7 +18,7 @@ Whether a consumer uses a type today doesn't decide it. It tells which of the st
 
 ## What moves
 
-The column *Outside Compze* counts uses in Royder, Deskmancer, JAStudio, the tooling (Cloyt, `C:\Dev\Cloyt`) and
+The column *Outside Compze* counts uses in Royder, Deskmancer, JAStudio, Cloyt (`C:\Dev\Cloyt`) and
 Compze.Utilities, in the files that import a SystemCE namespace. It is a rough count by regex, so a namesake from another
 library in the same file counts too.
 
@@ -26,14 +26,14 @@ library in the same file counts too.
 |---|---|---|---|---|
 | `StringCE` (part) | the 17 `*Ordinal` methods: `ContainsOrdinal`, `StartsWithOrdinal`, `IndexOfOrdinal`, `ReplaceOrdinal`, `GetHashCodeOrdinal`… | Reads better than passing `StringComparison.Ordinal`, and the analyzer asks for one at every bare call. The rule's own example. | Royder 166, Deskmancer 23, JAStudio 197 | Nothing. |
 | `StringCE` (part) | `EqualsOrdinalIgnoreCase`, `ContainsOrdinalIgnoreCase`, `StartsWithOrdinalIgnoreCase`, `EndsWithOrdinalIgnoreCase` | As above, with `StringComparison.OrdinalIgnoreCase`. | Royder 20, Deskmancer 26, JAStudio 27 | Nothing. |
-| `StringCE` (part) | `ToLowerInvariantIntentional` | Says the lower case is the form wanted, so CA1308 needs no suppression at the call and still catches lower-casing done to compare. | Deskmancer 3, JAStudio 11, tooling 17 | Nothing. Its sname is marked `review-naming:` already. |
-| `StringCE` (part) | `Join()`, `Join(separator)` on `IEnumerable<string>` | Ends a fluent chain where `string.Join` has to wrap it. | Royder 11, Deskmancer 14, JAStudio 19, tooling 4 | Nothing. |
+| `StringCE` (part) | `ToLowerInvariantIntentional` | Says the lower case is the form wanted, so CA1308 needs no suppression at the call and still catches lower-casing done to compare. | Deskmancer 3, JAStudio 11, Cloyt 17 | Nothing. Its sname is marked `review-naming:` already. |
+| `StringCE` (part) | `Join()`, `Join(separator)` on `IEnumerable<string>` | Ends a fluent chain where `string.Join` has to wrap it. | Royder 11, Deskmancer 14, JAStudio 19, Cloyt 4 | Nothing. |
 | `IntCE` | `ParseInvariant`, `ToStringInvariant` | Reads better than passing `CultureInfo.InvariantCulture`, which CA1305 asks for at each call. | Deskmancer 11 | Nothing. |
 | `TimeSpanCE` (part) | `Milliseconds`, `Seconds`, `Minutes`, `Hours`, `Days`, on `int`, `long` and `double` | `5.Seconds()` reads better than `TimeSpan.FromSeconds(5)`. | Deskmancer 1 | Nothing. The rest of `TimeSpanCE` stays (below). |
 | `ImmutableValueEqualityList<T>`, with its builder `ImmutableValueEqualityList` and `ToImmutableValueEqualityList()` | all | Gives a record or class value equality with no hand-written `Equals`; nothing in the BCL does. Renamed in 0.27.0-internal to say it never changes; nothing open on it since. | Deskmancer 3 | Nothing. `ToImmutableValueEqualityList()` sits today in `CollectionsCE.GenericCE.EnumerableCE` beside `OfTypes`, which stays: it moves alone. |
-| `FailureGatherer` | all | Runs every step of a teardown and throws all their failures; `Task.WhenAll` runs its tasks at once and an await throws only the first. | tooling 5 | Its awaits use Compze.Threading's `caf()`: the move writes `ConfigureAwait(false)` instead, so the family needs no Threading. The newest type here (0.28.0-internal); its snames are marked `review-naming:`. |
+| `FailureGatherer` | all | Runs every step of a teardown and throws all their failures; `Task.WhenAll` runs its tasks at once and an await throws only the first. | Cloyt 5 | Its awaits use Compze.Threading's `caf()`: the move writes `ConfigureAwait(false)` instead, so the family needs no Threading. The newest type here (0.28.0-internal); its snames are marked `review-naming:`. |
 | `DictionaryCE` | `GetOrAdd(key, Func<TValue>)`, `GetOrAddDefault(key)` on `IDictionary<,>` | The BCL has `GetOrAdd` only on `ConcurrentDictionary`. | JAStudio 5 or more, Utilities 1 | Compze.Contracts' `Argument`. |
-| `LinqCE.EnumerableCE` (part), with `EnumerableCE.IterationSpecification` | `Through`, `Until`, `By` | `1.Through(5)` and `0.Until(count)` say their bounds, where `Enumerable.Range`'s second argument is a count. | tooling 12 | Nothing. The move fixes a bug: `Through(int.MaxValue)` never ends, as `me++` wraps to `int.MinValue`. |
+| `LinqCE.EnumerableCE` (part), with `EnumerableCE.IterationSpecification` | `Through`, `Until`, `By` | `1.Through(5)` and `0.Until(count)` say their bounds, where `Enumerable.Range`'s second argument is a count. | Cloyt 12 | Nothing. The move fixes a bug: `Through(int.MaxValue)` never ends, as `me++` wraps to `int.MinValue`. |
 | `LinqCE.CartesianProductGenerator` | `CartesianProduct` | The BCL has none. xUnitMatrix keeps a copy of it. | Utilities 1 (the copy) | Nothing. |
 | `EnvironmentCE` | `Environment.PhysicalCoreCount` | `Environment.ProcessorCount` counts hardware threads; the BCL has no count of cores. On Windows, Linux and macOS. | none | Its `_private` `PhysicalProcessorCores` moves with it; the family's sproj needs `AllowUnsafeBlocks`. |
 | `ReactiveCE.SimpleObservable<T>` and `ReactiveCE.ObservableCE` | `OnNext`, `Subscribe`, `Subscribe(Action<T>)` | The BCL has `IObservable<T>` and no implementation of it. Lock-free, its semantics documented. | JAStudio 6, Deskmancer 1 | `Disposable` (moves), its `_private` `SimpleObserver` (moves along), Contracts' `Argument`. The move renames its type parameter `TTevent` to `T`: a tevent is Compze's term, not every consumer's. `Subscribe(Action<T>)` is ambiguous beside System.Reactive's in a file that imports both. |
@@ -59,7 +59,7 @@ and `ThreadPool.DescribeState()`. `ContinueWithAsync` stays out of Compze.Thread
 
 | Type | Why it stays |
 |---|---|
-| `ThreadingCE.TasksCE.TaskCE`: `RunAsync`, `RunOnDedicatedThreadAsync`, `ContinueWithAsync` | Running work on threads is Compze.Threading's concept, not a convenience over the BCL. Compze.Threading.Testing and DbPool keep copies, and its own `refactor:` comment waits for Compze.Threading to offer it. JAStudio (15) and the tooling (20) use it, so moving it to Compze.Threading is put to Magnus separately. |
+| `ThreadingCE.TasksCE.TaskCE`: `RunAsync`, `RunOnDedicatedThreadAsync`, `ContinueWithAsync` | Running work on threads is Compze.Threading's concept, not a convenience over the BCL. Compze.Threading.Testing and DbPool keep copies, and its own `refactor:` comment waits for Compze.Threading to offer it. JAStudio (15) and Cloyt (20) use it, so moving it to Compze.Threading is put to Magnus separately. |
 | `ThreadingCE.ThreadPoolCE` (`DescribeState`) | The same: Compze.Threading.Testing keeps a copy. |
 | `ThreadingCE.Async.IAsyncLockCE`, `IThrowOnReentrancyAsyncLock`, `AsyncLockTimeoutException` | Locks held across awaits, which Compze.Threading leaves out on purpose (the locking rule). Compze's own. |
 
@@ -67,7 +67,7 @@ and `ThreadPool.DescribeState()`. `ContinueWithAsync` stays out of Compze.Thread
 
 | Type | Why it stays |
 |---|---|
-| `TransactionsCE`: `DurableResource`, `DurableResourcesOfTransactions`, `EnlistInAmbientTransactionUsageGuard`, `TransactionCE`, `TransactionScopeCe`, `VolatileTransactionParticipant`, `VolatileLambdaTransactionParticipant`, `Testing.TransactionInterceptorExtensions` | System.Transactions plumbing for Compze's persistence, still changing with it. The tooling uses `TransactionScopeCe` (3). |
+| `TransactionsCE`: `DurableResource`, `DurableResourcesOfTransactions`, `EnlistInAmbientTransactionUsageGuard`, `TransactionCE`, `TransactionScopeCe`, `VolatileTransactionParticipant`, `VolatileLambdaTransactionParticipant`, `Testing.TransactionInterceptorExtensions` | System.Transactions plumbing for Compze's persistence, still changing with it. Cloyt uses `TransactionScopeCe` (3). |
 | `UsageGuards`: `IUsageGuard`, `UsageGuard<T>`, `CombinationUsageGuard`, `SingleTransactionUsageGuard`, `ComponentUsedByMultipleTransactionsException` | Compze's guard of components against use from several transactions. |
 | `ReflectionCE.Constructor` with `For<T>`, `DefaultConstructor`, `WithArguments<T>`, `GenericTypeConstructor`, `Compile`, `ConstructorCompiler<T>` | Compiled constructors for Compze's serializer and container. |
 | `ReflectionCE.TypeCE`, `TypeMethods`, `TypeTExtensions`, `Type<T>` with `TypeOperators` | Reflection for Compze's type routing and Must's messages; changed as recently as 0.24.0-internal. `Is<T>` on a `Type` reads ambiguously for a consumer. |
@@ -77,7 +77,7 @@ and `ThreadPool.DescribeState()`. `ContinueWithAsync` stays out of Compze.Thread
 | `ThreadingCE.TasksCE.TaskCEExceptionHandling`, `ThreadingCE.SyncOrAsyncCE` | Compze's own adapters. |
 | `ThreadingCE.TasksCE.TaskCE`: `ResultUnwrappingException`, `WaitUnwrappingException` | Compze's bridges from synchronous code to async, each caller marked `todo:urgent`. JAStudio uses one (1). |
 | `ReentrancyGuard` | Not thread-safe; one use in Compze. |
-| `DiagnosticsCE.ProcessIdentity` | Its equality tolerates a second of start-time skew, so it isn't transitive, and it catches only `InvalidOperationException` when reading a process's `StartTime`: shaped for Compze's endpoint registry, which only ever looks at the same user's processes. JAStudio uses it (2); the tooling has a `ProcessIdentity` of its own. |
+| `DiagnosticsCE.ProcessIdentity` | Its equality tolerates a second of start-time skew, so it isn't transitive, and it catches only `InvalidOperationException` when reading a process's `StartTime`: shaped for Compze's endpoint registry, which only ever looks at the same user's processes. JAStudio uses it (2); Cloyt has a `ProcessIdentity` of its own. |
 | `DateTimeCE` | Carries an open `todo:review` on how Compze handles time zones; `TruncateToMicroseconds` is for Compze's SQL layers. |
 
 ### Not designed for every consumer, or not settled
@@ -117,9 +117,9 @@ For `dev_docs/TODO/go-through-compze-for-what-the-bcl-does-as-well.md`.
 - **Deskmancer:** `ForEach`. Its `AppendInvariant` moved to Compze.SystemCE 0.2.0-beta: see [As built](#as-built).
 - **JAStudio:** `TaskCE.RunAsync` and `RunOnDedicatedThreadAsync`, `ProcessIdentity`, `WaitUnwrappingException`, and probably
   `ForEach`.
-- **The tooling:** `TaskCE.RunOnDedicatedThreadAsync`, and `TransactionScopeCe`.
+- **Cloyt:** `TaskCE.RunOnDedicatedThreadAsync`, and `TransactionScopeCe`.
 
-If `TaskCE` moves to Compze.Threading, JAStudio and the tooling keep only a handful of uses each.
+If `TaskCE` moves to Compze.Threading, JAStudio and Cloyt keep only a handful of uses each.
 
 ## Later, once the family exists
 

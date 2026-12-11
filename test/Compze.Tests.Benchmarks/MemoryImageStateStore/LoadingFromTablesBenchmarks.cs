@@ -17,7 +17,7 @@ using Npgsql;
 namespace Compze.Tests.Benchmarks.MemoryImageStateStore;
 
 ///<summary>What a start of a memory image state store kept in PostgreSQL's tables costs: 8,400 notes of about 5,000 characters of JSON each, as<br/>
-/// the tooling hub holds, loaded on the machine's physical cores, by reading every row, through a MemoryPack cache that holds nothing, through<br/>
+/// Cloyt's hub holds, loaded on the machine's physical cores, by reading every row, through a MemoryPack cache that holds nothing, through<br/>
 /// one that holds every row, and through one that misses the 100 rows changed since it was written:<br/>
 /// <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *LoadingFromTables*</c>.</summary>
 ///<remarks>The tables are in a database of their own, <see cref="Database"/>, which each run creates anew on the PostgreSQL server that<br/>

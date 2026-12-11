@@ -45,7 +45,7 @@ threadripper under `C-Measure-Command`, with the counters on:
   the benchmark's cost per contract, as when System.Text.Json's accessor cache misses more often in a sparser run, would
   still be under 0.5%.
 
-## The tooling's suite
+## Cloyt's suite
 
 Not counted: it uses Compze through packages. Its trace put about 78,000 dynamic methods per run in Compze's serializer.
 At the benchmark's JIT time per compiled method on the workstation, about 0.08 ms, that is about 6 s of JIT alone, perhaps
@@ -64,7 +64,7 @@ Checked by reading the code; neither is a hole if the key is the type map's whol
 
 ## Built, 2026-12-09
 
-The tooling's specifications measured System.Text.Json at 20% of Cloyd.Specifications' processor time, three quarters of it
+Cloyt's specifications measured System.Text.Json at 20% of the processor time of its UI's specifications, three quarters of it
 preparing each new container's options (topic 80da3fb7aa8b443ea4a29b7959739702, entry 14), so the cross-container sharing
 was built after all, on the design the holes above were checked for:
 

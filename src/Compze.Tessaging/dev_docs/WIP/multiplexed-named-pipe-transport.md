@@ -304,7 +304,7 @@ With version 3 the acceptance no longer waits for the old connection. The budget
 Built 2026-12-03 on the branch tcp-protocol, on Magnus's go on compze-owner-rep's topic "Fail at once, naming both
 versions, when a peer speaks another wire protocol?".
 
-**The fault.** The tooling moved its hub to 0.21.0-alpha, which speaks version 3. A client still on 0.19.0-alpha,
+**The fault.** Cloyt moved its hub to 0.21.0-alpha, which speaks version 3. A client still on 0.19.0-alpha,
 which speaks version 2, took the hub's version 3 pipe for no hub at all, and waited 30 seconds for one to appear.
 Nothing said that the two spoke different versions. The released clients cannot be changed. What can be is how
 version 3 meets every other version, so that the next break of the wire says what it is.

@@ -26,7 +26,7 @@ increments it is built in. Branch `sealed-ids`, from main `5cab34908`.
 
 - **A shared base is a hierarchy too.** Its `==` takes two `ValueWrapper<Guid>`s, so `entityId == tessageId` compiles,
   and is false at run time. With each id declaring its own `==`, comparing two kinds of id fails to compile.
-- **Nothing else uses it,** in Compze or in JAStudio, Deskmancer or the tooling. A consumer that wants a value wrapper
+- **Nothing else uses it,** in Compze or in JAStudio, Deskmancer or Cloyt. A consumer that wants a value wrapper
   has records, which do the job better: see "Compze has only what improves on the BCL".
 - **The cost:** three small classes that each implement `IEquatable<T>`, `==`, `GetHashCode` and `ToString` over a
   `Guid`. They mean three different things, which is what the decision is about.
@@ -130,11 +130,11 @@ the member declared: a `TaggregateId` in a member declared `EntityId` or `Tentit
 - **JAStudio:** `NoteId`, `VocabId`, `KanjiId` and `SentenceId` become `EntityId`. It loses the cross-type equality,
   which was the broken part, and the static type that told a vocab's id from a kanji's. `VocabId.Shared`, its interning
   of a vocab's ids, has to find another home. Its stored data reads unchanged (6).
-- **The tooling:** replaces `TaggregateId` with `EntityId`.
+- **Cloyt:** replaces `TaggregateId` with `EntityId`.
 - **An entity nested in a taggregate** has an `EntityId` where it had a `Guid` or another struct: the type arguments
   lose the id type, and the tevents' id properties become `EntityId`s. A stored tevent wrote a `Guid` id as a string,
   and an `EntityId` reads only from `{"Value": "…"}`, so a tevent store holding tevents of nested entities can't read
-  them after the change. Compze is greenfield, and JAStudio's and the tooling's nested entities are kept in memory
+  them after the change. Compze is greenfield, and JAStudio's and Cloyt's nested entities are kept in memory
   image state stores. I'll check what they hold before that increment, and report it if it matters.
 
 ## Increments
@@ -175,11 +175,11 @@ Each builds with no warnings, passes the whole suite on threadripper, and is com
   taggregate with `int` ids, `CompositeTaggregates.IntegerId`, are `CompositeTaggregates.NestedEntities` now, on
   `EntityId`s. The published examples' `ReviewId`, a struct id of the example's own, is gone.
 
-### Found while building 4: the tooling numbers its topics by their nested entity id
+### Found while building 4: Cloyt numbers its topics by their nested entity id
 
-The tooling's `TopicList` keeps its topics as nested entities whose id is the topic's number, an `int`
+Cloyt's `TopicList` keeps its topics as nested entities whose id is the topic's number, an `int`
 (`IGetSetTaggregateEntityTeventEntityId<int, Topic, …>`, `TheTopicNumbered(int)`), and its rows restore each topic by that
 number. Under the decision a topic needs an `EntityId` of its own, with its number a property of the topic, and its
-stored rows a `Guid` for each topic, which they don't hold: the tooling derives or adds one when it takes the release.
+stored rows a `Guid` for each topic, which they don't hold: Cloyt derives or adds one when it takes the release.
 This is the cost of nested entities' ids being `EntityId`s for a consumer that keyed them naturally; `IEntity`'s
 documentation already said such keys belong in a property of their own.

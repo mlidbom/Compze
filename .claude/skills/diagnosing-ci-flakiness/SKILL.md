@@ -292,7 +292,7 @@ GROUP BY qs.query_hash ORDER BY SUM(qs.total_worker_time) DESC;
 The 2026-12-05 case: a release gate on threadripper had five MsSql failures in Compze.Tests.Integration, all in
 `WithEveryThreadPoolThreadHeld`. Three failed at teardown, with `DbPoolServiceRefusedException: ... didn't get to it
 within 30 seconds`. Two timed out in SQL that needed no thread-pool thread. The service's log held only its tallies, and
-machine-stalls showed sqlservr on 15 to 25 of the 32 cores while the tooling's specifications ran beside the gate. The
+machine-stalls showed sqlservr on 15 to 25 of the 32 cores while Cloyt's specifications ran beside the gate. The
 plan cache had the service's own search for the sessions holding locks in a returned database first: 12,000 s of
 processor time, up to 45 s a run. The service's restarts had planned that search for every database while the
 instance was quiet, and those kept plans listed every lock of the instance once for each of its user sessions. A

@@ -10,7 +10,7 @@ than that gets one for each, as before. `$script:BuildNodeCount` and `$script:De
 
 - **Magnus's machine is shared,** by several sessions' builds and test runs at once, and is short of processor time and
   memory. Its builds investigation of 2026-11-28 counted 787 MSBuild runs with 31 worker nodes in 35 hours, 530 of them
-  started by Compze's DevScripts: 314 C-Test runs, 197 builds and 19 packs. The tooling's builds hook couldn't cap them,
+  started by Compze's DevScripts: 314 C-Test runs, 197 builds and 19 packs. Cloyt's builds hook couldn't cap them,
   since the dotnet call is inside the module.
 - **On a machine of 32 logical processors, 32 nodes buy no speed,** measured below, and cost processor time and memory
   that the machine's other work needs.
@@ -35,7 +35,7 @@ whole machine during the run, which was otherwise idle at about 1.5 cores busy.
 - **Idle nodes hold memory:** after these builds, threadripper's 31 idle reusable nodes held 5.6 GB of working set, 3.1 GB
   of it private, for up to 15 minutes after their last build. 8 nodes hold about a quarter of that.
 
-The tooling's own solution, measured on threadripper by tooling-with-magnus before this: a no-op build took 9 s with 8
+Cloyt's own solution, measured on threadripper by tooling-with-magnus before this: a no-op build took 9 s with 8
 nodes against 18 s with 32, one changed file 12 s against 22, and a full rebuild 22 to 26 s against 28, at half the
 processor time.
 

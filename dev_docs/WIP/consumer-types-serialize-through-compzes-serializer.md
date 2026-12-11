@@ -55,7 +55,7 @@ would hit every snapshot:
   what the interface reads back as, or a collection expression's list, `[]` included, is written with no `$type` again. Any
   other collection keeps its `$type`.
 - **A member marked to be left out is written anyway.** Newtonsoft ignores System.Text.Json's `[JsonIgnore]`, so a
-  computed property, such as the tooling's `ProcessInItsFile.RunInIt`, is written. It honours the BCL's
+  computed property, such as Cloyt's `ProcessInItsFile.RunInIt`, is written. It honours the BCL's
   `[IgnoreDataMember]`. **Fix:** Compze's serializer honours `[JsonIgnore]` too. Both are the BCL's, so a consumer marks
   what isn't state with no reference to Newtonsoft.
 
@@ -79,9 +79,9 @@ Greenfield: what Compze's serializer writes changes for tevents and tessages too
 
 ### 3. Existing storage moves once, read with the consumer's earlier reader
 
-The tooling's hub holds Magnus's topic lists, about 2,300 topics with their threads, and JAStudio's corpus is its data:
+Cloyt's hub holds Magnus's topic lists, about 2,300 topics with their threads, and JAStudio's corpus is its data:
 starting afresh is no option for either (tooling-with-magnus, 2026-11-29). Neither can read its old snapshots with
-Compze's serializer: the tooling's are written by System.Text.Json converters of its own, such as `SessionId`'s. Only the
+Compze's serializer: Cloyt's are written by System.Text.Json converters of its own, such as `SessionId`'s. Only the
 consumer can read what its own options wrote, and only the store can write its storage.
 
 **A migration build, never released** (Magnus, 2026-11-29: "a temporary hack we put that on the local feed for tooling
@@ -90,13 +90,13 @@ build is:
 
 - **A branch of its own on top of the clean cut,** never merged, packed at a version that sorts below the public release,
   so that moving on to it is an upgrade, and published only to this machine's pending-release feed. It leaves the feed
-  once JAStudio and the tooling have both moved.
+  once JAStudio and Cloyt have both moved.
 - **`ReadingOnceWhatAnEarlierSerializerWrote((snapshotType, text) => …)`** on `MemoryImageStateStoreBuilder` declares the
   consumer's earlier reader, such as `JsonSerializer.Deserialize(text, snapshotType, AsTheRowsHoldThem)`.
 - **At the first load,** the store reads every file or row with the earlier reader, writes them all anew with Compze's
   serializer as one commit, and records that it did: in a row of a class name no consumer declares, and in a file under
   `.state-store`. The public release ignores both, so it needs no schema change. A start that runs again, such as after
-  the tooling's hand-over, finds the record and reads with Compze's serializer.
+  Cloyt's hand-over, finds the record and reads with Compze's serializer.
 - **What the consumer does:** makes its snapshot types readable by its earlier reader and serializable by Compze's, takes
   the migration build, starts once, then takes the public release, deletes the declaration, and deletes the record: the
   row, or the file. JAStudio commits its rewritten corpus.
@@ -105,7 +105,7 @@ build is:
   and deletes only its own temporary files under `.state-store`. Once both consumers have moved, the branch goes, and
   this part of the design is cut down to a line.
 - **The cost:** the public release doesn't notice storage that was never moved. It reads it as Compze's serializer can,
-  which may lose data silently. As far as I know, only JAStudio and the tooling hold such storage, and both will be told.
+  which may lose data silently. As far as I know, only JAStudio and Cloyt hold such storage, and both will be told.
 - **As built** (2026-11-29): the branch `harmonize-serialization-migration`. The record is the file
   `written-by-compzes-serializer.txt` beside the classes' folders, which version control keeps with the files, or a row of
   the class name `compze:written-by-compzes-serializer`, each written in the commit that rewrites everything. (It lay in
@@ -145,23 +145,23 @@ Each moves once, at the version bump that takes it, through part 3.
   (`JsonUnmappedMemberHandling.Disallow`) goes. `VocabMatchingDto.Condition`, a System.Text.Json `JsonObject`, must
   become a type of its own: Newtonsoft can't serialize a `JsonObject` (the probe fails on its `Parent` loop). The
   MemoryPack cache costs it one cold start.
-- **The tooling:** its hub's rows are rewritten once, at the first start (camelCase, string enums and omitted nulls
+- **Cloyt:** its hub's rows are rewritten once, at the first start (camelCase, string enums and omitted nulls
   today). A snapshot that holds a value object its own System.Text.Json converter writes, such as `SessionId`, holds the
   primitive instead, since Compze's serializer runs no converters of a consumer's. Native AOT isn't touched: the store is
   used only by the hub, which isn't AOT-published.
 - **Speed:** Newtonsoft is slower than System.Text.Json, unmeasured here. A cold load of a large store reads every file
   with it; the MemoryPack cache spares the warm starts. I'll measure a cold load before and after in part 2.
 
-## Found on the tooling's real data
+## Found on Cloyt's real data
 
-state-on-compzes-serializer moved a copy of the tooling's hub database with the migration build, 2026-11-29: 845
+state-on-compzes-serializer moved a copy of Cloyt's hub database with the migration build, 2026-11-29: 845
 taggregates on PostgreSQL, nothing lost, each rewritten row byte-identical to what Compze's serializer writes of the old
 reading. Loading took 377 ms with Compze's serializer, against 395 ms with System.Text.Json. It found:
 
 - **A computed property returning a collection couldn't be read:** Newtonsoft fills the collection a read-only property
   returns. **Fixed** on this branch: Compze's serializer writes a computed property and never reads it
   (`LeaveComputedPropertiesUnread`). The migration build doesn't have the fix: there, mark such a property `[JsonIgnore]`.
-- **A value object whose one constructor is private can't be read,** such as the tooling's `SessionId`. The tooling gave its
+- **A value object whose one constructor is private can't be read,** such as Cloyt's `SessionId`. Cloyt gave its
   ids a BCL `TypeConverter`. Magnus decided on 2026-12-02 that both serializers store a consumer type whose converter
   converts to and from strings as its invariant text, including dictionary keys. This behaviour is specified and documented.
   **Open, for Magnus:** whether Compze's serializer honours System.Text.Json's `[JsonConstructor]` too, as it does `[JsonIgnore]`.
@@ -178,7 +178,7 @@ reading. Loading took 377 ms with Compze's serializer, against 395 ms with Syste
 - **Options for Compze's format,** such as camelCase: a format for every consumer, not one per store.
 - **Rows naming their class by its `TypeId`.** `rows.ClassNamed<User>("user")` is a rename-safe name for a class, which is
   the type map's job too. I first recommended replacing it, but a row's class name is how part 3 finds what the earlier
-  reader reads, so it stays. Worth another look once JAStudio and the tooling have moved.
+  reader reads, so it stays. Worth another look once JAStudio and Cloyt have moved.
 
 ## Increments
 
@@ -189,5 +189,5 @@ Each builds, passes C-Test, and is committed and pushed on the branch `harmonize
    `[JsonIgnore]` honoured (part 1).
 3. The store through Compze's serializer, the public builder changed, the published pages (parts 2, 4, 5).
 4. The migration build (part 3), on a branch of its own, to the pending-release feed only.
-5. Merge increments 1 to 3 through compze-agent-rep. JAStudio and the tooling move through the migration build, then the
+5. Merge increments 1 to 3 through compze-agent-rep. JAStudio and Cloyt move through the migration build, then the
    public release goes out on Magnus's go-ahead.

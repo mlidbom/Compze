@@ -119,7 +119,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    {
       State.Assert(!_applyingTevents, () => "You cannot raise tevents from within tevent appliers");
       _isBeingRestored = false;
-      State.Assert(!_isDeleted, () => $"{GetType().Name} {Id} is deleted: it has published an {nameof(ITaggregateDeletedTevent)}, so it can publish nothing more, such as {tevent.GetType().FullName}.");
+      if(_isDeleted) RefuseAPublishAfterTheDeletion(tevent);
 
       var wrapped = WrapTevent(tevent);
 
@@ -150,6 +150,18 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
       }
 
       return tevent;
+   }
+
+   ///<summary>Refuses <paramref name="tevent"/>, which this taggregate publishes after it has published an <see cref="ITaggregateDeletedTevent"/>:<br/>
+   /// a deleted taggregate can publish nothing more.</summary>
+   ///<remarks>A method of its own, called only once the taggregate is deleted: its message's closure, made in<br/>
+   /// <see cref="PublishCore{TTevent}"/>, cost every publish 96 bytes.</remarks>
+   void RefuseAPublishAfterTheDeletion(TTaggregateTeventImplementation tevent)
+   {
+      //todo:compze: Compze.Contracts' Assert takes its message only as a Func<string>, which allocates its closure on every call. With
+      //   an overload that takes an interpolated string handler, building the message only when the assertion fails, as .NET's
+      //   Debug.Assert does, PublishCore can assert !_isDeleted itself again, and this method goes.
+      State.Assert(false, () => $"{GetType().Name} {Id} is deleted: it has published an {nameof(ITaggregateDeletedTevent)}, so it can publish nothing more, such as {tevent.GetType().FullName}.");
    }
 
    ///<summary>The time now, by the clock of the container that built this taggregate, cut to whole microseconds as the stamps of its<br/>

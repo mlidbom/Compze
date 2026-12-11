@@ -8,7 +8,7 @@ surrogate ID that consumers can fetch an aggregate via is entirely feasibel I th
 
 A taggregate's id is a `TaggregateId`, a Guid. It runs through everything that names a taggregate: the tevents'
 `TaggregateId`, the tevent store's rows and the memory image state store's keys. A consumer whose things have ids of
-their own has to map them to Guids. The tooling's `Session` does: its `SessionId` is ten characters of base 32, which it
+their own has to map them to Guids. Cloyt's `Session` does: its `SessionId` is ten characters of base 32, which it
 writes into a Guid reversibly, behind eight bytes that say the id is a session's (its commit 99150082).
 
 ## The change

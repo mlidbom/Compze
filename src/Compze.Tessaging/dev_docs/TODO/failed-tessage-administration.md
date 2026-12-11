@@ -41,7 +41,7 @@ endpoint: the inbox's recovery scan at start re-enqueues it.
   `ITessagingSqlLayer.IEndpointCatalogSqlLayer`, distributed quiescence and readiness
   ([the style-substrate evaluation, question 6](../DONE/style-substrate-and-hosting-evaluation.md)).
 
-## A consumer waiting: the Claude tooling's hub
+## A consumer waiting: Cloyt's hub
 
 The hub drives its long operations, such as removing a worktree, as deferred tommands its exactly-once endpoint sends
 itself ([durable multi-step work on one endpoint](../DONE/durable-multi-step-work-on-one-endpoint.md)). A step that fails
