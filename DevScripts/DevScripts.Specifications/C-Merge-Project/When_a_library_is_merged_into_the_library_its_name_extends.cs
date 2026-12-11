@@ -5,7 +5,7 @@ using DevScripts.Specifications.Scenarios;
 namespace DevScripts.Specifications.C_Merge_Project;
 
 /// <summary>
-/// Compze.Library.Testing, beside Compze.Library in the flat layout, references Compze.Library, uses Compze.Core's internals, references<br/>
+/// Compze.Library.Testing, beside Compze.Library in the flat layout, uses the internals of Compze.Library and Compze.Core, references<br/>
 /// a package, has code in a subfolder, <c>Fakes</c>, and an NCrunch project file. Compze.Library.Specifications uses its internals, and<br/>
 /// Compze.Application references both it and Compze.Library. Compze.Library.slnx holds Compze.Library, it and the specifications.<br/>
 /// FlexRef is synced. C-Merge-Project merges it into its parent by name, Compze.Library.
@@ -24,7 +24,7 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
       var testing = repository.AddLibrary("Compze.Library.Testing");
       var specifications = repository.AddSpecifications("Compze.Library.Specifications");
       var application = repository.AddLibrary("Compze.Application");
-      testing.References(library);
+      testing.UsesTheInternalsOf(library);
       testing.UsesTheInternalsOf(core);
       testing.ReferencesPackage(PackageId, "18.12.1");
       testing.AddClass("Fakes/Fake.cs", "Fake");
@@ -71,6 +71,8 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
 
    [XF] public void the_library_grants_access_to_its_internals_to_those_it_granted_it_to() =>
       TextOf(LibraryProjectFile).Must().Contain("""<InternalsVisibleTo Include="Compze.Library.Specifications" />""");
+
+   [XF] public void the_library_s_grant_of_access_to_its_internals_to_it_goes() => TextOf(LibraryProjectFile).Must().Satisfy(it => !it.Contains("Compze.Library.Testing", StringComparison.Ordinal));
 
    [XF] public void the_grant_of_access_to_internals_that_named_it_names_the_library_instead() =>
       TextOf("src/Compze.Core/Compze.Core.csproj").Must().Satisfy(it => it.Contains("""<InternalsVisibleTo Include="Compze.Library" />""", StringComparison.Ordinal)
