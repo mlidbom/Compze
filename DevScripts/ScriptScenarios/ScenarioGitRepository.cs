@@ -37,12 +37,15 @@ public abstract class ScenarioGitRepository
    /// <summary>The files that differ from the commit checked out, as <c>git status --porcelain</c> lists them.</summary>
    public IReadOnlyList<string> ChangedFiles() => Git("status", "--porcelain").Output;
 
-   /// <summary>Writes <paramref name="lines"/> to the file at <paramref name="path"/>, a path from the repository's root.</summary>
+   /// <summary>What <see cref="WriteFile"/> ends each line with: the platform's newline, unless the repository says otherwise.</summary>
+   protected virtual string NewLine => Environment.NewLine;
+
+   /// <summary>Writes <paramref name="lines"/> to the file at <paramref name="path"/>, a path from the repository's root, each ending in <see cref="NewLine"/>.</summary>
    public void WriteFile(string path, params string[] lines)
    {
       var file = Path.Combine(Root, path);
       Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-      File.WriteAllText(file, string.Join(Environment.NewLine, lines) + Environment.NewLine);
+      File.WriteAllText(file, string.Join(NewLine, lines) + NewLine);
    }
 
    /// <summary>The text of the file at <paramref name="path"/>, a path from the repository's root, with its lines ending in <c>\n</c>.</summary>

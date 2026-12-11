@@ -94,6 +94,7 @@
     <Project Path="src/Websites/Website/Website.csproj" />
   </Folder>
   <Folder Name="/~DevScripts Tooling/">
+    <Project Path="DevScripts/DevScripts.Specifications/DevScripts.Specifications.csproj" />
     <Project Path="DevScripts/ScriptScenarios/ScriptScenarios.csproj" />
   </Folder>
   <Folder Name="/~Release Tooling/">
