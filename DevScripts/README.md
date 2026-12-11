@@ -179,30 +179,30 @@ on it, and asserts what it does. A change to these commands, or to the checks, g
 
 ### Project Management
 
-- **C-Create-Project** - Creates a new project with proper directory structure and adds it to the solution
-  - `-ProjectName` - Full name of the project to create (e.g., "Compze.Wiring.Testing")
-  - Creates project directory based on namespace (Compze.Wiring.Testing -> src/Compze/Wiring/Testing/)
-  - Creates basic .csproj file
-  - Adds to solution file in correct folder structure
+Each command keeps the flat layout, `src/<ProjectName>/<ProjectName>.csproj` or the same under `test/`, and ends by syncing
+FlexRef, so that the references it changed are flex references. `Get-Help <command> -Full` says what each does.
+Their specifications, `DevScripts/DevScripts.Specifications`, run each in a throwaway repository laid out as Compze's, and
+build its solution after.
 
-- **C-Rename-Project** - Renames a project and updates all references
+- **C-Create-Project** - Creates a project, under `test/` when its name is a test project's, and adds it beside its
+  neighbour, the project whose name shares the most leading parts with its name, in every solution that holds the neighbour
+  - `-ProjectName` - Full name of the project to create (e.g., "Compze.Wiring.Testing")
+
+- **C-Rename-Project** - Renames a project, its folder and NCrunch project file, and every path, flex reference and
+  InternalsVisibleTo that names it; leaves its namespaces alone
   - `-Old` - Current project name (e.g., "Compze.Tessaging.Hosting.Configuration")
   - `-New` - New project name (e.g., "Compze.Common.Configuration")
-  - `-SolutionPath` - Path to solution file (defaults to Compze.AllProjects.slnx)
-  - Updates project file name, ProjectReferences, and all solution files (.slnx and .sln)
 
-- **C-Relocate-Project** - Moves a project to match solution structure conventions
-  - `-ProjectName` - Name of the project to relocate (e.g., "Compze.Common.Configuration")
-  - `-SolutionPath` - Path to solution file (defaults to Compze.AllProjects.slnx)
-  - Moves project directory to match name (Compze.A.B.C -> Compze/A/B/C)
-  - Updates all ProjectReferences, solution paths, and solution folder structure
+- **C-Merge-Project** - Merges a project into another, by default its parent by name: moves its files, references and
+  grants of access to its internals into the target, and points every reference to it at the target
+  - `-Project` - The project to merge; `-Into` - the project to merge it into; `-Folder` - where its files go there
 
-- **C-Place-ProjectInSolution** - Places a project in the correct solution folder structure
-  - `-ProjectName` - Name of the project (e.g., "Compze.Common.Configuration")
-  - `-SolutionPath` - Path to solution file (defaults to Compze.AllProjects.slnx)
-  - Adds project to solution if it doesn't exist
-  - Moves project to correct folder based on its path
-  - Only updates the solution file folder structure, doesn't move any files
+- **C-Split-Project** - Creates a project beside another, moves the other's subfolder named for it into it, and gives it
+  the other's references
+  - `-SourceProject`, `-SplitProject`; `-SplitProjectReferencesSourceProject` or `-SourceProjectReferencesSplitProject`
+
+- **C-Delete-Project** - Deletes a project, its lines in the solutions, and every reference to it
+  - `-Project`; `-ReplaceReferencesWith` - a project to reference instead
 
 ### Pluggable Components
 
