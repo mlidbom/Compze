@@ -70,9 +70,9 @@ jobs:
       max-parallel: 8
       matrix:
         runner: [1, 2, 3, 4, 5, 6, 7, 8]
-        os: [ubuntu-latest]
-        persistence: [PgSql]
-        di: [Microsoft]
+        os: [windows-latest]
+        persistence: [MsSql]
+        di: [Autofac]
         transport: [NamedPipes]
 
     name: "Hunt ${{ matrix.runner }} on ${{ matrix.os }} (${{ matrix.persistence }}:${{ matrix.di }}:${{ matrix.transport }})"
@@ -103,22 +103,22 @@ jobs:
           --health-retries 10
 
     env:
-      HUNTED_TEST_PROJECT: test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj
+      HUNTED_TEST_PROJECT: test/Compze.Tests.Integration/Compze.Tests.Integration.csproj
       # Empty runs every test of the project. Otherwise dotnet test's --filter, such as FullyQualifiedName~When_a_thing_happens:
       # a hunt of a few tests of a big project then runs them many more times in a job's time.
-      HUNTED_TEST_FILTER: ""
+      HUNTED_TEST_FILTER: "FullyQualifiedName~When_the_interner_cannot_read_its_spelling_table"
       # Empty, or an environment variable for the test process, NAME=value, which dotnet test's --environment sets: such as
       # DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1, with which CI runs the specifications that hold every thread-pool thread.
       HUNTED_TEST_ENVIRONMENT: ""
-      RUNS_PER_RUNNER: "20"
+      RUNS_PER_RUNNER: "400"
       # No run starts after this many minutes, so that a hunt of many short runs leaves time to analyze its dumps before the job's timeout.
-      HUNT_MINUTES: "40"
+      HUNT_MINUTES: "30"
       # "true": the whole project runs over and over in a second test process while the hunt lasts, so that the hunted tests meet
       # the load the rest of the project puts on the runner in CI. Each run then starts from the state the last one left.
-      LOAD_WHILE_HUNTING: "false"
+      LOAD_WHILE_HUNTING: "true"
       # "true", on Windows: C: is kept busy with writes while the hunt lasts (.github/scripts/Write-ToADriveUntilStopped.ps1), as a
       # runner's C: now and then is by itself, for a flake that shows only then, such as one waiting for SQL Server LocalDB.
-      SLOW_C_DRIVE_WHILE_HUNTING: "false"
+      SLOW_C_DRIVE_WHILE_HUNTING: "true"
       SLOWEST_TESTS_PER_RUN: "3"
       RUNTIME_ASYNC: "true"
       COMPOSABLE_MACHINE_SLOWNESS: "5.0"
@@ -150,6 +150,18 @@ jobs:
 
       - if: matrix.os == 'windows-latest' && matrix.persistence == 'MsSql'
         uses: ./.github/actions/sql-server-on-windows
+
+      # The hunt's second arm: LocalDB's default trace, on C:, off on the even runners.
+      - name: SQL Server LocalDB's default trace off on the even runners
+        if: matrix.os == 'windows-latest' && matrix.persistence == 'MsSql'
+        shell: pwsh
+        run: |
+          Import-Module SqlServer
+          if (${{ matrix.runner }} % 2 -eq 0) {
+            Invoke-Sqlcmd -ServerInstance '(localdb)\MSSQLLocalDB' -TrustServerCertificate -Query "EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'default trace enabled', 0; RECONFIGURE;"
+            Write-Host 'The default trace is OFF on this runner.'
+          } else { Write-Host 'The default trace is ON on this runner.' }
+          Invoke-Sqlcmd -ServerInstance '(localdb)\MSSQLLocalDB' -TrustServerCertificate -Query 'SELECT id, is_default, path FROM sys.traces' | Format-Table | Out-String | Write-Host
 
       # di "every" tests both DI containers in one test process, as each CI test job tested every container until 2026-12-05.
       # A CI test job now has one combination: .github/scripts/lib/CiTestJobs.ps1 lists them, to hunt as one job ran them.
