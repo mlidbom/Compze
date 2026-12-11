@@ -371,7 +371,7 @@ partial class Inbox
 
             void EnqueueReady(HandlerExecutionTask execution)
             {
-               _globalStateTracker.EnqueuedForHandling(execution.TransportTessage, _endpointId);
+               _globalStateTracker.EnqueuedForHandling(execution.TransportTessage, _endpointId, execution.Step);
                _tessagesWaitingToExecute.Add(execution);
             }
 
@@ -478,7 +478,7 @@ partial class Inbox
                if(_workAwaitingItsTime.TryPostpone(placeInTheLine))
                   _tessagesWaitingToExecute.Remove(placeInTheLine);
                else
-                  _globalStateTracker.EnqueuedForHandling(placeInTheLine.TransportTessage, _endpointId);
+                  _globalStateTracker.EnqueuedForHandling(placeInTheLine.TransportTessage, _endpointId, placeInTheLine.Step);
             }
 
             ///<summary>The sender of a tessage the endpoint sent itself didn't commit: the tessage's row rolled back with it, and<br/>

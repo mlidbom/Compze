@@ -5,6 +5,9 @@ using Compze.Tessaging._internal.TessagesInFlight;
 
 namespace Compze.Tessaging._private.TessagesInFlight;
 
+///<summary>The testing host's wait for no tessages in flight timed out (<see cref="ITessagesInFlightTracker.AwaitNoTessagesInFlightAsync"/>).<br/>
+/// It tells, for each tessage still in flight, who holds it, since when, and what the holder is doing, where the holder tells<br/>
+/// (<see cref="TessageHolderStep"/>); and which tevent observations are still pending.</summary>
 class AwaitNoTessagesInFlightTimeoutException(AwaitingConditionTimeoutException innerException, IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded)
    : Exception(FormatMessage(tessagesInFlight, pendingObservations, backlogsBeingLoaded), innerException)
 {
@@ -28,10 +31,10 @@ class AwaitNoTessagesInFlightTimeoutException(AwaitingConditionTimeoutException 
                         --- TessageId: {tessage.TessageId} ---
                         Type: {tessage.TypeName}
                         """);
-         if(tessage.ReceiversItIsBeingDeliveredTo.Count > 0)
-            sb.AppendLine(CultureInfo.InvariantCulture, $"Still held by its sender's exactly-once delivery stream to: {string.Join(", ", tessage.ReceiversItIsBeingDeliveredTo)}");
-         if(tessage.EndpointsThatAreToHandleIt.Count > 0)
-            sb.AppendLine(CultureInfo.InvariantCulture, $"To be handled by: {string.Join(", ", tessage.EndpointsThatAreToHandleIt)}");
+         foreach(var (receiverId, holding) in tessage.ReceiversItIsBeingDeliveredTo)
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Held by its sender's exactly-once delivery stream to {receiverId}, {holding.DescribedFor(tessage.TessageId)}");
+         foreach(var (endpointId, holding) in tessage.EndpointsThatAreToHandleIt)
+            sb.AppendLine(CultureInfo.InvariantCulture, $"To be handled by {endpointId}, {holding.DescribedFor(tessage.TessageId)}");
          sb.AppendLine(CultureInfo.InvariantCulture,
                        $"""
                         Body:
