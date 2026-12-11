@@ -17,7 +17,7 @@
     },
     "sherlock": {
       "type": "stdio",
-      "command": "${USERPROFILE}/.claude/bin/McpLauncher.exe",
+      "command": "${USERPROFILE}/AppData/Local/Cloyt/bin/cloyt-mcp-launcher.exe",
       "args": ["sherlock-mcp"],
       "env": {}
     }
