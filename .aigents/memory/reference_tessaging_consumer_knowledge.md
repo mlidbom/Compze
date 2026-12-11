@@ -9,7 +9,8 @@ metadata:
 ---
 
 Gathered 2026-11-20 for answering the sessions tessaging-in-tooling (Claude tooling on Tessaging) and java-tessaging
-(a Java participant).
+(a Java participant). The tooling of those sessions is Cloyt now, and the Cloyd they knew, then a JetBrains plugin, is
+Cloyt's UI, a .NET desktop application.
 
 - **Compze's design, current:** `src/Compze.Tessaging/dev_docs/` (tessaging.md, tevent-delivery-model.md, peers.md,
   endpoint-declarations.md) and `src/Compze.Hosting/dev_docs/` (hosting.md, wip/same-machine-hosting.md). Since

@@ -13,7 +13,7 @@ discuss it: topics one design covers together, a topic and the earlier one whose
 opens (such as topic 63, missing cancellation tokens) and each topic of its kind.
 
 **Why:** Magnus, 2026-12-01, after I discussed 23 tooling-wish topics that shared seams without linking them: "please try
-to remember to link topics that are relevant into a topic". He navigates by the links in Cloyd.
+to remember to link topics that are relevant into a topic". He navigates by the links in Cloyt.
 
 **How to apply:** when a post says "with topic N", "as topic N decided" or "the same design as N", add the link in the
 same turn. When Magnus opens a hub topic, link the existing topics of its kind at once and each new one as it's opened.
