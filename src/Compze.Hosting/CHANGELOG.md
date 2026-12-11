@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.20.1-alpha
 
+- Compze.Threading.Interprocess now releases independently. Its 0.28.0-alpha release requires exactly Compze.Threading 0.28.0.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.51.1-alpha (was 0.51.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.20.0-alpha

@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.25.0-alpha
 
+- Compze.Threading.Interprocess now releases independently. Its 0.28.0-alpha release requires exactly Compze.Threading 0.28.0.
 - **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the
   message's closure on every call, also when the assertion passed; they now take Compze.Contracts 0.8.0's interpolated message,
   which is formatted only when the assertion fails. The exceptions and their messages are as before.
