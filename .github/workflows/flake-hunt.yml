@@ -7,7 +7,8 @@
 # test project, a filter of its tests if any, and the number of runs in the env block - and push. Every push of the branch is
 # one hunt. ci.yml ignores flake-hunt/** branches, so a hunt does not also queue the full matrix ahead of its own runners. The
 # persistence may be PgSql or MsSql, whose servers run in service containers on Linux, and on Windows the servers its image has
-# installed; di may be one container or "every".
+# installed, or None, for a test project that uses no database server, such as the script specifications: then no server and no
+# DbPool service is started or reset; di may be one container or "every".
 #
 # One hunt at a time, on at most 8 runners: a hunt that starts while another is queued or under way fails at once, naming it,
 # and max-parallel keeps the rest of the account's runners for CI: several hunts at once are a logjam that keeps anything
@@ -155,15 +156,24 @@ jobs:
       - name: Configure the hunted combination
         run: |
           if [ "${{ matrix.di }}" = "every" ]; then containers="Microsoft Autofac"; else containers="${{ matrix.di }}"; fi
-          for container in $containers; do
-            echo "${{ matrix.persistence }}:$container:${{ matrix.transport }}"
-          done > src/TestUsingPluggableComponentCombinations
+          if [ "${{ matrix.persistence }}" != "None" ]; then
+            for container in $containers; do
+              echo "${{ matrix.persistence }}:$container:${{ matrix.transport }}"
+            done > src/TestUsingPluggableComponentCombinations
+          fi
           echo "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$GITHUB_WORKSPACE/TestResults/diagnostics" >> "$GITHUB_ENV"
 
       # A SQL server's tests reserve their databases from a DbPool service, the tool .config/dotnet-tools.json names, which each run
       # starts: see the Hunt step.
+      # The repository's dotnet tools and the solution's restore first, as CI's jobs have them: the script specifications' scenarios
+      # run DevScripts' tools, and restore packages, such as the Compze.Contracts of the post-release binding check, with only their
+      # stand-ins for the public feeds as sources, so they find them only in the NuGet global packages folder, where the solution's
+      # restore puts them.
       - name: Build the hunted test project
-        run: dotnet build "$HUNTED_TEST_PROJECT" --configuration Debug -p:CompzeRuntimeAsync=$RUNTIME_ASYNC
+        run: |
+          dotnet tool restore > /dev/null
+          dotnet restore Compze.AllProjects.slnx
+          dotnet build "$HUNTED_TEST_PROJECT" --configuration Debug -p:CompzeRuntimeAsync=$RUNTIME_ASYNC
 
       - name: Hunt
         env:
@@ -182,11 +192,12 @@ jobs:
               c_drive_load_pid=$!
             fi
           fi
+          uses_a_database_server=$([ "${{ matrix.persistence }}" != "None" ] && echo true || echo false)
           if [ "$LOAD_WHILE_HUNTING" = "true" ]; then
             # The whole project, over and over in a test process of its own, until the hunt ends. Its failures are listed at the end.
             # It and the hunted runs share one DbPool service, started once: restarting it would fail the reservations of whichever
             # test process runs meanwhile.
-            bash .github/scripts/start-dbpool-service.sh || exit 1
+            if [ "$uses_a_database_server" = "true" ]; then bash .github/scripts/start-dbpool-service.sh || exit 1; fi
             (
               load_run=0
               while [ ! -f stop-the-load ]; do
@@ -204,8 +215,8 @@ jobs:
             # The state of a fresh CI runner: no machine-wide DbPool state or test endpoint registries (Compze keeps them under the
             # local application data folder, the temp folder and the runner's temp folder), and - on PostgreSQL - no pool databases
             # and a freshly started server, with a DbPool service started after it, as CI starts one.
-            # Not under load: the loading process uses that state, and the service started once before it.
-            if [ "$LOAD_WHILE_HUNTING" != "true" ]; then
+            # Not under load: the loading process uses that state, and the service started once before it. Nor with no database server.
+            if [ "$LOAD_WHILE_HUNTING" != "true" ] && [ "$uses_a_database_server" = "true" ]; then
               bash .github/scripts/stop-dbpool-service.sh
               if [ "$RUNNER_OS" = "Windows" ]; then
                 rm -rf "$(cygpath "$LOCALAPPDATA")/Compze" "$(cygpath "$TEMP")/Compze" "$(cygpath "$RUNNER_TEMP")/CompzeDbPool"
