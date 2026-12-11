@@ -38,6 +38,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 
    /// <summary>The scenario's folder, which holds this repository, <see cref="ScenarioGitRepository.Root"/>, and everything else of the scenario's.</summary>
    readonly string _scenarioFolder;
+   readonly DateTime _createdAt;
 
    /// <summary>The temporary folder of the scripts the scenario runs, which holds what they keep there, such as their clones of Compze's other release repositories.</summary>
    readonly string _temporaryFolder;
@@ -52,6 +53,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
              "/.github/scripts/*", $"!/{AcknowledgedUnreleasedChangesFile}", "/DevScripts/", "/nupkgs/", "/release/", $"/{HarnessFolder}/")
    {
       _scenarioFolder = scenarioFolder;
+      _createdAt = DateTime.Now;
       _temporaryFolder = Path.Combine(scenarioFolder, "Temp");
       Directory.CreateDirectory(_temporaryFolder);
       // A Unix domain socket's path may hold 107 characters at most: so the socket is in the scenario's folder itself.
@@ -186,7 +188,34 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       _gitHub.Dispose();
       // Git writes its objects read-only, which Windows doesn't delete.
       foreach(var file in Directory.EnumerateFiles(_scenarioFolder, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
-      Directory.Delete(_scenarioFolder, recursive: true);
+      try { Directory.Delete(_scenarioFolder, recursive: true); }
+      catch(IOException exception)
+      {
+         ScriptScenarios.Probe.Write($"the scenario's folder wasn't deleted: {exception.Message}");
+         foreach(var process in System.Diagnostics.Process.GetProcesses())
+         {
+            try { if(process.StartTime >= _createdAt.AddSeconds(-1)) ScriptScenarios.Probe.Write($"  alive, started {process.StartTime:HH:mm:ss.fff}: {process.ProcessName} {process.Id}"); }
+            catch(Exception) {}
+         }
+         ScriptScenarios.Probe.Write($"  left in Temp: {string.Join(", ", Directory.Exists(_temporaryFolder) ? Directory.EnumerateFileSystemEntries(_temporaryFolder).Select(Path.GetFileName) : ["(gone)"])}");
+         var commandLines = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("pwsh", ["-NoProfile", "-NonInteractive", "-Command",
+            $"Get-CimInstance Win32_Process | Where-Object {{ $_.CreationDate -ge [datetime]'{_createdAt.AddSeconds(-1):o}' }} | ForEach-Object {{ \"  $($_.ProcessId) parent $($_.ParentProcessId) started $($_.CreationDate.ToString('HH:mm:ss.fff')): $($_.CommandLine)\" }}"])
+            { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true })!;
+         var held = System.Diagnostics.Stopwatch.StartNew();
+         while(held.Elapsed < TimeSpan.FromSeconds(30))
+         {
+            Thread.Sleep(50);
+            try
+            {
+               Directory.Delete(_scenarioFolder, recursive: true);
+               ScriptScenarios.Probe.Write($"  deleted {held.ElapsedMilliseconds} ms after the first try");
+               break;
+            }
+            catch(IOException) {}
+         }
+         ScriptScenarios.Probe.Write($"  processes started since the scenario, by Get-CimInstance:{Environment.NewLine}{commandLines.StandardOutput.ReadToEnd()}");
+         throw;
+      }
    }
 
    /// <summary>

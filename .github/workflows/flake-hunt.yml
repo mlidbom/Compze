@@ -109,8 +109,8 @@ jobs:
       HUNTED_TEST_FILTER: ""
       # Empty, or an environment variable for the test process, NAME=value, which dotnet test's --environment sets: such as
       # DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1, with which CI runs the specifications that hold every thread-pool thread.
-      # Runners 1 to 4 run the scenarios as before the fix, on the thread xUnit runs a fact on; 5 to 8 on threads of their own.
-      HUNTED_TEST_ENVIRONMENT: ${{ matrix.runner <= 4 && 'SCRIPT_SCENARIOS_ON_THE_THREAD_POOL=true' || 'SCRIPT_SCENARIOS_ON_THE_THREAD_POOL=false' }}
+      # Every runner runs the scenarios on threads of their own, as main does: the hunt is for who holds a scenario's Temp folder.
+      HUNTED_TEST_ENVIRONMENT: SCRIPT_SCENARIOS_ON_THE_THREAD_POOL=false
       RUNS_PER_RUNNER: "20"
       # No run starts after this many minutes, so that a hunt of many short runs leaves time to analyze its dumps before the job's timeout.
       HUNT_MINUTES: "35"
