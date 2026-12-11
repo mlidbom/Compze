@@ -116,8 +116,14 @@ on it, and asserts what it does. A change to these commands, or to the checks, g
 - **C-Compare-PublicApi** - Lists the public API changes between two commits, project by project: every public and protected type and member added, removed or changed, from the declarations DocFX's metadata step gives them. For a review of a branch's public API, and for a release's changelog
   - Default: the working tree against its merge-base with `main`, the projects under `src` with changed files
   - `-Base`, `-Head` (a commit, checked out in a temporary worktree), `-Projects` (names, wildcards allowed), `-OutFile` (markdown)
+  - `-SinceRelease` - each package against its last release before `-Head` instead of `-Base`: what a release changes. By default, the packages changed since their last release, and those never released
   - A type that moved to another namespace or project, or was renamed, is listed once, with its member changes, when evidence pairs it with what it was: its file (git's rename detection, or the file of a type already paired), or its namespace's move (a project's rename, or a type already paired); the report says what each pairing rests on
-  - DocFX skips the members of C# 14 extension blocks: the report names the changed files that hold them, to compare with git diff
+  - DocFX skips the members of C# 14 extension blocks: they are read from the built assemblies, and listed under their static class as `extension(<receiver>) <member>`
+  - DocFX is the version `.config/dotnet-tools.json` names, which it restores
+
+- **C-Find-ConsumersTheReleaseMayBreak** - Lists what a release removes or changes in its packages' public API that can break a consumer's build, as `C-Compare-PublicApi -SinceRelease` compares them, and each line of the consumers on this machine that spells its simple name. For checking what a release's announcement tells each consumer against what the consumer uses
+  - Default: the release at `HEAD`, searched in the main checkouts beside Compze's and the tooling's, `~/.claude`, that reference one of the release's packages or a package that depends on one
+  - `-Commit` (the release's commit, released already or not), `-Repositories` (the consumers to search), `-OutFile` (markdown)
 
 - **C-Get-PackagesChangedSinceTheirRelease** - Lists the packages whose shipped files or shipped dependencies changed since their last release tag, and those never released: for each, whether its version is bumped and its changelog changed since the tag, the files that changed, and the dependencies its nuspec would state differently, such as a version that `CompzePackagesFromOtherRepositories.props` sets (`.github/scripts/lib/ShippedDependencies.ps1`). For checking, before a release, that no package changed without changelog entries and a bump. File changes acknowledged in `.github/scripts/AcknowledgedUnreleasedChanges.txt` (see C-Acknowledge-UnreleasedChanges) aren't listed
   - `-PackageId` to limit the list
