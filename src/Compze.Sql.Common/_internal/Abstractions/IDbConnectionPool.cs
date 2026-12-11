@@ -43,7 +43,7 @@ interface IDbConnectionPool<out TConnection, out TCommand, out TReader>
          return execute(command);
       }, cancellationToken);
 
-   ///<summary>As <see cref="UseCommand{TResult}(Func{TCommand,TResult})"/>, interrupting the command that <paramref name="action"/> executes<br/>
+   ///<summary>As <see cref="IDbConnectionPool{TConnection,TCommand,TReader}.UseCommand{TResult}(Func{TCommand,TResult})"/>, interrupting the command that <paramref name="action"/> executes<br/>
    /// once <paramref name="cancellationToken"/> is cancelled, with <see cref="DbCommand.Cancel"/>: it then throws an<br/>
    /// <see cref="OperationCanceledException"/>, whatever the driver reports the interruption as.</summary>
    ///<remarks>A cancellation that reaches the driver before its command is executing may be lost: the command then runs to its end.</remarks>
