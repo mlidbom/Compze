@@ -1,4 +1,4 @@
-using AccountManagement.API;
+using AccountManagement.Tapi;
 using AccountManagement.Domain.Passwords;
 using AccountManagement.Domain.Registration;
 using AccountManagement.Domain.Tevents;

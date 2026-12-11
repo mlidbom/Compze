@@ -11,7 +11,8 @@ Compze is a .NET framework for building expressive domains through **Teventive p
 Tessaging is conversation through **tessages** — messages routed by their .NET type. A tessage's type *is*
 its whole contract: its kind, its delivery guarantee, its transactionality, its remotability and its
 synchrony are all declared by the interfaces the type extends. This package is that type system, and
-what else an application's contracts assembly names:
+what else a **tapi** names: the assembly of a subsystem's tessages and the values they carry, which the
+code that converses with the subsystem compiles against. It holds:
 
 - **The tessage hierarchy** — `ITessage` and its kinds `ITevent`, `ITommand`, `ITuery`
 - **Delivery-guarantee markers** — `IRemotableTevent`, `IAtMostOnceTessage`, `IAtLeastOnceTessage`, `IExactlyOnceTevent`, `IExactlyOnceTommand`, and the `IStrictlyLocal*` family
@@ -28,8 +29,8 @@ what else an application's contracts assembly names:
 
 ## Why it is separate from Compze.Tessaging
 
-So that declaring tessages does not mean depending on the machinery that delivers them. An application's
-contracts assembly — shared between the processes that converse — needs this package alone. `Compze.Teventive`
+So that declaring tessages does not mean depending on the machinery that delivers them. A tapi, shared
+between the processes that converse, needs this package alone. `Compze.Teventive`
 depends on it for the same reason: a taggregate raises tevents without any endpoint being involved.
 
 The engine that routes and delivers these tessages is `Compze.Tessaging`.

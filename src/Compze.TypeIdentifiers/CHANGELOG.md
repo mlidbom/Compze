@@ -4,6 +4,10 @@ All notable changes to Compze.TypeIdentifiers will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.12.1-alpha
+
+- **`AssemblyTypeMapperAttribute.MapsEveryTypeThatCanBeAValue`'s doc comment says *tapi* where it said "the contract of an API":** the assembly of a subsystem's tessages and the values they carry. Nothing else changed.
+
 ## 0.12.0-alpha
 
 - **An assembly can have every type that can be a value checked for a type id as it is written:** with

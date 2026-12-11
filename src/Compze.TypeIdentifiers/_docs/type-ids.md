@@ -28,7 +28,7 @@ A GUID is written once and never changed: what was stored or sent with the old o
 Compze writes a value with the type id of its type wherever the type it is declared as isn't the type it is: a value held
 behind an interface or an abstract type, and the items of an array or a list held behind one of .NET's collection interfaces,
 such as an `IReadOnlyList<T>`. A type with no type id fails there, the first time such a value is written. So in an assembly
-of values, such as the contract of an API or a taggregate's tevents, every type that can be a value needs a type id:
+of values, such as a [tapi](~/docs/concepts.md#tapi) or a taggregate's tevents, every type that can be a value needs a type id:
 interfaces, abstract types and enums too.
 
 ## Every type that can be a value has a type id

@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MySql will be docu
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.24-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.23.2-alpha (was 0.23.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.7.23-alpha
 
 - **Internal: its reads of the database run through Compze.Sql.Common's reading operation,** `UseReader` and `ReadRows`, rather than executing a reader inside `UseCommand`, so that a query that takes long until its result begins to arrive says so in the log. Nothing else a consumer of this package sees changed.

@@ -17,7 +17,7 @@
     <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\Compze.Tests.AbstractionsOnlyContract\Compze.Tests.AbstractionsOnlyContract.csproj" />
+    <ProjectReference Include="..\Compze.Tests.AbstractionsOnlyTapi\Compze.Tests.AbstractionsOnlyTapi.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />

@@ -1,4 +1,4 @@
-using AccountManagement.API;
+using AccountManagement.Tapi;
 using AccountManagement.Domain;
 using AccountManagement.Domain.Tevents;
 using Compze.DependencyInjection.Abstractions;

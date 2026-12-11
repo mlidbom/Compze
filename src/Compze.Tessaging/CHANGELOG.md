@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.48.5-alpha
+
+- **The fatal failure of an endpoint that receives a tevent of a type it doesn't map says *tapi* where it said "contract assembly":** the tevent's type is new in a newer version of its tapi, the assembly that declares it, and the message says to upgrade the endpoint to that version of the tapi. `EndpointDeclaration<TIdentity>`'s doc comment says tapi too. Nothing else changed.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.22.1-alpha (was 0.22.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.48.4-alpha
 
 - **The testing host's disposal, when its endpoints don't come to rest within its ten seconds, says what each tessage still in flight waited for:** for each sender's exactly-once delivery stream and each endpoint that holds it, since when, and what the holder is doing, such as an exactly-once delivery stream reading the predecessor's sequence number or posting the tessage, or an inbox claiming the tessage or running its handlers, and for how long. Until now it named only the holders.

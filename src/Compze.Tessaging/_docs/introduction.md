@@ -36,6 +36,10 @@ Tessaging carries two communication styles:
 - **Typermedia:** ask, and get the answer now. Tueries and typermedia tommands are executed like requests to a browsable
   API: see [Typermedia](~/Compze/Tessaging/Typermedia/_docs/introduction.md).
 
+A subsystem's tommands and tueries, the tevents it publishes, and the values they carry make up its *tapi*: its
+tessaging and typermedia API, as types. A tapi is declared in an assembly of its own, which the code that talks to the
+subsystem compiles against.
+
 ## A first taste
 
 A container composes the LocalTessagingEngine with a handler for each tevent type it cares about:
@@ -60,7 +64,7 @@ Publishing a tevent runs every handler whose type it is compatible with:
 
 | Package | What it brings |
 |---|---|
-| Compze.Tessaging.Abstractions | The tessage types, the publishing and sending interfaces, endpoint identities and navigation specifications: all a contracts assembly needs. |
+| Compze.Tessaging.Abstractions | The tessage types, the publishing and sending interfaces, endpoint identities and navigation specifications: all a tapi needs. |
 | Compze.Tessaging | The LocalTessagingEngine, endpoints, and the named-pipe transport. |
 | Compze.DependencyInjection.Microsoft | A container to compose in. Autofac has a package too. |
 | Compze.Hosting | `EndpointHost`, and the `InterprocessEndpointRegistry` that endpoints on one machine discover each other through. |

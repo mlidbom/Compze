@@ -15,7 +15,8 @@ public sealed class AssemblyTypeMapperAttribute(Type mapper) : Attribute
    /// <summary>
    /// Says that the mapper maps every type of the assembly that can be a value, so that Compze.TypeIdentifiers' analyzer warns,<br/>
    /// as the code is written, of each such type it doesn't map, and its code fix maps it to a new GUID. For an assembly of values,<br/>
-   /// such as the contract of an API; not for one that also holds services, which never need a type id.
+   /// such as a tapi, the assembly of a subsystem's tessages and the values they carry; not for one that also holds services,<br/>
+   /// which never need a type id.
    /// </summary>
    /// <remarks>
    /// Compze writes a value with the type id of its type wherever the type it is declared as isn't the type it is: a value held<br/>

@@ -26,7 +26,7 @@ namespace Compze.Tessaging.Endpoints;
 ///<typeparam name="TIdentity">The endpoint's identity type — the <see cref="IEndpointIdentity"/> whose compiler-enforced<br/>
 /// static <see cref="IEndpointIdentity.Name"/> and <see cref="IEndpointIdentity.Id"/> this declaration builds under. Usually<br/>
 /// the concrete declaration itself, implementing <see cref="IEndpointIdentity"/> beside inheriting this base; a standalone<br/>
-/// identity type works too, for identities that live apart from their declarations (shared identity/contract code).</typeparam>
+/// identity type works too, for identities that live apart from their declarations, such as in a tapi that processes share.</typeparam>
 public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpointIdentity
 {
    ///<summary>The endpoint's human-readable name and durable <see cref="EndpointId"/> — the identity every composition shares,<br/>

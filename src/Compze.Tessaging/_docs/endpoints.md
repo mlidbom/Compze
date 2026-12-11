@@ -44,7 +44,7 @@ fixed `Guid`, written once and never changed. Code that refers to another endpoi
 `AccountsEndpoint.Id`, and the compiler checks the reference.
 
 When several processes must refer to an endpoint that only one of them declares, its identity can be a type of its own,
-in an assembly they share: see [Processes on one machine](on-one-machine.md).
+in a [tapi](~/docs/concepts.md#tapi) they share: see [Processes on one machine](on-one-machine.md).
 
 An exactly-once endpoint's name prefixes its tables in the domain database, so it is a letter followed by letters,
 digits and underscores, at most 28 characters long.
@@ -99,9 +99,9 @@ A tevent type whose interfaces have a contravariant (`in`) type parameter can't 
 a subscription could then replace the type argument with any type derived from it, in any assembly.
 
 > [!WARNING]
-> Only the endpoint that owns a contract assembly, the one that publishes its tevents, may run a newer version of it
-> than the endpoints it converses with, and a newer version only adds types and supertypes. Upgrade the endpoints that
-> subscribe to its tevents through a supertype before the owner publishes a new tevent type. An endpoint that receives a
+> Only the endpoint that serves a [tapi](~/docs/concepts.md#tapi), the one that publishes its tevents, may run a newer
+> version of it than the endpoints it converses with, and a newer version only adds types and supertypes. Upgrade the
+> endpoints that subscribe to its tevents through a supertype before that endpoint publishes a new tevent type. An endpoint that receives a
 > tevent of a type it doesn't map stops, and `IEndpoint.Stopped` faults with the reason. An exactly-once tevent waits in
 > its publisher's outbox until the endpoint runs a version that has the type.
 

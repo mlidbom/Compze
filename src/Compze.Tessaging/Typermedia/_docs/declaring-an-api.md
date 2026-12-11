@@ -66,4 +66,8 @@ tessage, so the API's tueries and tommands are mapped to type identities, and bo
 that navigate it require those mappings: see [type identities](~/Compze/Tessaging/_docs/endpoints.md#type-identities).
 The resources need no mapping.
 
+The resources, tueries and tommands belong in the [tapi](~/docs/concepts.md#tapi) of the subsystem that serves them: an
+assembly that needs only Compze.Tessaging.Abstractions, which the serving endpoint and the code that navigates it both
+reference.
+
 [Navigating a typermedia API](navigating.md) shows how code navigates it.

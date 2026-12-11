@@ -1,4 +1,4 @@
-using AccountManagement.API;
+using AccountManagement.Tapi;
 using Compze.Tests.Infrastructure;
 using Compze.Must;
 

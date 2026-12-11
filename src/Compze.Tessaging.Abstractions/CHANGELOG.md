@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.22.1-alpha
+
+- **Its documentation says *tapi* where it said "contracts assembly":** the assembly of a subsystem's tessages and the values they carry, which the code that converses with the subsystem compiles against, as [compze.net's Concepts](https://compze.net/docs/concepts.html#tapi) defines it. That is the package description, the README, and the doc comments of `NavigationSpecification`, `NavigationSpecification<TResult>` and `IEndpointIdentity`. Nothing else changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.33.0-internal (was 0.32.0-internal), Compze.TypeIdentifiers 0.12.1-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.22.0-alpha
 
 - **New here: `EndpointId` and `IEndpointIdentity`, which moved from the assembly Compze.Tessaging to the assembly Compze.Tessaging.Abstractions, in their namespace `Compze.Tessaging.Endpoints`,** so that a contracts assembly that the processes of an application share can name an endpoint with this package alone, such as the publisher a subscriber names to `OnDeliveryStartedOrResumedFrom`. Code that names them compiles unchanged, and compiled code keeps working: Compze.Tessaging depends on this package, and forwards both types here with `[TypeForwardedTo]`. Their assembly-qualified names changed, which a consumer that stores such a name would notice.

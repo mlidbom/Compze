@@ -1,4 +1,4 @@
-using AccountManagement.API;
+using AccountManagement.Tapi;
 using Compze.Abstractions;
 using AccountManagement.Domain.Registration;
 using Compze.Tessaging.Typermedia;

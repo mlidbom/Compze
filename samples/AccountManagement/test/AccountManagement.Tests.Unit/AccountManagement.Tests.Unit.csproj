@@ -4,7 +4,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\AccountManagement.API\AccountManagement.API.csproj" />
+    <ProjectReference Include="..\..\src\AccountManagement.Tapi\AccountManagement.Tapi.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">

@@ -6,7 +6,7 @@ namespace Compze.Tessaging.Typermedia._internal;
 /// runs: makes the call of each step, on the navigator it runs on, with the cancellation token and the deadline it was given,<br/>
 /// and refuses to start a step that either no longer lets start.</summary>
 ///<remarks>A specification declares its steps and walks them in order; what makes the calls is Compze.Tessaging's, which<br/>
-/// implements this. So a contract assembly can publish specifications with no reference to Compze.Tessaging.</remarks>
+/// implements this. So a tapi, an assembly of tessages, can publish specifications with no reference to Compze.Tessaging.</remarks>
 interface IOngoingNavigation
 {
    ///<summary>Gets the result of <paramref name="tuery"/>, synchronously, on the calling thread.</summary>
