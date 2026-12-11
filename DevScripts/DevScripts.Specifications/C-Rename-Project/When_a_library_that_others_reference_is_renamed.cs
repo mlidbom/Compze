@@ -32,7 +32,7 @@ public class When_a_library_that_others_reference_is_renamed : DevScriptsCommand
 
    protected override string CommandLine => "C-Rename-Project -Old Compze.Library -New Compze.Renamed";
 
-   [XF] public void it_succeeds_printing_nothing() => Outcome.Run.Must().Satisfy(it => it.ExitCode == 0 && it.PrintedLines.Count == 0);
+   [XF] public void it_succeeds_printing_nothing() => Outcome.Run.Must().Satisfy(it => it is { ExitCode: 0, PrintedLines.Count: 0 });
 
    [XF] public void its_project_file_carries_the_new_name_in_a_folder_renamed_to_match() => Outcome.Repository.Files.Must().Contain(NewProjectFile);
 

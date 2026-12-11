@@ -23,7 +23,7 @@ public class When_a_library_is_created_whose_name_extends_another_s : DevScripts
 
    protected override string CommandLine => "C-Create-Project -ProjectName Compze.Library.Testing";
 
-   [XF] public void it_succeeds_printing_nothing() => Outcome.Run.Must().Satisfy(it => it.ExitCode == 0 && it.PrintedLines.Count == 0);
+   [XF] public void it_succeeds_printing_nothing() => Outcome.Run.Must().Satisfy(it => it is { ExitCode: 0, PrintedLines.Count: 0 });
 
    [XF] public void its_project_file_is_in_a_folder_of_its_own_under_src() => Outcome.Repository.Files.Must().Contain("src/Compze.Library.Testing/Compze.Library.Testing.csproj");
 

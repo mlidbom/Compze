@@ -32,7 +32,7 @@ public class When_a_library_is_split : DevScriptsCommandSpecification
 
    protected override string CommandLine => "C-Split-Project -SourceProject Compze.Library -SplitProject Compze.Library.Testing -SplitProjectReferencesSourceProject";
 
-   [XF] public void it_succeeds_printing_nothing() => Outcome.Run.Must().Satisfy(it => it.ExitCode == 0 && it.PrintedLines.Count == 0);
+   [XF] public void it_succeeds_printing_nothing() => Outcome.Run.Must().Satisfy(it => it is { ExitCode: 0, PrintedLines.Count: 0 });
 
    [XF] public void it_creates_the_split_library_in_a_folder_of_its_own() => Outcome.Repository.Files.Must().Contain(SplitProjectFile);
 

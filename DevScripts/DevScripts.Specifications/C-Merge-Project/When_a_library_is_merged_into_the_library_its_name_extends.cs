@@ -39,7 +39,7 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
 
    protected override string CommandLine => "C-Merge-Project -Project Compze.Library.Testing";
 
-   [XF] public void it_succeeds_printing_nothing() => Outcome.Run.Must().Satisfy(it => it.ExitCode == 0 && it.PrintedLines.Count == 0);
+   [XF] public void it_succeeds_printing_nothing() => Outcome.Run.Must().Satisfy(it => it is { ExitCode: 0, PrintedLines.Count: 0 });
 
    [XF] public void its_code_files_move_into_the_library_s_folder_subfolders_and_all() =>
       Outcome.Repository.Files.Must().Satisfy(it => it.Contains("src/Compze.Library/Compze.Library.Testing.cs") && it.Contains("src/Compze.Library/Fakes/Fake.cs"));
@@ -110,6 +110,25 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
          Outcome.Repository.Files.Must().Satisfy(it => it.Contains("src/Compze.Library/Testing/Compze.Library.Testing.cs") && it.Contains("src/Compze.Library/Testing/Fakes/Fake.cs"));
 
       [XF] public void the_solution_builds_with_its_files_in_that_folder() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
+   }
+
+   /// <summary><c>-Into Compze.Core -Folder Testing</c> names another library to merge it into, and a folder of that library's for its files.</summary>
+   public class and_Into_names_another_library : When_a_library_is_merged_into_the_library_its_name_extends
+   {
+      protected override string CommandLine => "C-Merge-Project -Project Compze.Library.Testing -Into Compze.Core -Folder Testing";
+
+      [XF] public void its_code_files_move_into_that_folder_of_the_other_library_s() =>
+         Outcome.Repository.Files.Must().Satisfy(it => it.Contains("src/Compze.Core/Testing/Compze.Library.Testing.cs") && it.Contains("src/Compze.Core/Testing/Fakes/Fake.cs"));
+
+      [XF] public void the_other_library_flex_references_what_it_referenced() =>
+         TextOf("src/Compze.Core/Compze.Core.csproj").Must().Satisfy(it => it.Contains("<!-- Compze.Library — flex reference -->", StringComparison.Ordinal)
+                                                                          && !it.Contains("Compze.Library.Testing", StringComparison.Ordinal));
+
+      [XF] public void the_grant_of_access_to_internals_that_named_it_names_the_other_library_instead() =>
+         TextOf(LibraryProjectFile).Must().Satisfy(it => it.Contains("""<InternalsVisibleTo Include="Compze.Core" />""", StringComparison.Ordinal)
+                                                        && !it.Contains("Compze.Library.Testing", StringComparison.Ordinal));
+
+      [XF] public void the_solution_builds_with_its_code_in_the_other_library() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
    }
 
    /// <summary>It has a changelog and a readme, which say what its package was and did.</summary>

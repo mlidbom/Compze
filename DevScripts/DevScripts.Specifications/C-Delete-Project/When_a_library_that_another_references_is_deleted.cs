@@ -29,7 +29,7 @@ public class When_a_library_that_another_references_is_deleted : DevScriptsComma
 
    protected override string CommandLine => "C-Delete-Project -Project Compze.Library.Testing";
 
-   [XF] public void it_succeeds_printing_nothing() => Outcome.Run.Must().Satisfy(it => it.ExitCode == 0 && it.PrintedLines.Count == 0);
+   [XF] public void it_succeeds_printing_nothing() => Outcome.Run.Must().Satisfy(it => it is { ExitCode: 0, PrintedLines.Count: 0 });
 
    [XF] public void its_folder_is_gone_with_every_file_in_it() =>
       new { Outcome.Repository.Folders, Outcome.Repository.Files }.Must().Satisfy(it => !it.Folders.Contains("src/Compze.Library.Testing")

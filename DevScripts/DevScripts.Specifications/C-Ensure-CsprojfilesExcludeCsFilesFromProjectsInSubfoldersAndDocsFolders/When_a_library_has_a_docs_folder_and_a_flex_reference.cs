@@ -49,7 +49,7 @@ public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsC
 
    protected override string CommandLine => "C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders";
 
-   [XF] public void it_succeeds_printing_nothing() => Outcome.Run.Must().Satisfy(it => it.ExitCode == 0 && it.PrintedLines.Count == 0);
+   [XF] public void it_succeeds_printing_nothing() => Outcome.Run.Must().Satisfy(it => it is { ExitCode: 0, PrintedLines.Count: 0 });
 
    [XF] public void it_changes_only_the_project_file_of_the_library() => Outcome.ChangedFiles.Must().SequenceEqual([$" M {LibraryProjectFile}"]);
 
