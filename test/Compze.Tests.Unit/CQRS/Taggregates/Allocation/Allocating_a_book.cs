@@ -11,15 +11,15 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.Allocation;
 /// taggregate store does with it: a store that keeps taggregates as their state makes each unit of work's copy by restoring an empty<br/>
 /// book from a snapshot, and every change publishes a tevent. The bounds are what each cost when they were set, with about a quarter<br/>
 /// more as headroom, so that what Compze adds to them can't grow unseen.</summary>
-///<remarks>Measured on the calling thread, in the Debug build that the suite and CI run in, where the JIT allocates every object on<br/>
-/// the heap. A Release build allocates the same or less. When the bounds were set (2026-11-16): an empty book 1,264 B, a copy<br/>
-/// 1,712 B, and a published tevent 776 B in the book, 768 B in its component and 936 B in its shared tomponent.</remarks>
+///<remarks>Measured on the calling thread, in a Debug build, where the JIT allocates every object on the heap. CI runs these on Windows<br/>
+/// in a Debug build and on Linux in a Release build, which allocates the same or less. When the bounds were set (2026-11-16): an empty<br/>
+/// book 1,264 B, a copy 1,712 B, and a published tevent 776 B in the book, 768 B in its component and 936 B in its shared tomponent.</remarks>
 public class Allocating_a_book
 {
    readonly BookServices _services = new(SnapshotHandling.Correctly);
    readonly Book _book;
    readonly BookSnapshot _snapshot;
-   readonly Queue<string> _tagsNotYetAdded = new(["second tag", "third tag"]);
+   readonly Queue<string> _tagsNotYetAdded = new(["second tag", "third tag", "fourth tag", "fifth tag"]);
 
    public Allocating_a_book()
    {
@@ -30,18 +30,19 @@ public class Allocating_a_book
       _snapshot = _book.TakeSnapshot();
    }
 
-   [XF] public void an_empty_book_allocates_at_most_1_600_bytes() => ManagedAllocation.BytesAllocatedBy(() => new Book(ContainerTaggregateDependencies.WithTheSystemClock, _services)).Must().BeLessThanOrEqualTo(1_600);
+   [XF] public void an_empty_book_allocates_at_most_1_600_bytes() =>
+      ManagedAllocation.Of(() => new Book(ContainerTaggregateDependencies.WithTheSystemClock, _services)).Must().Satisfy(it => it.Bytes <= 1_600);
 
-   [XF] public void a_copy_restored_from_a_snapshot_allocates_at_most_2_100_bytes() => ManagedAllocation.BytesAllocatedBy(RestoredCopy).Must().BeLessThanOrEqualTo(2_100);
+   [XF] public void a_copy_restored_from_a_snapshot_allocates_at_most_2_100_bytes() => ManagedAllocation.Of(RestoredCopy).Must().Satisfy(it => it.Bytes <= 2_100);
 
    [XF] public void publishing_a_tevent_the_book_applies_allocates_at_most_1_000_bytes() =>
-      ManagedAllocation.BytesAllocatedBy(() => _book._mutate(it => it.Rate("reader three", 3))).Must().BeLessThanOrEqualTo(1_000);
+      ManagedAllocation.Of(() => _book._mutate(it => it.Rate("reader three", 3))).Must().Satisfy(it => it.Bytes <= 1_000);
 
    [XF] public void publishing_a_tevent_its_component_applies_allocates_at_most_1_000_bytes() =>
-      ManagedAllocation.BytesAllocatedBy(() => _book._mutate(it => it.Chapters.Add("another"))).Must().BeLessThanOrEqualTo(1_000);
+      ManagedAllocation.Of(() => _book._mutate(it => it.Chapters.Add("another"))).Must().Satisfy(it => it.Bytes <= 1_000);
 
    [XF] public void publishing_a_tevent_its_shared_tomponent_applies_allocates_at_most_1_200_bytes() =>
-      ManagedAllocation.BytesAllocatedBy(() => _book._mutate(it => it.Tags.Add(_tagsNotYetAdded.Dequeue()))).Must().BeLessThanOrEqualTo(1_200);
+      ManagedAllocation.Of(() => _book._mutate(it => it.Tags.Add(_tagsNotYetAdded.Dequeue()))).Must().Satisfy(it => it.Bytes <= 1_200);
 
    Book RestoredCopy()
    {
