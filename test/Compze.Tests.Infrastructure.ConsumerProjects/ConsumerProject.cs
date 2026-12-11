@@ -4,7 +4,6 @@ using System.Runtime.Loader;
 using Compze.Must;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
-using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
@@ -86,26 +85,14 @@ public sealed class ConsumerProject
 
    /// <summary>The title of each code fix the IDE offers for the warning at <paramref name="codeAtTheWarning"/>.</summary>
    public async Task<IReadOnlyList<string>> TheFixesOfferedFor(string codeAtTheWarning) =>
-      [..(await TheFixesOf(await TheWarningAt(codeAtTheWarning))).Select(it => it.Title)];
+      [..(await _packages.TheFixesOf(await TheWarningAt(codeAtTheWarning), _project)).Select(it => it.Title)];
 
    /// <summary>The project once the code fix the IDE offers for the warning at <paramref name="codeAtTheWarning"/> is applied.</summary>
    public async Task<ConsumerProject> AfterTheFixOf(string codeAtTheWarning) =>
-      await AfterApplying((await TheFixesOf(await TheWarningAt(codeAtTheWarning))).Single());
+      await AfterApplying((await _packages.TheFixesOf(await TheWarningAt(codeAtTheWarning), _project)).Single());
 
    /// <summary>The project once the code fix is applied to every warning of the project at once, as the IDE's "fix all in project" does.</summary>
-   public async Task<ConsumerProject> AfterFixingEveryWarning()
-   {
-      var theWarningsItFixes = _packages.TheCodeFix.FixableDiagnosticIds;
-      var warning = (await TheWarnings()).First(it => theWarningsItFixes.Contains(it.Id));
-      var fixAll = new FixAllContext(DocumentOf(warning),
-                                     _packages.TheCodeFix,
-                                     FixAllScope.Project,
-                                     theWarningsItFixes[0],
-                                     theWarningsItFixes,
-                                     new ThePackagesWarnings(_packages),
-                                     TestContext.Current.CancellationToken);
-      return await AfterApplying((await _packages.TheCodeFix.GetFixAllProvider()!.GetFixAsync(fixAll))!);
-   }
+   public async Task<ConsumerProject> AfterFixingEveryWarning() => await AfterApplying(await _packages.TheFixOfEveryWarningIn(_project));
 
    /// <summary>
    /// The project's assembly, compiled and loaded into a load context of its own, which can be unloaded, as a program that uses it loads it.<br/>
@@ -126,20 +113,11 @@ public sealed class ConsumerProject
       return new ConsumerProject(_packages, changes.ChangedSolution.GetProject(_project.Id)!);
    }
 
-   async Task<IReadOnlyList<CodeAction>> TheFixesOf(Diagnostic warning)
-   {
-      var fixes = new List<CodeAction>();
-      await _packages.TheCodeFix.RegisterCodeFixesAsync(new CodeFixContext(DocumentOf(warning), warning, (fix, _) => fixes.Add(fix), TestContext.Current.CancellationToken));
-      return fixes;
-   }
-
    async Task<Diagnostic> TheWarningAt(string codeAtTheWarning) => (await TheWarnings()).Single(it => TheCodeAt(it) == codeAtTheWarning);
-
-   Document DocumentOf(Diagnostic warning) => _project.GetDocument(warning.Location.SourceTree)!;
 
    async Task<Compilation> TheCompilation() => (await _project.GetCompilationAsync(TestContext.Current.CancellationToken))!;
 
-   async Task<IReadOnlyList<Diagnostic>> TheWarnings() => await _packages.TheWarningsCompiling(await TheCompilation());
+   Task<IReadOnlyList<Diagnostic>> TheWarnings() => _packages.TheWarningsIn(_project);
 
    static string TheCodeAt(Diagnostic warning) => warning.Location.SourceTree!.GetText().ToString(warning.Location.SourceSpan);
 
@@ -152,25 +130,5 @@ public sealed class ConsumerProject
                                                  CompiledAsALibraryWithNullableReferenceTypes);
       compilation.GetDiagnostics(TestContext.Current.CancellationToken).Where(it => it.Severity == DiagnosticSeverity.Error).Select(it => it.ToString()).Must().BeEmpty();
       return compilation.ToMetadataReference();
-   }
-
-   /// <summary>The warnings the packages' analyzers give a project, for the code fix applied to every warning at once.</summary>
-   sealed class ThePackagesWarnings : FixAllContext.DiagnosticProvider
-   {
-      readonly ReferencedPackages _packages;
-
-      internal ThePackagesWarnings(ReferencedPackages packages) => _packages = packages;
-
-      public override async Task<IEnumerable<Diagnostic>> GetDocumentDiagnosticsAsync(Document document, CancellationToken cancellationToken)
-      {
-         var file = await document.GetSyntaxTreeAsync(cancellationToken);
-         return (await GetAllDiagnosticsAsync(document.Project, cancellationToken)).Where(it => it.Location.SourceTree == file);
-      }
-
-      public override Task<IEnumerable<Diagnostic>> GetProjectDiagnosticsAsync(Project project, CancellationToken cancellationToken) =>
-         Task.FromResult(Enumerable.Empty<Diagnostic>());
-
-      public override async Task<IEnumerable<Diagnostic>> GetAllDiagnosticsAsync(Project project, CancellationToken cancellationToken) =>
-         await _packages.TheWarningsCompiling((await project.GetCompilationAsync(cancellationToken))!);
    }
 }
