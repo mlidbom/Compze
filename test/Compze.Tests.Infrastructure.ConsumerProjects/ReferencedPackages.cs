@@ -14,8 +14,8 @@ namespace Compze.Tests.Infrastructure.ConsumerProjects;
 /// analyzers they give its compiler, which warn of its code, and the code fix they give its IDE, which fixes what they warn of.
 /// </summary>
 /// <remarks>
-/// The analyzers and the code fix are loaded from their assemblies beside the specifications, each <see cref="AnalyzerAssembly"/> once,<br/>
-/// as a compiler and an IDE load them.
+/// The analyzers and the code fix are loaded from their <see cref="AnalyzerAssembly"/>s the first time they are needed, and kept, as a<br/>
+/// compiler and an IDE load them once.
 /// </remarks>
 public sealed class ReferencedPackages
 {
@@ -28,19 +28,21 @@ public sealed class ReferencedPackages
    readonly Lazy<CodeFixProvider> _codeFix;
 
    /// <param name="assemblies">The packages' assemblies, which the project's code compiles against, as it does against the runtime's.</param>
-   /// <param name="analyzerAssemblies">The file name of each assembly of the packages' analyzers, such as <c>Compze.Teventive.Analyzers.dll</c>.</param>
-   /// <param name="codeFixAssembly">The file name of the assembly of the packages' code fix, which exports one.</param>
-   public ReferencedPackages(IEnumerable<Assembly> assemblies, IEnumerable<string> analyzerAssemblies, string codeFixAssembly)
+   /// <param name="analyzerAssemblies">The assemblies of the packages' analyzers.</param>
+   /// <param name="codeFixAssembly">The assembly of the packages' code fix, which exports one.</param>
+   public ReferencedPackages(IEnumerable<Assembly> assemblies, IEnumerable<AnalyzerAssembly> analyzerAssemblies, AnalyzerAssembly codeFixAssembly)
    {
       Assembly[] theRuntimesAndThePackages = [typeof(object).Assembly, Assembly.Load("System.Runtime"), ..assemblies];
       TheAssembliesItCompilesAgainst = [..theRuntimesAndThePackages.Select(it => MetadataReference.CreateFromFile(it.Location))];
-      var theAnalyzersAssemblies = analyzerAssemblies.Select(AnalyzerAssembly.BesideTheSpecifications).ToList();
+      AnalyzerAssembly[] theAnalyzersAssemblies = [..analyzerAssemblies];
       _analyzers = new(() => [..theAnalyzersAssemblies.SelectMany(it => it.Analyzers())]);
-      _codeFix = new(() => AnalyzerAssembly.BesideTheSpecifications(codeFixAssembly).TheCodeFix());
+      _codeFix = new(codeFixAssembly.TheCodeFix);
    }
 
    /// <summary>The assemblies the code of a project that references the packages compiles against: the runtime's and the packages'.</summary>
    internal ImmutableArray<MetadataReference> TheAssembliesItCompilesAgainst { get; }
+
+   ImmutableArray<DiagnosticAnalyzer> TheAnalyzers => _analyzers.Value;
 
    CodeFixProvider TheCodeFix => _codeFix.Value;
 
@@ -51,8 +53,8 @@ public sealed class ReferencedPackages
    internal async Task<IReadOnlyList<Diagnostic>> TheWarningsIn(Project project)
    {
       var compilation = (await project.GetCompilationAsync(TestContext.Current.CancellationToken))!;
-      compilation.GetDiagnostics(TestContext.Current.CancellationToken).Where(it => it.Severity == DiagnosticSeverity.Error).Select(it => it.ToString()).Must().BeEmpty();
-      var warnings = await compilation.WithAnalyzers(_analyzers.Value, new AnalyzerOptions([])).GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
+      compilation.GetDiagnostics(TestContext.Current.CancellationToken).ErrorsAsTheCompilerWritesThem().Must().BeEmpty();
+      var warnings = await compilation.WithAnalyzers(TheAnalyzers, new AnalyzerOptions([])).GetAnalyzerDiagnosticsAsync(TestContext.Current.CancellationToken);
       warnings.Where(it => it.Id == AnAnalyzerThrew).Select(it => it.ToString()).Must().BeEmpty();
       return [..warnings.OrderBy(it => it.Location.SourceTree?.FilePath, StringComparer.Ordinal).ThenBy(it => it.Location.SourceSpan.Start)];
    }

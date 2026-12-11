@@ -16,9 +16,10 @@ static class TypeIdentifiersConsumerProjects
 {
    const string TheMappersFile = "TypeIds.cs";
 
-   static readonly ReferencedPackages CompzeTypeIdentifiers = new([typeof(JsonConverter).Assembly, typeof(ITypeMap).Assembly],
-                                                                  analyzerAssemblies: ["Compze.TypeIdentifiers.Analyzers.dll"],
-                                                                  codeFixAssembly: "Compze.TypeIdentifiers.CodeFixes.dll");
+   static readonly ReferencedPackages CompzeTypeIdentifiers =
+      new([typeof(JsonConverter).Assembly, typeof(ITypeMap).Assembly],
+          analyzerAssemblies: [AnalyzerAssembly.BesideTheSpecifications("Compze.TypeIdentifiers.Analyzers.dll")],
+          codeFixAssembly: AnalyzerAssembly.BesideTheSpecifications("Compze.TypeIdentifiers.CodeFixes.dll"));
 
    extension(ConsumerProject)
    {
@@ -28,7 +29,11 @@ static class TypeIdentifiersConsumerProjects
       /// </summary>
       internal static ConsumerProject With(string mapper, string types, string? generated = null, string? otherAssembly = null) =>
          new(CompzeTypeIdentifiers,
-             [new ConsumerFile(TheMappersFile, mapper), new ConsumerFile("Types.cs", types), ..(generated is null ? [] : new[] { new ConsumerFile("Generated.g.cs", generated) })],
+             [
+                new ConsumerFile(TheMappersFile, mapper),
+                new ConsumerFile("Types.cs", types),
+                ..(generated is null ? [] : new[] { new ConsumerFile("Generated.g.cs", generated) })
+             ],
              otherAssembly);
    }
 

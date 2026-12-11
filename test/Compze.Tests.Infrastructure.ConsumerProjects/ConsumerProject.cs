@@ -41,19 +41,10 @@ public sealed class ConsumerProject
    /// </summary>
    public ConsumerProject(ReferencedPackages packages, IEnumerable<ConsumerFile> files, string? anotherAssemblysCode = null)
    {
-      var projectId = ProjectId.CreateNewId();
       var anotherAssembly = anotherAssemblysCode is null ? [] : new[] { TheCompiled(anotherAssemblysCode, packages) };
-      var project = AnIde.CurrentSolution.AddProject(ProjectInfo.Create(projectId,
-                                                                        VersionStamp.Create(),
-                                                                        TheProjectsName,
-                                                                        TheProjectsName,
-                                                                        LanguageNames.CSharp,
-                                                                        compilationOptions: CompiledAsALibraryWithNullableReferenceTypes,
-                                                                        parseOptions: new CSharpParseOptions(LanguageVersion.Latest),
-                                                                        metadataReferences: [..packages.TheAssembliesItCompilesAgainst, ..anotherAssembly]))
-                         .GetProject(projectId)!;
       _packages = packages;
-      _project = files.Aggregate(project, (projectSoFar, file) => file.AddedTo(projectSoFar));
+      _project = files.Aggregate(AnEmptyProjectCompilingAgainst([..packages.TheAssembliesItCompilesAgainst, ..anotherAssembly]),
+                                 (projectSoFar, file) => file.AddedTo(projectSoFar));
    }
 
    ConsumerProject(ReferencedPackages packages, Project project)
@@ -68,7 +59,7 @@ public sealed class ConsumerProject
 
    /// <summary>Each error compiling the project gives, as the compiler writes it.</summary>
    public async Task<IReadOnlyList<string>> Errors() =>
-      [..(await TheCompilation()).GetDiagnostics(TestContext.Current.CancellationToken).Where(it => it.Severity == DiagnosticSeverity.Error).Select(it => it.ToString())];
+      (await TheCompilation()).GetDiagnostics(TestContext.Current.CancellationToken).ErrorsAsTheCompilerWritesThem();
 
    /// <summary>
    /// Each warning the packages' analyzers give compiling the project, in the order of the files and of the code: its id, and the code it<br/>
@@ -85,11 +76,11 @@ public sealed class ConsumerProject
 
    /// <summary>The title of each code fix the IDE offers for the warning at <paramref name="codeAtTheWarning"/>.</summary>
    public async Task<IReadOnlyList<string>> TheFixesOfferedFor(string codeAtTheWarning) =>
-      [..(await _packages.TheFixesOf(await TheWarningAt(codeAtTheWarning), _project)).Select(it => it.Title)];
+      [..(await TheFixesOfTheWarningAt(codeAtTheWarning)).Select(it => it.Title)];
 
    /// <summary>The project once the code fix the IDE offers for the warning at <paramref name="codeAtTheWarning"/> is applied.</summary>
    public async Task<ConsumerProject> AfterTheFixOf(string codeAtTheWarning) =>
-      await AfterApplying((await _packages.TheFixesOf(await TheWarningAt(codeAtTheWarning), _project)).Single());
+      await AfterApplying((await TheFixesOfTheWarningAt(codeAtTheWarning)).Single());
 
    /// <summary>The project once the code fix is applied to every warning of the project at once, as the IDE's "fix all in project" does.</summary>
    public async Task<ConsumerProject> AfterFixingEveryWarning() => await AfterApplying(await _packages.TheFixOfEveryWarningIn(_project));
@@ -102,7 +93,7 @@ public sealed class ConsumerProject
    {
       using var image = new MemoryStream();
       var emitted = (await TheCompilation()).Emit(image, cancellationToken: TestContext.Current.CancellationToken);
-      emitted.Diagnostics.Where(it => it.Severity == DiagnosticSeverity.Error).Select(it => it.ToString()).Must().BeEmpty();
+      emitted.Diagnostics.ErrorsAsTheCompilerWritesThem().Must().BeEmpty();
       image.Position = 0;
       return new AssemblyLoadContext(TheProjectsName, isCollectible: true).LoadFromStream(image);
    }
@@ -113,6 +104,9 @@ public sealed class ConsumerProject
       return new ConsumerProject(_packages, changes.ChangedSolution.GetProject(_project.Id)!);
    }
 
+   async Task<IReadOnlyList<CodeAction>> TheFixesOfTheWarningAt(string codeAtTheWarning) =>
+      await _packages.TheFixesOf(await TheWarningAt(codeAtTheWarning), _project);
+
    async Task<Diagnostic> TheWarningAt(string codeAtTheWarning) => (await TheWarnings()).Single(it => TheCodeAt(it) == codeAtTheWarning);
 
    async Task<Compilation> TheCompilation() => (await _project.GetCompilationAsync(TestContext.Current.CancellationToken))!;
@@ -121,6 +115,13 @@ public sealed class ConsumerProject
 
    static string TheCodeAt(Diagnostic warning) => warning.Location.SourceTree!.GetText().ToString(warning.Location.SourceSpan);
 
+   /// <summary>A project with no files, in a solution of its own in <see cref="AnIde"/>, whose code compiles against <paramref name="assemblies"/>.</summary>
+   static Project AnEmptyProjectCompilingAgainst(IEnumerable<MetadataReference> assemblies) =>
+      AnIde.CurrentSolution.AddProject(TheProjectsName, TheProjectsName, LanguageNames.CSharp)
+           .WithCompilationOptions(CompiledAsALibraryWithNullableReferenceTypes)
+           .WithParseOptions(new CSharpParseOptions(LanguageVersion.Latest))
+           .WithMetadataReferences(assemblies);
+
    /// <summary>The assembly compiled from <paramref name="code"/>, which references <paramref name="packages"/>; it compiles with no error.</summary>
    static MetadataReference TheCompiled(string code, ReferencedPackages packages)
    {
@@ -128,7 +129,7 @@ public sealed class ConsumerProject
                                                  [CSharpSyntaxTree.ParseText(code, cancellationToken: TestContext.Current.CancellationToken)],
                                                  packages.TheAssembliesItCompilesAgainst,
                                                  CompiledAsALibraryWithNullableReferenceTypes);
-      compilation.GetDiagnostics(TestContext.Current.CancellationToken).Where(it => it.Severity == DiagnosticSeverity.Error).Select(it => it.ToString()).Must().BeEmpty();
+      compilation.GetDiagnostics(TestContext.Current.CancellationToken).ErrorsAsTheCompilerWritesThem().Must().BeEmpty();
       return compilation.ToMetadataReference();
    }
 }

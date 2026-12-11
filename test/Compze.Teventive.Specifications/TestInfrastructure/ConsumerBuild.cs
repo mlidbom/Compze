@@ -137,7 +137,7 @@ static class ConsumerBuild
          new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable)
            .WithSpecificDiagnosticOptions(TheSdksWarningsTheStructureBreaks.Concat(TheTeventStructureWarnings).Select(it => new KeyValuePair<string, ReportDiagnostic>(it, ReportDiagnostic.Warn))
                                                                            .Append(new KeyValuePair<string, ReportDiagnostic>(TheWarningOfATeventInterfaceNoClassImplements, ReportDiagnostic.Suppress))));
-      compilation.GetDiagnostics(cancellation).Where(it => it.Severity == DiagnosticSeverity.Error).Select(it => it.ToString()).Must().BeEmpty();
+      compilation.GetDiagnostics(cancellation).ErrorsAsTheCompilerWritesThem().Must().BeEmpty();
       return (source, compilation);
    }
 
