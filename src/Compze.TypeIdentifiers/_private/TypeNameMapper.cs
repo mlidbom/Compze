@@ -8,7 +8,7 @@ namespace Compze.TypeIdentifiers._private;
 
 /// <summary>
 /// Transforms between .NET <see cref="Type"/> objects and <see cref="TypeIdentifier"/> values, against a fixed set of
-/// type mappings. Caches results in both directions.
+/// type mappings. Caches what each persisted string resolves to; <see cref="TypeMap"/> caches the ids of types.
 /// </summary>
 /// <remarks>
 /// Immutable, and therefore thread-safe with no locking and no cache invalidation: the mappings are complete when the
@@ -24,8 +24,6 @@ sealed class TypeNameMapper : ITypeMappingLookup
    readonly Dictionary<Type, Guid> _openGenericToGuid;
    readonly HashSet<string> _stableAssemblyNames;
    readonly HashSet<string> _stablePublicKeyTokens;
-
-   readonly ConcurrentDictionary<Type, TypeIdentifier> _typeToIdentifier = new();
 
    ///<summary>The type each persisted string resolved to with no contextual reflection context set.</summary>
    readonly ConcurrentDictionary<string, Type> _stringToTypeWithNoContextualReflectionContext = new();
@@ -61,18 +59,10 @@ sealed class TypeNameMapper : ITypeMappingLookup
    || _stableAssemblyNames.Contains(type.Assembly.SimpleName ?? "");
 
    /// <summary>Given a .NET <see cref="Type"/>, produce the correct <see cref="TypeIdentifier"/> subtype, throwing, saying why, where it has none.</summary>
-   internal TypeIdentifier GetId(Type type) =>
-      _typeToIdentifier.GetOrAdd(type, it => TryBuildId(it, out var identifier, out var whyNone) ? identifier : throw new InvalidOperationException(whyNone));
+   internal TypeIdentifier GetId(Type type) => TryBuildId(type, out var identifier, out var whyNone) ? identifier : throw new InvalidOperationException(whyNone);
 
    /// <summary><see cref="GetId"/>, returning false where that throws.</summary>
-   internal bool TryGetId(Type type, [NotNullWhen(true)] out TypeIdentifier? identifier)
-   {
-      if(_typeToIdentifier.TryGetValue(type, out identifier)) return true;
-      if(!TryBuildId(type, out identifier, out _)) return false;
-
-      identifier = _typeToIdentifier.GetOrAdd(type, identifier);
-      return true;
-   }
+   internal bool TryGetId(Type type, [NotNullWhen(true)] out TypeIdentifier? identifier) => TryBuildId(type, out identifier, out _);
 
    ///<summary>What each persisted string resolved to in the current contextual reflection context<br/>
    /// (<see cref="AssemblyLoadContext.CurrentContextualReflectionContext"/>).</summary>
