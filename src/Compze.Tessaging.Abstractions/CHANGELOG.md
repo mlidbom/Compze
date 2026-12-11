@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.23.0-alpha
 
+- **Built against the Threading family 0.27.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **New: `INonTransactionalTypermediaTommand` and `INonTransactionalTypermediaTommand<TResult>`, with the base classes `Remotable.NonTransactional.Tommands.TypermediaTommand` and `TypermediaTommand<TResult>`: a typermedia tommand whose handler runs outside any transaction or unit of work,** for a tommand that acts outside the database, such as starting a process or running Git. Compze.Tessaging serves it.
 - **New: `IRemotableTypermediaTommand` and `IRemotableTypermediaTommand<TResult>`, the common base of `IAtMostOnceTypermediaTommand` and `INonTransactionalTypermediaTommand`:** what a typermedia navigator posts.
 - **Breaking: `NavigationSpecification.Post` and `NavigationSpecification<TResult>.Post` take an `IRemotableTypermediaTommand`,** instead of an `IAtMostOnceTypermediaTommand`, so that a navigation can post either kind. Code that posts compiles unchanged; code compiled against an earlier version that calls them must be compiled again.

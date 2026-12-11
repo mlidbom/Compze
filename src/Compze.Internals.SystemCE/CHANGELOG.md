@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.33.0-internal
 
+- **Built against the Threading family 0.27.0-alpha and Compze.SystemCE 0.4.0-beta,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **Breaking: `UncatchableExceptionsGatherer`, which gathered failures that a finalizer could not throw, is gone.** Nothing used it, in Compze or in the repositories that use Compze.
 - **`DisposeAll` disposes every item even when disposing one of them throws,** then throws what they threw: a single failure as itself, and several as one `AggregateException` holding each, in the order they were thrown. It stopped at the first `Dispose` that threw, leaving the rest undisposed: when Compze.Tessaging's router, which disposes its connections with it, failed to dispose one, it left those after it open.
 - **Requires newer minor versions of other Compze packages:** Compze.SystemCE 0.3.0-beta (was 0.2.0-beta). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
