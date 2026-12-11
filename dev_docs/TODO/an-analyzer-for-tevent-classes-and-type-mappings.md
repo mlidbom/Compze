@@ -48,7 +48,7 @@ The design, and the alternatives weighed on the way to it, are in
 ### Refined by Magnus, 2026-12-10 (topic cd2aa15451e04f518b0fdaa37c658fb5)
 
 - **Turned on per assembly,** not for every assembly with an `IAssemblyTypeMapper`: an assembly such as Compze.Tessaging
-  maps its tessages and also holds many services, which never need ids. An assembly of values, such as the tooling's
+  maps its tessages and also holds many services, which never need ids. An assembly of values, such as Cloyt's
   contracts, turns it on, and then every type in it that can be a value needs an id: interfaces and abstract types
   included, since an array or a generic over them is written with an id; an open generic needs `MapOpenGeneric`.
 - **The fix adds a line and never removes or changes an existing mapping.** Magnus: "Just take VERY great care that the

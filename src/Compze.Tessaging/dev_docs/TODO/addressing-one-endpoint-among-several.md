@@ -3,16 +3,16 @@
 ## Status
 
 Magnus, 2026-11-20, on the gap: it "probably needs to change no matter what we decide here". He wrote it while
-answering whether the Claude tooling's Cloyd should communicate over Tessaging, so it's wanted whatever that answer is.
+answering whether Cloyt's UI should communicate over Tessaging, so it's wanted whatever that answer is.
 Nothing is designed, decided or started. This document records the gap and the options that came up, found by reading
 the code.
 
 ## Why
 
-Several endpoints can serve the same role on one machine, such as one per running IDE instance for the Claude
-tooling's Cloyd. A sender has to reach one particular instance: the IDE a given Claude session runs in. Deskmancer's
-black-box specifications already run over the named-pipe transport, and the TCP transport was built for them. The
-tooling would be the first long-running, everyday use with several instances of one role.
+Several endpoints can serve the same role on one machine, such as one per running IDE instance for Cloyt's UI, then
+a plugin in each JetBrains IDE. A sender has to reach one particular instance: the IDE a given Claude session runs in.
+Deskmancer's black-box specifications already run over the named-pipe transport, and the TCP transport was built for
+them. Cloyt would be the first long-running, everyday use with several instances of one role.
 
 ## What exists today
 

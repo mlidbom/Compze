@@ -15,7 +15,7 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
   `FileReplacement`'s failures say that Windows didn't tell who uses the file, instead of naming the processes.
 - **Could replace it:** Windows' Restart Manager, which is documented, at about 700 ms a file instead of about 80 ms,
   and which refuses a folder (measured 2026-11-24).
-- **Also used by:** the tooling, Cloyt (mlidbom/Cloyt), whose entry of the same name is in its `dev_docs/hacks-and-fragile-ways.md`.
+- **Also used by:** Cloyt (mlidbom/Cloyt), whose entry of the same name is in its `dev_docs/hacks-and-fragile-ways.md`.
 
 ### `msbuild-compile-inputs-hash`: compiling again when the compiler's features change
 

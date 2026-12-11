@@ -9,7 +9,7 @@ Directory.Build.targets.
 `C-Test -ServerGc` runs them on server GC for one run, with no rebuild: for a local whole-suite run, which it makes about
 4% faster, and to compare the two again as the code changes (Magnus asked for it, 2026-12-09).
 
-The idea came from the tooling's suites, whose hub lost 14% of its processor time waiting for the one heap's allocation
+The idea came from Cloyt's suites, whose hub lost 14% of its processor time waiting for the one heap's allocation
 lock, and took about 8% less processor time and a third less wall time on server GC (topic
 104f885affdd4227aa2e5f48fd4ce7c5). Compze's tests gain far less. Why wasn't measured: most likely they spend much more
 of their time waiting, on the database servers and on each other, than allocating.
@@ -33,8 +33,8 @@ which reaches the test processes and the processes they start, and overrides the
 - **Which GC ran:** C-Get-ServerGcThreads, sampled every 5 seconds, found 32 server GC threads in every test process
   of the server runs, one for each logical processor, and none in those of the workstation runs. So the thread count
   doesn't show how many heaps DATAS let a process use.
-- Threadripper's cores are about half as fast as Magnus's machine's, and it has two memory nodes: it overstated the
-  tooling's gain, so the gain on Magnus's machine may be smaller still.
+- Threadripper's cores are about half as fast as Magnus's machine's, and it has two memory nodes: it overstated
+  Cloyt's gain, so the gain on Magnus's machine may be smaller still.
 
 ## CI
 

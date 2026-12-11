@@ -16,8 +16,8 @@ The two approved items together have two consequences that neither topic stated,
 
 - **A taggregate publishes synchronously,** so every participation handler of a tevent that a taggregate raises must be
   synchronous, in the taggregate's own endpoint. Exactly-once tevent handlers had no synchronous form. They get one.
-- **Such a handler often sends an exactly-once tommand,** and `IUnitOfWorkTommandSender` had only `SendAsync`. The
-  tooling's hub has three such handlers. Without a synchronous `Send`, code reacting synchronously to a taggregate would
+- **Such a handler often sends an exactly-once tommand,** and `IUnitOfWorkTommandSender` had only `SendAsync`.
+  Cloyt's hub has three such handlers. Without a synchronous `Send`, code reacting synchronously to a taggregate would
   have no way to send one. It gets one, with a synchronous form of the exactly-once tommand handler for the tommands it
   runs inline.
 
@@ -260,11 +260,11 @@ served. Before this change it waited for the asynchronous loopback. As built:
 and tuery handlers are all registered in synchronous forms, and JAStudio's other tevent handlers are observers, which this
 doesn't touch.
 
-**Affected: the tooling's hub** (Cloyt, `C:\Dev\Cloyt`), whose list went to tooling-with-magnus through compze-owner-rep on
+**Affected: Cloyt's hub** (`C:\Dev\Cloyt`), whose list went to tooling-with-magnus through compze-owner-rep on
 2026-12-03. Three participation handlers of taggregate tevents send an exactly-once tommand asynchronously, and need
 `Send`: `IPieceOfWorkTevent.ItsWorktrees.Removed`, `IWorktreeDirectoryCleanupTevent.Tried.Done` and `.FoundGone`, in
 `HandlersOfThePiecesOfWork`. Eight synchronous `Execute` calls of strictly-local tommands whose handlers are
-asynchronous, six of them in asynchronous methods that can switch to `ExecuteAsync`; and two files of the tooling's
+asynchronous, six of them in asynchronous methods that can switch to `ExecuteAsync`; and two files of Cloyt's
 specifications.
 
 **Public C#, new members:**

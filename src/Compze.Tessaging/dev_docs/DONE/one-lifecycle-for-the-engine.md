@@ -129,8 +129,8 @@ engine as they are.
 
 Magnus's go on topic `1fb06e8f689c4599ac9257e4ef78d373`, forwarded by compze-owner-rep, 2026-12-09. An observer that
 reacts to a commit by publishing has no way to know when its work has ended. The stop refuses its publication from the
-stop's beginning, and the refusal fails the stop, as the background failure of the observer. The tooling's hub hit it,
-and counts its publications under way meanwhile (`CommitObservationForCloyd`, marked `todo:compze:`).
+stop's beginning, and the refusal fails the stop, as the background failure of the observer. Cloyt's hub hit it,
+and counts its publications under way meanwhile (`CommitObservationForTheUi`, marked `todo:compze:`).
 
 **Chosen: an opt-in end that waits.**
 
@@ -157,7 +157,7 @@ public interface IDynamicTeventObservation : IDisposable
 - **A method, not `IAsyncDisposable`:** `using` and `await using` would quietly differ in whether they wait.
 - **Called from inside its own call, it throws at once:** it would wait for itself. That matches `StopAsync` in a unit
   of work that has published (guarantee 6).
-- **A caller may block on it.** The tooling ends its observations in a synchronous cancellation callback. So the task
+- **A caller may block on it.** Cloyt ends its observations in a synchronous cancellation callback. So the task
   completes on the thread whose call returned, with no continuation that needs a free thread-pool thread.
 
 **Rejected: the stop lets an observer's own publications through while it drains the observers.** Consumers would need
@@ -167,7 +167,7 @@ nothing, but:
   engine" would become "nothing but what an observer begins". The engine would have to recognize an observer's units of
   work by a marker in their execution context, and the walk through exactly-once in-order would have a new path to cover.
 - **In an endpoint, the observers drain after the wire is down,** deliberately, so that nothing new arrives during the
-  drain. A publication let through then can't reach another endpoint. The tooling's publications to Cloyd are exactly
+  drain. A publication let through then can't reach another endpoint. Cloyt's publications to its UI are exactly
   such publications: refused loudly today, they would go nowhere quietly.
 - **Observers whose publications other observers observe** would keep the stop going for as long as they chain.
 - **The waiting belongs where the knowledge is:** the observer's owner knows when its work should end, as the hub
@@ -204,7 +204,7 @@ public interface ILocalTessagingEngine
   `ILocalTessagingEngineBuilder`, the declaration interface both builders implement; from increment 8,
   `IDynamicTeventObservation` and its `EndAsync`. Nothing else new is public.
 - **One changed signature:** `IDynamicTeventObservers.ObserveTevents` returns `IDynamicTeventObservation` rather than
-  `IDisposable`. Every caller in JAStudio and the tooling compiles unchanged, as the result is still an `IDisposable`;
+  `IDisposable`. Every caller in JAStudio and Cloyt compiles unchanged, as the result is still an `IDisposable`;
   a consumer recompiles against the new package, as for any release.
 - **Changed public behavior:** cancelling `ILocalTessagingEngine.StopAsync` forces the stop rather than undoing it, and a
   stop that overruns throws `TimeoutException` rather than `AwaitingConditionTimeoutException`. `IEndpoint.StopAsync`
@@ -259,7 +259,7 @@ public interface ILocalTessagingEngine
 ## What it costs consumers
 
 One consumer line changes: a method that names `LocalTessagingEngineBuilder`, which is internal since increment 7,
-names `ILocalTessagingEngineBuilder` instead. The tooling's `ContainerOfTheTooling.EveryHandlerOfTheTooling` is the
+names `ILocalTessagingEngineBuilder` instead. Cloyt's `ContainerOfCloyt.EveryHandlerOfCloyt` is the
 one such method found. One member is added to an interface that only Compze implements.
 
 - **JAStudio** (`AppBootStrapper.ComposeTheTessagingEngine`): composes the plain engine, never calls `StopAsync`, and
@@ -268,7 +268,7 @@ one such method found. One member is added to an interface that only Compze impl
 - **Deskmancer** (`ApplicationBootstrapper`, `ExternalObservationEndpoint`): the plain launch calls `StopAsync()` with no
   token, on the UI thread; the observed launch stops and disposes a `BestEffortEndpoint`. Neither path changes. It may
   watch `Stopped` in the plain launch.
-- **The tooling's specifications** (Cloyt, `C:\Dev\Cloyt`): `RecordsOfOurAigentsOfAScenario` composes the plain engine, and
+- **Cloyt's specifications** (`C:\Dev\Cloyt`): `RecordsOfOurAigentsOfAScenario` composes the plain engine, and
   specifications call `AwaitNoTessagesInFlightAsync`. No change. The hub runs as an endpoint: there, a `StopAsync` in a
   unit of work that has published throws at once instead of after 35 seconds.
 - **None cancels `ILocalTessagingEngine.StopAsync`,** whose meaning changes.
@@ -311,11 +311,11 @@ Each builds, passes the tests that cover it, and is committed and pushed on its 
    consumer method then declares an application's handlers for a plain container and for an endpoint. The sname I'd
    choose is `ILocalTessagingEngineBuilder`, marked `review-naming:`: an endpoint's builder builds its engine too, since an
    endpoint is the engine given a wire. `EndpointBuilder` keeps its own methods returning `EndpointBuilder` for its chains,
-   and implements the interface's explicitly. Removes Deskmancer's "Keep in sync" duplicate and the tooling's
+   and implements the interface's explicitly. Removes Deskmancer's "Keep in sync" duplicate and Cloyt's
    twice-declared handlers; compze-owner-rep tells their owners at release.
 8. **A dynamic observer's end that waits for its call under way** (Magnus's go on topic
    `1fb06e8f689c4599ac9257e4ef78d373`, forwarded by compze-owner-rep, 2026-12-09): `IDynamicTeventObservation.EndAsync`,
-   as above. At release, the tooling deletes its count of publications under way in `CommitObservationForCloyd`, and
+   as above. At release, Cloyt deletes its count of publications under way in `CommitObservationForTheUi`, and
    compze-owner-rep tells tests-move-to-in-memory-doubles.
 9. **Docs and the release:** `in-one-process.md`'s "Stopping" and its declaration block, `endpoints.md`'s lifecycle,
    `observing-tevents.md`'s dynamic observers, `ILocalTessagingEngine`'s, `IEndpoint`'s and `IDynamicTeventObservers`'

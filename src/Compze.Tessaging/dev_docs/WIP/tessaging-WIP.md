@@ -61,7 +61,7 @@ the current-state docs are the living truth.
 
 - [DONE/durable-multi-step-work-on-one-endpoint.md](../DONE/durable-multi-step-work-on-one-endpoint.md) — deferred
   handlers, in a transaction of their own, a registration's transaction timeout, the handling order, handler
-  cancellation and a stop that lets go: for the Claude tooling's hub, released in Compze.Tessaging 0.15.0-alpha.
+  cancellation and a stop that lets go: for Cloyt's hub, released in Compze.Tessaging 0.15.0-alpha.
 - [DONE/tessaging-migration-plan.md](../DONE/tessaging-migration-plan.md) — the ten-phase migration, executed
   in full: debris → homes → one router → the engine → endpoint types → observation → synchrony → readiness →
   storage → the Host demotion.

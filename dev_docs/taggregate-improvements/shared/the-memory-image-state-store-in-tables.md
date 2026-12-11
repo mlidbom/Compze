@@ -89,7 +89,7 @@ storage holds it until disposed.** The lock is the one an exactly-once endpoint 
   held for what, by which process, on which machine, and since when, as the holder recorded itself, and how to declare a
   wait. A first load that fails takes nothing, and the next use tries again.
 - **`WaitingForAnotherMemoryImageToReleaseTheStorage(atMost)`** has the first load wait for the holder to release the lock,
-  trying every 100 milliseconds, so it isn't fair. For a hand-over, such as the tooling hub's: Compze doesn't tell the
+  trying every 100 milliseconds, so it isn't fair. For a hand-over, such as Cloyt's hub's: Compze doesn't tell the
   holder that another waits, the consumer's own hand-over does.
 - **Taking the tables advances their ownership generation before the first load.** The session holding the process lock
   advances the generation itself. A delay on the client between taking the lock and advancing the generation cannot
@@ -103,7 +103,7 @@ storage holds it until disposed.** The lock is the one an exactly-once endpoint 
   fail, including deletes and `WriteAllToStorage`. Before handover, a write may still commit in the interval between
   session loss and the keepalive detecting it.
 - **A batch can hold the tables instead of a memory image** (`ITaggregateTables.RunHoldingTheTablesAsync`, 2026-12-09), for a
-  change to the rows, such as a conversion: the tooling converts a home's databases at an upgrade so. It takes the same
+  change to the rows, such as a conversion: Cloyt converts an installation's databases at an upgrade so. It takes the same
   lock, recording the batch's purpose as the holder, and advances the generation as a first load does, so a former holder
   whose session died writes nothing beside it. Then it runs the batch on the lock's session, through
   `IDatabaseProcessLocks.TryRunHoldingAsync`, before any keepalive starts, so nothing else runs a command on the session.

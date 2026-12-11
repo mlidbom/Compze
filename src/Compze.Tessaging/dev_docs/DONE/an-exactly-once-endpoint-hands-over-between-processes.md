@@ -26,7 +26,7 @@ store needs nothing new.**
   statement, the test of whether a lock is held. Everything else is engine-neutral, in Compze.Sql.Common's
   `IDatabaseProcessLocks`, which the endpoint's lock and the store's lock already share.
 
-Where it comes from: a wish from the tooling (topic `99f39f165a77421c8a494b85bb0ce06b`). In the tooling's notes, Magnus
+Where it comes from: a wish from Cloyt (topic `99f39f165a77421c8a494b85bb0ce06b`). In Cloyt's notes, Magnus
 wrote: "compze should forbid it and enforce it and we have to have some sort of handover". The study first put the
 hand-over on the store. Magnus pointed out that what is replaced is an endpoint instance, and the design put it there.
 
@@ -62,7 +62,7 @@ statements a second, which an endpoint that never hands over doesn't pay.
 
 1. It tries the endpoint's lock once. Free, it takes it, and asks nothing.
 2. Refused, it takes the asking lock, `Asking for Compze.Tessaging.Endpoint:{name}`, recording itself as its holder: "for
-   running the endpoint Hub, once its holder lets go of it, by process 4242 (ClaudeTooling) on MACHINE, since …". While
+   running the endpoint Hub, once its holder lets go of it, by process 4242 (cloyt-hub) on MACHINE, since …". While
    another process asks, it waits for that ask to end before it asks, within the same wait.
 3. It retries the endpoint's lock every 100 ms for the rest of `waitingAtMost`. The ask is held as a lock is, by a
    `DatabaseProcessLockSession`, whose ping keeps the asking session alive every 30 seconds: covering the holder's whole
@@ -276,7 +276,7 @@ Beside them, `Compze.Tests.Integration.Tessaging.EndpointLifecycle`: a tevent an
 reaches a subscriber in another endpoint once, after both restart, and the one published at the first start, before they
 had met, never does. Running the work before the storage, as a mutation, fails it and the tommands' specification.
 
-## For the tooling
+## For Cloyt
 
 ```csharp
 //TheHubsEndpoint: the hub's endpoint, and the usage endpoint the same way.
@@ -294,13 +294,13 @@ What it can delete: `HandOverOfTheStore`; `WhoHasTheStore`, `HubOfTheStore` and 
 
 - **The new hub's start order:** claim, then load the store and back it up, then serve, all within `StartAsync`.
 - **The conversion at an upgrade** has no process of its own to ask the hub. Its natural place is the new build's
-  `WhenClaimed`, which runs while no other hub runs. Whether the conversion can run in the hub's process is the tooling's
+  `WhenClaimed`, which runs while no other hub runs. Whether the conversion can run in the hub's process is Cloyt's
   to check.
 - **A trial build's hub in Magnus's home** that declares no hand-over is refused at once while the published hub runs, as
   now, and the published hub can no longer take the endpoint, or the store, from it.
 - **A hub that doesn't hand over in time is no longer killed.** The new hub fails to start, naming the holder.
 - **`waitingAtMost` must cover the old hub's whole stop:** the 30-second drain, and the container's disposal, which waits
-  for the store's writes still under way, within its two-minute budget. The tooling's 10 seconds is short for the worst
+  for the store's writes still under way, within its two-minute budget. Cloyt's 10 seconds is short for the worst
   case.
 
 ## Open

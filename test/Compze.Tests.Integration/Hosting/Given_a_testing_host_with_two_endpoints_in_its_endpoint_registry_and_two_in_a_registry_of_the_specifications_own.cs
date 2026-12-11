@@ -21,7 +21,7 @@ namespace Compze.Tests.Integration.Hosting;
 /// meet each other through the host's private endpoint registry, and two in its
 /// <see cref="TestingEndpointHost.EnvironmentWithoutItsEndpointRegistry"/>, decorated with a place in a registry the
 /// specification gives them, as a production composition decorates its production environment with its discovery: one only
-/// discovers through it, as the tooling's hub discovers its Cloyd, and the other takes part in it, as that Cloyd does. Both
+/// discovers through it, as Cloyt's hub discovers its UI, and the other takes part in it, as that UI does. Both
 /// pairs' answering endpoints answer the same tuery, each with its own name, so the answer tells which registry the asking
 /// endpoint found it through; and an asking endpoint that found both would fail, unable to choose.
 ///</summary>

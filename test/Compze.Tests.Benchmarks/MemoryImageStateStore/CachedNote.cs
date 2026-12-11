@@ -8,7 +8,7 @@ using MemoryPack;
 
 namespace Compze.Tests.Benchmarks.MemoryImageStateStore;
 
-///<summary>A note whose snapshot MemoryPack serializes, about 5,000 characters of JSON, as the tooling hub's taggregates average: for a memory<br/>
+///<summary>A note whose snapshot MemoryPack serializes, about 5,000 characters of JSON, as Cloyt's hub's taggregates average: for a memory<br/>
 /// image state store that starts from a MemoryPack cache.</summary>
 class CachedNote : Taggregate<CachedNote, ICachedNoteTevent, CachedNoteTevent, ICachedNoteTevent<ICachedNoteTevent>, CachedNoteTevent<CachedNoteTevent>>,
                    ISnapshotable<CachedNote, CachedNoteSnapshot>

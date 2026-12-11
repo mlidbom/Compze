@@ -95,7 +95,7 @@ transports, ports, connections or queues, and never using guaranteed delivery:**
    only the current user, unless the endpoint declares another. Real applications need it across the network, with a
    transport that authenticates its callers.
 
-**The first increment serves the Claude tooling's hub, with no transport at all:** this endpoint's failed tessages, read in
+**The first increment serves Cloyt's hub, with no transport at all:** this endpoint's failed tessages, read in
 its own process, their retry, and the administration tevents for a failed try and a tessage marked failed, observed in its
 own process.
 
@@ -124,7 +124,7 @@ own process.
 - **Winding down and coming up.** Readiness: safe to take traffic. Quiescence: safe to stop.
 - **The same, securely,** across processes and machines.
 
-### The waiting consumer: the Claude tooling's hub
+### The waiting consumer: Cloyt's hub
 
 A deferred step that fails until its `RetryPolicy` gives up is marked failed, and the operation's request then waits for
 ever ([durable multi-step work on one endpoint](durable-multi-step-work-on-one-endpoint.md)). Until it can hear of it, the
@@ -134,7 +134,7 @@ its own process: its own endpoint marks its own tessage failed.
 It needs to hear of each failed try as well. A step's handler once ran on a thread of its own, and the inbox's next
 database read went on on that thread. When the thread ended mid-read, Windows cancelled the read, the handling rolled
 back, and the inbox tried the step again at once: it typed into a session twice, every ten minutes or so. It went unseen
-for days, since the only trace was a warning that Compze's global logger wrote to the console. The tooling now routes
+for days, since the only trace was a warning that Compze's global logger wrote to the console. Cloyt now routes
 Compze's warnings into the hub's log, but an application should hear of a failed try through Tessaging itself.
 
 ## What the administration bus holds to, and why
@@ -313,8 +313,8 @@ navigation on another endpoint can't take part in the caller's transaction.
   renamed for what it then is. So an administration UI administers endpoints whatever serializer each declares.
 - **Addressed by `EndpointId`, a capability both buses need.** Every endpoint serves the same administration tueries and
   tommands, so routing by type can't pick one. The application's bus has met the same need, several endpoints serving one
-  role such as one per running IDE for the Claude tooling's Cloyd, and Magnus expects it to be necessary anyway (topic 3,
-  2026-11-28). So it is built once, as the first option of [addressing one endpoint among
+  role such as one per running IDE for Cloyt's IDE plugin, then called Cloyd, and Magnus expects it to be necessary
+  anyway (topic 3, 2026-11-28). So it is built once, as the first option of [addressing one endpoint among
   several](../TODO/addressing-one-endpoint-among-several.md) has it: `navigator.At(endpointId)`, a navigator whose every
   navigation goes to that endpoint. On the application's bus, a navigation that names no endpoint keeps the
   exactly-one-route rule; on the administration bus, every navigation names one.

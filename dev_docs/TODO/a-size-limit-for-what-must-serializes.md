@@ -1,16 +1,16 @@
 # Compze.Must: a size limit for what an assertion's failure message serializes
 
-Decided by Magnus 2026-11-26, passed on by tooling-with-magnus: to be done once the tooling's work on the machine's load
+Decided by Magnus 2026-11-26, passed on by tooling-with-magnus: to be done once Cloyt's work on the machine's load
 is done, not while the machine is loaded.
 
 **Built on branch `must-failure-messages`, 2026-11-29,** with the fix for failing assertions on values holding a `Thread`:
 `LimitingJsonWriter`, as `NestingLimitingJsonWriter` is now named, stops a failure message's JSON at 10,000,000
 characters, and the message says so. What is left is below: shipping it with `Be` on two NaNs, and telling
-tooling-with-magnus once it's released.
+cloyt-owner-rep once it's released.
 
 ## Why
 
-A Cloyd specification's `Must().ReferenceEqual` on a `SessionTab` failed with an `OutOfMemoryException`, instead of
+In a specification of Cloyt's UI, `Must().ReferenceEqual` on a `SessionTab` failed with an `OutOfMemoryException`, instead of
 saying which references differed. iteration-time found it; it hasn't been reproduced.
 
 - `ReferenceEqual` and `NotReferenceEqual` (`Assertions/ReferenceEqualityAssertions.cs`) hand both values to
@@ -38,4 +38,4 @@ on main: merge it into main with this change, and release the two together.
 
 ## Once it's released
 
-Tell tooling-with-magnus, so that the tooling can take the new Compze.Must.
+Tell cloyt-owner-rep, so that Cloyt can take the new Compze.Must.

@@ -7,8 +7,9 @@ machine. Four sessions took part:
 
 - java-tessaging, here;
 - compze-rep, for Compze;
-- tessaging-in-tooling, for the Claude tooling, now Cloyt (`C:\Dev\Cloyt`);
-- tessinging-in-cloyd, for Cloyd, the tooling's plugin for JetBrains IDEs.
+- tessaging-in-tooling, for Cloyt (`C:\Dev\Cloyt`);
+- tessinging-in-cloyd, for Cloyt's plugin for JetBrains IDEs, then called Cloyd. Its chats have since moved into Cloyt's
+  UI, a .NET desktop application of its own, which takes part in Tessaging itself.
 
 What they found came from reading the code, plus one measurement. Magnus: "this is all design and considering so far.
 Do not start doing any significant porting effort." The work paused the same day, and nothing is built.
@@ -19,10 +20,10 @@ Do not start doing any significant porting effort." The work paused the same day
 
 ## Why
 
-Several JetBrains IDEs run on the machine at once, each with Cloyd loaded. Cloyd talks to the Claude tooling's hub over
-HTTP today, and each kind of tooling process has an announcement file and an HTTP API of its own. On Tessaging, all of
+Several JetBrains IDEs run on the machine at once, each with the plugin loaded. The plugin talks to Cloyt's hub over
+HTTP today, and each kind of Cloyt process has an announcement file and an HTTP API of its own. On Tessaging, all of
 them would find and address each other one way. For Compze, this would be the wire's first long-running, everyday use.
-Deskmancer's black-box specifications already use it, one worker with one observer per run. The tooling would add
+Deskmancer's black-box specifications already use it, one worker with one observer per run. Cloyt would add
 several instances of one role, processes replaced under the same id, and long calls.
 
 ## Why not a Java port
@@ -72,18 +73,18 @@ But a port would follow every change to Compze's wire by reading Compze's code, 
 
 1. **A .NET sidecar per IDE.** Chosen.
 2. **CoreCLR hosted in the IDE's process through hostfxr,** as JAStudio hosts .NET from Python with pythonnet. Ruled
-   out: Cloyd is reloaded dynamically several times a day, and a .NET runtime can't be unloaded from a process.
+   out: the plugin is reloaded dynamically several times a day, and a .NET runtime can't be unloaded from a process.
 3. **Rider's own .NET backend.** Rejected: there is one per solution, and Rider only.
-4. **The hub,** as today: Cloyd stays on HTTP, and the hub speaks Tessaging for it.
+4. **The hub,** as today: the plugin stays on HTTP, and the hub speaks Tessaging for it.
 5. **A Java port.** Last, for the reasons above.
 
 ## The sidecar, as designed so far
 
-- **One per IDE process,** started by Cloyd: framework-dependent on .NET 11, linked to the IDE over its stdin and
+- **One per IDE process,** started by the plugin: framework-dependent on .NET 11, linked to the IDE over its stdin and
   stdout.
 - **It ends on any of three signals:**
   - It waits on the IDE's process handle, which it opens at its own start.
-  - At an unload, in `DynamicPluginListener.beforePluginUnload`, which runs on the EDT, Cloyd sends an explicit stop
+  - At an unload, in `DynamicPluginListener.beforePluginUnload`, which runs on the EDT, the plugin sends an explicit stop
     message over stdin, waits a few hundred milliseconds, then destroys the process.
   - End of file on stdin is a third signal, relied on for nothing.
 - **It stays inside the IDE's job object.**
@@ -102,16 +103,16 @@ java-tessaging's alone.
 
 - **First:**
   - discovery and addressing, replacing the announcement files;
-  - the request/response calls: Cloyd to the hub, the hub to one IDE, Cloyd to Cloyd, Deskmancer to an IDE. Typing
-    stays one request of up to 2 minutes;
+  - the request/response calls: the plugin to the hub, the hub to one IDE, one IDE's plugin to another's, Deskmancer to
+    an IDE. Typing stays one request of up to 2 minutes;
   - the running-sessions list, as a tevent plus a snapshot tuery.
 - **Later:** the conversation streams, until then on Server-Sent Events.
 - **Before any of it,** the gaps below that the calls need closed.
 
 ## The conversation streams: the volume, measured
 
-Each Cloyd tab follows one conversation from its start. Routing by type narrows by kind of tevent, never by
-conversation. A tab following session S wants every kind from S and nothing from the others, so every Cloyd gets every
+Each of the plugin's tabs follows one conversation from its start. Routing by type narrows by kind of tevent, never by
+conversation. A tab following session S wants every kind from S and nothing from the others, so every IDE's plugin gets every
 conversation's tevents.
 
 That doesn't matter at this machine's rates. Counted over every Claude transcript, subagents included, for the week to
@@ -129,7 +130,7 @@ So the recommended design is to push the appends themselves:
 - Each sidecar discards the conversations it doesn't follow, before anything reaches Java.
 - A paged tuery fills a newly opened tab, or a gap such as the sidecar's absence at a reload.
 
-The earlier design, notify-then-pull, sent a small tevent per append and had the following Cloyds pull. It needed the
+The earlier design, notify-then-pull, sent a small tevent per append and had the following plugins pull. It needed the
 same tuery, plus a round trip per append.
 
 **The precondition is the count, for either design.** Each reload leaves a departed peer. The publisher's queue for it
@@ -149,7 +150,7 @@ compze-rep found most of these by reading. Five of them, from the missing deadli
   the peer. tessaging-in-tooling: fix it in Compze by multiplexing, not by reshaping the callers around it.
 - **A remote typermedia tommand whose handler throws is run again, up to 5 times in all.** Not a gap: no Compze
   guarantee covers what a handler does outside its transaction, for any tessage that is retried, and Magnus judges such
-  a guarantee effectively impossible (2026-11-26). Each post's transactional effects commit at most once. The tooling,
+  a guarantee effectively impossible (2026-11-26). Each post's transactional effects commit at most once. Cloyt,
   whose handlers nearly all act outside any transaction, can't rely on a handler running only once: it should be
   unusual, and is not impossible.
 - **No "not done" outcome** when the hub hands over to its successor.
@@ -169,8 +170,8 @@ compze-rep found most of these by reading. Five of them, from the missing deadli
 Magnus's, put to him on 2026-11-20 and deferred with the work:
 
 - **The scope above:** a partial join, with discovery and calls first, conversation streams later and pushed.
-- **A protocol version in the discovery answer, and a document of the wire protocol.** The sidecar ships with Cloyd,
-  and the tooling's processes are built on their own, so their Compze versions can differ. A mismatch fails obscurely
+- **A protocol version in the discovery answer, and a document of the wire protocol.** The sidecar ships with the plugin,
+  and Cloyt's processes are built on their own, so their Compze versions can differ. A mismatch fails obscurely
   today, and the wire is defined only by the code.
 - **An ephemeral subscriber:** a subscriber declares in its advertisement that publishers neither queue for it while
   it is absent nor remember it once it has gone. A sidecar that restarts with each reload needs it.
@@ -181,8 +182,8 @@ Magnus's, put to him on 2026-11-20 and deferred with the work:
 - [Peers](../peers.md)
 - [A TCP transport and discovery across machines](tcp-transport-and-discovery-across-machines.md), released in
   Compze.Tessaging 0.21.0-alpha and Compze.Hosting 0.9.0-alpha.
-- **The tooling side,** outside this repository: `dev_docs/tessaging-in-the-tooling.md` in Cloyt, mlidbom/Cloyt (commit
-  241f181), which `dev_docs/tessaging-and-taggregates/` has since replaced. It covers why the tooling would join, its
+- **Cloyt's side,** outside this repository: `dev_docs/tessaging-in-the-tooling.md` in Cloyt, mlidbom/Cloyt (commit
+  241f181), which `dev_docs/tessaging-and-taggregates/` has since replaced. It covers why Cloyt would join, its
   processes and their calls, and the hub handover.
-- **Cloyd's requirements,** outside this repository: `dev_docs/claude-sessions.md` in ClaudeSymbolLinker (commit
+- **The plugin's requirements,** outside this repository: `dev_docs/claude-sessions.md` in ClaudeSymbolLinker (commit
   130b271), section "Talking to the hub through Tessaging (considered, not built)".

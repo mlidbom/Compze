@@ -76,7 +76,7 @@ reference it directly: shipped libraries (`src/`), test sprojs (`test/`), and th
 - **Must depends on Threading** for one `IMonitor` (`MustSerialization`, guarding rule registration) and one `caf()`. So
   Must can move only with or after Threading.
 - **Outside Compze,** MachineStalls, Mavalonia and ClaudeSymbolLinker use only utilities of Compze's packages; Deskmancer,
-  JAStudio and the tooling, Cloyt, use utilities and Compze's frameworks both; DbPool uses Threading,
+  JAStudio and Cloyt, use utilities and Compze's frameworks both; DbPool uses Threading,
   Threading.Interprocess, and in its specifications Must, xUnitBDD, xUnitMatrix and Threading.Testing.
 
 ### InternalsVisibleTo, and which internal members cross
@@ -209,7 +209,7 @@ today, released in six release-families:** the Threading family, the xUnit famil
 ### The constraint on breaking changes
 
 **A utility release must not break the newest published Compze and DbPool packages, so a breaking change to an API they
-use ships in two releases.** Consumers such as JAStudio, Deskmancer and the tooling run Compze's packages beside the
+use ships in two releases.** Consumers such as JAStudio, Deskmancer and Cloyt run Compze's packages beside the
 utilities' newest release, and Compze's dependency versions have no upper bound. Inside Compze this is
 `PostReleaseBindingCheck`'s job today: it fails a release whose packages the published ones no longer bind against. The
 utilities' repository needs the same check against every `Compze.*` package on the feeds, as a copy or as a shared tool.

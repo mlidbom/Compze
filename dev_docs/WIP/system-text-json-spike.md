@@ -47,7 +47,7 @@ The package is about the size of the Newtonsoft one. Each rule is one class:
 - **Ids are stored as the text of their `Guid`,** by both serializers: System.Text.Json through the converter each id type
   carries, Newtonsoft through `WriteIdsAsTheirGuids`. Newtonsoft wrote them as an object holding `Value` until then, which
   neither reads now. Magnus, 2026-12-01: "If we are already that close to complete compatibility I would prefer to achieve
-  it, and to have the smaller and cleaner json". The only stored ids of the old form known were in the tooling hub's inbox,
+  it, and to have the smaller and cleaner json". The only stored ids of the old form known were in Cloyt's hub's inbox,
   which drains before it upgrades.
 - **Each serializer honours its own library's attributes:** a type naming its constructor needs System.Text.Json's
   `[JsonConstructor]`. The sample and two specification types carry both now.

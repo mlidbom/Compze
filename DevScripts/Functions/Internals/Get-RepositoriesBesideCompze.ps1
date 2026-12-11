@@ -5,8 +5,8 @@ function Get-RepositoriesBesideCompze {
     The repositories on this machine that may use Compze's packages: the main checkouts beside Compze's main checkout
 
     .DESCRIPTION
-    Each git repository whose main checkout is a folder beside Compze's main checkout, such as C:\Dev\Deskmancer or the
-    tooling's, C:\Dev\Cloyt, beside C:\Dev\Compze. A worktree is left out, as is a folder of worktrees: its repository's
+    Each git repository whose main checkout is a folder beside Compze's main checkout, such as C:\Dev\Deskmancer or
+    Cloyt's, C:\Dev\Cloyt, beside C:\Dev\Compze. A worktree is left out, as is a folder of worktrees: its repository's
     main checkout is listed, and listing a worktree too would count the repository twice. Compze's own main checkout is
     left out. Whether a repository uses Compze's packages is for the caller to find out.
 

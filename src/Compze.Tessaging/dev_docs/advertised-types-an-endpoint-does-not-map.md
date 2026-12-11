@@ -68,4 +68,4 @@ never sends or publishes. Since the fatal path (`fatal-failures-stop-the-endpoin
 - **Rejected:** a contract rule that a newer version never changes an existing type's supertypes. Magnus: "Absolutely
   unfeasible. Modifying the interface inheritance hierarchy is pretty much the central method of refactoring a teventive
   system".
-- **On hold:** tooling was unblocked by the design above, so Magnus takes time to consider carefully what is possible.
+- **On hold:** Cloyt was unblocked by the design above, so Magnus takes time to consider carefully what is possible.

@@ -2,7 +2,7 @@
 
 Found by the helper that added the report's left-behind section (2026-11-27). Not decided.
 
-- **A one-line answer for most consumers.** SystemCE comes along with 5 of the tooling's 9 upgrades, so the same
+- **A one-line answer for most consumers.** SystemCE comes along with 5 of Cloyt's 9 upgrades, so the same
   left-behind packages repeat from section to section. A line such as "upgrading every Compze package to its newest
   version gives only pairs the latest release checked" would be the answer for most consumers.
 - **A `-CheckBindings` switch.** It would run the post-release binding check on the solution's package set as it would

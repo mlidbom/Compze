@@ -2,8 +2,8 @@
 
 ## Status
 
-Found 2026-11-20 by reading the code, answering the Claude tooling's questions about Cloyd. Nothing is designed or
-decided. Magnus: no significant work on Tessaging for Cloyd begins now; this records the gaps.
+Found 2026-11-20 by reading the code, answering Cloyt's questions about its UI. Nothing is designed or
+decided. Magnus: no significant work on Tessaging for the UI begins now; this records the gaps.
 
 ## The gaps
 
