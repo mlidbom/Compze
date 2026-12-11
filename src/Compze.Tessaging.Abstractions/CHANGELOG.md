@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.21.0-alpha
 
+- **New: `INonTransactionalTypermediaTommand` and `INonTransactionalTypermediaTommand<TResult>`, with the base classes `Remotable.NonTransactional.Tommands.TypermediaTommand` and `TypermediaTommand<TResult>`: a typermedia tommand whose handler runs outside any transaction or unit of work,** for a tommand that acts outside the database, such as starting a process or running Git. Compze.Tessaging serves it.
+- **New: `IRemotableTypermediaTommand` and `IRemotableTypermediaTommand<TResult>`, the common base of `IAtMostOnceTypermediaTommand` and `INonTransactionalTypermediaTommand`:** what a typermedia navigator posts.
 - **Built against the Threading family 0.26.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.14.0-alpha (was 0.13.0-alpha), Compze.Internals.SystemCE 0.30.0-internal (was 0.29.0-internal), Compze.Threading 0.26.0-alpha (was 0.24.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
