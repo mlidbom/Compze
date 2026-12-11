@@ -15,10 +15,10 @@
     <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
   </ItemGroup>
   <!-- What the specifications of the analyzer and the code fix that Compze.TypeIdentifiers' package gives its consumers' compilers and
-       IDEs compile and fix consumer code with: Roslyn's workspaces, as an IDE has them, and the package's analyzer's and code fix's
-       assemblies, beside the specifications, loaded from there as a compiler and an IDE load them. -->
+       IDEs compile and fix consumer code with: the consumer projects of Compze.Tests.Infrastructure.ConsumerProjects, and the package's
+       analyzer's and code fix's assemblies, beside the specifications, loaded from there as a compiler and an IDE load them. -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
+    <ProjectReference Include="..\Compze.Tests.Infrastructure.ConsumerProjects\Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.Analyzers\Compze.TypeIdentifiers.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />

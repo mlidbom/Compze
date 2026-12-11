@@ -11,7 +11,7 @@ metadata:
 Magnus, 2026-12-05, topic 951281e7ff5a40c38209d6e6dc842746: "I think we can pretty much say that we are doing. it.
 Even if test runs get a bit slower I don't think that can motivate two sql layers that are not fully supported but must
 be maintained and tested in CI." SQLite was added long ago to keep local test runs fast; it has no sane parallelism, so
-it can never be a fully supported layer, and no consumer (JAStudio, Deskmancer, the tooling) uses it.
+it can never be a fully supported layer, and no consumer (JAStudio, Deskmancer, Cloyt) uses it.
 
 **Why:** the effort it absorbs, and CI time and load (8 of 14 test jobs), outweigh a somewhat faster local run.
 
