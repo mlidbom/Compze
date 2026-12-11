@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.8.17-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.48.4-alpha (was 0.48.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+- **Reads back the read-only collections it writes: `ReadOnlyCollection<T>`, which `List<T>.AsReadOnly()` returns, `ReadOnlyObservableCollection<T>`, `ReadOnlySet<T>`, `ReadOnlyDictionary<TKey, TValue>` and `ConcurrentBag<T>`.** Until now it wrote each, declared as itself or behind an interface, and failed to read it back: a memory image state store holding one couldn't load it, and a tevent or tessage holding one couldn't be read. What it writes is unchanged, so what was stored reads back now.
+- **Reads `Stack<T>`, `ImmutableStack<T>` and `ConcurrentStack<T>` back the right way up.** Until now it read each back upside down, with no error: what was on top came back at the bottom. What it writes is unchanged, top first, so what was stored reads back as it was when written.
+- **A value refused at write for its type, such as one of .NET's non-public types, which `FrozenSet<T>` and `FrozenDictionary<TKey, TValue>` are, or a type no type mapper maps, fails with a message that names the path of the member that holds it,** such as `Path '$.Favourites'`. Until now the message named the type alone.
 
 ## 0.8.16-alpha
 
