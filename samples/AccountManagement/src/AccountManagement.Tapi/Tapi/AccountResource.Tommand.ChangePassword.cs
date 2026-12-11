@@ -4,7 +4,7 @@ using Compze.Tessaging.TessageTypes;
 
 // ReSharper disable PropertyCanBeMadeInitOnly.Local
 
-namespace AccountManagement.API;
+namespace AccountManagement.Tapi;
 
 public partial class AccountResource
 {

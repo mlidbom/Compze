@@ -3,7 +3,7 @@ using Compze.Tessaging.TessageTypes;
 using JetBrains.Annotations;
 // ReSharper disable MemberCanBeMadeStatic.Global
 
-namespace AccountManagement.API;
+namespace AccountManagement.Tapi;
 
 [UsedImplicitly] public class StartResource
 {

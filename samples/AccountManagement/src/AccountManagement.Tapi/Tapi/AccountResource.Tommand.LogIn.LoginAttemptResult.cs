@@ -1,6 +1,6 @@
 // ReSharper disable MemberCanBeMadeStatic.Global
 
-namespace AccountManagement.API;
+namespace AccountManagement.Tapi;
 
 public partial class AccountResource
 {

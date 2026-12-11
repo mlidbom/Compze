@@ -1,6 +1,6 @@
-using AccountManagement.API.ValidationAttributes.Helpers;
+using AccountManagement.Tapi.ValidationAttributes.Helpers;
 
-namespace AccountManagement.API.ValidationAttributes;
+namespace AccountManagement.Tapi.ValidationAttributes;
 
 public sealed class EntityIdAttribute : GuidValidationAttribute
 {

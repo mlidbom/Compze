@@ -1,4 +1,4 @@
-namespace AccountManagement.API.ValidationAttributes.Helpers;
+namespace AccountManagement.Tapi.ValidationAttributes.Helpers;
 
 public abstract class GuidValidationAttribute : ValidationAttributeBase
 {

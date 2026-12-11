@@ -43,7 +43,7 @@
    </Folder>
    <Folder Name="/_Samples/" />
    <Folder Name="/_Samples/AccountManagement/">
-      <Project Path="samples/AccountManagement/src/AccountManagement.API/AccountManagement.API.csproj" />
+      <Project Path="samples/AccountManagement/src/AccountManagement.Tapi/AccountManagement.Tapi.csproj" />
       <Project Path="samples/AccountManagement/src/AccountManagement.Domain.Tevents/AccountManagement.Domain.Tevents.csproj" />
       <Project Path="samples/AccountManagement/src/AccountManagement.Server/AccountManagement.Server.csproj" />
       <Project Path="samples/AccountManagement/src/AccountManagement.UI.MVC/AccountManagement.UI.MVC.csproj" />

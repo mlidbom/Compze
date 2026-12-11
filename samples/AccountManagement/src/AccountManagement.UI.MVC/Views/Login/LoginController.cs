@@ -1,4 +1,4 @@
-using AccountManagement.API;
+using AccountManagement.Tapi;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Compze.Tessaging.Typermedia;

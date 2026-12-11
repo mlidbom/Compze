@@ -8,7 +8,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace AccountManagement.API {
+namespace AccountManagement.Tapi {
     using System;
     
     
@@ -39,7 +39,7 @@ namespace AccountManagement.API {
         public static global::System.Resources.ResourceManager ResourceManager {
             get {
                 if (object.ReferenceEquals(resourceMan, null)) {
-                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("AccountManagement.API.RegisterAccountTommandResources", typeof(RegisterAccountTommandResources).Assembly);
+                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("AccountManagement.Tapi.RegisterAccountTommandResources", typeof(RegisterAccountTommandResources).Assembly);
                     resourceMan = temp;
                 }
                 return resourceMan;

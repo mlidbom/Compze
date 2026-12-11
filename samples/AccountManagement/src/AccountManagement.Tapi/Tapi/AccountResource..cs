@@ -2,7 +2,7 @@ using AccountManagement.Domain;
 using Compze.Abstractions;
 using AccountManagement.Domain.Passwords;
 
-namespace AccountManagement.API;
+namespace AccountManagement.Tapi;
 
 public partial class AccountResource
 {

@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- The AccountManagement tapi: the tommands and tueries AccountManagement answers, the resources they answer with, and
+       the values they carry. It references Compze.Tessaging.Abstractions alone, so its clients compile against it without
+       the engine or the server. -->
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -8,14 +11,14 @@
     <RootNamespace>AccountManagement</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Update="API\RegisterAccountTommandResources.Designer.cs">
+    <Compile Update="Tapi\RegisterAccountTommandResources.Designer.cs">
       <DesignTime>True</DesignTime>
       <AutoGen>True</AutoGen>
       <DependentUpon>RegisterAccountTommandResources.resx</DependentUpon>
     </Compile>
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Update="API\RegisterAccountTommandResources.resx">
+    <EmbeddedResource Update="Tapi\RegisterAccountTommandResources.resx">
       <Generator>PublicResXFileCodeGenerator</Generator>
       <LastGenOutput>RegisterAccountTommandResources.Designer.cs</LastGenOutput>
     </EmbeddedResource>

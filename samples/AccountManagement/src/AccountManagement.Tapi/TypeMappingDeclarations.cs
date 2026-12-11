@@ -1,9 +1,9 @@
 using Compze.TypeIdentifiers;
 
-[assembly: AssemblyTypeMapper(typeof(AccountManagement.API.AssemblyTypeMapper))]
+[assembly: AssemblyTypeMapper(typeof(AccountManagement.Tapi.AssemblyTypeMapper))]
 
 // ReSharper disable once CheckNamespace
-namespace AccountManagement.API;
+namespace AccountManagement.Tapi;
 
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
 class AssemblyTypeMapper : IAssemblyTypeMapper

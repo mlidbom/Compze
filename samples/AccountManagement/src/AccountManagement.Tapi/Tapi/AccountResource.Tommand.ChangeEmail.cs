@@ -1,11 +1,11 @@
-using AccountManagement.API.ValidationAttributes;
+using AccountManagement.Tapi.ValidationAttributes;
 using Compze.Abstractions;
 using System.ComponentModel.DataAnnotations;
 using Compze.Tessaging.TessageTypes;
 
 // ReSharper disable PropertyCanBeMadeInitOnly.Global
 
-namespace AccountManagement.API;
+namespace AccountManagement.Tapi;
 
 public partial class AccountResource
 {

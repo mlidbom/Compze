@@ -1,5 +1,5 @@
 
-namespace AccountManagement.API;
+namespace AccountManagement.Tapi;
 
 public partial class AccountResource
 {

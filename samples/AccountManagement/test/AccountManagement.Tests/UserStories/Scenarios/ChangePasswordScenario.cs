@@ -1,4 +1,4 @@
-using AccountManagement.API;
+using AccountManagement.Tapi;
 using CommunityToolkit.Diagnostics;
 using Compze.Tessaging.Typermedia;
 

@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using AccountManagement.API;
+using AccountManagement.Tapi;
 using AccountManagement.Extensions;
 
 namespace AccountManagement.Domain.Passwords;

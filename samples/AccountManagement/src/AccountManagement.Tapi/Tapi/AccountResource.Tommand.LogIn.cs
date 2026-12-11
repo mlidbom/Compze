@@ -1,11 +1,11 @@
 using System.ComponentModel.DataAnnotations;
-using AccountManagement.API.ValidationAttributes;
+using AccountManagement.Tapi.ValidationAttributes;
 using Compze.Tessaging;
 using Compze.Tessaging.TessageTypes;
 
 // ReSharper disable MemberCanBeMadeStatic.Global
 
-namespace AccountManagement.API;
+namespace AccountManagement.Tapi;
 
 public partial class AccountResource
 {

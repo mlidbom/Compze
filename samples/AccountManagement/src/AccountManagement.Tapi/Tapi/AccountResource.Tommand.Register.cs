@@ -1,4 +1,4 @@
-using AccountManagement.API.ValidationAttributes;
+using AccountManagement.Tapi.ValidationAttributes;
 using Compze.Abstractions;
 using JetBrains.Annotations;
 using System.ComponentModel.DataAnnotations;
@@ -7,7 +7,7 @@ using Compze.Tessaging.TessageTypes;
 
 // ReSharper disable MemberCanBeMadeStatic.Global Because we want these members to be accessed through the fluent API we don't want to make them static.
 
-namespace AccountManagement.API;
+namespace AccountManagement.Tapi;
 
 public partial class AccountResource
 {

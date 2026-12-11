@@ -1,7 +1,7 @@
-using AccountManagement.API.ValidationAttributes.Helpers;
+using AccountManagement.Tapi.ValidationAttributes.Helpers;
 using AccountManagement.Domain;
 
-namespace AccountManagement.API.ValidationAttributes;
+namespace AccountManagement.Tapi.ValidationAttributes;
 
 public sealed class EmailAttribute : StringValidationAttribute
 {

@@ -1,4 +1,4 @@
-using AccountManagement.API;
+using AccountManagement.Tapi;
 using Compze.Tessaging.Typermedia;
 
 namespace AccountManagement.UserStories.Scenarios;
