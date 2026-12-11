@@ -8,7 +8,7 @@ using MySqlConnector;
 
 namespace Compze.Sql.MySql._internal;
 
-interface ICompzeMySqlConnection : IPoolableConnection, ICompzeDbConnection<MySqlCommand>
+interface ICompzeMySqlConnection : IPoolableConnection, ICompzeDbConnection<MySqlCommand, MySqlDataReader>
 {
    public static ICompzeMySqlConnection Create(ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> source) => new CompzeMySqlConnection(source);
 

@@ -5,10 +5,10 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Sql.Common._internal;
 
-///<summary>Where a <see cref="DatabaseServerConnectionPool{TConnection,TCommand}"/> gets the connections to its database: a connection string the<br/>
+///<summary>Where a <see cref="DatabaseServerConnectionPool{TConnection,TCommand,TReader}"/> gets the connections to its database: a connection string the<br/>
 /// application configured, or a test database pool, which opens the connections to a database it lends and never tells its connection string.</summary>
 ///<remarks>There is one source for each database and connection settings, so that what this process keeps for the connections of one, such as<br/>
-/// <see cref="_private.DbConnectionPool{TConnection,TCommand}"/>'s transaction-specific connections, is kept for its source, for as long as it is<br/>
+/// <see cref="_private.DbConnectionPool{TConnection,TCommand,TReader}"/>'s transaction-specific connections, is kept for its source, for as long as it is<br/>
 /// used: <see cref="ConnectionSource{TConnection,TSettings}.WithConnectionSettings"/> gives the same source for the same settings, and so do the<br/>
 /// configured sources for a connection string, and the root's test database pool for a reservation name.</remarks>
 abstract class ConnectionSource

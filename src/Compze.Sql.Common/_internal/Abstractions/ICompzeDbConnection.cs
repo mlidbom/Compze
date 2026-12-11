@@ -1,9 +1,14 @@
+using Compze.Sql.Common._private;
 using Compze.Threading.Tasks;
 
 namespace Compze.Sql.Common._internal.Abstractions;
 
-interface ICompzeDbConnection<TCommand>
+///<summary>A connection to a database through a driver whose commands are <typeparamref name="TCommand"/>s and whose readers of a query's<br/>
+/// result are <typeparamref name="TReader"/>s. It runs statements with <see cref="UseCommand(Action{TCommand})"/> and its siblings, and<br/>
+/// queries whose result it reads with <see cref="UseReader{TResult}"/> and its siblings: a read is an operation of its own.</summary>
+interface ICompzeDbConnection<out TCommand, out TReader>
    where TCommand : DbCommand
+   where TReader : DbDataReader
 {
    TCommand CreateCommand();
 
@@ -26,6 +31,64 @@ interface ICompzeDbConnection<TCommand>
       await using var _ = command.caf();
       return await action(command).caf();
    }
+
+   ///<summary>Executes the query that <paramref name="prepare"/> sets up on a new command, and returns what <paramref name="read"/> reads of<br/>
+   /// its result. A <paramref name="cancellationToken"/> that is cancelled interrupts the query and the read with<br/>
+   /// <see cref="DbCommand.Cancel"/>, which the driver reports as it does.</summary>
+   ///<remarks>The one place Compze executes a reader, which a code policy holds its libraries to: so that a query is timed until its result<br/>
+   /// begins to arrive, apart from however long its caller takes to read it, such as a memory image reloading every row.</remarks>
+   TResult UseReader<TResult>(Action<TCommand> prepare, Func<TReader, TResult> read, CancellationToken cancellationToken = default)
+   {
+      using var command = CreateCommand();
+      using var interruptTheQuery = cancellationToken.CanBeCanceled ? cancellationToken.Register(command.Cancel) : default;
+      prepare(command);
+      cancellationToken.ThrowIfCancellationRequested();
+      using var reader = (TReader)command.ExecuteReader();
+      return read(reader);
+   }
+
+   ///<summary><see cref="UseReader{TResult}"/>, for a <paramref name="read"/> that returns nothing, such as one that hands on each row as it<br/>
+   /// reads it.</summary>
+   void UseReader(Action<TCommand> prepare, Action<TReader> read, CancellationToken cancellationToken = default) =>
+      UseReader(prepare, read.ToFunc(), cancellationToken);
+
+   ///<summary><see cref="UseReader{TResult}"/>, for a caller that awaits it, whose <paramref name="prepareAsync"/> may await, such as to prepare<br/>
+   /// the statement on the server: see <see cref="DbCommandCE.PrepareStatementAsync"/>.</summary>
+   async Task<TResult> UseReaderAsync<TResult>(Func<TCommand, Task> prepareAsync, Func<TReader, Task<TResult>> read, CancellationToken cancellationToken = default)
+   {
+      var command = CreateCommand();
+      await using var _ = command.caf();
+      await prepareAsync(command).caf();
+      var reader = (TReader)await command.ExecuteReaderAsync(cancellationToken).caf();
+      await using var __ = reader.caf();
+      return await read(reader).caf();
+   }
+
+   ///<summary><see cref="UseReader{TResult}"/>, for a caller that awaits it.</summary>
+   Task<TResult> UseReaderAsync<TResult>(Action<TCommand> prepare, Func<TReader, Task<TResult>> read, CancellationToken cancellationToken = default) =>
+      UseReaderAsync(command =>
+      {
+         prepare(command);
+         return Task.CompletedTask;
+      }, read, cancellationToken);
+
+   ///<summary>Executes the query that <paramref name="prepare"/> sets up on a new command, and returns what <paramref name="selectRow"/><br/>
+   /// selects of each row of its result, in the order the rows came: see <see cref="UseReader{TResult}"/>.</summary>
+   IReadOnlyList<TRow> ReadRows<TRow>(Action<TCommand> prepare, Func<TReader, TRow> selectRow, CancellationToken cancellationToken = default) =>
+      UseReader(prepare, reader => reader.SelectEachRow(selectRow), cancellationToken);
+
+   ///<summary><see cref="ReadRows{TRow}"/>, for a caller that awaits it.</summary>
+   Task<IReadOnlyList<TRow>> ReadRowsAsync<TRow>(Action<TCommand> prepare, Func<TReader, TRow> selectRow, CancellationToken cancellationToken = default) =>
+      ReadRowsAsync(command =>
+      {
+         prepare(command);
+         return Task.CompletedTask;
+      }, selectRow, cancellationToken);
+
+   ///<summary><see cref="ReadRows{TRow}"/>, for a caller that awaits it, whose <paramref name="prepareAsync"/> may await: see<br/>
+   /// <see cref="UseReaderAsync{TResult}(Func{TCommand,Task},Func{TReader,Task{TResult}},CancellationToken)"/>.</summary>
+   Task<IReadOnlyList<TRow>> ReadRowsAsync<TRow>(Func<TCommand, Task> prepareAsync, Func<TReader, TRow> selectRow, CancellationToken cancellationToken = default) =>
+      UseReaderAsync(prepareAsync, reader => reader.SelectEachRowAsync(selectRow, cancellationToken), cancellationToken);
 
    int ExecuteNonQuery(string commandText) => UseCommand(command => command.ExecuteNonQuery(commandText));
 

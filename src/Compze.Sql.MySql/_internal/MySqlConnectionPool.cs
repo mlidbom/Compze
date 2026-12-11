@@ -6,9 +6,9 @@ using MySqlConnector;
 
 namespace Compze.Sql.MySql._internal;
 
-interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySqlCommand>
+interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySqlCommand, MySqlDataReader>
 {
-   bool IDbConnectionPool<ICompzeMySqlConnection, MySqlCommand>.IsCommandCancellation(System.Data.Common.DbException failure) =>
+   bool IDbConnectionPool<ICompzeMySqlConnection, MySqlCommand, MySqlDataReader>.IsCommandCancellation(System.Data.Common.DbException failure) =>
       failure is MySqlException mysql && SqlExceptions.MySql.IsCommandCancellation(mysql);
 
    static IMySqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConfiguredConnectionSource<MySqlConnection, MySqlConnectionStringBuilder>.For(connectionString, MySqlConnection.ClearPool));
@@ -53,7 +53,7 @@ interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySql
 
    ///<summary>The pool of the connections of <paramref name="connectionSource"/>, which has Compze's settings: <see cref="CompzeMySqlConnectionSettings"/>.</summary>
    public sealed class MySqlConnectionPool(ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> connectionSource)
-      : DatabaseServerConnectionPool<ICompzeMySqlConnection, MySqlCommand>(connectionSource, () => ICompzeMySqlConnection.Create(connectionSource)), IMySqlConnectionPool
+      : DatabaseServerConnectionPool<ICompzeMySqlConnection, MySqlCommand, MySqlDataReader>(connectionSource, () => ICompzeMySqlConnection.Create(connectionSource)), IMySqlConnectionPool
    {
       public ConnectionSource<MySqlConnection, MySqlConnectionStringBuilder> ConnectionSource { get; } = connectionSource;
 

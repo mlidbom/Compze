@@ -72,7 +72,9 @@ static class DbCommandCE
       return await @this.ExecuteReaderAsync(cancellationToken).caf();
    }
 
-   static async Task PrepareStatementAsync(DbCommand command, CancellationToken cancellationToken)
+   ///<summary>Prepares the statement on the server, without blocking a thread: for async code, as <see cref="PrepareStatement{TCommand}"/> is for<br/>
+   /// synchronous code.</summary>
+   public static async Task PrepareStatementAsync(this DbCommand command, CancellationToken cancellationToken)
    {
       AssertHasCommandText(command);
       await command.PrepareAsync(cancellationToken).caf();

@@ -5,9 +5,9 @@ using Npgsql;
 
 namespace Compze.Sql.PostgreSql._internal;
 
-interface IPgSqlConnectionPool : IDbConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand>
+interface IPgSqlConnectionPool : IDbConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand, NpgsqlDataReader>
 {
-   bool IDbConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand>.IsCommandCancellation(System.Data.Common.DbException failure) =>
+   bool IDbConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand, NpgsqlDataReader>.IsCommandCancellation(System.Data.Common.DbException failure) =>
       failure is PostgresException { SqlState: PostgresErrorCodes.QueryCanceled };
 
    public static IPgSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConfiguredConnectionSource<NpgsqlConnection, NpgsqlConnectionStringBuilder>.For(connectionString, NpgsqlConnection.ClearPool));
@@ -52,7 +52,7 @@ interface IPgSqlConnectionPool : IDbConnectionPool<ICompzeNpgsqlConnection, Npgs
 
    ///<summary>The pool of the connections of <paramref name="connectionSource"/>, which has Compze's settings: <see cref="CompzePgSqlConnectionSettings"/>.</summary>
    public sealed class PgSqlConnectionPool(ConnectionSource<NpgsqlConnection, NpgsqlConnectionStringBuilder> connectionSource)
-      : DatabaseServerConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand>(connectionSource, () => ICompzeNpgsqlConnection.Create(connectionSource)), IPgSqlConnectionPool
+      : DatabaseServerConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand, NpgsqlDataReader>(connectionSource, () => ICompzeNpgsqlConnection.Create(connectionSource)), IPgSqlConnectionPool
    {
       public ConnectionSource<NpgsqlConnection, NpgsqlConnectionStringBuilder> ConnectionSource { get; } = connectionSource;
    }
