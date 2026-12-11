@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.12.2-alpha
 
+- **Built against Compze.Contracts 0.8.0,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **A type map gives an array or a constructed generic type of a plugin's types the id it has in the default context:** for an
   assembly loaded into an `AssemblyLoadContext` of its own, such as a plugin's, `ITypeMap.TryGetId` threw for an array or a
   constructed generic type of its types, rather than returning false, and `GetId` threw, unless the caller first entered that
