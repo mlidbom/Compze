@@ -13,6 +13,7 @@ using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging.TessageBus._private.TessageHandling;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._private.TessagesInFlight;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
@@ -59,6 +60,10 @@ partial class Inbox
             /// marked failed, however close to the limit the clock then reads. A wait can end a little early or late by the<br/>
             /// clock, and the last try is decided, not measured.</summary>
             bool _theNextTryIsTheLast;
+
+            ///<summary>What the handling of the tessage is doing, for the tessages-in-flight tracker to show when the testing host's wait<br/>
+            /// for no tessages in flight times out.</summary>
+            internal TessageHolderStep Step { get; } = new("waiting for its turn in the inbox's line");
 
             internal DateTime? EarliestHandlingTimeUtc { get; private set; }
             internal NonTransactionalTommandRegistration? NonTransactionalHandler { get; }
@@ -108,12 +113,14 @@ partial class Inbox
             async Task RunNonTransactionalTryAsync(NonTransactionalTommandRegistration registration)
             {
                var stopping = _coordinator._stopTries.Token;
+               Step.Began("running its non-transactional handler");
                try
                {
                   var outcome = await _coordinator._tommandRunner!.ExecuteAsync(TransportTessage, Sender, registration, stopping).caf();
                   if(outcome.RetryAt is {} retryAt)
                   {
                      EarliestHandlingTimeUtc = retryAt;
+                     Step.Began("waiting in the inbox's line to be tried again");
                      _coordinator.TryAgainWhenDue(this);
                   }
                   else if(outcome.TerminalFailure is {} failure) _coordinator.Failed(this, failure);
@@ -161,6 +168,7 @@ partial class Inbox
                      //A clock rewind during a failed try can put even an immediate retry before the original deadline.
                      var retryAt = _coordinator.UtcNow + delay;
                      EarliestHandlingTimeUtc = retryAt > earliest ? retryAt : earliest;
+                     Step.Began("waiting in the inbox's line to be tried again");
                      _coordinator.TryAgainWhenDue(this);
                      return;
                   }
@@ -176,12 +184,14 @@ partial class Inbox
                var claimed = true;
                try
                {
+                  Step.Began("beginning the unit of work that handles it");
                   //A unit of work, so that what the handler's work finds from the transaction alone, such as the taggregate
                   //stores' unit of work, finds this one.
                   await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
                   {
                      //The claim rides this handling transaction, so it and the handler's work commit or roll back as one:
                      //a second execution of the same tessage - whatever produced it - skips before running any handler.
+                     Step.Began("claiming it for handling");
                      if(!await _tessageStorage.TryClaimForHandlingAsync(TransportTessage, _stopping).caf())
                      {
                         claimed = false;
@@ -189,9 +199,12 @@ partial class Inbox
                      }
                      //The success write is provisional until the handler's transaction commits. Do the cancellable SQL
                      //before entering the handler: a handler that completes despite forced stop can still commit its work.
+                     Step.Began("marking it as succeeded, in the unit of work that handles it");
                      await _tessageStorage.MarkAsSucceededAsync(TransportTessage, _stopping).caf();
                      _stopping.ThrowIfCancellationRequested();
+                     Step.Began("running its handlers");
                      await _tessageTask(TransportTessage.DeserializeTessageAndCacheForNextCall(), unitOfWork, _stopping).caf();
+                     Step.Began("committing the unit of work that handled it");
                   }, _transactionTimeout).caf();
                }
 #pragma warning disable CA1031 //Whatever a try fails with, the tessage is tried again or marked failed: see HandleTryingAgainWhileItFailsAsync.
@@ -213,6 +226,7 @@ partial class Inbox
                var failuresSoFar = _failuresSoFar.AndAFailedTryAfterFailingFor(_failuresSoFar.FailingTime + _retryDelayBeforeThisTry + _coordinator._clock.ElapsedSince(_failingClockStartedAt));
                var details = HandlingFailure.Of(failure);
                _stopping.ThrowIfCancellationRequested();
+               Step.Began("recording a failed try of its handling");
                if(!await _tessageStorage.TryRecordFailedTryAsync(TransportTessage, details, failuresSoFar.FailingTime, _stopping).caf()) return false;
 
                _failuresSoFar = failuresSoFar;
@@ -239,6 +253,7 @@ partial class Inbox
             async Task WaitBeforeTryingAgainAsync(TimeSpan delay)
             {
                _coordinator.StartedWaitingToBeTriedAgain();
+               Step.Began("waiting to be tried again");
                try
                {
                   await _coordinator._clock.DelayAsync(delay, _stopping).caf();
@@ -251,14 +266,18 @@ partial class Inbox
 
             ///<summary>Marks the tessage failed and releases its place in one turn, so an administrative retry sees the
             /// committed mark and can take the row only after it has left the line.</summary>
-            Task MarkFailedAsync(Exception lastFailure) =>
-               _coordinator.MarkFailedInTurnAsync(async () =>
+            Task MarkFailedAsync(Exception lastFailure)
+            {
+               Step.Began("waiting for its turn to be marked failed");
+               return _coordinator.MarkFailedInTurnAsync(async () =>
                {
+                  Step.Began("marking it failed");
                   var markedFailedUtc = await _tessageStorage.MarkAsFailedAsync(TransportTessage, _stopping).caf();
                   this.Log().Error(lastFailure, $"Marked tessage {TessageId}, sent by endpoint {Sender}, failed: {_failuresSoFar.FailedTries} tries of it failed, for {_failuresSoFar.FailingTime}, and the endpoint's retry policy is {_retryPolicy}. It isn't handled again until it is retried, and the endpoint goes on with the tessages behind it.");
                   _coordinator.Failed(this, lastFailure);
                   _administrationTevents.PublishTessageMarkedFailed(AsFailingTessage(), markedFailedUtc, lastFailure);
                });
+            }
 
             ///<summary>The tessage as an administration tevent tells of it now: a snapshot, which the tevent is made from later, off<br/>
             /// the handling's path.</summary>

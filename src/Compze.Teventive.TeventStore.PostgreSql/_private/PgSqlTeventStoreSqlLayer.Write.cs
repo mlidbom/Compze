@@ -113,23 +113,22 @@ partial class PgSqlTeventStoreSqlLayer
                              {WriteLockHint}
                              """;
 
-      return _connectionManager.UseCommand(
+      return _connectionManager.ReadRows(
          command =>
          {
             command.CommandText = selectStatement;
 
             command.AddParameter(Tevent.TeventId, teventId.Value);
-            return command.PrepareStatement()
-                          .ExecuteReaderAndSelect(reader =>
-                           {
-                              var effectiveReadOrder = reader.GetString(0).ReplaceOrdinal(",", ".");
-                              var previousTeventReadOrder = (reader[1] as string)?.ReplaceOrdinal(",", ".");
-                              var nextTeventReadOrder = (reader[2] as string)?.ReplaceOrdinal(",", ".");
-                              return new TeventNeighborhood(effectiveReadOrder: ReadOrder.Parse(effectiveReadOrder),
-                                                            previousTeventReadOrder: previousTeventReadOrder == null ? null : new ReadOrder?(ReadOrder.Parse(previousTeventReadOrder)),
-                                                            nextTeventReadOrder: nextTeventReadOrder == null ? null : new ReadOrder?(ReadOrder.Parse(nextTeventReadOrder)));
-                           })
-                          .Single();
-         });
+            command.PrepareStatement();
+         },
+         reader =>
+         {
+            var effectiveReadOrder = reader.GetString(0).ReplaceOrdinal(",", ".");
+            var previousTeventReadOrder = (reader[1] as string)?.ReplaceOrdinal(",", ".");
+            var nextTeventReadOrder = (reader[2] as string)?.ReplaceOrdinal(",", ".");
+            return new TeventNeighborhood(effectiveReadOrder: ReadOrder.Parse(effectiveReadOrder),
+                                          previousTeventReadOrder: previousTeventReadOrder == null ? null : new ReadOrder?(ReadOrder.Parse(previousTeventReadOrder)),
+                                          nextTeventReadOrder: nextTeventReadOrder == null ? null : new ReadOrder?(ReadOrder.Parse(nextTeventReadOrder)));
+         }).Single();
    }
 }

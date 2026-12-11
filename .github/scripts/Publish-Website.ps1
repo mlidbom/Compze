@@ -1,6 +1,7 @@
 # Run on the Windows website job's clean release checkout with gh-pages checked out in published-site.
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
+. "$PSScriptRoot/lib/HttpReads.ps1"
 
 Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking
 C-Build-Website
@@ -41,7 +42,7 @@ if (git -C $pages status --porcelain) {
 gh api --method POST "repos/$env:GITHUB_REPOSITORY/pages/builds" --silent
 $deadline = [datetime]::UtcNow.AddMinutes(15)
 do {
-    $response = Invoke-WebRequest "https://compze.net/released-commit.txt?release=$release" -SkipHttpErrorCheck
+    $response = InvokeHttpRead "https://compze.net/released-commit.txt?release=$release" -SkipHttpErrorCheck
     if ($response.StatusCode -eq 200 -and ([string]$response.Content).Trim() -eq $release) { exit 0 }
     Start-Sleep -Seconds 15
 } while ([datetime]::UtcNow -lt $deadline)

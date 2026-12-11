@@ -18,9 +18,10 @@ namespace Compze.Sql.Common._private;
 /// supported database refuses without a coordinator (each of Compze's connections is a transaction's durable participant, of which<br/>
 /// .NET allows one unless implicit distributed transactions are enabled), and a coordinator (MSDTC) is Windows-only and defeats the<br/>
 /// cross-platform goal.</remarks>
-partial class DbConnectionPool<TConnection, TCommand> : IDbConnectionPool<TConnection, TCommand>
-   where TConnection : IPoolableConnection, ICompzeDbConnection<TCommand>
+partial class DbConnectionPool<TConnection, TCommand, TReader> : IDbConnectionPool<TConnection, TCommand, TReader>
+   where TConnection : IPoolableConnection, ICompzeDbConnection<TCommand, TReader>
    where TCommand : DbCommand
+   where TReader : DbDataReader
 {
    readonly ConnectionSource _source;
    readonly Func<TConnection> _newConnection;

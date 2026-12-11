@@ -67,10 +67,16 @@ release notes on nuget.org.
    test matrix, including Release on Linux, and every job passed; and no warnings in CI's builds. Investigate failures
    with the diagnosing-ci-flakiness skill. If the wait itself is interrupted, `C-Verify-ReleaseCommit -RunId <id>` waits
    for that run again rather than starting another.
-3. Send `compze-owner-rep` the SHA, packages and verification results. On its go, fast-forward main in `C:\Dev\Compze`
-   to that SHA and push main from there. Record the UTC time of the successful push. If main has advanced away from the
-   branch, integrate it, review the preparation against the new release tags, verify and get the go for the new commit.
-4. For a package release, start Create Releases immediately with `gh workflow run publish-nuget.yml --ref main -f commit=<full-sha>`.
+3. While CI runs, run `C-Find-ConsumersTheReleaseMayBreak -OutFile $env:TEMP\consumers-the-release-may-break.md` on
+   the committed preparation. It builds the release's packages at their last releases and at the commit, and lists what
+   the release removes or changes in their public API that can break a consumer's build, with each line of the consumers
+   on this machine that spells it: what compze-owner-rep tells each consumer is then checked against what the consumer
+   uses, not read from the changelogs alone.
+4. Send `compze-owner-rep` the SHA, packages, verification results and that report. On its go, fast-forward main in
+   `C:\Dev\Compze` to that SHA and push main from there. Record the UTC time of the successful push. If main has advanced
+   away from the branch, integrate it, review the preparation against the new release tags, verify and get the go for
+   the new commit.
+5. For a package release, start Create Releases immediately with `gh workflow run publish-nuget.yml --ref main -f commit=<full-sha>`.
    A Codex haigent has its Claude peer dispatch it. The workflow checks both the approved SHA and the release gate.
    A package-free merge ends at the push to main.
 

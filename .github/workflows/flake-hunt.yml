@@ -20,7 +20,8 @@
 #
 # os in the matrix is the runner's operating system: ubuntu-latest, or windows-latest for a flake that CI shows only on Windows.
 # Service containers run only on Linux, so a hunt on Windows is a hunt on the PostgreSQL or the SQL Server LocalDB that GitHub's
-# Windows image has installed.
+# Windows image has installed. A hunt on Windows prints, as CI's Windows jobs do, the runner's load and how long each drive's
+# writes took, and on MsSql what LocalDB logged and waited for.
 #
 # RUNTIME_ASYNC in the env block says how the hunted code is compiled. "true", as everything is compiled since .NET 11, has
 # the runtime suspend and resume async methods. "false" has the compiler generate state machines instead, which is what
@@ -114,6 +115,9 @@ jobs:
       # "true": the whole project runs over and over in a second test process while the hunt lasts, so that the hunted tests meet
       # the load the rest of the project puts on the runner in CI. Each run then starts from the state the last one left.
       LOAD_WHILE_HUNTING: "false"
+      # "true", on Windows: C: is kept busy with writes while the hunt lasts (.github/scripts/Write-ToADriveUntilStopped.ps1), as a
+      # runner's C: now and then is by itself, for a flake that shows only then, such as one waiting for SQL Server LocalDB.
+      SLOW_C_DRIVE_WHILE_HUNTING: "false"
       SLOWEST_TESTS_PER_RUN: "3"
       RUNTIME_ASYNC: "true"
       COMPOSABLE_MACHINE_SLOWNESS: "5.0"
@@ -169,6 +173,15 @@ jobs:
           failures=0
           runs=0
           stop_starting_runs_at=$((SECONDS + HUNT_MINUTES * 60))
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # The runner's load and how long each drive's writes took, as CI's Windows jobs record them: shown when the hunt ends.
+            pwsh -NoProfile -File .github/scripts/Record-WindowsLoad.ps1 -Csv "$RUNNER_TEMP/windows-load.csv" &
+            windows_load_pid=$!
+            if [ "$SLOW_C_DRIVE_WHILE_HUNTING" = "true" ]; then
+              pwsh -NoProfile -File .github/scripts/Write-ToADriveUntilStopped.ps1 -Drive C -StopFile stop-the-c-drive-load &
+              c_drive_load_pid=$!
+            fi
+          fi
           if [ "$LOAD_WHILE_HUNTING" = "true" ]; then
             # The whole project, over and over in a test process of its own, until the hunt ends. Its failures are listed at the end.
             # It and the hunted runs share one DbPool service, started once: restarting it would fail the reservations of whichever
@@ -236,8 +249,27 @@ jobs:
             echo "===== The loading runs: the run in progress is left to the job's end ====="
             for log in load-*.log; do echo "$log: $(grep -hE '^(Passed|Failed)!' "$log")"; grep -hE '^\s+Failed ' "$log"; done
           fi
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            if [ "$SLOW_C_DRIVE_WHILE_HUNTING" = "true" ]; then
+              touch stop-the-c-drive-load
+              wait "$c_drive_load_pid"
+            fi
+            kill "$windows_load_pid" 2>/dev/null || true
+            echo "===== Machine load during the hunt (Windows performance counters) ====="
+            pwsh -NoProfile -File .github/scripts/Show-WindowsLoad.ps1 -Csv "$RUNNER_TEMP/windows-load.csv"
+          fi
           echo "$failures of $runs runs failed."
           [ "$failures" -eq 0 ]
+
+      - name: SQL Server LocalDB's log
+        if: always() && matrix.os == 'windows-latest' && matrix.persistence == 'MsSql'
+        shell: pwsh
+        run: .github/scripts/Show-SqlServerLocalDbLog.ps1
+
+      - name: What SQL Server LocalDB waited for
+        if: always() && matrix.os == 'windows-latest' && matrix.persistence == 'MsSql'
+        shell: pwsh
+        run: .github/scripts/Show-SqlServerLocalDbWaits.ps1
 
       - name: Analyze dumps
         if: failure()

@@ -2,6 +2,7 @@ using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Engine._private;
 using Compze.Threading;
 using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._private.TessagesInFlight;
 
 namespace Compze.Tessaging._internal.TessagesInFlight;
 
@@ -31,8 +32,9 @@ interface ITessagesInFlightTracker
     void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId);
 
     ///<summary>The sender's exactly-once delivery stream to <paramref name="receiverId"/> took <paramref name="transportTessage"/><br/>
-    /// into its queue: in flight until the stream is done with it (<see cref="ExactlyOnceDeliveryCompleted"/>).</summary>
-    void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId);
+    /// into its queue: in flight until the stream is done with it (<see cref="ExactlyOnceDeliveryCompleted"/>). The stream tells what<br/>
+    /// it is doing through <paramref name="deliveryStreamsStep"/>, which the at-rest wait's timeout shows.</summary>
+    void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamsStep);
 
     ///<summary>The sender's exactly-once delivery stream to <paramref name="receiverId"/> is done with<br/>
     /// <paramref name="transportTessage"/>: the receiver acknowledged it, and the sender marked it as received. Should the<br/>
@@ -42,8 +44,9 @@ interface ITessagesInFlightTracker
     ///<summary>The endpoint <paramref name="handlingEndpointId"/>'s inbox is to handle <paramref name="tessage"/>: in flight<br/>
     /// until it is done with it (<see cref="DoneWith"/>). Reported as the tessage is taken into the inbox's line: at its<br/>
     /// admission, by the recovery scan, at a retry of a tessage marked failed, and, for a tessage the endpoint sent itself, as<br/>
-    /// its sender commits.</summary>
-    void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId);
+    /// its sender commits. The inbox tells what it is doing with the tessage through <paramref name="handlingsStep"/>, which the<br/>
+    /// at-rest wait's timeout shows.</summary>
+    void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId, TessageHolderStep handlingsStep);
 
     ///<summary>The endpoint <paramref name="handlingEndpointId"/> is done with <paramref name="tessage"/>: it handled it, or<br/>
     /// marked it failed with <paramref name="exception"/>.</summary>

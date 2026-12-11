@@ -1,14 +1,16 @@
+using System.Diagnostics;
 using System.Net.Sockets;
+using Compze.Sql.Common._private;
 using Compze.SystemCE.CollectionsCE.GenericCE;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;
 
 namespace Compze.Sql.Common._internal;
 
-///<summary>Where a <see cref="DatabaseServerConnectionPool{TConnection,TCommand}"/> gets the connections to its database: a connection string the<br/>
+///<summary>Where a <see cref="DatabaseServerConnectionPool{TConnection,TCommand,TReader}"/> gets the connections to its database: a connection string the<br/>
 /// application configured, or a test database pool, which opens the connections to a database it lends and never tells its connection string.</summary>
 ///<remarks>There is one source for each database and connection settings, so that what this process keeps for the connections of one, such as<br/>
-/// <see cref="_private.DbConnectionPool{TConnection,TCommand}"/>'s transaction-specific connections, is kept for its source, for as long as it is<br/>
+/// <see cref="_private.DbConnectionPool{TConnection,TCommand,TReader}"/>'s transaction-specific connections, is kept for its source, for as long as it is<br/>
 /// used: <see cref="ConnectionSource{TConnection,TSettings}.WithConnectionSettings"/> gives the same source for the same settings, and so do the<br/>
 /// configured sources for a connection string, and the root's test database pool for a reservation name.</remarks>
 abstract class ConnectionSource
@@ -57,8 +59,18 @@ abstract class ConnectionSource<TConnection, TSettings> : ConnectionSource
       await session.DisposeAsync().caf();
    }
 
-   ///<summary>Opens a connection to the database: a test database pool's reserves the database first, if no connection to it has opened before.</summary>
-   internal abstract TConnection Open();
+   ///<summary>Opens a connection to the database: a test database pool's reserves the database first, if no connection to it has opened before.<br/>
+   /// When that takes long, the log says so: see <see cref="LongDatabaseWaits"/>.</summary>
+   internal TConnection Open()
+   {
+      var startedAt = Stopwatch.GetTimestamp();
+      var connection = OpenCore();
+      LongDatabaseWaits.SayIfTheOpenTookLong(startedAt, connection);
+      return connection;
+   }
+
+   ///<summary>Opens a connection the way this source does, for <see cref="Open"/>.</summary>
+   protected abstract TConnection OpenCore();
 
    ///<summary><see cref="Open"/>, for a caller that awaits it: a test database pool's reservation, a call across the network, holds no thread of<br/>
    /// the caller's.</summary>
@@ -68,7 +80,10 @@ abstract class ConnectionSource<TConnection, TSettings> : ConnectionSource
    {
       try
       {
-         return await OpenCoreAsync(cancellationToken).caf();
+         var startedAt = Stopwatch.GetTimestamp();
+         var connection = await OpenCoreAsync(cancellationToken).caf();
+         LongDatabaseWaits.SayIfTheOpenTookLong(startedAt, connection);
+         return connection;
       }
       //hack: .NET on Windows can report a name lookup that a cancellation ended as a SocketException rather than as a cancellation. See
       //   windows-cancelled-name-lookup-is-a-socket-exception in dev_docs/hacks-and-fragile-ways.md.
@@ -78,7 +93,8 @@ abstract class ConnectionSource<TConnection, TSettings> : ConnectionSource
       }
    }
 
-   ///<summary>Opens a connection the way this source does, for <see cref="OpenAsync"/>, which reports a cancelled name lookup as a cancellation.</summary>
+   ///<summary>Opens a connection the way this source does, for <see cref="OpenAsync"/>, which reports a cancelled name lookup as a cancellation,<br/>
+   /// and says so when the open takes long.</summary>
    protected abstract Task<TConnection> OpenCoreAsync(CancellationToken cancellationToken);
 
    ///<summary>Whether <paramref name="failure"/> is Windows' WSA_E_CANCELLED, 10111: how Windows ends a name lookup that a cancellation ended.</summary>

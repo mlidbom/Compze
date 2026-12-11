@@ -82,6 +82,19 @@ rather than theorise further:
   since .NET 11 (dotnet-dump 10.0.750501, 2026-11-14): a flake hunt that needs it sets `RUNTIME_ASYNC` to `false`.
 - **PostgreSQL logs lock waits and statements over a second** in CI; its container log is printed when the job
   ends. A timeout with nothing logged there was not waiting in the database.
+- **Compze's own log names a slow database call, a slow lend, and what each tessage in flight waited for:** search a
+  failed test's output for these first.
+  - "A SQL statement took", "A SQL query took … until its result began to arrive" and "Opening a connection took" are
+    warnings for a call of two seconds or more (`LongDatabaseWaits` in Compze.Sql.Common), with the server, the
+    database and the statement.
+  - "Compze.DbPool: the lend of a database … took", on the standard error, is a lend or join of two seconds or more,
+    from Compze.DbPool 0.31.1-alpha on.
+  - When the testing host's disposal times out waiting for its endpoints to come to rest, its exception names, for
+    each tessage still in flight, who holds it, since when, and the holder's step and for how long (`TessageHolderStep`):
+    such as a delivery stream "reading the delivery stream sequence number of its predecessor", or an inbox
+    "running its handlers".
+
+  windows-ci-silent-ten-seconds-hunt (2026-12-11) needed a probe of its own to see what these now show.
 
 The 2026-11-12 case: an endpoint's router parked a pool thread in its registry wait for the endpoint's whole life,
 and the PostgreSQL sql layers prepared statements synchronously from async code; on a 4-processor runner the
@@ -224,6 +237,20 @@ drive (`Show-SqlServerLocalDbWaits.ps1`), and how long each of the pool's databa
 (`Show-SqlServerLocalDbLog.ps1`). They showed C:'s writes at 4 to 23 ms on average with seconds up to 460 ms, D:'s under 1
 ms, and eight creations at 21 s as the tests started. With DbPool's `MicrosoftSqlDatabaseFolder` on D:, the slowest
 creation took 6.3 s, and SQL Server's `WRITELOG` waits fell from 231 s to 32 s at most in a job.
+
+**LocalDB still waits for C: with the pool's databases on D:,** whose tempdb, system databases and default trace stay
+there. The 2026-12-09 case, CI run 48234352834: a scheduling specification went silent for 10 s and failed at the host's
+disposal, a tevent still held by its delivery stream. The 10 s was the disposal's own wait for no tessages in flight
+(`AwaitNoTessagesInFlightAsync`, 10 s by default), not a connection's patience; the database work of both endpoints was slow
+throughout, and a best-effort test beside it stalled at the same seconds. On 2026-12-10, run 48654995909, three such
+specifications took 10 s each exactly while C:'s writes took 1.4 to 2.4 s, with LocalDB's longest page latch wait at 6.3 s.
+The hunt of it (`flake-hunt/windows-silent-ten-seconds`): on runners whose C: was healthy, about 470 runs of the class showed
+no stall; with C: kept busy (`SLOW_C_DRIVE_WHILE_HUNTING`), 7 in 480 stalled 7 to 19 s, each in SQL Server or a DbPool lend,
+as a dump and a probe of SqlClient's slow operations showed (a DDL statement 5.3 s, an inbox insert 4.4 s), and none in
+the transport. What didn't move LocalDB off C:: a junction for its instances folder, which left SQL Server denied access to
+master's files, and `ALTER DATABASE tempdb MODIFY FILE` with a restart, after which tempdb was still on C:. With the default
+trace off alone, the same hunt had 3 stalls in 480: no telling it apart. A hunt's first run on each runner starts cold: its
+first scheduling specification took up to 9 s.
 
 **On a developer machine, Defender scans the temp folder, and a file open waits for its scan.** The 2026-12-05 case:
 the interprocess object's specifications in Compze.Threading.Specifications timed out in about one full suite in three on

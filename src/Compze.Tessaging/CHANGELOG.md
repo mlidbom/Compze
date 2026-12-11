@@ -4,6 +4,16 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.48.4-alpha
+
+- **The testing host's disposal, when its endpoints don't come to rest within its ten seconds, says what each tessage still in flight waited for:** for each sender's exactly-once delivery stream and each endpoint that holds it, since when, and what the holder is doing, such as an exactly-once delivery stream reading the predecessor's sequence number or posting the tessage, or an inbox claiming the tessage or running its handlers, and for how long. Until now it named only the holders.
+- **Internal: the inbox's read of the interned type ids of its rows is a query and a row selection,** for the SQL layers' reading operation in Compze.Sql.Common. Nothing else a consumer of this package sees changed.
+
+## 0.48.3-alpha
+
+- **A connection to an endpoint that runs out of its ten seconds' patience while it opens logs a warning,** naming the endpoint's address and whether it waited for the connect or for the endpoint to answer the negotiation. The requests that waited for the connection are sent over a new one, as before; when that one worked, nothing told that they had waited ten seconds first.
+- **Requires newer minor versions of other Compze packages:** Compze.TypeIdentifiers 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.48.2-alpha
 
 - **Fixed: an endpoint that stops on a fatal failure of its own machinery while its start runs fails the start with that failure, not with an `OperationCanceledException`,** such as the `RemoteCallCanceledException` of the initial discovery the stop interrupted, which the start's caller read as its own cancellation, though nothing it did ended the start, and which said nothing of the failure. `IEndpoint.StartAsync` now throws once the endpoint has stopped, with an exception that says a fatal failure of the endpoint ended its start and names the endpoint, whose inner exception is what `IEndpoint.Stopped` faults with. `IEndpointHost.StartAsync` names that failure for the endpoint too.

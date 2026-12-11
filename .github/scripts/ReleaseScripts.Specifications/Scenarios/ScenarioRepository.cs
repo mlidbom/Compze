@@ -1,10 +1,12 @@
+using System.Globalization;
+
 namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>
 /// The small throwaway git repository a scenario builds, laid out as Compze's: packages under <c>src</c>, each with its project file,<br/>
 /// its version and its changelog, release tags, and a copy of Compze's release scripts and DevScripts, which work on the repository<br/>
 /// they are in. What the scenario publishes goes to its own <see cref="PublicFeedsStandIn"/>, which the scripts read as the public<br/>
-/// feeds, and what they would read of GitHub, its own <see cref="GitHubStandIn"/>. A scenario may add Compze's other release<br/>
+/// feeds, and what they would read of GitHub, CI runs included, its own <see cref="GitHubStandIn"/>. A scenario may add Compze's other release<br/>
 /// repositories (<see cref="AddOtherReleaseRepository"/>), and a repository that uses Compze's packages<br/>
 /// (<see cref="AddConsumerRepository"/>). All of it lives in a folder under the temporary folder, which <see cref="Dispose"/> deletes.
 /// </summary>
@@ -12,6 +14,9 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 {
    /// <summary>The repository Compze's packages name in their manifests.</summary>
    static readonly Uri CompzeUrl = new("https://github.com/mlidbom/Compze.git");
+
+   /// <summary>The repository, as Compze's workflows give it to the scripts, <c>${{ github.repository }}</c>: <c>&lt;owner&gt;/&lt;name&gt;</c>.</summary>
+   const string CompzeOnGitHub = "mlidbom/Compze";
 
    /// <summary>The folder, in the repository, of what the scenarios add to run the scripts: not Compze's, and not committed.</summary>
    const string HarnessFolder = "scenario-harness";
@@ -48,7 +53,8 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       _scenarioFolder = scenarioFolder;
       _temporaryFolder = Path.Combine(scenarioFolder, "Temp");
       Directory.CreateDirectory(_temporaryFolder);
-      _gitHub = GitHubStandIn.Start(Path.Combine(scenarioFolder, "GitHub"));
+      // A Unix domain socket's path may hold 107 characters at most: so the socket is in the scenario's folder itself.
+      _gitHub = GitHubStandIn.Start(Path.Combine(scenarioFolder, "GitHub"), apiSocket: Path.Combine(scenarioFolder, "gh.sock"));
       CopyFolder(FilesFromCompze, Root);
       CopyFolder(Path.Combine(AppContext.BaseDirectory, "ScenarioHarness"), Path.Combine(Root, HarnessFolder));
 
@@ -102,6 +108,34 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 
    /// <summary>Adds a repository that uses Compze's packages, as Deskmancer does, which restores them from the scenario's public feeds.</summary>
    public ConsumerRepository AddConsumerRepository() => new(Path.Combine(_scenarioFolder, "Consumer"), PublicFeeds.NuGetOrgServiceIndex, Path.Combine(Root, "global.json"));
+
+   /// <summary>Adds a run of Compze's CI workflow of the commit checked out, still running, as GitHub lists it: started after every CI run added before it.</summary>
+   public ScenarioCiRun AddCiRun() => _gitHub.AddCiRun(CompzeUrl, HeadCommit());
+
+   /// <summary>
+   /// Starts a CI run of the commit checked out, after every CI run added before it, and runs its first jobs as <c>ci.yml</c> runs them for<br/>
+   /// a push: <c>Find-EarlierCiRunCoveringCommit.ps1</c>, then, when it names a run to wait for, <c>Wait-ForTheCiRunItReliesOn.ps1</c>, which<br/>
+   /// reads that run every <paramref name="timeBetweenReads"/>, for at most <paramref name="longestWait"/>.
+   /// </summary>
+   public CiRunsFirstJobs RunTheFirstJobsOfACiRun(TimeSpan timeBetweenReads, TimeSpan longestWait)
+   {
+      var commit = HeadCommit();
+      var thisRun = AddCiRun();
+      var outputsFile = Path.Combine(_temporaryFolder, $"outputs-of-the-look-{Guid.NewGuid():N}");
+      var look = RunPowerShell(["-File", ".github/scripts/Find-EarlierCiRunCoveringCommit.ps1", "-Repository", CompzeOnGitHub, "-CommitSha", commit, "-RunId", $"{thisRun.Id}"],
+                               new Dictionary<string, string> { ["GITHUB_OUTPUT"] = outputsFile })
+                .Succeeded("Find-EarlierCiRunCoveringCommit.ps1");
+      var outputs = File.ReadAllLines(outputsFile).Select(line => line.Split('=', 2)).ToDictionary(output => output[0], output => output[1], StringComparer.Ordinal);
+      long? runToWaitFor = outputs["run-to-wait-for"] is { Length: > 0 } id ? long.Parse(id, CultureInfo.InvariantCulture) : null;
+      var wait = runToWaitFor is null
+                    ? null
+                    : RunPowerShell(["-File", ".github/scripts/Wait-ForTheCiRunItReliesOn.ps1", "-Repository", CompzeOnGitHub, "-RunId", $"{runToWaitFor}",
+                                     "-TimeBetweenReads", timeBetweenReads.ToString("c", CultureInfo.InvariantCulture), "-LongestWait", longestWait.ToString("c", CultureInfo.InvariantCulture)]);
+      return new CiRunsFirstJobs(commit, new ScriptRun(look), skipsItsTestJobs: outputs["found"] == "true", runToWaitFor, wait is null ? null : new ScriptRun(wait));
+   }
+
+   /// <inheritdoc cref="PublicFeedsStandIn.AnswerTheNextReadOfEachFeedWithAServerError"/>
+   public void AnswerTheNextReadOfEachPublicFeedWithAServerError() => PublicFeeds.AnswerTheNextReadOfEachFeedWithAServerError();
 
    /// <summary>
    /// Packs every package and runs the release checks, as Create Releases' pack job does: <c>C-Pack -CI</c>, then<br/>

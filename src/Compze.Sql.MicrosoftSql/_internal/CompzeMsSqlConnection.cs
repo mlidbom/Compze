@@ -6,7 +6,7 @@ using Microsoft.Data.SqlClient;
 
 namespace Compze.Sql.MicrosoftSql._internal;
 
-interface ICompzeMsSqlConnection : IPoolableConnection, ICompzeDbConnection<SqlCommand>
+interface ICompzeMsSqlConnection : IPoolableConnection, ICompzeDbConnection<SqlCommand, SqlDataReader>
 {
    public static ICompzeMsSqlConnection Create(ConnectionSource<SqlConnection, SqlConnectionStringBuilder> source) => new CompzeMsSqlConnection(source);
 

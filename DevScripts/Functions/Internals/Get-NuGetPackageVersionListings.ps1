@@ -28,12 +28,15 @@ function Get-NuGetPackageVersionListings {
         [string[]]$PackageId
     )
 
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/HttpReads.ps1")
+    $invokeHttpRead = ${function:InvokeHttpRead}.ToString()
     return $PackageId | ForEach-Object -Parallel {
         $ProgressPreference = 'SilentlyContinue'
+        ${function:InvokeHttpRead} = $using:invokeHttpRead
         $packageId = $_
         $url = "https://api.nuget.org/v3/registration5-gz-semver2/$($packageId.ToLowerInvariant())/index.json"
 
-        $response = Invoke-WebRequest -Uri $url -SkipHttpErrorCheck -TimeoutSec 30
+        $response = InvokeHttpRead -Uri $url -SkipHttpErrorCheck -TimeoutSec 30
         if ($response.StatusCode -eq 404) {
             return [PSCustomObject]@{
                 PackageId        = $packageId
@@ -51,7 +54,7 @@ function Get-NuGetPackageVersionListings {
         foreach ($page in ($response.Content | ConvertFrom-Json).items) {
             $versionEntries = $page.items
             if (-not $versionEntries) {
-                $versionEntries = (Invoke-RestMethod -Uri $page.'@id' -TimeoutSec 30).items
+                $versionEntries = ((InvokeHttpRead -Uri $page.'@id' -TimeoutSec 30).Content | ConvertFrom-Json).items
             }
             foreach ($entry in $versionEntries) {
                 if ($entry.catalogEntry.listed) { $listed += $entry.catalogEntry.version }

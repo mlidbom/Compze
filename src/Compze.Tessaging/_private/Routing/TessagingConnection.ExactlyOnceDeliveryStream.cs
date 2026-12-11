@@ -3,6 +3,7 @@ using Compze.Internals.Logging;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Threading.ResourceAccess;
 using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._private.TessagesInFlight;
 
 
 namespace Compze.Tessaging._private.Routing;
@@ -41,6 +42,9 @@ partial class TessagingConnection
       readonly AutoResetEvent _signal = new(false);
       Task? _sendLoop;
       int _consecutiveFailures;
+      ///<summary>What the stream is doing, for the tessages-in-flight tracker to show when the testing host's wait for no tessages in flight<br/>
+      /// times out.</summary>
+      readonly TessageHolderStep _step = new("waiting for its send loop to start");
       ///<summary>Reports the failed deliveries of each tessage to the log once per run of them, rather than at every attempt: the head of<br/>
       /// the line is tried again, backing off, until it is delivered.</summary>
       readonly IFailuresReportedOncePerRunForEach<TessageId> _failuresToDeliver;
@@ -70,7 +74,7 @@ partial class TessagingConnection
                return;
             }
             queue.Add(sequenceNumber, transportTessage);
-            _connection._tessagesInFlightTracker.QueuedForExactlyOnceDelivery(transportTessage, _connection.EndpointInformation.Id);
+            _connection._tessagesInFlightTracker.QueuedForExactlyOnceDelivery(transportTessage, _connection.EndpointInformation.Id, _step);
          });
          _signal.Set();
       }
@@ -95,6 +99,7 @@ partial class TessagingConnection
       //including a commit hook racing this load, irrelevant.
       void LoadUndeliveredTessages()
       {
+         _step.Began("loading the tessages to the receiver that the endpoint's earlier processes left undelivered");
          //The stream is a dedicated-thread head-of-line pump, deliberately synchronous - it bridges its storage's async calls
          //the same way it already bridges the transport post below.
 #pragma warning disable VSTHRD002 // Runs on the delivery stream's own thread, before it sends its first head.
@@ -127,6 +132,7 @@ partial class TessagingConnection
 
                if(pending == null)
                {
+                  _step.Began("waiting to be woken for a tessage to deliver");
                   WaitHandle.WaitAny([_signal, _connection._cancellationSource.Token.WaitHandle]);
                   continue;
                }
@@ -144,6 +150,7 @@ partial class TessagingConnection
                {
                   _consecutiveFailures++;
                   var backoff = TimeSpan.FromSeconds(0.5 * Math.Pow(2, Math.Min(_consecutiveFailures - 1, 7)));
+                  _step.Began("backing off before delivering it again, after a failed delivery", pending.TessageId);
                   this.Log().Debug($"Backing off exactly-once delivery to endpoint {_connection.EndpointInformation.Id} for {backoff.TotalSeconds:F1}s (consecutive failures: {_consecutiveFailures})");
                   WaitHandle.WaitAny([_signal, _connection._cancellationSource.Token.WaitHandle], backoff);
                }
@@ -164,7 +171,9 @@ partial class TessagingConnection
 #pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the waits hold no thread-pool thread.
          //Freshly computed per attempt: sender-side stranding can punch a hole below the pending tessage
          //between attempts, and a refused attempt heals exactly by redeclaring the predecessor the durable rows now name.
+         _step.Began("reading the delivery stream sequence number of its predecessor", pending.TessageId);
          var predecessorSequenceNumber = _tessageStorage.GetDeliveryStreamPredecessorSequenceNumberAsync(_connection.EndpointInformation.Id, pending.DeliveryStreamSequenceNumber._assert().NotNull().Value, _connection._cancellationSource.Token).GetAwaiter().GetResult();
+         _step.Began("posting it to the receiver", pending.TessageId);
          try
          {
             _connection._transportMessagePoster.PostAsync(pending, _connection.RemoteAddress, predecessorSequenceNumber, _connection._cancellationSource.Token).GetAwaiter().GetResult();
@@ -178,6 +187,7 @@ partial class TessagingConnection
             //delivered at the next start.
             _connection._cancellationSource.Token.ThrowIfCancellationRequested();
             _failuresToDeliver.Report(pending.TessageId, exception);
+            _step.Began("recording that its delivery failed", pending.TessageId);
             _tessageStorage.RecordDeliveryFailureAsync(pending.TessageId, _connection.EndpointInformation.Id, exception, _connection._cancellationSource.Token).GetAwaiter().GetResult();
             return false;
          }
@@ -185,6 +195,7 @@ partial class TessagingConnection
          this.Log().Debug($"Delivered tessage {pending.TessageId} to endpoint {_connection.EndpointInformation.Id}");
          _failuresToDeliver.ARoundSucceeded(pending.TessageId);
          //The peer confirmed durable admission. Settle this exact receiver row before retiring the stream.
+         _step.Began("marking it as received", pending.TessageId);
          _tessageStorage.MarkAsReceivedAsync(pending.TessageId, _connection.EndpointInformation.Id).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
          return true;

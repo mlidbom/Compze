@@ -72,22 +72,24 @@ partial class MsSqlTeventStoreSqlLayer(MsSqlTeventStoreConnectionManager connect
 
    public IReadOnlyList<TeventDataRow> GetTaggregateHistory(EntityId taggregateId, int startAfterInsertedVersion = 0)
    {
-      var raw = _connectionManager.UseCommand(suppressTransactionWarning: true,
-                                              command => TheHistoryCommand(command, taggregateId, takeWriteLock: false, startAfterInsertedVersion).ExecuteReaderAndSelect(ReadRawDataRow));
+      var raw = _connectionManager.ReadRows(suppressTransactionWarning: true,
+                                              command => TheHistoryCommand(command, taggregateId, takeWriteLock: false, startAfterInsertedVersion),
+                                              ReadRawDataRow);
       return [..raw.Select(ToDataRow)];
    }
 
    public IReadOnlyList<TeventDataRow> GetTaggregateHistoryForUpdate(EntityId taggregateId, int startAfterInsertedVersion, CancellationToken cancellationToken)
    {
-      var raw = _connectionManager.UseCommand(command => TheHistoryCommand(command, taggregateId, takeWriteLock: true, startAfterInsertedVersion).ExecuteReaderAndSelect(ReadRawDataRow),
+      var raw = _connectionManager.ReadRows(command => TheHistoryCommand(command, taggregateId, takeWriteLock: true, startAfterInsertedVersion),
+                                            ReadRawDataRow,
                                               cancellationToken);
       return [..raw.Select(ToDataRow)];
    }
 
    public async Task<IReadOnlyList<TeventDataRow>> GetTaggregateHistoryForUpdateAsync(EntityId taggregateId, int startAfterInsertedVersion, CancellationToken cancellationToken)
    {
-      var raw = await _connectionManager.UseCommandAsync(command => TheHistoryCommand(command, taggregateId, takeWriteLock: true, startAfterInsertedVersion).ExecuteReaderAndSelectAsync(ReadRawDataRow, cancellationToken),
-                                                         cancellationToken).caf();
+      var raw = await _connectionManager.ReadRowsAsync(command => TheHistoryCommand(command, taggregateId, takeWriteLock: true, startAfterInsertedVersion),
+                                                       ReadRawDataRow, cancellationToken).caf();
       return [..raw.Select(ToDataRow)];
    }
 
@@ -109,7 +111,7 @@ partial class MsSqlTeventStoreSqlLayer(MsSqlTeventStoreConnectionManager connect
       int fetchedInThisBatch;
       do
       {
-         var raw = _connectionManager.UseCommand(suppressTransactionWarning: true,
+         var raw = _connectionManager.ReadRows(suppressTransactionWarning: true,
                                                          command => command.SetCommandText($"""
 
                                                                                             {CreateSelectTopClause(batchSize, takeWriteLock: false)}
@@ -117,9 +119,8 @@ partial class MsSqlTeventStoreSqlLayer(MsSqlTeventStoreConnectionManager connect
                                                                                                 AND {Tevent.EffectiveVersion} > 0
                                                                                             ORDER BY {Tevent.ReadOrder} ASC
                                                                                             """)
-                                                                           .AddParameter(Tevent.ReadOrder, SqlDbType.Decimal, lastReadTeventReadOrder)
-                                                                           .ExecuteReaderAndSelect(ReadRawDataRow)
-                                                                           .ToList());
+                                                                           .AddParameter(Tevent.ReadOrder, SqlDbType.Decimal, lastReadTeventReadOrder),
+                                                         ReadRawDataRow);
          var historyData = raw.Select(ToDataRow).ToList();
          if(historyData.Any())
          {
@@ -138,22 +139,22 @@ partial class MsSqlTeventStoreSqlLayer(MsSqlTeventStoreConnectionManager connect
 
    public IReadOnlyList<TaggregateTeventTypeRow> ListTaggregateIdsInCreationOrder()
    {
-      var raw = _connectionManager.UseCommand(suppressTransactionWarning: true,
-                                           action: command => command.SetCommandText($"""
+      var raw = _connectionManager.ReadRows(suppressTransactionWarning: true,
+                                                    command => command.SetCommandText($"""
 
                                                                                       SELECT {Tevent.TaggregateId}, {Tevent.TeventType}
                                                                                       FROM {Tevent.TableName}
                                                                                       WHERE {Tevent.EffectiveVersion} = 1
                                                                                       ORDER BY {Tevent.ReadOrder} ASC
-                                                                                      """)
-                                                                     .ExecuteReaderAndSelect(reader => (TaggregateId: new EntityId(reader.GetGuid(0)), TeventTypeId: reader.GetInt32(1))));
+                                                                                      """),
+                                                    reader => (TaggregateId: new EntityId(reader.GetGuid(0)), TeventTypeId: reader.GetInt32(1)));
       return [..raw.Select(it => new TaggregateTeventTypeRow(it.TaggregateId, _typeIdInterner.GetTypeId(it.TeventTypeId)))];
    }
 
    public IReadOnlyList<TaggregateTeventTypeRow> ListTheLastTeventOfEachTaggregate()
    {
-      var raw = _connectionManager.UseCommand(suppressTransactionWarning: true,
-                                           action: command => command.SetCommandText($"""
+      var raw = _connectionManager.ReadRows(suppressTransactionWarning: true,
+                                                    command => command.SetCommandText($"""
 
                                                                                       SELECT lastRow.{Tevent.TaggregateId}, lastRow.{Tevent.TeventType}
                                                                                       FROM {Tevent.TableName} lastRow
@@ -162,8 +163,8 @@ partial class MsSqlTeventStoreSqlLayer(MsSqlTeventStoreConnectionManager connect
                                                                                                   GROUP BY {Tevent.TaggregateId}) lastVersions
                                                                                               ON lastVersions.{Tevent.TaggregateId} = lastRow.{Tevent.TaggregateId}
                                                                                              AND lastVersions.LastVersion = lastRow.{Tevent.EffectiveVersion}
-                                                                                      """)
-                                                                     .ExecuteReaderAndSelect(reader => (TaggregateId: new EntityId(reader.GetGuid(0)), TeventTypeId: reader.GetInt32(1))));
+                                                                                      """),
+                                                    reader => (TaggregateId: new EntityId(reader.GetGuid(0)), TeventTypeId: reader.GetInt32(1)));
       return [..raw.Select(it => new TaggregateTeventTypeRow(it.TaggregateId, _typeIdInterner.GetTypeId(it.TeventTypeId)))];
    }
 }

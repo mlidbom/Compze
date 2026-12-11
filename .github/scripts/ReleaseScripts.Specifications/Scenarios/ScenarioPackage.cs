@@ -50,6 +50,9 @@ public sealed partial class ScenarioPackage
    public void ChangeCode() =>
       _repository.WriteFile($"{ProjectFolder}/Code.cs", $"public static class {Id.Replace('.', '_')} {{ public static string Revision => \"{Guid.NewGuid()}\"; }}");
 
+   /// <summary>Writes <paramref name="lines"/> to the source file <paramref name="fileName"/> in the package's project folder: code of the package's, such as its public API.</summary>
+   public void WriteSourceFile(string fileName, params string[] lines) => _repository.WriteFile($"{ProjectFolder}/{fileName}", lines);
+
    /// <summary>Changes the package's documentation, in its <c>_docs</c> and <c>dev_docs</c> folders, which its package doesn't ship.</summary>
    public void ChangeDocumentation()
    {

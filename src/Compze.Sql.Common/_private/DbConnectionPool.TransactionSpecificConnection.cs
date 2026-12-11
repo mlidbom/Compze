@@ -5,7 +5,7 @@ using Compze.Internals.SystemCE.TransactionsCE;
 
 namespace Compze.Sql.Common._private;
 
-partial class DbConnectionPool<TConnection, TCommand>
+partial class DbConnectionPool<TConnection, TCommand, TReader>
 {
    ///<summary>The one connection every operation under one transaction runs on, opened by the first of them that uses it. Its lock<br/>
    /// serializes the transaction's operations on it, the opening included: operations awaited together, say, run one at a time<br/>
@@ -31,13 +31,13 @@ partial class DbConnectionPool<TConnection, TCommand>
    /// would dispose it under the use, and taking the lock there is a use from inside a use.</remarks>
    sealed class TransactionSpecificConnection : IDisposable
    {
-      readonly DbConnectionPool<TConnection, TCommand> _pool;
+      readonly DbConnectionPool<TConnection, TCommand, TReader> _pool;
       readonly Transaction _transaction;
       readonly IThrowOnReentrancyAsyncLock _serializedAccess = IThrowOnReentrancyAsyncLock.WithDefaultTimeout();
       TConnection? _connection;
       bool _theTransactionCompletedDuringAUse;
 
-      internal TransactionSpecificConnection(DbConnectionPool<TConnection, TCommand> pool, Transaction transaction)
+      internal TransactionSpecificConnection(DbConnectionPool<TConnection, TCommand, TReader> pool, Transaction transaction)
       {
          _pool = pool;
          _transaction = transaction;

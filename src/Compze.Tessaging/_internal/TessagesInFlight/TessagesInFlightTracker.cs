@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using Compze.Contracts;
 using Compze.SystemCE.CollectionsCE.GenericCE;
 using Compze.Threading.Tasks;
@@ -58,14 +60,14 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
    public void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) =>
       _implementation.Update(it => it.QueuedForBestEffortDelivery(transportTessage, remoteEndpointId));
 
-   public void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId) =>
-      _implementation.Update(it => it.QueuedForExactlyOnceDelivery(transportTessage, receiverId));
+   public void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamsStep) =>
+      _implementation.Update(it => it.QueuedForExactlyOnceDelivery(transportTessage, receiverId, deliveryStreamsStep));
 
    public void ExactlyOnceDeliveryCompleted(TransportTessage.OutGoing transportTessage, EndpointId receiverId) =>
       _implementation.Update(it => it.ExactlyOnceDeliveryCompleted(transportTessage, receiverId));
 
-   public void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId) =>
-      _implementation.Update(it => it.EnqueuedForHandling(tessage, handlingEndpointId));
+   public void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId, TessageHolderStep handlingsStep) =>
+      _implementation.Update(it => it.EnqueuedForHandling(tessage, handlingEndpointId, handlingsStep));
 
    public void DoneWith(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception? exception) =>
       _implementation.Update(it => it.DoneWith(tessage, handlingEndpointId, exception));
@@ -88,16 +90,36 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
 
       ///<summary>The receivers whose exactly-once delivery streams hold the tessage: their senders are still to deliver it, or<br/>
       /// to mark it as received.</summary>
-      internal HashSet<EndpointId> ReceiversItIsBeingDeliveredTo { get; } = [];
+      internal Dictionary<EndpointId, Holding> ReceiversItIsBeingDeliveredTo { get; } = [];
 
       ///<summary>The endpoints that are to handle the tessage, and have not yet.</summary>
-      internal HashSet<EndpointId> EndpointsThatAreToHandleIt { get; } = [];
+      internal Dictionary<EndpointId, Holding> EndpointsThatAreToHandleIt { get; } = [];
 
       ///<summary>What the last failed try of the tessage's handling failed with, in each endpoint where its handling is being<br/>
       /// tried again.</summary>
       internal Dictionary<EndpointId, Exception> LastFailedTries { get; } = [];
 
       internal bool IsInFlight => ReceiversItIsBeingDeliveredTo.Count > 0 || EndpointsThatAreToHandleIt.Count > 0;
+   }
+
+   ///<summary>A holding of a tessage in flight, by a sender's exactly-once delivery stream or by an endpoint that is to handle it: since<br/>
+   /// when the tracker was told of it, and what the holder is doing, where the holder tells.</summary>
+   internal sealed class Holding
+   {
+      readonly DateTime _sinceUtc = DateTime.UtcNow;
+      readonly long _since = Stopwatch.GetTimestamp();
+      readonly TessageHolderStep? _holdersStep;
+
+      ///<summary>A holding whose holder tells what it is doing through <paramref name="holdersStep"/>, or doesn't, with null.</summary>
+      internal Holding(TessageHolderStep? holdersStep) => _holdersStep = holdersStep;
+
+      ///<summary>Since when, and what the holder is doing with <paramref name="tessageId"/>, the tessage held: such as "since 23:14:05.123 UTC,<br/>
+      /// 9.9 s ago: posting it to the receiver, for 9.8 s".</summary>
+      internal string DescribedFor(TessageId tessageId)
+      {
+         var since = string.Create(CultureInfo.InvariantCulture, $"since {_sinceUtc:HH:mm:ss.fff} UTC, {Stopwatch.GetElapsedTime(_since).TotalSeconds:F1} s ago");
+         return _holdersStep == null ? since : $"{since}: {_holdersStep.DescribedFor(tessageId)}";
+      }
    }
 
    ///<summary>A tessage's handling that failed for good: the endpoint <see cref="EndpointId"/> gave up on it, and marked it failed<br/>
@@ -162,16 +184,17 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       }
 
       internal void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) =>
-         Tracked(transportTessage).EndpointsThatAreToHandleIt.Add(remoteEndpointId);
+         Tracked(transportTessage).EndpointsThatAreToHandleIt.TryAdd(remoteEndpointId, new Holding(holdersStep: null));
 
-      internal void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId) =>
-         Tracked(transportTessage).ReceiversItIsBeingDeliveredTo.Add(receiverId);
+      internal void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamsStep) =>
+         Tracked(transportTessage).ReceiversItIsBeingDeliveredTo.TryAdd(receiverId, new Holding(deliveryStreamsStep));
 
       internal void ExactlyOnceDeliveryCompleted(TransportTessage.OutGoing transportTessage, EndpointId receiverId) =>
          State.Assert(_trackedTessages[transportTessage.TessageId].ReceiversItIsBeingDeliveredTo.Remove(receiverId));
 
-      internal void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId) =>
-         Tracked(tessage).EndpointsThatAreToHandleIt.Add(handlingEndpointId);
+      ///<summary>Replaces a holding of the endpoint's already tracked: the handling of the tessage it enqueued last is the one that tells.</summary>
+      internal void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId, TessageHolderStep handlingsStep) =>
+         Tracked(tessage).EndpointsThatAreToHandleIt[handlingEndpointId] = new Holding(handlingsStep);
 
       internal void DoneWith(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception? exception)
       {

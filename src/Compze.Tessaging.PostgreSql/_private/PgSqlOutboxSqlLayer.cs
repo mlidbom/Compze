@@ -171,12 +171,10 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
-      var raw = await _connectionFactory.UseCommandAsync(
+      var raw = await _connectionFactory.ReadRowsAsync(
          async command =>
          {
-            var rows = new List<(TessageId TessageId, long SequenceNumber, int TypeId, string Body)>();
-
-            command
+            await command
                .SetCommandText(
                    $"""
 
@@ -192,20 +190,11 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                     ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber}; -- The pair's stream order, which is commit order: recovery re-establishes in-order delivery.
 
                     """)
-               .AddParameter("endpointId", endpointId.Value);
-
-            var reader = await command.ExecutePreparedReaderAsync(cancellationToken).caf();
-            await using var _ = reader.caf();
-            while(await reader.ReadAsync(cancellationToken).caf())
-            {
-               rows.Add((new TessageId(reader.GetGuid(0)),
-                         reader.GetInt64(1),
-                         reader.GetInt32(2),
-                         reader.GetString(3)));
-            }
-
-            return rows;
-         }, cancellationToken).caf();
+               .AddParameter("endpointId", endpointId.Value)
+               .PrepareStatementAsync(cancellationToken).caf();
+         },
+         reader => (TessageId: new TessageId(reader.GetGuid(0)), SequenceNumber: reader.GetInt64(1), TypeId: reader.GetInt32(2), Body: reader.GetString(3)),
+         cancellationToken).caf();
 
       return [..raw.Select(row => new ITessagingSqlLayer.UndeliveredTessage(
                               tessageId: row.TessageId,

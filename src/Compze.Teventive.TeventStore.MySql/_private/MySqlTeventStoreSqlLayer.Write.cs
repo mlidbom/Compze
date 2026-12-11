@@ -88,25 +88,23 @@ partial class MySqlTeventStoreSqlLayer
                              where {Tevent.TeventId} = @{Tevent.TeventId}
                              """;
 
-      TeventNeighborhood? neighborhood = null;
-
-      _connectionManager.UseCommand(
+      return _connectionManager.UseReader(
          command =>
          {
             command.CommandText = selectStatement;
 
             command.Parameters.Add(new MySqlParameter(Tevent.TeventId, MySqlDbType.Guid) { Value = teventId.Value });
-            using var reader = command.ExecuteReader();
+         },
+         reader =>
+         {
             reader.Read();
 
             var effectiveReadOrder = reader.GetString(0).ReplaceOrdinal(",", ".");
             var previousTeventReadOrder = (reader[1] as string)?.ReplaceOrdinal(",", ".");
             var nextTeventReadOrder = (reader[2] as string)?.ReplaceOrdinal(",", ".");
-            neighborhood = new TeventNeighborhood(effectiveReadOrder: ReadOrder.Parse(effectiveReadOrder),
-                                                 previousTeventReadOrder: previousTeventReadOrder == null ? null : new ReadOrder?(ReadOrder.Parse(previousTeventReadOrder)),
-                                                 nextTeventReadOrder: nextTeventReadOrder == null ? null : new ReadOrder?(ReadOrder.Parse(nextTeventReadOrder)));
+            return new TeventNeighborhood(effectiveReadOrder: ReadOrder.Parse(effectiveReadOrder),
+                                          previousTeventReadOrder: previousTeventReadOrder == null ? null : new ReadOrder?(ReadOrder.Parse(previousTeventReadOrder)),
+                                          nextTeventReadOrder: nextTeventReadOrder == null ? null : new ReadOrder?(ReadOrder.Parse(nextTeventReadOrder)));
          });
-
-      return neighborhood._assert().NotNull();
    }
 }

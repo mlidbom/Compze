@@ -11,7 +11,7 @@ Function C-Verify-ReleaseCommit {
     (Assert-CiPassedForCommit.ps1, which Create Releases checks too), and the warnings CI's builds reported, of which a
     release has none. Throws unless both pass.
 
-    A failure of GitHub's API while waiting, such as an HTTP 502, doesn't end the wait.
+    A server error from GitHub's API while waiting, such as an HTTP 502, doesn't end the wait unless it lasts for minutes.
     .PARAMETER Branch
     The pushed branch to verify. Defaults to the branch in the checkout the module was imported from.
     .PARAMETER RunId
@@ -63,44 +63,41 @@ Function C-Verify-ReleaseCommit {
     Write-Host "Release commit $commit is verified."
 }
 
+# The commit the run tests, once GitHub's API has the run: in the run's first seconds, it answers 404.
 function WaitForDispatchedCiRun([string]$Repository, [long]$RunId) {
-    $PSNativeCommandUseErrorActionPreference = $false
-    $url = "https://github.com/$Repository/actions/runs/$RunId"
     $elapsed = [Diagnostics.Stopwatch]::StartNew()
     while ($true) {
-        $response = gh api "repos/$Repository/actions/runs/$RunId" --jq '.head_sha' 2>&1
-        if ($LASTEXITCODE -eq 0) { return $response }
-        if ("$response" -notmatch '\bHTTP 404\b') { throw "Could not read ${Url}: $response" }
-        if ($elapsed.Elapsed.TotalMinutes -ge 2) { throw "$Url did not appear within two minutes. $response" }
+        $commit = InvokeGitHubRead 'api', "repos/$Repository/actions/runs/$RunId", '--jq', '.head_sha' -NothingWhenNotFound
+        if ($commit) { return $commit }
+        if ($elapsed.Elapsed.TotalMinutes -ge 2) { throw "https://github.com/$Repository/actions/runs/$RunId did not appear within two minutes." }
         Start-Sleep -Seconds 3
     }
 }
 
 #gh run watch ends with an error when one of the many API calls it makes fails, such as on an HTTP 502 from GitHub,
-#while the run goes on. So the watch is repeated until the run itself says it has completed.
+#while the run goes on. So the watch is repeated until the run itself says it has completed. The read that tells outlasts
+#a server error of about four and a half minutes, its 20 attempts: the wait is as long as a CI run, and ends on the first
+#failure that isn't a server error.
 function WaitForCiRunToComplete([string]$Repository, [long]$RunId) {
     $PSNativeCommandUseErrorActionPreference = $false
-    $failedReadsInARow = 0
     while ($true) {
         gh run watch $RunId --repo $Repository --compact --interval 15 *> $null
-        $status = gh run view $RunId --repo $Repository --json status --jq '.status' 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            if (++$failedReadsInARow -ge 20) { throw "Could not read https://github.com/$Repository/actions/runs/$RunId 20 times in a row: $status" }
-        } elseif ($status -eq 'completed') { return }
-        else { $failedReadsInARow = 0 }
+        $status = InvokeGitHubRead 'run', 'view', $RunId, '--repo', $Repository, '--json', 'status', '--jq', '.status' -Attempts 20
+        if ($status -eq 'completed') { return }
         Start-Sleep -Seconds 15
     }
 }
 
 # Writes how many warnings the builds of a CI run's jobs reported, and each of them once, with the path of the job's checkout
 # left out, and returns how many. Read from each job's log, where MSBuild writes each warning, and ends a build with how many it
-# reported, "    0 Warning(s)": a job that builds nothing, such as Choose the test jobs, has none. Throws when no job's log has
-# that count: the warnings would go unseen.
+# reported, "    0 Warning(s)": a job that builds nothing, such as Choose the test jobs, has none. A skipped job, such as the
+# wait for the run it relies on in a run that tests, has no log, which GitHub answers with HTTP 404, and is left out. Throws
+# when no job's log has that count: the warnings would go unseen.
 function ReportTheWarningsCiBuildsReported([string]$Repository, [object[]]$Jobs) {
     $warnings = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
     $builds = 0
     $warningsCounted = 0
-    foreach ($job in $Jobs) {
+    foreach ($job in @($Jobs | Where-Object { $_.conclusion -ne 'skipped' })) {
         $log = InvokeGitHubRead 'api', '--allow-escape-sequences', "repos/$Repository/actions/jobs/$($job.databaseId)/logs"
         foreach ($line in $log -split "`r?`n") {
             $text = $line -replace '^\d{4}-\d\d-\d\dT[\d:.]+Z ', ''
