@@ -43,6 +43,9 @@ public class AccountResource(Guid accountId, string email)
 
    //A form the account hands out already filled in with its own id: the caller supplies only the new email.
    public ChangeEmail ChangeEmail(string newEmail) => new(AccountId, newEmail);
+
+   //A form whose handler acts outside the database: it sends an email.
+   public SendPasswordResetEmail SendPasswordResetEmail() => new(AccountId);
 }
 #endregion
 
@@ -57,6 +60,12 @@ public class ChangeEmail(Guid accountId, string newEmail) : Remotable.AtMostOnce
    public Guid AccountId { get; private set; } = accountId;
    public string NewEmail { get; private set; } = newEmail;
 }
+
+//Sending an email is no database work: its handler runs outside any transaction.
+public class SendPasswordResetEmail(Guid accountId) : Remotable.NonTransactional.Tommands.TypermediaTommand
+{
+   public Guid AccountId { get; private set; } = accountId;
+}
 #endregion
 
 #region serving_endpoint
@@ -67,7 +76,8 @@ class AccountsApiEndpoint : BestEffortEndpointDeclaration<AccountsApiEndpoint>, 
 
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar
       .RequireMappedTypesFromAssemblyContaining<AccountLink>()
-      .Register(Singleton.For<Accounts>().CreatedBy(() => new Accounts()));
+      .Register(Singleton.For<Accounts>().CreatedBy(() => new Accounts()),
+                Singleton.For<Mailer>().CreatedBy(() => new Mailer()));
 
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
       .ForTuery((AccountLink link, Accounts accounts) => accounts.Get(link.AccountId));
@@ -75,6 +85,11 @@ class AccountsApiEndpoint : BestEffortEndpointDeclaration<AccountsApiEndpoint>, 
    protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) => handle
       .ForTommand((OpenAccount tommand, Accounts accounts) => accounts.Open(tommand.Email))
       .ForTommand((ChangeEmail tommand, Accounts accounts) => accounts.ChangeEmail(tommand.AccountId, tommand.NewEmail));
+
+   //The handler takes the call's token last: the call's deadline cancels it.
+   protected override void RegisterNonTransactionalTypermediaTommandHandlers(INonTransactionalTypermediaTommandHandlerRegistrar handle) => handle
+      .ForTommand((SendPasswordResetEmail tommand, Accounts accounts, Mailer mailer, CancellationToken cancellationToken) =>
+                     mailer.SendPasswordResetAsync(accounts.Get(tommand.AccountId).Email, cancellationToken));
 }
 #endregion
 
@@ -93,5 +108,10 @@ class Accounts
    }
 
    public AccountResource ChangeEmail(Guid accountId, string newEmail) => _accounts[accountId] = new AccountResource(accountId, newEmail);
+}
+
+class Mailer
+{
+   public Task SendPasswordResetAsync(string email, CancellationToken cancellationToken) => Task.Delay(TimeSpan.FromMilliseconds(10), cancellationToken);
 }
 #endregion

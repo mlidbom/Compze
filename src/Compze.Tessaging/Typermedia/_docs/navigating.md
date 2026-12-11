@@ -84,14 +84,19 @@ more steps.
   Its subtype `EndpointStoppingBeforeExecutionException` lets the caller recognize
   handover and post to the successor.
 - **A handler's failure reaches the caller.** `TessageHandlerFailedException` includes the handler's exception
-  type and diagnostic detail. A tommand's unit of work rolls back if the handler throws or if its result cannot
-  be serialized and encoded in UTF-8. A result failure ends the attempt without repeating the handler.
+  type and diagnostic detail. An at-most-once tommand's unit of work rolls back if the handler throws or if its result
+  cannot be serialized and encoded in UTF-8. A non-transactional tommand's handler leaves done what it did before it
+  threw. A result failure ends the attempt without repeating the handler.
   `TessageOutcomeUnknownException` means execution may have taken effect, for example when a commit acknowledgement
   or a reply is lost. Consult application state before repeating an uncertain post.
-- **A tommand's transactional effects commit at most once for each post.** A tommand handler that throws is not run
-  again, unless the endpoint's domain database chose its unit of work as a deadlock's victim, which the database's own
+- **An at-most-once tommand's transactional effects commit at most once for each post.** A handler that throws is not
+  run again, unless the endpoint's domain database chose its unit of work as a deadlock's victim, which the database's own
   error code tells. Then it is run again at once, in a new unit of work, up to five times in all, and its effects outside
   the transaction, such as an email sent, happen again with each run. A failure during commit ends the attempt. The
   caller cannot tell whether the commit took effect. A tuery handler that throws is not run again.
+- **A non-transactional tommand's handler runs at most once for each post,** and is never run again, not even after a
+  deadlock, so what it does outside the database happens at most once for each post. Nothing but the call's deadline
+  limits how long it runs: at the deadline its token is cancelled, and the caller gets `TessageOutcomeUnknownException`
+  at once, while the handler runs on until it returns.
 - **Nothing deduplicates posts.** Posting the same tommand twice executes it twice. The navigator never posts again by
   itself. Each attempt has its own outcome.

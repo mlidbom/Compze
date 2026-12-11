@@ -14,8 +14,10 @@ An account resource, the link that gets it, and the tommands that act on account
 [!code-csharp[](declaring-an-api.cs#tommands)]
 
 `AccountResource.ChangeEmail` is a form handed out already filled in with what the resource knows, the account's id: the
-caller supplies only what is its to supply. A tommand that declares a result, as both of these do, answers its caller
-with it; one that declares none returns nothing.
+caller supplies only what is its to supply. A tommand that declares a result, as `OpenAccount` and `ChangeEmail` do,
+answers its caller with it; one that declares none, as `SendPasswordResetEmail`, returns nothing. `SendPasswordResetEmail`
+is a non-transactional tommand: its handler sends an email, which no transaction could roll back, so it runs outside any:
+see [Serving the API](#serving-the-api).
 
 A resource crosses between endpoints serialized, so its state is properties the serializer can set, as in the
 tessages above. Its links and forms can be methods, which create them from that state.
@@ -28,7 +30,8 @@ inheriting a base class, from `Compze.Tessaging.TessageTypes`:
 | Kind | Declared by inheriting | Executed |
 |---|---|---|
 | Remotable tuery | `Remotable.NonTransactional.Tueries.Tuery<TResult>` | By the endpoint that serves it, for code in that endpoint and in others. |
-| At-most-once typermedia tommand | `Remotable.AtMostOnce.AtMostOnceTypermediaTommand`, or `...AtMostOnceTypermediaTommand<TResult>` | By the endpoint that serves it, for code in that endpoint and in others. |
+| At-most-once typermedia tommand | `Remotable.AtMostOnce.AtMostOnceTypermediaTommand`, or `...AtMostOnceTypermediaTommand<TResult>` | By the endpoint that serves it, for code in that endpoint and in others, in a unit of work. |
+| Non-transactional typermedia tommand | `Remotable.NonTransactional.Tommands.TypermediaTommand`, or `...TypermediaTommand<TResult>` | By the endpoint that serves it, for code in that endpoint and in others, outside any transaction. |
 | Strictly-local tuery | `StrictlyLocal.Tueries.StrictlyLocalTuery<TTuery, TResult>` | In its own process: see [Typermedia in one process](in-one-process.md). |
 | Strictly-local tommand | `StrictlyLocal.Tommands.StrictlyLocalTommand`, or `...StrictlyLocalTommand<TResult>` | In its own process. |
 
@@ -52,11 +55,19 @@ An endpoint serves an API by handling its tueries and tommands, each kind in an 
 [!code-csharp[](declaring-an-api.cs#serving_endpoint)]
 
 - **A tuery handler gets a scope, and no transaction:** a tuery changes nothing.
-- **A tommand handler runs in a unit of work of its own:** its transactional effects commit when it returns, and roll
-  back if it throws.
-- **Dependencies are parameters,** resolved from the handler's scope: up to two for a tuery handler and one for a tommand
-  handler. A handler that needs more takes the scope itself, an `IScopeResolver` or an `IUnitOfWorkResolver`, and resolves
-  them from it.
+- **An at-most-once tommand's handler runs in a unit of work of its own:** its transactional effects commit when it
+  returns, and roll back if it throws.
+- **A non-transactional tommand's handler runs outside any unit of work,** in a scope with no transaction, as a tuery's
+  does: for a tommand that acts outside the database, such as sending an email, starting a process or running Git, which a
+  unit of work would hold a transaction open around and roll back after 45 seconds. It is registered in its own override,
+  `RegisterNonTransactionalTypermediaTommandHandlers`. It runs once for each post and is never run again, so a failure
+  leaves done what it did before it threw. The call's deadline is its time limit: see
+  [What a navigation guarantees](navigating.md#what-a-navigation-guarantees). To record something before it acts, it
+  executes a strictly-local tommand through `IIndependentLocalTypermediaNavigator`, which commits in a unit of work of its
+  own: see [Typermedia in one process](in-one-process.md).
+- **Dependencies are parameters,** up to fifteen, each resolved from the handler's scope. A non-transactional tommand's
+  handler may also take the call's `CancellationToken` as its last parameter. A handler that needs more takes the scope
+  itself, an `IScopeResolver` or an `IUnitOfWorkResolver`, and resolves them from it.
 - **Exactly one handler for each type.** Declaring a second one fails when it is declared. Across endpoints, when two
   connected endpoints serve the same type, navigating to it waits for that to resolve, and fails, naming both, when it
   doesn't within the navigating endpoint's patience.

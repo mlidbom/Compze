@@ -83,7 +83,8 @@ whole run, through either call.
 A tuery or tommand is either strictly local or remotable, and each navigator takes only its own kind: the compiler
 refuses a remotable tuery on a local navigator, and a strictly-local one on the remotable navigator. The difference is one of
 consistency: a strictly-local tommand commits with its caller's transaction, and a remotable one, which can't, commits in
-a unit of work of its own.
+a unit of work of its own, or, when it is a non-transactional tommand, runs outside any: see
+[Serving the API](declaring-an-api.md#serving-the-api).
 
 A remotable API serves its own endpoint as well: the remotable navigator executes the types its own endpoint serves there,
 without the wire, as another endpoint would execute them. So an API that may move to another endpoint is declared
