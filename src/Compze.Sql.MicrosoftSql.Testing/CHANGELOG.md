@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.14.4-alpha
 
+- **Uses DbPool 0.33.0-alpha,** whose client says what it saw when a request to the DbPool service got no answer: that it connected and sent the request, and that no answer came within 45 seconds. It no longer guesses that an older service or another program listens there. [DbPool 0.32.0-alpha release notes](https://github.com/mlidbom/Compze.DbPool/releases/tag/v0.32.0-alpha), [0.33.0-alpha](https://github.com/mlidbom/Compze.DbPool/releases/tag/v0.33.0-alpha).
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.13.9-alpha (was 0.13.8-alpha), Compze.Sql.Testing 0.13.4-alpha (was 0.13.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.14.3-alpha
