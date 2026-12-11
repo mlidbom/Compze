@@ -4,9 +4,13 @@ All notable changes to Compze.Teventive.TeventStore.Abstractions will be documen
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.14.1-alpha
+## 0.15.0-alpha
 
 - **Built against Compze.Contracts 0.8.0,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.16.0-alpha (was 0.14.0-alpha), Compze.Contracts 0.8.0 (was 0.7.3), Compze.DependencyInjection 0.23.0-alpha (was 0.21.0-alpha), Compze.Internals.SystemCE 0.35.0-internal (was 0.32.0-internal), Compze.Teventive 0.29.0-alpha (was 0.26.0-alpha), Compze.TypeIdentifiers 0.13.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.14.1-alpha
+
 - **Internal: the SQL layer reads a history for update with methods of their own, which take a cancellation token,** for Compze.Teventive.TeventStore's get for update. Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Teventive 0.26.0-alpha (was 0.25.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 

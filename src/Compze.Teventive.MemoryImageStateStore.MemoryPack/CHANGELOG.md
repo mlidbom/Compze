@@ -4,11 +4,16 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MemoryPack will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.4.29-alpha
+## 0.5.0-alpha
 
 - **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the
   message's closure on every call, also when the assertion passed; they now take Compze.Contracts 0.8.0's interpolated message,
   which is formatted only when the assertion fails. The exceptions and their messages are as before.
+- **Requires newer minor versions of other Compze packages:** Compze.Contracts 0.8.0 (was 0.7.3). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.25.0-alpha (was 0.24.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.4.29-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.24.2-alpha (was 0.24.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.4.28-alpha
