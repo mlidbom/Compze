@@ -4,10 +4,13 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.51.0-alpha
+## 0.51.1-alpha
 
 - **A process refused an exactly-once endpoint names the domain database the endpoint's process lock is in, and its server,** as a connection to the database names them, so that whoever reads the refusal can go straight to that server's live locks: "Endpoint 'Orders' (…) is already running in another process: its process lock in the domain database Orders on server DBSERVER1 is held for running the endpoint Orders, by process 4242 (Orders.Host) on SERVER7, since …". Each `EndpointAlreadyRunningInAnotherProcessException` names it so, those of an endpoint that hands over between processes too. They named only the holder. None names the connection string, nor anything else of it, such as a password.
 - **The refusal of an endpoint whose lock's holder recorded nothing names the second cause:** besides a process that took the lock this instant, a record that is gone, as when the domain database was emptied while the lock was held, such as by a pool that emptied the database while a test still used it. It said only the first, which misled.
+
+## 0.51.0-alpha
+
 - **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the
   message's closure on every call, also when the assertion passed; they now take Compze.Contracts 0.8.0's interpolated message,
   which is formatted only when the assertion fails. The exceptions and their messages are as before.

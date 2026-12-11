@@ -4,9 +4,12 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.20.0-alpha
+## 0.20.1-alpha
 
 - **A process that asks for a lock and has no record of itself as the asker is named with both causes,** as Compze.Tessaging's log names the asker when an exactly-once endpoint hands itself over: besides one that asked this instant, a record that is gone, as when the database was emptied while it asked, such as by a pool that emptied the database while a test still used it. It said only the first, which misled.
+
+## 0.20.0-alpha
+
 - **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the
   message's closure on every call, also when the assertion passed; they now take Compze.Contracts 0.8.0's interpolated message,
   which is formatted only when the assertion fails. The exceptions and their messages are as before.
