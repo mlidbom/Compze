@@ -76,6 +76,10 @@ runs:
               echo "::error::build is test-projects, which names the projects of test-projects only:<folders>, and test-projects is '$TEST_PROJECTS'."
               exit 1
             fi
+            # The solution's restore still: the release scripts' scenarios restore packages, such as the Compze.Contracts of the
+            # post-release binding check, with only their stand-ins for the public feeds as sources, and so find them only in
+            # the NuGet global packages folder, where the solution's restore puts them.
+            dotnet restore Compze.AllProjects.slnx
             IFS=',' read -ra test_projects <<< "${TEST_PROJECTS#only:}"
             for test_project in "${test_projects[@]}"; do
               dotnet build "$test_project" --configuration ${{ inputs.configuration }} || exit 1
