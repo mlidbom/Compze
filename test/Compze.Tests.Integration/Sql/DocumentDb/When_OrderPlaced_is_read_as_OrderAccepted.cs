@@ -66,9 +66,8 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
          scope.DocumentDbUpdater().Save(new OrderAccepted { Id = _accepted, Description = "small" });
       });
 
-      var allocated = ManagedAllocation.BytesAllocatedBy(() =>
-         _after.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_accepted)));
-      allocated.Must().BeLessThan(largeValue.Length);
+      ManagedAllocation.Of(() => _after.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<OrderAccepted>(_accepted)))
+                       .Must().Satisfy(it => it.Bytes < largeValue.Length);
    }
 
    [PCT] public void new_documents_use_the_surviving_types_own_id()
