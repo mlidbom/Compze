@@ -39,7 +39,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// <summary>The scenario's folder, which holds this repository, <see cref="ScenarioGitRepository.Root"/>, and everything else of the scenario's.</summary>
    readonly string _scenarioFolder;
 
-   /// <summary>The temporary folder of the scripts the scenario runs, which holds what they keep there, such as their clones of Compze's other release repositories.</summary>
+   /// <summary>The temporary folder of the scripts the scenario runs, which holds what they keep there, and what the scenario packs before publishing it.</summary>
    readonly string _temporaryFolder;
 
    readonly GitHubStandIn _gitHub;
@@ -165,15 +165,6 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// publishing nor builds, as <c>C-Pack</c> packs as <c>Pack-ScenarioPackages.ps1</c> does.
    /// </summary>
    public ScriptRun RunDevScriptsCommand(string commandLine) => new(RunDevScriptsCommandLine(commandLine));
-
-   /// <summary>
-   /// Runs <c>C-Get-CompzeUpgradeReport</c> in <paramref name="consumer"/>, as a person runs it there with this repository's DevScripts,<br/>
-   /// as <see cref="RunDevScriptsCommand"/> runs a command. What the report's restore downloads goes to a NuGet global packages folder<br/>
-   /// of the scenario's own, so that the scenario's packages never reach this machine's.
-   /// </summary>
-   public UpgradeReportRun RunUpgradeReport(ConsumerRepository consumer) =>
-      new(new ScriptRun(RunDevScriptsCommandLine($"Set-Location -LiteralPath '{consumer.Root}'; C-Get-CompzeUpgradeReport",
-                                                 new Dictionary<string, string> { ["NUGET_PACKAGES"] = Path.Combine(_scenarioFolder, "NuGetPackages") })));
 
    /// <summary>
    /// Runs <c>C-Upgrade-CompzePackages</c> in <paramref name="consumer"/>, as a person runs it there with this repository's DevScripts,<br/>

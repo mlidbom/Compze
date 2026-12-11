@@ -11,7 +11,8 @@ function Get-PackageIdsPublishedFromOtherRepositories {
     side they are indistinguishable from a package this repository just packed — so every command that
     reasons about "our packages" from the outside in has to know about them.
 
-    The packages of each release repository other than this one (Get-CompzeReleaseRepositories).
+    The packages each repository releases now (dev_docs/strategic/library-extraction-plan.md says where each library
+    lives): add a package here when it moves out of this repository.
 
     .OUTPUTS
     Array of package ids
@@ -19,5 +20,11 @@ function Get-PackageIdsPublishedFromOtherRepositories {
     [CmdletBinding()]
     param()
 
-    return @(Get-CompzeReleaseRepositories | Where-Object { -not $_.IsThisRepository } | ForEach-Object { $_.PackageIds })
+    $packageIdsByRepository = [ordered]@{
+        'https://github.com/mlidbom/Compze.DbPool'                             = @('Compze.DbPool', 'Compze.DbPool.MicrosoftSql', 'Compze.DbPool.MySql', 'Compze.DbPool.PostgreSql', 'Compze.DbPool.Service', 'Compze.DbPool.ServiceClient', 'Compze.DbPool.Sqlite')
+        'https://github.com/mlidbom/Compze.Utilities'                          = @('Compze.Contracts', 'Compze.Must', 'Compze.SystemCE', 'Compze.Threading', 'Compze.Threading.Interprocess', 'Compze.Threading.Testing', 'Compze.Underscore', 'Compze.Unit', 'Compze.xUnit', 'Compze.xUnitBDD', 'Compze.xUnitMatrix')
+        'https://github.com/mlidbom/Compze.Build.FlexRef'                      = @('Compze.Build.FlexRef')
+        'https://github.com/mlidbom/Compze.Build.InternalizedSourceReferences' = @('Compze.Build.InternalizedSourceReferences')
+    }
+    return @($packageIdsByRepository.Values | ForEach-Object { $_ })
 }
