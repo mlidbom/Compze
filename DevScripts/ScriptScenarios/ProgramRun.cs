@@ -11,13 +11,21 @@ public sealed class ProgramRun
 {
    /// <summary>
    /// What the scenarios' programs inherit of the environment, changed: MSBuild leaves no node and no compiler server running<br/>
-   /// after a build in a scenario's repository, which would hold the repository's folder open after the scenario, and<br/>
-   /// nothing asks for input or prints in colour.
+   /// after a build in a scenario's repository, which would hold the repository's folder open after the scenario; gh starts no<br/>
+   /// process to send its telemetry, which outlives gh in the temporary folder and would hold that open; nothing asks for input<br/>
+   /// or prints in colour.
    /// </summary>
+   /// <remarks>
+   /// gh 2.106 starts <c>gh send-telemetry</c> as it ends, detached, in the temporary folder, so as not to hold the folder it ran in.<br/>
+   /// A scenario's temporary folder is its own, deleted as soon as the scenario has run: on CI's Windows runners, in 5 of 218 runs of<br/>
+   /// ReleaseScripts.Specifications, that child still held it, "being used by another process" (flake hunts 48811922342 and<br/>
+   /// 48822355254, 2026-12-11). And a scenario reaches GitHub through its stand-in alone, where telemetry would go to GitHub itself.
+   /// </remarks>
    static readonly IReadOnlyDictionary<string, string> EnvironmentOfEveryRun = new Dictionary<string, string>
    {
       ["MSBUILDDISABLENODEREUSE"] = "1",
       ["UseSharedCompilation"] = "false",
+      ["GH_TELEMETRY"] = "false",
       ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1",
       ["DOTNET_NOLOGO"] = "1",
       ["GIT_TERMINAL_PROMPT"] = "0",
