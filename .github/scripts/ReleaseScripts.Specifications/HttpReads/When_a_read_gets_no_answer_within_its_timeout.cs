@@ -1,9 +1,6 @@
-// ReSharper disable InconsistentNaming
 using System.Collections.Concurrent;
 using Compze.Must;
 using Compze.xUnitBDD;
-
-#pragma warning disable CA1052 // BDD-style nested specification classes cannot be static
 
 namespace ReleaseScripts.Specifications.HttpReads;
 
