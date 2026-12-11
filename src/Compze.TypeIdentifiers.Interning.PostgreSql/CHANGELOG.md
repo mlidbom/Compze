@@ -4,9 +4,13 @@ All notable changes to Compze.TypeIdentifiers.Interning.PostgreSql will be docum
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.6.13-alpha
+## 0.6.14-alpha
 
 - **Internal: its reads of the database run through Compze.Sql.Common's reading operation,** `UseReader` and `ReadRows`, rather than executing a reader inside `UseCommand`, so that a query that takes long until its result begins to arrive says so in the log. Nothing else a consumer of this package sees changed.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.18.4-alpha (was 0.18.3-alpha), Compze.Sql.PostgreSql 0.12.9-alpha (was 0.12.8-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.6.13-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.18.3-alpha (was 0.18.2-alpha), Compze.Sql.PostgreSql 0.12.8-alpha (was 0.12.7-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.6.12-alpha

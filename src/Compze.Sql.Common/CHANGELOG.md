@@ -4,10 +4,14 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.18.3-alpha
+## 0.18.4-alpha
 
 - **A call to the database that took two seconds or more says so in the log, as a warning:** a connection's open, naming the server and the database; a statement, naming the server, the database and the statement, shortened to 300 characters on one line; and a query, timed until its result began to arrive, not through its caller's read of it, which may be long by design, such as a memory image reloading every row. Each says how long it took. A call takes milliseconds while its server is well; one that took seconds, such as on a server that stalled on its disk, ate much of the time of whatever waited for it, such as a test or a delivery, and nothing said so. A call that throws says nothing more: its exception tells. No parameter's value is logged. A test database pool's open includes reserving its database.
 - **Internal: a query whose result Compze reads runs as an operation of its own, `UseReader` and `ReadRows`,** beside the statements `UseCommand` runs: the one place a reader executes, which a code policy holds Compze's libraries to. Nothing else a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.33.0-internal (was 0.32.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.18.3-alpha
+
 - **Disposing what holds a database process lock no longer throws when the database server had ended the lock's session,** as an administrator, or the server going down, does: the release failed with the driver's error, such as Npgsql's "Exception while writing to stream", piling a second failure onto the one the loss was reported with, such as an exactly-once endpoint's stop on the loss of its process lock. The lock ended with its session, so the hold throws the session away and logs a warning. A session that something else closed first, such as a test database pool, is still refused a release, loudly.
 
 ## 0.18.2-alpha
