@@ -320,8 +320,14 @@ interface ITessagingSqlLayer
 
       ///<summary>Who last recorded itself as the holder of the process lock named <paramref name="lockName"/>, as it took it: what for, which<br/>
       /// process, on which machine, and since when. Read when a claim is refused, which means the lock is held, so it names the live<br/>
-      /// holder; null when that holder took the lock this instant and hasn't recorded itself yet.</summary>
+      /// holder; null when that holder took the lock this instant and hasn't recorded itself yet, or when its record is gone, as with a<br/>
+      /// database emptied while it held the lock.</summary>
       Task<string?> ProcessLockHolderAsync(string lockName);
+
+      ///<summary>The domain database the process locks are in, and its server, as a connection to it names them, such as<br/>
+      /// <c>Orders on server DBSERVER1</c>: for a refused claim to name, so that whoever reads the refusal can go straight to that server's<br/>
+      /// live locks. Read when a claim is refused.</summary>
+      Task<string> TheDatabaseAsync();
 
       Task InitAsync();
 

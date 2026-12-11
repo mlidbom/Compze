@@ -451,6 +451,9 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
          [PCT] public void the_refusal_names_the_process_running_the_endpoint() =>
             _refusal.Message.Must().Contain($"held for running the endpoint {nameof(VocabKeeper)}, by process {Environment.ProcessId}");
 
+         [PCT] public void the_refusal_names_the_domain_database_holding_the_endpoints_process_lock_and_its_server_as_a_connection_to_it_names_them() =>
+            _refusal.Message.Must().Contain($"its process lock in the domain database {TheDomainDatabase.NameOnItsServer()} is still held for running the endpoint");
+
          [PCT] public void the_refusal_says_only_a_process_declaring_the_hand_over_answers() =>
             _refusal.Message.Must().Contain($"answers only if it declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}");
 
@@ -493,6 +496,9 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
 
          [PCT] public void the_seconds_start_is_refused_naming_the_first_as_the_process_running_the_endpoint() =>
             _theSecondsRefusal.Message.Must().Contain($"held for running the endpoint {nameof(VocabKeeper)}, by process {Environment.ProcessId}");
+
+         [PCT] public void the_seconds_refusal_names_the_domain_database_holding_the_endpoints_process_lock_and_its_server_as_a_connection_to_it_names_them() =>
+            _theSecondsRefusal.Message.Must().Contain($"its process lock in the domain database {TheDomainDatabase.NameOnItsServer()} is held for running the endpoint");
 
          ///<summary>The first is then disposed, and a third instance, which doesn't hand over either, starts.</summary>
          public class and_the_first_is_then_disposed_and_a_third_instance_starts : when_the_first_is_stopped_and_another_instance_starts
@@ -543,6 +549,9 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
 
          [PCT] public void the_thirds_refusal_names_the_process_running_the_endpoint() =>
             _theThirdsRefusal.Message.Must().Contain($"held for running the endpoint {nameof(VocabKeeper)}, by process {Environment.ProcessId}");
+
+         [PCT] public void the_thirds_refusal_names_the_domain_database_holding_the_endpoints_process_lock_and_its_server_as_a_connection_to_it_names_them() =>
+            _theThirdsRefusal.Message.Must().Contain($"Its process lock in the domain database {TheDomainDatabase.NameOnItsServer()} is held for running the endpoint");
       }
    }
 }

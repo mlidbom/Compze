@@ -1,4 +1,6 @@
 using Compze.Tessaging.Endpoints;
+using Compze.DbPool;
+using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
@@ -7,6 +9,7 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
@@ -82,11 +85,17 @@ public abstract class Given_two_hosts_each_starting_an_endpoint_with_the_same_na
          await base.DisposeAsyncInternal();
       }
 
+      ///<summary>The domain database the endpoints share, and its server, as a connection to it names them.</summary>
+      string TheDomainDatabase => _rootContainer.Resolve<IDbPool>().DatabaseFor(ContestedEndpointDeclaration.Id.ToString()).NameOnItsServer();
+
       [PCT] public void its_start_fails_with_an_EndpointAlreadyRunningInAnotherProcessException() =>
          _refusal.Must().BeAssignableTo<EndpointAlreadyRunningInAnotherProcessException>();
 
       [PCT] public void the_refusal_says_the_endpoint_named_is_already_running_in_another_process() =>
          _refusal.Message.Must().Contain($"Endpoint '{ContestedEndpointDeclaration.Name}' ({ContestedEndpointDeclaration.Id}) is already running in another process");
+
+      [PCT] public void the_refusal_names_the_domain_database_holding_the_endpoints_process_lock_and_its_server_as_a_connection_to_it_names_them() =>
+         _refusal.Message.Must().Contain($"its process lock in the domain database {TheDomainDatabase} is held for running the endpoint");
 
       [PCT] public void the_refusal_names_the_live_holder_its_process_its_machine_and_since_when() =>
          _refusal.Message.Must().Contain($"held for running the endpoint {ContestedEndpointDeclaration.Name}, by process {Environment.ProcessId}")
