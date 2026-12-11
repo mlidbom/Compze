@@ -14,8 +14,9 @@ function C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolder
     A section is rewritten where it stands, added when it is new, and removed when nothing calls for it any more. It
     stands before the project's flex references, where it agrees with C-FlexRef-Sync, which writes the flex references
     last: a new section goes before them, or before </Project> in a project with none, and one that stands after them
-    moves before them. Nothing else in a .csproj is touched, a file keeps its line endings, and a file whose sections are
-    already right is not written.
+    moves before them. Nothing else in a .csproj is touched, a file keeps its line endings and its indentation, and a
+    file whose sections are already right is not written. Its indentation is that of its first indented element, as
+    FlexRef's sync takes it, so that neither rewrites the other's lines.
 
     Which projects and _docs folders there are is what git sees: the files it tracks, and the new ones it doesn't
     ignore. Build output, such as the website's _site, and folders that link to others, such as its Compze junctions,
@@ -43,38 +44,47 @@ function C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolder
     }
 
     function Build-DocsSection {
-        param([string[]]$docsFolders)
+        param([string[]]$docsFolders, [string]$indentation)
 
         $lines = foreach ($folder in $docsFolders | Sort-Object) {
-            "    <Compile Remove=`"$folder\**\*.cs`" />"
-            "    <None Include=`"$folder\**\*.cs`" />"
+            "$indentation$indentation<Compile Remove=`"$folder\**\*.cs`" />"
+            "$indentation$indentation<None Include=`"$folder\**\*.cs`" />"
         }
 
         return @"
-  <!-- Exclude _docs files from compilation but keep them visible.
-       $maintainedBy -->
-  <ItemGroup>
+$indentation<!-- Exclude _docs files from compilation but keep them visible.
+$indentation     $maintainedBy -->
+$indentation<ItemGroup>
 $($lines -join "`n")
-  </ItemGroup>
+$indentation</ItemGroup>
 "@
     }
 
     function Build-SubdirectoriesSection {
-        param([string[]]$subdirectories)
+        param([string[]]$subdirectories, [string]$indentation)
 
         $lines = foreach ($subdirectory in $subdirectories | Sort-Object) {
             foreach ($itemType in 'Compile', 'EmbeddedResource', 'None', 'Content') {
-                "    <$itemType Remove=`"$subdirectory\**`" />"
+                "$indentation$indentation<$itemType Remove=`"$subdirectory\**`" />"
             }
         }
 
         return @"
-  <!-- Exclude subdirectories that have their own .csproj files to prevent compilation errors.
-       $maintainedBy -->
-  <ItemGroup>
+$indentation<!-- Exclude subdirectories that have their own .csproj files to prevent compilation errors.
+$indentation     $maintainedBy -->
+$indentation<ItemGroup>
 $($lines -join "`n")
-  </ItemGroup>
+$indentation</ItemGroup>
 "@
+    }
+
+    function Get-Indentation {
+        # The project file's indentation: that of its first indented element. Three spaces, as Compze's .editorconfig says,
+        # for one that shows none.
+        param([string]$content)
+
+        if ($content -match '\n([ \t]+)<') { return $Matches[1] }
+        return '   '
     }
 
     function Set-MaintainedSection {
@@ -138,11 +148,12 @@ $($lines -join "`n")
         $childProjectDirectories = Get-ChildProjectDirectories -projectFile $projectFile -prefix $prefix -projectFiles $projectFiles
         $docsFolders = Get-DocsFolders -prefix $prefix -childProjectDirectories $childProjectDirectories -docsFiles $docsFiles
 
-        $docsSection = if ($docsFolders.Count -gt 0) { Build-DocsSection -docsFolders $docsFolders } else { '' }
-        $subdirectoriesSection = if ($childProjectDirectories.Count -gt 0) { Build-SubdirectoriesSection -subdirectories $childProjectDirectories } else { '' }
-
         $projectPath = Join-Path $script:CompzeRoot $projectFile
         $content = Get-Content $projectPath -Raw
+        $indentation = Get-Indentation -content $content
+
+        $docsSection = if ($docsFolders.Count -gt 0) { Build-DocsSection -docsFolders $docsFolders -indentation $indentation } else { '' }
+        $subdirectoriesSection = if ($childProjectDirectories.Count -gt 0) { Build-SubdirectoriesSection -subdirectories $childProjectDirectories -indentation $indentation } else { '' }
         $newline = if ($content.Contains("`r`n")) { "`r`n" } else { "`n" }
         $updated = Set-MaintainedSection -content $content.Replace("`r`n", "`n") -sectionPattern $docsSectionPattern -section $docsSection
         $updated = Set-MaintainedSection -content $updated -sectionPattern $subdirectoriesSectionPattern -section $subdirectoriesSection

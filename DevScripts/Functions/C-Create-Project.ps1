@@ -74,9 +74,9 @@ function C-Create-Project {
     $csprojContent = @"
 <Project Sdk="Microsoft.NET.Sdk">
 
-	<PropertyGroup>
-		<Nullable>enable</Nullable>
-	</PropertyGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+   </PropertyGroup>
 
 </Project>
 "@

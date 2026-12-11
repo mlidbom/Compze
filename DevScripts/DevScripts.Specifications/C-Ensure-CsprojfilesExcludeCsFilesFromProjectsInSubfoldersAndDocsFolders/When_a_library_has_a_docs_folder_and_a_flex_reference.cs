@@ -89,6 +89,47 @@ public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsC
       [XF] public void C_FlexRef_Sync_then_leaves_the_section_where_it_is() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
    }
 
+   /// <summary>The library's project file is indented with three spaces, as Compze's .editorconfig says, where the scenario's are indented with two.</summary>
+   [ChecksTheRepositoryAfterTheCommand]
+   public class and_its_project_file_is_indented_with_three_spaces : When_a_library_has_a_docs_folder_and_a_flex_reference
+   {
+      static readonly string[] DocsSectionWithThreeSpaces =
+      [
+         "   <!-- Exclude _docs files from compilation but keep them visible.",
+         @"        This section is automatically maintained by DevScripts\C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders.ps1 -->",
+         "   <ItemGroup>",
+         """      <Compile Remove="_docs\**\*.cs" />""",
+         """      <None Include="_docs\**\*.cs" />""",
+         "   </ItemGroup>"
+      ];
+
+      static readonly string[] FlexReferenceToCompzeCoreWithThreeSpaces =
+      [
+         "   <!-- Compze.Core — flex reference -->",
+         """   <ItemGroup Condition="'$(UsePackageReference_Compze_Core)' == 'true'">""",
+         """      <PackageReference Include="Compze.Core" Version="*-*" />""",
+         "   </ItemGroup>",
+         """   <ItemGroup Condition="'$(UsePackageReference_Compze_Core)' != 'true'">""",
+         """      <ProjectReference Include="..\Compze.Core\Compze.Core.csproj" />""",
+         "   </ItemGroup>"
+      ];
+
+      static readonly string[] ProjectStartWithThreeSpaces = ["""<Project Sdk="Microsoft.NET.Sdk">""", "   <PropertyGroup>", "      <Nullable>enable</Nullable>", "   </PropertyGroup>"];
+
+      public and_its_project_file_is_indented_with_three_spaces() => Given(repository =>
+      {
+         repository.WriteFile(LibraryProjectFile, [..ProjectStartWithThreeSpaces, ..FlexReferenceToCompzeCoreWithThreeSpaces, ProjectEnd]);
+         repository.Commit("Three spaces");
+      });
+
+      [XF] public void the_section_is_indented_with_three_spaces_too() =>
+         TextOf(LibraryProjectFile).Must().Be(Lines([..ProjectStartWithThreeSpaces, ..DocsSectionWithThreeSpaces, ..FlexReferenceToCompzeCoreWithThreeSpaces, ProjectEnd, ""]));
+
+      [XF] public void C_FlexRef_Sync_then_finds_nothing_left_to_change() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+
+      [XF] public void the_csproj_check_run_again_then_finds_nothing_left_to_change() => Outcome.CsprojCheckAfterTheSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+   }
+
    /// <summary>The csproj check has run, and its section is committed.</summary>
    public class and_the_section_is_there_already : When_a_library_has_a_docs_folder_and_a_flex_reference
    {
