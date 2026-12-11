@@ -4,6 +4,14 @@ All notable changes to Compze.TypeIdentifiers.Interning will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.8-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.TypeIdentifiers 0.12.1-alpha (was 0.12.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.5.7-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.TypeIdentifiers 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.6-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.TypeIdentifiers 0.11.0-alpha (was 0.10.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

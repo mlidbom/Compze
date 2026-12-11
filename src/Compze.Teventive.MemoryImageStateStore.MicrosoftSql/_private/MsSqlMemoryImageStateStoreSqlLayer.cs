@@ -98,28 +98,22 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)
    {
       _schemaManager.EnsureSchemaInitialized();
-      _loadsConnectionPool.UseCommand(command =>
-      {
-         command.SetCommandText($"""
-                                 SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
-                                 WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)});
-                                 """);
-         ReadEachRow(command, eachRow);
-      });
+      _loadsConnectionPool.UseReader(command => command.SetCommandText($"""
+                                                                     SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
+                                                                     WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)});
+                                                                     """),
+                                     reader => HandEachRow(reader, eachRow));
    }
 
    ///<remarks>The shared table lock, held until the transaction ends, waits for outstanding writes and keeps the rows from changing.</remarks>
    public IReadOnlyList<ListedRow> ListAll(IReadOnlyList<string> classNames)
    {
       _schemaManager.EnsureSchemaInitialized();
-      return _loadsConnectionPool.UseCommand(command =>
-      {
-         command.SetCommandText($"""
-                                 SELECT {Schema.Id}, {Schema.ClassName}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
-                                 WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)});
-                                 """);
-         return command.ExecuteReaderAndSelect(reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), new SnapshotHash(reader.GetFieldValue<byte[]>(2))));
-      });
+      return _loadsConnectionPool.ReadRows(command => command.SetCommandText($"""
+                                                                            SELECT {Schema.Id}, {Schema.ClassName}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WITH (TABLOCK, HOLDLOCK)
+                                                                            WHERE {Schema.ClassName} IN ({ClassNameParameters(command, classNames)});
+                                                                            """),
+                                           reader => new ListedRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), new SnapshotHash(reader.GetFieldValue<byte[]>(2))));
    }
 
    ///<remarks>In commands of at most <see cref="IdsPerCommand"/> ids each: SQL Server takes at most 2,100 parameters in a command.</remarks>
@@ -127,11 +121,8 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       _loadsConnectionPool.UseConnection(connection =>
       {
          foreach(var someIds in ids.Chunk(IdsPerCommand))
-            connection.UseCommand(command =>
-            {
-               command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} IN ({IdParameters(command, someIds)});");
-               ReadEachRow(command, eachRow);
-            });
+            connection.UseReader(command => command.SetCommandText($"SELECT {Schema.Id}, {Schema.ClassName}, {Schema.Snapshot}, {Schema.SnapshotHash} FROM {Schema.TaggregateTable} WHERE {Schema.Id} IN ({IdParameters(command, someIds)});"),
+                                 reader => HandEachRow(reader, eachRow));
       });
 
    const int IdsPerCommand = 1_000;
@@ -143,10 +134,9 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
       return string.Join(", ", ids.Select((_, index) => $"@{Schema.Id}{index}"));
    }
 
-   ///<summary>Hands <paramref name="eachRow"/> each row of <paramref name="command"/>'s result as it is read: its id, class name, snapshot and hash.</summary>
-   static void ReadEachRow(SqlCommand command, Action<TaggregateRow> eachRow)
+   ///<summary>Hands <paramref name="eachRow"/> each row of <paramref name="reader"/>'s result as it is read: its id, class name, snapshot and hash.</summary>
+   static void HandEachRow(SqlDataReader reader, Action<TaggregateRow> eachRow)
    {
-      using var reader = command.ExecuteReader();
       while(reader.Read()) eachRow(new TaggregateRow(new EntityId(reader.GetGuid(0)), reader.GetString(1), reader.GetString(2), new SnapshotHash(reader.GetFieldValue<byte[]>(3))));
    }
 

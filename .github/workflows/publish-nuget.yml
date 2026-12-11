@@ -85,8 +85,8 @@ jobs:
           if (Test-Path release/release.json) {
             $artifact = "release-$env:GITHUB_SHA"
             if ($env:DRY_RUN -ne 'true') {
-              $existingRun = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=$artifact" --jq '.artifacts[] | select(.expired == false) | .workflow_run.id'
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              . ./.github/scripts/lib/GitHubReads.ps1
+              $existingRun = InvokeGitHubRead 'api', "repos/$env:GITHUB_REPOSITORY/actions/artifacts?name=$artifact", '--jq', '.artifacts[] | select(.expired == false) | .workflow_run.id'
               if ($existingRun) { throw "This release was already packed in run $existingRun. Rerun its failed jobs to use the original bytes." }
             }
             "artifact=$artifact" >> $env:GITHUB_OUTPUT

@@ -89,24 +89,22 @@ partial class MsSqlTeventStoreSqlLayer
                              where {Tevent.TeventId} = @{Tevent.TeventId}
                              """;
 
-      TeventNeighborhood? neighborhood = null;
-
-      _connectionManager.UseCommand(
+      return _connectionManager.UseReader(
          command =>
          {
             command.CommandText = selectStatement;
             command.Parameters.Add(new SqlParameter(Tevent.TeventId, SqlDbType.UniqueIdentifier) {Value = teventId.Value});
-            using var reader = command.ExecuteReader();
+         },
+         reader =>
+         {
             reader.Read();
 
             var effectiveReadOrder = reader.GetSqlDecimal(0);
             var previousTeventReadOrder = reader.GetSqlDecimal(1);
             var nextTeventReadOrder = reader.GetSqlDecimal(2);
-            neighborhood = new TeventNeighborhood(effectiveReadOrder: ReadOrder.FromSqlDecimal(effectiveReadOrder),
-                                                 previousTeventReadOrder: previousTeventReadOrder.IsNull ? null : new ReadOrder?(ReadOrder.FromSqlDecimal(previousTeventReadOrder)),
-                                                 nextTeventReadOrder: nextTeventReadOrder.IsNull ? null : new ReadOrder?(ReadOrder.FromSqlDecimal(nextTeventReadOrder)));
+            return new TeventNeighborhood(effectiveReadOrder: ReadOrder.FromSqlDecimal(effectiveReadOrder),
+                                          previousTeventReadOrder: previousTeventReadOrder.IsNull ? null : new ReadOrder?(ReadOrder.FromSqlDecimal(previousTeventReadOrder)),
+                                          nextTeventReadOrder: nextTeventReadOrder.IsNull ? null : new ReadOrder?(ReadOrder.FromSqlDecimal(nextTeventReadOrder)));
          });
-
-      return neighborhood._assert().NotNull();
    }
 }

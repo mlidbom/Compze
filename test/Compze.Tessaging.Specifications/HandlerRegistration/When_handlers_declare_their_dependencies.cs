@@ -33,8 +33,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
             });
             endpoint.RegisterTessageBusHandlers(handle =>
             {
-               handle.BestEffortTevents.ForTevent(Handle<ITeventWhoseHandlerWaitsForItsCancellation>());
-               handle.ExactlyOnceTevents.ForTevent(HandleAsync<ITeventWhoseHandlersAllGiveUpTheirPlace>());
+               handle.BestEffortTevents.ForTevent(Handle<ICancellationTevent.WhoseHandlerWaitsForIt>());
+               handle.ExactlyOnceTevents.ForTevent(HandleAsync<IHandlingOrderTevent.WhoseHandlersAllGiveUpTheirPlace>());
                handle.ExactlyOnceTommands.ForTommand(HandleAsync<TommandGivingUpItsPlace>());
             });
             endpoint.RegisterDeferredTessageBusHandlers(handle => handle.ForTommand(HandleAsync<DeferredStep>()));
@@ -43,8 +43,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          TypermediaTommands = handle => handle
             .ForTommand(AnswerAsync<TommandTheNavigatingEndpointServes>())
             .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>()),
-         BestEffortTevents = handle => handle.ForTevent(HandleAsync<ITeventWhoseHandlerWaitsForItsCancellation>()),
-         ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<ITeventOneOfWhoseHandlersKeepsItsPlace>()),
+         BestEffortTevents = handle => handle.ForTevent(HandleAsync<ICancellationTevent.WhoseHandlerWaitsForIt>()),
+         ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace>()),
          ExactlyOnceTommands = handle => handle.ForTommand(HandleAsync<TommandNoEndpointHandles>()),
          DeferredTommands = handle => handle.ForTommand(HandleAsync<StepKeepingItsPlace>())
       });
@@ -73,8 +73,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
             });
             endpoint.RegisterTessageBusHandlers(handle =>
             {
-               handle.BestEffortTevents.ForTevent(HandleAsync<ITeventWhoseHandlerWaitsForItsCancellation>());
-               handle.ExactlyOnceTevents.ForTevent(HandleAsync<ITeventWhoseHandlersAllGiveUpTheirPlace>());
+               handle.BestEffortTevents.ForTevent(HandleAsync<ICancellationTevent.WhoseHandlerWaitsForIt>());
+               handle.ExactlyOnceTevents.ForTevent(HandleAsync<IHandlingOrderTevent.WhoseHandlersAllGiveUpTheirPlace>());
                handle.ExactlyOnceTommands.ForTommand(HandleAsync<TommandGivingUpItsPlace>());
             });
             endpoint.RegisterDeferredTessageBusHandlers(handle => handle.ForTommand(HandleAsync<DeferredStep>()));
@@ -83,8 +83,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          TypermediaTommands = handle => handle
             .ForTommand(Answer<RememberNumberTommand>())
             .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>()),
-         BestEffortTevents = handle => handle.ForTevent(Handle<ITeventWhoseHandlerWaitsForItsCancellation>()),
-         ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<ITeventOneOfWhoseHandlersKeepsItsPlace>()),
+         BestEffortTevents = handle => handle.ForTevent(Handle<ICancellationTevent.WhoseHandlerWaitsForIt>()),
+         ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace>()),
          ExactlyOnceTommands = handle => handle.ForTommand(HandleAsync<TommandNoEndpointHandles>()),
          DeferredTommands = handle => handle.ForTommand(HandleAsync<StepKeepingItsPlace>())
       });
@@ -113,8 +113,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
             });
             endpoint.RegisterTessageBusHandlers(handle =>
             {
-               handle.BestEffortTevents.ForTevent(Handle<ITeventWhoseHandlerWaitsForItsCancellation>());
-               handle.ExactlyOnceTevents.ForTevent(HandleAsync<ITeventWhoseHandlersAllGiveUpTheirPlace>());
+               handle.BestEffortTevents.ForTevent(Handle<ICancellationTevent.WhoseHandlerWaitsForIt>());
+               handle.ExactlyOnceTevents.ForTevent(HandleAsync<IHandlingOrderTevent.WhoseHandlersAllGiveUpTheirPlace>());
                handle.ExactlyOnceTommands.ForTommand(HandleAsync<TommandGivingUpItsPlace>());
             });
             endpoint.RegisterDeferredTessageBusHandlers(handle => handle.ForTommand(HandleAsync<DeferredStep>()));
@@ -123,8 +123,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          TypermediaTommands = handle => handle
             .ForTommand(AnswerAsync<TommandTheNavigatingEndpointServes>())
             .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>()),
-         BestEffortTevents = handle => handle.ForTevent(HandleAsync<ITeventWhoseHandlerWaitsForItsCancellation>()),
-         ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<ITeventOneOfWhoseHandlersKeepsItsPlace>()),
+         BestEffortTevents = handle => handle.ForTevent(HandleAsync<ICancellationTevent.WhoseHandlerWaitsForIt>()),
+         ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace>()),
          ExactlyOnceTommands = handle => handle.ForTommand(HandleAsync<TommandNoEndpointHandles>()),
          DeferredTommands = handle => handle.ForTommand(HandleAsync<StepKeepingItsPlace>())
       });
@@ -153,8 +153,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
             });
             endpoint.RegisterTessageBusHandlers(handle =>
             {
-               handle.BestEffortTevents.ForTevent(HandleAsync<ITeventWhoseHandlerWaitsForItsCancellation>());
-               handle.ExactlyOnceTevents.ForTevent(HandleAsync<ITeventWhoseHandlersAllGiveUpTheirPlace>());
+               handle.BestEffortTevents.ForTevent(HandleAsync<ICancellationTevent.WhoseHandlerWaitsForIt>());
+               handle.ExactlyOnceTevents.ForTevent(HandleAsync<IHandlingOrderTevent.WhoseHandlersAllGiveUpTheirPlace>());
                handle.ExactlyOnceTommands.ForTommand(HandleAsync<TommandGivingUpItsPlace>());
             });
             endpoint.RegisterDeferredTessageBusHandlers(handle => handle.ForTommand(HandleAsync<DeferredStep>()));
@@ -163,8 +163,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          TypermediaTommands = handle => handle
             .ForTommand(Answer<RememberNumberTommand>())
             .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>()),
-         BestEffortTevents = handle => handle.ForTevent(Handle<ITeventWhoseHandlerWaitsForItsCancellation>()),
-         ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<ITeventOneOfWhoseHandlersKeepsItsPlace>()),
+         BestEffortTevents = handle => handle.ForTevent(Handle<ICancellationTevent.WhoseHandlerWaitsForIt>()),
+         ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace>()),
          ExactlyOnceTommands = handle => handle.ForTommand(HandleAsync<TommandNoEndpointHandles>()),
          DeferredTommands = handle => handle.ForTommand(HandleAsync<StepKeepingItsPlace>())
       });

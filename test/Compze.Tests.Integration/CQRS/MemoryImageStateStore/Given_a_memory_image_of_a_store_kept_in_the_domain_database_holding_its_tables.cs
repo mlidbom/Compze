@@ -116,12 +116,8 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
 
       protected override async Task DisposeAsyncInternal()
       {
-         //The server ended this connection. The driver can report that when disposal tries to release its session lock.
-         try { DisposeTheFirst(); }
-         catch(DbException failure) when(ServerDatabaseSessions.SayTheServerEndedTheSession(failure))
-         {
-            _theFirstIsDisposed = true;
-         }
+         //The server ended the first's session, so the release of its lock finds the session ended, and the disposal throws nothing.
+         DisposeTheFirst();
          await base.DisposeAsyncInternal();
       }
 

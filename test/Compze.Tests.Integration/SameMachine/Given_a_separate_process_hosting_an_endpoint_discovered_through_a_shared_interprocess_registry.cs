@@ -85,7 +85,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<TommandSentToTheEndpointHostProcess>();
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((IScheduledDeadline deadline, IUnitOfWorkResolver scope) =>
+         .ForTevent((IDeadlineTevent.Elapsed deadline, IUnitOfWorkResolver scope) =>
             scope.OnCommittedSuccessfully(() =>
             {
                _specification._publishedDeadlines.Enqueue(deadline.Id);

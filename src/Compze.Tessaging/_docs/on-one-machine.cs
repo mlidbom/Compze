@@ -23,8 +23,8 @@ using EndpointBuilder = Compze.Tessaging.Endpoints.EndpointBuilder;
 
 namespace Compze.Tessaging.Documentation.OnOneMachine;
 
-#region shared_contracts
-//In an assembly both processes reference.
+#region tapi
+//In the tapi, an assembly both processes reference.
 public sealed class DesktopEndpoint : IEndpointIdentity
 {
    public static string Name => "Desktop";

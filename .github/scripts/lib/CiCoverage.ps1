@@ -7,7 +7,8 @@
 # that commit, or of a commit that is the same to CI.
 #
 # Two things rest on this:
-#   - The CI workflow tests a commit only when no earlier CI run covers it (Find-EarlierCiRunCoveringCommit.ps1).
+#   - The CI workflow tests a commit only when no earlier CI run covers it (Find-EarlierCiRunCoveringCommit.ps1), and waits
+#     for such a run that is still running (Wait-ForTheCiRunItReliesOn.ps1).
 #   - The release gate accepts a commit when a CI run that covers it has passed (Assert-CiPassedForCommit.ps1).
 #
 # Only a run of the full matrix covers anything. A run started by hand may test part of it (lib/CiTestJobs.ps1), and such a
@@ -17,7 +18,8 @@
 # a run whose test jobs aren't the full matrix's hasn't passed, whatever its title says.
 #
 # The functions read the clone of the repository that this file is in. It must have the commits asked about, with their
-# history. They need gh, with read access to the repository's Actions (GH_TOKEN in a workflow).
+# history. They need gh, with read access to the repository's Actions (GH_TOKEN in a workflow), whose reads they try again
+# on a server error (GitHubReads.ps1).
 
 # Wildcard patterns, matched with -like against a file's path from the root of the repository, so * also matches across
 # folders. A file belongs here only when it is certain that neither the build of Compze.AllProjects.slnx nor its tests
@@ -43,6 +45,7 @@ $AncestorsLookedAtForTheSameToCi = 100
 $RepositoryRoot = git -C $PSScriptRoot rev-parse --show-toplevel
 
 . "$PSScriptRoot/CiTestJobs.ps1"
+. "$PSScriptRoot/GitHubReads.ps1"
 
 function IsTestedByCi([string]$File) {
     foreach ($pattern in $FilesCiDoesNotTest) {
@@ -69,18 +72,30 @@ function GetCommitsTheSameToCiAs([string]$Commit) {
 }
 
 function GetCiRunsOf([string]$Repository, [string]$Commit) {
-    $lines = @(gh api "repos/$Repository/actions/workflows/ci.yml/runs?head_sha=$Commit&per_page=100" `
-                   --jq '.workflow_runs[] | [.id, .status, (.conclusion // ""), (.head_branch // ""), .html_url, .event, .display_title] | @tsv')
-    foreach ($line in $lines) {
-        $fields = $line -split "`t"
-        [PSCustomObject]@{ Id = [long]$fields[0]; Commit = $Commit; Status = $fields[1]; Conclusion = $fields[2]; Branch = $fields[3]; Url = $fields[4]
-                           Event = $fields[5]; Title = $fields[6] }
-    }
+    $lines = @(InvokeGitHubRead 'api', "repos/$Repository/actions/workflows/ci.yml/runs?head_sha=$Commit&per_page=100",
+                   '--jq', ".workflow_runs[] | $CiRunAsALine")
+    foreach ($line in $lines) { CiRunFromLine $line }
+}
+
+# The CI run, as it is now. Each read that GitHub answers with a server error is tried again, up to $Attempts times in all
+# (GitHubReads.ps1).
+function GetCiRun([string]$Repository, [long]$RunId, [int]$Attempts = 5) {
+    CiRunFromLine (InvokeGitHubRead 'api', "repos/$Repository/actions/runs/$RunId", '--jq', $CiRunAsALine -Attempts $Attempts)
+}
+
+# What the functions read of a run that GitHub's API lists, as a jq filter that writes it on one line, and the run read from
+# that line.
+$CiRunAsALine = '[.id, .head_sha, .status, (.conclusion // ""), (.head_branch // ""), .html_url, .event, .display_title] | @tsv'
+
+function CiRunFromLine([string]$Line) {
+    $fields = $Line -split "`t"
+    [PSCustomObject]@{ Id = [long]$fields[0]; Commit = $fields[1]; Status = $fields[2]; Conclusion = $fields[3]; Branch = $fields[4]
+                       Url = $fields[5]; Event = $fields[6]; Title = $fields[7] }
 }
 
 function GetJobsOf([string]$Repository, $Run) {
-    $lines = @(gh api "repos/$Repository/actions/runs/$($Run.Id)/jobs?per_page=100" --paginate `
-                   --jq '.jobs[] | [.name, (.conclusion // "")] | @tsv')
+    $lines = @(InvokeGitHubRead 'api', "repos/$Repository/actions/runs/$($Run.Id)/jobs?per_page=100", '--paginate',
+                   '--jq', '.jobs[] | [.name, (.conclusion // "")] | @tsv')
     foreach ($line in $lines) {
         $fields = $line -split "`t"
         [PSCustomObject]@{ Name = $fields[0]; Conclusion = $fields[1] }
@@ -108,9 +123,12 @@ function WhyTheTestJobsAreNotTheFullMatrix($TestJobsThatRan) {
     return $why
 }
 
-# $null when the run has passed: it ran the test jobs of the full matrix, and every one of its jobs succeeded. Otherwise
-# why it hasn't. A run's conclusion alone doesn't tell: a run that an earlier run covered skips its test jobs and still
-# concludes success, and a partial run concludes success when the part it ran passed.
+# $null when the run has passed: it ran the test jobs of the full matrix, and every one of its jobs that ran succeeded.
+# Otherwise why it hasn't. A run's conclusion alone doesn't tell: a run that an earlier run covered skips its test jobs and
+# still concludes success, and a partial run concludes success when the part it ran passed.
+#
+# A skipped job is no failure: a run that tests skips its wait for the run it relies on, and the test jobs it must run are
+# those of the full matrix, which it is held to above.
 function WhyTheRunHasNotPassed($Run, $Jobs) {
     if (IsStillRunning $Run) { return "still running" }
     if (WasStartedAsAPartialRun $Run) {
@@ -122,7 +140,7 @@ function WhyTheRunHasNotPassed($Run, $Jobs) {
     }
     $whyNotTheFullMatrix = WhyTheTestJobsAreNotTheFullMatrix $testJobsThatRan
     if ($null -ne $whyNotTheFullMatrix) { return $whyNotTheFullMatrix }
-    $jobsThatDidNotSucceed = @($Jobs | Where-Object { $_.Conclusion -ne 'success' })
+    $jobsThatDidNotSucceed = @($Jobs | Where-Object { $_.Conclusion -notin 'success', 'skipped' })
     if ($jobsThatDidNotSucceed.Count -gt 0) {
         $listed = ($jobsThatDidNotSucceed | ForEach-Object { "$($_.Name): $($_.Conclusion)" }) -join "; "
         return "$($jobsThatDidNotSucceed.Count) of its $($Jobs.Count) jobs did not succeed: $listed"

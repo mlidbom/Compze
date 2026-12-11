@@ -4,14 +4,15 @@ using Compze.Sql.Common._private;
 namespace Compze.Sql.Common._internal;
 
 ///<summary>A container's access to the driver pools on one server database, whose connections its <see cref="ConnectionSource"/> opens.<br/>
-/// Containers using the same source share the driver's physical connections and <see cref="DbConnectionPool{TConnection,TCommand}"/>'s<br/>
+/// Containers using the same source share the driver's physical connections and <see cref="DbConnectionPool{TConnection,TCommand,TReader}"/>'s<br/>
 /// transaction-specific connections.</summary>
-abstract class DatabaseServerConnectionPool<TConnection, TCommand> : IDbConnectionPool<TConnection, TCommand>, IDisposable
-   where TConnection : IPoolableConnection, ICompzeDbConnection<TCommand>
+abstract class DatabaseServerConnectionPool<TConnection, TCommand, TReader> : IDbConnectionPool<TConnection, TCommand, TReader>, IDisposable
+   where TConnection : IPoolableConnection, ICompzeDbConnection<TCommand, TReader>
    where TCommand : DbCommand
+   where TReader : DbDataReader
 {
    readonly ConnectionSource _connectionSource;
-   readonly IDbConnectionPool<TConnection, TCommand> _pool;
+   readonly IDbConnectionPool<TConnection, TCommand, TReader> _pool;
    bool _disposed;
 
    ///<summary>The pool of <paramref name="connectionSource"/>'s connections, each a <typeparamref name="TConnection"/> that<br/>
@@ -19,7 +20,7 @@ abstract class DatabaseServerConnectionPool<TConnection, TCommand> : IDbConnecti
    protected DatabaseServerConnectionPool(ConnectionSource connectionSource, Func<TConnection> newConnection)
    {
       _connectionSource = connectionSource;
-      _pool = DbConnectionPool<TConnection, TCommand>.Of(connectionSource, newConnection);
+      _pool = DbConnectionPool<TConnection, TCommand, TReader>.Of(connectionSource, newConnection);
    }
 
    public TResult UseConnection<TResult>(Func<TConnection, TResult> func)

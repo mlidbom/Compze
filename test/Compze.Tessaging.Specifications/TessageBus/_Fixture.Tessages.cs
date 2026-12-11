@@ -6,11 +6,15 @@ namespace Compze.Tessaging.Specifications.TessageBus;
 public class TommandWhoseHandlerWaitsForItsCancellation : Remotable.ExactlyOnce.Tommand;
 
 #pragma warning disable CA1040 // Marker interfaces used for type-routing — a tevent's interface hierarchy IS its routing
-///<summary>A tevent whose handler waits for the token it is handed to be cancelled.</summary>
-public interface ITeventWhoseHandlerWaitsForItsCancellation : ITevent;
+///<summary>The tevents of the specifications of a handler waiting for the token it is handed to be cancelled.</summary>
+public interface ICancellationTevent : ITevent
+{
+   ///<summary>A tevent whose handler waits for the token it is handed to be cancelled.</summary>
+   interface WhoseHandlerWaitsForIt : ICancellationTevent;
+}
 #pragma warning restore CA1040
 
-public class TeventWhoseHandlerWaitsForItsCancellation : ITeventWhoseHandlerWaitsForItsCancellation;
+public class TeventWhoseHandlerWaitsForItsCancellation : ICancellationTevent.WhoseHandlerWaitsForIt;
 
 ///<summary>An exactly-once tommand no endpoint handles: a send of it waits for a receiver to bind it to.</summary>
 public class TommandNoEndpointHandles : Remotable.ExactlyOnce.Tommand;
@@ -76,10 +80,17 @@ public class TommandGivingUpItsPlace : Remotable.ExactlyOnce.Tommand, INumberedT
    public int Number { get; set; }
 }
 
-///<summary>An exactly-once tevent every handler of which gives up its place in the handling order.</summary>
-public interface ITeventWhoseHandlersAllGiveUpTheirPlace : IExactlyOnceTevent, INumberedTessage;
+///<summary>The exactly-once tevents of the handling order's specifications, numbered in the order the specification publishes them.</summary>
+public interface IHandlingOrderTevent : IExactlyOnceTevent, INumberedTessage
+{
+   ///<summary>An exactly-once tevent every handler of which gives up its place in the handling order.</summary>
+   interface WhoseHandlersAllGiveUpTheirPlace : IHandlingOrderTevent;
 
-public class TeventWhoseHandlersAllGiveUpTheirPlace : ITeventWhoseHandlersAllGiveUpTheirPlace
+   ///<summary>An exactly-once tevent one of whose handlers keeps its place in the handling order, and the other gives it up.</summary>
+   interface OneOfWhoseHandlersKeepsItsPlace : IHandlingOrderTevent;
+}
+
+public class TeventWhoseHandlersAllGiveUpTheirPlace : IHandlingOrderTevent.WhoseHandlersAllGiveUpTheirPlace
 {
    // ReSharper disable once UnusedMember.Global Used by the serializer.
    public TeventWhoseHandlersAllGiveUpTheirPlace() {}
@@ -91,10 +102,7 @@ public class TeventWhoseHandlersAllGiveUpTheirPlace : ITeventWhoseHandlersAllGiv
    // ReSharper restore PropertyCanBeMadeInitOnly.Global
 }
 
-///<summary>An exactly-once tevent one of whose handlers keeps its place in the handling order, and the other gives it up.</summary>
-public interface ITeventOneOfWhoseHandlersKeepsItsPlace : IExactlyOnceTevent, INumberedTessage;
-
-public class TeventOneOfWhoseHandlersKeepsItsPlace : ITeventOneOfWhoseHandlersKeepsItsPlace
+public class TeventOneOfWhoseHandlersKeepsItsPlace : IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace
 {
    // ReSharper disable once UnusedMember.Global Used by the serializer.
    public TeventOneOfWhoseHandlersKeepsItsPlace() {}
@@ -136,10 +144,18 @@ public class TommandWithATransactionTimeoutOfASecond : Remotable.ExactlyOnce.Tom
    public string Name { get; set; } = "";
 }
 
-///<summary>An exactly-once tevent every handler of which has a registration that chooses a transaction timeout of a second.</summary>
-public interface ITeventWhoseHandlersAllHaveATransactionTimeoutOfASecond : IExactlyOnceTevent, INamedTessage;
+///<summary>The exactly-once tevents of the transaction timeout's specifications, named by the specification.</summary>
+public interface ITransactionTimeoutTevent : IExactlyOnceTevent, INamedTessage
+{
+   ///<summary>An exactly-once tevent every handler of which has a registration that chooses a transaction timeout of a second.</summary>
+   interface WhoseHandlersAllChooseASecond : ITransactionTimeoutTevent;
 
-public class TeventWhoseHandlersAllHaveATransactionTimeoutOfASecond : ITeventWhoseHandlersAllHaveATransactionTimeoutOfASecond
+   ///<summary>An exactly-once tevent one of whose handlers has a registration that chooses a transaction timeout of a second, and<br/>
+   /// the other a registration that chooses none.</summary>
+   interface OneOfWhoseHandlersChoosesASecond : ITransactionTimeoutTevent;
+}
+
+public class TeventWhoseHandlersAllHaveATransactionTimeoutOfASecond : ITransactionTimeoutTevent.WhoseHandlersAllChooseASecond
 {
    // ReSharper disable once UnusedMember.Global Used by the serializer.
    public TeventWhoseHandlersAllHaveATransactionTimeoutOfASecond() {}
@@ -151,11 +167,7 @@ public class TeventWhoseHandlersAllHaveATransactionTimeoutOfASecond : ITeventWho
    // ReSharper restore PropertyCanBeMadeInitOnly.Global
 }
 
-///<summary>An exactly-once tevent one of whose handlers has a registration that chooses a transaction timeout of a second, and<br/>
-/// the other a registration that chooses none.</summary>
-public interface ITeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond : IExactlyOnceTevent, INamedTessage;
-
-public class TeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond : ITeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond
+public class TeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond : ITransactionTimeoutTevent.OneOfWhoseHandlersChoosesASecond
 {
    // ReSharper disable once UnusedMember.Global Used by the serializer.
    public TeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond() {}
@@ -170,10 +182,14 @@ public class TeventOneOfWhoseHandlersHasATransactionTimeoutOfASecond : ITeventOn
 ///<summary>A step whose deferred handler completes its task on a thread of its own.</summary>
 public class StepWhoseHandlerCompletesOnAThreadOfItsOwn : Remotable.ExactlyOnce.Tommand;
 
-///<summary>An exactly-once tevent whose first handler completes its task on a thread of its own.</summary>
-public interface ITeventWhoseFirstHandlerCompletesOnAThreadOfItsOwn : IExactlyOnceTevent;
+///<summary>The exactly-once tevents of the specifications of handlers that complete their tasks on threads of their own.</summary>
+public interface ITaskCompletionTevent : IExactlyOnceTevent
+{
+   ///<summary>An exactly-once tevent whose first handler completes its task on a thread of its own.</summary>
+   interface WhoseFirstHandlerCompletesOnAThreadOfItsOwn : ITaskCompletionTevent;
+}
 
-public class TeventWhoseFirstHandlerCompletesOnAThreadOfItsOwn : ITeventWhoseFirstHandlerCompletesOnAThreadOfItsOwn
+public class TeventWhoseFirstHandlerCompletesOnAThreadOfItsOwn : ITaskCompletionTevent.WhoseFirstHandlerCompletesOnAThreadOfItsOwn
 {
    // ReSharper disable once PropertyCanBeMadeInitOnly.Global serialization...
    public TessageId Id { get; set; } = TessageId.New();

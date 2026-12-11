@@ -1,5 +1,6 @@
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Hosting._private;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
 using Compze.Tessaging.Endpoints;
@@ -91,26 +92,26 @@ public class EndpointHost : IEndpointHost
       State.Assert(!_isStarted, Endpoints.None(endpoint => endpoint.IsRunning));
       this.Log().Info($"Starting with {Endpoints.Count} endpoint(s)");
 
-      var starting = Task.WhenAll(_endpoints.Select(endpointToStart => endpointToStart.StartAsync(cancellationToken)));
-      await starting.caf(ConfigureAwaitOptions.SuppressThrowing);
-      if(!starting.IsCompletedSuccessfully && cancellationToken.IsCancellationRequested)
-         await StopEveryEndpointOfTheCancelledStartAsync(starting, cancellationToken).caf();
+      var starts = ActOnEachEndpoint.Run("start", _endpoints, endpoint => endpoint.StartAsync(cancellationToken));
+      await starts.EndAsync().caf();
+      if(!starts.Succeeded && cancellationToken.IsCancellationRequested)
+         await StopEveryEndpointOfTheCancelledStartAsync(starts, cancellationToken).caf();
 
-      await starting.WithAggregateExceptionsAsync().caf();
+      if(!starts.Succeeded) throw FailedActOfAnEndpoint.AsOne(starts.Failures);
       _isStarted = true;
       _stoppingTheOtherEndpointsOnAFatalFailure = StopTheOtherEndpointsWhenOneFailsAsync([.._endpoints]);
    }
 
    ///<summary>Stops every endpoint once the host's start has been cancelled, those whose own start had completed too, so that a<br/>
-   /// cancelled start leaves no endpoint running. Then throws: the failures of the endpoints' starts and stops, or, with none,<br/>
-   /// the cancellation.</summary>
-   async Task StopEveryEndpointOfTheCancelledStartAsync(Task starting, CancellationToken cancellationToken)
+   /// cancelled start leaves no endpoint running. Then throws: the failures of the endpoints' <paramref name="starts"/> and stops,<br/>
+   /// or, with none, the cancellation.</summary>
+   async Task StopEveryEndpointOfTheCancelledStartAsync(ActOnEachEndpoint starts, CancellationToken cancellationToken)
    {
       this.Log().Info("Stopping every endpoint: the host's start was cancelled");
-      var stopping = Task.WhenAll(_endpoints.Select(endpoint => endpoint.StopAsync(cancellationToken)));
-      await stopping.caf(ConfigureAwaitOptions.SuppressThrowing);
-      Exception[] failures = [..(starting.Exception?.InnerExceptions ?? []).Concat(stopping.Exception?.InnerExceptions ?? []).Distinct()];
-      if(failures.Length > 0) throw new AggregateException("The host's start was cancelled, and its endpoints failed to start or to stop.", failures);
+      var stops = ActOnEachEndpoint.Run("stop", _endpoints, endpoint => endpoint.StopAsync(cancellationToken));
+      await stops.EndAsync().caf();
+      FailedActOfAnEndpoint[] failures = [..starts.Failures.Concat(stops.Failures).Where(it => !it.WasCancelled).DistinctBy(it => it.Failure)];
+      if(failures.Length > 0) throw FailedActOfAnEndpoint.AsOne(failures, whatHappenedFirst: "The host's start was cancelled");
       throw new OperationCanceledException("The host's start was cancelled, and its endpoints have stopped.", cancellationToken);
    }
 

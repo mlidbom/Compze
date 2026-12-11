@@ -15,6 +15,13 @@
         "compze-dbpool-service"
       ],
       "rollForward": false
+    },
+    "docfx": {
+      "version": "2.82.0",
+      "commands": [
+        "docfx"
+      ],
+      "rollForward": false
     }
   }
 }

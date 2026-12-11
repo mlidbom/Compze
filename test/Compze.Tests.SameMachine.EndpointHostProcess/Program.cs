@@ -43,7 +43,7 @@ namespace Compze.Tests.SameMachine.EndpointHostProcess;
 /// <see cref="ExactlyOnceTessagingComposition"/> handles <see cref="TommandSentToTheEndpointHostProcess"/> by sending<br/>
 /// <see cref="TommandSentBackToTheSpecificationProcess"/> — proving discovery, exactly-once delivery, and reply across real process<br/>
 /// boundaries with no web stack, in a database the launching specification reserves; <see cref="DatabaselessComposition"/> handles<br/>
-/// <see cref="IBestEffortTeventPublishedByTheSpecificationProcess"/> by publishing<br/>
+/// <see cref="ISpecificationProcessTevent.Published"/> by publishing<br/>
 /// <see cref="BestEffortTeventPublishedByTheEndpointHostProcess"/> and answers <see cref="TueryAskedByTheSpecificationProcess"/> —<br/>
 /// the guarantee-free conversation in both communication styles, with no database anywhere. Both compositions are declarations<br/>
 /// building under the one shared <see cref="EndpointHostProcessEndpointIdentity"/>, each in its composition's environment. The<br/>
@@ -337,9 +337,9 @@ public static class Program
          .ForTommand((ScheduleDeadline schedule, IUnitOfWorkTeventPublisher publisher) => publisher.PublishAtAsync(schedule.Deadline, DateTime.UnixEpoch));
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent<IScheduledDeadline>(WaitForTheSpecificationToAllowPublicationAsync);
+         .ForTevent<IDeadlineTevent.Elapsed>(WaitForTheSpecificationToAllowPublicationAsync);
 
-      static async Task WaitForTheSpecificationToAllowPublicationAsync(IScheduledDeadline deadline)
+      static async Task WaitForTheSpecificationToAllowPublicationAsync(IDeadlineTevent.Elapsed deadline)
       {
          using var pipe = new NamedPipeClientStream(".", ((ScheduledDeadline)deadline).PublicationGateName, PipeDirection.In, PipeOptions.Asynchronous);
          using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
@@ -448,7 +448,7 @@ public static class Program
    }
 
    ///<summary>The database-less composition (<see cref="DatabaselessComposition"/>): guarantee-free distributed Tessaging plus<br/>
-   /// distributed Typermedia — handles <see cref="IBestEffortTeventPublishedByTheSpecificationProcess"/> by publishing<br/>
+   /// distributed Typermedia — handles <see cref="ISpecificationProcessTevent.Published"/> by publishing<br/>
    /// <see cref="BestEffortTeventPublishedByTheEndpointHostProcess"/>, answers <see cref="TueryAskedByTheSpecificationProcess"/>, and<br/>
    /// executes the typermedia tommands the specification process posts.</summary>
    class DatabaselessEndpointDeclaration : BestEffortEndpointDeclaration<EndpointHostProcessEndpointIdentity>
@@ -461,7 +461,7 @@ public static class Program
       protected override IReadOnlyList<EndpointId> RequiredPeers => [SpecificationProcessEndpointIdentity.Id];
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IBestEffortTeventPublishedByTheSpecificationProcess _, IUnitOfWorkTeventPublisher teventPublisher) =>
+         .ForTevent((ISpecificationProcessTevent.Published _, IUnitOfWorkTeventPublisher teventPublisher) =>
                        teventPublisher.Publish(new BestEffortTeventPublishedByTheEndpointHostProcess()));
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle

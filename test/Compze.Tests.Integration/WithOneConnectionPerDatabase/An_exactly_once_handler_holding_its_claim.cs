@@ -30,7 +30,7 @@ namespace Compze.Tests.Integration.WithOneConnectionPerDatabase;
 /// pooled connection (<see cref="MatrixDbPoolRegistrations.CurrentTestsDbPoolWithOneConnectionPerDatabase"/>), which both endpoints share,<br/>
 /// as endpoints of one process joined to one database share its pool. The keeper's handler of a <see cref="Keep"/> tommand saves a dog in<br/>
 /// its document db, adds a user to its tevent store and a vocab to its memory image state store, kept in the database's tables, and<br/>
-/// publishes a <see cref="IKeptTevent"/>, whose handler in the other endpoint, the sender of the tommand, saves a dog of its own.</summary>
+/// publishes a <see cref="IKeeperTevent.Kept"/>, whose handler in the other endpoint, the sender of the tommand, saves a dog of its own.</summary>
 ///<remarks>The inbox handles a tessage in one transaction: it claims the tessage, marks it handled, and runs the handler, all of which<br/>
 /// commit or roll back as one. So the handler's transaction holds its connection for the handler's whole run. A handling that needed<br/>
 /// another connection meanwhile would wait for it until the driver's connection timeout, and fail: under load, with any number of<br/>
@@ -107,7 +107,7 @@ public class An_exactly_once_handler_holding_its_claim : UniversalTestBase
       if(_theFirstTryFailsAfterKeepingThem && tries == 1) throw new InvalidOperationException("The first try fails after keeping them.");
    }
 
-   void BeToldOf(IKeptTevent kept, IUnitOfWorkResolver unitOfWork)
+   void BeToldOf(IKeeperTevent.Kept kept, IUnitOfWorkResolver unitOfWork)
    {
       unitOfWork.DocumentDbUpdater().Save(new Dog { Name = $"The sender's dog, told of {kept.Dog}" });
       unitOfWork.OnCommittedSuccessfully(() => _theDogTheSenderWasToldOf.TrySetResult(kept.Dog));
@@ -121,13 +121,17 @@ public class An_exactly_once_handler_holding_its_claim : UniversalTestBase
       public EntityId Vocab { get; } = vocab;
    }
 
-   ///<summary>The keeper kept the dog with the id <see cref="Dog"/>, and the user and the vocab of the same <see cref="Keep"/>.</summary>
-   public interface IKeptTevent : IExactlyOnceTevent
+   ///<summary>What the keeper did.</summary>
+   public interface IKeeperTevent : IExactlyOnceTevent
    {
-      EntityId Dog { get; }
+      ///<summary>The keeper kept the dog with the id <see cref="Dog"/>, and the user and the vocab of the same <see cref="Keep"/>.</summary>
+      interface Kept : IKeeperTevent
+      {
+         EntityId Dog { get; }
+      }
    }
 
-   public sealed class KeptTevent(EntityId dog) : IKeptTevent
+   public sealed class KeptTevent(EntityId dog) : IKeeperTevent.Kept
    {
       public TessageId Id { get; } = TessageId.New();
       public EntityId Dog { get; } = dog;
@@ -158,7 +162,7 @@ public class An_exactly_once_handler_holding_its_claim : UniversalTestBase
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings().DocumentDb();
 
-      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle.ForTevent<IKeptTevent>(_specification.BeToldOf);
+      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle.ForTevent<IKeeperTevent.Kept>(_specification.BeToldOf);
    }
 
    ///<summary>The host's <see cref="IEndpointEnvironment"/>, except that the endpoint joins <see cref="DomainDatabase"/>, with the memory image<br/>

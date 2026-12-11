@@ -21,8 +21,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public with_a_synchronous_participation_handler_registered_before_an_asynchronous_one() =>
          ComposeContainerWithEngine(engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
-            .ForTevent((IMyGreetingRequestedTevent _) => _participations.Add("synchronous"))
-            .ForTevent(async (IMySpecialGreetingRequestedTevent _) =>
+            .ForTevent((IMyGreetingTevent.Requested _) => _participations.Add("synchronous"))
+            .ForTevent(async (IMyGreetingTevent.SpeciallyRequested _) =>
              {
                 _participations.Add("asynchronous");
                 await Task.Yield();
@@ -38,7 +38,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       static bool NamesTheTeventAndTheAsynchronousHandlersSubscriptionAndSaysToCallPublishAsync(string refusal) =>
          refusal.Contains(nameof(MySpecialGreetingRequestedTevent), StringComparison.Ordinal)
-      && refusal.Contains(nameof(IMySpecialGreetingRequestedTevent), StringComparison.Ordinal)
+      && refusal.Contains(nameof(IMyGreetingTevent.SpeciallyRequested), StringComparison.Ordinal)
       && refusal.Contains(nameof(IUnitOfWorkTeventPublisher.PublishAsync), StringComparison.Ordinal);
 
       [PCT] public void the_unit_of_work_tevent_publishers_synchronous_publish_fails_naming_the_asynchronous_handlers_subscription_and_saying_to_call_PublishAsync() =>

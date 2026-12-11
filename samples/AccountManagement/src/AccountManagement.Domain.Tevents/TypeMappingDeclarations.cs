@@ -1,6 +1,6 @@
 using Compze.TypeIdentifiers;
 
-[assembly: AssemblyTypeMapper(typeof(AccountManagement.Domain.Tevents.AssemblyTypeMapper))]
+[assembly: AssemblyTypeMapper(typeof(AccountManagement.Domain.Tevents.AssemblyTypeMapper), MapsEveryTypeThatCanBeAValue = true)]
 
 namespace AccountManagement.Domain.Tevents;
 

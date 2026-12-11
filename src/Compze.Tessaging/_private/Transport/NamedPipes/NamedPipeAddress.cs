@@ -45,7 +45,7 @@ static class NamedPipeAddress
       if(Guid.TryParseExact(afterTheBeginning, "N", out _)) return 1;
 
       return afterTheBeginning.Split('.', count: 2) is [['v', .. var version], { Length: > 0 }] &&
-             int.TryParse(version, NumberStyles.None, CultureInfo.InvariantCulture, out var versionNumber)
+             int.TryParseInvariant(version, NumberStyles.None, out var versionNumber)
                 ? versionNumber
                 : null;
    }

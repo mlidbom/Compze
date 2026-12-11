@@ -8,22 +8,36 @@ using Compze.Teventive.Taggregates.Tevents;
 namespace Compze.Tests.Integration.InProcess;
 
 #pragma warning disable CA1040 // Marker interfaces used for type-routing — a tevent's interface hierarchy IS its routing
-public interface IMyGreetingRequestedTevent : ITevent;
-
-public interface IMySpecialGreetingRequestedTevent : IMyGreetingRequestedTevent;
-
-public interface IMyUnrelatedTevent : ITevent;
-#pragma warning restore CA1040
-
-class MySpecialGreetingRequestedTevent : IMySpecialGreetingRequestedTevent;
-
-///<summary>A tevent carrying its publish's sequence number — for pinning that observation dispatch preserves publish order (per-observer FIFO).</summary>
-public interface IMyNumberedTevent : ITevent
+///<summary>A greeting: the tevents of its being requested.</summary>
+public interface IMyGreetingTevent : ITevent
 {
-   int SequenceNumber { get; }
+   ///<summary>A greeting was requested.</summary>
+   interface Requested : IMyGreetingTevent;
+
+   ///<summary>A greeting was requested in a special way: a kind of <see cref="Requested"/>, so a subscriber to that gets it too.</summary>
+   interface SpeciallyRequested : Requested;
 }
 
-class MyNumberedTevent(int sequenceNumber) : IMyNumberedTevent
+///<summary>The weather, which nothing about greetings relates to: what a subscriber that must not get a greeting's tevents subscribes to.</summary>
+public interface IMyWeatherTevent : ITevent
+{
+   ///<summary>The weather changed.</summary>
+   interface Changed : IMyWeatherTevent;
+}
+#pragma warning restore CA1040
+
+class MySpecialGreetingRequestedTevent : IMyGreetingTevent.SpeciallyRequested;
+
+///<summary>A number, carrying its publish's sequence number — for pinning that observation dispatch preserves publish order (per-observer FIFO).</summary>
+public interface IMyNumberTevent : ITevent
+{
+   int SequenceNumber { get; }
+
+   ///<summary>The specification published the number.</summary>
+   interface Published : IMyNumberTevent;
+}
+
+class MyNumberedTevent(int sequenceNumber) : IMyNumberTevent.Published
 {
    public int SequenceNumber { get; } = sequenceNumber;
 }

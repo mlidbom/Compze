@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What Compze.TypeIdentifiers' package gives its consumers' IDEs, and dotnet format: the code fix that maps a type that
+       Compze.TypeIdentifiers.Analyzers warns has no type id, adding a mapping to a new GUID to the assembly's type mapper. Compze.TypeIdentifiers.csproj
+       packs this assembly into the package's analyzers/dotnet/cs, beside the analyzer's. An assembly of its own, as a code fix
+       needs Roslyn's workspaces, which a compiler doesn't load: the analyzer's assembly must not reference them. Not a package of its
+       own: the release scripts count a change here as a change to Compze.TypeIdentifiers' package, as it references this project privately. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsRoslynComponent>true</IsRoslynComponent>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Compze.TypeIdentifiers.Analyzers\Compze.TypeIdentifiers.Analyzers.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+  </ItemGroup>
+</Project>

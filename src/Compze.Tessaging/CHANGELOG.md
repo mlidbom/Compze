@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.47.0-alpha
+## 0.48.5-alpha
 
 - **New: a typermedia tommand whose handler runs outside any unit of work, as a tuery's does.** Declare it an `INonTransactionalTypermediaTommand`, and register its handler in the endpoint declaration's new `RegisterNonTransactionalTypermediaTommandHandlers` override, through `INonTransactionalTypermediaTommandHandlerRegistrar`, or through `ITypermediaHandlerRegistrar.NonTransactionalTommands`. A tommand that acts outside the database, such as starting a process or running Git, is then one call, answered when its handler returns, with no transaction around it to roll back after 45 seconds:
   - the handler runs in a fresh scope with no transaction, once for each post, and is never run again, not even after a deadlock;
@@ -12,8 +12,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - at the call's deadline its token is cancelled, and the caller gets `TessageOutcomeUnknownException` at once, while the handler runs on until it returns;
   - it takes its dependencies as parameters, up to fifteen, each resolved from its scope, and the call's `CancellationToken` as an optional last parameter, with up to fourteen dependencies then;
   - to record something before it acts, it executes a strictly-local tommand through `IIndependentLocalTypermediaNavigator`, which commits in a unit of work of its own.
-- **Breaking: `IRemotableTypermediaNavigator.Post` and `PostAsync`, and `NavigationSpecification.Post`, take an `IRemotableTypermediaTommand`,** the common base of both kinds of remotable typermedia tommand, instead of an `IAtMostOnceTypermediaTommand`. Code that posts compiles unchanged.
+- **Breaking: `IRemotableTypermediaNavigator.Post` and `PostAsync`, and the extension methods `Post` and `PostOn` of `NavigationSpecificationTessageExtensions`, take an `IRemotableTypermediaTommand`,** the common base of both kinds of remotable typermedia tommand, instead of an `IAtMostOnceTypermediaTommand`. Code that posts compiles unchanged; code compiled against an earlier version that calls them must be compiled again.
 - **Registering, through `ITypermediaTommandHandlerRegistrar`, a handler for an `INonTransactionalTypermediaTommand`, or for an `IRemotableTypermediaTommand` that is neither kind, fails at registration, naming where it belongs.** So does registering a non-transactional handler for a tommand that must be handled transactionally.
+- **The fatal failure of an endpoint that receives a tevent of a type it doesn't map says *tapi* where it said "contract assembly":** the tevent's type is new in a newer version of its tapi, the assembly that declares it, and the message says to upgrade the endpoint to that version of the tapi. `EndpointDeclaration<TIdentity>`'s doc comment says tapi too. Nothing else changed.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.22.1-alpha (was 0.22.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.48.4-alpha
+
+- **The testing host's disposal, when its endpoints don't come to rest within its ten seconds, says what each tessage still in flight waited for:** for each sender's exactly-once delivery stream and each endpoint that holds it, since when, and what the holder is doing, such as an exactly-once delivery stream reading the predecessor's sequence number or posting the tessage, or an inbox claiming the tessage or running its handlers, and for how long. Until now it named only the holders.
+- **Internal: the inbox's read of the interned type ids of its rows is a query and a row selection,** for the SQL layers' reading operation in Compze.Sql.Common. Nothing else a consumer of this package sees changed.
+
+## 0.48.3-alpha
+
+- **A connection to an endpoint that runs out of its ten seconds' patience while it opens logs a warning,** naming the endpoint's address and whether it waited for the connect or for the endpoint to answer the negotiation. The requests that waited for the connection are sent over a new one, as before; when that one worked, nothing told that they had waited ten seconds first.
+- **Requires newer minor versions of other Compze packages:** Compze.TypeIdentifiers 0.12.0-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.48.2-alpha
+
+- **Fixed: an endpoint that stops on a fatal failure of its own machinery while its start runs fails the start with that failure, not with an `OperationCanceledException`,** such as the `RemoteCallCanceledException` of the initial discovery the stop interrupted, which the start's caller read as its own cancellation, though nothing it did ended the start, and which said nothing of the failure. `IEndpoint.StartAsync` now throws once the endpoint has stopped, with an exception that says a fatal failure of the endpoint ended its start and names the endpoint, whose inner exception is what `IEndpoint.Stopped` faults with. `IEndpointHost.StartAsync` names that failure for the endpoint too.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.33.0-internal (was 0.32.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.48.1-alpha
+
+- **Docs: `IEndpointHost.StartAsync` says what it throws when endpoints fail to start:** an `AggregateException` of their failures, whose message names each endpoint that failed, with the type of its failure.
+
+## 0.48.0-alpha
+
+- **`EndpointId` and `IEndpointIdentity` moved to the assembly Compze.Tessaging.Abstractions, in their namespace `Compze.Tessaging.Endpoints`,** so that a contracts assembly can name an endpoint without this package. Code that names them compiles unchanged, as this package depends on Compze.Tessaging.Abstractions, and compiled code keeps working: this assembly forwards both types there, with `[TypeForwardedTo]`. Their assembly-qualified names changed, which a consumer that stores such a name would notice.
+- **Breaking, for code compiled against an earlier version that calls `NavigateOn`: `NavigationSpecification` and `NavigationSpecification<TResult>` moved to the assembly Compze.Tessaging.Abstractions, in their namespace `Compze.Tessaging.Typermedia`, and their `NavigateOn` is an extension member of `NavigationSpecificationTessageExtensions` here, of the same name and parameters,** so that a contracts assembly can publish navigations without this package. Code compiles unchanged where `Compze.Tessaging.Typermedia` is in scope, as it is wherever `IRemotableTypermediaNavigator` is named; an assembly compiled against an earlier version that calls `NavigateOn` fails with a `MissingMethodException` until it is compiled again. Other compiled code keeps working: this assembly forwards both types there, with `[TypeForwardedTo]`. Their assembly-qualified names changed too.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.22.0-alpha (was 0.21.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.47.0-alpha
+
 - **A registered endpoint address the endpoint keeps failing to connect to is logged once per run of failures, not at every reconciliation pass, once a second:** the first failure, at Warning as before, each later failure that differs from the one logged before it, and, at Info, the connection that succeeds again. An address that leaves the registry ends its run.
 - **Work retried after a failure logs the failure once per run of failures, not at every retry:** the first failure, at the level it had before, each later failure that differs from the one logged before it, and the retry that succeeds:
   - an exactly-once delivery that fails, at Warning, for the tessage it tries again, and its delivery at Info;

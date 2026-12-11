@@ -41,7 +41,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.TommandToTheSecond>("805addcc-3ba8-4635-8c4e-58b29f5dcf29")
          .Map<Tessaging.EndpointHandOver.AppendToTheMeaning>("3e9d1f62-7b4a-4c85-9f20-6a1d8e5b7c43")
          .Map<Tessaging.EndpointHandOver.TheMeaningOfTheVocab>("7a4c2e91-5d08-4b6f-9e13-c82f60d4a5b7")
-         .Map<Tessaging.EndpointLifecycle.IPublishedWhenClaimed>("8b51e0c4-3d79-4f26-a1e8-5c2f94d07b63")
+         .Map<Tessaging.EndpointLifecycle.IPublisherStartTevent>("ac1e68e5-7436-4d4b-9546-a39175ccd2d8")
+         .Map<Tessaging.EndpointLifecycle.IPublisherStartTevent.Claimed>("8b51e0c4-3d79-4f26-a1e8-5c2f94d07b63")
          .Map<Tessaging.EndpointLifecycle.PublishedWhenClaimed>("f0c37a95-6e12-4b48-8d9f-27a4e1b6c58d")
          .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.ReplyToTheFirst>("df567da4-1916-4e3d-a133-17381d05cff8")
          .Map<ProductionSchemaCreation.Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.TommandToTheSecond>("fa1c3df9-c750-4601-89ce-c15135a97e54")
@@ -118,7 +119,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Hosting.Given_an_exactly_once_tessaging_endpoint_declaring_no_discovery_registry.TommandWhoseHandlerFails>("3d9f61c8-2b74-4e0a-9c15-8a4b7e26d5f1")
          .Map<Hosting.Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles.ITommandWhoseHandlerFails>("6e1b4f3a-92c7-4d05-a8e6-3f70c1d29b84")
          .Map<Hosting.Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles.TommandWhoseHandlerFails>("a3d85c20-1f6e-4b97-9c42-e8b07d6153fa")
-         .Map<Hosting.Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles.ITeventWhoseHandlerFails>("0f9c27e5-b4a8-4136-8d7f-52e1a6c09b3d")
+         .Map<Hosting.Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles.ISampleTevent>("6aeeabad-75eb-418a-bef0-bdee8d5e4bf1")
+         .Map<Hosting.Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles.ISampleTevent.WhoseHandlerFails>("0f9c27e5-b4a8-4136-8d7f-52e1a6c09b3d")
          .Map<Hosting.Given_a_testing_host_whose_receiving_endpoint_marks_failed_each_tommand_and_tevent_it_handles.TeventWhoseHandlerFails>("d47a1e96-58b3-4f2c-a0e9-71c6b83d24f5")
          .Map<Hosting.Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client.GetUserTuery>("337c7aba-a875-4271-9fcd-b511349d8886")
          .Map<Hosting.Given_a_best_effort_endpoint_serving_typermedia_to_a_remote_client.RegisterUserTypermediaTommand>("62561306-d74a-4c6a-ae0a-cd3e9ce9ddee")
@@ -169,7 +171,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.SubscriptionTermTevent>("5980be96-d495-4685-91c3-c9785697249d")
          .Map<Clock.Given_an_exactly_once_endpoint_whose_container_registers_the_consumers_FakeTimeProvider.SubscriptionTermTevent.Ended>("cb0f41e9-dca6-4ce5-9462-74e892610a11")
          .Map<WithOneConnectionPerDatabase.An_exactly_once_handler_holding_its_claim.Keep>("2cebb050-f8a3-4c8e-ae58-e7055cf12ac4")
-         .Map<WithOneConnectionPerDatabase.An_exactly_once_handler_holding_its_claim.IKeptTevent>("0a9e19d6-474b-411a-af44-88f4fb0dbd66")
+         .Map<WithOneConnectionPerDatabase.An_exactly_once_handler_holding_its_claim.IKeeperTevent>("7596d160-e664-4004-9f30-e70309ebf149")
+         .Map<WithOneConnectionPerDatabase.An_exactly_once_handler_holding_its_claim.IKeeperTevent.Kept>("0a9e19d6-474b-411a-af44-88f4fb0dbd66")
          .Map<WithOneConnectionPerDatabase.An_exactly_once_handler_holding_its_claim.KeptTevent>("37bcbfb3-d37e-405d-b3c4-00cf68d5bd9f");
    }
 }

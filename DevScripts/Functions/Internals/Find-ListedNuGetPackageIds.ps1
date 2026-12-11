@@ -26,10 +26,11 @@ function Find-ListedNuGetPackageIds {
         [string]$SearchTerm
     )
 
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/HttpReads.ps1")
     $encodedSearchTerm = [Uri]::EscapeDataString($SearchTerm)
     $searchUrl = "https://azuresearch-usnc.nuget.org/query?q=$encodedSearchTerm&take=1000&prerelease=true&semVerLevel=2.0.0"
 
-    $results = Invoke-RestMethod -Uri $searchUrl -TimeoutSec 60
+    $results = (InvokeHttpRead -Uri $searchUrl -TimeoutSec 60).Content | ConvertFrom-Json
     if ($results.totalHits -gt $results.data.Count) {
         Write-Error "nuget.org reports $($results.totalHits) matches for '$SearchTerm' but returned only $($results.data.Count); the search would need paging to be complete"
         return @()

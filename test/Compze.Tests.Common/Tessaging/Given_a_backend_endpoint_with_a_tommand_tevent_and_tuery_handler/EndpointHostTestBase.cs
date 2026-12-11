@@ -47,8 +47,8 @@ public abstract partial class EndpointHostTestBase : UniversalTestBase
    public IThreadGate MyExactlyOnceTeventBackendObserverThreadGate { get; }
    public IThreadGate TueryHandlerThreadGate { get; }
 
-   ///<summary>Every <see cref="IMyBestEffortTevent"/> the Remote endpoint's handler has received, in handling order — best-effort delivery promises in-order arrival within a connected session.</summary>
-   protected ConcurrentQueue<IMyBestEffortTevent> RemotelyReceivedBestEffortTevents { get; } = new();
+   ///<summary>Every <see cref="IMyPriceTevent.Quoted"/> the Remote endpoint's handler has received, in handling order — best-effort delivery promises in-order arrival within a connected session.</summary>
+   protected ConcurrentQueue<IMyPriceTevent.Quoted> RemotelyReceivedBestEffortTevents { get; } = new();
 
    IReadOnlyList<IThreadGate> AllGates  { get; }
 

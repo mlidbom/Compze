@@ -37,7 +37,7 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
    IEndpointHost? _subscriberHost;
 
    readonly IThreadGate _subscriberTeventHandlerGate = IThreadGate.NewOpen(HandlerTimeout, "requiredSubscriberBestEffortTeventHandler");
-   readonly ConcurrentQueue<ISequencedBestEffortTevent> _teventsHandledOnTheSubscriber = new();
+   readonly ConcurrentQueue<INumberTevent.Published> _teventsHandledOnTheSubscriber = new();
 
    public Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_never_met()
    {
@@ -68,7 +68,7 @@ public class Given_a_distributed_tessaging_endpoint_requiring_a_peer_it_has_neve
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((ISequencedBestEffortTevent tevent) =>
+         .ForTevent((INumberTevent.Published tevent) =>
           {
              _specification._teventsHandledOnTheSubscriber.Enqueue(tevent);
              _specification._subscriberTeventHandlerGate.AwaitPassThrough();

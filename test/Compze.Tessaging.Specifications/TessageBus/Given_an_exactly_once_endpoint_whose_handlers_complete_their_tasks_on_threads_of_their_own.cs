@@ -128,7 +128,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
          .ForTommand((StepWhoseHandlerCompletesOnAThreadOfItsOwn _, IUnitOfWorkResolver unitOfWork) => _specification.CompleteOnAThreadOfItsOwnAsync(unitOfWork));
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((ITeventWhoseFirstHandlerCompletesOnAThreadOfItsOwn _, IUnitOfWorkResolver unitOfWork) => _specification.CompleteOnAThreadOfItsOwnAsync(unitOfWork))
-         .ForTevent((ITeventWhoseFirstHandlerCompletesOnAThreadOfItsOwn _, IUnitOfWorkResolver _) => _specification.RecordTheThreadOfTheSecondHandler());
+         .ForTevent((ITaskCompletionTevent.WhoseFirstHandlerCompletesOnAThreadOfItsOwn _, IUnitOfWorkResolver unitOfWork) => _specification.CompleteOnAThreadOfItsOwnAsync(unitOfWork))
+         .ForTevent((ITaskCompletionTevent.WhoseFirstHandlerCompletesOnAThreadOfItsOwn _, IUnitOfWorkResolver _) => _specification.RecordTheThreadOfTheSecondHandler());
    }
 }

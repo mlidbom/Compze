@@ -4,6 +4,15 @@ All notable changes to Compze.DocumentDb.MicrosoftSql will be documented in this
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.5.21-alpha
+
+- **Internal: its reads of the database run through Compze.Sql.Common's reading operation,** `UseReader` and `ReadRows`, rather than executing a reader inside `UseCommand`, so that a query that takes long until its result begins to arrive says so in the log. Nothing else a consumer of this package sees changed.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DocumentDb 0.11.1-alpha (was 0.11.0-alpha), Compze.Sql.Common 0.18.4-alpha (was 0.18.3-alpha), Compze.Sql.MicrosoftSql 0.13.9-alpha (was 0.13.8-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.5.20-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.18.3-alpha (was 0.18.2-alpha), Compze.Sql.MicrosoftSql 0.13.8-alpha (was 0.13.7-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.5.19-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.18.2-alpha (was 0.18.1-alpha), Compze.Sql.MicrosoftSql 0.13.7-alpha (was 0.13.6-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

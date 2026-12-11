@@ -888,10 +888,10 @@ function C-Get-CompzeUpgradeReport {
         # GitHub release has, as one only the pending-release feed has.
         $repository = FindReleaseRepository (ReadReleaseManifest $PackageId $Version)
         if (-not $repository.BindingCheckedVersionsAsset) { return $null }
-        $url = "$($repository.Url)/releases/download/$(ExpandForPackage $repository $repository.ReleaseTag $PackageId $Version)/$($repository.BindingCheckedVersionsAsset)"
+        $url = "$($repository.ReleaseDownloadsUrl)/$(ExpandForPackage $repository $repository.ReleaseTag $PackageId $Version)/$($repository.BindingCheckedVersionsAsset)"
         if (-not $versionsCheckedByRelease.ContainsKey($url)) {
             # -SkipHttpErrorCheck: a release with no record answers 404, which is an answer, not a failure.
-            $response = Invoke-WebRequest -Uri $url -SkipHttpErrorCheck -TimeoutSec 30
+            $response = InvokeHttpRead -Uri $url -SkipHttpErrorCheck -TimeoutSec 30
             if ($response.StatusCode -ne 200 -and $response.StatusCode -ne 404) { throw "C-Get-CompzeUpgradeReport: GitHub answered $($response.StatusCode) for $url." }
             # GitHub serves a release's assets as bytes, whatever they hold. Package ids are case-insensitive.
             $versionsCheckedByRelease[$url] = if ($response.StatusCode -eq 200) {

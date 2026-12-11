@@ -5,12 +5,12 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Sql.MicrosoftSql._internal;
 
-interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand>
+interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand, SqlDataReader>
 {
-   bool IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand>.IsCommandCancellation(System.Data.Common.DbException failure) =>
+   bool IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand, SqlDataReader>.IsCommandCancellation(System.Data.Common.DbException failure) =>
       failure is SqlException sql && SqlExceptions.MsSql.IsCommandCancellation(sql);
 
-   bool IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand>.IsCommandCancellation(InvalidOperationException failure) =>
+   bool IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand, SqlDataReader>.IsCommandCancellation(InvalidOperationException failure) =>
       SqlExceptions.MsSql.IsCommandCancellation(failure);
 
    static IMsSqlConnectionPool CreateInstance(string connectionString) => CreateInstance(ConfiguredConnectionSource<SqlConnection, SqlConnectionStringBuilder>.For(connectionString, SqlConnection.ClearPool));
@@ -54,7 +54,7 @@ interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCo
    }
 
    public sealed class MsSqlConnectionPool(ConnectionSource<SqlConnection, SqlConnectionStringBuilder> connectionSource)
-      : DatabaseServerConnectionPool<ICompzeMsSqlConnection, SqlCommand>(connectionSource, () => ICompzeMsSqlConnection.Create(connectionSource)), IMsSqlConnectionPool
+      : DatabaseServerConnectionPool<ICompzeMsSqlConnection, SqlCommand, SqlDataReader>(connectionSource, () => ICompzeMsSqlConnection.Create(connectionSource)), IMsSqlConnectionPool
    {
       public ConnectionSource<SqlConnection, SqlConnectionStringBuilder> ConnectionSource { get; } = connectionSource;
 

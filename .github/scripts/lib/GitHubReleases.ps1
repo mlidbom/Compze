@@ -1,3 +1,5 @@
+. "$PSScriptRoot/GitHubReads.ps1"
+
 function GetReleaseAssets($Package, [string]$NupkgsPath) {
     @("nupkg", "snupkg") |
         ForEach-Object { Join-Path $NupkgsPath "$($Package.PackageName).$($Package.Version).$_" } |
@@ -7,8 +9,7 @@ function GetReleaseAssets($Package, [string]$NupkgsPath) {
 function GetOrCreateGitHubRelease($Package, [string]$Commit) {
     # GitHub's tag lookup in GraphQL includes drafts before their tag exists.
     $lookup = 'query($owner:String!, $repo:String!, $tag:String!) { repository(owner:$owner, name:$repo) { release(tagName:$tag) { isDraft } } }'
-    $exists = gh api graphql -f query=$lookup -F 'owner={owner}' -F 'repo={repo}' -f "tag=$($Package.Tag)" --jq '.data.repository.release != null'
-    if ($LASTEXITCODE -ne 0) { throw "Failed to look up release $($Package.Tag)" }
+    $exists = InvokeGitHubRead 'api', 'graphql', '-f', "query=$lookup", '-F', 'owner={owner}', '-F', 'repo={repo}', '-f', "tag=$($Package.Tag)", '--jq', '.data.repository.release != null'
     if ($exists -eq 'false') {
         $isPrerelease = $Package.Version.Contains('-')
         $notes = [IO.Path]::GetTempFileName()
@@ -22,9 +23,7 @@ function GetOrCreateGitHubRelease($Package, [string]$Commit) {
         }
     }
 
-    $details = gh release view $Package.Tag --json assets,targetCommitish,isDraft
-    if ($LASTEXITCODE -ne 0) { throw "Failed to read release $($Package.Tag)" }
-    $release = $details | ConvertFrom-Json
+    $release = InvokeGitHubRead 'release', 'view', $Package.Tag, '--json', 'assets,targetCommitish,isDraft' | ConvertFrom-Json
     if ($release.targetCommitish -ne $Commit) { throw "Release $($Package.Tag) targets $($release.targetCommitish), expected $Commit." }
     return $release
 }

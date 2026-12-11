@@ -28,6 +28,13 @@ static class ConsumerBuild
    static readonly ImmutableArray<string> TheSdksWarningsTheStructureBreaks = ["CA1715", "CA1034", "CA1812"];
    static readonly ImmutableArray<string> TheTeventStructureWarnings = [..Enumerable.Range(1, 14).Select(it => $"{WarningsOfTheTeventStructure}{it:D4}")];
 
+   /// <summary>
+   /// The warning of a taggregate's tevent interface that no class implements, CompzeTeventive0015, which this build leaves out: the<br/>
+   /// specifications of the other warnings declare tevent interfaces with no classes, of the rule each specifies. <see cref="ConsumerProject"/><br/>
+   /// gives it, for the specifications of it and of its code fix.
+   /// </summary>
+   const string TheWarningOfATeventInterfaceNoClassImplements = "CompzeTeventive0015";
+
    static readonly Lazy<ImmutableArray<DiagnosticAnalyzer>> Analyzers = new(TheSdksWarningsTheStructureBreaksAndThePackagesAnalyzers);
 
    const string TessagingImports = """
@@ -127,7 +134,8 @@ static class ConsumerBuild
          [CSharpSyntaxTree.ParseText(source, cancellationToken: cancellation)],
          [..TessagingAndTheRuntime, ..(referencesCompzeTeventive ? [CompzeTeventive] : Array.Empty<MetadataReference>()), ..otherAssemblies],
          new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable)
-           .WithSpecificDiagnosticOptions(TheSdksWarningsTheStructureBreaks.Concat(TheTeventStructureWarnings).Select(it => new KeyValuePair<string, ReportDiagnostic>(it, ReportDiagnostic.Warn))));
+           .WithSpecificDiagnosticOptions(TheSdksWarningsTheStructureBreaks.Concat(TheTeventStructureWarnings).Select(it => new KeyValuePair<string, ReportDiagnostic>(it, ReportDiagnostic.Warn))
+                                                                           .Append(new KeyValuePair<string, ReportDiagnostic>(TheWarningOfATeventInterfaceNoClassImplements, ReportDiagnostic.Suppress))));
       compilation.GetDiagnostics(cancellation).Where(it => it.Severity == DiagnosticSeverity.Error).Select(it => it.ToString()).Must().BeEmpty();
       return (source, compilation);
    }
@@ -160,7 +168,7 @@ static class ConsumerBuild
       var compzeTeventivesAnalyzers = AnalyzersIn(Path.Combine(AppContext.BaseDirectory, "Compze.Teventive.Analyzers.dll"));
       var compzeTessagingAbstractionsAnalyzers = AnalyzersIn(Path.Combine(AppContext.BaseDirectory, "Compze.Tessaging.Abstractions.Analyzers.dll"));
       sdkAnalyzers.Must().NotBeEmpty();
-      compzeTeventivesAnalyzers.Must().HaveCount(4);
+      compzeTeventivesAnalyzers.Must().HaveCount(6);
       compzeTessagingAbstractionsAnalyzers.Must().HaveCount(2);
       return [..sdkAnalyzers, ..compzeTeventivesAnalyzers, ..compzeTessagingAbstractionsAnalyzers];
    }

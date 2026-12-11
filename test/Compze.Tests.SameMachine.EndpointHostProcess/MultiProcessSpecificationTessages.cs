@@ -35,17 +35,35 @@ public class TommandSentToTheEndpointHostProcess : Remotable.ExactlyOnce.Tommand
 /// <see cref="TommandSentToTheEndpointHostProcess"/> — the child→parent leg, proving the child discovered the parent through the registry.</summary>
 public class TommandSentBackToTheSpecificationProcess : Remotable.ExactlyOnce.Tommand;
 
-///<summary>The best-effort tevent the specification process publishes — the parent→child leg of the guarantee-free multi-process<br/>
-/// conversation: a plain <see cref="IRemotableTevent"/>, crossing the wire best-effort with no database in either process.</summary>
-public interface IBestEffortTeventPublishedByTheSpecificationProcess : IRemotableTevent;
+///<summary>What the specification process publishes in the multi-process conversation: plain <see cref="IRemotableTevent"/>s,<br/>
+/// crossing the wire best-effort with no database in either process.</summary>
+public interface ISpecificationProcessTevent : IRemotableTevent
+{
+   ///<summary>The best-effort tevent the specification process publishes — the parent→child leg of the guarantee-free<br/>
+   /// multi-process conversation.</summary>
+   interface Published : ISpecificationProcessTevent;
+}
 
-public class BestEffortTeventPublishedByTheSpecificationProcess : IBestEffortTeventPublishedByTheSpecificationProcess;
+public class BestEffortTeventPublishedByTheSpecificationProcess : ISpecificationProcessTevent.Published;
 
-///<summary>The best-effort tevent the endpoint host process publishes when it handles<br/>
-/// <see cref="IBestEffortTeventPublishedByTheSpecificationProcess"/> — the child→parent leg, proving the child discovered the parent through the registry.</summary>
-public interface IBestEffortTeventPublishedByTheEndpointHostProcess : IRemotableTevent;
+///<summary>What the endpoint host process publishes in the multi-process conversation: plain <see cref="IRemotableTevent"/>s,<br/>
+/// crossing the wire best-effort.</summary>
+public interface IEndpointHostProcessTevent : IRemotableTevent
+{
+   ///<summary>The best-effort tevent the endpoint host process publishes when it handles <see cref="ISpecificationProcessTevent.Published"/><br/>
+   /// — the child→parent leg, proving the child discovered the parent through the registry.</summary>
+   interface PublishedInReply : IEndpointHostProcessTevent;
 
-public class BestEffortTeventPublishedByTheEndpointHostProcess : IBestEffortTeventPublishedByTheEndpointHostProcess;
+   ///<summary>A numbered best-effort tevent that the endpoint host process publishes when the specification tells it to<br/>
+   /// (<see cref="Program.BestEffortPublisherComposition"/>): what a specification of a publisher handing over from one process to<br/>
+   /// another orders the tevents of the two processes by.</summary>
+   interface NumberPublished : IEndpointHostProcessTevent
+   {
+      int Number { get; }
+   }
+}
+
+public class BestEffortTeventPublishedByTheEndpointHostProcess : IEndpointHostProcessTevent.PublishedInReply;
 
 ///<summary>The tuery the specification process executes against the endpoint host process — the typermedia leg of the<br/>
 /// database-less multi-process conversation: the answering endpoint is found through the shared registry, never by a configured address.</summary>
@@ -76,15 +94,7 @@ public class VoidTommandPostedByTheSpecificationProcess : Remotable.AtMostOnce.A
 /// caller's cancel. What a caller's deadline and cancel are specified with.</summary>
 public class TueryTheEndpointHostProcessNeverAnswers : Remotable.NonTransactional.Tueries.Tuery<AnswerToTheTueryAskedByTheSpecificationProcess>;
 
-///<summary>A numbered best-effort tevent that the endpoint host process publishes when the specification tells it to<br/>
-/// (<see cref="Program.BestEffortPublisherComposition"/>): what a specification of a publisher handing over from one process to<br/>
-/// another orders the tevents of the two processes by.</summary>
-public interface INumberedTeventPublishedByTheEndpointHostProcess : IRemotableTevent
-{
-   int Number { get; }
-}
-
-public class NumberedTeventPublishedByTheEndpointHostProcess(int number) : INumberedTeventPublishedByTheEndpointHostProcess
+public class NumberedTeventPublishedByTheEndpointHostProcess(int number) : IEndpointHostProcessTevent.NumberPublished
 {
    public int Number { get; private set; } = number;
 }
@@ -107,17 +117,20 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<TommandSentBackToTheSpecificationProcess>("2c19b90b-93cd-4a0a-a4bd-4a19a11c7d29")
          .Map<ExternalStepInTheHostProcess>("3369020e-f5db-4a63-ad74-606c2baf4ac6")
          .Map<ScheduleDeadline>("9e1d114e-4824-4bd0-8784-0f5557e44c92")
-         .Map<IScheduledDeadline>("3d19854e-9951-46cf-aedf-bd086f8f97fa")
+         .Map<IDeadlineTevent>("9dc77ea8-3629-45d9-bbf3-705cc68eaeaf")
+         .Map<IDeadlineTevent.Elapsed>("3d19854e-9951-46cf-aedf-bd086f8f97fa")
          .Map<ScheduledDeadline>("0fae4a0f-711a-4cdc-918e-dbb56dc91f34")
-         .Map<IBestEffortTeventPublishedByTheSpecificationProcess>("9e4f6c1d-2a8b-4b53-8f6a-71d90c24e5b7")
+         .Map<ISpecificationProcessTevent>("a7ad0a87-74f9-4299-9911-33835c59f9eb")
+         .Map<ISpecificationProcessTevent.Published>("9e4f6c1d-2a8b-4b53-8f6a-71d90c24e5b7")
          .Map<BestEffortTeventPublishedByTheSpecificationProcess>("d17b3e58-4c96-4f02-9d3b-8a65f1c40e29")
-         .Map<IBestEffortTeventPublishedByTheEndpointHostProcess>("4b82d9f6-7e15-4a6c-b0d8-3c59e21a7f84")
+         .Map<IEndpointHostProcessTevent>("039e537c-194f-4cd8-b055-6f7fa9c7ffa1")
+         .Map<IEndpointHostProcessTevent.PublishedInReply>("4b82d9f6-7e15-4a6c-b0d8-3c59e21a7f84")
          .Map<BestEffortTeventPublishedByTheEndpointHostProcess>("f3a61c07-95d4-4e38-a2b7-60c8d51e94f3")
          .Map<TueryAskedByTheSpecificationProcess>("8c5e02d9-46b7-4f1a-9e83-27d1b60c48f5")
          .Map<TommandWithAResultPostedByTheSpecificationProcess>("edbc4e7f-8523-475c-badf-29092049773f")
          .Map<VoidTommandPostedByTheSpecificationProcess>("e05edacc-a613-4442-bc71-39af2e6b4a0a")
          .Map<TueryTheEndpointHostProcessNeverAnswers>("9605d94a-961f-4204-b2cb-2ae37b9b9763")
-         .Map<INumberedTeventPublishedByTheEndpointHostProcess>("5c1e7a93-2f48-4d6b-9e0a-8b37f6d21c45")
+         .Map<IEndpointHostProcessTevent.NumberPublished>("5c1e7a93-2f48-4d6b-9e0a-8b37f6d21c45")
          .Map<NumberedTeventPublishedByTheEndpointHostProcess>("e8b4d2f1-6a39-4c57-b1e0-93f7a2c58d16")
          .Map<TueryTheSpecificationProcessAnswers>("1d9f6b3e-8c24-4a71-a5e8-6f02b9d47c3a")
          .Map<TueryAskingWhichProcessAnswers>("b6e1f4a8-3d27-4c95-8a0e-52c7d9f16e3b");

@@ -4,6 +4,14 @@ All notable changes to Compze.Sql.MySql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.14.4-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.13.9-alpha (was 0.13.8-alpha), Compze.Sql.Testing 0.13.4-alpha (was 0.13.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.14.3-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.13.8-alpha (was 0.13.7-alpha), Compze.Sql.Testing 0.13.3-alpha (was 0.13.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.14.2-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.13.7-alpha (was 0.13.6-alpha), Compze.Sql.Testing 0.13.2-alpha (was 0.13.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

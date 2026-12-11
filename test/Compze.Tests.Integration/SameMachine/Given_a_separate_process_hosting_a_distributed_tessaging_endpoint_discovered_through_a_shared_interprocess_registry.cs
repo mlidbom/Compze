@@ -81,7 +81,7 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
       protected override IReadOnlyList<EndpointId> RequiredPeers => [EndpointHostProcessEndpointIdentity.Id];
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IBestEffortTeventPublishedByTheEndpointHostProcess _) => _specification._replyTeventReceived.Set());
+         .ForTevent((IEndpointHostProcessTevent.PublishedInReply _) => _specification._replyTeventReceived.Set());
    }
 
    protected override async Task InitializeAsyncInternal()

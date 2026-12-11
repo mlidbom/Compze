@@ -28,7 +28,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       protected with_an_async_observer_that_still_has_published_tevents_to_observe()
       {
          ComposeContainerWithEngine(engine => engine
-            .ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent tevent) =>
+            .ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published tevent) =>
              {
                 await Task.Delay(TimeSpan.FromMilliseconds(50));
                 _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
@@ -80,7 +80,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
       {
          //Each observation takes two seconds, and the disposal begins once the first is under way, in a scope begun before the
          //disposal refuses new ones: so the other four are still queued when the disposal reaches the observers.
-         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent _) =>
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published _) =>
          {
             await _observersCalls.AwaitPassThroughAsync();
             await Task.Delay(TimeSpan.FromSeconds(2));
@@ -126,7 +126,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
 
       public when_a_unit_of_work_that_has_published_a_tevent_disposes_the_container()
       {
-         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberedTevent tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
+         ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
          _failureOfTheUnitOfWork = Invoking(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
                                    {
                                       unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(1));

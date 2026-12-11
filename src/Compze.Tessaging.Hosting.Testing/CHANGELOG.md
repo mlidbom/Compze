@@ -4,6 +4,31 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.20.7-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.18.6-alpha (was 0.18.5-alpha), Compze.Tessaging 0.48.5-alpha (was 0.48.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.20.6-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.18.5-alpha (was 0.18.4-alpha), Compze.Tessaging 0.48.4-alpha (was 0.48.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.20.5-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.18.4-alpha (was 0.18.3-alpha), Compze.Tessaging 0.48.3-alpha (was 0.48.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.20.4-alpha
+
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.33.0-internal (was 0.32.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.18.3-alpha (was 0.18.2-alpha), Compze.Tessaging 0.48.2-alpha (was 0.48.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.20.3-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.18.2-alpha (was 0.18.1-alpha), Compze.Tessaging 0.48.1-alpha (was 0.48.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.20.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.18.1-alpha (was 0.18.0-alpha), Compze.Tessaging 0.48.0-alpha (was 0.47.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.20.1-alpha
 
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.32.0-internal (was 0.30.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

@@ -27,7 +27,7 @@ sealed class ConfiguredConnectionSource<TConnection, TSettings> : ConnectionSour
    internal static ConfiguredConnectionSource<TConnection, TSettings> For(string connectionString, Action<TConnection> clearTheDriversPool) =>
       OfEachConnectionString.Locked(it => it.GetOrAdd(connectionString, constructor: () => new ConfiguredConnectionSource<TConnection, TSettings>(connectionString, clearTheDriversPool)));
 
-   internal override TConnection Open()
+   protected override TConnection OpenCore()
    {
       var connection = new TConnection { ConnectionString = _connectionString };
       try

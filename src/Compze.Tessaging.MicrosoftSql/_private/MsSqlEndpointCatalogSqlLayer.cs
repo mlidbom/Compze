@@ -55,11 +55,9 @@ partial class MsSqlEndpointCatalogSqlLayer(IMsSqlConnectionPool connectionFactor
    public async Task<string?> WhoAsksForTheProcessLockAsync(string lockName, CancellationToken cancellationToken) => await _processLocks.WhoAsksForAsync(lockName, cancellationToken).caf();
 
    async Task<IReadOnlyList<ITessagingSqlLayer.EndpointCatalogEntry>> EntriesAsync(string filterClause, Action<SqlCommand> addFilterParameter) =>
-      await _connectionFactory.UseCommandAsync(
-         async command =>
+      await _connectionFactory.ReadRowsAsync(
+         command =>
          {
-            var entries = new List<ITessagingSqlLayer.EndpointCatalogEntry>();
-
             command.SetCommandText(
                $"""
 
@@ -68,18 +66,8 @@ partial class MsSqlEndpointCatalogSqlLayer(IMsSqlConnectionPool connectionFactor
 
                 """);
             addFilterParameter(command);
-
-            var reader = await command.ExecuteReaderAsync().caf();
-            await using var _ = reader.caf();
-            while(await reader.ReadAsync().caf())
-            {
-               entries.Add(new ITessagingSqlLayer.EndpointCatalogEntry(
-                              endpointName: reader.GetString(0),
-                              endpointId: new EndpointId(reader.GetGuid(1))));
-            }
-
-            return entries;
-         }).caf();
+         },
+         reader => new ITessagingSqlLayer.EndpointCatalogEntry(endpointName: reader.GetString(0), endpointId: new EndpointId(reader.GetGuid(1)))).caf();
 
    public Task InitAsync()
    {

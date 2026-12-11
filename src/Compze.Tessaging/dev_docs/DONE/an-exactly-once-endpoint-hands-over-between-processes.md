@@ -107,7 +107,8 @@ stop (below, "Every stop keeps the lock until the endpoint is disposed"). The wa
 while the endpoint still starts, such as during long `WhenClaimed` work, interrupts the start. The start then throws
 `EndpointHandedOverDuringItsStartException`, internal, which says another process asked for the endpoint during the
 start, so the endpoint hands itself over instead of starting: an `OperationCanceledException`, which a concurrent stop
-of another kind still gives, would read as the caller's own cancellation. Its caller can't recover the endpoint, so the
+that the application asks for, by `StopAsync` or a disposal, still gives, would read as the caller's own cancellation. A
+fatal failure during the start no longer gives one either: see `fatal-failures-stop-the-endpoint.md`. Its caller can't recover the endpoint, so the
 type stays internal.
 
 The hand-over's stop is the stop `StopAsync` runs, with three differences:

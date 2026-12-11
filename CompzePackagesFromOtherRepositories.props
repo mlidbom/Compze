@@ -7,14 +7,14 @@
        refuse to leave such a package unreleased (.github/scripts/lib/ShippedDependencies.ps1). -->
   <PropertyGroup>
     <!-- mlidbom/Compze.DbPool: one version for all its packages. -->
-    <CompzeDbPoolVersion>0.31.0-alpha</CompzeDbPoolVersion>
+    <CompzeDbPoolVersion>0.31.1-alpha</CompzeDbPoolVersion>
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.13.0-beta</CompzeXUnitVersion>
     <CompzeMustVersion>0.15.0-alpha</CompzeMustVersion>
     <CompzeContractsVersion>0.7.3</CompzeContractsVersion>
     <CompzeUnitVersion>0.6.1-beta</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.6.1-beta</CompzeUnderscoreVersion>
-    <CompzeSystemCEVersion>0.2.0-beta</CompzeSystemCEVersion>
+    <CompzeSystemCEVersion>0.3.0-beta</CompzeSystemCEVersion>
     <!-- The Threading family: Threading, Threading.Interprocess and Threading.Testing. Compze.Threading.Interprocess requires its
          family's exact Compze.Threading, and comes into Compze's tests through DbPool's packages too, so Compze takes a new release
          of the family with a DbPool built on it. -->

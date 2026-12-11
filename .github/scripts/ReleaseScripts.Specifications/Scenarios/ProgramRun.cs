@@ -24,6 +24,15 @@ sealed class ProgramRun
       ["NO_COLOR"] = "1"
    };
 
+   /// <summary>
+   /// The variables that name the files through which GitHub Actions has a step's programs write to the job: its summary, the step's<br/>
+   /// outputs, and the environment, path and state of its later steps. No scenario's program inherits them. In a CI job each would<br/>
+   /// write to the job's own files, from every scenario running at once, which collide on them: "The process cannot access the file<br/>
+   /// … step_summary_… because it is being used by another process". A scenario that reads what a script writes to one gives it a file<br/>
+   /// of its own.
+   /// </summary>
+   static readonly IReadOnlyList<string> FilesOfTheGitHubActionsJob = ["GITHUB_STEP_SUMMARY", "GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STATE"];
+
    ProgramRun(int exitCode, IReadOnlyList<string> output, IReadOnlyList<string> errors)
    {
       ExitCode = exitCode;
@@ -53,6 +62,7 @@ sealed class ProgramRun
                          StandardErrorEncoding = Encoding.UTF8
                       };
       foreach(var argument in arguments) startInfo.ArgumentList.Add(argument);
+      foreach(var name in FilesOfTheGitHubActionsJob) startInfo.Environment.Remove(name);
       foreach(var (name, value) in EnvironmentOfEveryRun.Concat(environment ?? new Dictionary<string, string>())) startInfo.Environment[name] = value;
 
       var output = new List<string>();

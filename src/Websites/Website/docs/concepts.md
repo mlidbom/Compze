@@ -108,6 +108,10 @@ What lets tessages cross between the parts of a system that don't share a contai
 through which the other endpoints reach it, and an identity that stays the same across processes and restarts.
 See [Endpoints](~/Compze/Tessaging/_docs/endpoints.md).
 
+### Type id
+The GUID by which Compze stores and sends a type, which the type's assembly maps it to in its type mapper: a type renamed or
+moved keeps it, so what was stored and sent before still reads as that type. [Type ids](~/Compze/TypeIdentifiers/_docs/type-ids.md)
+
 ### Scheduled tevent
 A plain exactly-once tevent an endpoint commits to publish once its UTC clock reaches a specified time. The
 publishing endpoint keeps it in its inbox until then. Publication selects the subscribers.
@@ -133,3 +137,10 @@ tommand. [Tommand handler results](~/Compze/Tessaging/_docs/tommand-handler-resu
 APIs that are browsed much like a website. A typermedia API's tueries are its links, its tommands are its forms, and
 the resources they return carry the links and forms that lead on. Start with
 [Typermedia APIs](~/Compze/Tessaging/Typermedia/_docs/introduction.md).
+
+### Tapi
+The tessaging and typermedia API of one subsystem or domain, as types: the tommands and tueries it answers, the tevents
+it publishes for other parts of the system to subscribe to, and the values they carry, such as the resources its tueries
+answer with. A tapi is declared in an assembly of its own, so the code that talks to the subsystem compiles against the
+tapi and nothing else of the subsystem. An endpoint can serve more than one tapi.
+See [An application of two processes](~/Compze/Tessaging/_docs/on-one-machine.md#an-application-of-two-processes).

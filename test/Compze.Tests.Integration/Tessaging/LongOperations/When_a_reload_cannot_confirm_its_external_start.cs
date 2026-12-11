@@ -112,15 +112,15 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
       var reload = scope.TaggregateStoreUpdater().GetForUpdate<Reload>(tevent.Reload);
       switch(tevent)
       {
-         case ReloadStartTevent.Confirmed confirmed:
+         case IReloadStartTevent.Confirmed confirmed:
             reload.CompleteIfAwaiting(confirmed.Start);
             scope.OnCommittedSuccessfully(() => _confirmedReceipt.TrySetResult(confirmed.Receipt));
             break;
-         case ReloadStartTevent.Unconfirmed unconfirmed:
+         case IReloadStartTevent.Unconfirmed unconfirmed:
             reload.StopIfAwaiting(unconfirmed.Start);
             scope.OnCommittedSuccessfully(() => _stopped.TrySetResult());
             break;
-         case ReloadStartTevent.DeadlineElapsed deadline:
+         case IReloadStartTevent.DeadlineElapsed deadline:
             reload.StopIfAwaiting(deadline.Start);
             scope.OnCommittedSuccessfully(() => _deadlines[deadline.Start].TrySetResult());
             break;

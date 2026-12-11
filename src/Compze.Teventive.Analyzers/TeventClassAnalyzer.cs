@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Compze.Teventive.Analyzers._internal;
 using Compze.Teventive.Analyzers._private;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;

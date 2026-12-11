@@ -130,10 +130,10 @@ public class Given_an_endpoint_whose_stop_fails_retracting_its_address : Univers
 
       protected override void ObserveTevents(ITeventObservationRegistrar observe)
       {
-         if(_observerFailure != null) observe.ForTevent<IMyGreetingRequestedTevent>(FailToObserve);
+         if(_observerFailure != null) observe.ForTevent<IMyGreetingTevent.Requested>(FailToObserve);
       }
 
-      void FailToObserve(IMyGreetingRequestedTevent tevent, IScopeResolver scope) => throw _observerFailure!;
+      void FailToObserve(IMyGreetingTevent.Requested tevent, IScopeResolver scope) => throw _observerFailure!;
    }
 
    sealed class ComponentFailingToDispose : IDisposable

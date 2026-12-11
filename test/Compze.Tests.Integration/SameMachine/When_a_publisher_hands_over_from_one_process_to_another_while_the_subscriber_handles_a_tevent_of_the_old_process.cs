@@ -113,7 +113,7 @@ public class When_a_publisher_hands_over_from_one_process_to_another_while_the_s
          handle.ForTuery((TueryTheSpecificationProcessAnswers _) => new AnswerToTheTueryAskedByTheSpecificationProcess(answeredBy: SpecificationProcessEndpointIdentity.Name));
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) =>
-         handle.ForTevent(async (INumberedTeventPublishedByTheEndpointHostProcess it, IUnitOfWorkResolver _) =>
+         handle.ForTevent(async (IEndpointHostProcessTevent.NumberPublished it, IUnitOfWorkResolver _) =>
          {
             _specification._happenings.Add(Began(it.Number));
             if(it.Number == 1) await _specification._theHandlingOfTheOldProcesssTevent.Task.WaitAsync(Patience);

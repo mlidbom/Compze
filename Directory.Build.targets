@@ -19,9 +19,19 @@
   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true' And '$(MSBuildProjectName)' != 'Compze.Teventive' And '$(IsRoslynComponent)' != 'true'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Teventive.Analyzers/Compze.Teventive.Analyzers.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Teventive.CodeFixes/Compze.Teventive.CodeFixes.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true' And '$(MSBuildProjectName)' != 'Compze.Tessaging.Abstractions' And '$(IsRoslynComponent)' != 'true'">
     <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.Tessaging.Abstractions.Analyzers/Compze.Tessaging.Abstractions.Analyzers.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
+  </ItemGroup>
+  <!-- The same for Compze.TypeIdentifiers' package: the analyzer of a type that can be a value and has no type id, and its code fix,
+       which the IDE offers in Compze's own code too. -->
+  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true' And '$(MSBuildProjectName)' != 'Compze.TypeIdentifiers' And '$(IsRoslynComponent)' != 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.TypeIdentifiers.Analyzers/Compze.TypeIdentifiers.Analyzers.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/Compze.TypeIdentifiers.CodeFixes/Compze.TypeIdentifiers.CodeFixes.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
   </ItemGroup>
   <!-- Local dev pack: append timestamp suffix to avoid NuGet cache staleness.

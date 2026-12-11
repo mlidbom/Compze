@@ -15,8 +15,13 @@ function Get-CompzeReleaseRepositories {
     - Url: the repository on GitHub, as package manifests name it (without .git).
     - IsThisRepository: whether it is Compze's own repository, whose checkout DevScripts runs from.
     - GitDirectory: where DevScripts reads its files at a revision: this checkout for Compze's own; for each other, a bare
-      clone in the temporary folder, which C-Get-CompzeUpgradeReport clones and fetches. Not in this checkout: a worktree
-      holding another repository can't be removed until it is deleted.
+      clone in the temporary folder, which C-Get-CompzeUpgradeReport clones from Url and fetches. Not in this checkout: a
+      worktree holding another repository can't be removed until it is deleted. The release scripts' specifications point
+      git at stand-ins for these repositories, with git's url.<base>.insteadOf (ReleaseScripts.Specifications'
+      GitHubStandIn).
+    - ReleaseDownloadsUrl: where its GitHub releases serve their assets, as <ReleaseDownloadsUrl>/<release tag>/<asset>:
+      GitHub's, or, when COMPZE_GITHUB_STAND_IN names one, the server that stands in for GitHub, as the release scripts'
+      specifications serve one, so that their scenarios never reach GitHub.
     - PackageIds: the packages it releases now. $null for Compze's own: each package with a project under its src/.
     - ReleaseTag: the tag of a package version's release, {PackageId} and {Version} standing for the package's, and
       {ReleaseFamily} for the release family it is released in; $null for a repository that tags no releases.
@@ -33,13 +38,17 @@ function Get-CompzeReleaseRepositories {
     - ReleaseChecks: what its releases check, as a sentence for C-Get-CompzeUpgradeReport.
 
     .OUTPUTS
-    Objects with Name, Url, IsThisRepository, GitDirectory, PackageIds, ReleaseTag, ReleaseFamilies, ChangelogPaths,
-    PackagesCheckedTogetherBy, BindingCheckedVersionsAsset and ReleaseChecks
+    Objects with Name, Url, IsThisRepository, GitDirectory, ReleaseDownloadsUrl, PackageIds, ReleaseTag, ReleaseFamilies,
+    ChangelogPaths, PackagesCheckedTogetherBy, BindingCheckedVersionsAsset and ReleaseChecks
     #>
     [CmdletBinding()]
     param()
 
     function CloneDirectory([string]$Name) { return Join-Path ([System.IO.Path]::GetTempPath()) "compze-release-repositories/$Name.git" }
+
+    $gitHub = 'https://github.com'
+    $gitHubOrItsStandIn = if ($env:COMPZE_GITHUB_STAND_IN) { $env:COMPZE_GITHUB_STAND_IN.TrimEnd('/') } else { $gitHub }
+    function ReleaseDownloadsUrl([string]$Url) { return "$($gitHubOrItsStandIn)$($Url.Substring($gitHub.Length))/releases/download" }
 
     # The release families of Compze.Utilities: package id to the family it is released in, named after its lead package.
     $utilitiesReleaseFamilies = @{
@@ -56,7 +65,7 @@ function Get-CompzeReleaseRepositories {
         'Compze.Threading.Testing'      = 'Compze.Threading'
     }
 
-    return @(
+    $repositories = @(
         [PSCustomObject]@{
             Name                        = 'Compze'
             Url                         = 'https://github.com/mlidbom/Compze'
@@ -128,4 +137,6 @@ function Get-CompzeReleaseRepositories {
             ReleaseChecks               = 'Compze.Build.InternalizedSourceReferences checks no other Compze packages beside its own'
         }
     )
+    foreach ($repository in $repositories) { $repository | Add-Member -NotePropertyName ReleaseDownloadsUrl -NotePropertyValue (ReleaseDownloadsUrl $repository.Url) }
+    return $repositories
 }

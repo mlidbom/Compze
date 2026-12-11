@@ -1,4 +1,4 @@
-using AccountManagement.API.ValidationAttributes;
+using AccountManagement.Tapi.ValidationAttributes;
 using AccountManagement.Tests.Unit.UI.Tommands.UserTommands;
 using Compze.Tests.Infrastructure;
 using Compze.Must;

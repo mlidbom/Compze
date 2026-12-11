@@ -40,11 +40,12 @@ nothing, is noticed within a second.
 This application's indexer process reports its progress to its desktop process, with best-effort tevents: neither
 process stores anything, so neither needs a database.
 
-The tevents, and the identities of the two endpoints, are in an assembly both processes reference. An endpoint's
-identity is a type of its own here, rather than its declaration, because the indexer refers to the desktop's endpoint,
-which only the desktop process declares:
+The tevents, and the identities of the two endpoints, are in a [tapi](~/docs/concepts.md#tapi) both processes
+reference, an assembly that needs only Compze.Tessaging.Abstractions. An endpoint's identity is a type of its own here,
+rather than its declaration, because the indexer refers to the desktop's endpoint, which only the desktop process
+declares:
 
-[!code-csharp[](on-one-machine.cs#shared_contracts)]
+[!code-csharp[](on-one-machine.cs#tapi)]
 
 Both processes run their endpoints in the same environment:
 

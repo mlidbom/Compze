@@ -35,7 +35,7 @@ public class Given_a_generic_host_whose_container_composes_a_LocalTessagingEngin
       public after_the_host_has_run_and_is_disposed_without_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe()
       {
          var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-         builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberedTevent tevent) =>
+         builder.Registrar.LocalTessagingEngine(engine => engine.ObserveTevents(observe => observe.ForTevent(async (IMyNumberTevent.Published tevent) =>
          {
             await Task.Delay(TimeSpan.FromMilliseconds(50));
             _observedSequenceNumbers.Enqueue(tevent.SequenceNumber);
