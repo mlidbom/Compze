@@ -21,10 +21,6 @@ function Get-PublicApiComparison {
     The projects to compare, by name, wildcards allowed. Defaults to the Compze projects under src with changed files: since
     the merge-base, or, with SinceRelease, the packages changed since their last release, and those never released.
 
-    .PARAMETER IncludeExtensionBlockMembers
-    Compares the members of C# 14 extension blocks too, which DocFX skips, read from the built assemblies. Without it, the
-    changed files that hold extension blocks are returned instead, for a reader to compare with git diff.
-
     .OUTPUTS
     One object:
     - Description: what was compared with what, as a sentence.
@@ -37,10 +33,9 @@ function Get-PublicApiComparison {
       Changes are a type's: its Declaration, $null when it didn't change, or its Before and Now; and its Members, each a
       Change, removed, changed or added, with its Before and Now.
     - Unchanged: the projects compared whose public API didn't change.
-    - FilesWithExtensionBlocks: without IncludeExtensionBlockMembers, the changed files of the projects compared that hold
-      extension blocks, on either side; none with it.
     Each type and member is an object of DocFX's: Uid, Kind, Parent, FullName, Assembly, Namespace, SourcePath, Declaration,
-    and IsExtensionBlockMember. None when no project is to be compared: then Projects and Unchanged are empty.
+    and IsExtensionBlockMember: a member of a C# 14 extension block, which DocFX skips, is read from the built assembly
+    instead. None when no project is to be compared: then Projects and Unchanged are empty.
     #>
     [CmdletBinding(DefaultParameterSetName = 'AgainstBase')]
     param(
@@ -49,8 +44,7 @@ function Get-PublicApiComparison {
         [Parameter(ParameterSetName = 'SinceRelease', Mandatory = $true)]
         [switch]$SinceRelease,
         [string]$Head,
-        [string[]]$Projects,
-        [switch]$IncludeExtensionBlockMembers
+        [string[]]$Projects
     )
 
     $ErrorActionPreference = 'Stop'
@@ -93,17 +87,6 @@ function Get-PublicApiComparison {
         }
     }
 
-    # DocFX skips the members of C# 14 extension blocks: its pull request 10943 made it skip them rather than fail. So,
-    # unless they are read from the built assemblies (AddExtensionBlockMembers), the changed files that hold extension
-    # blocks, on either side, are named, for their members to be compared from the source. A project never released has no
-    # side to compare with, so all of its files count as changed.
-    function ChangedFilesWithExtensionBlocks([string]$since, [string[]]$projectNames) {
-        $pathspecs = @($projectNames | ForEach-Object { "src/$_" })
-        $paths = if ($since) { ChangedPaths $since $pathspecs } elseif ($Head) { Invoke-Git ls-tree -r --name-only $Head '--' @pathspecs } else { Invoke-Git ls-files '--' @pathspecs }
-        $paths | Where-Object { $_ -like '*.cs' } | Sort-Object -Unique |
-            Where-Object { ($since -and (HasExtensionBlock (SourceAt $since $_))) -or (HasExtensionBlock (SourceAt $Head $_)) }
-    }
-
     # A file of a commit, or of the working tree when the commit is empty.
     function SourceAt([string]$commit, [string]$path) {
         if (-not $commit) {
@@ -115,8 +98,6 @@ function Get-PublicApiComparison {
         if ($LASTEXITCODE -ne 0) { return '' }
         (Invoke-Git show "$($commit):$path") -join "`n"
     }
-
-    function HasExtensionBlock([string]$source) { $source -match '(?m)^\s*extension\s*[<(]' }
 
     # A file of the head side: of the commit Head, or of the working tree.
     function SourceAtHead([string]$path) { SourceAt $Head $path }
@@ -185,7 +166,7 @@ function Get-PublicApiComparison {
         foreach ($item in $api.Values) {
             if ($item.SourcePath) { $item.SourcePath = [System.IO.Path]::GetRelativePath($root, $item.SourcePath) -replace '\\', '/' }
         }
-        if ($IncludeExtensionBlockMembers) { AddExtensionBlockMembers $api @($existing | ForEach-Object { BuiltAssembly $root $_ }) }
+        AddExtensionBlockMembers $api @($existing | ForEach-Object { BuiltAssembly $root $_ })
         $api
     }
 
@@ -610,7 +591,7 @@ function Get-PublicApiComparison {
         $baseSides = @([pscustomobject]@{ Commit = $mergeBase; Projects = $projectNames })
         $description = "$headDescription, against its merge-base with $Base ($($mergeBase.Substring(0, 9)))"
     }
-    if ($projectNames.Count -eq 0) { return [pscustomobject]@{ Description = $description; Releases = $releaseTags; Projects = @(); Unchanged = @(); FilesWithExtensionBlocks = @() } }
+    if ($projectNames.Count -eq 0) { return [pscustomobject]@{ Description = $description; Releases = $releaseTags; Projects = @(); Unchanged = @() } }
 
     $workRoot = Join-Path ([System.IO.Path]::GetTempPath()) "C-Compare-PublicApi-$PID"
     $headFolder = Join-Path $workRoot 'head'
@@ -628,11 +609,7 @@ function Get-PublicApiComparison {
         $headApi = PublicApiOf $headRoot $projectNames (Join-Path $workRoot 'head-docfx')
 
         $comparison = Comparison $baseApi $headApi $projectNames $fileRenames.ToArray()
-        $filesWithExtensionBlocks = if ($IncludeExtensionBlockMembers) { @() } else {
-            $neverReleased = @($projectNames | Where-Object { $SinceRelease -and -not $releaseTags[$_] })
-            @(@($baseSides | ForEach-Object { ChangedFilesWithExtensionBlocks $_.Commit $_.Projects }) + @(if ($neverReleased) { ChangedFilesWithExtensionBlocks '' $neverReleased }) | Sort-Object -Unique)
-        }
-        [pscustomobject]@{ Description = $description; Releases = $releaseTags; Projects = $comparison.Projects; Unchanged = $comparison.Unchanged; FilesWithExtensionBlocks = $filesWithExtensionBlocks }
+        [pscustomobject]@{ Description = $description; Releases = $releaseTags; Projects = $comparison.Projects; Unchanged = $comparison.Unchanged }
     }
     finally {
         foreach ($folder in $baseFolders) { Remove-CheckOut $folder }

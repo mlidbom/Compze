@@ -29,6 +29,10 @@ public abstract class EndpointStartSpecification : UniversalTestBase
 
    protected IReadOnlyList<EndpointAddress> AddressesAnnouncedInTheRegistry => [..Registry.ServerEndpointAddresses];
 
+   ///<summary>Another instance of <see cref="Registry"/>, opened as another process would open it: what is announced to it, <see cref="Registry"/><br/>
+   /// reads, and disposing it leaves <see cref="Registry"/> open. The caller disposes it, before the specification is disposed.</summary>
+   protected InterprocessEndpointRegistry OpenAnotherInstanceOfTheRegistry() => _registry.OpenAnotherInstance();
+
    protected override async Task DisposeAsyncInternal()
    {
       foreach(var endpoint in Enumerable.Reverse(_endpoints)) await endpoint.DisposeAsync();

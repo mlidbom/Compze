@@ -94,25 +94,31 @@ public class EndpointHost : IEndpointHost
 
       var starts = ActOnEachEndpoint.Run("start", _endpoints, endpoint => endpoint.StartAsync(cancellationToken));
       await starts.EndAsync().caf();
-      if(!starts.Succeeded && cancellationToken.IsCancellationRequested)
-         await StopEveryEndpointOfTheCancelledStartAsync(starts, cancellationToken).caf();
+      if(!starts.Succeeded) throw await UnwindTheStartAsync(starts, cancellationToken).caf();
 
-      if(!starts.Succeeded) throw FailedActOfAnEndpoint.AsOne(starts.Failures);
       _isStarted = true;
       _stoppingTheOtherEndpointsOnAFatalFailure = StopTheOtherEndpointsWhenOneFailsAsync([.._endpoints]);
    }
 
-   ///<summary>Stops every endpoint once the host's start has been cancelled, those whose own start had completed too, so that a<br/>
-   /// cancelled start leaves no endpoint running. Then throws: the failures of the endpoints' <paramref name="starts"/> and stops,<br/>
-   /// or, with none, the cancellation.</summary>
-   async Task StopEveryEndpointOfTheCancelledStartAsync(ActOnEachEndpoint starts, CancellationToken cancellationToken)
+   ///<summary>Unwinds a start that failed or was cancelled, so that it leaves no endpoint running: stops each endpoint whose own start<br/>
+   /// completed, gracefully unless <paramref name="cancellationToken"/> is cancelled. Each of the other endpoints left nothing of itself<br/>
+   /// running as its start ended (<see cref="IEndpoint.StartAsync"/>). Returns what ended the start, for the start to throw: the failures of the<br/>
+   /// endpoints' <paramref name="starts"/> and of the stops, or, when the start was cancelled and none failed, the cancellation.</summary>
+   async Task<Exception> UnwindTheStartAsync(ActOnEachEndpoint starts, CancellationToken cancellationToken)
    {
-      this.Log().Info("Stopping every endpoint: the host's start was cancelled");
-      var stops = ActOnEachEndpoint.Run("stop", _endpoints, endpoint => endpoint.StopAsync(cancellationToken));
+      var wasCancelled = cancellationToken.IsCancellationRequested;
+      this.Log().Info($"Stopping the endpoints that started: the host's start {(wasCancelled ? "was cancelled" : "failed")}");
+      var stops = ActOnEachEndpoint.Run("stop", starts.EndpointsWhoseActSucceeded, endpoint => endpoint.StopAsync(cancellationToken));
       await stops.EndAsync().caf();
-      FailedActOfAnEndpoint[] failures = [..starts.Failures.Concat(stops.Failures).Where(it => !it.WasCancelled).DistinctBy(it => it.Failure)];
-      if(failures.Length > 0) throw FailedActOfAnEndpoint.AsOne(failures, whatHappenedFirst: "The host's start was cancelled");
-      throw new OperationCanceledException("The host's start was cancelled, and its endpoints have stopped.", cancellationToken);
+      return wasCancelled ? WhatEndedTheCancelledStart() : FailedActOfAnEndpoint.AsOne([..starts.Failures, ..stops.Failures]);
+
+      Exception WhatEndedTheCancelledStart()
+      {
+         FailedActOfAnEndpoint[] failures = [..starts.Failures.Concat(stops.Failures).Where(it => !it.WasCancelled)];
+         return failures.Length > 0
+                   ? FailedActOfAnEndpoint.AsOne(failures, whatHappenedFirst: "The host's start was cancelled")
+                   : new OperationCanceledException("The host's start was cancelled, and its endpoints have stopped.", cancellationToken);
+      }
    }
 
    ///<summary>Requests a stop of the other endpoints on the first failure. A fatal failure with work still running<br/>
@@ -172,7 +178,8 @@ public class EndpointHost : IEndpointHost
          async Task DisposeEndpointAsync(Endpoint endpoint)
          {
             //A stop this starts is the host's disposal's, so the endpoint's disposal below throws what it fails on. A stop
-            //started before, by the endpoint's own StopAsync or by a fatal failure, was reported there or by its Stopped task.
+            //started before, by the endpoint's own StopAsync, by the host's start that failed or by a fatal failure, was reported
+            //there or by its Stopped task.
             var stop = endpoint.StopForDisposalAsync();
             await stop.caf(ConfigureAwaitOptions.SuppressThrowing);
             if(!endpoint.StoppingFinished.IsCompleted)
