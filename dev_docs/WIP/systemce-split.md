@@ -18,7 +18,7 @@ Whether a consumer uses a type today doesn't decide it. It tells which of the st
 
 ## What moves
 
-The column *Outside Compze* counts uses in Royder, Deskmancer, JAStudio, the tooling (`~/.claude/src`) and
+The column *Outside Compze* counts uses in Royder, Deskmancer, JAStudio, the tooling (Cloyt, `C:\Dev\Cloyt`) and
 Compze.Utilities, in the files that import a SystemCE namespace. It is a rough count by regex, so a namesake from another
 library in the same file counts too.
 

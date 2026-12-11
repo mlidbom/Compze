@@ -82,5 +82,5 @@
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
 
-# The index of the memory its aigents share: each line stands alone (~/.claude/dev_docs/raigents.md).
+# The index of the memory its aigents share: each line stands alone (Cloyt's dev_docs/raigents.md, in mlidbom/Cloyt).
 /.aigents/memory/MEMORY.md merge=union

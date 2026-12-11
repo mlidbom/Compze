@@ -35,10 +35,11 @@ function C-Compare-PublicApi {
     that only names a paired type is not listed as changed. A type that nothing pairs is listed as removed, and what
     replaced it as added.
 
-    DocFX doesn't see everything, and the report says what it misses: it skips the members of C# 14 extension blocks, so
-    the report names the changed files that hold such blocks, to compare with git diff, or, with
-    IncludeExtensionBlockMembers, compares them too. It doesn't list the constructor C# gives a class that declares none,
-    so the command adds it, marked "(implicit)".
+    DocFX doesn't see everything, so the command adds what it misses:
+    - The members of C# 14 extension blocks, which DocFX skips. They are read from the built assemblies, and listed under
+      the static class that declares them, declared as extension(<receiver>) <member>, without their nullable
+      annotations and constraints.
+    - The constructor C# gives a class that declares none, marked "(implicit)".
 
     The work is done by Internals/Get-PublicApiComparison.ps1, which C-Find-ConsumersTheReleaseMayBreak reads the changes
     from too.
@@ -57,11 +58,6 @@ function C-Compare-PublicApi {
     .PARAMETER Projects
     The projects to compare, by name, wildcards allowed. Defaults to the Compze projects under src with changed files; with
     SinceRelease, to the packages whose files changed since their last release, and those never released.
-
-    .PARAMETER IncludeExtensionBlockMembers
-    Compare the members of C# 14 extension blocks too, which DocFX skips: they are read from the built assemblies, and listed
-    under the static class that declares them, declared as extension(<receiver>) <member>, without their nullable
-    annotations and constraints.
 
     .PARAMETER OutFile
     Where to write the report, as markdown. Defaults to writing it to the output.
@@ -85,7 +81,6 @@ function C-Compare-PublicApi {
         [switch]$SinceRelease,
         [string]$Head,
         [string[]]$Projects,
-        [switch]$IncludeExtensionBlockMembers,
         [string]$OutFile
     )
 
@@ -109,14 +104,7 @@ function C-Compare-PublicApi {
         $report = [System.Collections.Generic.List[string]]::new()
         $report.Add("# Public API changes: $($comparison.Description)")
         $report.Add('')
-        $source = if ($IncludeExtensionBlockMembers) { ', and, for the members of C# 14 extension blocks, which DocFX skips, from the built assemblies' } else { '' }
-        $report.Add("Made by C-Compare-PublicApi, from the declarations DocFX's metadata step gives each public and protected type and member$source. A method whose parameter types changed is listed as one removed and one added, unless the only change is a paired type's new name. A type that moved to another namespace or project, or was renamed, is listed as moved or renamed, under the project it's in now, with the evidence that pairs it with what it was. A type that nothing pairs is listed as removed, and what replaced it as added.")
-        if ($comparison.FilesWithExtensionBlocks.Count -gt 0) {
-            $report.Add('')
-            $report.Add('**Not in this report: the members of C# 14 extension blocks.** DocFX skips them (its pull request 10943 made it skip them rather than fail), so compare them with git diff. These changed files hold extension blocks:')
-            $report.Add('')
-            foreach ($file in $comparison.FilesWithExtensionBlocks) { $report.Add("- ``$file``") }
-        }
+        $report.Add("Made by C-Compare-PublicApi, from the declarations DocFX's metadata step gives each public and protected type and member, and, for the members of C# 14 extension blocks, which DocFX skips, from the built assemblies. A method whose parameter types changed is listed as one removed and one added, unless the only change is a paired type's new name. A type that moved to another namespace or project, or was renamed, is listed as moved or renamed, under the project it's in now, with the evidence that pairs it with what it was. A type that nothing pairs is listed as removed, and what replaced it as added.")
         if ($comparison.Releases.Count -gt 0) {
             $report.Add('')
             $report.Add('Each package is compared with its last release:')
@@ -182,7 +170,7 @@ function C-Compare-PublicApi {
         $report
     }
 
-    $comparisonArguments = @{ Head = $Head; Projects = $Projects; IncludeExtensionBlockMembers = $IncludeExtensionBlockMembers }
+    $comparisonArguments = @{ Head = $Head; Projects = $Projects }
     if ($SinceRelease) { $comparisonArguments.SinceRelease = $true } else { $comparisonArguments.Base = $Base }
     $comparison = Get-PublicApiComparison @comparisonArguments
     if ($comparison.Projects.Count + $comparison.Unchanged.Count -eq 0) {

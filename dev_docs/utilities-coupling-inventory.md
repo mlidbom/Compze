@@ -76,7 +76,7 @@ reference it directly: shipped libraries (`src/`), test sprojs (`test/`), and th
 - **Must depends on Threading** for one `IMonitor` (`MustSerialization`, guarding rule registration) and one `caf()`. So
   Must can move only with or after Threading.
 - **Outside Compze,** MachineStalls, Mavalonia and ClaudeSymbolLinker use only utilities of Compze's packages; Deskmancer,
-  JAStudio and the tooling in `~/.claude` use utilities and Compze's frameworks both; DbPool uses Threading,
+  JAStudio and the tooling, Cloyt, use utilities and Compze's frameworks both; DbPool uses Threading,
   Threading.Interprocess, and in its specifications Must, xUnitBDD, xUnitMatrix and Threading.Testing.
 
 ### InternalsVisibleTo, and which internal members cross

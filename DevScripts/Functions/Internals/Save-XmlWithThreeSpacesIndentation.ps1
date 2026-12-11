@@ -9,7 +9,10 @@ function Save-XmlWithThreeSpacesIndentation {
     Saves an XmlDocument to a file with three-space indentation to match the project's formatting standards.
     Uses XmlWriterSettings to configure the indentation directly, avoiding the need for post-processing
     and preventing file locking issues with Visual Studio.
-    
+
+    An existing file keeps its line endings, CRLF when it has any and LF otherwise; a new file gets LF. The XmlWriter's
+    own default is the platform's newline, which wrote CRLF on Windows into the LF files of Compze's checkouts.
+
     .PARAMETER Xml
     The XmlDocument to save
     
@@ -32,7 +35,8 @@ function Save-XmlWithThreeSpacesIndentation {
     $settings.IndentChars = "   "  # Three spaces
     $settings.Encoding = [System.Text.Encoding]::UTF8
     $settings.OmitXmlDeclaration = $true  # .csproj files don't have XML declarations
-    
+    $settings.NewLineChars = if ((Test-Path -LiteralPath $Path) -and [IO.File]::ReadAllText((Resolve-Path -LiteralPath $Path)).Contains("`r`n")) { "`r`n" } else { "`n" }
+
     # Create the XML writer and save
     $writer = [System.Xml.XmlWriter]::Create($Path, $settings)
     try {

@@ -10,8 +10,8 @@ function C-Find-ConsumersTheReleaseMayBreak {
     internal, when the announcement had said that Deskmancer needed no change.
 
     The release is the packages whose version at the commit is not one released before it: each released package is
-    compared with its last release, as C-Compare-PublicApi -SinceRelease -IncludeExtensionBlockMembers compares it, which
-    builds them at both commits. A package never released before can break nothing, and is only named.
+    compared with its last release, as C-Compare-PublicApi -SinceRelease compares it, which builds them at both commits. A
+    package never released before can break nothing, and is only named.
 
     What can break a consumer's build:
     - a type removed, made internal included, or moved to another namespace or project, or renamed;
@@ -48,8 +48,8 @@ function C-Find-ConsumersTheReleaseMayBreak {
     Create Releases has already released and tagged works as well.
 
     .PARAMETER Repositories
-    The repositories to search. Defaults to the main checkouts of the repositories beside Compze's main checkout, and the
-    tooling's, ~/.claude (Get-RepositoriesBesideCompze).
+    The repositories to search. Defaults to the main checkouts of the repositories beside Compze's main checkout
+    (Get-RepositoriesBesideCompze).
 
     .PARAMETER OutFile
     Where to write the report, as Markdown. Defaults to writing it to the output.
@@ -266,7 +266,7 @@ function C-Find-ConsumersTheReleaseMayBreak {
     })
     $releasedBefore = @($released | Where-Object LastRelease)
 
-    $comparison = if ($releasedBefore.Count -gt 0) { Get-PublicApiComparison -SinceRelease -Head $commitId -Projects @($releasedBefore.PackageId) -IncludeExtensionBlockMembers } else { $null }
+    $comparison = if ($releasedBefore.Count -gt 0) { Get-PublicApiComparison -SinceRelease -Head $commitId -Projects @($releasedBefore.PackageId) } else { $null }
     $changesOfEachPackage = @{}
     foreach ($package in $released) { $changesOfEachPackage[$package.PackageId] = @() }
     foreach ($project in @(if ($comparison) { $comparison.Projects })) { $changesOfEachPackage[$project.Project] = @(BreakingChangesOf $project) }
@@ -290,7 +290,7 @@ function C-Find-ConsumersTheReleaseMayBreak {
     $report = [System.Collections.Generic.List[string]]::new()
     $report.Add("# What the release at $($commitId.Substring(0, 9)) can break in its consumers")
     $report.Add('')
-    $report.Add('Made by C-Find-ConsumersTheReleaseMayBreak: what the release removes or changes in its packages'' public API that can break a consumer''s build, as C-Compare-PublicApi -SinceRelease -IncludeExtensionBlockMembers compares each package with its last release, and the lines of the consumers'' tracked source files that use it, found by its simple name: its help says how. A name that other code uses too finds that code as well.')
+    $report.Add('Made by C-Find-ConsumersTheReleaseMayBreak: what the release removes or changes in its packages'' public API that can break a consumer''s build, as C-Compare-PublicApi -SinceRelease compares each package with its last release, and the lines of the consumers'' tracked source files that use it, found by its simple name: its help says how. A name that other code uses too finds that code as well.')
     $report.Add('')
     $report.Add('## The release')
     $report.Add('')
