@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.48.5-alpha
+## 0.49.0-alpha
 
 - **New: a typermedia tommand whose handler runs outside any unit of work, as a tuery's does.** Declare it an `INonTransactionalTypermediaTommand`, and register its handler in the endpoint declaration's new `RegisterNonTransactionalTypermediaTommandHandlers` override, through `INonTransactionalTypermediaTommandHandlerRegistrar`, or through `ITypermediaHandlerRegistrar.NonTransactionalTommands`. A tommand that acts outside the database, such as starting a process or running Git, is then one call, answered when its handler returns, with no transaction around it to roll back after 45 seconds:
   - the handler runs in a fresh scope with no transaction, once for each post, and is never run again, not even after a deadlock;
@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - to record something before it acts, it executes a strictly-local tommand through `IIndependentLocalTypermediaNavigator`, which commits in a unit of work of its own.
 - **Breaking: `IRemotableTypermediaNavigator.Post` and `PostAsync`, and the extension methods `Post` and `PostOn` of `NavigationSpecificationTessageExtensions`, take an `IRemotableTypermediaTommand`,** the common base of both kinds of remotable typermedia tommand, instead of an `IAtMostOnceTypermediaTommand`. Code that posts compiles unchanged; code compiled against an earlier version that calls them must be compiled again.
 - **Registering, through `ITypermediaTommandHandlerRegistrar`, a handler for an `INonTransactionalTypermediaTommand`, or for an `IRemotableTypermediaTommand` that is neither kind, fails at registration, naming where it belongs.** So does registering a non-transactional handler for a tommand that must be handled transactionally.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.23.0-alpha (was 0.22.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.48.5-alpha
+
 - **The fatal failure of an endpoint that receives a tevent of a type it doesn't map says *tapi* where it said "contract assembly":** the tevent's type is new in a newer version of its tapi, the assembly that declares it, and the message says to upgrade the endpoint to that version of the tapi. `EndpointDeclaration<TIdentity>`'s doc comment says tapi too. Nothing else changed.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.22.1-alpha (was 0.22.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

@@ -4,11 +4,14 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.22.1-alpha
+## 0.23.0-alpha
 
 - **New: `INonTransactionalTypermediaTommand` and `INonTransactionalTypermediaTommand<TResult>`, with the base classes `Remotable.NonTransactional.Tommands.TypermediaTommand` and `TypermediaTommand<TResult>`: a typermedia tommand whose handler runs outside any transaction or unit of work,** for a tommand that acts outside the database, such as starting a process or running Git. Compze.Tessaging serves it.
 - **New: `IRemotableTypermediaTommand` and `IRemotableTypermediaTommand<TResult>`, the common base of `IAtMostOnceTypermediaTommand` and `INonTransactionalTypermediaTommand`:** what a typermedia navigator posts.
 - **Breaking: `NavigationSpecification.Post` and `NavigationSpecification<TResult>.Post` take an `IRemotableTypermediaTommand`,** instead of an `IAtMostOnceTypermediaTommand`, so that a navigation can post either kind. Code that posts compiles unchanged; code compiled against an earlier version that calls them must be compiled again.
+
+## 0.22.1-alpha
+
 - **Its documentation says *tapi* where it said "contracts assembly":** the assembly of a subsystem's tessages and the values they carry, which the code that converses with the subsystem compiles against, as [compze.net's Concepts](https://compze.net/docs/concepts.html#tapi) defines it. That is the package description, the README, and the doc comments of `NavigationSpecification`, `NavigationSpecification<TResult>` and `IEndpointIdentity`. Nothing else changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.33.0-internal (was 0.32.0-internal), Compze.TypeIdentifiers 0.12.1-alpha (was 0.11.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
