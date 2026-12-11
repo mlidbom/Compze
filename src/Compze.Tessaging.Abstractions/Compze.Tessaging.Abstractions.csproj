@@ -6,7 +6,7 @@
     <Version>0.22.0-alpha</Version>
     <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
     <NoWarn>CS1591</NoWarn>
-    <Description>The tessage type system: the ITessage hierarchy Compze routes by type — tevents, tommands and tueries, the delivery-guarantee and transactional markers that classify them, the base types implementing them, and the validation holding tessage types to those rules; and the endpoint identities and typermedia navigation specifications a contracts assembly names. Depend on this to declare an application's tessages, name its endpoints and publish its navigations without depending on the Tessaging engine that delivers them.</Description>
+    <Description>The tessage type system: the ITessage hierarchy Compze routes by type — tevents, tommands and tueries, the delivery-guarantee and transactional markers that classify them, the base types implementing them, and the validation holding tessage types to those rules; and the endpoint identities and typermedia navigation specifications a tapi names: the assembly of a subsystem's tessages, which its clients compile against. Depend on this to declare an application's tessages, name its endpoints and publish its navigations without depending on the Tessaging engine that delivers them.</Description>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Compze.Tessaging" />

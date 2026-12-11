@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.12.0-alpha
 
+- **`AssemblyTypeMapperAttribute.MapsEveryTypeThatCanBeAValue`'s doc comment says *tapi* where it said "the contract of an API":** the assembly of a subsystem's tessages and the values they carry. Nothing else changed.
 - **An assembly can have every type that can be a value checked for a type id as it is written:** with
   `[assembly: AssemblyTypeMapper(typeof(TypeIds), MapsEveryTypeThatCanBeAValue = true)]`, the package's analyzer warns of each such
   type the mapper doesn't map, CompzeTypeIdentifiers0001, and its code fix maps it to a new GUID, in Rider, Visual Studio or with

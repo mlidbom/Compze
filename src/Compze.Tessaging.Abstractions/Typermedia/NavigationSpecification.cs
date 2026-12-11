@@ -8,9 +8,9 @@ namespace Compze.Tessaging.Typermedia;
 /// that, built from the result of the step before. This one ends posting a tommand that returns nothing;<br/>
 /// <see cref="NavigationSpecification{TResult}"/> ends with a result. The static members start one.</summary>
 ///<remarks>It runs nothing until it is navigated, on a navigator of Compze.Tessaging's, with its <c>NavigateOn</c> or the<br/>
-/// navigator's <c>Navigate</c> and <c>NavigateAsync</c>, and can be navigated as often as needed. So an API can publish its<br/>
-/// common navigations from its contract assembly, which needs only this package, for its clients to navigate as they are or<br/>
-/// to extend with more steps.</remarks>
+/// navigator's <c>Navigate</c> and <c>NavigateAsync</c>, and can be navigated as often as needed. So a subsystem can publish its<br/>
+/// common navigations in its tapi, the assembly of its tessages and the values they carry that its clients compile against,<br/>
+/// which needs only this package. Its clients navigate them as they are or extend them with more steps.</remarks>
 public abstract class NavigationSpecification
 {
    ///<summary>A navigation that posts <paramref name="tommand"/>, which returns nothing, and ends there.</summary>
@@ -64,9 +64,9 @@ public abstract class NavigationSpecification
 /// or tommand it starts at, and each step after that, built from the result of the step before. <see cref="NavigationSpecification"/>'s<br/>
 /// static members start one, and this one's members add a step.</summary>
 ///<remarks>It runs nothing until it is navigated, on a navigator of Compze.Tessaging's, with its <c>NavigateOn</c> or the<br/>
-/// navigator's <c>Navigate</c> and <c>NavigateAsync</c>, and can be navigated as often as needed. So an API can publish its<br/>
-/// common navigations from its contract assembly, which needs only this package, for its clients to navigate as they are or<br/>
-/// to extend with more steps.</remarks>
+/// navigator's <c>Navigate</c> and <c>NavigateAsync</c>, and can be navigated as often as needed. So a subsystem can publish its<br/>
+/// common navigations in its tapi, the assembly of its tessages and the values they carry that its clients compile against,<br/>
+/// which needs only this package. Its clients navigate them as they are or extend them with more steps.</remarks>
 public abstract class NavigationSpecification<TResult>
 {
    ///<summary>Walks the steps synchronously, on the calling thread, <paramref name="navigation"/> making each step's call, and<br/>

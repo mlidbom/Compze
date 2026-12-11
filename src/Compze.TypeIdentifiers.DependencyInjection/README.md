@@ -14,7 +14,7 @@ Compze is a .NET framework for building expressive domains through **Teventive p
 
 "Which assemblies must be mapped" is a dependency like any other, and belongs to the component that has it. Threading a mutable mapper through composition roots put the knowledge in the wrong place: every composition root had to know, and repeat, what its components needed.
 
-Keeping this in its own package leaves the type-identity core dependency-free — a domain's contracts assembly can identify its types without taking a dependency on a container.
+Keeping this in its own package leaves the type-identity core dependency-free — a domain's tapi, the assembly of the tessages it converses through, can identify its types without taking a dependency on a container.
 
 ## Installation
 
