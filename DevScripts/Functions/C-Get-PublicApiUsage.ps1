@@ -68,15 +68,7 @@ function C-Get-PublicApiUsage {
         return
     }
 
-    if (-not $Repositories) {
-        $commonGitDirectory = git -C $script:CompzeRoot rev-parse --path-format=absolute --git-common-dir
-        $mainCheckout = Split-Path -Parent $commonGitDirectory
-        $besideTheMainCheckout = Get-ChildItem -Directory (Split-Path -Parent $mainCheckout) |
-            Where-Object { $_.FullName -ne (Resolve-Path $mainCheckout).Path -and (Test-Path -PathType Container (Join-Path $_.FullName '.git')) } |
-            ForEach-Object { $_.FullName }
-        $tooling = Join-Path $HOME '.claude'
-        $Repositories = @($besideTheMainCheckout) + @(if (Test-Path (Join-Path $tooling '.git')) { $tooling })
-    }
+    if (-not $Repositories) { $Repositories = @(Get-RepositoriesBesideCompze) }
 
     $arguments = @('--compze', $script:CompzeRoot, '--max-users', $MaxUsers)
     foreach ($repository in $Repositories) { $arguments += @('--repository', $repository) }
