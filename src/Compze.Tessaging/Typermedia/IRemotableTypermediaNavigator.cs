@@ -3,7 +3,7 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>Navigates remotable typermedia APIs wherever they are served: posts at-most-once typermedia tommands and gets<br/>
+///<summary>Navigates remotable typermedia APIs wherever they are served: posts remotable typermedia tommands (<see cref="IRemotableTypermediaTommand"/>) and gets<br/>
 /// remotable tueries' results, each from the one endpoint that serves its type. When that is the navigating endpoint itself,<br/>
 /// it executes them there, as another endpoint would execute them, only without the wire. The remotable sibling of<br/>
 /// <see cref="ILocalTypermediaNavigatorSession"/> and <see cref="IIndependentLocalTypermediaNavigator"/>, which execute this<br/>
@@ -18,18 +18,18 @@ namespace Compze.Tessaging.Typermedia;
 ///<remarks>The synchronous members are synchronous throughout, not waits on the asynchronous ones: a call needs no thread-pool<br/>
 /// thread, so it isn't held up while every pool thread is busy. A call to a type this endpoint serves itself runs its handler on<br/>
 /// the calling thread, and so runs only a handler registered in its synchronous form: meeting one registered in its asynchronous<br/>
-/// form, it fails at once, before the handler runs, saying to call <see cref="GetAsync{TResult}"/> or <see cref="PostAsync(IAtMostOnceTypermediaTommand, CancellationToken, RemoteCallDeadline?)"/>.</remarks>
+/// form, it fails at once, before the handler runs, saying to call <see cref="GetAsync{TResult}"/> or <see cref="PostAsync(IRemotableTypermediaTommand, CancellationToken, RemoteCallDeadline?)"/>.</remarks>
 #pragma warning disable CA1068 // The caller's token precedes the optional deadline, as in Compze.Threading.
 public interface IRemotableTypermediaNavigator
 {
    //review-naming: renamed from IRemoteTypermediaNavigator, since it navigates remotable typermedia wherever it is served, its
    //   own endpoint's included (Claude, 2026-11-28).
 
-   Task PostAsync(IAtMostOnceTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
-   void Post(IAtMostOnceTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
+   Task PostAsync(IRemotableTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
+   void Post(IRemotableTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
 
-   Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
-   TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
+   Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
+   TResult Post<TResult>(IRemotableTypermediaTommand<TResult> typermediaTommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;
 
    ///<summary>Gets the result of a handler somewhere on the bus handling the <paramref name="tuery"/></summary>
    Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) where TResult : class;

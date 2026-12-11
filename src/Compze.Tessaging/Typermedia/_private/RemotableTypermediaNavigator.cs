@@ -28,24 +28,24 @@ static class RemotableTypermediaNavigatorRegistrar
 
    readonly ITypermediaRouting _typermediaRouting = typermediaRouting;
 
-   public void Post(IAtMostOnceTypermediaTommand tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) =>
+   public void Post(IRemotableTypermediaTommand tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) =>
       Navigate(tommand, deadline, cancellationToken, call =>
       {
          _typermediaRouting.Post(tommand, call);
          return unit;
       });
 
-   public Task PostAsync(IAtMostOnceTypermediaTommand tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) =>
+   public Task PostAsync(IRemotableTypermediaTommand tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) =>
       NavigateAsync(tommand, deadline, cancellationToken, async call =>
       {
          await _typermediaRouting.PostAsync(tommand, call).caf();
          return unit;
       });
 
-   public TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
+   public TResult Post<TResult>(IRemotableTypermediaTommand<TResult> tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
       Navigate(tommand, deadline, cancellationToken, call => _typermediaRouting.Post(tommand, call));
 
-   public Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
+   public Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
       NavigateAsync(tommand, deadline, cancellationToken, call => _typermediaRouting.PostAsync(tommand, call));
 
    public TResult Get<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>

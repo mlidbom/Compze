@@ -7,11 +7,11 @@ namespace Compze.Tessaging.Typermedia._private;
 interface ITypermediaTransport
 {
    Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address, RemoteCallLifetime call) where TResult : class;
-   Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call) where TResult : class;
-   Task PostAsync(IAtMostOnceTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call);
+   Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call) where TResult : class;
+   Task PostAsync(IRemotableTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call);
 
    //The synchronous forms: each waits on the calling thread, needing no thread-pool thread.
    TResult Get<TResult>(IRemotableTuery<TResult> tuery, EndpointAddress address, RemoteCallLifetime call) where TResult : class;
-   TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call) where TResult : class;
-   void Post(IAtMostOnceTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call);
+   TResult Post<TResult>(IRemotableTypermediaTommand<TResult> command, EndpointAddress address, RemoteCallLifetime call) where TResult : class;
+   void Post(IRemotableTypermediaTommand command, EndpointAddress address, RemoteCallLifetime call);
 }

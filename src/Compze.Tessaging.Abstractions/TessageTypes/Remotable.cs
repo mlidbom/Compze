@@ -49,6 +49,20 @@ public static class Remotable
             public TResult CreateResult() => Constructor();
          }
       }
+
+      public static class Tommands
+      {
+         ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand"/>: a tommand whose handler runs outside any<br/>
+         /// transaction or unit of work, and answers its caller when it returns.</summary>
+         public abstract class TypermediaTommand : INonTransactionalTypermediaTommand
+         {
+            //review-naming: Remotable.NonTransactional.Tommands.TypermediaTommand, beside Remotable.NonTransactional.Tueries.Tuery (Claude, 2026-12-11).
+         }
+
+         ///<summary>The base class of an <see cref="INonTransactionalTypermediaTommand{TResult}"/>, whose handler answers its caller with<br/>
+         /// a <typeparamref name="TResult"/>.</summary>
+         public abstract class TypermediaTommand<TResult> : TypermediaTommand, INonTransactionalTypermediaTommand<TResult> where TResult : class;
+      }
    }
 
    public static class ExactlyOnce

@@ -10,7 +10,7 @@ using Compze.Tessaging.Typermedia._internal;
 
 namespace Compze.Tessaging.Typermedia._private;
 
-///<summary>Executes the remotable tueries and at-most-once typermedia tommands that an endpoint serves itself, for its own<br/>
+///<summary>Executes the remotable tueries and typermedia tommands that an endpoint serves itself, for its own<br/>
 /// remotable navigator, exactly as another endpoint would execute them, only without the wire: the tessage is serialized into a<br/>
 /// <see cref="TransportRequest"/>, dispatched through the endpoint's own <see cref="TransportRequestHandlerMap"/>, as its<br/>
 /// transport server dispatches a request that arrived over the wire, and the result is deserialized from the response.</summary>
@@ -43,10 +43,10 @@ class TypermediaLoopback
    public async Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, RemoteCallLifetime call) where TResult : class
       => _requests.ResultFrom<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTuery, tuery, call).caf());
 
-   public async Task<TResult> PostAsync<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class
+   public async Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class
       => _requests.ResultFrom<TResult>(await ExecuteAsync(TransportRequestKind.TypermediaTommandWithResult, tommand, call).caf());
 
-   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+   public async Task PostAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
       => await ExecuteAsync(TransportRequestKind.TypermediaVoidTommand, tommand, call).caf();
 
    public TResult Get<TResult>(IRemotableTuery<TResult> tuery, RemoteCallLifetime call) where TResult : class
@@ -55,13 +55,13 @@ class TypermediaLoopback
       return _requests.ResultFrom<TResult>(Execute(TransportRequestKind.TypermediaTuery, tuery, call));
    }
 
-   public TResult Post<TResult>(IAtMostOnceTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class
+   public TResult Post<TResult>(IRemotableTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class
    {
       SynchronousCall.Post.AssertItCanRunTheHandlerOf(tommand.GetType(), _roster.TommandHandlerWithResultOf(tommand.GetType()).IsSynchronous);
       return _requests.ResultFrom<TResult>(Execute(TransportRequestKind.TypermediaTommandWithResult, tommand, call));
    }
 
-   public void Post(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+   public void Post(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
       SynchronousCall.Post.AssertItCanRunTheHandlerOf(tommand.GetType(), _roster.VoidTommandHandlerOf(tommand.GetType()).IsSynchronous);
       Execute(TransportRequestKind.TypermediaVoidTommand, tommand, call);

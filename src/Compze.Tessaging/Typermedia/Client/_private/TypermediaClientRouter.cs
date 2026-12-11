@@ -95,7 +95,7 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
       Interlocked.Exchange(ref _tueryHandlerRoutes, tueryHandlerRoutes.ToDictionary(route => route.Key, route => (IReadOnlyList<TypermediaConnection>)route.Value));
    }
 
-   TypermediaConnection ConnectionToHandlerFor(IAtMostOnceTypermediaTommand tommand) => SingleRoutedConnectionFor(tommand.GetType(), _tommandHandlerRoutes);
+   TypermediaConnection ConnectionToHandlerFor(IRemotableTypermediaTommand tommand) => SingleRoutedConnectionFor(tommand.GetType(), _tommandHandlerRoutes);
 
    TypermediaConnection ConnectionToHandlerFor(IRemotableTuery<object> tuery) => SingleRoutedConnectionFor(tuery.GetType(), _tueryHandlerRoutes);
 
@@ -110,14 +110,14 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
               : throw MultipleHandlersForTypermediaTypeException.AmongTheClientsConnectedEndpoints(tessageType, [..connections.Select(connection => connection.EndpointInformation.Id)])
          : throw NoHandlerForTypermediaTypeException.BecauseTheClientIsConnectedToNoHandler(tessageType);
 
-   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+   public async Task PostAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
       AssertRunning();
       var connection = ConnectionToHandlerFor(tommand);
       await _transport.PostAsync(tommand, connection.Address, call).caf();
    }
 
-   public async Task<TTommandResult> PostAsync<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class
+   public async Task<TTommandResult> PostAsync<TTommandResult>(IRemotableTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class
    {
       AssertRunning();
       var connection = ConnectionToHandlerFor(typermediaTommand);
@@ -131,13 +131,13 @@ class TypermediaClientRouter : ITypermediaClientRouter, IDisposable
       return await _transport.GetAsync(tuery, connection.Address, call).caf();
    }
 
-   public void Post(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+   public void Post(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
       AssertRunning();
       _transport.Post(tommand, ConnectionToHandlerFor(tommand).Address, call);
    }
 
-   public TTommandResult Post<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class
+   public TTommandResult Post<TTommandResult>(IRemotableTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class
    {
       AssertRunning();
       return _transport.Post(typermediaTommand, ConnectionToHandlerFor(typermediaTommand).Address, call);

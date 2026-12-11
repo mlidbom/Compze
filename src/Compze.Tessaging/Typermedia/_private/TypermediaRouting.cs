@@ -42,7 +42,7 @@ class TypermediaRouting : ITypermediaRouting
       _roster = roster;
    }
 
-   public async Task PostAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+   public async Task PostAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
       if(ThisEndpointServes(tommand))
          await _loopback.PostAsync(tommand, call).caf();
@@ -50,7 +50,7 @@ class TypermediaRouting : ITypermediaRouting
          await _transport.PostAsync(tommand, await AddressOfTheOneEndpointServingAsync(tommand, call.Token).caf(), call).caf();
    }
 
-   public async Task<TTommandResult> PostAsync<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class =>
+   public async Task<TTommandResult> PostAsync<TTommandResult>(IRemotableTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class =>
       ThisEndpointServes(typermediaTommand)
          ? await _loopback.PostAsync(typermediaTommand, call).caf()
          : await _transport.PostAsync(typermediaTommand, await AddressOfTheOneEndpointServingAsync(typermediaTommand, call.Token).caf(), call).caf();
@@ -60,7 +60,7 @@ class TypermediaRouting : ITypermediaRouting
          ? await _loopback.GetAsync(tuery, call).caf()
          : await _transport.GetAsync(tuery, await AddressOfTheOneEndpointServingAsync(tuery, call.Token).caf(), call).caf();
 
-   public void Post(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+   public void Post(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
       if(ThisEndpointServes(tommand))
          _loopback.Post(tommand, call);
@@ -68,7 +68,7 @@ class TypermediaRouting : ITypermediaRouting
          _transport.Post(tommand, AddressOfTheOneEndpointServing(tommand, call.Token), call);
    }
 
-   public TTommandResult Post<TTommandResult>(IAtMostOnceTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class =>
+   public TTommandResult Post<TTommandResult>(IRemotableTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class =>
       ThisEndpointServes(typermediaTommand)
          ? _loopback.Post(typermediaTommand, call)
          : _transport.Post(typermediaTommand, AddressOfTheOneEndpointServing(typermediaTommand, call.Token), call);

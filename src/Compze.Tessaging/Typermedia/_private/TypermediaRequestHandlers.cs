@@ -50,12 +50,12 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
          },
          [TransportRequestKind.TypermediaTommandWithResult] = (request, call, _) =>
          {
-            var tommand = Deserialize<IAtMostOnceTypermediaTommand<object>>(request);
+            var tommand = Deserialize<IRemotableTypermediaTommand<object>>(request);
             return _executor.ExecuteTommandWithResultAsync(tommand, call!, result => PrepareResult(result, tommand.ResultType));
          },
          [TransportRequestKind.TypermediaVoidTommand] = async (request, call, _) =>
          {
-            await _executor.ExecuteVoidTommandAsync(Deserialize<IAtMostOnceTypermediaTommand>(request), call!).caf();
+            await _executor.ExecuteVoidTommandAsync(Deserialize<IRemotableTypermediaTommand>(request), call!).caf();
             return "";
          }
       };
@@ -71,10 +71,10 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
             var tuery = Deserialize<ITuery<object>>(request);
             return PrepareResult(_executor.ExecuteTuery(tuery, call!), tuery.ResultType);
          case TransportRequestKind.TypermediaTommandWithResult:
-            var tommand = Deserialize<IAtMostOnceTypermediaTommand<object>>(request);
+            var tommand = Deserialize<IRemotableTypermediaTommand<object>>(request);
             return _executor.ExecuteTommandWithResult(tommand, call!, result => PrepareResult(result, tommand.ResultType));
          case TransportRequestKind.TypermediaVoidTommand:
-            _executor.ExecuteVoidTommand(Deserialize<IAtMostOnceTypermediaTommand>(request), call!);
+            _executor.ExecuteVoidTommand(Deserialize<IRemotableTypermediaTommand>(request), call!);
             return "";
          default:
             throw new UnreachableException($"The loopback sends no {request.Kind} request.");

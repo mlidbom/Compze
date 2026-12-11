@@ -50,21 +50,21 @@ class TypermediaHandlerExecutor
       }).caf();
    }
 
-   public string ExecuteTommandWithResult(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call, Func<object, string> prepareResult)
+   public string ExecuteTommandWithResult(IRemotableTypermediaTommand tommand, RemoteCallLifetime call, Func<object, string> prepareResult)
    {
       this.Log().Debug($"Executing tommand with result {tommand.GetType().Name} synchronously");
       var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.TommandHandlerWithResultOf);
       return ExecuteInOwnUnitOfWorkRetryingTheHandler(unitOfWork => handler.Run(tommand, unitOfWork), prepareResult, call);
    }
 
-   public async Task<string> ExecuteTommandWithResultAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call, Func<object, string> prepareResult)
+   public async Task<string> ExecuteTommandWithResultAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call, Func<object, string> prepareResult)
    {
       this.Log().Debug($"Executing tommand with result {tommand.GetType().Name}");
       var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.TommandHandlerWithResultOf);
       return await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync(unitOfWork => handler.RunAsync(tommand, unitOfWork, call.Token), prepareResult, call).caf();
    }
 
-   public void ExecuteVoidTommand(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+   public void ExecuteVoidTommand(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing void tommand {tommand.GetType().Name} synchronously");
       var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.VoidTommandHandlerOf);
@@ -75,7 +75,7 @@ class TypermediaHandlerExecutor
       }, _ => "", call);
    }
 
-   public async Task ExecuteVoidTommandAsync(IAtMostOnceTypermediaTommand tommand, RemoteCallLifetime call)
+   public async Task ExecuteVoidTommandAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing void tommand {tommand.GetType().Name}");
       var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.VoidTommandHandlerOf);

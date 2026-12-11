@@ -43,7 +43,7 @@ class ResolvedAdvertisement
             State.Assert(tessageType.Is<IPublisherTevent<IRemotableTevent>>(),
                          () => $"Endpoint {advertiser} advertises the tevent subscription {tessageType.FullName}, which no route can serve: an advertised tevent subscription is the wrapper type matching every wrapping of a remotable tevent type ({nameof(IPublisherTevent<>)}<{nameof(IRemotableTevent)}>). Every advertised type must get a route — a subscription must never be silently dropped.");
             _teventSubscriptions.Add(tessageType);
-         } else if(tessageType.Is<IAtMostOnceTypermediaTommand>())
+         } else if(tessageType.Is<IRemotableTypermediaTommand>())
          {
             _typermediaTommands.Add(tessageType);
          } else if(tessageType.Is<IRemotableTuery<object>>())

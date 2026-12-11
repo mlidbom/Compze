@@ -7,13 +7,13 @@ namespace Compze.Tessaging.Typermedia;
 public abstract class NavigationSpecification
 {
    ///<summary>A navigation that posts <paramref name="tommand"/>, which returns nothing, and ends there.</summary>
-   public static NavigationSpecification Post(IAtMostOnceTypermediaTommand tommand) => new VoidTommand(tommand);
+   public static NavigationSpecification Post(IRemotableTypermediaTommand tommand) => new VoidTommand(tommand);
 
    ///<summary>A navigation that starts by getting the result of <paramref name="tuery"/>: the step the next one builds on.</summary>
    public static NavigationSpecification<TResult> Get<TResult>(IRemotableTuery<TResult> tuery) where TResult : class => new StartTuery<TResult>(tuery);
 
    ///<summary>A navigation that starts by posting <paramref name="typermediaTommand"/>, whose result the next step builds on.</summary>
-   public static NavigationSpecification<TResult> Post<TResult>(IAtMostOnceTypermediaTommand<TResult> typermediaTommand) where TResult : class => new StartTommand<TResult>(typermediaTommand);
+   public static NavigationSpecification<TResult> Post<TResult>(IRemotableTypermediaTommand<TResult> typermediaTommand) where TResult : class => new StartTommand<TResult>(typermediaTommand);
 
    ///<summary>Navigates synchronously, on the calling thread, each step a synchronous call on <paramref name="navigator"/>.</summary>
    public void NavigateOn(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null) =>
@@ -35,18 +35,18 @@ public abstract class NavigationSpecification
 
    class StartTommand<TResult> : NavigationSpecification<TResult> where TResult : class
    {
-      readonly IAtMostOnceTypermediaTommand<TResult> _start;
+      readonly IRemotableTypermediaTommand<TResult> _start;
 
-      internal StartTommand(IAtMostOnceTypermediaTommand<TResult> start) => _start = start;
+      internal StartTommand(IRemotableTypermediaTommand<TResult> start) => _start = start;
 
       internal override TResult Navigate(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline) => navigator.Post(_start, cancellationToken, deadline);
 
       internal override async Task<TResult> NavigateOnAsync(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline) => await navigator.PostAsync(_start, cancellationToken, deadline).caf();
    }
 
-   class VoidTommand(IAtMostOnceTypermediaTommand tommand) : NavigationSpecification
+   class VoidTommand(IRemotableTypermediaTommand tommand) : NavigationSpecification
    {
-      readonly IAtMostOnceTypermediaTommand _tommand = tommand;
+      readonly IRemotableTypermediaTommand _tommand = tommand;
 
       internal override void Navigate(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline deadline) => navigator.Post(_tommand, cancellationToken, deadline);
 
@@ -66,9 +66,9 @@ public abstract class NavigationSpecification<TResult>
 
    public NavigationSpecification<TNext> Select<TNext>(Func<TResult, TNext> select) => new NavigationSpecification<TNext>.SelectTuery<TResult>(this, select);
 
-   public NavigationSpecification Post(Func<TResult, IAtMostOnceTypermediaTommand> next) => new PostVoidTommand<TResult>(this, next);
+   public NavigationSpecification Post(Func<TResult, IRemotableTypermediaTommand> next) => new PostVoidTommand<TResult>(this, next);
    public NavigationSpecification<TNext> Get<TNext>(Func<TResult, IRemotableTuery<TNext>> next) where TNext : class => new ContinuationTuery<TNext>(this, next);
-   public NavigationSpecification<TNext> Post<TNext>(Func<TResult, IAtMostOnceTypermediaTommand<TNext>> next) where TNext : class => new PostTommand<TNext>(this, next);
+   public NavigationSpecification<TNext> Post<TNext>(Func<TResult, IRemotableTypermediaTommand<TNext>> next) where TNext : class => new PostTommand<TNext>(this, next);
 
    class SelectTuery<TPrevious> : NavigationSpecification<TResult>
    {
@@ -126,8 +126,8 @@ public abstract class NavigationSpecification<TResult>
    class PostTommand<TNext> : NavigationSpecification<TNext> where TNext : class
    {
       readonly NavigationSpecification<TResult> _previous;
-      readonly Func<TResult, IAtMostOnceTypermediaTommand<TNext>> _next;
-      internal PostTommand(NavigationSpecification<TResult> previous, Func<TResult, IAtMostOnceTypermediaTommand<TNext>> next)
+      readonly Func<TResult, IRemotableTypermediaTommand<TNext>> _next;
+      internal PostTommand(NavigationSpecification<TResult> previous, Func<TResult, IRemotableTypermediaTommand<TNext>> next)
       {
          _previous = previous;
          _next = next;
@@ -152,8 +152,8 @@ public abstract class NavigationSpecification<TResult>
    class PostVoidTommand<TPrevious> : NavigationSpecification
    {
       readonly NavigationSpecification<TPrevious> _previous;
-      readonly Func<TPrevious, IAtMostOnceTypermediaTommand> _next;
-      internal PostVoidTommand(NavigationSpecification<TPrevious> previous, Func<TPrevious, IAtMostOnceTypermediaTommand> next)
+      readonly Func<TPrevious, IRemotableTypermediaTommand> _next;
+      internal PostVoidTommand(NavigationSpecification<TPrevious> previous, Func<TPrevious, IRemotableTypermediaTommand> next)
       {
          _previous = previous;
          _next = next;

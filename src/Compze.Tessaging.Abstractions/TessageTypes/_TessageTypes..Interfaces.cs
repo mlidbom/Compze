@@ -96,9 +96,36 @@ public interface IAtLeastOnceTessage : ITessageWithIdentity, IRemotableTessage;
 /// <see cref="IAtMostOnceTypermediaTommand"/> is never sent again.</remarks>
 public interface IAtMostOnceTessage : ITessageWithIdentity, IRemotableTessage, IMustBeHandledTransactionally;
 
+///<summary>A tommand that a caller posts through a typermedia navigator, waiting for its handler's answer or failure, and that any<br/>
+/// endpoint may serve: either an <see cref="IAtMostOnceTypermediaTommand"/>, whose handler runs in a unit of work of its own, or an<br/>
+/// <see cref="INonTransactionalTypermediaTommand"/>, whose handler runs outside any. A tommand declares one of the two: a type<br/>
+/// that is only this has no handler kind to serve it.</summary>
+public interface IRemotableTypermediaTommand : IRemotableTommand, ITypermediaTessage
+{
+   //review-naming: IRemotableTypermediaTommand, the common base of the two kinds of tommand a typermedia navigator posts (Claude, 2026-12-11).
+}
+
+///<summary>An <see cref="IRemotableTypermediaTommand"/> whose handler answers its caller with a <typeparamref name="TResult"/>.</summary>
+public interface IRemotableTypermediaTommand<out TResult> : IRemotableTypermediaTommand, IRemotableTommand<TResult> where TResult : class;
+
 //todo:review: should the version without a type parameter remain?
-public interface IAtMostOnceTypermediaTommand : IAtMostOnceTessage, IRemotableTommand, ITypermediaTessage;
-public interface IAtMostOnceTypermediaTommand<out TResult> : IAtMostOnceTypermediaTommand, IRemotableTommand<TResult> where TResult : class;
+public interface IAtMostOnceTypermediaTommand : IAtMostOnceTessage, IRemotableTypermediaTommand;
+public interface IAtMostOnceTypermediaTommand<out TResult> : IAtMostOnceTypermediaTommand, IRemotableTypermediaTommand<TResult> where TResult : class;
+
+///<summary>A typermedia tommand whose handler runs outside any transaction or unit of work, as a tuery's handler does: for a tommand<br/>
+/// that acts outside the database, such as typing into another program, starting a process or running Git. Its caller gets the<br/>
+/// handler's answer when the handler returns, and its failure when it throws.</summary>
+///<remarks>The handler runs once for each post and is never run again, so a failure leaves done what it did before it threw:<br/>
+/// unlike an <see cref="IAtMostOnceTypermediaTommand"/>, whose unit of work rolls its transactional effects back. Nothing limits how<br/>
+/// long it runs but the call's deadline, which cancels the token it is handed.</remarks>
+public interface INonTransactionalTypermediaTommand : IRemotableTypermediaTommand
+{
+   //review-naming: INonTransactionalTypermediaTommand, after the NonTransactional of the tueries' base classes and of the
+   //   at-least-once tommands' handlers (Claude, 2026-12-11).
+}
+
+///<summary>An <see cref="INonTransactionalTypermediaTommand"/> whose handler answers its caller with a <typeparamref name="TResult"/>.</summary>
+public interface INonTransactionalTypermediaTommand<out TResult> : INonTransactionalTypermediaTommand, IRemotableTypermediaTommand<TResult> where TResult : class;
 
 ///<summary>A tessage whose handler's transactional effects commit exactly once, in the order it was sent in: guaranteed by<br/>
 /// infrastructure through deduplication, retries and transactions, for as long as the receiving endpoint's retry policy allows.<br/>
