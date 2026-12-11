@@ -208,11 +208,9 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
-      var raw = await TransactionScopeCe.ExecuteAsync(() => _connectionFactory.UseCommandAsync(
-         async command =>
+      var raw = await TransactionScopeCe.ExecuteAsync(() => _connectionFactory.ReadRowsAsync(
+         command =>
          {
-            var rows = new List<(TessageId TessageId, EndpointId SenderEndpointId, int TypeId, string Body, int ExceptionCount, long FailingTimeMilliseconds)>();
-
             command.SetCommandText(
                $"""
 
@@ -222,21 +220,9 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                 ORDER BY {TessageTable.GeneratedId} FOR UPDATE
 
                 """);
-
-            var reader = await command.ExecuteReaderAsync(cancellationToken).caf();
-            await using var _ = reader.caf();
-            while(await reader.ReadAsync(cancellationToken).caf())
-            {
-               rows.Add((new TessageId(reader.GetGuid(0)),
-                         new EndpointId(reader.GetGuid(1)),
-                         reader.GetInt32(2),
-                         reader.GetString(3),
-                         reader.GetInt32(4),
-                         reader.GetInt64(5)));
-            }
-
-            return rows;
-         }, cancellationToken)).caf();
+         },
+         reader => (TessageId: new TessageId(reader.GetGuid(0)), SenderEndpointId: new EndpointId(reader.GetGuid(1)), TypeId: reader.GetInt32(2), Body: reader.GetString(3), ExceptionCount: reader.GetInt32(4), FailingTimeMilliseconds: reader.GetInt64(5)),
+         cancellationToken)).caf();
 
       return [..raw.Select(row => new ITessagingSqlLayer.UnHandledTessage(
                               tessageId: row.TessageId,
@@ -315,11 +301,9 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
    public async Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken)
    {
       var typeCondition = _tessageTypes.SqlCondition(query.TessageType);
-      return await _connectionFactory.UseCommandAsync(
-         async command =>
+      return await _connectionFactory.ReadRowsAsync(
+         command =>
          {
-            var rows = new List<ITessagingSqlLayer.FailedTessage>();
-
             command.SetCommandText(
                       $"""
 
@@ -339,28 +323,21 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                command.AddTimestampWithTimeZone("MarkedFromUtc", markedFromUtc)
                       .AddParameter("AfterGeneratedId", query.Cursor.AfterGeneratedId);
             if(query.Id is {} id) command.AddParameter(TessageTable.TessageId, id.Value);
-
-            var reader = await command.ExecuteReaderAsync(cancellationToken).caf();
-            await using var _ = reader.caf();
-            while(await reader.ReadAsync(cancellationToken).caf())
-            {
-               rows.Add(new(generatedId: reader.GetInt64(0),
-                            tessageId: new TessageId(reader.GetGuid(1)),
-                            senderEndpointId: new EndpointId(reader.GetGuid(2)),
-                            types: _tessageTypes,
-                            storedTypeId: reader.GetInt32(3),
-                            wrappedTypeId: await reader.IsDBNullAsync(11, cancellationToken).caf() ? null : reader.GetInt32(11),
-                            serializedTessage: reader.GetString(4),
-                            failedTries: reader.GetInt32(5),
-                            failingTime: TimeSpan.FromMilliseconds(reader.GetInt64(6)),
-                            markedFailedUtc: DateTime.SpecifyKind(reader.GetDateTime(7), DateTimeKind.Utc),
-                            exceptionType: reader.GetString(8),
-                            exceptionMessage: reader.GetString(9),
-                            exceptionStackTrace: reader.GetString(10)));
-            }
-
-            return rows;
-         }, cancellationToken).caf();
+         },
+         reader => new ITessagingSqlLayer.FailedTessage(generatedId: reader.GetInt64(0),
+                                                        tessageId: new TessageId(reader.GetGuid(1)),
+                                                        senderEndpointId: new EndpointId(reader.GetGuid(2)),
+                                                        types: _tessageTypes,
+                                                        storedTypeId: reader.GetInt32(3),
+                                                        wrappedTypeId: reader.IsDBNull(11) ? null : reader.GetInt32(11),
+                                                        serializedTessage: reader.GetString(4),
+                                                        failedTries: reader.GetInt32(5),
+                                                        failingTime: TimeSpan.FromMilliseconds(reader.GetInt64(6)),
+                                                        markedFailedUtc: DateTime.SpecifyKind(reader.GetDateTime(7), DateTimeKind.Utc),
+                                                        exceptionType: reader.GetString(8),
+                                                        exceptionMessage: reader.GetString(9),
+                                                        exceptionStackTrace: reader.GetString(10)),
+         cancellationToken).caf();
    }
 
    public async Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken)
@@ -368,8 +345,8 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
       if(!await TryMarkTheRowForRetryAsync(tessageId, cancellationToken).caf()) return null;
 
       //Read the row within the retry's transaction, so cancellation before the read completes also withdraws the update.
-      var (senderEndpointId, typeId, body, exceptionCount) = await _connectionFactory.UseCommandAsync(
-         async command =>
+      var (senderEndpointId, typeId, body, exceptionCount) = await _connectionFactory.UseReaderAsync(
+         command =>
          {
             command.SetCommandText(
                       $"""
@@ -380,9 +357,9 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
 
                        """)
                    .AddParameter(TessageTable.TessageId, tessageId.Value);
-
-            var reader = await command.ExecuteReaderAsync(cancellationToken).caf();
-            await using var _ = reader.caf();
+         },
+         async reader =>
+         {
             Contract.State.Assert(await reader.ReadAsync(cancellationToken).caf(), () => $"The inbox has no row for tessage {tessageId}, which it has just marked for retry.");
             return (new EndpointId(reader.GetGuid(0)), reader.GetInt32(1), reader.GetString(2), reader.GetInt32(3));
          }, cancellationToken).caf();
@@ -413,7 +390,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
    public async Task InitAsync(bool includeUnhandledTypes = true)
    {
       _schemaManager.EnsureSchemaInitialized();
-      var ids = await _connectionFactory.UseCommandAsync(command => InboxTessageTypes.ReadInternedIdsAsync(command, _tables, includeUnhandledTypes)).caf();
+      var ids = await _connectionFactory.ReadRowsAsync(command => InboxTessageTypes.SetUpTheQueryOfInternedIds(command, _tables, includeUnhandledTypes), InboxTessageTypes.InternedIdsOf).caf();
       _tessageTypes.IncludeExisting(ids);
    }
 }

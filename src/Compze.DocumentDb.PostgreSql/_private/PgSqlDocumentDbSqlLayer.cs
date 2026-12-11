@@ -34,20 +34,20 @@ partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSql
    public IReadOnlyList<(int TypeId, string? Value)> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock)
    {
       EnsureInitialized();
-      return _connectionPool.UseCommand(
+      return _connectionPool.ReadRows(
          command => command.SetCommandText($"SELECT {Schema.ValueTypeId}, {filter.ValueOfKnownType} FROM {Schema.TableName} {UseUpdateLock(useUpdateLock)} WHERE {Schema.Id} = @{Schema.Id}")
                            .AddVarcharParameter(Schema.Id, 500, key)
-                           .PrepareStatement()
-                           .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetString(1))));
+                           .PrepareStatement(),
+         reader => (reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetString(1)));
    }
 
    public IReadOnlyCollection<int> GetStoredIds(string key)
    {
       EnsureInitialized();
-      return _connectionPool.UseCommand(
+      return _connectionPool.ReadRows(
          command => command.SetCommandText($"SELECT {Schema.ValueTypeId} FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id}")
-                           .AddVarcharParameter(Schema.Id, 500, key)
-                           .ExecuteReaderAndSelect(reader => reader.GetInt32(0)));
+                           .AddVarcharParameter(Schema.Id, 500, key),
+         reader => reader.GetInt32(0));
    }
 
    public DocumentKeyMutation.Result Add(IDocumentDbSqlLayer.WriteRow row, DocumentKeyMutation mutation)
@@ -83,10 +83,10 @@ partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSql
    public IReadOnlyList<IDocumentDbSqlLayer.ReadKey> GetAllKeys(DocumentTypeFilter filter)
    {
       EnsureInitialized();
-      return _connectionPool.UseCommand(
+      return _connectionPool.ReadRows(
          command => command.SetCommandText($"SELECT {IDocumentDbSqlLayer.ReadKey.Columns(filter)} FROM {Schema.TableName} WHERE {filter.SqlPredicate}")
-                           .PrepareStatement()
-                           .ExecuteReaderAndSelect(IDocumentDbSqlLayer.ReadKey.Read));
+                           .PrepareStatement(),
+         IDocumentDbSqlLayer.ReadKey.Read);
    }
 
    public IReadOnlyList<IDocumentDbSqlLayer.ReadRow> GetAll(IEnumerable<Guid> ids, DocumentTypeFilter filter)
@@ -100,10 +100,10 @@ partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSql
    IReadOnlyList<IDocumentDbSqlLayer.ReadRow> ReadRows(DocumentTypeFilter filter, string keyPredicate = "")
    {
       EnsureInitialized();
-      return _connectionPool.UseCommand(
+      return _connectionPool.ReadRows(
          command => command.SetCommandText($"SELECT {IDocumentDbSqlLayer.ReadRow.Columns(filter)} FROM {Schema.TableName} WHERE {filter.SqlPredicate}{keyPredicate}")
-                           .PrepareStatement()
-                           .ExecuteReaderAndSelect(IDocumentDbSqlLayer.ReadRow.Read));
+                           .PrepareStatement(),
+         IDocumentDbSqlLayer.ReadRow.Read);
    }
 
    ///<summary>The lock clause of a read for update.</summary>

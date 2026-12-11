@@ -42,13 +42,13 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
 
    static InternerSnapshot LoadAll(ICompzeMySqlConnection connection)
    {
-      var types = connection.UseCommand(command =>
-         command.SetCommandText($"SELECT {Types.Id}, {Types.CurrentName} FROM {Types.TableName}")
-                .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
+      var types = connection.ReadRows(command =>
+         command.SetCommandText($"SELECT {Types.Id}, {Types.CurrentName} FROM {Types.TableName}"),
+                                      reader => (reader.GetInt32(0), reader.GetString(1)));
 
-      var spellings = connection.UseCommand(command =>
-         command.SetCommandText($"SELECT {Strings.TypeId}, {Strings.TypeString} FROM {Strings.TableName}")
-                .ExecuteReaderAndSelect(reader => (reader.GetInt32(0), reader.GetString(1))));
+      var spellings = connection.ReadRows(command =>
+         command.SetCommandText($"SELECT {Strings.TypeId}, {Strings.TypeString} FROM {Strings.TableName}"),
+                                          reader => (reader.GetInt32(0), reader.GetString(1)));
 
       return new InternerSnapshot(types, spellings);
    }

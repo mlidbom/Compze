@@ -1,7 +1,6 @@
 using System.Data.Common;
 using System.Globalization;
 using System.Diagnostics.CodeAnalysis;
-using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.SqlLayer;
 using Compze.Threading.ResourceAccess;
@@ -43,20 +42,19 @@ sealed class InboxTessageTypes(Func<int, TypeId> resolve, InboxTessageTypes.TryR
    internal void Include(int storedId, Type storedType, int? wrappedId, Type? wrappedType) =>
       _known.Locked(it => it.Include(storedId, wrappedId, wrappedType ?? DeclaredApplicationType(storedType)));
 
-   internal static async Task<List<(int Stored, int? Wrapped)>> ReadInternedIdsAsync(DbCommand command, EndpointTableSet tables, bool includeUnhandledTypes)
+   ///<summary>Sets <paramref name="command"/> up to query the distinct interned type IDs of the inbox's rows that are marked failed, and, with<br/>
+   /// <paramref name="includeUnhandledTypes"/>, of those still unhandled: each row of its result is read by <see cref="InternedIdsOf"/>.</summary>
+   internal static void SetUpTheQueryOfInternedIds(DbCommand command, EndpointTableSet tables, bool includeUnhandledTypes)
    {
       //A recovered unhandled row may still hold an older interned ID for its type when it is marked failed.
       var statuses = includeUnhandledTypes ? $"{(int)InboxTessageStatus.Failed}, {(int)InboxTessageStatus.UnHandled}" : $"{(int)InboxTessageStatus.Failed}";
 #pragma warning disable CA2100 //review: The endpoint's table name, which EndpointTableSet asserts is an identifier, and the integers of two statuses.
       command.CommandText = $"SELECT DISTINCT {Tessage.TypeId}, {Tessage.FailedWrappedTeventTypeId} FROM {tables.InboxTessages} WHERE {Tessage.Status} IN ({statuses})";
 #pragma warning restore CA2100
-      var reader = await command.ExecuteReaderAsync().caf();
-      await using var _ = reader.caf();
-      var ids = new List<(int, int?)>();
-      while(await reader.ReadAsync().caf())
-         ids.Add((reader.GetInt32(0), await reader.IsDBNullAsync(1).caf() ? null : reader.GetInt32(1)));
-      return ids;
    }
+
+   ///<summary>The interned type IDs of the row <paramref name="reader"/> is at, of the query <see cref="SetUpTheQueryOfInternedIds"/> sets up.</summary>
+   internal static (int Stored, int? Wrapped) InternedIdsOf(DbDataReader reader) => (reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetInt32(1));
 
    ///<summary>Resolves the inbox's distinct type IDs after its reader and connection have closed. The interner may need a<br/>
    /// connection of its own. An identity that does not resolve in this deployment matches no typed tuery.</summary>

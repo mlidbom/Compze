@@ -1,4 +1,5 @@
 using System.Transactions;
+using Compze.Sql.Common._internal.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Sql.MySql._internal;
 using JetBrains.Annotations;
@@ -50,6 +51,37 @@ class MySqlTeventStoreConnectionManager(IMySqlConnectionPool sqlConnectionPool)
    {
       AssertTransactionPolicy(false);
       return await _connectionPool.UseCommandAsync(action, cancellationToken).caf();
+   }
+
+   ///<summary>Returns what <paramref name="read"/> reads of the result of the query that <paramref name="prepare"/> sets up, in the ambient<br/>
+   /// transaction: see <see cref="IDbConnectionPool{TConnection,TCommand,TReader}.UseReader{TResult}"/>.</summary>
+   public TResult UseReader<TResult>([InstantHandle] Action<MySqlCommand> prepare, [InstantHandle] Func<MySqlDataReader, TResult> read)
+   {
+      AssertTransactionPolicy(false);
+      return _connectionPool.UseReader(prepare, read);
+   }
+
+   ///<summary>Reads the rows of the query that <paramref name="prepare"/> sets up: see<br/>
+   /// <see cref="IDbConnectionPool{TConnection,TCommand,TReader}.ReadRows{TRow}"/>.</summary>
+   public IReadOnlyList<TRow> ReadRows<TRow>(bool suppressTransactionWarning, [InstantHandle] Action<MySqlCommand> prepare, [InstantHandle] Func<MySqlDataReader, TRow> selectRow)
+   {
+      AssertTransactionPolicy(suppressTransactionWarning);
+      return _connectionPool.ReadRows(prepare, selectRow);
+   }
+
+   ///<summary>Reads the rows of the query that <paramref name="prepare"/> sets up, in the ambient transaction, interrupting the query once<br/>
+   /// <paramref name="cancellationToken"/> is cancelled, which then throws an <see cref="OperationCanceledException"/>.</summary>
+   public IReadOnlyList<TRow> ReadRows<TRow>([InstantHandle] Action<MySqlCommand> prepare, [InstantHandle] Func<MySqlDataReader, TRow> selectRow, CancellationToken cancellationToken)
+   {
+      AssertTransactionPolicy(false);
+      return _connectionPool.ReadRows(prepare, selectRow, cancellationToken);
+   }
+
+   ///<summary>As <see cref="ReadRows{TRow}(Action{MySqlCommand},Func{MySqlDataReader,TRow},CancellationToken)"/>, for a caller that awaits it.</summary>
+   public async Task<IReadOnlyList<TRow>> ReadRowsAsync<TRow>([InstantHandle] Action<MySqlCommand> prepare, [InstantHandle] Func<MySqlDataReader, TRow> selectRow, CancellationToken cancellationToken)
+   {
+      AssertTransactionPolicy(false);
+      return await _connectionPool.ReadRowsAsync(prepare, selectRow, cancellationToken).caf();
    }
 
    // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Local

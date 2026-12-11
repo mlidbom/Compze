@@ -1,4 +1,5 @@
 using System.Transactions;
+using Compze.Sql.Common._internal.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Sql.PostgreSql._internal;
 using JetBrains.Annotations;
@@ -51,6 +52,33 @@ class PgSqlTeventStoreConnectionManager(IPgSqlConnectionPool sqlConnectionPool)
    {
       AssertTransactionPolicy(false);
       return await _connectionPool.UseCommandAsync(action, cancellationToken).caf();
+   }
+
+   ///<summary>Reads the rows of the query that <paramref name="prepare"/> sets up, in the ambient transaction: see<br/>
+   /// <see cref="IDbConnectionPool{TConnection,TCommand,TReader}.ReadRows{TRow}"/>.</summary>
+   public IReadOnlyList<TRow> ReadRows<TRow>([InstantHandle] Action<NpgsqlCommand> prepare, [InstantHandle] Func<NpgsqlDataReader, TRow> selectRow) => ReadRows(false, prepare, selectRow);
+
+   ///<summary>Reads the rows of the query that <paramref name="prepare"/> sets up: see<br/>
+   /// <see cref="IDbConnectionPool{TConnection,TCommand,TReader}.ReadRows{TRow}"/>.</summary>
+   public IReadOnlyList<TRow> ReadRows<TRow>(bool suppressTransactionWarning, [InstantHandle] Action<NpgsqlCommand> prepare, [InstantHandle] Func<NpgsqlDataReader, TRow> selectRow)
+   {
+      AssertTransactionPolicy(suppressTransactionWarning);
+      return _connectionPool.ReadRows(prepare, selectRow);
+   }
+
+   ///<summary>Reads the rows of the query that <paramref name="prepare"/> sets up, in the ambient transaction, interrupting the query once<br/>
+   /// <paramref name="cancellationToken"/> is cancelled, which then throws an <see cref="OperationCanceledException"/>.</summary>
+   public IReadOnlyList<TRow> ReadRows<TRow>([InstantHandle] Action<NpgsqlCommand> prepare, [InstantHandle] Func<NpgsqlDataReader, TRow> selectRow, CancellationToken cancellationToken)
+   {
+      AssertTransactionPolicy(false);
+      return _connectionPool.ReadRows(prepare, selectRow, cancellationToken);
+   }
+
+   ///<summary>As <see cref="ReadRows{TRow}(Action{NpgsqlCommand},Func{NpgsqlDataReader,TRow},CancellationToken)"/>, for a caller that awaits it.</summary>
+   public async Task<IReadOnlyList<TRow>> ReadRowsAsync<TRow>([InstantHandle] Func<NpgsqlCommand, Task> prepareAsync, [InstantHandle] Func<NpgsqlDataReader, TRow> selectRow, CancellationToken cancellationToken)
+   {
+      AssertTransactionPolicy(false);
+      return await _connectionPool.ReadRowsAsync(prepareAsync, selectRow, cancellationToken).caf();
    }
 
    // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Local
