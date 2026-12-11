@@ -15,12 +15,12 @@ public sealed class CommandOutcome
       ChangedFiles = repository.ChangedFiles();
       Repository = repository.Snapshot();
 
-      repository.RunDevScriptsCommand("C-FlexRef-Sync | Out-Null");
+      var sync = repository.RunDevScriptsCommand("C-FlexRef-Sync | Out-Null");
       var afterTheSync = repository.Snapshot();
-      FilesTheFlexRefSyncChangedAfterIt = afterTheSync.FilesThatDifferFrom(Repository);
+      FlexRefSyncAfterIt = new ToolRunAfterTheCommand(sync, afterTheSync.FilesThatDifferFrom(Repository));
 
-      repository.RunDevScriptsCommand("C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders");
-      FilesTheCsprojCheckChangedAfterTheSync = repository.Snapshot().FilesThatDifferFrom(afterTheSync);
+      var csprojCheck = repository.RunDevScriptsCommand("C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders");
+      CsprojCheckAfterTheSync = new ToolRunAfterTheCommand(csprojCheck, repository.Snapshot().FilesThatDifferFrom(afterTheSync));
 
       Build = repository.BuildTheSolution();
    }
@@ -34,14 +34,14 @@ public sealed class CommandOutcome
    /// <summary>The repository as the command left it.</summary>
    public RepositorySnapshot Repository { get; }
 
-   /// <summary>The files that <c>C-FlexRef-Sync</c>, run after the command, changed: none, when the command left FlexRef's records in sync.</summary>
-   public IReadOnlyList<string> FilesTheFlexRefSyncChangedAfterIt { get; }
+   /// <summary><c>C-FlexRef-Sync</c>, run after the command: it succeeds changing nothing when the command left FlexRef's records in sync.</summary>
+   public ToolRunAfterTheCommand FlexRefSyncAfterIt { get; }
 
    /// <summary>
-   /// The files that <c>C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders</c>, run after that sync, changed: none,<br/>
-   /// when the command left the sections it maintains right, and where the sync leaves them.
+   /// The csproj check, <c>C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders</c>, run after that sync: it succeeds<br/>
+   /// changing nothing when the command left the sections it maintains right, and where the sync leaves them.
    /// </summary>
-   public IReadOnlyList<string> FilesTheCsprojCheckChangedAfterTheSync { get; }
+   public ToolRunAfterTheCommand CsprojCheckAfterTheSync { get; }
 
    /// <summary>The build of <see cref="ScenarioRepository.AllProjectsSolution"/> after the command and those tools: exit code 0 when it built.</summary>
    public ProgramRun Build { get; }

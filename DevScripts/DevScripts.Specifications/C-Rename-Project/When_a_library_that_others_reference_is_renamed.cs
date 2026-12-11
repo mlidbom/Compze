@@ -86,9 +86,9 @@ public class When_a_library_that_others_reference_is_renamed : DevScriptsCommand
    [XF] public void a_sproj_whose_name_begins_with_its_name_keeps_its_name() =>
       Outcome.Repository.Files.Must().Contain("test/Compze.Library.Specifications/Compze.Library.Specifications.csproj");
 
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FilesTheFlexRefSyncChangedAfterIt.Must().BeEmpty();
+   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.FilesTheCsprojCheckChangedAfterTheSync.Must().BeEmpty();
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.CsprojCheckAfterTheSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 

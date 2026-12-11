@@ -59,9 +59,9 @@ public class When_a_library_is_split : DevScriptsCommandSpecification
       TextOf("src/Compze.Application/Compze.Application.csproj").Must().Satisfy(it => it.Contains("<!-- Compze.Library.Testing — flex reference -->", StringComparison.Ordinal)
                                                                                    && it.Contains(@"<ProjectReference Include=""..\Compze.Library.Testing\Compze.Library.Testing.csproj"" />", StringComparison.Ordinal));
 
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FilesTheFlexRefSyncChangedAfterIt.Must().BeEmpty();
+   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.FilesTheCsprojCheckChangedAfterTheSync.Must().BeEmpty();
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.CsprojCheckAfterTheSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 

@@ -132,7 +132,10 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
    /// <summary>Builds <see cref="AllProjectsSolution"/>, as <c>dotnet build</c> does, printing only its warnings and errors.</summary>
    public ProgramRun BuildTheSolution() => RunProgram("dotnet", ["build", AllProjectsSolution, "-verbosity:quiet", "-nologo"]);
 
-   /// <summary>Every file of the repository's own, with what it holds now, line endings and all: what the scenario's programs left out, such as DevScripts and build output, left out.</summary>
+   /// <summary>
+   /// What the repository holds now: each file of its own, line endings and all, and each folder. Left out are git's folder, the copy<br/>
+   /// of DevScripts, the scenario harness and build output.
+   /// </summary>
    public RepositorySnapshot Snapshot() => new(Root, ["/.git/", "/DevScripts/", $"/{HarnessFolder}/", "/bin/", "/obj/"]);
 
    ProgramRun RunPowerShell(IEnumerable<string> arguments) => RunProgram("pwsh", ["-NoProfile", "-NonInteractive", ..arguments]);

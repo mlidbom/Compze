@@ -56,9 +56,9 @@ public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsC
    [XF] public void the_library_compiles_none_of_its_docs_examples_and_shows_them_in_a_section_before_its_flex_reference() =>
       TextOf(LibraryProjectFile).Must().Be(Lines([..ProjectStart, ..DocsSection, ..FlexReferenceToCompzeCore, ProjectEnd, ""]));
 
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FilesTheFlexRefSyncChangedAfterIt.Must().BeEmpty();
+   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
-   [XF] public void the_csproj_check_run_again_finds_nothing_left_to_change() => Outcome.FilesTheCsprojCheckChangedAfterTheSync.Must().BeEmpty();
+   [XF] public void the_csproj_check_run_again_finds_nothing_left_to_change() => Outcome.CsprojCheckAfterTheSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
@@ -84,7 +84,7 @@ public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsC
       [XF] public void the_section_moves_before_the_flex_reference() =>
          TextOf(LibraryProjectFile).Must().Be(Lines([..ProjectStart, ..DocsSection, ..FlexReferenceToCompzeCore, ProjectEnd, ""]));
 
-      [XF] public void C_FlexRef_Sync_then_leaves_the_section_where_it_is() => Outcome.FilesTheFlexRefSyncChangedAfterIt.Must().BeEmpty();
+      [XF] public void C_FlexRef_Sync_then_leaves_the_section_where_it_is() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
    }
 
    /// <summary>The csproj check has run, and its section is committed.</summary>

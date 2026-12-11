@@ -80,9 +80,9 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
 
    [XF] public void Directory_Build_props_has_no_FlexRef_property_for_it() => TextOf("Directory.Build.props").Must().Satisfy(it => !it.Contains("Compze_Library_Testing", StringComparison.Ordinal));
 
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FilesTheFlexRefSyncChangedAfterIt.Must().BeEmpty();
+   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.FilesTheCsprojCheckChangedAfterTheSync.Must().BeEmpty();
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.CsprojCheckAfterTheSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 

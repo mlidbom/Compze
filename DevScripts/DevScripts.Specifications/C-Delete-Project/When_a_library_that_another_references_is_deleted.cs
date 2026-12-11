@@ -62,9 +62,9 @@ public class When_a_library_that_another_references_is_deleted : DevScriptsComma
       Outcome.Repository.Files.Where(file => file.EndsWith(".v3.ncrunchsolution", StringComparison.Ordinal)).ToDictionary(file => file, TextOf)
              .Must().Satisfy(it => it.Values.All(ncrunchSolution => !ncrunchSolution.Contains("Compze_Library_Testing", StringComparison.Ordinal)));
 
-   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FilesTheFlexRefSyncChangedAfterIt.Must().BeEmpty();
+   [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
-   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.FilesTheCsprojCheckChangedAfterTheSync.Must().BeEmpty();
+   [XF] public void the_csproj_check_finds_nothing_left_to_change() => Outcome.CsprojCheckAfterTheSync.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
 
    [XF] public void the_solution_builds() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
 
