@@ -17,7 +17,8 @@
 # a run whose test jobs aren't the full matrix's hasn't passed, whatever its title says.
 #
 # The functions read the clone of the repository that this file is in. It must have the commits asked about, with their
-# history. They need gh, with read access to the repository's Actions (GH_TOKEN in a workflow).
+# history. They need gh, with read access to the repository's Actions (GH_TOKEN in a workflow), whose reads they try again
+# on a server error (GitHubReads.ps1).
 
 # Wildcard patterns, matched with -like against a file's path from the root of the repository, so * also matches across
 # folders. A file belongs here only when it is certain that neither the build of Compze.AllProjects.slnx nor its tests
@@ -43,6 +44,7 @@ $AncestorsLookedAtForTheSameToCi = 100
 $RepositoryRoot = git -C $PSScriptRoot rev-parse --show-toplevel
 
 . "$PSScriptRoot/CiTestJobs.ps1"
+. "$PSScriptRoot/GitHubReads.ps1"
 
 function IsTestedByCi([string]$File) {
     foreach ($pattern in $FilesCiDoesNotTest) {
@@ -69,8 +71,8 @@ function GetCommitsTheSameToCiAs([string]$Commit) {
 }
 
 function GetCiRunsOf([string]$Repository, [string]$Commit) {
-    $lines = @(gh api "repos/$Repository/actions/workflows/ci.yml/runs?head_sha=$Commit&per_page=100" `
-                   --jq '.workflow_runs[] | [.id, .status, (.conclusion // ""), (.head_branch // ""), .html_url, .event, .display_title] | @tsv')
+    $lines = @(InvokeGitHubRead 'api', "repos/$Repository/actions/workflows/ci.yml/runs?head_sha=$Commit&per_page=100",
+                   '--jq', '.workflow_runs[] | [.id, .status, (.conclusion // ""), (.head_branch // ""), .html_url, .event, .display_title] | @tsv')
     foreach ($line in $lines) {
         $fields = $line -split "`t"
         [PSCustomObject]@{ Id = [long]$fields[0]; Commit = $Commit; Status = $fields[1]; Conclusion = $fields[2]; Branch = $fields[3]; Url = $fields[4]
@@ -79,8 +81,8 @@ function GetCiRunsOf([string]$Repository, [string]$Commit) {
 }
 
 function GetJobsOf([string]$Repository, $Run) {
-    $lines = @(gh api "repos/$Repository/actions/runs/$($Run.Id)/jobs?per_page=100" --paginate `
-                   --jq '.jobs[] | [.name, (.conclusion // "")] | @tsv')
+    $lines = @(InvokeGitHubRead 'api', "repos/$Repository/actions/runs/$($Run.Id)/jobs?per_page=100", '--paginate',
+                   '--jq', '.jobs[] | [.name, (.conclusion // "")] | @tsv')
     foreach ($line in $lines) {
         $fields = $line -split "`t"
         [PSCustomObject]@{ Name = $fields[0]; Conclusion = $fields[1] }
