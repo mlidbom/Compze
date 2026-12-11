@@ -42,7 +42,7 @@ public sealed class SharedTentityCollection<TTentity, TTentityTevent, TTentityCr
    public TTentity AddWhileRestoring(EntityId id)
    {
       State.Assert(ItsTaggregateIsBeingRestored,
-                   () => $"A {typeof(TTentity).Name} is added without its created tevent only while its owner's taggregate is being restored from a snapshot, by its RestoreFrom. Add it by publishing its created tevent, with {nameof(AddByPublishing)}.");
+                   $"A {typeof(TTentity).Name} is added without its created tevent only while its owner's taggregate is being restored from a snapshot, by its RestoreFrom. Add it by publishing its created tevent, with {nameof(AddByPublishing)}.");
       var tentity = CreateTentity();
       tentity.RestoreId(id);
       _entities.Add(tentity, id);

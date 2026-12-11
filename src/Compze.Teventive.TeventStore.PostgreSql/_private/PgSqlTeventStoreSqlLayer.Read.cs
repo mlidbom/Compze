@@ -122,8 +122,8 @@ partial class PgSqlTeventStoreSqlLayer(PgSqlTeventStoreConnectionManager connect
    /// read the history outside the transaction, on a second connection, for that reason.</remarks>
    static void AssertTheTransactionIsAtReadCommitted() =>
       Contract.State.Assert(Transaction.Current is not {} transaction || transaction.IsolationLevel == IsolationLevel.ReadCommitted,
-                            () => $"The PostgreSQL tevent store gets a taggregate for update only in a transaction at {IsolationLevel.ReadCommitted}, as a unit of work's is, and this one is at {Transaction.Current!.IsolationLevel}. "
-                                + "At a higher isolation level, a transaction reads the database as it was when its first statement began, which may be before the unit of work that held the taggregate's lock committed: its read would miss the tevents that unit of work added.");
+                            $"The PostgreSQL tevent store gets a taggregate for update only in a transaction at {IsolationLevel.ReadCommitted}, as a unit of work's is, and this one is at {Transaction.Current!.IsolationLevel}. "
+                                + $"At a higher isolation level, a transaction reads the database as it was when its first statement began, which may be before the unit of work that held the taggregate's lock committed: its read would miss the tevents that unit of work added.");
 
    static NpgsqlCommand TheTaggregatesLockCommand(NpgsqlCommand command, EntityId taggregateId) =>
       command.SetCommandText($"SELECT pg_advisory_xact_lock(hashtext(cast(@{Tevent.TaggregateId} as text)));")

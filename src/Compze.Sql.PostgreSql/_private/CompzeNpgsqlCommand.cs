@@ -42,7 +42,7 @@ sealed class CompzeNpgsqlCommand(NpgsqlConnection connection) : NpgsqlCommand(cm
 
    void AssertItHoldsOneStatement() =>
       Contract.State.Assert(!PgSqlCommandText.HoldsMoreThanOneStatement(CommandText),
-                            () => $"""
+                            $"""
                                    A synchronous PostgreSQL command of more than one statement waits for a free thread-pool thread, since Npgsql sends every statement after the first from the pool: send each statement as a command of its own, or the command asynchronously. The command:
                                    {CommandText}
                                    """);

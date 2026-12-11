@@ -40,7 +40,7 @@ sealed class SynchronousCall
    /// <paramref name="handlerIsSynchronous"/>.</summary>
    internal void AssertItCanRunTheHandlerOf(Type tessageType, bool handlerIsSynchronous) =>
       State.Assert(handlerIsSynchronous,
-                   () => $"The handler of {tessageType.FullName} was registered in its asynchronous form, and {_name} is synchronous. {WhyAndWhatToDo("the handler in its synchronous form")}");
+                   $"The handler of {tessageType.FullName} was registered in its asynchronous form, and {_name} is synchronous. {WhyAndWhatToDo("the handler in its synchronous form")}");
 
    ///<summary>Asserts that every one of <paramref name="handlers"/>, the participation handlers that publishing <paramref name="tevent"/><br/>
    /// runs, was registered in its synchronous form.</summary>
@@ -48,7 +48,7 @@ sealed class SynchronousCall
    {
       var asynchronous = handlers.Where(it => !it.Handler.IsSynchronous).ToList();
       State.Assert(asynchronous.Count == 0,
-                   () => $"""
+                   $"""
                           Publishing {tevent.GetType().FullName} runs participation handlers registered in their asynchronous form, and {_name} is synchronous. The handlers subscribed to: {string.Join(", ", asynchronous.Select(it => it.SubscribedTeventType.FullName))}. {WhyAndWhatToDo("those handlers in their synchronous form")}
                           A taggregate publishes its tevents synchronously, so a participation handler of a taggregate's tevents must be registered in its synchronous form.
                           """);

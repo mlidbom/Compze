@@ -25,10 +25,10 @@ public sealed class TaggregateRowsBuilder
    public TaggregateRowsBuilder ClassNamed<TTaggregate>(string name) where TTaggregate : class, ITaggregate
    {
       Argument.Assert(!string.IsNullOrWhiteSpace(name) && name.Length <= IMemoryImageStateStoreSqlLayer.TableSchemaStrings.ClassNameLength,
-                      () => $"The name of {typeof(TTaggregate).FullName} in the rows, \"{name}\", must be a name of at most {IMemoryImageStateStoreSqlLayer.TableSchemaStrings.ClassNameLength} characters.");
-      State.Assert(!_namesByClass.ContainsKey(typeof(TTaggregate)), () => $"The name of {typeof(TTaggregate).FullName} in the rows is declared twice.");
+                      $"The name of {typeof(TTaggregate).FullName} in the rows, \"{name}\", must be a name of at most {IMemoryImageStateStoreSqlLayer.TableSchemaStrings.ClassNameLength} characters.");
+      State.Assert(!_namesByClass.ContainsKey(typeof(TTaggregate)), $"The name of {typeof(TTaggregate).FullName} in the rows is declared twice.");
       var sharing = _namesByClass.FirstOrDefault(it => it.Value == name).Key;
-      State.Assert(sharing == null, () => $"{typeof(TTaggregate).FullName} and {sharing!.FullName} are both named \"{name}\" in the rows. Each class needs a name of its own.");
+      State.Assert(sharing == null, $"{typeof(TTaggregate).FullName} and {sharing!.FullName} are both named \"{name}\" in the rows. Each class needs a name of its own.");
       _namesByClass.Add(typeof(TTaggregate), name);
       return this;
    }

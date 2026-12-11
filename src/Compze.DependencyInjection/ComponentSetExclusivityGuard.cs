@@ -15,14 +15,14 @@ public static class ComponentSetExclusivityGuard
    public static object Resolve(Type serviceType, IReadOnlySet<Type> componentSetServiceTypes, Func<Type, object> resolve)
    {
       Contract.State.Assert(!componentSetServiceTypes.Contains(serviceType),
-         () => $"Service type '{serviceType.FullName}' is registered as a component set member — resolve it via ResolveSet instead of Resolve.");
+         $"Service type '{serviceType.FullName}' is registered as a component set member — resolve it via ResolveSet instead of Resolve.");
       return resolve(serviceType);
    }
 
    public static IEnumerable<object> ResolveSet(Type serviceType, IReadOnlySet<Type> singularServiceTypes, Func<Type, IEnumerable<object>> resolveSet)
    {
       Contract.State.Assert(!singularServiceTypes.Contains(serviceType),
-         () => $"Service type '{serviceType.FullName}' is registered as a singular service — resolve it via Resolve instead of ResolveSet.");
+         $"Service type '{serviceType.FullName}' is registered as a singular service — resolve it via Resolve instead of ResolveSet.");
       return resolveSet(serviceType);
    }
 }

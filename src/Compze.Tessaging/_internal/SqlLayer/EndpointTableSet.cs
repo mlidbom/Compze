@@ -69,9 +69,9 @@ class EndpointTableSet
    static void AssertTheNameCanPrefixTables(string name)
    {
       State.Assert(IsIdentifierMaterial(name),
-                   () => $"Endpoint name '{name}' cannot prefix the endpoint's table-set in the domain database it joins: an exactly-once endpoint's name is identifier material — a letter followed by letters, digits, or underscores.");
+                   $"Endpoint name '{name}' cannot prefix the endpoint's table-set in the domain database it joins: an exactly-once endpoint's name is identifier material — a letter followed by letters, digits, or underscores.");
       State.Assert(name.Length <= MaximumEndpointNameLength,
-                   () => $"Endpoint name '{name}' is {name.Length} characters; the cap is {MaximumEndpointNameLength}, so that every identifier the endpoint's table-set generates fits PostgreSQL's 63-byte identifier limit.");
+                   $"Endpoint name '{name}' is {name.Length} characters; the cap is {MaximumEndpointNameLength}, so that every identifier the endpoint's table-set generates fits PostgreSQL's 63-byte identifier limit.");
    }
 
    static bool IsIdentifierMaterial(string name) =>

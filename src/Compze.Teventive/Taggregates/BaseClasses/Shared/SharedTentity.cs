@@ -60,7 +60,7 @@ public abstract class SharedTentity<TTentity, TTentityTevent, TTentityCreatedTev
    /// a shared tentity's tevents state their <see cref="ISharedTentityTevent.EntityId"/> explicitly at creation; nothing stamps it in later.</summary>
    protected void Publish(TTentityTevent tevent)
    {
-      State.Assert(Equals(tevent.EntityId, Id), () => $"Attempted to publish a tevent with {nameof(ISharedTentityTevent.EntityId)}: {tevent.EntityId} from within the tentity with {nameof(Id)}: {Id}");
+      State.Assert(Equals(tevent.EntityId, Id), $"Attempted to publish a tevent with {nameof(ISharedTentityTevent.EntityId)}: {tevent.EntityId} from within the tentity with {nameof(Id)}: {Id}");
 #pragma warning disable CS0618 // This is just the type of infrastructure code the member is for
       _collection.PublishInternal(tevent);
 #pragma warning restore CS0618

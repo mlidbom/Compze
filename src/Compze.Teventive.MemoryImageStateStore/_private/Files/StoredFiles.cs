@@ -46,7 +46,7 @@ sealed class StoredFiles
       _byId.Clear();
       foreach(var (id, file) in loaded)
       {
-         State.Assert(!_byId.ContainsKey(id), () => $"Two files hold taggregate {id}: {_byId[id].Path} and {file.FullPath}.");
+         State.Assert(!_byId.ContainsKey(id), $"Two files hold taggregate {id}: {_byId[id].Path} and {file.FullPath}.");
          _byId[id] = new StoredFile(file.FullPath, FileStamp.Of(file));
       }
    }

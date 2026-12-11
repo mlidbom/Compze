@@ -29,7 +29,7 @@ static class ExtensionDataOfObjectsHoldsTheStoredJson
       IDictionary<string, object?> TheDictionaryOf(object owner)
       {
          if(getTheDictionary(owner) is IDictionary<string, object?> dictionary) return dictionary;
-         State.Assert(extensionData.Set != null, () => $"{typeInfo.Type.FullName}'s extension data {extensionData.Name} is null, and has no setter to be given a dictionary with.");
+         State.Assert(extensionData.Set != null, $"{typeInfo.Type.FullName}'s extension data {extensionData.Name} is null, and has no setter to be given a dictionary with.");
          var created = (IDictionary<string, object?>)(extensionData.PropertyType.IsInterface ? new Dictionary<string, object?>() : Activator.CreateInstance(extensionData.PropertyType)!);
          extensionData.Set!(owner, created);
          return created;

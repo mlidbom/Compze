@@ -35,7 +35,7 @@ sealed class TransportRequestHandlerMap : IDisposable
       {
          foreach(var (requestKind, handler) in contribution.RequestHandlers)
          {
-            State.Assert(!handlers.ContainsKey(requestKind), () => $"Two contributions both claim to handle {requestKind} — every request kind has exactly one handler.");
+            State.Assert(!handlers.ContainsKey(requestKind), $"Two contributions both claim to handle {requestKind} — every request kind has exactly one handler.");
             handlers.Add(requestKind, handler);
          }
       }

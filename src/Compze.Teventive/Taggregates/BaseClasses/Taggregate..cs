@@ -82,7 +82,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    ///<summary>Throws unless this instance may be changed. A committed instance, which a taggregate store serves to readers, is read<br/>
    /// only: it is changed by getting it for update, inside a unit of work.</summary>
    void AssertCanBeChanged() =>
-      State.Assert(!_isReadOnly, () => $"{GetType().Name} {Id} is an instance a taggregate store serves to readers, which is read only. Get it for update from an ITaggregateStoreUpdater, inside a unit of work, to change it.");
+      State.Assert(!_isReadOnly, $"{GetType().Name} {Id} is an instance a taggregate store serves to readers, which is read only. Get it for update from an ITaggregateStoreUpdater, inside a unit of work, to change it.");
 
    protected TTevent Publish<TTevent>(TTevent tevent) where TTevent : TTaggregateTeventImplementation
    {
@@ -107,7 +107,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    /// taggregate store is over when the restoring code returns; any other, at the instance's first publish.</summary>
    protected void RestoreIdentity(EntityId id)
    {
-      State.Assert(Version == 0, () => $"{nameof(RestoreIdentity)} restores a new, empty instance, and this {GetType().Name} has version {Version}.");
+      State.Assert(Version == 0, $"{nameof(RestoreIdentity)} restores a new, empty instance, and this {GetType().Name} has version {Version}.");
 #pragma warning disable CS0618 // Type or member is obsolete
       base.Id = id;
 #pragma warning restore CS0618 // Type or member is obsolete
@@ -119,7 +119,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    {
       State.Assert(!_applyingTevents, () => "You cannot raise tevents from within tevent appliers");
       _isBeingRestored = false;
-      if(_isDeleted) RefuseAPublishAfterTheDeletion(tevent);
+      State.Assert(!_isDeleted, $"{GetType().Name} {Id} is deleted: it has published an {nameof(ITaggregateDeletedTevent)}, so it can publish nothing more, such as {tevent.GetType().FullName}.");
 
       var wrapped = WrapTevent(tevent);
 
@@ -152,18 +152,6 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
       return tevent;
    }
 
-   ///<summary>Refuses <paramref name="tevent"/>, which this taggregate publishes after it has published an <see cref="ITaggregateDeletedTevent"/>:<br/>
-   /// a deleted taggregate can publish nothing more.</summary>
-   ///<remarks>A method of its own, called only once the taggregate is deleted: its message's closure, made in<br/>
-   /// <see cref="PublishCore{TTevent}"/>, cost every publish 96 bytes.</remarks>
-   void RefuseAPublishAfterTheDeletion(TTaggregateTeventImplementation tevent)
-   {
-      //todo:compze: Compze.Contracts' Assert takes its message only as a Func<string>, which allocates its closure on every call. With
-      //   an overload that takes an interpolated string handler, building the message only when the assertion fails, as .NET's
-      //   Debug.Assert does, PublishCore can assert !_isDeleted itself again, and this method goes.
-      State.Assert(false, () => $"{GetType().Name} {Id} is deleted: it has published an {nameof(ITaggregateDeletedTevent)}, so it can publish nothing more, such as {tevent.GetType().FullName}.");
-   }
-
    ///<summary>The time now, by the clock of the container that built this taggregate, cut to whole microseconds as the stamps of its<br/>
    /// tevents are: a tevent published now has this very time as its <see cref="ITaggregateTevent.UtcTimeStamp"/>. For a time of the<br/>
    /// taggregate's own that a tevent records, such as when what it grants expires.</summary>
@@ -192,7 +180,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
          for(var handedOut = 1; _teventsToHandOut.TryDequeue(out var next); handedOut++)
          {
             State.Assert(handedOut <= maximumToHandOut,
-                         () => $"While {GetType().Name} {Id} handed out its tevents, the handlers they reached published {MaximumTeventsPublishedWhileHandingOut} more on it, so handlers seem to cause each other's tevents without end. The last: {next.Tevent.GetType().FullName}.");
+                         $"While {GetType().Name} {Id} handed out its tevents, the handlers they reached published {MaximumTeventsPublishedWhileHandingOut} more on it, so handlers seem to cause each other's tevents without end. The last: {next.Tevent.GetType().FullName}.");
             _teventStream.OnNext(next);
          }
    }

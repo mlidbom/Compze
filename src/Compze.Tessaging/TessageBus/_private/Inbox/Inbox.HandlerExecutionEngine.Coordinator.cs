@@ -211,7 +211,7 @@ partial class Inbox
          internal void EnqueueRetriedTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _implementation.Update(implementation =>
          {
             this.Log().Debug($"Enqueueing retried {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
-            State.Assert(failuresSoFar.FailingTime == TimeSpan.Zero, () => $"Retried tessage {tessage.TessageId} was enqueued with the failing time {failuresSoFar.FailingTime}: a retry starts its retry policy over.");
+            State.Assert(failuresSoFar.FailingTime == TimeSpan.Zero, $"Retried tessage {tessage.TessageId} was enqueued with the failing time {failuresSoFar.FailingTime}: a retry starts its retry policy over.");
             implementation.EnqueueForHandling(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
          });
 
@@ -220,7 +220,7 @@ partial class Inbox
             var type = tessage.TessageTypeId.Type;
             var registration = _roster.NonTransactionalHandlerFor(type);
             State.Assert(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type) || registration != null,
-                         () => $"Endpoint {_endpointId} owes handling of {type}, but has no compatible nontransactional registration. Restore its handler and restart this endpoint on its store.");
+                         $"Endpoint {_endpointId} owes handling of {type}, but has no compatible nontransactional registration. Restore its handler and restart this endpoint on its store.");
             return new HandlerExecutionTask(tessage, sender, failuresSoFar, InboxHandlingOf(tessage), sentByTheEndpointToItself, this, _taskRunner, _tessageStorage,
                _scopeFactory, _executor, _retryPolicy, _administrationTevents, registration, _stopping.Token);
          }
@@ -415,7 +415,7 @@ partial class Inbox
             internal void StartHandling()
             {
                State.Assert(_admissionOfTessagesSentToItself == AdmissionOfTessagesSentToItself.Open,
-                            () => $"Handling starts once the admission of the tessages the endpoint sends itself has opened behind what the recovery scan took into the line, and before the endpoint's stop closes it. It is {_admissionOfTessagesSentToItself}.");
+                            $"Handling starts once the admission of the tessages the endpoint sends itself has opened behind what the recovery scan took into the line, and before the endpoint's stop closes it. It is {_admissionOfTessagesSentToItself}.");
                _handlingHasStarted = true;
             }
 

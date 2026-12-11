@@ -89,7 +89,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
 
    void HoldTheCreated(ITaggregate taggregate)
    {
-      State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), () => $"Taggregate {taggregate.Id} is already in this unit of work.");
+      State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), $"Taggregate {taggregate.Id} is already in this unit of work.");
       _heldTaggregates.Add(taggregate.Id, taggregate);
    }
 
@@ -122,7 +122,7 @@ sealed class TeventStoreSession : ITaggregateStoreSession
    public void AssertNoPublishHasFailed()
    {
       var failed = _heldTaggregates.Values.Concat(_createdTaggregates).FirstOrDefault(it => ((ITaggregateStoreInternals)it).APublishHasFailed);
-      State.Assert(failed == null, () => $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
+      State.Assert(failed == null, $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
    }
 
    public void Prepare() {} //Each tevent was written as it was published, inside the transaction.

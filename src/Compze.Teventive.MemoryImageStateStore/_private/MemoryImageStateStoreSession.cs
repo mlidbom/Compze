@@ -117,9 +117,9 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    ///<summary>Holds <paramref name="taggregate"/>, created in this unit of work, by the id its first tevent gave it, with its lock.</summary>
    HeldTaggregate HoldTheCreated(ITaggregate taggregate)
    {
-      State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), () => $"Taggregate {taggregate.Id} is already in this unit of work.");
+      State.Assert(!_heldTaggregates.ContainsKey(taggregate.Id), $"Taggregate {taggregate.Id} is already in this unit of work.");
       HoldUpdateLock(taggregate.Id, CancellationToken.None);
-      State.Assert(_store.Committed.InstanceOf(taggregate.Id) == null, () => $"The memory image state store already holds a taggregate {taggregate.Id}.");
+      State.Assert(_store.Committed.InstanceOf(taggregate.Id) == null, $"The memory image state store already holds a taggregate {taggregate.Id}.");
       var held = new HeldTaggregate(taggregate, isNew: true);
       Hold(held, followingItsTeventStream: false);
       return held;
@@ -165,7 +165,7 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
    public void AssertNoPublishHasFailed()
    {
       var failed = _heldTaggregates.Values.Select(it => it.Taggregate).Concat(_createdTaggregates).FirstOrDefault(it => ((ITaggregateStoreInternals)it).APublishHasFailed);
-      State.Assert(failed == null, () => $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
+      State.Assert(failed == null, $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
    }
 
    public void Prepare()

@@ -21,7 +21,7 @@ sealed class EndpointInstance : IEquatable<EndpointInstance>
    internal EndpointInstance(EndpointId endpoint, Guid id)
    {
       Argument.NotNull(endpoint);
-      Argument.Assert(IsAnInstanceId(id), () => $"An endpoint instance's id is a version-7 GUID, which starts with its creation time: {id} is not.");
+      Argument.Assert(IsAnInstanceId(id), $"An endpoint instance's id is a version-7 GUID, which starts with its creation time: {id} is not.");
       Endpoint = endpoint;
       Id = id;
    }
@@ -62,7 +62,7 @@ sealed class EndpointInstance : IEquatable<EndpointInstance>
    /// <c>src/Compze.Tessaging/dev_docs/when-two-instances-of-an-endpoint-meet.md</c>).</remarks>
    internal bool StartedAfter(EndpointInstance other)
    {
-      Argument.Assert(other.Endpoint == Endpoint, () => $"Only two instances of one endpoint are ordered: {this} and {other} are not.");
+      Argument.Assert(other.Endpoint == Endpoint, $"Only two instances of one endpoint are ordered: {this} and {other} are not.");
       Span<byte> mine = stackalloc byte[GuidLength];
       Span<byte> theirs = stackalloc byte[GuidLength];
       Id.TryWriteBytes(mine, bigEndian: true, out _);

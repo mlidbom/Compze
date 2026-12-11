@@ -35,7 +35,7 @@ sealed class TaggregateClassDeclaration
    internal ITaggregate NewInstance(IRootResolver resolver, TaggregateDependencies dependencies)
    {
       var instance = _createEmptyWith(resolver, dependencies);
-      State.Assert(instance.GetType() == Class, () => $"The factory declared for {Class.FullName} built a {instance.GetType().FullName}. Declare each taggregate class with a factory of its own.");
+      State.Assert(instance.GetType() == Class, $"The factory declared for {Class.FullName} built a {instance.GetType().FullName}. Declare each taggregate class with a factory of its own.");
       return instance;
    }
 }

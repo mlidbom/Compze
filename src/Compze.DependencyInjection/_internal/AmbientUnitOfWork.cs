@@ -27,7 +27,7 @@ static class AmbientUnitOfWork
    internal static IDisposable Began(IUnitOfWorkResolver unitOfWork)
    {
       var key = KeyOf(Transaction.Current!);
-      Invariant.Assert(UnitsOfWorkByTransaction.TryAdd(key, unitOfWork), () => $"A unit of work is already registered as the one that began the transaction {key}.");
+      Invariant.Assert(UnitsOfWorkByTransaction.TryAdd(key, unitOfWork), $"A unit of work is already registered as the one that began the transaction {key}.");
       return new Disposable(() => UnitsOfWorkByTransaction.TryRemove(key, out _));
    }
 

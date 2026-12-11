@@ -17,7 +17,7 @@ static class HonourRemovedMembers
 
       foreach(var name in RemovedMembersAttribute.NamesRemovedFrom(typeInfo.Type))
       {
-         State.Assert(typeInfo.Properties.All(it => it.Name != name), () => $"{typeInfo.Type.FullName} names {name} as a removed member, and still has a member of that name.");
+         State.Assert(typeInfo.Properties.All(it => it.Name != name), $"{typeInfo.Type.FullName} names {name} as a removed member, and still has a member of that name.");
          typeInfo.Properties.Add(typeInfo.CreateJsonPropertyInfo(typeof(RemovedMember), name));
       }
    }

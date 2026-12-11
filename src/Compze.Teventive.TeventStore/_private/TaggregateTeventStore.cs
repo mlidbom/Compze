@@ -88,7 +88,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
    internal TTaggregate NewInstance<TTaggregate>() where TTaggregate : class, ITaggregate
    {
       State.Assert(TaggregateClasses.Contains(typeof(TTaggregate)),
-                   () => $"The tevent store keeps no {typeof(TTaggregate).FullName}: it keeps {string.Join(", ", TaggregateClasses.Select(it => it.FullName))}. Create a taggregate as the class declared where the store is composed.");
+                   $"The tevent store keeps no {typeof(TTaggregate).FullName}: it keeps {string.Join(", ", TaggregateClasses.Select(it => it.FullName))}. Create a taggregate as the class declared where the store is composed.");
       return (TTaggregate)_instantiator.NewInstanceOf(typeof(TTaggregate));
    }
 
@@ -134,7 +134,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
       var tevents = _teventsByClass[taggregateClass];
       var otherClassesWithSuchTevents = _teventsByClass.Where(it => it.Key != taggregateClass && it.Value.IsAssignableTo(tevents)).Select(it => it.Key.FullName).ToList();
       State.Assert(otherClassesWithSuchTevents.None(),
-                   () => $"The tevent store can't tell the histories of {taggregateClass.FullName} from those of {string.Join(", ", otherClassesWithSuchTevents)}: their tevents are {tevents.FullName} too, and a history doesn't say which class it is the history of.");
+                   $"The tevent store can't tell the histories of {taggregateClass.FullName} from those of {string.Join(", ", otherClassesWithSuchTevents)}: their tevents are {tevents.FullName} too, and a history doesn't say which class it is the history of.");
       return tevents;
    }
 

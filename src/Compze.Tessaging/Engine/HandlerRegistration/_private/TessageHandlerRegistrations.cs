@@ -93,7 +93,7 @@ sealed class TessageHandlerRegistrations
       AssertRosterIsNotYetBuilt();
       TessageInspector.AssertValid<TTommand>();
       State.Assert(!typeof(TTommand).Implements(typeof(ITommand<>)),
-                   () => $"{typeof(TTommand)} expects a result. You must register a handler that returns its result.");
+                   $"{typeof(TTommand)} expects a result. You must register a handler that returns its result.");
       AssertSingleHandlerKindIsUnregistered(_voidTommandHandlers, typeof(TTommand));
 
       AssertSingleHandlerKindIsUnregistered(_nonTransactionalTommands, typeof(TTommand));
@@ -120,7 +120,7 @@ sealed class TessageHandlerRegistrations
       TessageInspector.AssertValid<TTommand>();
       AssertIsNoTransactionallyHandledTommand<TTommand>();
       State.Assert(!typeof(TTommand).Implements(typeof(ITommand<>)),
-                   () => $"{typeof(TTommand)} expects a result. You must register a handler that returns its result.");
+                   $"{typeof(TTommand)} expects a result. You must register a handler that returns its result.");
       AssertSingleHandlerKindIsUnregistered(_nonTransactionalTypermediaVoidTommandHandlers, typeof(TTommand));
 
       _nonTransactionalTypermediaVoidTommandHandlers.Add(typeof(TTommand), handler.Taking<ITommand>(tommand => (TTommand)tommand));
@@ -141,7 +141,7 @@ sealed class TessageHandlerRegistrations
 
    static void AssertIsNoTransactionallyHandledTommand<TTommand>() =>
       State.Assert(!typeof(TTommand).Is<IMustBeHandledTransactionally>(),
-                   () => $"{typeof(TTommand).FullName} must be handled transactionally ({nameof(IMustBeHandledTransactionally)}), so a handler that runs outside any unit of work can't serve it.");
+                   $"{typeof(TTommand).FullName} must be handled transactionally ({nameof(IMustBeHandledTransactionally)}), so a handler that runs outside any unit of work can't serve it.");
 
    ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>
    /// deliberately: a tuery changes nothing, so its execution is a scope, not a unit of work — no transaction is demanded, and<br/>
@@ -181,5 +181,5 @@ sealed class TessageHandlerRegistrations
 
    static void AssertSingleHandlerKindIsUnregistered<THandler>(Dictionary<Type, THandler> handlers, Type tessageType) =>
       State.Assert(!handlers.ContainsKey(tessageType),
-                   () => $"A handler for {tessageType.FullName} is already registered. Tueries and tommands are single-handler kinds — the roster holds exactly one handler per such tessage type — so declaring a second handler explodes at declaration.");
+                   $"A handler for {tessageType.FullName} is already registered. Tueries and tommands are single-handler kinds — the roster holds exactly one handler per such tessage type — so declaring a second handler explodes at declaration.");
 }

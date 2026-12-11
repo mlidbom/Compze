@@ -36,7 +36,7 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
                return new Claim(previous, null);
 
             State.Assert(previous is not { Stage: Phase.Began } || previous.Generation != _ownership.Generation,
-                         () => $"This generation already granted try {previous!.Number} of tommand {id}. Another try cannot start while it might be running.");
+                         $"This generation already granted try {previous!.Number} of tommand {id}. Another try cannot start while it might be running.");
             var begun = AttemptState.Begin(_ownership.Generation, previous);
             await _sql.WriteAttemptAsync(id, begun.Serialize(), creating: previous == null, stopping).caf();
             return granted = new Claim(begun, previous?.Stage == Phase.Began ? previous.Number : null);
@@ -86,7 +86,7 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
             {
                State.Assert(await LockUnhandledAsync(id, CancellationToken.None).caf());
                var current = await ReadAsync(id, CancellationToken.None).caf();
-               State.Assert(expected.IsSameTransitionAs(current), () => $"Tommand {id} no longer has try {expected.Number} in phase {expected.Stage}.");
+               State.Assert(expected.IsSameTransitionAs(current), $"Tommand {id} no longer has try {expected.Number} in phase {expected.Stage}.");
                await work(scope).caf();
                if(next != null) await _sql.WriteAttemptAsync(id, next.Serialize(), creating: false, CancellationToken.None).caf();
             }).caf();

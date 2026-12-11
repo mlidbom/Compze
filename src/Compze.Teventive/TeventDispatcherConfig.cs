@@ -35,7 +35,7 @@ public class TeventDispatcherConfig
       {
          foreach(var teventType in value)
          {
-            Argument.Assert(typeof(ITevent).IsAssignableFrom(teventType), () => $"{teventType} is not an {nameof(ITevent)} and could therefore never be dispatched, much less go unhandled.");
+            Argument.Assert(typeof(ITevent).IsAssignableFrom(teventType), $"{teventType} is not an {nameof(ITevent)} and could therefore never be dispatched, much less go unhandled.");
          }
 
          field = value;

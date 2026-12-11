@@ -137,12 +137,12 @@ sealed class StorageLock : IDisposable
       internal void BeginAWrite(string whereItIsKept)
       {
          AssertNotDisposed(whereItIsKept);
-         State.Assert(_taken != null, () => $"The memory image state store kept in {whereItIsKept} writes before it has loaded, and so before it holds its storage.");
+         State.Assert(_taken != null, $"The memory image state store kept in {whereItIsKept} writes before it has loaded, and so before it holds its storage.");
          UsesUnderWay++;
       }
 
       void AssertNotDisposed(string whereItIsKept) =>
-         State.Assert(!_refusesEveryUse, () => $"The memory image state store kept in {whereItIsKept} is disposed, as its container is, so it neither loads nor writes any more: another memory image may hold its storage by now.");
+         State.Assert(!_refusesEveryUse, $"The memory image state store kept in {whereItIsKept} is disposed, as its container is, so it neither loads nor writes any more: another memory image may hold its storage by now.");
 
       internal void Hold(IDisposable taken)
       {

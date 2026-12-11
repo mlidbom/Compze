@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.28.1-alpha
 
+- **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the
+  message's closure on every call, also when the assertion passed; they now take Compze.Contracts 0.8.0's interpolated message,
+  which is formatted only when the assertion fails. The exceptions and their messages are as before.
 - **Publishing a tevent allocates 88 bytes less.** The check that a deleted taggregate publishes nothing more built its error
   message's closure on every publish; it now builds it only when the check fails. The exception and its message are as before.
 

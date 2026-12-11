@@ -44,7 +44,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
 
    InterprocessEndpointRegistry(string registryName, DirectoryInfo directory)
    {
-      Argument.Assert(IsAFileNameOnEverySystem(registryName), () => $@"A registry's name is part of its file's name, so it must be a file name, with neither '/' nor '\' in it: '{registryName}'.");
+      Argument.Assert(IsAFileNameOnEverySystem(registryName), $@"A registry's name is part of its file's name, so it must be a file name, with neither '/' nor '\' in it: '{registryName}'.");
       _sharedState = IInterprocessObject.NewGlobal(directory.CreateSubdirectory(nameof(InterprocessEndpointRegistry)).File($"{registryName}_{FormatVersion}_f{IInterprocessObject.FileFormatVersion}.mmf"),
                                                    new RegistryState.Serializer(),
                                                    createDefault: () => new RegistryState(),

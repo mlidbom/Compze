@@ -82,7 +82,7 @@ public static class TransactionScopeCe
    static TransactionScope NewTransactionScope(TransactionScopeOption option, TransactionOptions options)
    {
       State.Assert(option != TransactionScopeOption.Required || Transaction.Current is not {} ambient || ambient.IsolationLevel == options.IsolationLevel,
-                   () => $"A unit of work's transaction is at {options.IsolationLevel}, and there is an ambient transaction, at {Transaction.Current!.IsolationLevel}, which it would join. "
+                   $"A unit of work's transaction is at {options.IsolationLevel}, and there is an ambient transaction, at {Transaction.Current!.IsolationLevel}, which it would join. "
                        + $".NET joins a transaction only at its own isolation level, and a {nameof(TransactionScope)} begins one at {IsolationLevel.Serializable} unless its {nameof(TransactionOptions)} say otherwise. "
                        + $"Begin the unit of work outside that {nameof(TransactionScope)}, or begin the {nameof(TransactionScope)} at {options.IsolationLevel}.");
       return new TransactionScope(option, options, TransactionScopeAsyncFlowOption.Enabled);

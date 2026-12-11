@@ -18,6 +18,6 @@ static class PublishingFromOutsideATaggregate
       Argument.NotNull(tevent);
       var unwrapped = (tevent as IPublisherTevent<ITevent>)?.Tevent ?? tevent;
       Argument.Assert(!unwrapped.IsTaggregateTevent,
-                      () => $"{unwrapped.GetType().FullName} is a taggregate tevent, which only its taggregate publishes. A taggregate tevent records a change of its taggregate: published from outside the taggregate, it changes no taggregate, and tells subscribers of a change that never happened. Have the taggregate publish it, or publish a plain tevent instead.");
+                      $"{unwrapped.GetType().FullName} is a taggregate tevent, which only its taggregate publishes. A taggregate tevent records a change of its taggregate: published from outside the taggregate, it changes no taggregate, and tells subscribers of a change that never happened. Have the taggregate publish it, or publish a plain tevent instead.");
    }
 }

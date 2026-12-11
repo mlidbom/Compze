@@ -40,7 +40,7 @@ public abstract class TeventRouting
    internal static void AssertDeclaresItsTeventAppliers(object teventive, TeventRouting? appliers)
    {
       State.Assert(appliers is not null,
-                   () => $"{teventive.GetType().FullName} declares no tevent appliers: its TeventAppliers returns none. Declare them with its base class's DeclareAppliers, keep them in a static field, and return them from the class's override: protected override TeventRouting TeventAppliers => Appliers;");
+                   $"{teventive.GetType().FullName} declares no tevent appliers: its TeventAppliers returns none. Declare them with its base class's DeclareAppliers, keep them in a static field, and return them from the class's override: protected override TeventRouting TeventAppliers => Appliers;");
       appliers.AssertDeclaredForTheClassOf(teventive);
    }
 
@@ -48,13 +48,13 @@ public abstract class TeventRouting
    /// <paramref name="part"/>: a part whose entry its parent's routing forgot would silently never apply a tevent. Checked when the part is constructed.</summary>
    internal void AssertRoutesToAPart<TPartTevent>(object parent, object part) where TPartTevent : ITevent =>
       State.Assert(RoutesToAPartWhoseTeventsAre(typeof(TPartTevent)),
-                   () => $"A {part.GetType().FullName} is constructed as a part of a {parent.GetType().FullName}, whose tevent routing routes no {typeof(TPartTevent).FullName} to a part. Enter the part in the routing: Component(...) for a component, Entities(...) for an entity collection.");
+                   $"A {part.GetType().FullName} is constructed as a part of a {parent.GetType().FullName}, whose tevent routing routes no {typeof(TPartTevent).FullName} to a part. Enter the part in the routing: Component(...) for a component, Entities(...) for an entity collection.");
 
    ///<summary>Asserts that this routing, which <paramref name="teventive"/>'s class gives, is declared for its exact class: a class that inherits<br/>
    /// a routing it doesn't declare for itself has forgotten its own, and would lose its appliers.</summary>
    internal void AssertDeclaredForTheClassOf(object teventive) =>
       State.Assert(DeclaredFor == teventive.GetType(),
-                   () => $"{teventive.GetType().FullName} uses the tevent routing declared for {DeclaredFor.FullName}. Every class declares its own: extend its base class's with {nameof(TeventRouting<,>.Extend)}, keep it in a static field, and return it from the class's own override of TeventAppliers, or of TeventHandlers for tevent handlers.");
+                   $"{teventive.GetType().FullName} uses the tevent routing declared for {DeclaredFor.FullName}. Every class declares its own: extend its base class's with {nameof(TeventRouting<,>.Extend)}, keep it in a static field, and return it from the class's own override of TeventAppliers, or of TeventHandlers for tevent handlers.");
 }
 
 ///<summary>The tevent routing of the class <typeparamref name="TInstance"/>, whose tevents are <typeparamref name="TTevent"/>s. See <see cref="TeventRouting"/>.</summary>
@@ -92,7 +92,7 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
    public TeventRouting<TSubclass, TTevent> Extend<TSubclass>(Action<TeventRouting<TSubclass, TTevent>.Declaration> declare) where TSubclass : class, TInstance
    {
       Argument.Assert(typeof(TSubclass).BaseType == typeof(TInstance),
-                      () => $"The tevent routing of {typeof(TSubclass).FullName} extends that of {typeof(TInstance).FullName}, which isn't its base class: {typeof(TSubclass).BaseType?.FullName} is. Extend the routing of the direct base class, so that no class's routes are skipped; every class declares its own.");
+                      $"The tevent routing of {typeof(TSubclass).FullName} extends that of {typeof(TInstance).FullName}, which isn't its base class: {typeof(TSubclass).BaseType?.FullName} is. Extend the routing of the direct base class, so that no class's routes are skipped; every class declares its own.");
       return TeventRouting<TSubclass, TTevent>.Declare(declare, _routesTeventHandlers, inherited: _routes, inheritedMayGoUnhandled: _wrapperTypesThatMayGoUnhandled);
    }
 
@@ -166,7 +166,7 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
          where TAdoptingWrapperTevent : class, TOwnerTevent, IPublisherTevent<TTomponentTevent>, TTevent
       {
          // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract A slot declared below the routing in the same class is null here, whatever its type says.
-         Argument.Assert(slot is not null, () => $"A slot entered in the tevent routing of {typeof(TInstance)} is null: static fields are initialized in the order written. Declare the slots in a nested static class, such as Slots, or above the routing.");
+         Argument.Assert(slot is not null, $"A slot entered in the tevent routing of {typeof(TInstance)} is null: static fields are initialized in the order written. Declare the slots in a nested static class, such as Slots, or above the routing.");
          AssertRoutesTeventAppliers();
 
 #pragma warning disable CS0618 // This is just the type of infrastructure code the member is for
@@ -195,10 +195,10 @@ public sealed class TeventRouting<TInstance, TTevent> : TeventRouting where TIns
 
       ///<summary>Tevent handlers are declared on a taggregate itself: its parts have tevent appliers only, so a routing of tevent handlers routes to none of them.</summary>
       void AssertRoutesTeventAppliers() =>
-         Argument.Assert(!_routesTeventHandlers, () => $"The tevent handlers of {typeof(TInstance)} route to a part. A taggregate's tevent handlers are declared on the taggregate itself: its components, entities and shared tomponents have tevent appliers only.");
+         Argument.Assert(!_routesTeventHandlers, $"The tevent handlers of {typeof(TInstance)} route to a part. A taggregate's tevent handlers are declared on the taggregate itself: its components, entities and shared tomponents have tevent appliers only.");
 
       static void AssertHoldsNoState(Delegate handler) =>
          Argument.Assert(handler.Target is null || handler.Target.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Length == 0,
-                         () => $"A handler in the tevent routing of {typeof(TInstance)} holds state: it captures this, or a local. The routing is shared by every instance, so a handler must reach the instance through its first parameter. Declare the lambda static.");
+                         $"A handler in the tevent routing of {typeof(TInstance)} holds state: it captures this, or a local. The routing is shared by every instance, so a handler must reach the instance through its first parameter. Declare the lambda static.");
    }
 }

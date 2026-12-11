@@ -185,7 +185,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    internal SnapshotableTaggregateClass DeclaredClassOf(Type taggregateClass)
    {
       State.Assert(_declaredClasses.ContainsKey(taggregateClass),
-                   () => $"The memory image state store keeps no {taggregateClass.FullName}: it keeps {string.Join(", ", TaggregateClasses.Select(it => it.FullName))}. Declare the class where the store is composed.");
+                   $"The memory image state store keeps no {taggregateClass.FullName}: it keeps {string.Join(", ", TaggregateClasses.Select(it => it.FullName))}. Declare the class where the store is composed.");
       return _declaredClasses[taggregateClass];
    }
 

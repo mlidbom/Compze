@@ -54,7 +54,7 @@ public abstract class TeventApplyingRoot<TRoot, TTevent> : VersionedEntity<TRoot
    ///<summary>Applies <paramref name="history"/>, in order, to this new instance, then asserts its invariants.</summary>
    private protected void ApplyHistory(IEnumerable<ITaggregateTevent<ITaggregateTevent>> history)
    {
-      State.Assert(Version == 0, () => $"Only a new instance, with {nameof(Version)} 0, is loaded from a history, and this {GetType().Name} has version {Version}.");
+      State.Assert(Version == 0, $"Only a new instance, with {nameof(Version)} 0, is loaded from a history, and this {GetType().Name} has version {Version}.");
       //The stored wrapper is applied as it stands: after a migration has rewritten history the stored wrapper is the truth, not what the publisher would wrap today.
       foreach(var wrapped in history) Apply((IPublisherTevent<TTevent>)wrapped);
       AssertInvariants();

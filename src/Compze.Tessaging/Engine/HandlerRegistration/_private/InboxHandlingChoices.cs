@@ -31,9 +31,9 @@ sealed class InboxHandlingChoices
    {
       if(transactionTimeout is not {} timeout) return new InboxHandlingChoices(order, TransactionScopeCe.DefaultTimeout);
 
-      Argument.Assert(timeout > TimeSpan.Zero, () => $"A handler's transaction timeout must be longer than zero, and was {timeout}.");
+      Argument.Assert(timeout > TimeSpan.Zero, $"A handler's transaction timeout must be longer than zero, and was {timeout}.");
       Argument.Assert(TheMaximumTimeoutAllows(timeout),
-                      () => $"A handler's transaction timeout of {timeout} is longer than {nameof(TransactionManager)}.{nameof(TransactionManager.MaximumTimeout)}, {TransactionManager.MaximumTimeout}, which would silently shorten it. Raise {nameof(TransactionManager)}.{nameof(TransactionManager.MaximumTimeout)}, process-wide, before declaring the handler.");
+                      $"A handler's transaction timeout of {timeout} is longer than {nameof(TransactionManager)}.{nameof(TransactionManager.MaximumTimeout)}, {TransactionManager.MaximumTimeout}, which would silently shorten it. Raise {nameof(TransactionManager)}.{nameof(TransactionManager.MaximumTimeout)}, process-wide, before declaring the handler.");
       return new InboxHandlingChoices(order, timeout);
 
       //A maximum of zero is no maximum.

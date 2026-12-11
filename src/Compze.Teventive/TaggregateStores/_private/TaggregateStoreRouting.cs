@@ -19,9 +19,9 @@ sealed class TaggregateStoreRouting
    {
       var storesKeepingIt = _stores.Where(store => store.TaggregateClasses.Any(it => it.IsAssignableTo(taggregateClass))).ToList();
       State.Assert(storesKeepingIt.Count > 0,
-                   () => $"No taggregate store keeps {taggregateClass.FullName}. Declare the class for a store where the store is composed. {DescriptionOfTheStores()}");
+                   $"No taggregate store keeps {taggregateClass.FullName}. Declare the class for a store where the store is composed. {DescriptionOfTheStores()}");
       State.Assert(storesKeepingIt.Count == 1,
-                   () => $"More than one taggregate store keeps classes that are {taggregateClass.FullName}, so it is not clear which store to ask. {DescriptionOfTheStores()}");
+                   $"More than one taggregate store keeps classes that are {taggregateClass.FullName}, so it is not clear which store to ask. {DescriptionOfTheStores()}");
       return storesKeepingIt[0];
    }
 

@@ -23,7 +23,7 @@ public sealed class TeventStoreBuilder
    /// created new. Such as <c>store.Taggregate(dependencies =&gt; new User(dependencies))</c>.</summary>
    public TeventStoreBuilder Taggregate<TTaggregate>(Func<TaggregateDependencies, TTaggregate> createEmpty) where TTaggregate : class, ITaggregate<ITaggregateTeventWithIdentity>
    {
-      State.Assert(!_taggregateClasses.ContainsKey(typeof(TTaggregate)), () => $"{typeof(TTaggregate).FullName} is declared twice for the tevent store.");
+      State.Assert(!_taggregateClasses.ContainsKey(typeof(TTaggregate)), $"{typeof(TTaggregate).FullName} is declared twice for the tevent store.");
       _taggregateClasses.Add(typeof(TTaggregate), validator => validator.AssertIsValid<TTaggregate>());
       _classDeclarations.Add(TaggregateClassDeclaration.BuiltBy(createEmpty));
       return this;

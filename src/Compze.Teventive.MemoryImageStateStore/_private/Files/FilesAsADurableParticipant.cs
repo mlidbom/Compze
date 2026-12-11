@@ -30,7 +30,7 @@ sealed class FilesAsADurableParticipant : ISinglePhaseNotification
    internal static void TakePartIn(Transaction transaction, PreparedFileWrite write, string storesFolder)
    {
       State.Assert(transaction.TransactionInformation.DistributedIdentifier == Guid.Empty,
-                   () => $"A memory image state store kept in files, in {storesFolder}, can't take part in a distributed transaction: it commits only as a transaction's one durable participant, in a single phase, and has no recovery.");
+                   $"A memory image state store kept in files, in {storesFolder}, can't take part in a distributed transaction: it commits only as a transaction's one durable participant, in a single phase, and has no recovery.");
       DurableResourcesOfTransactions.TakesPart(transaction, DurableResource.ThatCantShareItsTransaction($"a memory image state store kept in files, in {storesFolder}", other => WhyTheFilesCantShareTheirTransactionWith(other, storesFolder)));
       transaction.EnlistDurable(ResourceManagerIdentifier, new FilesAsADurableParticipant(write), EnlistmentOptions.None);
       write.CommitsAsTheTransactionsDecision();

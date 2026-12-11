@@ -57,7 +57,7 @@ sealed class FilesOfAClass
       internal Declaration(Type taggregateClass, string folder)
       {
          Argument.Assert(IsAFolderUnderTheStoresFolder(folder),
-                         () => $"The folder of {taggregateClass.FullName}'s files, \"{folder}\", must be a relative path to a folder under the store's folder, and not {StoresOwnFolderName}, the store's own.");
+                         $"The folder of {taggregateClass.FullName}'s files, \"{folder}\", must be a relative path to a folder under the store's folder, and not {StoresOwnFolderName}, the store's own.");
          TaggregateClass = taggregateClass;
          Folder = Path.TrimEndingDirectorySeparator(folder.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar));
       }

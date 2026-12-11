@@ -62,14 +62,14 @@ sealed class TaggregateJsonFiles : ITaggregateJsonFiles
    string PathOf(Type taggregateClass, EntityId id)
    {
       Argument.Assert(_classes.ContainsKey(taggregateClass),
-                      () => $"The memory image state store keeps no {taggregateClass.FullName}, so it has no file of one: it keeps {string.Join(", ", _classes.Keys.Select(it => it.FullName))}.");
+                      $"The memory image state store keeps no {taggregateClass.FullName}, so it has no file of one: it keeps {string.Join(", ", _classes.Keys.Select(it => it.FullName))}.");
       return Of(taggregateClass).FileOf(id);
    }
 
    public TaggregateOfAFile? TaggregateWhoseFileIs(string path)
    {
       Argument.Assert(Path.IsPathFullyQualified(path),
-                      () => $"\"{path}\" is not a full path. Combine a path relative to a folder, such as one version control gives relative to a checkout, with the folder first.");
+                      $"\"{path}\" is not a full path. Combine a path relative to a folder, such as one version control gives relative to a checkout, with the folder first.");
       var fullPath = Path.GetFullPath(path);
       return _classes.Values.Select(it => it.TaggregateWhoseFileIs(fullPath)).OfType<TaggregateOfAFile>().SingleOrDefault();
    }

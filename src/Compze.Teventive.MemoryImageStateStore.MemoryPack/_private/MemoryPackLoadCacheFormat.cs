@@ -29,7 +29,7 @@ sealed class MemoryPackLoadCacheFormat : ILoadCacheFormat
 
    public void AssertCanHold(Type snapshotType) =>
       State.Assert(MemoryPackSerializes(snapshotType),
-                   () => $"The memory image state store's MemoryPack cache can't hold snapshots of {snapshotType.FullName}: MemoryPack has no formatter for the type. Make it [MemoryPackable], or register a formatter for it.");
+                   $"The memory image state store's MemoryPack cache can't hold snapshots of {snapshotType.FullName}: MemoryPack has no formatter for the type. Make it [MemoryPackable], or register a formatter for it.");
 
    public IReadOnlyList<ReadOnlyMemory<byte>> PartsIn(byte[] content, Type snapshotType)
    {
@@ -47,7 +47,7 @@ sealed class MemoryPackLoadCacheFormat : ILoadCacheFormat
          partStart += partLength;
       }
 
-      State.Assert(partStart == content.Length, () => $"The cache's header gives parts of {partStart} bytes in all, and the cache holds {content.Length}.");
+      State.Assert(partStart == content.Length, $"The cache's header gives parts of {partStart} bytes in all, and the cache holds {content.Length}.");
       return parts;
    }
 
@@ -56,7 +56,7 @@ sealed class MemoryPackLoadCacheFormat : ILoadCacheFormat
       var listingsLength = BinaryPrimitives.ReadInt32LittleEndian(part.Span);
       var listings = MemoryPackSerializer.Deserialize<List<CachedListing>>(part.Span.Slice(sizeof(int), listingsLength))._assert().NotNull();
       var snapshots = (IList)MemoryPackSerializer.Deserialize(ListOf(snapshotType), part.Span[(sizeof(int) + listingsLength)..])._assert().NotNull();
-      State.Assert(snapshots.Count == listings.Count, () => $"A part of the cache lists {listings.Count} snapshots and holds {snapshots.Count}.");
+      State.Assert(snapshots.Count == listings.Count, $"A part of the cache lists {listings.Count} snapshots and holds {snapshots.Count}.");
       return [..listings.Select((listing, index) => new CachedSnapshot(listing.Key, listing.Stamp, snapshots[index]._assert().NotNull()))];
    }
 
