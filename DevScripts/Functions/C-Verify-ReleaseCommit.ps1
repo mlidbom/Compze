@@ -90,13 +90,14 @@ function WaitForCiRunToComplete([string]$Repository, [long]$RunId) {
 
 # Writes how many warnings the builds of a CI run's jobs reported, and each of them once, with the path of the job's checkout
 # left out, and returns how many. Read from each job's log, where MSBuild writes each warning, and ends a build with how many it
-# reported, "    0 Warning(s)": a job that builds nothing, such as Choose the test jobs, has none. Throws when no job's log has
-# that count: the warnings would go unseen.
+# reported, "    0 Warning(s)": a job that builds nothing, such as Choose the test jobs, has none. A skipped job, such as the
+# wait for the run it relies on in a run that tests, has no log, which GitHub answers with HTTP 404, and is left out. Throws
+# when no job's log has that count: the warnings would go unseen.
 function ReportTheWarningsCiBuildsReported([string]$Repository, [object[]]$Jobs) {
     $warnings = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
     $builds = 0
     $warningsCounted = 0
-    foreach ($job in $Jobs) {
+    foreach ($job in @($Jobs | Where-Object { $_.conclusion -ne 'skipped' })) {
         $log = InvokeGitHubRead 'api', '--allow-escape-sequences', "repos/$Repository/actions/jobs/$($job.databaseId)/logs"
         foreach ($line in $log -split "`r?`n") {
             $text = $line -replace '^\d{4}-\d\d-\d\dT[\d:.]+Z ', ''
