@@ -21,7 +21,9 @@ and design rules no inspection covers.
   - `State.Assert(condition)`, `State.NotNull(value)` and `State.NotDisposed(...)`: a `StateAssertionFailedException`,
     which is an `InvalidOperationException`.
   - `Invariant.Assert(condition)`: an `InvariantAssertionFailedException`.
-  - `Assert` takes a message as `() => "…"` where the condition's source text, which it reports, isn't message enough.
+  - `Assert` takes a message where the condition's source text, which it reports, isn't message enough: `$"…{value}"`,
+    formatted only if the assertion fails, or `() => "…"` for a constant one, `nameof(…)` holes included, which as a
+    plain string would be taken for the condition's source text.
 - A project's `.GlobalUsings.cs` usually has `global using static Compze.Contracts.Contract;`, so that `Argument` and
   `State` need no `Contract.` prefix; the assertion methods are extension methods, which need `using Compze.Contracts;`.
 - In an expression, `value._assert().NotNull()` asserts a value and returns it as not null.
