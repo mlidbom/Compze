@@ -137,3 +137,10 @@ tommand. [Tommand handler results](~/Compze/Tessaging/_docs/tommand-handler-resu
 APIs that are browsed much like a website. A typermedia API's tueries are its links, its tommands are its forms, and
 the resources they return carry the links and forms that lead on. Start with
 [Typermedia APIs](~/Compze/Tessaging/Typermedia/_docs/introduction.md).
+
+### Tapi
+The tessaging and typermedia API of one subsystem or domain, as types: the tommands and tueries it answers, the tevents
+it publishes for other parts of the system to subscribe to, and the values they carry, such as the resources its tueries
+answer with. A tapi is declared in an assembly of its own, so the code that talks to the subsystem compiles against the
+tapi and nothing else of the subsystem. An endpoint can serve more than one tapi.
+See [An application of two processes](~/Compze/Tessaging/_docs/on-one-machine.md#an-application-of-two-processes).
