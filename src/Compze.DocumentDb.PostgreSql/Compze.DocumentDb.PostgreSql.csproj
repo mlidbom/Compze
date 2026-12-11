@@ -1,51 +1,51 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <Version>0.5.24-alpha</Version>
-    <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
-    <NoWarn>CS1591</NoWarn>
-    <Description>PostgreSQL backend for the Compze document database: a PostgreSQL IDocumentDbSqlLayer implementation for Compze.DocumentDb.</Description>
-    <PackageTags>compze;document-database;persistence;postgresql</PackageTags>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="Npgsql" Version="9.0.4" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
-  </ItemGroup>
-  <!-- Compze.DocumentDb — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
-    <PackageReference Include="Compze.DocumentDb" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' != 'true'">
-    <ProjectReference Include="..\Compze.DocumentDb\Compze.DocumentDb.csproj" />
-  </ItemGroup>
-  <!-- Compze.Sql.Common — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
-    <PackageReference Include="Compze.Sql.Common" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
-    <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
-  </ItemGroup>
-  <!-- Compze.Sql.PostgreSql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' == 'true'">
-    <PackageReference Include="Compze.Sql.PostgreSql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' != 'true'">
-    <ProjectReference Include="..\Compze.Sql.PostgreSql\Compze.Sql.PostgreSql.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers.Interning — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' != 'true'">
-    <ProjectReference Include="..\Compze.TypeIdentifiers.Interning\Compze.TypeIdentifiers.Interning.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers.Interning.PostgreSql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers.Interning.PostgreSql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' != 'true'">
-    <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.PostgreSql\Compze.TypeIdentifiers.Interning.PostgreSql.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Version>0.5.24-alpha</Version>
+      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
+      <NoWarn>CS1591</NoWarn>
+      <Description>PostgreSQL backend for the Compze document database: a PostgreSQL IDocumentDbSqlLayer implementation for Compze.DocumentDb.</Description>
+      <PackageTags>compze;document-database;persistence;postgresql</PackageTags>
+   </PropertyGroup>
+   <ItemGroup>
+      <PackageReference Include="Npgsql" Version="9.0.4" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
+   </ItemGroup>
+   <!-- Compze.DocumentDb — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
+      <PackageReference Include="Compze.DocumentDb" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' != 'true'">
+      <ProjectReference Include="..\Compze.DocumentDb\Compze.DocumentDb.csproj" />
+   </ItemGroup>
+   <!-- Compze.Sql.Common — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
+      <PackageReference Include="Compze.Sql.Common" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
+      <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
+   </ItemGroup>
+   <!-- Compze.Sql.PostgreSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' == 'true'">
+      <PackageReference Include="Compze.Sql.PostgreSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' != 'true'">
+      <ProjectReference Include="..\Compze.Sql.PostgreSql\Compze.Sql.PostgreSql.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Interning — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning\Compze.TypeIdentifiers.Interning.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Interning.PostgreSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.PostgreSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.PostgreSql\Compze.TypeIdentifiers.Interning.PostgreSql.csproj" />
+   </ItemGroup>
 </Project>

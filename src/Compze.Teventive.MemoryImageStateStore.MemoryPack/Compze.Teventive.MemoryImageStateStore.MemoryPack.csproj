@@ -1,20 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <Version>0.5.0-alpha</Version>
-    <Description>A MemoryPack cache for Compze.Teventive.MemoryImageStateStore, kept in JSON files or a database's tables, so a memory image state store starts from the cache and reads only the files or rows changed since.</Description>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="MemoryPack" Version="1.21.4" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
-  </ItemGroup>
-  <!-- Compze.Teventive.MemoryImageStateStore — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' == 'true'">
-    <PackageReference Include="Compze.Teventive.MemoryImageStateStore" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' != 'true'">
-    <ProjectReference Include="..\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Version>0.5.0-alpha</Version>
+      <Description>A MemoryPack cache for Compze.Teventive.MemoryImageStateStore, kept in JSON files or a database's tables, so a memory image state store starts from the cache and reads only the files or rows changed since.</Description>
+   </PropertyGroup>
+   <ItemGroup>
+      <PackageReference Include="MemoryPack" Version="1.21.4" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+   </ItemGroup>
+   <!-- Compze.Teventive.MemoryImageStateStore — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' == 'true'">
+      <PackageReference Include="Compze.Teventive.MemoryImageStateStore" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' != 'true'">
+      <ProjectReference Include="..\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
+   </ItemGroup>
 </Project>

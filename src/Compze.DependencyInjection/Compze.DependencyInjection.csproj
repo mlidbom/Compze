@@ -1,38 +1,38 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <Version>0.23.0-alpha</Version>
-    <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
-    <NoWarn>CS1591</NoWarn>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
-  </ItemGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="Compze.Tessaging" />
-    <InternalsVisibleTo Include="Compze.Teventive" />
-    <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
-    <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
-    <PackageReference Include="Compze.Unit" Version="$(CompzeUnitVersion)" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
-  </ItemGroup>
-  <!-- Compze.Internals.Logging — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
-    <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
-    <ProjectReference Include="..\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
-  </ItemGroup>
-  <!-- Compze.Internals.SystemCE — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
-    <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
-    <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Version>0.23.0-alpha</Version>
+      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
+      <NoWarn>CS1591</NoWarn>
+   </PropertyGroup>
+   <ItemGroup>
+      <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
+   </ItemGroup>
+   <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Tessaging" />
+      <InternalsVisibleTo Include="Compze.Teventive" />
+      <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
+      <PackageReference Include="Compze.Unit" Version="$(CompzeUnitVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+   </ItemGroup>
+   <!-- Compze.Internals.Logging — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
+      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
+   </ItemGroup>
+   <!-- Compze.Internals.SystemCE — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
+      <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
+   </ItemGroup>
 </Project>

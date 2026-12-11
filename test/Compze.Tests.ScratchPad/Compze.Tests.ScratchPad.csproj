@@ -1,70 +1,70 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <IsPackable>false</IsPackable>
-    <!-- It holds API drafts and no tests, so dotnet test passes over it. Otherwise every test run starts it only for it to
-         report that no test is available, and C-Test, which never sees it pass, runs it again at every run. Remove this
-         line when a test is added here. -->
-    <IsTestProject>false</IsTestProject>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
-    <PackageReference Include="Serilog" Version="4.3.0" />
-    <PackageReference Include="Serilog.Enrichers.Environment" Version="3.0.1" />
-    <PackageReference Include="Serilog.Formatting.Compact" Version="3.0.0" />
-    <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
-    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
-    <PackageReference Include="Serilog.Sinks.Seq" Version="9.0.0" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
-    <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
-    <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
-  </ItemGroup>
-  <!-- Compze.Internals.Logging — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
-    <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
-  </ItemGroup>
-  <!-- Compze.Internals.SystemCE — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
-    <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
-  </ItemGroup>
-  <!-- Compze.Tests.Infrastructure — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
-    <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
-    <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
-    <PackageReference Include="Compze.Teventive" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <IsPackable>false</IsPackable>
+      <!-- It holds API drafts and no tests, so dotnet test passes over it. Otherwise every test run starts it only for it to
+           report that no test is available, and C-Test, which never sees it pass, runs it again at every run. Remove this
+           line when a test is added here. -->
+      <IsTestProject>false</IsTestProject>
+   </PropertyGroup>
+   <ItemGroup>
+      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+         <PrivateAssets>all</PrivateAssets>
+         <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      </PackageReference>
+      <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
+      <PackageReference Include="Serilog" Version="4.3.0" />
+      <PackageReference Include="Serilog.Enrichers.Environment" Version="3.0.1" />
+      <PackageReference Include="Serilog.Formatting.Compact" Version="3.0.0" />
+      <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
+      <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+      <PackageReference Include="Serilog.Sinks.Seq" Version="9.0.0" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
+      <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+   </ItemGroup>
+   <!-- Compze.DependencyInjection — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
+      <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+   </ItemGroup>
+   <!-- Compze.Internals.Logging — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
+      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
+   </ItemGroup>
+   <!-- Compze.Internals.SystemCE — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
+      <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
+   </ItemGroup>
+   <!-- Compze.Tests.Infrastructure — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
+      <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
+      <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
+      <PackageReference Include="Compze.Teventive" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
+   </ItemGroup>
 </Project>

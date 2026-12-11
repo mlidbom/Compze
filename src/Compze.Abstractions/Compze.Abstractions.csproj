@@ -1,42 +1,42 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <Version>0.16.0-alpha</Version>
-    <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
-    <NoWarn>CS1591</NoWarn>
-    <Description>Core abstractions for the Compze framework: entity IDs, message type contracts, serialization interfaces, and type mapping infrastructure.</Description>
-  </PropertyGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="Compze.Tessaging" />
-    <InternalsVisibleTo Include="Compze.DocumentDb" />
-    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
-    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-    <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
-  </ItemGroup>
-  <!-- Compze.Internals.SystemCE — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
-    <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
-    <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true'">
-    <ProjectReference Include="..\Compze.TypeIdentifiers\Compze.TypeIdentifiers.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Version>0.16.0-alpha</Version>
+      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
+      <NoWarn>CS1591</NoWarn>
+      <Description>Core abstractions for the Compze framework: entity IDs, message type contracts, serialization interfaces, and type mapping infrastructure.</Description>
+   </PropertyGroup>
+   <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Tessaging" />
+      <InternalsVisibleTo Include="Compze.DocumentDb" />
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+   </ItemGroup>
+   <!-- Compze.DependencyInjection — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
+      <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
+      <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+   </ItemGroup>
+   <!-- Compze.Internals.SystemCE — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
+      <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers\Compze.TypeIdentifiers.csproj" />
+   </ItemGroup>
 </Project>

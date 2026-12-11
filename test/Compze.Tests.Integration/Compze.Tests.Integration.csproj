@@ -1,177 +1,177 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <IsPackable>false</IsPackable>
-    <!-- Its tests start Compze.Tests.SameMachine.EndpointHostProcess from that project's own output folder: C-Test, which
-         skips a test assembly when its inputs are unchanged since it passed, counts that folder's files among its inputs. -->
-    <CompzeTestsReadTheOutputFolderOf>Compze.Tests.SameMachine.EndpointHostProcess</CompzeTestsReadTheOutputFolderOf>
-  </PropertyGroup>
-  <ItemGroup>
-    <!-- For a generic host, as an application hosts a container through Compze's service provider factories. -->
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
-    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
-    <PackageReference Include="NCrunch.Framework" Version="5.11.0" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
-    <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
-  </ItemGroup>
-  <ItemGroup>
-    <!-- Not a flex reference: the endpoint host process is unpackable test infrastructure, referenced so the multi-process
-         specifications can locate its built executable and share its tessage types. -->
-    <ProjectReference Include="..\Compze.Tests.SameMachine.EndpointHostProcess\Compze.Tests.SameMachine.EndpointHostProcess.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
-    <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
-    <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingVersion)" />
-    <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection.Autofac.Extensions.Hosting — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Autofac_Extensions_Hosting)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection.Autofac.Extensions.Hosting" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Autofac_Extensions_Hosting)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection.Autofac.Extensions.Hosting\Compze.DependencyInjection.Autofac.Extensions.Hosting.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection.Microsoft — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection.Microsoft\Compze.DependencyInjection.Microsoft.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection.Microsoft.Extensions.Hosting — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft_Extensions_Hosting)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection.Microsoft.Extensions.Hosting" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft_Extensions_Hosting)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection.Microsoft.Extensions.Hosting\Compze.DependencyInjection.Microsoft.Extensions.Hosting.csproj" />
-  </ItemGroup>
-  <!-- Compze.Hosting — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">
-    <PackageReference Include="Compze.Hosting" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
-  </ItemGroup>
-  <!-- Compze.Hosting.Testing — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting_Testing)' == 'true'">
-    <PackageReference Include="Compze.Hosting.Testing" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting_Testing)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Hosting.Testing\Compze.Hosting.Testing.csproj" />
-  </ItemGroup>
-  <!-- Compze.Internals.Logging — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
-    <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
-  </ItemGroup>
-  <!-- Compze.Internals.SystemCE — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
-    <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
-  </ItemGroup>
-  <!-- Compze.Tessaging — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
-    <PackageReference Include="Compze.Tessaging" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
-  </ItemGroup>
-  <!-- Compze.Tests.Infrastructure — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
-    <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
-    <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
-    <PackageReference Include="Compze.Teventive" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive.MemoryImageStateStore — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' == 'true'">
-    <PackageReference Include="Compze.Teventive.MemoryImageStateStore" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive.MemoryImageStateStore.MemoryPack — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MemoryPack)' == 'true'">
-    <PackageReference Include="Compze.Teventive.MemoryImageStateStore.MemoryPack" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MemoryPack)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.MemoryPack\Compze.Teventive.MemoryImageStateStore.MemoryPack.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive.MemoryImageStateStore.MicrosoftSql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MicrosoftSql)' == 'true'">
-    <PackageReference Include="Compze.Teventive.MemoryImageStateStore.MicrosoftSql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MicrosoftSql)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.MicrosoftSql\Compze.Teventive.MemoryImageStateStore.MicrosoftSql.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive.MemoryImageStateStore.MySql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MySql)' == 'true'">
-    <PackageReference Include="Compze.Teventive.MemoryImageStateStore.MySql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MySql)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.MySql\Compze.Teventive.MemoryImageStateStore.MySql.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive.MemoryImageStateStore.PostgreSql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' == 'true'">
-    <PackageReference Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.PostgreSql\Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive.TeventStore.Abstractions — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' == 'true'">
-    <PackageReference Include="Compze.Teventive.TeventStore.Abstractions" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers.DependencyInjection — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.DependencyInjection\Compze.TypeIdentifiers.DependencyInjection.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers.Interning — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.Interning\Compze.TypeIdentifiers.Interning.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <IsPackable>false</IsPackable>
+      <!-- Its tests start Compze.Tests.SameMachine.EndpointHostProcess from that project's own output folder: C-Test, which
+           skips a test assembly when its inputs are unchanged since it passed, counts that folder's files among its inputs. -->
+      <CompzeTestsReadTheOutputFolderOf>Compze.Tests.SameMachine.EndpointHostProcess</CompzeTestsReadTheOutputFolderOf>
+   </PropertyGroup>
+   <ItemGroup>
+      <!-- For a generic host, as an application hosts a container through Compze's service provider factories. -->
+      <FrameworkReference Include="Microsoft.AspNetCore.App" />
+   </ItemGroup>
+   <ItemGroup>
+      <ProjectReference Include="..\Compze.Tests.Common\Compze.Tests.Common.csproj" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+      <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
+      <PackageReference Include="NCrunch.Framework" Version="5.11.0" />
+      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+         <PrivateAssets>all</PrivateAssets>
+         <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      </PackageReference>
+      <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
+      <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
+   </ItemGroup>
+   <ItemGroup>
+      <!-- Not a flex reference: the endpoint host process is unpackable test infrastructure, referenced so the multi-process
+           specifications can locate its built executable and share its tessage types. -->
+      <ProjectReference Include="..\Compze.Tests.SameMachine.EndpointHostProcess\Compze.Tests.SameMachine.EndpointHostProcess.csproj" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
+      <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingVersion)" />
+      <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+   </ItemGroup>
+   <!-- Compze.DependencyInjection — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
+      <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+   </ItemGroup>
+   <!-- Compze.DependencyInjection.Autofac.Extensions.Hosting — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Autofac_Extensions_Hosting)' == 'true'">
+      <PackageReference Include="Compze.DependencyInjection.Autofac.Extensions.Hosting" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Autofac_Extensions_Hosting)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.DependencyInjection.Autofac.Extensions.Hosting\Compze.DependencyInjection.Autofac.Extensions.Hosting.csproj" />
+   </ItemGroup>
+   <!-- Compze.DependencyInjection.Microsoft — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' == 'true'">
+      <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.DependencyInjection.Microsoft\Compze.DependencyInjection.Microsoft.csproj" />
+   </ItemGroup>
+   <!-- Compze.DependencyInjection.Microsoft.Extensions.Hosting — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft_Extensions_Hosting)' == 'true'">
+      <PackageReference Include="Compze.DependencyInjection.Microsoft.Extensions.Hosting" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft_Extensions_Hosting)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.DependencyInjection.Microsoft.Extensions.Hosting\Compze.DependencyInjection.Microsoft.Extensions.Hosting.csproj" />
+   </ItemGroup>
+   <!-- Compze.Hosting — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">
+      <PackageReference Include="Compze.Hosting" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
+   </ItemGroup>
+   <!-- Compze.Hosting.Testing — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting_Testing)' == 'true'">
+      <PackageReference Include="Compze.Hosting.Testing" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting_Testing)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Hosting.Testing\Compze.Hosting.Testing.csproj" />
+   </ItemGroup>
+   <!-- Compze.Internals.Logging — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
+      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
+   </ItemGroup>
+   <!-- Compze.Internals.SystemCE — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
+      <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
+   </ItemGroup>
+   <!-- Compze.Tessaging — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
+      <PackageReference Include="Compze.Tessaging" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Tessaging\Compze.Tessaging.csproj" />
+   </ItemGroup>
+   <!-- Compze.Tests.Infrastructure — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
+      <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
+      <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
+      <PackageReference Include="Compze.Teventive" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Teventive\Compze.Teventive.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive.MemoryImageStateStore — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' == 'true'">
+      <PackageReference Include="Compze.Teventive.MemoryImageStateStore" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive.MemoryImageStateStore.MemoryPack — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MemoryPack)' == 'true'">
+      <PackageReference Include="Compze.Teventive.MemoryImageStateStore.MemoryPack" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MemoryPack)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.MemoryPack\Compze.Teventive.MemoryImageStateStore.MemoryPack.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive.MemoryImageStateStore.MicrosoftSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MicrosoftSql)' == 'true'">
+      <PackageReference Include="Compze.Teventive.MemoryImageStateStore.MicrosoftSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MicrosoftSql)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.MicrosoftSql\Compze.Teventive.MemoryImageStateStore.MicrosoftSql.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive.MemoryImageStateStore.MySql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MySql)' == 'true'">
+      <PackageReference Include="Compze.Teventive.MemoryImageStateStore.MySql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_MySql)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.MySql\Compze.Teventive.MemoryImageStateStore.MySql.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive.MemoryImageStateStore.PostgreSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' == 'true'">
+      <PackageReference Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Teventive.MemoryImageStateStore.PostgreSql\Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive.TeventStore.Abstractions — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' == 'true'">
+      <PackageReference Include="Compze.Teventive.TeventStore.Abstractions" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.DependencyInjection — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.DependencyInjection\Compze.TypeIdentifiers.DependencyInjection.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Interning — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.Interning\Compze.TypeIdentifiers.Interning.csproj" />
+   </ItemGroup>
 </Project>

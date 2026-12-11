@@ -1,20 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <Version>0.35.0-internal</Version>
-    <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
-    <Description>For Compze internal use only. Do not take a direct dependency on this package.</Description>
-    <NoWarn>CS1591</NoWarn>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
-    <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
-    <PackageReference Include="Compze.SystemCE" Version="$(CompzeSystemCEVersion)" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Version>0.35.0-internal</Version>
+      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
+      <Description>For Compze internal use only. Do not take a direct dependency on this package.</Description>
+      <NoWarn>CS1591</NoWarn>
+   </PropertyGroup>
+   <ItemGroup>
+      <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+      <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+      <PackageReference Include="Compze.SystemCE" Version="$(CompzeSystemCEVersion)" />
+   </ItemGroup>
 </Project>

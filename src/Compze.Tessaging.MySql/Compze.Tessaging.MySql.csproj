@@ -1,48 +1,48 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <Version>0.9.1-alpha</Version>
-    <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
-    <NoWarn>CS1591</NoWarn>
-    <Description>For Compze internal use only. Do not take a direct dependency on this package. MySQL inbox/outbox backend for Compze messaging.</Description>
-    <PackageTags>compze;messaging;inbox;outbox;mysql</PackageTags>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="MySqlConnector" Version="2.6.1" />
-  </ItemGroup>
-  <!-- Compze.Sql.Common — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
-    <PackageReference Include="Compze.Sql.Common" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
-    <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
-  </ItemGroup>
-  <!-- Compze.Sql.MySql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MySql)' == 'true'">
-    <PackageReference Include="Compze.Sql.MySql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MySql)' != 'true'">
-    <ProjectReference Include="..\Compze.Sql.MySql\Compze.Sql.MySql.csproj" />
-  </ItemGroup>
-  <!-- Compze.Tessaging — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
-    <PackageReference Include="Compze.Tessaging" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
-    <ProjectReference Include="..\Compze.Tessaging\Compze.Tessaging.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers.Interning — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' != 'true'">
-    <ProjectReference Include="..\Compze.TypeIdentifiers.Interning\Compze.TypeIdentifiers.Interning.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers.Interning.MySql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers.Interning.MySql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' != 'true'">
-    <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.MySql\Compze.TypeIdentifiers.Interning.MySql.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Version>0.9.1-alpha</Version>
+      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
+      <NoWarn>CS1591</NoWarn>
+      <Description>For Compze internal use only. Do not take a direct dependency on this package. MySQL inbox/outbox backend for Compze messaging.</Description>
+      <PackageTags>compze;messaging;inbox;outbox;mysql</PackageTags>
+   </PropertyGroup>
+   <ItemGroup>
+      <PackageReference Include="MySqlConnector" Version="2.6.1" />
+   </ItemGroup>
+   <!-- Compze.Sql.Common — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
+      <PackageReference Include="Compze.Sql.Common" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
+      <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
+   </ItemGroup>
+   <!-- Compze.Sql.MySql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MySql)' == 'true'">
+      <PackageReference Include="Compze.Sql.MySql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MySql)' != 'true'">
+      <ProjectReference Include="..\Compze.Sql.MySql\Compze.Sql.MySql.csproj" />
+   </ItemGroup>
+   <!-- Compze.Tessaging — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
+      <PackageReference Include="Compze.Tessaging" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
+      <ProjectReference Include="..\Compze.Tessaging\Compze.Tessaging.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Interning — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning\Compze.TypeIdentifiers.Interning.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Interning.MySql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.MySql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.MySql\Compze.TypeIdentifiers.Interning.MySql.csproj" />
+   </ItemGroup>
 </Project>

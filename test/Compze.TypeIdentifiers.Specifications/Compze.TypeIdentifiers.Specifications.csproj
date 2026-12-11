@@ -1,68 +1,68 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <IsPackable>false</IsPackable>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
-  </ItemGroup>
-  <!-- What the specifications of the analyzer and the code fix that Compze.TypeIdentifiers' package gives its consumers' compilers and
-       IDEs compile and fix consumer code with: the consumer projects of Compze.Tests.Infrastructure.ConsumerProjects, and the package's
-       analyzer's and code fix's assemblies, beside the specifications, loaded from there as a compiler and an IDE load them. -->
-  <ItemGroup>
-    <ProjectReference Include="..\Compze.Tests.Infrastructure.ConsumerProjects\Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.Analyzers\Compze.TypeIdentifiers.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
-    <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.CodeFixes\Compze.TypeIdentifiers.CodeFixes.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingVersion)" />
-  </ItemGroup>
-  <!-- Compze.Abstractions — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
-    <PackageReference Include="Compze.Abstractions" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.Abstractions\Compze.Abstractions.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection.Microsoft — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.DependencyInjection.Microsoft\Compze.DependencyInjection.Microsoft.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.TypeIdentifiers\Compze.TypeIdentifiers.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers.DependencyInjection — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' != 'true'">
-    <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.DependencyInjection\Compze.TypeIdentifiers.DependencyInjection.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <IsPackable>false</IsPackable>
+   </PropertyGroup>
+   <ItemGroup>
+      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+         <PrivateAssets>all</PrivateAssets>
+         <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      </PackageReference>
+      <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
+   </ItemGroup>
+   <!-- What the specifications of the analyzer and the code fix that Compze.TypeIdentifiers' package gives its consumers' compilers and
+        IDEs compile and fix consumer code with: the consumer projects of Compze.Tests.Infrastructure.ConsumerProjects, and the package's
+        analyzer's and code fix's assemblies, beside the specifications, loaded from there as a compiler and an IDE load them. -->
+   <ItemGroup>
+      <ProjectReference Include="..\Compze.Tests.Infrastructure.ConsumerProjects\Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
+   </ItemGroup>
+   <ItemGroup>
+      <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.Analyzers\Compze.TypeIdentifiers.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
+      <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.CodeFixes\Compze.TypeIdentifiers.CodeFixes.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingVersion)" />
+   </ItemGroup>
+   <!-- Compze.Abstractions — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
+      <PackageReference Include="Compze.Abstractions" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Abstractions\Compze.Abstractions.csproj" />
+   </ItemGroup>
+   <!-- Compze.DependencyInjection — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
+      <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+   </ItemGroup>
+   <!-- Compze.DependencyInjection.Microsoft — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' == 'true'">
+      <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.DependencyInjection.Microsoft\Compze.DependencyInjection.Microsoft.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.TypeIdentifiers\Compze.TypeIdentifiers.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.DependencyInjection — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.DependencyInjection\Compze.TypeIdentifiers.DependencyInjection.csproj" />
+   </ItemGroup>
 </Project>

@@ -1,58 +1,58 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <Version>0.20.1-alpha</Version>
-    <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
-    <NoWarn>CS1591</NoWarn>
-    <Description>For Compze internal use only. Do not take a direct dependency on this package</Description>
-  </PropertyGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="Compze.Sql.MicrosoftSql" />
-    <InternalsVisibleTo Include="Compze.Sql.MySql" />
-    <InternalsVisibleTo Include="Compze.Sql.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.Sql.InternalSpecifications" />
-    <InternalsVisibleTo Include="Compze.Sql.Testing" />
-    <InternalsVisibleTo Include="Compze.DocumentDb.MicrosoftSql" />
-    <InternalsVisibleTo Include="Compze.DocumentDb.MySql" />
-    <InternalsVisibleTo Include="Compze.DocumentDb.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.Tessaging.MicrosoftSql" />
-    <InternalsVisibleTo Include="Compze.Tessaging.MySql" />
-    <InternalsVisibleTo Include="Compze.Tessaging.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MicrosoftSql" />
-    <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MySql" />
-    <InternalsVisibleTo Include="Compze.Teventive.TeventStore.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" />
-    <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.MySql" />
-    <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MicrosoftSql" />
-    <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MySql" />
-    <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-    <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
-  </ItemGroup>
-  <!-- Compze.Internals.Logging — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
-    <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
-    <ProjectReference Include="..\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
-  </ItemGroup>
-  <!-- Compze.Internals.SystemCE — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
-    <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
-    <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Version>0.20.1-alpha</Version>
+      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
+      <NoWarn>CS1591</NoWarn>
+      <Description>For Compze internal use only. Do not take a direct dependency on this package</Description>
+   </PropertyGroup>
+   <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Sql.MicrosoftSql" />
+      <InternalsVisibleTo Include="Compze.Sql.MySql" />
+      <InternalsVisibleTo Include="Compze.Sql.PostgreSql" />
+      <InternalsVisibleTo Include="Compze.Sql.InternalSpecifications" />
+      <InternalsVisibleTo Include="Compze.Sql.Testing" />
+      <InternalsVisibleTo Include="Compze.DocumentDb.MicrosoftSql" />
+      <InternalsVisibleTo Include="Compze.DocumentDb.MySql" />
+      <InternalsVisibleTo Include="Compze.DocumentDb.PostgreSql" />
+      <InternalsVisibleTo Include="Compze.Tessaging.MicrosoftSql" />
+      <InternalsVisibleTo Include="Compze.Tessaging.MySql" />
+      <InternalsVisibleTo Include="Compze.Tessaging.PostgreSql" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MicrosoftSql" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MySql" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.PostgreSql" />
+      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" />
+      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.MySql" />
+      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.PostgreSql" />
+      <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MicrosoftSql" />
+      <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MySql" />
+      <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+   </ItemGroup>
+   <!-- Compze.DependencyInjection — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
+      <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
+      <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+   </ItemGroup>
+   <!-- Compze.Internals.Logging — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
+      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
+   </ItemGroup>
+   <!-- Compze.Internals.SystemCE — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
+      <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
+   </ItemGroup>
 </Project>

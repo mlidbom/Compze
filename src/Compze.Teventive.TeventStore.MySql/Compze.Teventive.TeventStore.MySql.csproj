@@ -1,49 +1,49 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <Version>0.9.6-alpha</Version>
-    <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
-    <NoWarn>CS1591</NoWarn>
-    <Description>For Compze internal use only. Do not take a direct dependency on this package. MySQL tevent-store backend for Compze.</Description>
-    <PackageTags>compze;event-sourcing;teventstore;mysql</PackageTags>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="MySqlConnector" Version="2.6.1" />
-    <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
-  </ItemGroup>
-  <!-- Compze.Sql.Common — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
-    <PackageReference Include="Compze.Sql.Common" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
-    <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
-  </ItemGroup>
-  <!-- Compze.Sql.MySql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MySql)' == 'true'">
-    <PackageReference Include="Compze.Sql.MySql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MySql)' != 'true'">
-    <ProjectReference Include="..\Compze.Sql.MySql\Compze.Sql.MySql.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive.TeventStore.Abstractions — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' == 'true'">
-    <PackageReference Include="Compze.Teventive.TeventStore.Abstractions" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' != 'true'">
-    <ProjectReference Include="..\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers.Interning — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' != 'true'">
-    <ProjectReference Include="..\Compze.TypeIdentifiers.Interning\Compze.TypeIdentifiers.Interning.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers.Interning.MySql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers.Interning.MySql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' != 'true'">
-    <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.MySql\Compze.TypeIdentifiers.Interning.MySql.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Version>0.9.6-alpha</Version>
+      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
+      <NoWarn>CS1591</NoWarn>
+      <Description>For Compze internal use only. Do not take a direct dependency on this package. MySQL tevent-store backend for Compze.</Description>
+      <PackageTags>compze;event-sourcing;teventstore;mysql</PackageTags>
+   </PropertyGroup>
+   <ItemGroup>
+      <PackageReference Include="MySqlConnector" Version="2.6.1" />
+      <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
+   </ItemGroup>
+   <!-- Compze.Sql.Common — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
+      <PackageReference Include="Compze.Sql.Common" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
+      <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
+   </ItemGroup>
+   <!-- Compze.Sql.MySql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MySql)' == 'true'">
+      <PackageReference Include="Compze.Sql.MySql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MySql)' != 'true'">
+      <ProjectReference Include="..\Compze.Sql.MySql\Compze.Sql.MySql.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive.TeventStore.Abstractions — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' == 'true'">
+      <PackageReference Include="Compze.Teventive.TeventStore.Abstractions" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' != 'true'">
+      <ProjectReference Include="..\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Interning — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning\Compze.TypeIdentifiers.Interning.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Interning.MySql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.MySql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.MySql\Compze.TypeIdentifiers.Interning.MySql.csproj" />
+   </ItemGroup>
 </Project>

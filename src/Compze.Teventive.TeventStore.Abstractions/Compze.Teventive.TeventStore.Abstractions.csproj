@@ -1,57 +1,57 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <Version>0.15.0-alpha</Version>
-    <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
-    <NoWarn>CS1591</NoWarn>
-    <Description>Abstractions and ports for the Compze Teventive event store: the store API, its SQL-layer, tevent-publisher and serializer ports, query-model generator and migration contracts.</Description>
-  </PropertyGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="Compze.Teventive.TeventStore" />
-    <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MicrosoftSql" />
-    <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MySql" />
-    <InternalsVisibleTo Include="Compze.Teventive.TeventStore.PostgreSql" />
-    <InternalsVisibleTo Include="Compze.Teventive.TeventStore.InternalSpecifications" />
-    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
-    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
-    <InternalsVisibleTo Include="Compze.Tests.Performance.Internals" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
-  </ItemGroup>
-  <!-- Compze.Abstractions — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
-    <PackageReference Include="Compze.Abstractions" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
-    <ProjectReference Include="..\Compze.Abstractions\Compze.Abstractions.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-    <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
-  </ItemGroup>
-  <!-- Compze.Internals.SystemCE — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
-    <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
-    <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
-    <PackageReference Include="Compze.Teventive" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
-    <ProjectReference Include="..\Compze.Teventive\Compze.Teventive.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true'">
-    <ProjectReference Include="..\Compze.TypeIdentifiers\Compze.TypeIdentifiers.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Version>0.15.0-alpha</Version>
+      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
+      <NoWarn>CS1591</NoWarn>
+      <Description>Abstractions and ports for the Compze Teventive event store: the store API, its SQL-layer, tevent-publisher and serializer ports, query-model generator and migration contracts.</Description>
+   </PropertyGroup>
+   <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MicrosoftSql" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MySql" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.PostgreSql" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.InternalSpecifications" />
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
+      <InternalsVisibleTo Include="Compze.Tests.Performance.Internals" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+   </ItemGroup>
+   <!-- Compze.Abstractions — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
+      <PackageReference Include="Compze.Abstractions" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
+      <ProjectReference Include="..\Compze.Abstractions\Compze.Abstractions.csproj" />
+   </ItemGroup>
+   <!-- Compze.DependencyInjection — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
+      <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
+      <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+   </ItemGroup>
+   <!-- Compze.Internals.SystemCE — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
+      <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
+      <PackageReference Include="Compze.Teventive" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
+      <ProjectReference Include="..\Compze.Teventive\Compze.Teventive.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers\Compze.TypeIdentifiers.csproj" />
+   </ItemGroup>
 </Project>

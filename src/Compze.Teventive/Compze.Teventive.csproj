@@ -1,85 +1,85 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <Version>0.29.0-alpha</Version>
-    <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
-    <NoWarn>CS1591</NoWarn>
-    <Description>The Teventive programming model for the Compze framework: taggregates, tevents and tevent dispatching.</Description>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
-  </ItemGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="Compze.Teventive.TeventStore" />
-    <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore" />
-    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
-    <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
-  </ItemGroup>
-  <!-- What the package gives its consumers' compilers and IDEs: the analyzers that warn of each deviation from the structure of a
-       taggregate's tevents, the suppressors of the .NET SDK's warnings that structure breaks on purpose, and the code fix that adds a
-       missing tevent class: Compze.Teventive.Analyzers' and Compze.Teventive.CodeFixes' assemblies, in the package's analyzers/dotnet/cs. Built before this project; neither referenced by its code, nor a dependency of its package.
-       NuGet gives a package's analyzers to every project that reaches it, itself or through another package or project, so a
-       buildTransitive targets file that adds them again gives them twice. -->
-  <ItemGroup>
-    <ProjectReference Include="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
-    <ProjectReference Include="..\Compze.Teventive.CodeFixes\Compze.Teventive.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
-  </ItemGroup>
-  <PropertyGroup>
-    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CompzePackTheAnalyzers</TargetsForTfmSpecificContentInPackage>
-  </PropertyGroup>
-  <Target Name="CompzePackTheAnalyzers">
-    <MSBuild Projects="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj;..\Compze.Teventive.CodeFixes\Compze.Teventive.CodeFixes.csproj" Targets="GetTargetPath">
-      <Output TaskParameter="TargetOutputs" ItemName="_CompzeTheAnalyzersAssembly" />
-    </MSBuild>
-    <ItemGroup>
-      <TfmSpecificPackageFile Include="@(_CompzeTheAnalyzersAssembly)" PackagePath="analyzers/dotnet/cs" />
-    </ItemGroup>
-  </Target>
-  <!-- Exclude _docs files from compilation but keep them visible.
-       This section is automatically maintained by DevScripts\C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders.ps1 -->
-  <ItemGroup>
-    <Compile Remove="Taggregates\_docs\**\*.cs" />
-    <None Include="Taggregates\_docs\**\*.cs" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
-  </ItemGroup>
-  <!-- Compze.Abstractions — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
-    <PackageReference Include="Compze.Abstractions" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
-    <ProjectReference Include="..\Compze.Abstractions\Compze.Abstractions.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-    <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
-  </ItemGroup>
-  <!-- Compze.Internals.SystemCE — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
-    <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
-    <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
-  </ItemGroup>
-  <!-- Compze.Tessaging.Abstractions — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">
-    <PackageReference Include="Compze.Tessaging.Abstractions" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true'">
-    <ProjectReference Include="..\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true'">
-    <ProjectReference Include="..\Compze.TypeIdentifiers\Compze.TypeIdentifiers.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Version>0.29.0-alpha</Version>
+      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
+      <NoWarn>CS1591</NoWarn>
+      <Description>The Teventive programming model for the Compze framework: taggregates, tevents and tevent dispatching.</Description>
+   </PropertyGroup>
+   <ItemGroup>
+      <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
+   </ItemGroup>
+   <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore" />
+      <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore" />
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
+   </ItemGroup>
+   <!-- What the package gives its consumers' compilers and IDEs: the analyzers that warn of each deviation from the structure of a
+        taggregate's tevents, the suppressors of the .NET SDK's warnings that structure breaks on purpose, and the code fix that adds a
+        missing tevent class: Compze.Teventive.Analyzers' and Compze.Teventive.CodeFixes' assemblies, in the package's analyzers/dotnet/cs. Built before this project; neither referenced by its code, nor a dependency of its package.
+        NuGet gives a package's analyzers to every project that reaches it, itself or through another package or project, so a
+        buildTransitive targets file that adds them again gives them twice. -->
+   <ItemGroup>
+      <ProjectReference Include="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+      <ProjectReference Include="..\Compze.Teventive.CodeFixes\Compze.Teventive.CodeFixes.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+   </ItemGroup>
+   <PropertyGroup>
+      <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CompzePackTheAnalyzers</TargetsForTfmSpecificContentInPackage>
+   </PropertyGroup>
+   <Target Name="CompzePackTheAnalyzers">
+      <MSBuild Projects="..\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj;..\Compze.Teventive.CodeFixes\Compze.Teventive.CodeFixes.csproj" Targets="GetTargetPath">
+         <Output TaskParameter="TargetOutputs" ItemName="_CompzeTheAnalyzersAssembly" />
+      </MSBuild>
+      <ItemGroup>
+         <TfmSpecificPackageFile Include="@(_CompzeTheAnalyzersAssembly)" PackagePath="analyzers/dotnet/cs" />
+      </ItemGroup>
+   </Target>
+   <!-- Exclude _docs files from compilation but keep them visible.
+        This section is automatically maintained by DevScripts\C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders.ps1 -->
+   <ItemGroup>
+      <Compile Remove="Taggregates\_docs\**\*.cs" />
+      <None Include="Taggregates\_docs\**\*.cs" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+   </ItemGroup>
+   <!-- Compze.Abstractions — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
+      <PackageReference Include="Compze.Abstractions" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
+      <ProjectReference Include="..\Compze.Abstractions\Compze.Abstractions.csproj" />
+   </ItemGroup>
+   <!-- Compze.DependencyInjection — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
+      <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
+      <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+   </ItemGroup>
+   <!-- Compze.Internals.SystemCE — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
+      <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
+   </ItemGroup>
+   <!-- Compze.Tessaging.Abstractions — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">
+      <PackageReference Include="Compze.Tessaging.Abstractions" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true'">
+      <ProjectReference Include="..\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers\Compze.TypeIdentifiers.csproj" />
+   </ItemGroup>
 </Project>

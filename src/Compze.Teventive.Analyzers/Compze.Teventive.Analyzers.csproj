@@ -1,28 +1,28 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- What Compze.Teventive's package gives its consumers' compilers: the analyzers that warn of each deviation from the
-       structure of a taggregate's tevents, and the suppressors of the standard warnings that structure breaks on purpose.
-       Compze.Teventive.csproj packs this assembly into the package's analyzers/dotnet/cs. Not a package of its own: the release
-       scripts count a change here as a change to Compze.Teventive's package, as it references this project privately.
-       netstandard2.0, as every compiler host loads, and Microsoft.CodeAnalysis 4.14, the version the .NET SDK's code-quality
-       analyzers are built against: CA1715, CA1034 and CA1812, whose warnings the suppressors suppress, are among them, so this
-       loads wherever they run. -->
-  <PropertyGroup>
-    <TargetFramework>netstandard2.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <IsPackable>false</IsPackable>
-    <IsRoslynComponent>true</IsRoslynComponent>
-    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
-  </PropertyGroup>
-  <!-- Roslyn's release tracking of the rules: which release of Compze.Teventive shipped each, and what is new since. -->
-  <ItemGroup>
-    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
-    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
-  </ItemGroup>
-  <ItemGroup>
-    <InternalsVisibleTo Include="Compze.Teventive.CodeFixes" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
-    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
-  </ItemGroup>
+   <!-- What Compze.Teventive's package gives its consumers' compilers: the analyzers that warn of each deviation from the
+        structure of a taggregate's tevents, and the suppressors of the standard warnings that structure breaks on purpose.
+        Compze.Teventive.csproj packs this assembly into the package's analyzers/dotnet/cs. Not a package of its own: the release
+        scripts count a change here as a change to Compze.Teventive's package, as it references this project privately.
+        netstandard2.0, as every compiler host loads, and Microsoft.CodeAnalysis 4.14, the version the .NET SDK's code-quality
+        analyzers are built against: CA1715, CA1034 and CA1812, whose warnings the suppressors suppress, are among them, so this
+        loads wherever they run. -->
+   <PropertyGroup>
+      <TargetFramework>netstandard2.0</TargetFramework>
+      <Nullable>enable</Nullable>
+      <IsPackable>false</IsPackable>
+      <IsRoslynComponent>true</IsRoslynComponent>
+      <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+   </PropertyGroup>
+   <!-- Roslyn's release tracking of the rules: which release of Compze.Teventive shipped each, and what is new since. -->
+   <ItemGroup>
+      <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+      <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+   </ItemGroup>
+   <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Teventive.CodeFixes" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
+      <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="3.11.0" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
+   </ItemGroup>
 </Project>

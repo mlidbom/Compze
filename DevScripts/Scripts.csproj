@@ -7,10 +7,10 @@
    </PropertyGroup>
 
    <ItemGroup>
-       <None Include="../**/*.ps1" Exclude="$(BuildOutputExcludes)" KeepDuplicates="false" />
-       <None Include="../**/*.psm1" Exclude="$(BuildOutputExcludes)" KeepDuplicates="false" />
-       <None Include="../**/*.psd1" Exclude="$(BuildOutputExcludes)" KeepDuplicates="false" />
-       <None Include="../**/*.bat" Exclude="$(BuildOutputExcludes)" KeepDuplicates="false" />
+      <None Include="../**/*.ps1" Exclude="$(BuildOutputExcludes)" KeepDuplicates="false" />
+      <None Include="../**/*.psm1" Exclude="$(BuildOutputExcludes)" KeepDuplicates="false" />
+      <None Include="../**/*.psd1" Exclude="$(BuildOutputExcludes)" KeepDuplicates="false" />
+      <None Include="../**/*.bat" Exclude="$(BuildOutputExcludes)" KeepDuplicates="false" />
        
    </ItemGroup>
 </Project>

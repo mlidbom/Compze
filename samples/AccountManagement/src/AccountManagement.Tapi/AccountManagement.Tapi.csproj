@@ -1,37 +1,37 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The AccountManagement tapi: the tommands and tueries AccountManagement answers, the resources they answer with, and
-       the values they carry. It references Compze.Tessaging.Abstractions alone, so its clients compile against it without
-       the engine or the server. -->
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <IsPackable>false</IsPackable>
-    <NeutralLanguage>en</NeutralLanguage>
-  </PropertyGroup>
-  <PropertyGroup>
-    <RootNamespace>AccountManagement</RootNamespace>
-  </PropertyGroup>
-  <ItemGroup>
-    <Compile Update="Tapi\RegisterAccountTommandResources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>RegisterAccountTommandResources.resx</DependentUpon>
-    </Compile>
-  </ItemGroup>
-  <ItemGroup>
-    <EmbeddedResource Update="Tapi\RegisterAccountTommandResources.resx">
-      <Generator>PublicResXFileCodeGenerator</Generator>
-      <LastGenOutput>RegisterAccountTommandResources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Diagnostics" Version="8.4.0" />
-    <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
-  </ItemGroup>
-  <!-- Compze.Tessaging.Abstractions — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">
-    <PackageReference Include="Compze.Tessaging.Abstractions" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true'">
-    <ProjectReference Include="..\..\..\..\src\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
-  </ItemGroup>
+   <!-- The AccountManagement tapi: the tommands and tueries AccountManagement answers, the resources they answer with, and
+        the values they carry. It references Compze.Tessaging.Abstractions alone, so its clients compile against it without
+        the engine or the server. -->
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <IsPackable>false</IsPackable>
+      <NeutralLanguage>en</NeutralLanguage>
+   </PropertyGroup>
+   <PropertyGroup>
+      <RootNamespace>AccountManagement</RootNamespace>
+   </PropertyGroup>
+   <ItemGroup>
+      <Compile Update="Tapi\RegisterAccountTommandResources.Designer.cs">
+         <DesignTime>True</DesignTime>
+         <AutoGen>True</AutoGen>
+         <DependentUpon>RegisterAccountTommandResources.resx</DependentUpon>
+      </Compile>
+   </ItemGroup>
+   <ItemGroup>
+      <EmbeddedResource Update="Tapi\RegisterAccountTommandResources.resx">
+         <Generator>PublicResXFileCodeGenerator</Generator>
+         <LastGenOutput>RegisterAccountTommandResources.Designer.cs</LastGenOutput>
+      </EmbeddedResource>
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="CommunityToolkit.Diagnostics" Version="8.4.0" />
+      <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
+   </ItemGroup>
+   <!-- Compze.Tessaging.Abstractions — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">
+      <PackageReference Include="Compze.Tessaging.Abstractions" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true'">
+      <ProjectReference Include="..\..\..\..\src\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
+   </ItemGroup>
 </Project>

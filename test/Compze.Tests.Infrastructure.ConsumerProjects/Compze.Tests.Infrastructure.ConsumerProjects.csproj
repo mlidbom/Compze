@@ -1,17 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <IsPackable>false</IsPackable>
-    <IsTestProject>false</IsTestProject>
-  </PropertyGroup>
-  <!-- What the specifications of the analyzers and code fixes that Compze's packages give their consumers' compilers and IDEs compile
-       and fix a consumer's code with: Roslyn's workspaces, as an IDE has them. A project of its own, apart from Compze.Tests.Infrastructure,
-       so that only the specifications that compile a consumer's code take Roslyn, and those take none of the rest of Compze with it. -->
-  <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
-    <PackageReference Include="xunit.v3.extensibility.core" Version="4.0.3" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <IsPackable>false</IsPackable>
+      <IsTestProject>false</IsTestProject>
+   </PropertyGroup>
+   <!-- What the specifications of the analyzers and code fixes that Compze's packages give their consumers' compilers and IDEs compile
+        and fix a consumer's code with: Roslyn's workspaces, as an IDE has them. A project of its own, apart from Compze.Tests.Infrastructure,
+        so that only the specifications that compile a consumer's code take Roslyn, and those take none of the rest of Compze with it. -->
+   <ItemGroup>
+      <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
+      <PackageReference Include="xunit.v3.extensibility.core" Version="4.0.3" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
+   </ItemGroup>
 </Project>

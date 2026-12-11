@@ -1,136 +1,136 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
-  <PropertyGroup>
-    <Nullable>enable</Nullable>
-    <IsPackable>false</IsPackable>
-    <WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
-  </PropertyGroup>
-  <ItemGroup>
-    <Compile Remove="_site\**" />
-  </ItemGroup>
-  <ItemGroup>
-    <EmbeddedResource Remove="_site\**" />
-  </ItemGroup>
-  <ItemGroup>
-    <Content Remove="_site\**" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Remove="_site\**" />
-  </ItemGroup>
-  <ItemGroup>
-    <_ContentIncludedByDefault Remove="_site\docs\toc.json" />
-    <_ContentIncludedByDefault Remove="_site\index.json" />
-    <_ContentIncludedByDefault Remove="_site\manifest.json" />
-    <_ContentIncludedByDefault Remove="_site\toc.json" />
-  </ItemGroup>
-  <ItemGroup>
-    <Watch Include="_site/**/*.*" />
-    <Watch Include="**/*.cs" />
-  </ItemGroup>
-  <!-- The Compze folder holds the junctions Ensure-CoLocatedDocsJunctions.ps1 creates for DocFX (see
-         src/Documentation-CoLocation.README.md). Hide everything they expose from MSBuild: without this the
-         SDK's default globs would compile the junctioned projects' entire production source into this assembly. -->
-  <ItemGroup>
-    <Compile Remove="Compze\**" />
-    <Content Remove="Compze\**" />
-    <None Remove="Compze\**" />
-  </ItemGroup>
-  <!-- Compile every co-located _docs example file in the framework so the compiler catches documentation rot.
-         The production projects exclude _docs from compilation (see src/Documentation-CoLocation.README.md);
-         this project is the one place the examples compile. Reaches through the real relative paths, not the
-         junctions, so plain dotnet builds need no junction setup. Excluding bin and obj keeps the search out of the
-         build output, which holds no _docs: with them, evaluating this project took 0.3 s longer. -->
-  <ItemGroup>
-    <Compile Include="..\..\Compze.*\**\_docs\*.cs" Exclude="..\..\**\bin\**;..\..\**\obj\**" LinkBase="CompzeDocsExamples" />
-  </ItemGroup>
-  <!-- Compze.Abstractions — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
-    <PackageReference Include="Compze.Abstractions" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
-    <ProjectReference Include="..\..\Compze.Abstractions\Compze.Abstractions.csproj" />
-  </ItemGroup>
-  <!-- Compze.DependencyInjection.Microsoft — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' == 'true'">
-    <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' != 'true'">
-    <ProjectReference Include="..\..\Compze.DependencyInjection.Microsoft\Compze.DependencyInjection.Microsoft.csproj" />
-  </ItemGroup>
-  <!-- Compze.Hosting — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">
-    <PackageReference Include="Compze.Hosting" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' != 'true'">
-    <ProjectReference Include="..\..\Compze.Hosting\Compze.Hosting.csproj" />
-  </ItemGroup>
-  <!-- Compze.Internals.SystemCE — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
-    <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
-    <ProjectReference Include="..\..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
-  </ItemGroup>
-  <!-- Compze.Serialization.SystemTextJson — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">
-    <PackageReference Include="Compze.Serialization.SystemTextJson" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
-    <ProjectReference Include="..\..\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
-  </ItemGroup>
-  <!-- Compze.Tessaging — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
-    <PackageReference Include="Compze.Tessaging" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
-    <ProjectReference Include="..\..\Compze.Tessaging\Compze.Tessaging.csproj" />
-  </ItemGroup>
-  <!-- Compze.Tessaging.PostgreSql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_PostgreSql)' == 'true'">
-    <PackageReference Include="Compze.Tessaging.PostgreSql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_PostgreSql)' != 'true'">
-    <ProjectReference Include="..\..\Compze.Tessaging.PostgreSql\Compze.Tessaging.PostgreSql.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
-    <PackageReference Include="Compze.Teventive" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
-    <ProjectReference Include="..\..\Compze.Teventive\Compze.Teventive.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive.MemoryImageStateStore — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' == 'true'">
-    <PackageReference Include="Compze.Teventive.MemoryImageStateStore" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' != 'true'">
-    <ProjectReference Include="..\..\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive.MemoryImageStateStore.PostgreSql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' == 'true'">
-    <PackageReference Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' != 'true'">
-    <ProjectReference Include="..\..\Compze.Teventive.MemoryImageStateStore.PostgreSql\Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive.TeventStore — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' == 'true'">
-    <PackageReference Include="Compze.Teventive.TeventStore" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' != 'true'">
-    <ProjectReference Include="..\..\Compze.Teventive.TeventStore\Compze.Teventive.TeventStore.csproj" />
-  </ItemGroup>
-  <!-- Compze.Teventive.TeventStore.PostgreSql — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_PostgreSql)' == 'true'">
-    <PackageReference Include="Compze.Teventive.TeventStore.PostgreSql" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_PostgreSql)' != 'true'">
-    <ProjectReference Include="..\..\Compze.Teventive.TeventStore.PostgreSql\Compze.Teventive.TeventStore.PostgreSql.csproj" />
-  </ItemGroup>
-  <!-- Compze.TypeIdentifiers.DependencyInjection — flex reference -->
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' == 'true'">
-    <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="*-*" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' != 'true'">
-    <ProjectReference Include="..\..\Compze.TypeIdentifiers.DependencyInjection\Compze.TypeIdentifiers.DependencyInjection.csproj" />
-  </ItemGroup>
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <IsPackable>false</IsPackable>
+      <WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
+   </PropertyGroup>
+   <ItemGroup>
+      <Compile Remove="_site\**" />
+   </ItemGroup>
+   <ItemGroup>
+      <EmbeddedResource Remove="_site\**" />
+   </ItemGroup>
+   <ItemGroup>
+      <Content Remove="_site\**" />
+   </ItemGroup>
+   <ItemGroup>
+      <None Remove="_site\**" />
+   </ItemGroup>
+   <ItemGroup>
+      <_ContentIncludedByDefault Remove="_site\docs\toc.json" />
+      <_ContentIncludedByDefault Remove="_site\index.json" />
+      <_ContentIncludedByDefault Remove="_site\manifest.json" />
+      <_ContentIncludedByDefault Remove="_site\toc.json" />
+   </ItemGroup>
+   <ItemGroup>
+      <Watch Include="_site/**/*.*" />
+      <Watch Include="**/*.cs" />
+   </ItemGroup>
+   <!-- The Compze folder holds the junctions Ensure-CoLocatedDocsJunctions.ps1 creates for DocFX (see
+          src/Documentation-CoLocation.README.md). Hide everything they expose from MSBuild: without this the
+          SDK's default globs would compile the junctioned projects' entire production source into this assembly. -->
+   <ItemGroup>
+      <Compile Remove="Compze\**" />
+      <Content Remove="Compze\**" />
+      <None Remove="Compze\**" />
+   </ItemGroup>
+   <!-- Compile every co-located _docs example file in the framework so the compiler catches documentation rot.
+          The production projects exclude _docs from compilation (see src/Documentation-CoLocation.README.md);
+          this project is the one place the examples compile. Reaches through the real relative paths, not the
+          junctions, so plain dotnet builds need no junction setup. Excluding bin and obj keeps the search out of the
+          build output, which holds no _docs: with them, evaluating this project took 0.3 s longer. -->
+   <ItemGroup>
+      <Compile Include="..\..\Compze.*\**\_docs\*.cs" Exclude="..\..\**\bin\**;..\..\**\obj\**" LinkBase="CompzeDocsExamples" />
+   </ItemGroup>
+   <!-- Compze.Abstractions — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
+      <PackageReference Include="Compze.Abstractions" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
+      <ProjectReference Include="..\..\Compze.Abstractions\Compze.Abstractions.csproj" />
+   </ItemGroup>
+   <!-- Compze.DependencyInjection.Microsoft — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' == 'true'">
+      <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' != 'true'">
+      <ProjectReference Include="..\..\Compze.DependencyInjection.Microsoft\Compze.DependencyInjection.Microsoft.csproj" />
+   </ItemGroup>
+   <!-- Compze.Hosting — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">
+      <PackageReference Include="Compze.Hosting" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' != 'true'">
+      <ProjectReference Include="..\..\Compze.Hosting\Compze.Hosting.csproj" />
+   </ItemGroup>
+   <!-- Compze.Internals.SystemCE — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
+      <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
+      <ProjectReference Include="..\..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
+   </ItemGroup>
+   <!-- Compze.Serialization.SystemTextJson — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">
+      <PackageReference Include="Compze.Serialization.SystemTextJson" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
+      <ProjectReference Include="..\..\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
+   </ItemGroup>
+   <!-- Compze.Tessaging — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
+      <PackageReference Include="Compze.Tessaging" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
+      <ProjectReference Include="..\..\Compze.Tessaging\Compze.Tessaging.csproj" />
+   </ItemGroup>
+   <!-- Compze.Tessaging.PostgreSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_PostgreSql)' == 'true'">
+      <PackageReference Include="Compze.Tessaging.PostgreSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_PostgreSql)' != 'true'">
+      <ProjectReference Include="..\..\Compze.Tessaging.PostgreSql\Compze.Tessaging.PostgreSql.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
+      <PackageReference Include="Compze.Teventive" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
+      <ProjectReference Include="..\..\Compze.Teventive\Compze.Teventive.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive.MemoryImageStateStore — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' == 'true'">
+      <PackageReference Include="Compze.Teventive.MemoryImageStateStore" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' != 'true'">
+      <ProjectReference Include="..\..\Compze.Teventive.MemoryImageStateStore\Compze.Teventive.MemoryImageStateStore.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive.MemoryImageStateStore.PostgreSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' == 'true'">
+      <PackageReference Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore_PostgreSql)' != 'true'">
+      <ProjectReference Include="..\..\Compze.Teventive.MemoryImageStateStore.PostgreSql\Compze.Teventive.MemoryImageStateStore.PostgreSql.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive.TeventStore — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' == 'true'">
+      <PackageReference Include="Compze.Teventive.TeventStore" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore)' != 'true'">
+      <ProjectReference Include="..\..\Compze.Teventive.TeventStore\Compze.Teventive.TeventStore.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive.TeventStore.PostgreSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_PostgreSql)' == 'true'">
+      <PackageReference Include="Compze.Teventive.TeventStore.PostgreSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_PostgreSql)' != 'true'">
+      <ProjectReference Include="..\..\Compze.Teventive.TeventStore.PostgreSql\Compze.Teventive.TeventStore.PostgreSql.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.DependencyInjection — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_DependencyInjection)' != 'true'">
+      <ProjectReference Include="..\..\Compze.TypeIdentifiers.DependencyInjection\Compze.TypeIdentifiers.DependencyInjection.csproj" />
+   </ItemGroup>
 </Project>
