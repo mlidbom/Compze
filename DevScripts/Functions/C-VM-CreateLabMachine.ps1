@@ -32,8 +32,9 @@ function C-VM-CreateLabMachine {
     The checkpoint of it to clone: one of a guest that was shut down, so the clone boots instead of resuming.
 
     .PARAMETER SourceGuestCredentialPath
-    The credential of the source guest's account, as the user running this exported it with Export-Clixml. The clone's
-    guest has the same account, so the file is copied into the lab's folder.
+    The credential of the source guest's account, as Deskmancer's D-VM-SaveGuestCredential saves it on the machine that
+    runs this: JSON whose password is encrypted with that machine's DPAPI key (Import-LabGuestCredential says why). The
+    clone's guest has the same account, so the file is copied into the lab's folder.
 
     .PARAMETER DotNetChannel
     The channel of the .NET runtime the guest gets, such as 11.0: the newest runtime of that channel installed on the
@@ -52,7 +53,7 @@ function C-VM-CreateLabMachine {
     param(
         [string]$SourceMachine = 'Deskmancer-Win11-24H2',
         [string]$SourceCheckpoint = '24H2-baseline',
-        [string]$SourceGuestCredentialPath = 'C:\DeskmancerVMLab\guest-credential.xml',
+        [string]$SourceGuestCredentialPath = 'C:\DeskmancerVMLab\guest-credential.json',
         [string]$DotNetChannel = (Get-TargetedDotNetChannel),
         [switch]$OnThisMachine
     )

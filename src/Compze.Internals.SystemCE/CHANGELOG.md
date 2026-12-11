@@ -4,6 +4,11 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.34.0-internal
+
+- **Built against the Threading family 0.27.0-alpha and Compze.SystemCE 0.4.0-beta,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.SystemCE 0.4.0-beta (was 0.3.0-beta), Compze.Threading 0.27.0-alpha (was 0.26.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.33.0-internal
 
 - **Breaking: `UncatchableExceptionsGatherer`, which gathered failures that a finalizer could not throw, is gone.** Nothing used it, in Compze or in the repositories that use Compze.

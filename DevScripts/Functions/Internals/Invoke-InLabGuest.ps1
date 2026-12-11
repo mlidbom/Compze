@@ -26,5 +26,5 @@ function Invoke-InLabGuest {
     )
 
     $machine = Get-LabMachine
-    Invoke-Command -VMName $machine.Name -Credential (Import-Clixml $machine.GuestCredentialPath) -ErrorAction Stop -ArgumentList $ArgumentList -ScriptBlock $ScriptBlock
+    Invoke-Command -VMName $machine.Name -Credential (Import-LabGuestCredential) -ErrorAction Stop -ArgumentList $ArgumentList -ScriptBlock $ScriptBlock
 }

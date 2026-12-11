@@ -68,7 +68,7 @@ What the other machine needs, as threadripper was set up on 2026-11-16 (mostly f
 - **WinRM** (`Enable-PSRemoting`, its network profile Private), its address in this computer's WinRM `TrustedHosts`, and its `C$` share reachable from here.
 - **PowerShell 7 and the .NET runtime the projects target.**
 - **This computer's Hyper-V guardian certificates**, imported into its `Shielded VM Local Certificates` store: the source machine's virtual TPM is sealed to them, and so is the lab machine's.
-- **Its own copy of the source machine and the guest credential** that `C-VM-CreateLabMachine` clones and copies, at the same paths, the credential saved there again: DPAPI encrypts it for one user on one machine.
+- **Its own copy of the source machine and the guest credential** that `C-VM-CreateLabMachine` clones and copies, at the same paths, the credential saved there by Deskmancer's `D-VM-SaveGuestCredential`: its password is encrypted with each machine's own DPAPI key, so a copy decrypts only on the machine it was saved on, and there with no one signed in. Until 2026-12-11 it was encrypted for one user, with `Export-Clixml`, and every `C-VM-*` command failed after each restart of the host, such as Windows Update's, until that user signed in there. The cost: any program on the machine can read the lab guest's password.
 - **Its own lab machine,** made there by `C-VM-CreateLabMachine`, and its own `Lab NAT` network, set up as above.
 
 - **C-VM-CreateLabMachine** - Creates the lab machine as a clone of another virtual machine's checkpoint, prepares its Windows (computer name, no automatic updates, its address on the lab network, firewall, the host's .NET runtime and no ASP.NET Core runtime) and takes the `baseline` checkpoint. Run once; takes a few minutes
