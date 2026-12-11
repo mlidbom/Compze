@@ -1,4 +1,4 @@
-namespace ReleaseScripts.Specifications.Scenarios;
+namespace ScriptScenarios;
 
 /// <summary>A git repository a scenario builds, in a folder of the scenario's, which the scenario deletes with everything else of its own.</summary>
 public abstract class ScenarioGitRepository
@@ -6,14 +6,14 @@ public abstract class ScenarioGitRepository
    static readonly TimeSpan GitTimeout = TimeSpan.FromMinutes(1);
 
    /// <summary>Makes a git repository of <paramref name="root"/>, committing nothing, with git's <c>info/exclude</c> leaving out <paramref name="excluded"/>.</summary>
-   private protected ScenarioGitRepository(string root, params string[] excluded)
+   protected ScenarioGitRepository(string root, params string[] excluded)
    {
       Root = root;
       Directory.CreateDirectory(root);
       Git("init", "--quiet", "--initial-branch=main");
       foreach(var (name, value) in new[]
                                    {
-                                      ("user.name", "A release scripts scenario"), ("user.email", "scenario@example.invalid"),
+                                      ("user.name", "A scripts scenario"), ("user.email", "scenario@example.invalid"),
                                       ("commit.gpgsign", "false"), ("tag.gpgsign", "false"),
                                       ("core.hooksPath", ".git/no-hooks")
                                    })
@@ -48,5 +48,16 @@ public abstract class ScenarioGitRepository
    /// <summary>The text of the file at <paramref name="path"/>, a path from the repository's root, with its lines ending in <c>\n</c>.</summary>
    public string ReadFile(string path) => File.ReadAllText(Path.Combine(Root, path)).ReplaceLineEndings("\n");
 
-   private protected ProgramRun Git(params string[] arguments) => ProgramRun.Of("git", arguments, Root, GitTimeout).Succeeded($"git {string.Join(' ', arguments)}");
+   protected ProgramRun Git(params string[] arguments) => ProgramRun.Of("git", arguments, Root, GitTimeout).Succeeded($"git {string.Join(' ', arguments)}");
+
+   /// <summary>Copies every file under <paramref name="folder"/> into the repository, under <paramref name="pathInTheRepository"/>, a path from its root.</summary>
+   protected void CopyIn(string folder, string pathInTheRepository)
+   {
+      foreach(var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+      {
+         var copy = Path.Combine(Root, pathInTheRepository, Path.GetRelativePath(folder, file));
+         Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+         File.Copy(file, copy);
+      }
+   }
 }

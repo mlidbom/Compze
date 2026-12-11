@@ -1,4 +1,5 @@
 using ReleaseScripts.Specifications.Scenarios;
+using ScriptScenarios;
 
 namespace ReleaseScripts.Specifications.ReleasePreparation;
 

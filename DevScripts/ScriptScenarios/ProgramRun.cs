@@ -1,13 +1,13 @@
 using System.Diagnostics;
 using System.Text;
 
-namespace ReleaseScripts.Specifications.Scenarios;
+namespace ScriptScenarios;
 
 /// <summary>
 /// One run of a program, such as git or pwsh, to its end: its exit code, and the lines it wrote to its standard output and its<br/>
 /// standard error.
 /// </summary>
-sealed class ProgramRun
+public sealed class ProgramRun
 {
    /// <summary>
    /// What the scenarios' programs inherit of the environment, changed: MSBuild leaves no node and no compiler server running<br/>

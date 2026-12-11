@@ -1,4 +1,5 @@
 using System.Globalization;
+using ScriptScenarios;
 
 namespace ReleaseScripts.Specifications.Scenarios;
 
@@ -55,8 +56,8 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       Directory.CreateDirectory(_temporaryFolder);
       // A Unix domain socket's path may hold 107 characters at most: so the socket is in the scenario's folder itself.
       _gitHub = GitHubStandIn.Start(Path.Combine(scenarioFolder, "GitHub"), apiSocket: Path.Combine(scenarioFolder, "gh.sock"));
-      CopyFolder(FilesFromCompze, Root);
-      CopyFolder(Path.Combine(AppContext.BaseDirectory, "ScenarioHarness"), Path.Combine(Root, HarnessFolder));
+      CopyIn(FilesFromCompze, "");
+      CopyIn(Path.Combine(AppContext.BaseDirectory, "ScenarioHarness"), HarnessFolder);
 
       WriteFile("Directory.Build.props", "<Project>", "</Project>");
       // As Compze's: the build-wide properties, such as the versions it takes of the packages other repositories release.
@@ -149,8 +150,8 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 
    /// <summary>
    /// Runs a command of the repository's copy of DevScripts, such as <c>C-Prepare-Release -Patch</c>, as a person runs it in<br/>
-   /// PowerShell, but that it neither asks GitHub whether a release is still publishing nor builds: <c>C-Pack</c> packs as<br/>
-   /// <c>Pack-ScenarioPackages.ps1</c> does.
+   /// PowerShell, but with the stand-ins of <c>DevScriptsStandIns.ps1</c>: it neither asks GitHub whether a release is still<br/>
+   /// publishing nor builds, as <c>C-Pack</c> packs as <c>Pack-ScenarioPackages.ps1</c> does.
    /// </summary>
    public ScriptRun RunDevScriptsCommand(string commandLine) => new(RunDevScriptsCommandLine(commandLine));
 
@@ -164,7 +165,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
                                                  new Dictionary<string, string> { ["NUGET_PACKAGES"] = Path.Combine(_scenarioFolder, "NuGetPackages") })));
 
    ProgramRun RunDevScriptsCommandLine(string commandLine, IReadOnlyDictionary<string, string>? environment = null) =>
-      RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine], environment);
+      RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine, "-StandIns", Path.Combine(HarnessFolder, "DevScriptsStandIns.ps1")], environment);
 
    /// <summary>Acknowledges the package's changes since its release up to the commit checked out, with <c>C-Acknowledge-UnreleasedChanges</c>.</summary>
    public void AcknowledgeUnreleasedChanges(ScenarioPackage package, string reason) =>
@@ -203,14 +204,4 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
                     }.Concat(_gitHub.EnvironmentOfTheScripts)
                      .Concat(environment ?? new Dictionary<string, string>())
                      .ToDictionary());
-
-   static void CopyFolder(string source, string destination)
-   {
-      foreach(var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-      {
-         var copy = Path.Combine(destination, Path.GetRelativePath(source, file));
-         Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
-         File.Copy(file, copy);
-      }
-   }
 }

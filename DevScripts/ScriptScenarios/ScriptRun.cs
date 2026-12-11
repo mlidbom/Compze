@@ -1,9 +1,9 @@
-namespace ReleaseScripts.Specifications.Scenarios;
+namespace ScriptScenarios;
 
-/// <summary>A run of a release script in a scenario's repository: its exit code, and what it printed.</summary>
+/// <summary>A run of a script or a DevScripts command in a scenario's repository: its exit code, and what it printed.</summary>
 public sealed class ScriptRun
 {
-   internal ScriptRun(ProgramRun run)
+   public ScriptRun(ProgramRun run)
    {
       ExitCode = run.ExitCode;
       PrintedLines = [..run.Output, ..run.Errors];

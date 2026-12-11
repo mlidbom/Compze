@@ -1,6 +1,7 @@
 using Compze.Must;
 using Compze.xUnitBDD;
 using ReleaseScripts.Specifications.Scenarios;
+using ScriptScenarios;
 
 namespace ReleaseScripts.Specifications.ReleaseSimulation;
 
@@ -8,7 +9,7 @@ namespace ReleaseScripts.Specifications.ReleaseSimulation;
 /// <c>C-SimulateRelease -NoSummary</c> runs, as a person runs it before merging a release, on a repository where Compze.Library 1.0.0<br/>
 /// is released: it refuses what the release would refuse, packs, and runs the release checks.
 /// </summary>
-public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<ScriptRun>
+public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<ScenarioRepository, ScriptRun>
 {
    protected ScenarioPackage Library { get; private set; } = null!;
 

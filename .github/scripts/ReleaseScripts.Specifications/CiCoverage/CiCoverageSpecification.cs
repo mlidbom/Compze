@@ -1,4 +1,5 @@
 using ReleaseScripts.Specifications.Scenarios;
+using ScriptScenarios;
 
 namespace ReleaseScripts.Specifications.CiCoverage;
 
@@ -6,7 +7,7 @@ namespace ReleaseScripts.Specifications.CiCoverage;
 /// The base of the specifications of how a CI run relies on an earlier CI run that covers its commit: scenarios that add CI runs to the<br/>
 /// scenario's stand-in for GitHub, then start a CI run of the commit checked out, and run its first jobs as <c>ci.yml</c> runs them.
 /// </summary>
-public abstract class CiCoverageSpecification : ScenarioSpecification<CiRunsFirstJobs>
+public abstract class CiCoverageSpecification : ScenarioSpecification<ScenarioRepository, CiRunsFirstJobs>
 {
    /// <summary>How often the wait for a run reads it: often, so that a scenario's wait ends soon after the run it waits for.</summary>
    static readonly TimeSpan TimeBetweenReads = TimeSpan.FromSeconds(0.1);

@@ -1,6 +1,7 @@
 using Compze.Must;
 using Compze.xUnitBDD;
 using ReleaseScripts.Specifications.Scenarios;
+using ScriptScenarios;
 
 namespace ReleaseScripts.Specifications.ConsumersTheReleaseMayBreak;
 
@@ -15,7 +16,7 @@ namespace ReleaseScripts.Specifications.ConsumersTheReleaseMayBreak;
 /// <item>Compze.Newcomer 0.1.0, never released before.</item>
 /// </list>
 /// </summary>
-public class When_a_release_changes_what_a_consumer_uses : ScenarioSpecification<ScriptRun>
+public class When_a_release_changes_what_a_consumer_uses : ScenarioSpecification<ScenarioRepository, ScriptRun>
 {
    ConsumerRepository _consumer = null!;
 

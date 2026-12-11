@@ -1,4 +1,5 @@
 using Compze.Threading.ResourceAccess;
+using ScriptScenarios;
 
 namespace ReleaseScripts.Specifications.Scenarios;
 

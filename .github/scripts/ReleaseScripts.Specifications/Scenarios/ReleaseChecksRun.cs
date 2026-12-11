@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ScriptScenarios;
 
 namespace ReleaseScripts.Specifications.Scenarios;
 

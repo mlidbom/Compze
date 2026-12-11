@@ -42,9 +42,13 @@
     <!-- What HttpReadRun runs InvokeHttpRead with. -->
     <None Update="HttpReads\*.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- What each scenario's repository gets of Compze's: the release scripts, DevScripts, the source of the post-release
-       binding check, which the release checks build and run, and the build files they need. Copied into the output folder,
-       so that a change to them is a change to the specifications' inputs, which C-Test runs them again for. -->
+  <ItemGroup>
+    <!-- The scenarios, and DevScripts with the files its commands read, which each scenario's repository gets. -->
+    <ProjectReference Include="..\..\..\DevScripts\ScriptScenarios\ScriptScenarios.csproj" />
+  </ItemGroup>
+  <!-- What each scenario's repository gets of Compze's beside DevScripts: the release scripts, the source of the post-release binding
+       check, which the release checks build and run, and the build files they need. Copied into the output folder, so that a change
+       to them is a change to the specifications' inputs, which C-Test runs them again for. -->
   <ItemGroup>
     <None Include="Scenarios\*.ps1" Link="ScenarioHarness\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\*.ps1" LinkBase="ScenarioRepositoryFiles\.github\scripts" CopyToOutputDirectory="PreserveNewest" />
@@ -53,10 +57,5 @@
           LinkBase="ScenarioRepositoryFiles\.github\scripts\PostReleaseBindingCheck" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\CompzePackagesFromOtherRepositories.props" Link="ScenarioRepositoryFiles\.github\scripts\PostReleaseBindingCheck\CompzePackagesFromOtherRepositories.props" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\.editorconfig" Link="ScenarioRepositoryFiles\.github\scripts\PostReleaseBindingCheck\.editorconfig" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\..\DevScripts\Compze.psm1" Link="ScenarioRepositoryFiles\DevScripts\Compze.psm1" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\..\DevScripts\Functions\**\*.ps1;..\..\..\DevScripts\Functions\**\*.cs" LinkBase="ScenarioRepositoryFiles\DevScripts\Functions" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\..\global.json;..\..\..\.gitattributes" LinkBase="ScenarioRepositoryFiles" CopyToOutputDirectory="PreserveNewest" />
-    <!-- The tools DevScripts runs, DocFX among them, which C-Compare-PublicApi runs. -->
-    <None Include="..\..\..\.config\dotnet-tools.json" Link="ScenarioRepositoryFiles\.config\dotnet-tools.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

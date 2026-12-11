@@ -1,3 +1,5 @@
+using ScriptScenarios;
+
 namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>

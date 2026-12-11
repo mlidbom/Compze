@@ -1,3 +1,5 @@
+using ScriptScenarios;
+
 namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>A run of <c>C-Get-CompzeUpgradeReport</c> on a scenario's <see cref="ConsumerRepository"/>: what it printed, as a whole and by section.</summary>

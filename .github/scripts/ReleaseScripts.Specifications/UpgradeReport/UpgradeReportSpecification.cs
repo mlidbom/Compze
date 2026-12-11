@@ -1,4 +1,5 @@
 using ReleaseScripts.Specifications.Scenarios;
+using ScriptScenarios;
 
 namespace ReleaseScripts.Specifications.UpgradeReport;
 
@@ -6,7 +7,7 @@ namespace ReleaseScripts.Specifications.UpgradeReport;
 /// The base of the upgrade report's specifications: scenarios on which <c>C-Get-CompzeUpgradeReport</c> runs in a repository that uses<br/>
 /// Compze's packages, the scenario's <see cref="Consumer"/>, as a person runs it there before upgrading them.
 /// </summary>
-public abstract class UpgradeReportSpecification : ScenarioSpecification<UpgradeReportRun>
+public abstract class UpgradeReportSpecification : ScenarioSpecification<ScenarioRepository, UpgradeReportRun>
 {
    protected UpgradeReportSpecification() => Given(repository => Consumer = repository.AddConsumerRepository());
 
