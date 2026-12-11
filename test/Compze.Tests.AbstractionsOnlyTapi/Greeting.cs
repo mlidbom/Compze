@@ -1,4 +1,4 @@
-namespace Compze.Tests.AbstractionsOnlyContract;
+namespace Compze.Tests.AbstractionsOnlyTapi;
 
 ///<summary>What the greeter says to greet someone.</summary>
 public class Greeting

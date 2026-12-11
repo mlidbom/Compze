@@ -1,6 +1,6 @@
 using Compze.Tessaging.TessageTypes;
 
-namespace Compze.Tests.AbstractionsOnlyContract;
+namespace Compze.Tests.AbstractionsOnlyTapi;
 
 ///<summary>What the greeter did: the tevents the greeter's subscribers subscribe to.</summary>
 public interface IGreeterTevent : IRemotableTevent

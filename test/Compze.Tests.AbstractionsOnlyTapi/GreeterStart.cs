@@ -1,4 +1,4 @@
-namespace Compze.Tests.AbstractionsOnlyContract;
+namespace Compze.Tests.AbstractionsOnlyTapi;
 
 ///<summary>Where navigating the greeter starts: links to the greeting of anyone.</summary>
 public class GreeterStart

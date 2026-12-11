@@ -21,7 +21,7 @@ using Compze.Tests.Infrastructure.Hosting;
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.FatalFailures;
 
 ///<summary>A tevent arrives whose type the endpoint doesn't map, matching one of its subscriptions through a supertype it<br/>
-/// does map: what happens when the endpoint that owns a contract assembly runs a newer version of it, with a new tevent<br/>
+/// does map: what happens when the endpoint that serves a tapi runs a newer version of it, with a new tevent<br/>
 /// type, before its subscribers have been upgraded. The endpoint can't handle the tevent and must not skip it, so that is a<br/>
 /// fatal failure (<see cref="IEndpoint.Stopped"/>): the endpoint stops on its own, at once.</summary>
 public class When_an_endpoint_receives_a_tevent_of_a_type_it_does_not_map : UniversalTestBase

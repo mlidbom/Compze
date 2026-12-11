@@ -1,10 +1,10 @@
 using Compze.TypeIdentifiers;
 
-[assembly: AssemblyTypeMapper(typeof(Compze.Tests.AbstractionsOnlyContract.AssemblyTypeMapper))]
+[assembly: AssemblyTypeMapper(typeof(Compze.Tests.AbstractionsOnlyTapi.AssemblyTypeMapper))]
 
-namespace Compze.Tests.AbstractionsOnlyContract;
+namespace Compze.Tests.AbstractionsOnlyTapi;
 
-///<summary>The type identity of this contract's tessage types: an assembly declares exactly one mapper.</summary>
+///<summary>The type identity of this tapi's tessage types: an assembly declares exactly one mapper.</summary>
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
 class AssemblyTypeMapper : IAssemblyTypeMapper
 {

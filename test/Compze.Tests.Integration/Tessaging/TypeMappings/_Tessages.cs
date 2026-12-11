@@ -11,7 +11,7 @@ namespace Compze.Tests.Integration.Tessaging.TypeMappings;
 public interface IBestEffortTeventOfTheIntegrationTests : IRemotableTevent;
 
 ///<summary>A tevent of a type in this test assembly that is also an <see cref="IMyPriceTevent.Quoted"/>, of the common test<br/>
-/// assembly: what a newer version of a contract assembly adds, and an endpoint subscribing to <see cref="IMyPriceTevent.Quoted"/><br/>
+/// assembly: what a newer version of a tapi adds, and an endpoint subscribing to <see cref="IMyPriceTevent.Quoted"/><br/>
 /// with only the common test type mappings, like one running the older version, lacks.</summary>
 public class BestEffortTeventOfTheIntegrationTests : IMyPriceTevent.Quoted, IBestEffortTeventOfTheIntegrationTests
 {

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- A contract assembly, such as the processes of an application share: it names an endpoint and publishes a typermedia
+  <!-- A tapi, such as the processes of an application share: it names an endpoint and publishes a typermedia
        navigation with Compze.Tessaging.Abstractions alone. Compze.Tessaging.Specifications runs it with Compze.Tessaging. -->
   <PropertyGroup>
     <Nullable>enable</Nullable>

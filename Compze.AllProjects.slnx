@@ -203,7 +203,7 @@
   </Folder>
   <Folder Name="/_Tests/">
     <Project Path="test/Compze.Tests.CodePolicies/Compze.Tests.CodePolicies.csproj" />
-    <Project Path="test/Compze.Tests.AbstractionsOnlyContract/Compze.Tests.AbstractionsOnlyContract.csproj" />
+    <Project Path="test/Compze.Tests.AbstractionsOnlyTapi/Compze.Tests.AbstractionsOnlyTapi.csproj" />
     <Project Path="test/Compze.Tests.AcrossMachines.Lab/Compze.Tests.AcrossMachines.Lab.csproj" />
     <Project Path="test/Compze.Tests.Benchmarks/Compze.Tests.Benchmarks.csproj" />
     <Project Path="test/Compze.Tests.Common/Compze.Tests.Common.csproj" />

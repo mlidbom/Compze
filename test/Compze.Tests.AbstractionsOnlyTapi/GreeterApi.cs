@@ -1,6 +1,6 @@
 using Compze.Tessaging.Typermedia;
 
-namespace Compze.Tests.AbstractionsOnlyContract;
+namespace Compze.Tests.AbstractionsOnlyTapi;
 
 ///<summary>The navigations the greeter publishes for its clients to navigate.</summary>
 public static class GreeterApi

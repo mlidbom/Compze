@@ -6,7 +6,7 @@ using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Typermedia;
-using Compze.Tests.AbstractionsOnlyContract;
+using Compze.Tests.AbstractionsOnlyTapi;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
@@ -15,12 +15,12 @@ using Compze.xUnitBDD;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
-namespace Compze.Tessaging.Specifications.ContractAssemblies;
+namespace Compze.Tessaging.Specifications.Tapis;
 
-///<summary>Specifies that a contract assembly, such as the processes of an application share, needs Compze.Tessaging.Abstractions<br/>
+///<summary>Specifies that a tapi, such as the processes of an application share, needs Compze.Tessaging.Abstractions<br/>
 /// alone to name an endpoint by its <see cref="EndpointId"/> and to publish a <see cref="NavigationSpecification{TResult}"/>, and<br/>
 /// that both work for the endpoints Compze.Tessaging runs: <see cref="GreeterEndpoint"/> and <see cref="GreeterApi"/>.</summary>
-public class Given_a_contract_assembly_that_references_Compze_Tessaging_Abstractions_alone : UniversalTestBase
+public class Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone : UniversalTestBase
 {
    static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
@@ -28,7 +28,7 @@ public class Given_a_contract_assembly_that_references_Compze_Tessaging_Abstract
       typeof(GreeterEndpoint).Assembly.GetReferencedAssemblies().Select(it => it.Name).ToList()
                              .Must().Satisfy(names => names.Contains("Compze.Tessaging.Abstractions") && !names.Contains("Compze.Tessaging"));
 
-   public class with_an_endpoint_declared_under_its_endpoint_identity_and_another_subscribing_to_its_tevents : Given_a_contract_assembly_that_references_Compze_Tessaging_Abstractions_alone
+   public class with_an_endpoint_declared_under_its_endpoint_identity_and_another_subscribing_to_its_tevents : Given_a_tapi_that_references_Compze_Tessaging_Abstractions_alone
    {
       readonly TestingEndpointHost _host;
       readonly BestEffortEndpoint _subscriber;
@@ -51,16 +51,16 @@ public class Given_a_contract_assembly_that_references_Compze_Tessaging_Abstract
 
       protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-      [PCT] public async Task the_subscriber_hears_that_delivery_started_from_the_endpoint_the_contracts_EndpointId_names() =>
+      [PCT] public async Task the_subscriber_hears_that_delivery_started_from_the_endpoint_the_tapis_EndpointId_names() =>
          await _deliveryFromTheGreeterStarted.Task.WaitAsync(Patience);
 
-      [PCT] public void the_contracts_navigation_specification_navigated_on_the_subscriber_returns_the_text_of_the_greeting_it_navigates_to() =>
+      [PCT] public void the_tapis_navigation_specification_navigated_on_the_subscriber_returns_the_text_of_the_greeting_it_navigates_to() =>
          GreeterApi.GreetingTextFor("Ada").NavigateOn(_subscribersNavigator).Must().Be("Hello, Ada");
 
-      [PCT] public async Task the_contracts_navigation_specification_navigated_asynchronously_on_the_subscriber_returns_the_text_of_the_greeting_it_navigates_to() =>
+      [PCT] public async Task the_tapis_navigation_specification_navigated_asynchronously_on_the_subscriber_returns_the_text_of_the_greeting_it_navigates_to() =>
          (await _subscribersNavigator.NavigateAsync(GreeterApi.GreetingTextFor("Ada"))).Must().Be("Hello, Ada");
 
-      ///<summary>The endpoint the contract's <see cref="GreeterEndpoint"/> identifies, declared under it: serves <see cref="GreeterApi"/>.</summary>
+      ///<summary>The endpoint the tapi's <see cref="GreeterEndpoint"/> identifies, declared under it: serves <see cref="GreeterApi"/>.</summary>
       sealed class GreeterEndpointDeclaration : BestEffortEndpointDeclaration<GreeterEndpoint>
       {
          protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<GreeterEndpoint>();
@@ -70,7 +70,7 @@ public class Given_a_contract_assembly_that_references_Compze_Tessaging_Abstract
             .ForTuery((GreetingTuery tuery) => new Greeting { Text = $"Hello, {tuery.Name}" });
       }
 
-      ///<summary>Subscribes to the greeter's <see cref="IGreeterTevent.Greeted"/>, and names the greeter by the contract's <see cref="EndpointId"/><br/>
+      ///<summary>Subscribes to the greeter's <see cref="IGreeterTevent.Greeted"/>, and names the greeter by the tapi's <see cref="EndpointId"/><br/>
       /// to hear when delivery from it starts.</summary>
       sealed class SubscriberDeclaration : BestEffortEndpointDeclaration<SubscriberDeclaration>, IEndpointIdentity
       {
