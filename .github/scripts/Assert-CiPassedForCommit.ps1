@@ -41,8 +41,9 @@ foreach ($commit in $commitsTheSameToCi) {
         $jobs = @(GetJobsOf $Repository $run)
         $whyNot = WhyTheRunHasNotPassed $run $jobs
         if ($null -eq $whyNot) {
-            $testJobCount = @($jobs | Where-Object { IsTestJob $_ }).Count
-            Write-Host "CI passed on $(Describe $commit): all $($jobs.Count) jobs of $($run.Url) succeeded, $testJobCount of them test jobs."
+            $jobsThatRan = @($jobs | Where-Object { $_.Conclusion -ne 'skipped' })
+            $testJobCount = @($jobsThatRan | Where-Object { IsTestJob $_ }).Count
+            Write-Host "CI passed on $(Describe $commit): all $($jobsThatRan.Count) jobs that $($run.Url) ran succeeded, $testJobCount of them test jobs."
             exit 0
         }
         $whyEachRunHasNotPassed.Add("  $($run.Url) ($($run.Branch)), of $(Describe $commit): $whyNot")

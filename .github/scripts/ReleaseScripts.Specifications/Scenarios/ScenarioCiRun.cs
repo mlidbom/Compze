@@ -12,6 +12,9 @@ public sealed class ScenarioCiRun
    /// <summary>The first job of every CI run, which chooses its test jobs.</summary>
    const string FirstJob = "Choose the test jobs";
 
+   /// <summary>The job of a CI run that waits for the run it relies on, when that run is still running.</summary>
+   const string WaitJob = "Wait for the CI run it relies on";
+
    /// <summary>The names of the test jobs of a full run: the full matrix's, as Compze's CI scripts declare it, read once for every scenario.</summary>
    static readonly Lazy<IReadOnlyList<string>> TestJobsOfAFullRun = new(ReadTheTestJobsOfAFullRun);
 
@@ -55,12 +58,14 @@ public sealed class ScenarioCiRun
    });
 
    /// <summary>
-   /// The run's jobs, as GitHub's API lists them: its first job, which has succeeded, and the test jobs of the full matrix. While the run<br/>
-   /// runs, they run; a run that failed has its first test job failed and the others succeeded; a cancelled run's were cancelled.
+   /// The run's jobs, as GitHub's API lists them: its first job, which has succeeded; the wait for the run it relies on, which a run that<br/>
+   /// tests skips, and which GitHub lists all the same; and the test jobs of the full matrix. While the run runs, they run; a run that<br/>
+   /// failed has its first test job failed and the others succeeded; a cancelled run's were cancelled.
    /// </summary>
    internal object Jobs() => _progress.Locked(progress =>
    {
-      object[] jobs = [Job(FirstJob, CiRunConclusion.Success), ..TestJobsOfAFullRun.Value.Select((name, index) => Job(name, ConclusionOfTestJob(index)))];
+      object[] jobs = [Job(FirstJob, CiRunConclusion.Success), new { Name = WaitJob, Status = "completed", Conclusion = "skipped" },
+                       ..TestJobsOfAFullRun.Value.Select((name, index) => Job(name, ConclusionOfTestJob(index)))];
       return new { TotalCount = jobs.Length, Jobs = jobs };
 
       CiRunConclusion? ConclusionOfTestJob(int index) => progress.Conclusion switch

@@ -123,9 +123,12 @@ function WhyTheTestJobsAreNotTheFullMatrix($TestJobsThatRan) {
     return $why
 }
 
-# $null when the run has passed: it ran the test jobs of the full matrix, and every one of its jobs succeeded. Otherwise
-# why it hasn't. A run's conclusion alone doesn't tell: a run that an earlier run covered skips its test jobs and still
-# concludes success, and a partial run concludes success when the part it ran passed.
+# $null when the run has passed: it ran the test jobs of the full matrix, and every one of its jobs that ran succeeded.
+# Otherwise why it hasn't. A run's conclusion alone doesn't tell: a run that an earlier run covered skips its test jobs and
+# still concludes success, and a partial run concludes success when the part it ran passed.
+#
+# A skipped job is no failure: a run that tests skips its wait for the run it relies on, and the test jobs it must run are
+# those of the full matrix, which it is held to above.
 function WhyTheRunHasNotPassed($Run, $Jobs) {
     if (IsStillRunning $Run) { return "still running" }
     if (WasStartedAsAPartialRun $Run) {
@@ -137,7 +140,7 @@ function WhyTheRunHasNotPassed($Run, $Jobs) {
     }
     $whyNotTheFullMatrix = WhyTheTestJobsAreNotTheFullMatrix $testJobsThatRan
     if ($null -ne $whyNotTheFullMatrix) { return $whyNotTheFullMatrix }
-    $jobsThatDidNotSucceed = @($Jobs | Where-Object { $_.Conclusion -ne 'success' })
+    $jobsThatDidNotSucceed = @($Jobs | Where-Object { $_.Conclusion -notin 'success', 'skipped' })
     if ($jobsThatDidNotSucceed.Count -gt 0) {
         $listed = ($jobsThatDidNotSucceed | ForEach-Object { "$($_.Name): $($_.Conclusion)" }) -join "; "
         return "$($jobsThatDidNotSucceed.Count) of its $($Jobs.Count) jobs did not succeed: $listed"
