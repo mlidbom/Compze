@@ -17,7 +17,7 @@ function C-Merge-Project {
        - Adds a reference to the target project if not already present
     4. Gives the target project the merged project's references, other than to the target itself: its project
        references, its package references outside the FlexRef pairs, and its InternalsVisibleTo grants. Grants that
-       other projects give the merged project's assembly go to the target's instead.
+       other projects give the merged project's assembly go to the target's instead, and the target's own grant to it goes.
     5. In the flat layout, where the merged project's directory is not inside the target's, moves its files into the
        target's directory, or into -Folder there: all but its project files, its build output, and its CHANGELOG.md
        and README.md, which say what a package was and did, and are left for you to place. It moves nothing that would
@@ -160,8 +160,10 @@ function C-Merge-Project {
         }
     }
 
-    # Step 5: Give the target the merged project's own references and grants
+    # Step 5: Give the target the merged project's own references and grants. The target's grant to the merged project goes:
+    # the code that used its internals is the target's own now.
     Copy-ReferencesToTheProjectItIsMergedInto -CsprojPath $projectCsprojPath -TargetCsprojPath $targetProjectFile.FullName -TargetProjectName $targetProjectName
+    Remove-InternalsVisibleToGrant -CsprojPath $targetProjectFile.FullName -To $Project
 
     # Step 6: Move its files, then delete what is left of the project but the documents that are the caller's to place
     if ($itemsToMove.Count -gt 0) {
@@ -245,6 +247,25 @@ function Move-InternalsVisibleToGrant {
     }
     else {
         $grantToTheMergedProject.SetAttribute("Include", $To)
+    }
+
+    Save-XmlWithThreeSpacesIndentation -Xml $xml -Path $CsprojPath
+}
+
+function Remove-InternalsVisibleToGrant {
+    # The project's grant of access to its internals to the assembly To, if it has one.
+    param([string]$CsprojPath, [string]$To)
+
+    [xml]$xml = Get-Content $CsprojPath
+    $grant = @($xml.SelectNodes("//InternalsVisibleTo[@Include]")) | Where-Object { $_.GetAttribute("Include") -eq $To } | Select-Object -First 1
+    if (-not $grant) {
+        return
+    }
+
+    $itemGroup = $grant.ParentNode
+    $itemGroup.RemoveChild($grant) | Out-Null
+    if (-not $itemGroup.HasChildNodes) {
+        $itemGroup.ParentNode.RemoveChild($itemGroup) | Out-Null
     }
 
     Save-XmlWithThreeSpacesIndentation -Xml $xml -Path $CsprojPath
