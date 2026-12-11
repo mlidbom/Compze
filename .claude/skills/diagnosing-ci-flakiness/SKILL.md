@@ -252,6 +252,16 @@ master's files, and `ALTER DATABASE tempdb MODIFY FILE` with a restart, after wh
 trace off alone, the same hunt had 3 stalls in 480: no telling it apart. A hunt's first run on each runner starts cold: its
 first scheduling specification took up to 9 s.
 
+**LocalDB's resource database is on C: too, beside its program, and a system procedure's first run reads its code from
+there, one page at a time.** The 2026-12-11 case, CI run 48805197963: a specification's `sp_rename` hit SqlClient's 30 s
+timeout, with C:'s writes at 401 ms on average. A lock was suspected first, wrongly: SQL Server counts a wait that ends in a
+timeout in full, and the job's wait statistics had no Sch-M wait. The hunt (`flake-hunt/type-id-interning-rename`, run
+48837905815), whose probe sampled the rename's request and read its session's waits, showed the first rename in each
+runner's instance waiting for about 80 of the resource database's pages, 1.6 to 2.8 s with C: kept busy, and none of the
+2,500 renames after it taking a second; the default trace, off on half the runners, made no difference. On a cold instance,
+`sp_rename` read 126 of its pages, and `ALTER SCHEMA ... TRANSFER` none. A statement slow only the first time in a Windows job:
+look at what it reads from the resource database, which `Show-SqlServerLocalDbWaits.ps1` lists since.
+
 **On a developer machine, Defender scans the temp folder, and a file open waits for its scan.** The 2026-12-05 case:
 the interprocess object's specifications in Compze.Threading.Specifications timed out in about one full suite in three on
 threadripper, never here, each call stuck in `CreateFile` under `InterprocessObjectFile.Read`. Threadripper's runs kept
