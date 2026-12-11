@@ -213,6 +213,8 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
                               && aheadOfTheReader.Read() && aheadOfTheReader.TokenType == JsonTokenType.PropertyName && aheadOfTheReader.ValueTextEquals(TypeIdPropertyName)
                               && aheadOfTheReader.Read() && aheadOfTheReader.TokenType == JsonTokenType.String;
          State.Assert(hasItsTypeIdFirst, () => $"A {typeToConvert.FullName} can't be read without the {TypeIdPropertyName} of its own type as its first member.");
+         //refactor: A stored $type the type map can't resolve, such as a GUID no longer mapped, fails here with the type map's message alone,
+         //   naming no member. Throwing its refusal again as a RefusedValue, as TheTypeIdOf does at write, would have the message name the path.
          return _typeMap.GetId(aheadOfTheReader.GetString()!).Type;
       }
 
