@@ -52,5 +52,7 @@
     <None Include="..\..\..\DevScripts\Compze.psm1" Link="ScenarioRepositoryFiles\DevScripts\Compze.psm1" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\DevScripts\Functions\**\*.ps1;..\..\..\DevScripts\Functions\**\*.cs" LinkBase="ScenarioRepositoryFiles\DevScripts\Functions" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\..\global.json;..\..\..\.gitattributes" LinkBase="ScenarioRepositoryFiles" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The tools DevScripts runs, DocFX among them, which C-Compare-PublicApi runs. -->
+    <None Include="..\..\..\.config\dotnet-tools.json" Link="ScenarioRepositoryFiles\.config\dotnet-tools.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
