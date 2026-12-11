@@ -4,7 +4,6 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
       <PrivateAssets>all</PrivateAssets>
@@ -19,9 +18,12 @@
     <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
   </ItemGroup>
   <!-- What the specifications of the analyzers and the code fix that Compze.Teventive's and Compze.Tessaging.Abstractions' packages give
-       their consumers' compilers and IDEs compile and fix consumer code with, beside the specifications: Roslyn's workspaces, as an IDE has
-       them, the packages' analyzers' and code fix's assemblies, and the .NET SDK's code-quality analyzers, which every build of this project
-       runs too, CA1715, CA1034 and CA1812 among them. -->
+       their consumers' compilers and IDEs compile and fix consumer code with: the consumer projects of
+       Compze.Tests.Infrastructure.ConsumerProjects, and, beside the specifications, the packages' analyzers' and code fix's assemblies and
+       the .NET SDK's code-quality analyzers, which every build of this project runs too, CA1715, CA1034 and CA1812 among them. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Compze.Tests.Infrastructure.ConsumerProjects\Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions.Analyzers\Compze.Tessaging.Abstractions.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />

@@ -4,6 +4,7 @@ using Compze.Abstractions;
 using Compze.Must;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;
+using Compze.Tests.Infrastructure.ConsumerProjects;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -162,24 +163,15 @@ static class ConsumerBuild
    static ImmutableArray<DiagnosticAnalyzer> TheSdksWarningsTheStructureBreaksAndThePackagesAnalyzers()
    {
       var sdkAnalyzers = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "SdkCodeQualityAnalyzers"), "*.dll")
-                                  .SelectMany(AnalyzersIn)
+                                  .SelectMany(it => new AnalyzerAssembly(it).Analyzers())
                                   .Where(it => it.SupportedDiagnostics.Any(diagnostic => TheSdksWarningsTheStructureBreaks.Contains(diagnostic.Id)))
                                   .ToList();
-      var compzeTeventivesAnalyzers = AnalyzersIn(Path.Combine(AppContext.BaseDirectory, "Compze.Teventive.Analyzers.dll"));
-      var compzeTessagingAbstractionsAnalyzers = AnalyzersIn(Path.Combine(AppContext.BaseDirectory, "Compze.Tessaging.Abstractions.Analyzers.dll"));
+      var compzeTeventivesAnalyzers = AnalyzerAssembly.BesideTheSpecifications("Compze.Teventive.Analyzers.dll").Analyzers();
+      var compzeTessagingAbstractionsAnalyzers = AnalyzerAssembly.BesideTheSpecifications("Compze.Tessaging.Abstractions.Analyzers.dll").Analyzers();
       sdkAnalyzers.Must().NotBeEmpty();
       compzeTeventivesAnalyzers.Must().HaveCount(6);
       compzeTessagingAbstractionsAnalyzers.Must().HaveCount(2);
       return [..sdkAnalyzers, ..compzeTeventivesAnalyzers, ..compzeTessagingAbstractionsAnalyzers];
    }
 
-   static IReadOnlyList<DiagnosticAnalyzer> AnalyzersIn(string assembly) =>
-      new AnalyzerFileReference(assembly, new LoaderOfThisProcess()).GetAnalyzers(LanguageNames.CSharp);
-
-   /// <summary>Loads an analyzer's assembly into this process, as a compiler host loads one into its own.</summary>
-   sealed class LoaderOfThisProcess : IAnalyzerAssemblyLoader
-   {
-      public void AddDependencyLocation(string fullPath) {}
-      public Assembly LoadFromPath(string fullPath) => Assembly.LoadFrom(fullPath);
-   }
 }

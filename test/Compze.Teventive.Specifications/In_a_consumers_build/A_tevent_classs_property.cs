@@ -1,4 +1,5 @@
 using Compze.Must;
+using Compze.Tests.Infrastructure.ConsumerProjects;
 using Compze.Teventive.Specifications.TestInfrastructure;
 using Compze.xUnitBDD;
 

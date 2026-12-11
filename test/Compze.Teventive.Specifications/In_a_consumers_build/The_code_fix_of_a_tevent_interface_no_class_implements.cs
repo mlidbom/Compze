@@ -1,4 +1,5 @@
 using Compze.Must;
+using Compze.Tests.Infrastructure.ConsumerProjects;
 using Compze.Teventive.Specifications.TestInfrastructure;
 using Compze.xUnitBDD;
 using static Compze.Teventive.Specifications.In_a_consumers_build.A_taggregates_tevent_interface_no_class_implements;
@@ -58,7 +59,7 @@ public class The_code_fix_of_a_tevent_interface_no_class_implements
 
    [XF] public async Task changes_no_character_of_the_file_it_adds_to_only_adds() =>
       (await (await TheUserWithOnlyItsRootsClass().AfterTheFixOf("Renamed")).TheFile("UserTevent.cs"))
-     .Must().Satisfy(it => it!.StartsWith(TheRootsClass[..^1], StringComparison.Ordinal) && it[^1] == TheRootsClass[^1]);
+     .Must().Satisfy(it => it.StartsWith(TheRootsClass[..^1], StringComparison.Ordinal) && it[^1] == TheRootsClass[^1]);
 
    [XF] public async Task adds_the_roots_class_too_in_a_new_file_beside_the_interfaces_where_the_root_has_none() =>
       (await (await ConsumerProject.With(("IUserTevent.cs", TheInterfaces)).AfterTheFixOf("Renamed")).TheFile("UserTevent.cs"))
