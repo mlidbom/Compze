@@ -70,8 +70,8 @@ jobs:
       max-parallel: 8
       matrix:
         runner: [1, 2, 3, 4, 5, 6, 7, 8]
-        os: [ubuntu-latest]
-        persistence: [PgSql]
+        os: [windows-latest]
+        persistence: [None]
         di: [Microsoft]
         transport: [NamedPipes]
 
@@ -103,16 +103,17 @@ jobs:
           --health-retries 10
 
     env:
-      HUNTED_TEST_PROJECT: test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj
+      HUNTED_TEST_PROJECT: .github/scripts/ReleaseScripts.Specifications/ReleaseScripts.Specifications.csproj
       # Empty runs every test of the project. Otherwise dotnet test's --filter, such as FullyQualifiedName~When_a_thing_happens:
       # a hunt of a few tests of a big project then runs them many more times in a job's time.
       HUNTED_TEST_FILTER: ""
       # Empty, or an environment variable for the test process, NAME=value, which dotnet test's --environment sets: such as
       # DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1, with which CI runs the specifications that hold every thread-pool thread.
-      HUNTED_TEST_ENVIRONMENT: ""
+      # Runners 1 to 4 run the scenarios as before the fix, on the thread xUnit runs a fact on; 5 to 8 on threads of their own.
+      HUNTED_TEST_ENVIRONMENT: ${{ matrix.runner <= 4 && 'SCRIPT_SCENARIOS_ON_THE_THREAD_POOL=true' || 'SCRIPT_SCENARIOS_ON_THE_THREAD_POOL=false' }}
       RUNS_PER_RUNNER: "20"
       # No run starts after this many minutes, so that a hunt of many short runs leaves time to analyze its dumps before the job's timeout.
-      HUNT_MINUTES: "40"
+      HUNT_MINUTES: "35"
       # "true": the whole project runs over and over in a second test process while the hunt lasts, so that the hunted tests meet
       # the load the rest of the project puts on the runner in CI. Each run then starts from the state the last one left.
       LOAD_WHILE_HUNTING: "false"
@@ -240,16 +241,19 @@ jobs:
               bash .github/scripts/start-dbpool-service.sh || exit 1
             fi
 
+            export COMPZE_TEST_DIAGNOSTICS_DIRECTORY="$GITHUB_WORKSPACE/TestResults/run-$run/diagnostics"
             dotnet test "$HUNTED_TEST_PROJECT" --configuration Debug --no-build --results-directory "TestResults/run-$run" --logger trx \
                         ${HUNTED_TEST_FILTER:+--filter "$HUNTED_TEST_FILTER"} \
                         ${HUNTED_TEST_ENVIRONMENT:+--environment "$HUNTED_TEST_ENVIRONMENT"} \
                         --blame-hang --blame-hang-timeout 10min --blame-hang-dump-type full > "run-$run.log" 2>&1
             if [ $? -eq 0 ]; then
               echo "Run $run passed: $(grep -E 'Passed!' "run-$run.log")"
+              pwsh -NoProfile -File .github/scripts/Show-ScriptScenariosProbe.ps1 -Folder "$COMPZE_TEST_DIAGNOSTICS_DIRECTORY/script-scenarios-probe"
             else
               failures=$((failures + 1))
               echo "::error::Run $run failed"
               cat "run-$run.log"
+              pwsh -NoProfile -File .github/scripts/Show-ScriptScenariosProbe.ps1 -Folder "$COMPZE_TEST_DIAGNOSTICS_DIRECTORY/script-scenarios-probe" -Timeline
               if [ -f "$RUNNER_TEMP/dbpool-service.log" ]; then echo "----- the DbPool service's log -----"; tail -n 100 "$RUNNER_TEMP/dbpool-service.log"; fi
             fi
             # A slow test that passes prints nothing of its own: the slowest of each run, with when they ran.
@@ -287,6 +291,17 @@ jobs:
         uses: ./.github/actions/analyze-dumps
         with:
           directory: TestResults
+
+      - name: Upload the probe's logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-hunt-${{ matrix.runner }}
+          path: |
+            TestResults/**/script-scenarios-probe/**
+            TestResults/**/*.trx
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload dumps
         if: failure()

@@ -17,7 +17,10 @@ function InvokeGitHubRead([string[]]$GhArguments, [switch]$NothingWhenNotFound, 
     # seconds: nothing. Without it, as any other failure, it throws at once.
     $PSNativeCommandUseErrorActionPreference = $false
     for ($attempt = 1; ; $attempt++) {
+        $probeLog = if ($env:SCRIPT_SCENARIOS_PROBE_FOLDER) { Join-Path $env:SCRIPT_SCENARIOS_PROBE_FOLDER "pwsh-$PID.log" }
+        if ($probeLog) { "$(Get-Date -Format HH:mm:ss.fff) gh started: $($GhArguments[1])" | Add-Content $probeLog }
         $output = @(gh @GhArguments 2>&1)
+        if ($probeLog) { "$(Get-Date -Format HH:mm:ss.fff) gh ended, exit code ${LASTEXITCODE}: $($GhArguments[1])" | Add-Content $probeLog }
         if ($LASTEXITCODE -eq 0) { return $output | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } }
         if ($NothingWhenNotFound -and "$output" -match '\bHTTP 404\b') { return }
         if ($attempt -ge $Attempts -or "$output" -notmatch '\bHTTP 5\d\d\b') { throw "gh $GhArguments failed: $output" }

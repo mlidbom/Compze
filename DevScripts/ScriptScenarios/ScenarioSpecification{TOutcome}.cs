@@ -33,8 +33,28 @@ public abstract class ScenarioSpecification<TOutcome> : IAsyncLifetime
    /// <summary>Runs the scenario, and gives what the class's facts assert on. Run once for the class, on a thread of its own.</summary>
    protected abstract TOutcome RunTheScenario();
 
+   static ScenarioSpecification() => Probe.Start();
+
    /// <summary>Runs the scenario on a thread of its own, unless an earlier fact of the class did, and sets the <see cref="Outcome"/>.</summary>
-   public async ValueTask InitializeAsync() => Outcome = await RunOfEachScenario.GetOrAdd(GetType(), _ => Task.RunOnDedicatedThreadAsync(RunTheScenario));
+   public async ValueTask InitializeAsync()
+   {
+      if(Probe.ScenariosOnTheThreadPool)
+      {
+         Outcome = RunOfEachScenario.GetOrAdd(GetType(), _ => Task.FromResult(RunTheScenarioProbed())).Result;
+         return;
+      }
+
+      Outcome = await RunOfEachScenario.GetOrAdd(GetType(), _ => Task.RunOnDedicatedThreadAsync(RunTheScenarioProbed));
+   }
+
+   TOutcome RunTheScenarioProbed()
+   {
+      var name = GetType().FullName![(GetType().Namespace!.Length + 1)..];
+      Probe.Write($"scenario started: {name}, on a thread of the pool: {Thread.CurrentThread.IsThreadPoolThread}");
+      var took = System.Diagnostics.Stopwatch.StartNew();
+      try { return RunTheScenario(); }
+      finally { Probe.Write($"scenario ended after {took.ElapsedMilliseconds} ms: {name}"); }
+   }
 
    public ValueTask DisposeAsync()
    {

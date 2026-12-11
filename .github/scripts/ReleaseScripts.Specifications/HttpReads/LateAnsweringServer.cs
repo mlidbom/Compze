@@ -24,6 +24,14 @@ sealed class LateAnsweringServer : IDisposable
       builder.Logging.ClearProviders();
       builder.WebHost.UseUrls("http://127.0.0.1:0");
       _server = builder.Build();
+      _server.Use(async (context, next) =>
+      {
+         var path = $"port {context.Connection.LocalPort} {context.Request.Path}";
+         ScriptScenarios.Probe.Write($"LateAnsweringServer request entered: {path}");
+         var took = System.Diagnostics.Stopwatch.StartNew();
+         await next(context);
+         ScriptScenarios.Probe.Write($"LateAnsweringServer request answered after {took.ElapsedMilliseconds} ms: {path}");
+      });
       _server.MapGet("/", async (HttpContext context) =>
       {
          var read = Interlocked.Increment(ref _readsGot);

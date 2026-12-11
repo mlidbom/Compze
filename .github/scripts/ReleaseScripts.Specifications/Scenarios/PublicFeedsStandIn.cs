@@ -36,6 +36,14 @@ sealed class PublicFeedsStandIn : IDisposable
       builder.Logging.ClearProviders();
       builder.WebHost.UseUrls("http://127.0.0.1:0");
       _server = builder.Build();
+      _server.Use(async (context, next) =>
+      {
+         var path = context.Request.Path + context.Request.QueryString;
+         ScriptScenarios.Probe.Write($"PublicFeedsStandIn request entered: {path}");
+         var took = System.Diagnostics.Stopwatch.StartNew();
+         await next(context);
+         ScriptScenarios.Probe.Write($"PublicFeedsStandIn request answered after {took.ElapsedMilliseconds} ms: {path}");
+      });
       _server.Use((context, next) =>
       {
          if(!_feedsWhoseNextReadFails.TryRemove(FeedPathOf(context.Request.Path), out _)) return next(context);

@@ -64,6 +64,9 @@ public sealed class ProgramRun
       foreach(var argument in arguments) startInfo.ArgumentList.Add(argument);
       foreach(var name in FilesOfTheGitHubActionsJob) startInfo.Environment.Remove(name);
       foreach(var (name, value) in EnvironmentOfEveryRun.Concat(environment ?? new Dictionary<string, string>())) startInfo.Environment[name] = value;
+      startInfo.Environment["SCRIPT_SCENARIOS_PROBE_FOLDER"] = Probe.Folder;
+      var startedAt = DateTime.Now;
+      var took = Stopwatch.StartNew();
 
       var output = new List<string>();
       var errors = new List<string>();
@@ -81,6 +84,7 @@ public sealed class ProgramRun
       }
 
       process.WaitForExit(); // Waits for the last lines of output, which the timed wait does not.
+      if(took.ElapsedMilliseconds >= 1000) Probe.Write($"program run took {took.ElapsedMilliseconds} ms, from {startedAt:HH:mm:ss.fff}: {program} {string.Join(' ', startInfo.ArgumentList.Take(4))}");
       return new ProgramRun(process.ExitCode, output, errors);
    }
 

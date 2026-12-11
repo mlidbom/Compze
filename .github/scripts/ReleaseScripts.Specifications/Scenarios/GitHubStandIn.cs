@@ -62,6 +62,14 @@ sealed class GitHubStandIn : IDisposable
          kestrel.ListenUnixSocket(apiSocket);
       });
       _server = builder.Build();
+      _server.Use(async (context, next) =>
+      {
+         var path = context.Request.Path + context.Request.QueryString;
+         ScriptScenarios.Probe.Write($"GitHubStandIn request entered: {path}");
+         var took = System.Diagnostics.Stopwatch.StartNew();
+         await next(context);
+         ScriptScenarios.Probe.Write($"GitHubStandIn request answered after {took.ElapsedMilliseconds} ms: {path}");
+      });
       // As GitHub serves a release's assets: as bytes, whatever they hold. A release tag may hold slashes, as Compze.Threading/v1.0.0 does.
       _server.MapGet("/{owner}/{name}/releases/download/{**tagAndAsset}", (string owner, string name, string tagAndAsset) =>
                         _releaseAssets.TryGetValue($"{owner}/{name}", out var assets) && assets.TryGetValue(tagAndAsset, out var content)

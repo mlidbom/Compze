@@ -58,6 +58,7 @@ function Fail([string]$Why, [string]$WhatToDo) {
 }
 
 $waited = [Diagnostics.Stopwatch]::StartNew()
+if ($env:SCRIPT_SCENARIOS_PROBE_FOLDER) { "$(Get-Date -Format HH:mm:ss.fff) the wait's longest wait started: $LongestWait" | Add-Content (Join-Path $env:SCRIPT_SCENARIOS_PROBE_FOLDER "pwsh-$PID.log") }
 $run = GetCiRun $Repository $RunId -Attempts $attemptsOfEachRead
 $theRun = "CI run $($run.Url), of commit $($run.Commit) on $($run.Branch), which this run relies on,"
 if (IsStillRunning $run) {

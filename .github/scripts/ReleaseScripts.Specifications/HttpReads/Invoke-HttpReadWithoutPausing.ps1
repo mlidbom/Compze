@@ -19,6 +19,15 @@ $PSStyle.OutputRendering = 'PlainText'
 # InvokeHttpRead calls this rather than the cmdlet: PowerShell looks a command up among the functions before the cmdlets.
 function Start-Sleep { }
 
+# The hunt's probe: when each read started and ended, in the probe's folder.
+$probeLog = Join-Path $env:SCRIPT_SCENARIOS_PROBE_FOLDER "pwsh-$PID.log"
+"$(Get-Date -Format HH:mm:ss.fff) Invoke-HttpReadWithoutPausing started: $Uri" | Add-Content $probeLog
+function Invoke-WebRequest {
+    "$(Get-Date -Format HH:mm:ss.fff) Invoke-WebRequest started: $Uri" | Add-Content $probeLog
+    try { Microsoft.PowerShell.Utility\Invoke-WebRequest @args }
+    finally { "$(Get-Date -Format HH:mm:ss.fff) Invoke-WebRequest ended: $Uri" | Add-Content $probeLog }
+}
+
 try {
     InvokeHttpRead -Uri $Uri -TimeoutSec $TimeoutSec 3>&1 | ForEach-Object {
         if ($_ -is [System.Management.Automation.WarningRecord]) { "warning: $($_.Message)" } else { "returned: $($_.Content)" }
