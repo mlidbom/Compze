@@ -6,11 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.18.8-alpha
 
+- **Built against the Threading family 0.27.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **A host's start that fails leaves no endpoint running:** when an endpoint fails to start, `EndpointHost.StartAsync` stops the host's endpoints that started, gracefully, before it throws, as a cancelled start already did. Before, they kept running until the host was disposed. It throws the same `AggregateException` of the failures to start, followed now by any failures to stop, and the host's disposal doesn't throw those again.
 
 ## 0.18.7-alpha
 
-- **Built against the Threading family 0.27.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.49.0-alpha (was 0.48.5-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.18.6-alpha
