@@ -11,7 +11,7 @@
     <!-- mlidbom/Compze.Utilities: a version per release family, named after the family. -->
     <CompzeXUnitVersion>0.14.0-beta</CompzeXUnitVersion>
     <CompzeMustVersion>0.17.0-alpha</CompzeMustVersion>
-    <CompzeContractsVersion>0.7.3</CompzeContractsVersion>
+    <CompzeContractsVersion>0.8.0</CompzeContractsVersion>
     <CompzeUnitVersion>0.6.1-beta</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.6.1-beta</CompzeUnderscoreVersion>
     <CompzeSystemCEVersion>0.4.0-beta</CompzeSystemCEVersion>
@@ -25,7 +25,7 @@
        the utilities' releases check. The rest, such as the test projects, run the newest, which Compze.Must requires. Raise
        these when a package needs what a newer version has, which then releases that package. -->
   <PropertyGroup Condition="$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)').StartsWith('$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'src'))'))">
-    <CompzeContractsVersion>0.7.3</CompzeContractsVersion>
+    <CompzeContractsVersion>0.8.0</CompzeContractsVersion>
     <CompzeUnitVersion>0.6.1-beta</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.6.1-beta</CompzeUnderscoreVersion>
   </PropertyGroup>
