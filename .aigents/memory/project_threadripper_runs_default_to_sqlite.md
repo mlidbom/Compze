@@ -5,10 +5,10 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 932a465e-fb44-4fc2-ad76-a6b3a88a3792
-  modified: 2026-12-09T01:06:15.815Z
+  modified: 2026-12-11T08:48:37.990Z
 ---
 
-The Compze checkout that `~/.claude/src/run-on-threadripper.ps1` makes on threadripper has the default
+The Compze checkout that Cloyt's `C:\Dev\Cloyt\src\run-on-threadripper.ps1` makes on threadripper has the default
 `src/TestUsingPluggableComponentCombinations`. Until 2026-12-05 that was SqliteMemory only, and a `C-Test -All` there
 passed while two server-database-only specifications failed in CI on every server database (Compze.Tessaging
 0.22.0-alpha's release, 2026-12-03). Since SQLite's removal (main 8fc8ce9bf, 2026-12-06) the defaults are
