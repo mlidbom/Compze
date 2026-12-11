@@ -1,6 +1,6 @@
-using System.Collections.Concurrent;
 using Compze.Must;
 using Compze.xUnitBDD;
+using ScriptScenarios;
 
 namespace ReleaseScripts.Specifications.HttpReads;
 
@@ -8,15 +8,12 @@ namespace ReleaseScripts.Specifications.HttpReads;
 /// The release scripts' <c>InvokeHttpRead</c> reads a server that answers a read only after its timeout has elapsed, as nuget.org<br/>
 /// answered a read of Create Releases' pack job on 2026-12-11, which then failed.
 /// </summary>
-public abstract class When_a_read_gets_no_answer_within_its_timeout
+public abstract class When_a_read_gets_no_answer_within_its_timeout : ScenarioSpecification<HttpReadRun>
 {
-   static readonly ConcurrentDictionary<Type, Lazy<HttpReadRun>> OutcomeOfEachClass = new();
-
    /// <summary>How many reads, from the first, the server answers late.</summary>
    private protected abstract int ReadsAnsweredLate { get; }
 
-   /// <summary>The read, run once for all of the class's facts when the first of them reads it: it takes seconds.</summary>
-   protected HttpReadRun Outcome => OutcomeOfEachClass.GetOrAdd(GetType(), _ => new Lazy<HttpReadRun>(() => HttpReadRun.OfAServerThatAnswersLate(ReadsAnsweredLate))).Value;
+   protected override HttpReadRun RunTheScenario() => HttpReadRun.OfAServerThatAnswersLate(ReadsAnsweredLate);
 
    public class and_the_second_read_is_answered_in_time : When_a_read_gets_no_answer_within_its_timeout
    {
