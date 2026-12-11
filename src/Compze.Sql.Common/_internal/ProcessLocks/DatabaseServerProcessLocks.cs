@@ -318,6 +318,26 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       }).caf();
    }
 
+   ///<remarks>On a session of the locks' own pool, outside any ambient transaction, as <see cref="HolderOf"/> reads: a take can be refused<br/>
+   /// inside a unit of work.</remarks>
+   public string TheirDatabase() =>
+      TransactionScopeCe.Execute(() =>
+      {
+         using var session = _sessionsThatHoldLocks.Open();
+         return DatabaseOf(session);
+      }, TransactionScopeOption.Suppress);
+
+   ///<remarks>On a session of the locks' own pool, outside any ambient transaction, as <see cref="HolderOfAsync(string)"/> reads.</remarks>
+   public async Task<string> TheirDatabaseAsync() =>
+      await TransactionScopeCe.SuppressAmbientAsync(async () =>
+      {
+         var session = await _sessionsThatHoldLocks.OpenAsync(CancellationToken.None).caf();
+         await using(session.caf()) return DatabaseOf(session);
+      }).caf();
+
+   ///<summary>The database <paramref name="session"/> is connected to, and its server, as the session names them: see <see cref="TheirDatabase"/>.</summary>
+   static string DatabaseOf(TConnection session) => $"{session.Database} on server {session.DataSource}";
+
    ///<summary>The holder of the lock named <paramref name="lockName"/>, as the holder table records it, read on <paramref name="session"/>.<br/>
    /// <paramref name="cancellationToken"/> cuts the read short.</summary>
    static async Task<string?> HolderOfAsync(TConnection session, string lockName, CancellationToken cancellationToken)

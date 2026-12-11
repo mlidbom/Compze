@@ -53,5 +53,13 @@ public static class ReservedDatabasesOfEachSqlLayer
 
       ///<summary><see cref="OpenASessionOfItsOwn"/>, for a caller that awaits it.</summary>
       public Task<DbConnection> OpenASessionOfItsOwnAsync() => @this.WithSessionsOfTheirOwn().OpenConnectionAsync();
+
+      ///<summary>The database's name and its server's, as a connection to it names them, such as <c>Orders on server DBSERVER1</c>: as Compze's<br/>
+      /// refusal of a lock in the database names the database.</summary>
+      public string NameOnItsServer()
+      {
+         using var session = @this.OpenASessionOfItsOwn();
+         return $"{session.Database} on server {session.DataSource}";
+      }
    }
 }

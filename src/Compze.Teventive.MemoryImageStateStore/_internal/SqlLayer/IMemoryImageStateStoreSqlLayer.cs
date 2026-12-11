@@ -58,6 +58,13 @@ interface IMemoryImageStateStoreSqlLayer
    ///<summary>As <see cref="TablesLockHolder"/>, holding no thread while it reads.</summary>
    Task<string?> TablesLockHolderAsync();
 
+   ///<summary>The domain database the tables are in, and its server, as a connection to it names them, such as <c>Orders on server DBSERVER1</c>:<br/>
+   /// for a refusal of the tables to name, so that whoever reads it can go straight to that server's live locks. Read when a take is refused.</summary>
+   string TheDatabase();
+
+   ///<summary>As <see cref="TheDatabase"/>, holding no thread while it opens its connection.</summary>
+   Task<string> TheDatabaseAsync();
+
    ///<summary>The names of the tables, their columns and their lock, the same in every database.</summary>
    static class TableSchemaStrings
    {

@@ -71,6 +71,10 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
    public Task<string?> TablesLockHolderAsync() => _processLocks.HolderOfAsync(Schema.TablesLock);
 
+   public string TheDatabase() => _processLocks.TheirDatabase();
+
+   public Task<string> TheDatabaseAsync() => _processLocks.TheirDatabaseAsync();
+
    public void ReadAll(IReadOnlyList<string> classNames, Action<TaggregateRow> eachRow)
    {
       WaitForOutstandingWritesAndKeepTheRowsFromChanging();

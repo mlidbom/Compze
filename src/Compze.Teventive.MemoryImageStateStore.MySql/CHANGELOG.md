@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.7.28-alpha
 
+- **Nothing a consumer of this package sees changed:** it names the domain database the tables are in, and its server, for Compze.Teventive.MemoryImageStateStore's refusals of the tables.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.24.1-alpha (was 0.24.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.7.27-alpha
