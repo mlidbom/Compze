@@ -6,6 +6,12 @@ namespace Compze.TypeIdentifiers;
 /// Converts between .NET <see cref="Type"/> objects and their canonical <see cref="TypeId"/> identities,
 /// and resolves persisted <c>$type</c> strings back to identities. The sole factory for <see cref="TypeId"/>.
 /// </summary>
+/// <remarks>
+/// A map built from an assembly loaded into an <see cref="System.Runtime.Loader.AssemblyLoadContext"/> of its own, such as a plugin's, gives its<br/>
+/// types, and arrays and constructed generic types of them, the ids the same types have in the default context, whichever contextual reflection<br/>
+/// context is current. A <c>$type</c> string that names a type, rather than giving its GUID, is resolved in the current contextual reflection<br/>
+/// context: see <see cref="System.Runtime.Loader.AssemblyLoadContext.EnterContextualReflection()"/>.
+/// </remarks>
 public interface ITypeMap
 {
    /// <summary>Returns the canonical <see cref="TypeId"/> for any type — leaf, constructed, or stable.</summary>

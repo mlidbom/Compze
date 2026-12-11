@@ -17,7 +17,6 @@ sealed class MappedTypeIdentifier(Guid guidValue) : TypeIdentifier
    internal override IEnumerable<Guid> MappedLeafGuids => [GuidValue];
 
    internal override bool TryResolveToType(ITypeMappingLookup lookup, [NotNullWhen(true)] out Type? type) => lookup.TryGetLeafType(GuidValue, out type);
-   internal override TypeIdentifier TransformToPersisted(ITypeMappingLookup lookup) => this;
 
    // Override equality to use GUID directly — faster than string comparison
    public override bool Equals(object? obj) => obj is MappedTypeIdentifier other && GuidValue == other.GuidValue;
