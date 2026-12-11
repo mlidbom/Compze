@@ -61,3 +61,12 @@ Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 CompzeTeventive0006 | Design | Disabled | TeventClassAnalyzer: a class implements the tevents of two taggregates. Replaced by CompzeTeventive0011 and CompzeTeventive0012
 CompzeTeventive0008 | Design | Disabled | TeventInterfaceAnalyzer: a tevent interface extends the root of a taggregate's tevent hierarchy where no taggregate inherits that taggregate. Dropped
+
+## Release 0.27.0
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+CompzeTeventive0015 | Design | Warning | TeventClassCoverageAnalyzer: a taggregate's tevent interface has no tevent class
+CompzeTeventive0016 | Design | Warning | TeventPropertyAnalyzer: a tevent class's property is not read back when a stored or sent tevent is read
