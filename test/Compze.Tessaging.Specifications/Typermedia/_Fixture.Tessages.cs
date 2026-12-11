@@ -116,3 +116,43 @@ public class OptionalGreetingTuery : Remotable.NonTransactional.Tueries.Tuery<Op
 {
    public bool Exists { get; init; }
 }
+
+///<summary>What a non-transactional tommand's handler answers: the action it took outside the database.</summary>
+public class OutsideActionAnswer
+{
+   public string Action { get; set; } = "";
+}
+
+///<summary>A non-transactional tommand whose handler takes <see cref="Action"/> outside the database, and answers what it did.</summary>
+public class ActOutsideTheDatabase : Remotable.NonTransactional.Tommands.TypermediaTommand<OutsideActionAnswer>
+{
+   public string Action { get; set; } = "";
+}
+
+///<summary>A non-transactional tommand whose handler takes <see cref="Action"/> outside the database, and answers nothing.</summary>
+public class ActOutsideTheDatabaseWithoutAnswering : Remotable.NonTransactional.Tommands.TypermediaTommand
+{
+   public string Action { get; set; } = "";
+}
+
+///<summary>A non-transactional tommand whose handler fails outside the database.</summary>
+public class FailOutsideTheDatabase : Remotable.NonTransactional.Tommands.TypermediaTommand;
+
+///<summary>A non-transactional tommand whose handler acts outside the database until the call's token is cancelled.</summary>
+public class ActOutsideTheDatabaseUntilCancelled : Remotable.NonTransactional.Tommands.TypermediaTommand<OutsideActionAnswer>;
+
+///<summary>A non-transactional tommand whose handler records, in a unit of work of its own, that <see cref="Action"/> begins, and then<br/>
+/// takes it outside the database.</summary>
+public class RecordThenActOutsideTheDatabase : Remotable.NonTransactional.Tommands.TypermediaTommand
+{
+   public string Action { get; set; } = "";
+}
+
+///<summary>The record, committed in a unit of work, that an action outside the database begins.</summary>
+public class RecordThatAnOutsideActionBegins : StrictlyLocal.Tommands.StrictlyLocalTommand
+{
+   public string Action { get; set; } = "";
+}
+
+///<summary>A tommand that declares both kinds of typermedia tommand, which no handler kind can serve.</summary>
+public class TommandDeclaringBothKinds : Remotable.AtMostOnce.AtMostOnceTypermediaTommand, INonTransactionalTypermediaTommand;
