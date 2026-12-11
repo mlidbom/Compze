@@ -16,12 +16,10 @@ sealed class LateAnsweringServer : IDisposable
    static readonly TimeSpan Lateness = HttpReadRun.TimeoutOfEachRead * 3;
 
    readonly WebApplication _server;
-   readonly int _readsAnsweredLate;
    int _readsGot;
 
    LateAnsweringServer(int readsAnsweredLate)
    {
-      _readsAnsweredLate = readsAnsweredLate;
       var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
       builder.Logging.ClearProviders();
       builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -29,7 +27,7 @@ sealed class LateAnsweringServer : IDisposable
       _server.MapGet("/", async (HttpContext context) =>
       {
          var read = Interlocked.Increment(ref _readsGot);
-         if(read <= _readsAnsweredLate) await Task.Delay(Lateness, context.RequestAborted);
+         if(read <= readsAnsweredLate) await Task.Delay(Lateness, context.RequestAborted);
          return $"answer to read {read}";
       });
       _server.Start();
