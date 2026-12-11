@@ -7,7 +7,8 @@
 # that commit, or of a commit that is the same to CI.
 #
 # Two things rest on this:
-#   - The CI workflow tests a commit only when no earlier CI run covers it (Find-EarlierCiRunCoveringCommit.ps1).
+#   - The CI workflow tests a commit only when no earlier CI run covers it (Find-EarlierCiRunCoveringCommit.ps1), and waits
+#     for such a run that is still running (Wait-ForTheCiRunItReliesOn.ps1).
 #   - The release gate accepts a commit when a CI run that covers it has passed (Assert-CiPassedForCommit.ps1).
 #
 # Only a run of the full matrix covers anything. A run started by hand may test part of it (lib/CiTestJobs.ps1), and such a
@@ -72,12 +73,24 @@ function GetCommitsTheSameToCiAs([string]$Commit) {
 
 function GetCiRunsOf([string]$Repository, [string]$Commit) {
     $lines = @(InvokeGitHubRead 'api', "repos/$Repository/actions/workflows/ci.yml/runs?head_sha=$Commit&per_page=100",
-                   '--jq', '.workflow_runs[] | [.id, .status, (.conclusion // ""), (.head_branch // ""), .html_url, .event, .display_title] | @tsv')
-    foreach ($line in $lines) {
-        $fields = $line -split "`t"
-        [PSCustomObject]@{ Id = [long]$fields[0]; Commit = $Commit; Status = $fields[1]; Conclusion = $fields[2]; Branch = $fields[3]; Url = $fields[4]
-                           Event = $fields[5]; Title = $fields[6] }
-    }
+                   '--jq', ".workflow_runs[] | $CiRunAsALine")
+    foreach ($line in $lines) { CiRunFromLine $line }
+}
+
+# The CI run, as it is now. Each read that GitHub answers with a server error is tried again, up to $Attempts times in all
+# (GitHubReads.ps1).
+function GetCiRun([string]$Repository, [long]$RunId, [int]$Attempts = 5) {
+    CiRunFromLine (InvokeGitHubRead 'api', "repos/$Repository/actions/runs/$RunId", '--jq', $CiRunAsALine -Attempts $Attempts)
+}
+
+# What the functions read of a run that GitHub's API lists, as a jq filter that writes it on one line, and the run read from
+# that line.
+$CiRunAsALine = '[.id, .head_sha, .status, (.conclusion // ""), (.head_branch // ""), .html_url, .event, .display_title] | @tsv'
+
+function CiRunFromLine([string]$Line) {
+    $fields = $Line -split "`t"
+    [PSCustomObject]@{ Id = [long]$fields[0]; Commit = $fields[1]; Status = $fields[2]; Conclusion = $fields[3]; Branch = $fields[4]
+                       Url = $fields[5]; Event = $fields[6]; Title = $fields[7] }
 }
 
 function GetJobsOf([string]$Repository, $Run) {

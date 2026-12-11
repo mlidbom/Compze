@@ -24,7 +24,8 @@
 # A CI run covers a commit when it is a full run of that commit, or of a commit that differs from it only in files CI
 # doesn't test, such as documentation: .github/scripts/lib/CiCoverage.ps1 says which files. The first job looks for such a
 # run, and the test jobs are skipped when it finds one. So a push that changes nothing CI tests costs one short job, and
-# so does a commit that several branches share, pushed under one after the other.
+# so does a commit that several branches share, pushed under one after the other. When the run found is still running,
+# a second short job waits for it, and takes its conclusion, so that this run is green only when that run is.
 #
 # A new run of a work branch cancels that branch's earlier run with the same choices still under way: a branch started
 # again soon after is rarely worth its own verification, and the superseded run would only delay the next one in GitHub's
@@ -99,7 +100,8 @@ jobs:
   # An earlier CI run covers this commit when it is a full run that covers it, and has passed or is still running. Two
   # cases make up nearly all of it: a push that changes only files CI doesn't test, and a commit that several branches
   # share, pushed under one after the other. .github/scripts/Find-EarlierCiRunCoveringCommit.ps1 says how it decides, and
-  # why some run always tests.
+  # why some run always tests. When the run it finds is still running, it names it in run-to-wait-for, which the next job
+  # waits for.
   #
   # GitHub's own means can express neither case. A paths filter on the trigger looks at what one push changed, not at
   # whether what the commit has was tested, and it reads at most 300 changed files. A concurrency group can cancel the
@@ -116,6 +118,7 @@ jobs:
     outputs:
       linux: ${{ steps.choose.outputs.linux || '[]' }}
       windows: ${{ steps.choose.outputs.windows || '[]' }}
+      run-to-wait-for: ${{ steps.look.outputs.run-to-wait-for }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -143,6 +146,34 @@ jobs:
         run: >-
           .github/scripts/Select-CiTestJobs.ps1 -PersistenceLayers $env:PERSISTENCE_LAYERS
           -Transports $env:TRANSPORTS -OperatingSystems $env:OPERATING_SYSTEMS -TestFilter $env:TEST_FILTER
+
+  # When the earlier CI run that this run relies on is still running, waits for it, and takes its conclusion: fails, naming
+  # it, unless it passed. Without this job, this run would show green at once, whatever that run ended with.
+  # .github/scripts/Wait-ForTheCiRunItReliesOn.ps1 says why, and how long it waits at most: 2 hours.
+  wait-for-the-run-it-relies-on:
+    name: Wait for the CI run it relies on
+    needs: choose-the-test-jobs
+    if: needs.choose-the-test-jobs.outputs.run-to-wait-for != ''
+    runs-on: ubuntu-latest
+
+    # The backstop: the script fails the job itself once it has waited 2 hours, naming the run it waited for.
+    timeout-minutes: 130
+
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Wait for CI run ${{ needs.choose-the-test-jobs.outputs.run-to-wait-for }}, and take its conclusion
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          .github/scripts/Wait-ForTheCiRunItReliesOn.ps1 -Repository '${{ github.repository }}'
+          -RunId ${{ needs.choose-the-test-jobs.outputs.run-to-wait-for }}
 
   build-and-test:
     needs: choose-the-test-jobs

@@ -1,23 +1,28 @@
 # Tells the CI workflow (ci.yml) whether to test the commit it was started for: it does unless an earlier CI run covers the
-# commit, and has passed or is still running.
+# commit, and has passed or is still running. When the run it then relies on is still running, it names that run, which
+# the workflow waits for, taking its conclusion (Wait-ForTheCiRunItReliesOn.ps1).
 #
 # A CI run covers a commit when it is a run of that commit, or of a commit that differs from it only in files CI doesn't
 # test, such as documentation: lib/CiCoverage.ps1 says which files, and why its verdict then holds for both. So a push that
 # changes nothing CI tests starts no test jobs, and neither does a commit that CI already runs under another branch.
 #
 # A covering run that failed doesn't count: the commit is then tested again, as it was before CI skipped anything.
-# A covering run that is still running does count, although it may yet fail. The release gate
-# (Assert-CiPassedForCommit.ps1) is what requires that it passed.
+# A covering run that is still running does count, although it may yet fail: the workflow waits for it, and fails with it.
+# Until 2026-12 it didn't wait, and a run that relied on one still running showed green at once, whatever that run ended
+# with. A covering run that has passed is relied on before one still running, wherever each is in the history: it needs no
+# wait.
 #
 # A partial run, started by hand to test part of the full matrix, covers nothing, passed or still running. A running one
 # is told by its title, a finished one also by its test jobs: lib/CiCoverage.ps1 says how.
 #
 # Only earlier runs are looked at, those with a lower id than this run's. Of all the runs that cover one another, the
-# earliest then finds none and tests, so some run always does. The one race is an earlier run that the API doesn't list
-# yet, in its first seconds: that costs a run too many, never one too few.
+# earliest then finds none and tests, so some run always does, and no two runs wait for each other. The one race is an
+# earlier run that the API doesn't list yet, in its first seconds: that costs a run too many, never one too few.
 #
-# Writes found=true or found=false to the step's outputs (GITHUB_OUTPUT), and what it found to the run's summary
-# (GITHUB_STEP_SUMMARY), when it runs in a workflow.
+# Writes to the step's outputs (GITHUB_OUTPUT), when it runs in a workflow:
+#   - found: true when an earlier run covers the commit, so that the workflow skips its test jobs; false otherwise.
+#   - run-to-wait-for: the id of that run when it is still running; empty when it has passed, or when none was found.
+# And what it found to the run's summary (GITHUB_STEP_SUMMARY).
 #
 # Usage:
 #   & .github/scripts/Find-EarlierCiRunCoveringCommit.ps1 -Repository mlidbom/Compze -CommitSha <commit> -RunId <this run's id>
@@ -37,27 +42,32 @@ $PSNativeCommandUseErrorActionPreference = $true
 $commitsTheSameToCi = @(GetCommitsTheSameToCiAs $CommitSha)
 $theCommit = $commitsTheSameToCi[0]
 
-function HasPassedOrIsStillRunning($Run) {
-    if (WasStartedAsAPartialRun $Run) { return $false }
-    if (IsStillRunning $Run) { return $true }
-    return $null -eq (WhyTheRunHasNotPassed $Run @(GetJobsOf $Repository $Run))
-}
+function HasPassed($Run) { $null -eq (WhyTheRunHasNotPassed $Run @(GetJobsOf $Repository $Run)) }
 
+# The earliest covering run that has passed, of the nearest commit that has one. Otherwise the earliest still running, of the
+# nearest commit that has one. Otherwise $null.
 function FindEarlierRunThatCoversTheCommit {
+    $firstStillRunning = $null
     foreach ($commit in $commitsTheSameToCi) {
-        $earlierRuns = @(GetCiRunsOf $Repository $commit | Where-Object { $_.Id -lt $RunId } | Sort-Object Id)
+        $earlierRuns = @(GetCiRunsOf $Repository $commit | Where-Object { $_.Id -lt $RunId -and -not (WasStartedAsAPartialRun $_) } | Sort-Object Id)
         foreach ($run in $earlierRuns) {
-            if (HasPassedOrIsStillRunning $run) { return $run }
+            if (-not (IsStillRunning $run)) {
+                if (HasPassed $run) { return $run }
+            } elseif ($null -eq $firstStillRunning) {
+                $firstStillRunning = $run
+            }
         }
     }
-    return $null
+    return $firstStillRunning
 }
 
 function Describe($Run) {
-    $howItWent = if (IsStillRunning $Run) { "is still running" } else { "passed" }
     $whatItCovers = if ($Run.Commit -eq $theCommit) { "An earlier CI run of commit $theCommit" }
                     else { "Commit $theCommit is the same to CI as commit $($Run.Commit), and an earlier CI run of that commit" }
-    return "$whatItCovers $($howItWent): $($Run.Url). The commit is not tested again."
+    if (IsStillRunning $Run) {
+        return "$whatItCovers is still running: $($Run.Url). The commit is not tested again: this run waits for that run, and takes its conclusion."
+    }
+    return "$whatItCovers passed: $($Run.Url). The commit is not tested again."
 }
 
 function Tell([string]$What) {
@@ -67,8 +77,12 @@ function Tell([string]$What) {
 
 $earlierRun = FindEarlierRunThatCoversTheCommit
 $found = $null -ne $earlierRun
+$runToWaitFor = if ($found -and (IsStillRunning $earlierRun)) { $earlierRun.Id } else { '' }
 
 if ($found) { Tell (Describe $earlierRun) }
 else { Tell "No earlier CI run that passed or is still running covers commit ${theCommit}: it is tested now." }
 
-if ($env:GITHUB_OUTPUT) { "found=$("$found".ToLowerInvariant())" >> $env:GITHUB_OUTPUT }
+if ($env:GITHUB_OUTPUT) {
+    "found=$("$found".ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+    "run-to-wait-for=$runToWaitFor" >> $env:GITHUB_OUTPUT
+}
