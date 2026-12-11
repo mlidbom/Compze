@@ -109,7 +109,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          if(IsWrittenWithNoTypeId(value))
          {
             try { JsonSerializer.Serialize(writer, value, type, options); }
-            catch(InvalidUnion nested) { throw nested.Within(""); }
+            catch(RefusedValue nested) { throw nested.Within(""); }
             return;
          }
 
@@ -145,10 +145,10 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          if(CollectionExpressionLists.Include(valueWritten.GetType())) valueWritten = CollectionExpressionLists.TheListOfItsItems(valueWritten);
 
          var type = valueWritten.GetType();
-         if(UnionJsonContract.IsUnion(type)) throw new InvalidUnion(UnionJsonContract.WhyItNeedsItsDeclaration(type));
+         if(UnionJsonContract.IsUnion(type)) throw new RefusedValue(UnionJsonContract.WhyItNeedsItsDeclaration(type));
          JsonNode? written;
          try { written = JsonSerializer.SerializeToNode(valueWritten, type, options); }
-         catch(InvalidUnion nested) { throw nested.Within(""); }
+         catch(RefusedValue nested) { throw nested.Within(""); }
          var withItsTypeId = new JsonObject { [TypeIdPropertyName] = _typeMap.GetId(type).CanonicalString };
          if(written is JsonObject properties)
          {
@@ -174,7 +174,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
       public override TDeclared? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
       {
          try { return ReadValue(ref reader, typeToConvert, options); }
-         catch(InvalidUnion nested) { throw nested.Within(""); }
+         catch(RefusedValue nested) { throw nested.Within(""); }
       }
 
       TDeclared? ReadValue(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)

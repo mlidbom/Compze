@@ -50,17 +50,17 @@ sealed class DeclaredUnions(ITypeMap typeMap) : JsonConverterFactory
             JsonSerializer.Serialize(writer, active, id.Type, options);
             writer.WriteEndObject();
          }
-         catch(InvalidUnion nested) { throw nested.Within(".$value"); }
-         catch(FormatException invalid) { throw new InvalidUnion(invalid.Message, invalid); }
+         catch(RefusedValue nested) { throw nested.Within(".$value"); }
+         catch(FormatException invalid) { throw new RefusedValue(invalid.Message, invalid); }
       }
 
       public override TUnion Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
       {
          var envelope = JsonElement.ParseValue(ref reader);
          try { return (TUnion)_union.Read(envelope, _typeMap, (payload, type) => payload.Deserialize(type, options)); }
-         catch(InvalidUnion nested) { throw nested.Within(".$value"); }
-         catch(JsonException invalid) { throw new InvalidUnion(invalid.Message, invalid, ".$value" + invalid.Path?.TrimStart('$')); }
-         catch(FormatException invalid) { throw new InvalidUnion(invalid.Message, invalid); }
+         catch(RefusedValue nested) { throw nested.Within(".$value"); }
+         catch(JsonException invalid) { throw new RefusedValue(invalid.Message, invalid, ".$value" + invalid.Path?.TrimStart('$')); }
+         catch(FormatException invalid) { throw new RefusedValue(invalid.Message, invalid); }
       }
    }
 }
