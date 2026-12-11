@@ -85,7 +85,7 @@ function C-VM-TestLabNetwork {
     # The guest listens at a port its Windows picks, says which, and waits for the host's connect. It runs as a job, so
     # that the host can connect while the guest waits.
     function Test-HostConnectsToGuest {
-        $guestListening = Invoke-Command -VMName $machine.Name -Credential (Import-Clixml $machine.GuestCredentialPath) -AsJob -ArgumentList $guestAddress -ScriptBlock {
+        $guestListening = Invoke-Command -VMName $machine.Name -Credential (Import-LabGuestCredential) -AsJob -ArgumentList $guestAddress -ScriptBlock {
             param($address)
             $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Parse($address), 0)
             $listener.Start()

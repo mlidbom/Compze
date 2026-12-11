@@ -26,7 +26,7 @@ function Copy-FolderIntoLabGuest {
     $machine = Get-LabMachine
     $zip =Join-Path ([IO.Path]::GetTempPath()) "Compze\folder-for-the-lab-guest-$([Guid]::NewGuid().ToString('N')).zip"
     New-Item -ItemType Directory -Path (Split-Path $zip -Parent) -Force | Out-Null
-    $session = New-PSSession -VMName $machine.Name -Credential (Import-Clixml $machine.GuestCredentialPath)
+    $session = New-PSSession -VMName $machine.Name -Credential (Import-LabGuestCredential)
     try {
         [IO.Compression.ZipFile]::CreateFromDirectory($Folder, $zip, [IO.Compression.CompressionLevel]::Fastest, $false)
         $guestZip = Invoke-Command -Session $session -ScriptBlock { Join-Path $env:TEMP "folder-from-the-host-$([Guid]::NewGuid().ToString('N')).zip" }
