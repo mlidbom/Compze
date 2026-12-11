@@ -24,7 +24,7 @@ public class When_the_interner_cannot_read_its_spelling_table
    {
       const string database = "lookup-without-spellings";
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      //The specification renames a table of the database, so the database's schema is its own, not one the pool keeps.
+      //The specification moves a table of the database away from its name, so the database's schema is its own, not one the pool keeps.
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers)
              .CurrentTestsStandaloneStorage(database).RequireIntegrationTestTypeMappings().DocumentDb();
       using IDependencyInjectionContainer container = builder.Build();
@@ -36,7 +36,7 @@ public class When_the_interner_cannot_read_its_spelling_table
       var occupied = Guid.NewGuid();
       container.ExecuteUnitOfWork(scope => scope.Resolve<IDocumentDbUpdater>().Save(occupied, "stored by another type"));
 
-      RenameTheSpellingTable(container.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(database));
+      MoveTheSpellingTableAwayFromItsName(container.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(database));
 
       var cold = TypeIdInterner.For(container.Resolve<ITypeIdInternerPersistence>(), map);
       cold.LoadedInternedIdsOf(known).Count.Must().Be(0);
@@ -59,11 +59,13 @@ public class When_the_interner_cannot_read_its_spelling_table
               .Which.Message.Must().Satisfy(it => it.Contains(TypeIdsTableSchema.Strings.TableName, StringComparison.OrdinalIgnoreCase));
    }
 
-   static void RenameTheSpellingTable(global::Compze.DbPool.IReservedDatabase database)
+   static void MoveTheSpellingTableAwayFromItsName(global::Compze.DbPool.IReservedDatabase database)
    {
       using var connection = database.OpenConnection();
       using var command = connection.CreateCommand();
-      command.CommandText = TestEnv.SqlLayer.ValueFor(msSql: $"EXEC sp_rename '{TypeIdsTableSchema.Strings.TableName}', 'UnavailableSpellings'",
+      //Into a schema of its own, not renamed with sp_rename: that procedure's first run in an instance reads about a hundred pages of
+      //   the instance's resource database, one at a time, which is on C: in CI's LocalDB and took 30 s there in CI run 48805197963.
+      command.CommandText = TestEnv.SqlLayer.ValueFor(msSql: $"EXEC('CREATE SCHEMA Unavailable'); ALTER SCHEMA Unavailable TRANSFER dbo.{TypeIdsTableSchema.Strings.TableName}",
                                                       mySql: $"ALTER TABLE {TypeIdsTableSchema.Strings.TableName} RENAME TO UnavailableSpellings",
                                                       pgSql: $"ALTER TABLE {TypeIdsTableSchema.Strings.TableName} RENAME TO UnavailableSpellings");
       command.ExecuteNonQuery();
