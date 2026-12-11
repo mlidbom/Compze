@@ -187,7 +187,8 @@ jobs:
     timeout-minutes: 30
 
     # The full matrix, and why it is what it is, is declared in .github/scripts/lib/CiTestJobs.ps1, as are the jobs' names.
-    # Each job tests one combination of pluggable components, or, on Windows, part of its test projects.
+    # Each job tests one combination of pluggable components, or, on Windows, part of its test projects; or it runs the script
+    # specifications, which test none, and start no database server.
     strategy:
       fail-fast: false
       matrix:
@@ -257,6 +258,7 @@ jobs:
           configuration: ${{ matrix.configuration }}
           test-filter: ${{ matrix.test-filter }}
           test-projects: ${{ matrix.test-projects }}
+          build: ${{ matrix.build }}
           dumps-artifact-label: ${{ matrix['dumps-artifact-label'] }}
           pluggable-components: ${{ matrix.combinations }}
 
@@ -300,6 +302,7 @@ jobs:
           configuration: ${{ matrix.configuration }}
           test-filter: ${{ matrix.test-filter }}
           test-projects: ${{ matrix.test-projects }}
+          build: ${{ matrix.build }}
           dumps-artifact-label: ${{ matrix['dumps-artifact-label'] }}
           pluggable-components: ${{ matrix.combinations }}
 

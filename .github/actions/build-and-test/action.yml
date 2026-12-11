@@ -17,9 +17,13 @@ inputs:
     required: false
     default: ""
   test-projects:
-    description: "Which test projects run: every, or with-pct-tests, only those with [PCT] tests, when another job runs every test project; for a job whose tests are split with another's, only:<folder>, one project alone, or every-but:<folder> or with-pct-tests-but:<folder>, all of those but one (.github/scripts/lib/CiTestJobs.ps1 says why). Every project is built either way."
+    description: "Which test projects run: every, or with-pct-tests, only those with [PCT] tests, when another job runs every test project; for a job whose tests are split with others', only:<folders>, those alone, or every-but:<folders> or with-pct-tests-but:<folders>, all of those but them, the folders separated by commas (.github/scripts/lib/CiTestJobs.ps1 says why)."
     required: false
     default: every
+  build:
+    description: "What the job builds: solution, every project of Compze.AllProjects.slnx, or test-projects, only the projects that test-projects names with only:<folders>, and what they reference."
+    required: false
+    default: solution
 
 runs:
   using: composite
@@ -52,9 +56,34 @@ runs:
         # upload step below collects, so the dump is read in the log by the analysis step and kept with the job's artifacts.
         echo "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$GITHUB_WORKSPACE/TestResults/diagnostics" >> "$GITHUB_ENV"
 
+    # The tools .config/dotnet-tools.json names: the DbPool service, which start-dbpool-service.sh starts, and FlexRef and
+    # DocFX, which the script specifications' scenarios run DevScripts with.
+    - name: Restore the repository's dotnet tools
+      shell: bash
+      run: dotnet tool restore > /dev/null
+
     - name: Build
       shell: bash
-      run: dotnet build Compze.AllProjects.slnx --configuration ${{ inputs.configuration }}
+      env:
+        BUILD: ${{ inputs.build }}
+        TEST_PROJECTS: ${{ inputs.test-projects }}
+      run: |
+        case "$BUILD" in
+          solution)
+            dotnet build Compze.AllProjects.slnx --configuration ${{ inputs.configuration }} ;;
+          test-projects)
+            if [[ "$TEST_PROJECTS" != only:* ]]; then
+              echo "::error::build is test-projects, which names the projects of test-projects only:<folders>, and test-projects is '$TEST_PROJECTS'."
+              exit 1
+            fi
+            IFS=',' read -ra test_projects <<< "${TEST_PROJECTS#only:}"
+            for test_project in "${test_projects[@]}"; do
+              dotnet build "$test_project" --configuration ${{ inputs.configuration }} || exit 1
+            done ;;
+          *)
+            echo "::error::build is '$BUILD', where it must be solution or test-projects."
+            exit 1 ;;
+        esac
 
     - name: Start the DbPool service
       shell: bash
@@ -71,37 +100,44 @@ runs:
         # What this job's dotnet test runs: the whole solution, or, when another job of its operating system runs every test
         # project, each test project with [PCT] tests, the only tests whose runs depend on the job's pluggable components
         # (.github/scripts/lib/CiTestJobs.ps1 says why).
-        # A job whose tests are split with another's runs one test project alone (only:<folder>), or all of those it would
-        # run but that one (every-but:<folder>, with-pct-tests-but:<folder>), which another job runs.
-        left_out=""
+        # A job whose tests are split with others' runs some test projects alone (only:<folders>), or all of those it would
+        # run but those (every-but:<folders>, with-pct-tests-but:<folders>), which other jobs run: the folders separated by
+        # commas.
+        left_out=()
         case "$TEST_PROJECTS" in
           every)
             test_targets=(Compze.AllProjects.slnx) ;;
           every-but:*)
-            left_out=${TEST_PROJECTS#every-but:}
+            IFS=',' read -ra left_out <<< "${TEST_PROJECTS#every-but:}"
             test_targets=(Compze.AllProjects.slnx)
-            echo "This job runs every test project but $left_out, which another job runs." ;;
+            echo "This job runs every test project but ${left_out[*]}, which other jobs run." ;;
           with-pct-tests|with-pct-tests-but:*)
             projects_with_pct_tests=$(pwsh -NoProfile -File .github/scripts/Get-TestProjectsWithPctTests.ps1 | tr -d '\r')
             mapfile -t test_targets <<< "$projects_with_pct_tests"
             if [[ "$TEST_PROJECTS" == with-pct-tests-but:* ]]; then
-              left_out=${TEST_PROJECTS#with-pct-tests-but:}
-              mapfile -t test_targets < <(printf '%s\n' "${test_targets[@]}" | grep -vxF "$left_out")
+              IFS=',' read -ra left_out <<< "${TEST_PROJECTS#with-pct-tests-but:}"
+              mapfile -t test_targets < <(printf '%s\n' "${test_targets[@]}" | grep -vxF -f <(printf '%s\n' "${left_out[@]}"))
             fi
             echo "Another job of this operating system runs every test project. This one runs those with [PCT] tests:"
             printf '  %s\n' "${test_targets[@]}"
-            if [ -n "$left_out" ]; then echo "but $left_out, which another job runs."; fi ;;
+            if [ ${#left_out[@]} -gt 0 ]; then echo "but ${left_out[*]}, which other jobs run."; fi ;;
           only:*)
-            test_targets=("${TEST_PROJECTS#only:}")
-            echo "This job runs only ${test_targets[0]}. Another job runs the others." ;;
+            IFS=',' read -ra test_targets <<< "${TEST_PROJECTS#only:}"
+            echo "This job runs only ${test_targets[*]}. Other jobs run the others." ;;
           *)
-            echo "::error::test-projects is '$TEST_PROJECTS', where it must be every, with-pct-tests, only:<folder>, every-but:<folder> or with-pct-tests-but:<folder>."
+            echo "::error::test-projects is '$TEST_PROJECTS', where it must be every, with-pct-tests, only:<folders>, every-but:<folders> or with-pct-tests-but:<folders>."
             exit 1 ;;
         esac
         runs_every_test_project() { [ "$TEST_PROJECTS" = every ] || [[ "$TEST_PROJECTS" == every-but:* ]]; }
-        runs_the_test_project() { [ "$1" != "$left_out" ] && { runs_every_test_project || [[ " ${test_targets[*]} " == *" $1 "* ]]; }; }
-        # The solution's run leaves the left-out project's tests out by their namespace, which is the project's name.
-        if [[ "$TEST_PROJECTS" == every-but:* ]]; then leave_out_filter="FullyQualifiedName!~${left_out##*/}."; else leave_out_filter=""; fi
+        is_left_out() { [[ " ${left_out[*]} " == *" $1 "* ]]; }
+        runs_the_test_project() { ! is_left_out "$1" && { runs_every_test_project || [[ " ${test_targets[*]} " == *" $1 "* ]]; }; }
+        # The solution's run leaves the left-out projects' tests out by their namespaces, which are the projects' names.
+        leave_out_filter=""
+        if [[ "$TEST_PROJECTS" == every-but:* ]]; then
+          for project in "${left_out[@]}"; do
+            leave_out_filter="${leave_out_filter:+$leave_out_filter&}FullyQualifiedName!~${project##*/}."
+          done
+        fi
 
         # On Linux, sample machine load throughout the test run so a timeout can be checked against whether the box was
         # actually saturated: vmstat's `r` is the run-queue depth (threads wanting a CPU), `id` is idle CPU%. Against the

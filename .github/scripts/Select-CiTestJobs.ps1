@@ -39,6 +39,7 @@ function MatrixOf([string]$OperatingSystem) {
             combinations    = @($_.Combinations | ForEach-Object { TextOfCiCombination $_ }) -join "`n"
             configuration   = $_.Configuration
             'test-projects' = TestProjectsOfCiTestJob $_
+            build           = BuildOfCiTestJob $_
             'dumps-artifact-label' = DumpsArtifactLabelOfCiTestJob $_
             'test-filter'   = $_.TestFilter
         }
@@ -61,7 +62,7 @@ else {
     Tell "This run tests part of the full matrix: $($chosenJobs.Count) of its $fullMatrixJobCount test jobs. A partial run never counts as the commit's verification: neither the release gate nor main's skip of a commit that an earlier run tested accepts it."
 }
 Tell ""
-Tell "The jobs marked so run every test project. The others run only the test projects with [PCT] tests, the only tests that depend on a job's pluggable components: lib/CiTestJobs.ps1 says why."
+Tell "The jobs marked so run every test project but the script specifications, which the script specifications' jobs run. The others run only the test projects with [PCT] tests, the only tests that depend on a job's pluggable components: lib/CiTestJobs.ps1 says why."
 Tell ""
 $chosenJobs | ForEach-Object { Tell "- $(NameOfCiTestJob $_)$(if ($_.RunsEveryTestProject) { ': every test project' + $(if ($_.WithoutTestProject) { " but $($_.WithoutTestProject)" }) })" }
 
