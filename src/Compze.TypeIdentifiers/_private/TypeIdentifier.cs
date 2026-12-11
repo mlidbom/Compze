@@ -74,6 +74,94 @@ abstract class TypeIdentifier : IEquatable<TypeIdentifier>
    public static bool operator !=(TypeIdentifier? left, TypeIdentifier? right) => !Equals(left, right);
 
    /// <summary>
+   /// The identifier of <paramref name="type"/>, built from the <see cref="Type"/> itself: the GUID it is mapped to, or else what it is made of,<br/>
+   /// such as an array's items' type or a constructed generic type's definition and arguments, each by the GUID it is mapped to or, where<br/>
+   /// <paramref name="lookup"/> keeps the names of its assembly's types, by its name. False, with <paramref name="whyNone"/>, where a part is neither.
+   /// </summary>
+   /// <remarks>
+   /// No part is looked up by name: a name is found in the current contextual reflection context, which needn't be the one <paramref name="type"/><br/>
+   /// was loaded in, such as a plugin's <see cref="System.Runtime.Loader.AssemblyLoadContext"/>.
+   /// </remarks>
+   /// <remarks>
+   /// A part that is itself an array or a constructed generic type is built from what it is made of, even where it is mapped to a GUID of its own:<br/>
+   /// so the ids of such types have always been built, and an id once stored must not change.
+   /// </remarks>
+   internal static bool TryBuildFrom(Type type, ITypeMappingLookup lookup, [NotNullWhen(true)] out TypeIdentifier? identifier, [NotNullWhen(false)] out string? whyNone)
+   {
+      if(lookup.TryGetLeafTypeGuid(type, out var guid)) return Built(new MappedTypeIdentifier(guid), out identifier, out whyNone);
+
+      return TryBuildFromAPart(type, lookup, out identifier, out whyNone);
+   }
+
+   static bool TryBuildFromAPart(Type part, ITypeMappingLookup lookup, [NotNullWhen(true)] out TypeIdentifier? identifier, [NotNullWhen(false)] out string? whyNone)
+   {
+      if(part.IsArray) return TryBuildFromAnArray(part, lookup, out identifier, out whyNone);
+      if(part.IsConstructedGenericType) return TryBuildFromAConstructedGenericType(part, lookup, out identifier, out whyNone);
+      return TryBuildFromALeafType(part, lookup, out identifier, out whyNone);
+   }
+
+   static bool TryBuildFromAnArray(Type arrayType, ITypeMappingLookup lookup, [NotNullWhen(true)] out TypeIdentifier? identifier, [NotNullWhen(false)] out string? whyNone)
+   {
+      if(!TryBuildFromAPart(arrayType.GetElementType()!, lookup, out var itemsType, out whyNone))
+      {
+         identifier = null;
+         return false;
+      }
+
+      return Built(new ArrayTypeIdentifier(itemsType, arrayType.GetArrayRank()), out identifier, out whyNone);
+   }
+
+   static bool TryBuildFromAConstructedGenericType(Type constructedType, ITypeMappingLookup lookup, [NotNullWhen(true)] out TypeIdentifier? identifier, [NotNullWhen(false)] out string? whyNone)
+   {
+      var arguments = new List<TypeIdentifier>();
+      foreach(var argumentType in constructedType.GetGenericArguments())
+      {
+         if(!TryBuildFromAPart(argumentType, lookup, out var argument, out whyNone))
+         {
+            identifier = null;
+            return false;
+         }
+
+         arguments.Add(argument);
+      }
+
+      var definition = constructedType.GetGenericTypeDefinition();
+      if(lookup.TryGetOpenGenericGuid(definition, out var guid)) return Built(new MappedGenericTypeIdentifier(guid, [..arguments]), out identifier, out whyNone);
+      if(lookup.IsStableType(definition)) return Built(new StableGenericTypeIdentifier(definition.FullName!, ShortAssemblyNameOf(definition), [..arguments]), out identifier, out whyNone);
+
+      return None($"Open generic type '{definition.FullName}' from assembly '{definition.Assembly.GetName().Name}' is not mapped and its assembly is not registered as stable.",
+                  out identifier,
+                  out whyNone);
+   }
+
+   static bool TryBuildFromALeafType(Type leafType, ITypeMappingLookup lookup, [NotNullWhen(true)] out TypeIdentifier? identifier, [NotNullWhen(false)] out string? whyNone)
+   {
+      if(lookup.TryGetLeafTypeGuid(leafType, out var guid)) return Built(new MappedTypeIdentifier(guid), out identifier, out whyNone);
+      if(lookup.IsStableType(leafType)) return Built(new StableLeafTypeIdentifier(leafType.FullName!, ShortAssemblyNameOf(leafType)), out identifier, out whyNone);
+
+      return None($"Type '{leafType.FullName}' from assembly '{leafType.Assembly.GetName().Name}' is not mapped and its assembly is not registered as stable.",
+                  out identifier,
+                  out whyNone);
+   }
+
+   /// <summary>The short name of <paramref name="type"/>'s assembly, exactly as <see cref="Parse"/> reads it from the type's <see cref="Type.AssemblyQualifiedName"/>.</summary>
+   static string ShortAssemblyNameOf(Type type) => ShortAssemblyName(type.Assembly.FullName!);
+
+   static bool Built(TypeIdentifier built, out TypeIdentifier identifier, out string? whyNone)
+   {
+      identifier = built;
+      whyNone = null;
+      return true;
+   }
+
+   static bool None(string why, out TypeIdentifier? identifier, out string whyNone)
+   {
+      identifier = null;
+      whyNone = why;
+      return false;
+   }
+
+   /// <summary>
    /// Parses an <c>AssemblyQualifiedName</c>-format string into the correct <see cref="TypeIdentifier"/> subtype.
    /// A component is classified as mapped by its reserved <c>"0"</c> assembly; named components are normalized to
    /// their short assembly name (Version/Culture/PublicKeyToken stripped); array types wrap as <see cref="ArrayTypeIdentifier"/>.

@@ -79,14 +79,8 @@ sealed class TypeMap : ITypeMapListingItsMappedTypes
    /// <inheritdoc />
    public bool TryGetId(Type type, [NotNullWhen(true)] out TypeId? id)
    {
-      if(!CanResolve(type))
-      {
-         id = null;
-         return false;
-      }
-
-      id = GetId(type);
-      return true;
+      id = _typeNameMapper.TryGetId(type, out _) ? GetId(type) : null;
+      return id != null;
    }
 
    /// <inheritdoc />
@@ -102,27 +96,9 @@ sealed class TypeMap : ITypeMapListingItsMappedTypes
    /// <inheritdoc />
    public void AssertMappingsExistFor(IEnumerable<Type> types)
    {
-      var missing = types.Where(type => !CanResolve(type)).ToList();
+      var missing = types.Where(type => !_typeNameMapper.TryGetId(type, out _)).ToList();
       if(missing.Count > 0)
          throw new InvalidOperationException(
             $"Missing type mappings for: {string.Join(", ", missing.Select(it => it.FullName))}");
-   }
-
-   bool CanResolve(Type type)
-   {
-      if(TypesNoReaderCanBuild.WhyNothingCouldBuild(type) != null)
-         return false;
-
-      if(_typeNameMapper.HasLeafMapping(type))
-         return true;
-
-      if(type.IsConstructedGenericType)
-         return (_typeNameMapper.HasMappingForOpenGeneric(type.GetGenericTypeDefinition()) || _typeNameMapper.IsStableType(type))
-             && type.GetGenericArguments().All(CanResolve);
-
-      if(type.IsArray)
-         return CanResolve(type.GetElementType()!);
-
-      return _typeNameMapper.IsStableType(type);
    }
 }
