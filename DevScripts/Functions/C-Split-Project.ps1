@@ -15,6 +15,8 @@ function C-Split-Project {
     3. Copies all ProjectReference entries from the source to the split project
     4. For each project that has a ProjectReference to the source, adds a ProjectReference to the split project
     5. Optionally adds references between the source and split projects (via switches)
+    6. Runs C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders to update exclusions, and
+       C-FlexRef-Sync, so that the references it added become flex references, as everywhere else
 
     .PARAMETER SourceProject
     The name of the source project to split from (e.g., "Compze.Wiring")
@@ -161,4 +163,8 @@ function C-Split-Project {
 
     # Step 7: Update .csproj exclusions since files may have moved between project directories
     C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders
+
+    # Step 8: The references added above are plain ProjectReferences, and the package references copied from the source
+    # include the package halves of its FlexRef pairs. Syncing makes each a FlexRef pair, as the other project commands do.
+    C-FlexRef-Sync | Out-Null
 }
