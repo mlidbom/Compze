@@ -64,7 +64,7 @@ static class CompzesJsonSerializerOptions
                        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
                        Encoder = EscapingOnlyWhatJsonRequiresAndLineBreaks.Instance,
                        TypeInfoResolver = resolver,
-                       Converters = { new DeclaredUnions(typeMap), new StoreOnlyScalarsAsJsonValue(), new WriteTypeConvertedValuesAsText(), new ImmutableValueEqualityListsAsJsonArrays(), polymorphismOfInterfacesAndAbstractClasses }
+                       Converters = { new DeclaredUnions(typeMap), new StoreOnlyScalarsAsJsonValue(), new WriteTypeConvertedValuesAsText(), new CollectionsBuiltFromTheirItems(), polymorphismOfInterfacesAndAbstractClasses }
                     };
       options.MakeReadOnly();
       return options;
