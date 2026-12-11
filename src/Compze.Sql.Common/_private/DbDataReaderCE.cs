@@ -6,11 +6,6 @@ static class DbDataReaderCE
 {
    extension<TReader>(TReader @this) where TReader : DbDataReader
    {
-      internal void ForEachSuccessfulRead(Action<TReader> forEach)
-      {
-         while(@this.Read()) forEach(@this);
-      }
-
       ///<summary>What <paramref name="selectRow"/> selects of each row the reader reads, in the order it reads them.</summary>
       internal IReadOnlyList<TRow> SelectEachRow<TRow>(Func<TReader, TRow> selectRow)
       {
