@@ -20,7 +20,7 @@ sealed class TaggregateInstantiator : ITaggregateInstantiator
       _dependencies = dependencies;
       var declarations = stores.SelectMany(it => it.Declarations).ToList();
       var declaredTwice = declarations.GroupBy(it => it.Class).Where(it => it.Count() > 1).Select(it => it.Key.FullName).ToList();
-      State.Assert(declaredTwice.None(), () => $"More than one taggregate store is declared to keep {string.Join(", ", declaredTwice)}. Each taggregate class is kept by one store, and declared where that store is composed.");
+      State.Assert(declaredTwice.None(), $"More than one taggregate store is declared to keep {string.Join(", ", declaredTwice)}. Each taggregate class is kept by one store, and declared where that store is composed.");
       _declarationsByClass = declarations.ToDictionary(it => it.Class);
    }
 
@@ -30,7 +30,7 @@ sealed class TaggregateInstantiator : ITaggregateInstantiator
    internal ITaggregate NewInstanceOf(Type taggregateClass)
    {
       State.Assert(_declarationsByClass.ContainsKey(taggregateClass),
-                   () => $"No taggregate store is declared to keep {taggregateClass.FullName}, so nothing says how to build one. Declare the class where the store that keeps it is composed. {DescriptionOfTheDeclaredClasses()}");
+                   $"No taggregate store is declared to keep {taggregateClass.FullName}, so nothing says how to build one. Declare the class where the store that keeps it is composed. {DescriptionOfTheDeclaredClasses()}");
       return _declarationsByClass[taggregateClass].NewInstance(_resolver, _dependencies);
    }
 

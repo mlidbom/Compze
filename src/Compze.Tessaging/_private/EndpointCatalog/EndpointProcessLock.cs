@@ -260,14 +260,14 @@ class EndpointProcessLock
       }
 
       State.Assert(entry.EndpointId == _endpoint.Id,
-                   () => $"The endpoint name '{_endpoint.Name}' is taken in this domain database's endpoint catalog by another endpoint ({entry.EndpointId}). Endpoint names are unique per domain database: the name keys the endpoint's table-set.");
+                   $"The endpoint name '{_endpoint.Name}' is taken in this domain database's endpoint catalog by another endpoint ({entry.EndpointId}). Endpoint names are unique per domain database: the name keys the endpoint's table-set.");
    }
 
    async Task AssertTheEndpointIdIsNotRegisteredUnderAnotherNameAsync()
    {
       var entryForThisId = await _catalog.GetEntryByEndpointIdAsync(_endpoint.Id).caf();
       State.Assert(entryForThisId == null,
-                   () => $"Endpoint id {_endpoint.Id} is registered in this domain database's endpoint catalog under the name '{entryForThisId!.EndpointName}', but this endpoint claims the name '{_endpoint.Name}'. The name keys the endpoint's table-set: renaming an endpoint means decommissioning the old storage, never silently re-keying it.");
+                   $"Endpoint id {_endpoint.Id} is registered in this domain database's endpoint catalog under the name '{entryForThisId!.EndpointName}', but this endpoint claims the name '{_endpoint.Name}'. The name keys the endpoint's table-set: renaming an endpoint means decommissioning the old storage, never silently re-keying it.");
    }
 
    void ReportTheLockLostWhileHeld(Exception sessionDeath) =>

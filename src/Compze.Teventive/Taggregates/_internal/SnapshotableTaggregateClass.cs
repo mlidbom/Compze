@@ -48,7 +48,7 @@ sealed class SnapshotableTaggregateClass
    internal ITaggregate NewInstance()
    {
       var instance = _createEmpty();
-      State.Assert(instance.GetType() == Class, () => $"The factory declared for {Class.FullName} built a {instance.GetType().FullName}. Declare each taggregate class with a factory of its own.");
+      State.Assert(instance.GetType() == Class, $"The factory declared for {Class.FullName} built a {instance.GetType().FullName}. Declare each taggregate class with a factory of its own.");
       return instance;
    }
 
@@ -56,7 +56,7 @@ sealed class SnapshotableTaggregateClass
    internal ITaggregate Restore(EntityId id, object snapshot)
    {
       var restored = Restore(snapshot);
-      State.Assert(restored.Id == id, () => $"{Class.FullName}.{nameof(ISnapshotable<,>.RestoreFrom)} restored taggregate {restored.Id} from a snapshot of taggregate {id}.");
+      State.Assert(restored.Id == id, $"{Class.FullName}.{nameof(ISnapshotable<,>.RestoreFrom)} restored taggregate {restored.Id} from a snapshot of taggregate {id}.");
       return restored;
    }
 
@@ -67,7 +67,7 @@ sealed class SnapshotableTaggregateClass
    {
       var restored = NewInstance();
       _restoreFrom(restored, snapshot);
-      State.Assert(restored.Version > 0, () => $"{Class.FullName}.{nameof(ISnapshotable<,>.RestoreFrom)} gave the instance no id. It must call RestoreIdentity first.");
+      State.Assert(restored.Version > 0, $"{Class.FullName}.{nameof(ISnapshotable<,>.RestoreFrom)} gave the instance no id. It must call RestoreIdentity first.");
       ((ITaggregateStoreInternals)restored).EndTheRestore();
       return restored;
    }

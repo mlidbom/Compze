@@ -4,6 +4,10 @@ All notable changes to Compze.TypeIdentifiers.Interning.PostgreSql will be docum
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.6.17-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.20.0-alpha (was 0.19.1-alpha), Compze.Sql.PostgreSql 0.13.0-alpha (was 0.12.11-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.6.16-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.19.1-alpha (was 0.19.0-alpha), Compze.Sql.PostgreSql 0.12.11-alpha (was 0.12.10-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

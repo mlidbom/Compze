@@ -41,7 +41,7 @@ class ResolvedAdvertisement
             //Covariance answers whether the tevents a subscription matches may travel remotely at all. Which delivery leg a
             //matching tevent travels is not routing's concern: the published tevent's own type decides that (see IUnitOfWorkTeventPublisher).
             State.Assert(tessageType.Is<IPublisherTevent<IRemotableTevent>>(),
-                         () => $"Endpoint {advertiser} advertises the tevent subscription {tessageType.FullName}, which no route can serve: an advertised tevent subscription is the wrapper type matching every wrapping of a remotable tevent type ({nameof(IPublisherTevent<>)}<{nameof(IRemotableTevent)}>). Every advertised type must get a route — a subscription must never be silently dropped.");
+                         $"Endpoint {advertiser} advertises the tevent subscription {tessageType.FullName}, which no route can serve: an advertised tevent subscription is the wrapper type matching every wrapping of a remotable tevent type ({nameof(IPublisherTevent<>)}<{nameof(IRemotableTevent)}>). Every advertised type must get a route — a subscription must never be silently dropped.");
             _teventSubscriptions.Add(tessageType);
          } else if(tessageType.Is<IRemotableTypermediaTommand>())
          {
@@ -52,7 +52,7 @@ class ResolvedAdvertisement
          } else
          {
             State.Assert(tessageType.Is<IAtLeastOnceTommand>(),
-                         () => $"Endpoint {advertiser} advertises the tessage type {tessageType.FullName}, which no route can serve: TessageBus tommands require durable delivery ({nameof(IAtLeastOnceTommand)} — see src/Compze.Tessaging/dev_docs/tevent-delivery-model.md). Every advertised type must get a route — a subscription must never be silently dropped.");
+                         $"Endpoint {advertiser} advertises the tessage type {tessageType.FullName}, which no route can serve: TessageBus tommands require durable delivery ({nameof(IAtLeastOnceTommand)} — see src/Compze.Tessaging/dev_docs/tevent-delivery-model.md). Every advertised type must get a route — a subscription must never be silently dropped.");
             _durableTommands.Add(tessageType);
          }
       }

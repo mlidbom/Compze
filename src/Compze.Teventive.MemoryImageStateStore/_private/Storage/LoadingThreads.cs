@@ -33,7 +33,7 @@ sealed class LoadingThreads
    ///<summary>Refuses fewer than one thread.</summary>
    internal LoadingThreads(int atMost)
    {
-      Argument.Assert(atMost >= 1, () => $"A memory image state store loads on at least one thread, and {atMost} were declared.");
+      Argument.Assert(atMost >= 1, $"A memory image state store loads on at least one thread, and {atMost} were declared.");
       AtMost = atMost;
    }
 

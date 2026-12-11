@@ -20,7 +20,7 @@ sealed class TeventStoreReader : ITeventStoreReader
       Argument.Assert(version > 0);
       var history = GetHistory(taggregateId);
       var taggregate = _store.ReadOnlyVersionFrom<TTaggregate>(taggregateId, [..history.Where(it => it.Tevent.TaggregateVersion <= version)]).Taggregate;
-      Argument.Assert(version <= history.Count, () => $"Taggregate {taggregateId} has no version {version}: its latest is {history.Count}.");
+      Argument.Assert(version <= history.Count, $"Taggregate {taggregateId} has no version {version}: its latest is {history.Count}.");
       return taggregate;
    }
 }

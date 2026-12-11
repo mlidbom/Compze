@@ -190,7 +190,7 @@ public class TestingEndpointHost : EndpointHost
       await endpoint.Stopped.WaitAsync(patience).caf(ConfigureAwaitOptions.SuppressThrowing);
       if(!endpoint.Stopped.IsCompleted) throw new TimeoutException($"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) has not stopped within {patience}.");
       Contract.State.Assert(hostedEndpoint.StoppedOnItsOwnFatalFailure,
-                            () => $"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) stopped, but not on a fatal failure of its own. Its Stopped task ended {endpoint.Stopped.Status}: {endpoint.Stopped.Exception}");
+                            $"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) stopped, but not on a fatal failure of its own. Its Stopped task ended {endpoint.Stopped.Status}: {endpoint.Stopped.Exception}");
       _endpointsWhoseFatalStopsWereAwaited.Locked(it => it.Add(hostedEndpoint));
       return (AggregateException)endpoint.Stopped.Exception!.InnerExceptions.Single();
    }

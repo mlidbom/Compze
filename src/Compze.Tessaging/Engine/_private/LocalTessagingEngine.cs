@@ -74,7 +74,7 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
    /// <paramref name="theCall"/> is what asked for the stop, and <paramref name="whatItStops"/> what it stops, as its failure names them.</summary>
    internal void AssertCanBeStoppedFrom(UnitOfWorkId? unitOfWork, string theCall, string whatItStops) =>
       State.Assert(!Admission.HasAdmitted(unitOfWork),
-                   () => $"{theCall} was called in a unit of work that has published or sent through {whatItStops}, so it could never complete: it waits for every such unit of work to commit or roll back, and this one can't end until the stop has. Call it once the unit of work has ended.");
+                   $"{theCall} was called in a unit of work that has published or sent through {whatItStops}, so it could never complete: it waits for every such unit of work to commit or roll back, and this one can't end until the stop has. Call it once the unit of work has ended.");
 
    ///<summary>Asserts that <paramref name="observer"/>, a dynamic observer about to be created, would observe every tevent it subscribes<br/>
    /// to, wherever those are published. A plain container's engine has every tevent published through it; an endpoint's asks its wire.</summary>

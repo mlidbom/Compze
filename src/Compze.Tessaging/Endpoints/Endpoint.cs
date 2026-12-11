@@ -154,7 +154,7 @@ public abstract partial class Endpoint : IEndpoint
       if(stopping == null) return;
       //Surface a fatal or timed-out stop without holding the gate another caller needs to force that stop.
       await stopping.caf();
-      State.Assert(false, () => $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
+      State.Assert(false, $"Endpoint '{_configuration.Name}' ({Id}) has stopped, and a stopped endpoint never starts again: build a new endpoint from its declaration instead.");
    }
 
    ///<summary>True when a start has claimed the endpoint - an exactly-once endpoint's process lock - and has not completed,<br/>

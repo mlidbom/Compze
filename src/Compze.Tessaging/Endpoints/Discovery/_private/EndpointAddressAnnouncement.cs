@@ -28,7 +28,7 @@ sealed class EndpointAddressAnnouncement
    ///<summary>Announces that the endpoint listens at <paramref name="address"/>.</summary>
    internal void Announce(EndpointAddress address) => _monitor.Locked(() =>
    {
-      State.Assert(_announcedAddress == null, () => $"The address of endpoint {_endpoint} is already announced.");
+      State.Assert(_announcedAddress == null, $"The address of endpoint {_endpoint} is already announced.");
       _announcedAddress = address;
       AnnounceTheAddress(address);
    });

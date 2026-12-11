@@ -93,7 +93,7 @@ sealed class FileSystemInMemory : IFileSystem, IFileSystemInMemory
 
    public void LetTimePass(TimeSpan duration)
    {
-      Argument.Assert(duration > TimeSpan.Zero, () => $"Time can only pass forward on a file system in memory: {duration} is no time to let pass.");
+      Argument.Assert(duration > TimeSpan.Zero, $"Time can only pass forward on a file system in memory: {duration} is no time to let pass.");
       _files.Locked(it => it.LetTimePass(duration));
    }
 

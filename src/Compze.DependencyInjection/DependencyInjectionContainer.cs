@@ -110,7 +110,7 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
          var parentInstances = ResolveSet(setMembers.Key).ToList();
          var memberRegistrations = setMembers.ToList();
          Contract.State.Assert(parentInstances.Count == memberRegistrations.Count,
-            () => $"Component set '{setMembers.Key.FullName}' resolved {parentInstances.Count} instances for its {memberRegistrations.Count} member registrations.");
+            $"Component set '{setMembers.Key.FullName}' resolved {parentInstances.Count} instances for its {memberRegistrations.Count} member registrations.");
 
          memberRegistrations.Zip(parentInstances)
                             .ForEach(pair => childBuilder.Registrar.Register(pair.First.CreateChildRegistrationDelegatingToParentInstance(pair.Second)));

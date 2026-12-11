@@ -51,8 +51,8 @@ partial class Outbox
          //for a never-met peer the backlog covers everything that could possibly be bound.
          var rowsBoundToTheNeverMetPeer = await _storage.GetUndeliveredTessagesForEndpointAsync(peer.Id, cancellationToken).caf();
          State.Assert(rowsBoundToTheNeverMetPeer.Count == 0,
-                      () => $"First contact with peer {peer.Id}, but {rowsBoundToTheNeverMetPeer.Count} tessage(s) are already bound to its identity (types: {DistinctTypeNames(rowsBoundToTheNeverMetPeer.Select(it => it.TypeId))}). "
-                          + "Binding requires the peer to be remembered, and remembering happens at recording - nothing can be owed a peer before it is first known, so these rows mean that invariant broke.");
+                      $"First contact with peer {peer.Id}, but {rowsBoundToTheNeverMetPeer.Count} tessage(s) are already bound to its identity (types: {DistinctTypeNames(rowsBoundToTheNeverMetPeer.Select(it => it.TypeId))}). "
+                          + $"Binding requires the peer to be remembered, and remembering happens at recording - nothing can be owed a peer before it is first known, so these rows mean that invariant broke.");
       }
 
       public async Task<bool> PeerAdvertisementReplacedAsync(RememberedPeer previous, RememberedPeer current, CancellationToken cancellationToken)

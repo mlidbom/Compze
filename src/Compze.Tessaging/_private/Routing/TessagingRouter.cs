@@ -331,9 +331,9 @@ class TessagingRouter : ITessagingRouter, IDisposable
    /// and whichever instance meets the other stops.</remarks>
    void MeetAnotherInstanceOfThisEndpoint(EndpointInstance other, EndpointAddress address)
    {
-      State.Assert(other != _instance, () => $"Endpoint '{_configuration.Name}' ({_configuration.Id}) connected to itself at {address.Uri}: the address it announced is not the address its transport server listens at.");
+      State.Assert(other != _instance, $"Endpoint '{_configuration.Name}' ({_configuration.Id}) connected to itself at {address.Uri}: the address it announced is not the address its transport server listens at.");
       State.Assert(!HasExactlyOnceDelivery,
-                   () => $"The endpoint at {address.Uri} answered discovery with this endpoint's own identity ({_configuration.Id}): another process is running under this endpoint's EndpointId, and an endpoint runs in exactly one process at a time.");
+                   $"The endpoint at {address.Uri} answered discovery with this endpoint's own identity ({_configuration.Id}): another process is running under this endpoint's EndpointId, and an endpoint runs in exactly one process at a time.");
       if(other.StartedAfter(_instance)) throw new EndpointSupersededByANewerInstanceException(_configuration, _instance, other, address);
 
       this.Log().Info($"Endpoint '{_configuration.Name}' ({_configuration.Id}) met an older instance of itself, {other.Id}, at {address.Uri}, and announces its own address again, so that the older instance meets this one and stops.");

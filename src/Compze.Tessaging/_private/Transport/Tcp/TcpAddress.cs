@@ -16,7 +16,7 @@ static class TcpAddress
    /// announces, so it can't be one that stands for every network interface of this machine.</summary>
    public static void AssertAServerCanListenOn(IPAddress listenOn) =>
       Argument.Assert(!listenOn.Equals(IPAddress.Any) && !listenOn.Equals(IPAddress.IPv6Any),
-                      () => $"The TCP transport cannot listen on {listenOn}: that stands for every network interface of this machine, and the address listened on is the address the endpoint announces, which nothing could connect to. Declare the one address of this machine the endpoint is to be reached at.");
+                      $"The TCP transport cannot listen on {listenOn}: that stands for every network interface of this machine, and the address listened on is the address the endpoint announces, which nothing could connect to. Declare the one address of this machine the endpoint is to be reached at.");
 
    ///<summary>The <see cref="EndpointAddress"/> a server listening at <paramref name="listeningAt"/> publishes for clients to connect to.</summary>
    public static EndpointAddress CreateAddressOfServerListeningAt(IPEndPoint listeningAt) => new(new Uri($"{Scheme}://{listeningAt}"));

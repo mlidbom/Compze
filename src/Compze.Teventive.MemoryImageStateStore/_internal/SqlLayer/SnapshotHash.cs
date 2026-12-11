@@ -14,7 +14,7 @@ sealed class SnapshotHash
 
    internal SnapshotHash(byte[] bytes)
    {
-      Argument.Assert(bytes.Length == Length, () => $"A snapshot's hash is SHA-256, of {Length} bytes, and the row holds {bytes.Length}.");
+      Argument.Assert(bytes.Length == Length, $"A snapshot's hash is SHA-256, of {Length} bytes, and the row holds {bytes.Length}.");
       _bytes = bytes;
    }
 

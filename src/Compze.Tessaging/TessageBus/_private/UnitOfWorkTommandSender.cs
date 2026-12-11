@@ -117,6 +117,6 @@ static class UnitOfWorkTommandSenderRegistrar
 
    static void AssertCanSend(IAtLeastOnceTommand tommand) =>
       State.Assert(tommand is IExactlyOnceTommand || tommand is not IMustBeHandledTransactionally,
-                   () => $"{tommand.GetType()} requires transactional handling and must declare {nameof(IExactlyOnceTommand)}.");
+                   $"{tommand.GetType()} requires transactional handling and must declare {nameof(IExactlyOnceTommand)}.");
 
 }

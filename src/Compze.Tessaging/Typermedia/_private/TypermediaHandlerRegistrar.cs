@@ -92,10 +92,10 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
    static void AssertTommandIsANavigatedKind<TTommand>() where TTommand : ITommand
    {
       State.Assert(!typeof(TTommand).Is<IAtLeastOnceTommand>(),
-                   () => $"{typeof(TTommand).FullName} is a TessageBus tommand: it is sent through the bus, not navigated, so its handler is the bus's. Register it through {nameof(ILocalTessagingEngineBuilder.RegisterTessageBusHandlers)}.");
+                   $"{typeof(TTommand).FullName} is a TessageBus tommand: it is sent through the bus, not navigated, so its handler is the bus's. Register it through {nameof(ILocalTessagingEngineBuilder.RegisterTessageBusHandlers)}.");
       State.Assert(!typeof(TTommand).Is<INonTransactionalTypermediaTommand>(),
-                   () => $"{typeof(TTommand).FullName} is an {nameof(INonTransactionalTypermediaTommand)}: its handler runs outside any unit of work. Register it through {nameof(ITypermediaHandlerRegistrar.NonTransactionalTommands)}, or an endpoint declaration's RegisterNonTransactionalTypermediaTommandHandlers.");
+                   $"{typeof(TTommand).FullName} is an {nameof(INonTransactionalTypermediaTommand)}: its handler runs outside any unit of work. Register it through {nameof(ITypermediaHandlerRegistrar.NonTransactionalTommands)}, or an endpoint declaration's RegisterNonTransactionalTypermediaTommandHandlers.");
       State.Assert(!typeof(TTommand).Is<IRemotableTypermediaTommand>() || typeof(TTommand).Is<IAtMostOnceTypermediaTommand>(),
-                   () => $"{typeof(TTommand).FullName} is an {nameof(IRemotableTypermediaTommand)} of neither kind: declare it an {nameof(IAtMostOnceTypermediaTommand)}, whose handler runs in a unit of work, or an {nameof(INonTransactionalTypermediaTommand)}, whose handler runs outside any.");
+                   $"{typeof(TTommand).FullName} is an {nameof(IRemotableTypermediaTommand)} of neither kind: declare it an {nameof(IAtMostOnceTypermediaTommand)}, whose handler runs in a unit of work, or an {nameof(INonTransactionalTypermediaTommand)}, whose handler runs outside any.");
    }
 }

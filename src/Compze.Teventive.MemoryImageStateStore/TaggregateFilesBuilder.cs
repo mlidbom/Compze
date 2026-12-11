@@ -23,7 +23,7 @@ public sealed class TaggregateFilesBuilder
    /// folder. The file of each is <c>&lt;first two hex digits of the id&gt;/&lt;id&gt;.json</c> in it, for the taggregate's whole life.</summary>
    public TaggregateFilesBuilder FolderOf<TTaggregate>(string folder) where TTaggregate : class, ITaggregate
    {
-      State.Assert(!_declarations.ContainsKey(typeof(TTaggregate)), () => $"The files of {typeof(TTaggregate).FullName} are declared twice.");
+      State.Assert(!_declarations.ContainsKey(typeof(TTaggregate)), $"The files of {typeof(TTaggregate).FullName} are declared twice.");
       _declarations.Add(typeof(TTaggregate), new FilesOfAClass.Declaration(typeof(TTaggregate), folder));
       return this;
    }
@@ -41,7 +41,7 @@ public sealed class TaggregateFilesBuilder
    internal TaggregateFilesBuilder PutOnAFileSystemInMemory(IFileSystemInMemory anotherContainers)
    {
       Argument.Assert(anotherContainers is FileSystemInMemory,
-                      () => $"A {anotherContainers.GetType().FullName} is no file system in memory of a memory image state store: pass the {nameof(IFileSystemInMemory)} that another container, whose store's files are on a file system in memory, resolves.");
+                      $"A {anotherContainers.GetType().FullName} is no file system in memory of a memory image state store: pass the {nameof(IFileSystemInMemory)} that another container, whose store's files are on a file system in memory, resolves.");
       PutOnAFileSystemInMemory();
       FileSystemInMemoryOfAnotherContainer = (FileSystemInMemory)anotherContainers;
       return this;

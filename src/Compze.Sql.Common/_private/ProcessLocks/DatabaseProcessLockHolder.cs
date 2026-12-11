@@ -22,7 +22,7 @@ static class DatabaseProcessLockHolder
    ///<summary>Asserts that <paramref name="lockName"/> can name a lock: the holder table's key holds it.</summary>
    internal static void AssertIsALockName(string lockName) =>
       Argument.Assert(!string.IsNullOrWhiteSpace(lockName) && lockName.Length <= DatabaseProcessLockHolderSchemaStrings.LockNameLength,
-                      () => $"A database process lock's name must be at most {DatabaseProcessLockHolderSchemaStrings.LockNameLength} characters long: \"{lockName}\".");
+                      $"A database process lock's name must be at most {DatabaseProcessLockHolderSchemaStrings.LockNameLength} characters long: \"{lockName}\".");
 
    static string DescribeThisProcess()
    {

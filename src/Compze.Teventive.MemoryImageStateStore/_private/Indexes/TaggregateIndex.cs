@@ -87,7 +87,7 @@ sealed partial class TaggregateIndex<TTaggregate, TKey> : ITaggregateIndex<TTagg
    {
       foreach(var oldKey in refiling.OldKeys)
          State.Assert(_committedReferencesByKey.TryGetValue(oldKey, out var filed) && filed.Any(it => it.Id == refiling.Id),
-                      () => $"The index of {typeof(TTaggregate).FullName} by {typeof(TKey).FullName} gives taggregate {refiling.Id}'s committed state the key {oldKey}, but doesn't file it there. An index's key function must give keys from the taggregate's own state alone, the same each time.");
+                      $"The index of {typeof(TTaggregate).FullName} by {typeof(TKey).FullName} gives taggregate {refiling.Id}'s committed state the key {oldKey}, but doesn't file it there. An index's key function must give keys from the taggregate's own state alone, the same each time.");
    }
 
    void Apply(IReadOnlyList<Refiling> refilings) => _filingMonitor.Locked(() =>

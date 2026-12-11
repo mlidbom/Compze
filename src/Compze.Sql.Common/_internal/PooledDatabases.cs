@@ -58,7 +58,7 @@ sealed class PooledDatabases(Type connectionType, Func<string, ConnectionSource>
 
    void AssertSupplies<TConnection>() where TConnection : DbConnection =>
       State.Assert(_connectionType == typeof(TConnection),
-                   () => $"This test pool supplies {_connectionType.FullName}, but the domain database requires {typeof(TConnection).FullName}.");
+                   $"This test pool supplies {_connectionType.FullName}, but the domain database requires {typeof(TConnection).FullName}.");
 
    ///<summary>Registers a named domain database against the root's pool, or else as <paramref name="outsideATestPool"/> registers it: on the<br/>
    /// production database that application configuration, or the connection string the declaration was given, names. Making the latter choice<br/>

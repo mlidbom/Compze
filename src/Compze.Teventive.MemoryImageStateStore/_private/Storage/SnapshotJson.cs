@@ -23,7 +23,7 @@ sealed class SnapshotJson
    internal SnapshotableTaggregateClass DeclaredClass(Type taggregateClass)
    {
       Argument.Assert(_classes.TryGetValue(taggregateClass, out var declared),
-                      () => $"The memory image state store keeps no {taggregateClass.FullName}: it keeps {string.Join(", ", _classes.Keys.Select(it => it.FullName))}.");
+                      $"The memory image state store keeps no {taggregateClass.FullName}: it keeps {string.Join(", ", _classes.Keys.Select(it => it.FullName))}.");
       return declared!;
    }
 

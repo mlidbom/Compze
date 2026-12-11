@@ -53,13 +53,13 @@ partial class BestEffortTeventQueues
       internal void AttachDrainingStream() => _monitor.Locked(() =>
       {
          State.Assert(!_drainingStreamAttached,
-                      () => $"A peer is reached through one connection at a time, so its queue is drained by one stream at a time. A second stream attaching to the queue of {PeerId} means two live connections to one peer.");
+                      $"A peer is reached through one connection at a time, so its queue is drained by one stream at a time. A second stream attaching to the queue of {PeerId} means two live connections to one peer.");
          _drainingStreamAttached = true;
       });
 
       internal void DetachDrainingStream() => _monitor.Locked(() =>
       {
-         State.Assert(_drainingStreamAttached, () => $"Every detach pairs with the attach its stream took when it started draining the queue of {PeerId}.");
+         State.Assert(_drainingStreamAttached, $"Every detach pairs with the attach its stream took when it started draining the queue of {PeerId}.");
          _drainingStreamAttached = false;
       });
 

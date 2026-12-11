@@ -68,7 +68,7 @@ sealed class DroppingDispatchQueue<TItem>
 
    async Task PumpUntilEmptyAsync()
    {
-      State.Assert(Transaction.Current == null, () => $"The pump of {_pumpTaskName} is started with {nameof(ExecutionContext)} flow suppressed, yet an ambient transaction is present.");
+      State.Assert(Transaction.Current == null, $"The pump of {_pumpTaskName} is started with {nameof(ExecutionContext)} flow suppressed, yet an ambient transaction is present.");
       while(_state.Update(it => it.TakeNext(_dispatch, _tellOfWhatWasDropped)) is {} next)
       {
          try

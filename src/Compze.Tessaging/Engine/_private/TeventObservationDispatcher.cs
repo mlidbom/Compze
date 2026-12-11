@@ -104,8 +104,8 @@ sealed partial class TeventObservationDispatcher : IDisposable
    /// one list for an observer of each unit of work. Returns immediately: dispatch is off-thread, per-observer FIFO.</summary>
    void QueueCommittedTevents(IReadOnlyList<IPublisherTevent<ITevent>> committedTevents)
    {
-      State.Assert(!_wasDisposedUnstopped, () => $"{WasDisposedUnstopped}, so no observer will observe the {committedTevents[0].Tevent.GetType().FullName} committed afterwards. {StopTheEngineBeforeTheContainersServiceProviderIsDisposed}");
-      Invariant.Assert(!_hasStopped, () => $"{_whatStopped} has stopped, yet {committedTevents[0].Tevent.GetType().FullName} was queued for its observers: nothing can be queued once the engine's stop has drained the observers, since its admission of units of work refuses every unit of work that would publish, and it waits for those it admitted before. Something committed or arrived past both.");
+      State.Assert(!_wasDisposedUnstopped, $"{WasDisposedUnstopped}, so no observer will observe the {committedTevents[0].Tevent.GetType().FullName} committed afterwards. {StopTheEngineBeforeTheContainersServiceProviderIsDisposed}");
+      Invariant.Assert(!_hasStopped, $"{_whatStopped} has stopped, yet {committedTevents[0].Tevent.GetType().FullName} was queued for its observers: nothing can be queued once the engine's stop has drained the observers, since its admission of units of work refuses every unit of work that would publish, and it waits for those it admitted before. Something committed or arrived past both.");
       foreach(var queue in _composedObserverQueues) queue.EnqueueObservationsOf(committedTevents);
       foreach(var queue in _dynamicObserverQueues) queue.EnqueueObservationsOf(committedTevents);
    }
@@ -120,7 +120,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
    /// them: <see cref="IDynamicTeventObservers.ObserveTevents"/>.</summary>
    public IDynamicTeventObservation ObserveTevents(Action<ITeventObservationRegistrar> observe)
    {
-      State.Assert(!_hasStopped, () => $"{_whatStopped} has stopped, so it publishes no more tevents: an observer created now would observe nothing. Create observers before stopping it.");
+      State.Assert(!_hasStopped, $"{_whatStopped} has stopped, so it publishes no more tevents: an observer created now would observe nothing. Create observers before stopping it.");
       List<TeventObserverRegistration> observers = [];
       HandlerRegistrar.RunCallback<TeventObservationRegistrar>(new(observers.Add), observe);
       observers.ForEach(_assertADynamicObserverMissesNothing);
@@ -198,7 +198,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
       if(_hasStopped) return;
       _wasDisposedUnstopped = true;
       var observationsDropped = AllQueues().Sum(it => it.End());
-      State.Assert(observationsDropped == 0, () => $"{WasDisposedUnstopped}, and {observationsDropped} tevent observations its observers had yet to make were dropped: the container refuses the scopes they run in once its disposal has begun. {StopTheEngineBeforeTheContainersServiceProviderIsDisposed}");
+      State.Assert(observationsDropped == 0, $"{WasDisposedUnstopped}, and {observationsDropped} tevent observations its observers had yet to make were dropped: the container refuses the scopes they run in once its disposal has begun. {StopTheEngineBeforeTheContainersServiceProviderIsDisposed}");
    }
 
    const string WasDisposedUnstopped = "The Tessaging engine's container was disposed before the engine had stopped";

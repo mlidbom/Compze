@@ -75,7 +75,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
    internal async Task AssertCurrentInTransactionAsync(CancellationToken cancellationToken)
    {
       var owner = await ReadLockedAsync(cancellationToken).caf();
-      State.Assert(owner?.Generation == _generation, () => $"This process no longer owns endpoint {_endpointId}'s tommand runner generation {_generation}.");
+      State.Assert(owner?.Generation == _generation, $"This process no longer owns endpoint {_endpointId}'s tommand runner generation {_generation}.");
    }
 
    ///<summary>Closes the generation, then releases the runner lock.</summary>

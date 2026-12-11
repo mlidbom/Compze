@@ -28,7 +28,7 @@ sealed class TaggregateClassNames
 
    internal SnapshotableTaggregateClass ClassNamed(string name)
    {
-      State.Assert(Declares(name), () => $"No taggregate class is declared by the name \"{name}\" for the memory image state store: it declares {string.Join(", ", Names.Select(it => $"\"{it}\""))}.");
+      State.Assert(Declares(name), $"No taggregate class is declared by the name \"{name}\" for the memory image state store: it declares {string.Join(", ", Names.Select(it => $"\"{it}\""))}.");
       return _classByName[name];
    }
 }

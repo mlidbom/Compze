@@ -102,9 +102,9 @@ public sealed class MemoryImageStateStoreBuilder
    static void AssertBuildsInstancesTheStoreCanKeep<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class
    {
       Argument.Assert(registration.Lifestyle == Lifestyle.TrackedTransient,
-                      () => $"{typeof(TTaggregate).FullName} is declared to the memory image state store with a {registration.Lifestyle} registration. The store builds a new instance each time it restores one, so the registration must be a {nameof(Lifestyle.TrackedTransient)}: TrackedTransient.For<{typeof(TTaggregate).Name}>().CreatedBy(...).");
+                      $"{typeof(TTaggregate).FullName} is declared to the memory image state store with a {registration.Lifestyle} registration. The store builds a new instance each time it restores one, so the registration must be a {nameof(Lifestyle.TrackedTransient)}: TrackedTransient.For<{typeof(TTaggregate).Name}>().CreatedBy(...).");
       Argument.Assert(!typeof(IDisposable).IsAssignableFrom(typeof(TTaggregate)),
-                      () => $"{typeof(TTaggregate).FullName} is IDisposable. The memory image state store builds it through the container's root, which disposes a tracked transient only with the container, so the container would hold every instance the store built. A taggregate built through the container can't be IDisposable.");
+                      $"{typeof(TTaggregate).FullName} is IDisposable. The memory image state store builds it through the container's root, which disposes a tracked transient only with the container, so the container would hold every instance the store built. A taggregate built through the container can't be IDisposable.");
    }
 
    static Type SnapshotTypeOf<TTaggregate>()
@@ -113,14 +113,14 @@ public sealed class MemoryImageStateStoreBuilder
                                              .Where(it => it.IsGenericType && it.GetGenericTypeDefinition() == typeof(ISnapshotable<,>) && it.GenericTypeArguments[0] == typeof(TTaggregate))
                                              .ToList();
       Argument.Assert(snapshotables.Count == 1,
-                      () => $"{typeof(TTaggregate).FullName} implements ISnapshotable<{typeof(TTaggregate).Name}, TSnapshot> {snapshotables.Count} times. The memory image state store keeps a class that implements it once, for a snapshot type of its own.");
+                      $"{typeof(TTaggregate).FullName} implements ISnapshotable<{typeof(TTaggregate).Name}, TSnapshot> {snapshotables.Count} times. The memory image state store keeps a class that implements it once, for a snapshot type of its own.");
       return snapshotables[0].GenericTypeArguments[1];
    }
 
    MemoryImageStateStoreBuilder Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration declaration)
       where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
    {
-      State.Assert(!_taggregateClasses.ContainsKey(typeof(TTaggregate)), () => $"{typeof(TTaggregate).FullName} is declared twice for the memory image state store.");
+      State.Assert(!_taggregateClasses.ContainsKey(typeof(TTaggregate)), $"{typeof(TTaggregate).FullName} is declared twice for the memory image state store.");
       _taggregateClasses.Add(typeof(TTaggregate), instantiator => SnapshotableTaggregateClass.For<TTaggregate, TSnapshot>(() => instantiator.Create<TTaggregate>()));
       _classDeclarations.Add(declaration);
       _snapshotTypes.Add(typeof(TTaggregate), typeof(TSnapshot));
@@ -141,7 +141,7 @@ public sealed class MemoryImageStateStoreBuilder
    public MemoryImageStateStoreBuilder Index<TTaggregate, TKey>(Func<TTaggregate, IEnumerable<TKey>> keysOf) where TTaggregate : class, ITaggregate where TKey : notnull
    {
       State.Assert(_indexTypes.Add((typeof(TTaggregate), typeof(TKey))),
-                   () => $"The memory image state store already has an index of {typeof(TTaggregate).FullName} by {typeof(TKey).FullName}, and an index is known by its taggregate class and key type alone. Give each index a key type of its own.");
+                   $"The memory image state store already has an index of {typeof(TTaggregate).FullName} by {typeof(TKey).FullName}, and an index is known by its taggregate class and key type alone. Give each index a key type of its own.");
       _indexes.Add(store => new TaggregateIndex<TTaggregate, TKey>(store, keysOf));
       _registrar.Register(Singleton.For<ITaggregateIndex<TTaggregate, TKey>>().CreatedBy((TaggregateMemoryImageStateStore store) => store.Index<TTaggregate, TKey>()));
       return this;
@@ -312,12 +312,12 @@ public sealed class MemoryImageStateStoreBuilder
       if(_files == null) return;
       var filesDeclared = _files.Declarations.ToList();
       var keptWithoutFiles = _taggregateClasses.Keys.Where(kept => filesDeclared.None(it => it.TaggregateClass == kept)).Select(it => it.FullName).ToList();
-      State.Assert(keptWithoutFiles.None(), () => $"The memory image state store is kept in files, and no files are declared for {string.Join(", ", keptWithoutFiles)}. Declare each class's files where the store is composed.");
+      State.Assert(keptWithoutFiles.None(), $"The memory image state store is kept in files, and no files are declared for {string.Join(", ", keptWithoutFiles)}. Declare each class's files where the store is composed.");
       var filesOfClassesNotKept = filesDeclared.Where(it => !_taggregateClasses.ContainsKey(it.TaggregateClass)).Select(it => it.TaggregateClass.FullName).ToList();
-      State.Assert(filesOfClassesNotKept.None(), () => $"Files are declared for {string.Join(", ", filesOfClassesNotKept)}, which the memory image state store isn't declared to keep.");
+      State.Assert(filesOfClassesNotKept.None(), $"Files are declared for {string.Join(", ", filesOfClassesNotKept)}, which the memory image state store isn't declared to keep.");
       var sharingAFolder = filesDeclared.SelectMany(one => filesDeclared.Where(other => other != one && one.SharesFilesWith(other)).Select(other => new[] { one, other })).FirstOrDefault();
       State.Assert(sharingAFolder == null,
-                   () => $"The files of {sharingAFolder![0].TaggregateClass.FullName}, in \"{sharingAFolder[0].Folder}\", and of {sharingAFolder[1].TaggregateClass.FullName}, in \"{sharingAFolder[1].Folder}\", share a folder. Each class's files need a folder of their own.");
+                   $"The files of {sharingAFolder![0].TaggregateClass.FullName}, in \"{sharingAFolder[0].Folder}\", and of {sharingAFolder[1].TaggregateClass.FullName}, in \"{sharingAFolder[1].Folder}\", share a folder. Each class's files need a folder of their own.");
    }
 
    void AssertTheCacheCanHoldEachClass(ILoadCacheFormat? cache)
@@ -331,9 +331,9 @@ public sealed class MemoryImageStateStoreBuilder
    {
       if(_rows == null) return;
       var keptWithoutAName = _taggregateClasses.Keys.Where(kept => !_rows.NamesByClass.ContainsKey(kept)).Select(it => it.FullName).ToList();
-      State.Assert(keptWithoutAName.None(), () => $"The memory image state store is kept in tables, and no name in the rows is declared for {string.Join(", ", keptWithoutAName)}. Declare each class's name where the store is composed: rows => rows.ClassNamed<TTaggregate>(name).");
+      State.Assert(keptWithoutAName.None(), $"The memory image state store is kept in tables, and no name in the rows is declared for {string.Join(", ", keptWithoutAName)}. Declare each class's name where the store is composed: rows => rows.ClassNamed<TTaggregate>(name).");
       var namedButNotKept = _rows.NamesByClass.Keys.Where(it => !_taggregateClasses.ContainsKey(it)).Select(it => it.FullName).ToList();
-      State.Assert(namedButNotKept.None(), () => $"Names in the rows are declared for {string.Join(", ", namedButNotKept)}, which the memory image state store isn't declared to keep.");
+      State.Assert(namedButNotKept.None(), $"Names in the rows are declared for {string.Join(", ", namedButNotKept)}, which the memory image state store isn't declared to keep.");
    }
 
    ///<summary>The store, keeping the classes declared, and building their instances through <paramref name="instantiator"/>.</summary>

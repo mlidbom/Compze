@@ -53,7 +53,7 @@ abstract class NonTransactionalTommandRegistration
          Argument.NotNull(policy.RetryPolicy);
          Argument.Assert(policy.MaximumConcurrentTries > 0 && policy.CancelTryAfter > TimeSpan.Zero);
          Argument.Assert(!typeof(IMustBeHandledTransactionally).IsAssignableFrom(typeof(TTommand)),
-                         () => $"{typeof(TTommand)} requires transactional handling and cannot use a nontransactional handler.");
+                         $"{typeof(TTommand)} requires transactional handling and cannot use a nontransactional handler.");
          _invoke = invoke;
          _policy = policy;
       }

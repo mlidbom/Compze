@@ -105,7 +105,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
              .AddParameter(Admissions.SenderEndpointId, endpointId.Value);
 
    void AssertTheStreamToItselfAdvanced(int advanced) =>
-      Contract.State.Assert(advanced == 1, () => $"The endpoint's stream to itself has no row in {_tables.InboxDeliveryStreamAdmissions}: the inbox opens it at its start, before it admits anything the endpoint sends itself.");
+      Contract.State.Assert(advanced == 1, $"The endpoint's stream to itself has no row in {_tables.InboxDeliveryStreamAdmissions}: the inbox opens it at its start, before it admits anything the endpoint sends itself.");
 
    //The pair's admission gate: advance the high-water mark iff it equals the tessage's declared predecessor - the previous
    //stream member the sender's durable rows still name, so sender-side pruning holes are crossed exactly when real. The
@@ -362,7 +362,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
          },
          async reader =>
          {
-            Contract.State.Assert(await reader.ReadAsync(cancellationToken).caf(), () => $"The inbox has no row for tessage {tessageId}, which it has just marked for retry.");
+            Contract.State.Assert(await reader.ReadAsync(cancellationToken).caf(), $"The inbox has no row for tessage {tessageId}, which it has just marked for retry.");
             return (new EndpointId(reader.GetGuid(0)), reader.GetInt32(1), reader.GetString(2), reader.GetInt32(3));
          }, cancellationToken).caf();
 

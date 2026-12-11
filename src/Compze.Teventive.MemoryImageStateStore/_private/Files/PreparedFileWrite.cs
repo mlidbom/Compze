@@ -52,7 +52,7 @@ sealed class PreparedFileWrite : IPreparedWrite
    internal void Delete(Guid id)
    {
       var file = _storedFiles.Locked(it => it.FileOf(id));
-      State.Assert(file != null, () => $"Taggregate {id} is to be deleted, and the store knows no file of it.");
+      State.Assert(file != null, $"Taggregate {id} is to be deleted, and the store knows no file of it.");
       _deleted.Add((id, file));
    }
 
@@ -70,7 +70,7 @@ sealed class PreparedFileWrite : IPreparedWrite
    {
       if(_commitsAsTheTransactionsDecision)
       {
-         State.Assert(_hasCommitted, () => $"The write of a memory image state store kept in files, in {_storesFolder}, committed as its transaction's decision, and yet hadn't when the unit of work committed.");
+         State.Assert(_hasCommitted, $"The write of a memory image state store kept in files, in {_storesFolder}, committed as its transaction's decision, and yet hadn't when the unit of work committed.");
          return;
       }
 
