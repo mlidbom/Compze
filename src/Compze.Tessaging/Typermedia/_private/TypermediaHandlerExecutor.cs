@@ -10,8 +10,10 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Typermedia._private;
 
-///<summary>Executes remote tueries in isolated scopes and tommands in fresh units of work. A tommand's handler is run again only when<br/>
-/// the endpoint's domain database chose its unit of work as a deadlock's victim. Preparing its result happens before the unit of work commits.</summary>
+///<summary>Executes remote tueries in isolated scopes, at-most-once tommands in fresh units of work, and non-transactional tommands in<br/>
+/// isolated scopes, as tueries. An at-most-once tommand's handler is run again only when the endpoint's domain database chose its unit<br/>
+/// of work as a deadlock's victim, and its result is prepared before the unit of work commits. A non-transactional tommand's handler is<br/>
+/// never run again.</summary>
 ///<remarks>Each execution has an asynchronous form, for a request that arrived over the wire or through the asynchronous loopback,<br/>
 /// and a synchronous one, for a synchronous call to a type this endpoint serves itself: it runs the handler on the calling thread,<br/>
 /// and so only a handler registered in its synchronous form, which <see cref="TypermediaLoopback"/> makes sure of first.</remarks>
@@ -53,6 +55,12 @@ class TypermediaHandlerExecutor
    public string ExecuteTommandWithResult(IRemotableTypermediaTommand tommand, RemoteCallLifetime call, Func<object, string> prepareResult)
    {
       this.Log().Debug($"Executing tommand with result {tommand.GetType().Name} synchronously");
+      if(tommand is INonTransactionalTypermediaTommand)
+      {
+         var nonTransactionalHandler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.NonTransactionalTypermediaTommandHandlerWithResultOf);
+         return ExecuteOutsideAnyUnitOfWork(scope => nonTransactionalHandler.Run(tommand, scope), prepareResult, call);
+      }
+
       var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.TommandHandlerWithResultOf);
       return ExecuteInOwnUnitOfWorkRetryingTheHandler(unitOfWork => handler.Run(tommand, unitOfWork), prepareResult, call);
    }
@@ -60,6 +68,12 @@ class TypermediaHandlerExecutor
    public async Task<string> ExecuteTommandWithResultAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call, Func<object, string> prepareResult)
    {
       this.Log().Debug($"Executing tommand with result {tommand.GetType().Name}");
+      if(tommand is INonTransactionalTypermediaTommand)
+      {
+         var nonTransactionalHandler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.NonTransactionalTypermediaTommandHandlerWithResultOf);
+         return await ExecuteOutsideAnyUnitOfWorkAsync(scope => nonTransactionalHandler.RunAsync(tommand, scope, call.Token), prepareResult, call).caf();
+      }
+
       var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.TommandHandlerWithResultOf);
       return await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync(unitOfWork => handler.RunAsync(tommand, unitOfWork, call.Token), prepareResult, call).caf();
    }
@@ -67,6 +81,17 @@ class TypermediaHandlerExecutor
    public void ExecuteVoidTommand(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing void tommand {tommand.GetType().Name} synchronously");
+      if(tommand is INonTransactionalTypermediaTommand)
+      {
+         var nonTransactionalHandler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.NonTransactionalTypermediaVoidTommandHandlerOf);
+         ExecuteOutsideAnyUnitOfWork<object?>(scope =>
+         {
+            nonTransactionalHandler.Run(tommand, scope);
+            return null;
+         }, _ => "", call);
+         return;
+      }
+
       var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.VoidTommandHandlerOf);
       ExecuteInOwnUnitOfWorkRetryingTheHandler<object?>(unitOfWork =>
       {
@@ -78,6 +103,17 @@ class TypermediaHandlerExecutor
    public async Task ExecuteVoidTommandAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing void tommand {tommand.GetType().Name}");
+      if(tommand is INonTransactionalTypermediaTommand)
+      {
+         var nonTransactionalHandler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.NonTransactionalTypermediaVoidTommandHandlerOf);
+         await ExecuteOutsideAnyUnitOfWorkAsync<object?>(async scope =>
+         {
+            await nonTransactionalHandler.RunAsync(tommand, scope, call.Token).caf();
+            return null;
+         }, _ => "", call).caf();
+         return;
+      }
+
       var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.VoidTommandHandlerOf);
       await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync<object?>(async unitOfWork =>
       {
@@ -85,6 +121,24 @@ class TypermediaHandlerExecutor
          return null;
       }, _ => "", call).caf();
    }
+
+   ///<summary>The synchronous form of <see cref="ExecuteOutsideAnyUnitOfWorkAsync{TResult}"/>.</summary>
+   string ExecuteOutsideAnyUnitOfWork<TResult>(Func<IScopeResolver, TResult> handler, Func<TResult, string> prepareResult, RemoteCallLifetime call) =>
+      _scopeFactory.ExecuteInIsolatedScope(scope =>
+      {
+         scope.Resolve<RemoteTypermediaCall>().Initialize(call);
+         return prepareResult(RunHandler(() => handler(scope), call.Token));
+      });
+
+   ///<summary>Runs the handler of a non-transactional tommand once, in a fresh scope with no transaction, as a tuery's: whatever it<br/>
+   /// throws reaches the caller, and it is never run again, since what it did before it threw stays done. Its result is prepared<br/>
+   /// once it has returned.</summary>
+   async Task<string> ExecuteOutsideAnyUnitOfWorkAsync<TResult>(Func<IScopeResolver, Task<TResult>> handler, Func<TResult, string> prepareResult, RemoteCallLifetime call) =>
+      await _scopeFactory.ExecuteInIsolatedScopeAsync(async scope =>
+      {
+         scope.Resolve<RemoteTypermediaCall>().Initialize(call);
+         return prepareResult(await RunHandlerAsync(() => handler(scope), call.Token).caf());
+      }).caf();
 
    const int MaxAttempts = 5;
 

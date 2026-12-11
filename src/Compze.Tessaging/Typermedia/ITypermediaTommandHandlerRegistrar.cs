@@ -3,10 +3,12 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>The minimal registrar for Typermedia tommand handlers — what an endpoint-declaration's<br/>
-/// <c>RegisterTypermediaTommandHandlers</c> override receives: the navigated tommand kinds, with and without a declared<br/>
-/// result. The one tommand kind that is sent rather than navigated — the exactly-once tommand — explodes here at<br/>
-/// registration, pointing at <c>RegisterExactlyOnceTommandHandlers</c>.</summary>
+///<summary>The minimal registrar for Typermedia tommand handlers that run in a unit of work — what an endpoint-declaration's<br/>
+/// <c>RegisterTypermediaTommandHandlers</c> override receives: <see cref="IAtMostOnceTypermediaTommand"/>s and strictly-local<br/>
+/// tommands, with and without a declared result. The one tommand kind that is sent rather than navigated — the exactly-once<br/>
+/// tommand — explodes here at registration, pointing at <c>RegisterExactlyOnceTommandHandlers</c>, and so does an<br/>
+/// <see cref="INonTransactionalTypermediaTommand"/>, whose handler <see cref="INonTransactionalTypermediaTommandHandlerRegistrar"/><br/>
+/// registers.</summary>
 ///<remarks>A handler that takes a <see cref="CancellationToken"/> receives the token of the call it serves. For a strictly-local<br/>
 /// tommand that is the navigating caller's token, given to <see cref="ILocalTypermediaNavigatorSession"/> or<br/>
 /// <see cref="IIndependentLocalTypermediaNavigator"/>. For a remotable one it is the remote call's token, which<br/>

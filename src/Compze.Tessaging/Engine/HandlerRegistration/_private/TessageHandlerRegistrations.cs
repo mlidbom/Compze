@@ -26,7 +26,9 @@ sealed class TessageHandlerRegistrations
    readonly List<TeventObserverRegistration> _teventObservers = [];
    readonly Dictionary<Type, NonTransactionalTommandRegistration> _nonTransactionalTommands = [];
    readonly Dictionary<Type, VoidTommandHandlerRegistration> _voidTommandHandlers = new();
-   readonly Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult> _tommandHandlersWithResults = new();
+   readonly Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult<IUnitOfWorkResolver>> _tommandHandlersWithResults = new();
+   readonly Dictionary<Type, TessageHandler<ITommand, IScopeResolver>> _nonTransactionalTypermediaVoidTommandHandlers = new();
+   readonly Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult<IScopeResolver>> _nonTransactionalTypermediaTommandHandlersWithResults = new();
    readonly Dictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>> _tueryHandlers = new();
    readonly List<Type> _subscribedTeventTypes = [];
    readonly List<Type> _teventTypesSubscribedForDynamicObservers = [];
@@ -107,8 +109,39 @@ sealed class TessageHandlerRegistrations
       AssertSingleHandlerKindIsUnregistered(_tommandHandlersWithResults, typeof(TTommand));
 
       _tommandHandlersWithResults.Add(typeof(TTommand),
-                                      new TessageHandlerRoster.TommandHandlerWithResult(typeof(TResult), handler.Adapted<ITommand, object>(tommand => (TTommand)tommand, (tommand, result) => TessageValidator.RequireResult(tommand, result))));
+                                      new TessageHandlerRoster.TommandHandlerWithResult<IUnitOfWorkResolver>(typeof(TResult), handler.Adapted<ITommand, object>(tommand => (TTommand)tommand, (tommand, result) => TessageValidator.RequireResult(tommand, result))));
    });
+
+   ///<summary>Registers the handler for <typeparamref name="TTommand"/>, a non-transactional typermedia tommand whose type declares no<br/>
+   /// result: it receives a plain <see cref="IScopeResolver"/>, since it runs outside any unit of work, as a tuery's handler does.</summary>
+   internal void AddNonTransactionalTypermediaVoidTommandHandler<TTommand>(TessageHandler<TTommand, IScopeResolver> handler) where TTommand : INonTransactionalTypermediaTommand => _monitor.Locked(() =>
+   {
+      AssertRosterIsNotYetBuilt();
+      TessageInspector.AssertValid<TTommand>();
+      AssertIsNoTransactionallyHandledTommand<TTommand>();
+      State.Assert(!typeof(TTommand).Implements(typeof(ITommand<>)),
+                   () => $"{typeof(TTommand)} expects a result. You must register a handler that returns its result.");
+      AssertSingleHandlerKindIsUnregistered(_nonTransactionalTypermediaVoidTommandHandlers, typeof(TTommand));
+
+      _nonTransactionalTypermediaVoidTommandHandlers.Add(typeof(TTommand), handler.Taking<ITommand>(tommand => (TTommand)tommand));
+   });
+
+   ///<summary>Registers the handler for <typeparamref name="TTommand"/>, a non-transactional typermedia tommand whose result answers<br/>
+   /// the caller — see <see cref="AddNonTransactionalTypermediaVoidTommandHandler{TTommand}"/>.</summary>
+   internal void AddNonTransactionalTypermediaTommandHandlerWithResult<TTommand, TResult>(TessageHandlerWithResult<TTommand, IScopeResolver, TResult> handler) where TTommand : INonTransactionalTypermediaTommand<TResult> where TResult : class => _monitor.Locked(() =>
+   {
+      AssertRosterIsNotYetBuilt();
+      TessageInspector.AssertValid<TTommand>();
+      AssertIsNoTransactionallyHandledTommand<TTommand>();
+      AssertSingleHandlerKindIsUnregistered(_nonTransactionalTypermediaTommandHandlersWithResults, typeof(TTommand));
+
+      _nonTransactionalTypermediaTommandHandlersWithResults.Add(typeof(TTommand),
+                                                                new TessageHandlerRoster.TommandHandlerWithResult<IScopeResolver>(typeof(TResult), handler.Adapted<ITommand, object>(tommand => (TTommand)tommand, (tommand, result) => TessageValidator.RequireResult(tommand, result))));
+   });
+
+   static void AssertIsNoTransactionallyHandledTommand<TTommand>() =>
+      State.Assert(!typeof(TTommand).Is<IMustBeHandledTransactionally>(),
+                   () => $"{typeof(TTommand).FullName} must be handled transactionally ({nameof(IMustBeHandledTransactionally)}), so a handler that runs outside any unit of work can't serve it.");
 
    ///<summary>Registers the handler for <typeparamref name="TTuery"/>. Tuery handlers receive a plain <see cref="IScopeResolver"/>,<br/>
    /// deliberately: a tuery changes nothing, so its execution is a scope, not a unit of work — no transaction is demanded, and<br/>
@@ -134,7 +167,9 @@ sealed class TessageHandlerRegistrations
                                       teventTypesSubscribedForDynamicObservers: [.._teventTypesSubscribedForDynamicObservers],
                                       nonTransactionalTommands: new Dictionary<Type, NonTransactionalTommandRegistration>(_nonTransactionalTommands),
                                       voidTommandHandlers: new Dictionary<Type, VoidTommandHandlerRegistration>(_voidTommandHandlers),
-                                      tommandHandlersWithResults: new Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult>(_tommandHandlersWithResults),
+                                      tommandHandlersWithResults: new Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult<IUnitOfWorkResolver>>(_tommandHandlersWithResults),
+                                      nonTransactionalTypermediaVoidTommandHandlers: new Dictionary<Type, TessageHandler<ITommand, IScopeResolver>>(_nonTransactionalTypermediaVoidTommandHandlers),
+                                      nonTransactionalTypermediaTommandHandlersWithResults: new Dictionary<Type, TessageHandlerRoster.TommandHandlerWithResult<IScopeResolver>>(_nonTransactionalTypermediaTommandHandlersWithResults),
                                       tueryHandlers: new Dictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>>(_tueryHandlers),
                                       subscribedTeventTypes: [.._subscribedTeventTypes],
                                       typeMap: typeMap);

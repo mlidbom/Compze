@@ -57,13 +57,13 @@ class TypermediaLoopback
 
    public TResult Post<TResult>(IRemotableTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class
    {
-      SynchronousCall.Post.AssertItCanRunTheHandlerOf(tommand.GetType(), _roster.TommandHandlerWithResultOf(tommand.GetType()).IsSynchronous);
+      SynchronousCall.Post.AssertItCanRunTheHandlerOf(tommand.GetType(), _roster.TypermediaTommandHandlerWithResultIsSynchronous(tommand.GetType()));
       return _requests.ResultFrom<TResult>(Execute(TransportRequestKind.TypermediaTommandWithResult, tommand, call));
    }
 
    public void Post(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
-      SynchronousCall.Post.AssertItCanRunTheHandlerOf(tommand.GetType(), _roster.VoidTommandHandlerOf(tommand.GetType()).IsSynchronous);
+      SynchronousCall.Post.AssertItCanRunTheHandlerOf(tommand.GetType(), _roster.VoidTypermediaTommandHandlerIsSynchronous(tommand.GetType()));
       Execute(TransportRequestKind.TypermediaVoidTommand, tommand, call);
    }
 

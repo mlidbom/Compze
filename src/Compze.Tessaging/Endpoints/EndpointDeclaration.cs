@@ -54,8 +54,16 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
    ///<summary>Override to register tevent subscriptions that do not demand exactly-once delivery — see <see cref="IBestEffortTeventHandlerRegistrar"/>.</summary>
    protected virtual void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) {}
 
-   ///<summary>Override to register handlers for the navigated tommand kinds — see <see cref="ITypermediaTommandHandlerRegistrar"/>.</summary>
+   ///<summary>Override to register handlers for the navigated tommand kinds whose handler runs in a unit of work — see<br/>
+   /// <see cref="ITypermediaTommandHandlerRegistrar"/>.</summary>
    protected virtual void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) {}
+
+   ///<summary>Override to register handlers for <see cref="TessageTypes.INonTransactionalTypermediaTommand"/>s, which run outside any<br/>
+   /// unit of work — see <see cref="INonTransactionalTypermediaTommandHandlerRegistrar"/>.</summary>
+   protected virtual void RegisterNonTransactionalTypermediaTommandHandlers(INonTransactionalTypermediaTommandHandlerRegistrar handle)
+   {
+      //review-naming: RegisterNonTransactionalTypermediaTommandHandlers, beside RegisterTypermediaTommandHandlers (Claude, 2026-12-11).
+   }
 
    ///<summary>Override to register tuery handlers — see <see cref="ITueryHandlerRegistrar"/>.</summary>
    protected virtual void RegisterTueryHandlers(ITueryHandlerRegistrar handle) {}
@@ -85,6 +93,7 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
              .RegisterTypermediaHandlers(handle =>
               {
                  RegisterTypermediaTommandHandlers(handle.Tommands);
+                 RegisterNonTransactionalTypermediaTommandHandlers(handle.NonTransactionalTommands);
                  RegisterTueryHandlers(handle.Tueries);
               })
              .ObserveTevents(ObserveTevents)

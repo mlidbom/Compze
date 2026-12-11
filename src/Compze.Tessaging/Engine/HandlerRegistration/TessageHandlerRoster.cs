@@ -25,7 +25,9 @@ public class TessageHandlerRoster
    readonly IReadOnlyList<TeventHandlerRegistration> _teventHandlers;
    readonly IReadOnlyDictionary<Type, NonTransactionalTommandRegistration> _nonTransactionalTommands;
    readonly IReadOnlyDictionary<Type, VoidTommandHandlerRegistration> _voidTommandHandlers;
-   readonly IReadOnlyDictionary<Type, TommandHandlerWithResult> _tommandHandlersWithResults;
+   readonly IReadOnlyDictionary<Type, TommandHandlerWithResult<IUnitOfWorkResolver>> _tommandHandlersWithResults;
+   readonly IReadOnlyDictionary<Type, TessageHandler<ITommand, IScopeResolver>> _nonTransactionalTypermediaVoidTommandHandlers;
+   readonly IReadOnlyDictionary<Type, TommandHandlerWithResult<IScopeResolver>> _nonTransactionalTypermediaTommandHandlersWithResults;
    readonly IReadOnlyDictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>> _tueryHandlers;
    readonly IReadOnlyList<Type> _subscribedTeventTypes;
    readonly ITypeMap _typeMap;
@@ -38,7 +40,9 @@ public class TessageHandlerRoster
                                  IReadOnlyList<Type> teventTypesSubscribedForDynamicObservers,
                                  IReadOnlyDictionary<Type, NonTransactionalTommandRegistration> nonTransactionalTommands,
                                  IReadOnlyDictionary<Type, VoidTommandHandlerRegistration> voidTommandHandlers,
-                                 IReadOnlyDictionary<Type, TommandHandlerWithResult> tommandHandlersWithResults,
+                                 IReadOnlyDictionary<Type, TommandHandlerWithResult<IUnitOfWorkResolver>> tommandHandlersWithResults,
+                                 IReadOnlyDictionary<Type, TessageHandler<ITommand, IScopeResolver>> nonTransactionalTypermediaVoidTommandHandlers,
+                                 IReadOnlyDictionary<Type, TommandHandlerWithResult<IScopeResolver>> nonTransactionalTypermediaTommandHandlersWithResults,
                                  IReadOnlyDictionary<Type, TessageHandlerWithResult<ITuery, IScopeResolver, object>> tueryHandlers,
                                  IReadOnlyList<Type> subscribedTeventTypes,
                                  ITypeMap typeMap)
@@ -49,6 +53,8 @@ public class TessageHandlerRoster
       _nonTransactionalTommands = nonTransactionalTommands;
       _voidTommandHandlers = voidTommandHandlers;
       _tommandHandlersWithResults = tommandHandlersWithResults;
+      _nonTransactionalTypermediaVoidTommandHandlers = nonTransactionalTypermediaVoidTommandHandlers;
+      _nonTransactionalTypermediaTommandHandlersWithResults = nonTransactionalTypermediaTommandHandlersWithResults;
       _tueryHandlers = tueryHandlers;
       _subscribedTeventTypes = subscribedTeventTypes;
       _typeMap = typeMap;
@@ -102,6 +108,30 @@ public class TessageHandlerRoster
    internal TessageHandlerWithResult<ITommand, IUnitOfWorkResolver, object> TommandHandlerWithResultOf(Type tommandType) =>
       _tommandHandlersWithResults.TryGetValue(tommandType, out var registration) ? registration.Handler : throw new NoHandlerException(tommandType);
 
+   ///<summary>The one handler for the non-transactional typermedia tommand type <paramref name="tommandType"/>, whose type declares no<br/>
+   /// result, in the form it was registered in.</summary>
+   internal TessageHandler<ITommand, IScopeResolver> NonTransactionalTypermediaVoidTommandHandlerOf(Type tommandType) =>
+      _nonTransactionalTypermediaVoidTommandHandlers.TryGetValue(tommandType, out var handler) ? handler : throw new NoHandlerException(tommandType);
+
+   ///<summary>The one handler for the non-transactional typermedia tommand type <paramref name="tommandType"/>, whose result answers the<br/>
+   /// caller, in the form it was registered in.</summary>
+   internal TessageHandlerWithResult<ITommand, IScopeResolver, object> NonTransactionalTypermediaTommandHandlerWithResultOf(Type tommandType) =>
+      _nonTransactionalTypermediaTommandHandlersWithResults.TryGetValue(tommandType, out var registration) ? registration.Handler : throw new NoHandlerException(tommandType);
+
+   ///<summary>Whether the one handler of the typermedia tommand type <paramref name="tommandType"/>, whose type declares no result, was<br/>
+   /// registered in its synchronous form, of whichever kind the tommand declares.</summary>
+   internal bool VoidTypermediaTommandHandlerIsSynchronous(Type tommandType) =>
+      tommandType.Is<INonTransactionalTypermediaTommand>()
+         ? NonTransactionalTypermediaVoidTommandHandlerOf(tommandType).IsSynchronous
+         : VoidTommandHandlerOf(tommandType).IsSynchronous;
+
+   ///<summary>Whether the one handler of the typermedia tommand type <paramref name="tommandType"/>, whose result answers the caller, was<br/>
+   /// registered in its synchronous form, of whichever kind the tommand declares.</summary>
+   internal bool TypermediaTommandHandlerWithResultIsSynchronous(Type tommandType) =>
+      tommandType.Is<INonTransactionalTypermediaTommand>()
+         ? NonTransactionalTypermediaTommandHandlerWithResultOf(tommandType).IsSynchronous
+         : TommandHandlerWithResultOf(tommandType).IsSynchronous;
+
    ///<summary>The one handler for the tuery type <paramref name="tueryType"/>, in the form it was registered in.</summary>
    internal TessageHandlerWithResult<ITuery, IScopeResolver, object> TueryHandlerOf(Type tueryType) =>
       _tueryHandlers.TryGetValue(tueryType, out var handler) ? handler : throw new NoHandlerException(tueryType);
@@ -110,7 +140,11 @@ public class TessageHandlerRoster
    /// tommand sender asks to honor the consistency law: an in-roster tommand executes inline, in the sender's execution,<br/>
    /// unless its handler is deferred (<see cref="DefersTheHandlingOf"/>), and only a tommand whose handler lives elsewhere<br/>
    /// crosses the endpoint boundary through delivery machinery.</summary>
-   internal bool HandlesTommand(Type tommandType) => _nonTransactionalTommands.ContainsKey(tommandType) || _voidTommandHandlers.ContainsKey(tommandType) || _tommandHandlersWithResults.ContainsKey(tommandType);
+   internal bool HandlesTommand(Type tommandType) => _nonTransactionalTommands.ContainsKey(tommandType)
+                                                  || _voidTommandHandlers.ContainsKey(tommandType)
+                                                  || _tommandHandlersWithResults.ContainsKey(tommandType)
+                                                  || _nonTransactionalTypermediaVoidTommandHandlers.ContainsKey(tommandType)
+                                                  || _nonTransactionalTypermediaTommandHandlersWithResults.ContainsKey(tommandType);
 
    internal NonTransactionalTommandRegistration? NonTransactionalHandlerFor(Type type) => _nonTransactionalTommands.GetValueOrDefault(type);
    internal bool HasNonTransactionalHandlers => _nonTransactionalTommands.Count > 0;
@@ -193,14 +227,17 @@ public class TessageHandlerRoster
       var handledTypes = _tommandHandlersWithResults.Keys
                                                     .Concat(_tueryHandlers.Keys)
                                                     .Concat(_voidTommandHandlers.Keys.Where(tommandType => tommandType.Is<IAtMostOnceTypermediaTommand>()))
+                                                    .Concat(_nonTransactionalTypermediaVoidTommandHandlers.Keys)
+                                                    .Concat(_nonTransactionalTypermediaTommandHandlersWithResults.Keys)
                                                     .Where(tessageType => tessageType.Implements<IRemotableTessage>())
                                                     .ToHashSet();
 
-      var remoteResultTypes = _tommandHandlersWithResults
-                             .Where(handler => handler.Key.Implements<IRemotableTessage>())
-                             .Where(handler => handler.Value.ResultType.Implements<IRemotableTessage>())
-                             .Select(handler => handler.Value.ResultType)
-                             .ToList();
+      var remoteResultTypes = _tommandHandlersWithResults.Select(it => (TommandType: it.Key, it.Value.ResultType))
+                                                         .Concat(_nonTransactionalTypermediaTommandHandlersWithResults.Select(it => (TommandType: it.Key, it.Value.ResultType)))
+                                                         .Where(handler => handler.TommandType.Implements<IRemotableTessage>())
+                                                         .Where(handler => handler.ResultType.Implements<IRemotableTessage>())
+                                                         .Select(handler => handler.ResultType)
+                                                         .ToList();
 
       var typesNeedingMappings = handledTypes.Concat(remoteResultTypes);
 
@@ -211,9 +248,9 @@ public class TessageHandlerRoster
    }
 
    //A named registration rather than a bare tuple: the advertisement needs the result type - a remotable tommand's remotable result must have a type-id mapping too.
-   internal class TommandHandlerWithResult(Type resultType, TessageHandlerWithResult<ITommand, IUnitOfWorkResolver, object> handler)
+   internal class TommandHandlerWithResult<TContext>(Type resultType, TessageHandlerWithResult<ITommand, TContext, object> handler)
    {
       internal Type ResultType { get; } = resultType;
-      internal TessageHandlerWithResult<ITommand, IUnitOfWorkResolver, object> Handler { get; } = handler;
+      internal TessageHandlerWithResult<ITommand, TContext, object> Handler { get; } = handler;
    }
 }
