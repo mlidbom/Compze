@@ -4,7 +4,7 @@ All notable changes to Compze.TypeIdentifiers will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.12.1-alpha
+## 0.12.2-alpha
 
 - **A type map gives an array or a constructed generic type of a plugin's types the id it has in the default context:** for an
   assembly loaded into an `AssemblyLoadContext` of its own, such as a plugin's, `ITypeMap.TryGetId` threw for an array or a
@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   type's or method's parameter, such as `List<TKey>` with `Dictionary<,>`'s `TKey`, has no id: `GetId` throws an
   `InvalidOperationException` saying why, where it threw a `NullReferenceException`, and `TryGetId` returns false, where for some
   it returned true.
+
+## 0.12.1-alpha
+
 - **`AssemblyTypeMapperAttribute.MapsEveryTypeThatCanBeAValue`'s doc comment says *tapi* where it said "the contract of an API":** the assembly of a subsystem's tessages and the values they carry. Nothing else changed.
 
 ## 0.12.0-alpha
