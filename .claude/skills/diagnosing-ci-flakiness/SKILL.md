@@ -270,7 +270,7 @@ Three things that looked like evidence and weren't:
   for scans.
 
 What proved it was a kernel trace of the stall, with context-switch stacks, taken during a full suite on threadripper,
-from an elevated remoting session there (`New-SessionOnThreadripper` in `~/.claude/src/Threadripper.psm1`):
+from an elevated remoting session there (`New-SessionOnThreadripper` in Cloyt's `src/Threadripper.psm1`, `C:\Dev\Cloyt`):
 `xperf -on PROC_THREAD+LOADER+FILE_IO+FILE_IO_INIT+CSWITCH+DISPATCHER -stackwalk CSwitch+ReadyThread`, about 10 GB a
 minute and a half. A program on TraceProcessor (`Microsoft.Windows.EventTracing.Processing.All`) listed each long wait
 of the test process's threads, from `ICpuSchedulingDataSource.ThreadActivity`: the stack it waited at (`SwitchIn.Stack`)

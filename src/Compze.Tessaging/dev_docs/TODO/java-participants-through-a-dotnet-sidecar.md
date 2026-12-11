@@ -7,7 +7,7 @@ machine. Four sessions took part:
 
 - java-tessaging, here;
 - compze-rep, for Compze;
-- tessaging-in-tooling, for the Claude tooling in `~/.claude`;
+- tessaging-in-tooling, for the Claude tooling, now Cloyt (`C:\Dev\Cloyt`);
 - tessinging-in-cloyd, for Cloyd, the tooling's plugin for JetBrains IDEs.
 
 What they found came from reading the code, plus one measurement. Magnus: "this is all design and considering so far.
@@ -181,8 +181,8 @@ Magnus's, put to him on 2026-11-20 and deferred with the work:
 - [Peers](../peers.md)
 - [A TCP transport and discovery across machines](tcp-transport-and-discovery-across-machines.md), released in
   Compze.Tessaging 0.21.0-alpha and Compze.Hosting 0.9.0-alpha.
-- **The tooling side,** outside this repository: `~/.claude/dev_docs/tessaging-in-the-tooling.md`, in
-  mlidbom/home-claude (commit 241f181). It covers why the tooling would join, its processes and their calls, and the hub
-  handover.
+- **The tooling side,** outside this repository: `dev_docs/tessaging-in-the-tooling.md` in Cloyt, mlidbom/Cloyt (commit
+  241f181), which `dev_docs/tessaging-and-taggregates/` has since replaced. It covers why the tooling would join, its
+  processes and their calls, and the hub handover.
 - **Cloyd's requirements,** outside this repository: `dev_docs/claude-sessions.md` in ClaudeSymbolLinker (commit
   130b271), section "Talking to the hub through Tessaging (considered, not built)".

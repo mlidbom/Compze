@@ -48,8 +48,8 @@ function C-Find-ConsumersTheReleaseMayBreak {
     Create Releases has already released and tagged works as well.
 
     .PARAMETER Repositories
-    The repositories to search. Defaults to the main checkouts of the repositories beside Compze's main checkout, and the
-    tooling's, ~/.claude (Get-RepositoriesBesideCompze).
+    The repositories to search. Defaults to the main checkouts of the repositories beside Compze's main checkout
+    (Get-RepositoriesBesideCompze).
 
     .PARAMETER OutFile
     Where to write the report, as Markdown. Defaults to writing it to the output.

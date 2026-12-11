@@ -268,7 +268,7 @@ one such method found. One member is added to an interface that only Compze impl
 - **Deskmancer** (`ApplicationBootstrapper`, `ExternalObservationEndpoint`): the plain launch calls `StopAsync()` with no
   token, on the UI thread; the observed launch stops and disposes a `BestEffortEndpoint`. Neither path changes. It may
   watch `Stopped` in the plain launch.
-- **The tooling's specifications** (`~/.claude/src`): `RecordsOfOurAigentsOfAScenario` composes the plain engine, and
+- **The tooling's specifications** (Cloyt, `C:\Dev\Cloyt`): `RecordsOfOurAigentsOfAScenario` composes the plain engine, and
   specifications call `AwaitNoTessagesInFlightAsync`. No change. The hub runs as an endpoint: there, a `StopAsync` in a
   unit of work that has published throws at once instead of after 35 seconds.
 - **None cancels `ILocalTessagingEngine.StopAsync`,** whose meaning changes.

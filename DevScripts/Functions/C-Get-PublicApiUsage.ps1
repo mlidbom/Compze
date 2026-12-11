@@ -28,9 +28,9 @@ function C-Get-PublicApiUsage {
     The work is done by Internals/PublicApiUsage.cs, run with dotnet run --file.
 
     .PARAMETER Repositories
-    The repositories to search for uses. Defaults to the git repositories beside Compze's main checkout and the one in
-    ~/.claude, leaving out worktrees, which would count a repository twice: those whose tracked project files reference a
-    Compze package are searched, and the report names the others.
+    The repositories to search for uses. Defaults to the git repositories beside Compze's main checkout, leaving out
+    worktrees, which would count a repository twice: those whose tracked project files reference a Compze package are
+    searched, and the report names the others.
 
     .PARAMETER MaxUsers
     List what at most this many of the repositories use. Defaults to 1: what one repository uses, or none.

@@ -260,7 +260,7 @@ served. Before this change it waited for the asynchronous loopback. As built:
 and tuery handlers are all registered in synchronous forms, and JAStudio's other tevent handlers are observers, which this
 doesn't touch.
 
-**Affected: the tooling's hub** (`~/.claude/src`), whose list went to tooling-with-magnus through compze-owner-rep on
+**Affected: the tooling's hub** (Cloyt, `C:\Dev\Cloyt`), whose list went to tooling-with-magnus through compze-owner-rep on
 2026-12-03. Three participation handlers of taggregate tevents send an exactly-once tommand asynchronously, and need
 `Send`: `IPieceOfWorkTevent.ItsWorktrees.Removed`, `IWorktreeDirectoryCleanupTevent.Tried.Done` and `.FoundGone`, in
 `HandlersOfThePiecesOfWork`. Eight synchronous `Execute` calls of strictly-local tommands whose handlers are
