@@ -51,6 +51,9 @@ public class When_a_library_that_others_reference_is_renamed : DevScriptsCommand
 
    [XF] public void a_sproj_that_referenced_it_flex_references_it_by_its_new_name() =>
       TextOf("src/Compze.Application/Compze.Application.csproj").Must().Be(Lines("""<Project Sdk="Microsoft.NET.Sdk">""",
+                                                                               "  <PropertyGroup>",
+                                                                               "    <Nullable>enable</Nullable>",
+                                                                               "  </PropertyGroup>",
                                                                                "  <!-- Compze.Renamed — flex reference -->",
                                                                                """  <ItemGroup Condition="'$(UsePackageReference_Compze_Renamed)' == 'true'">""",
                                                                                """    <PackageReference Include="Compze.Renamed" Version="*-*" />""",
@@ -91,6 +94,9 @@ public class When_a_library_that_others_reference_is_renamed : DevScriptsCommand
 
    [XF] public void the_project_files_solutions_and_Directory_Build_props_keep_their_LF_line_endings() =>
       Outcome.Repository.LineEndingsOfTheProjectFilesSolutionsAndDirectoryBuildProps().Must().Satisfy(it => it.Values.All(endings => endings == LineEndings.Lf));
+
+   [XF] public void no_project_file_solution_or_Directory_Build_props_begins_with_a_byte_order_mark() =>
+      Outcome.Repository.ProjectFilesSolutionsAndDirectoryBuildPropsThatBeginWithAByteOrderMark().Must().BeEmpty();
 
    /// <summary>Every project file, solution and <c>Directory.Build.props</c> has CRLF line endings, as a checkout made with <c>core.autocrlf</c> has.</summary>
    public class and_its_files_have_CRLF_line_endings : When_a_library_that_others_reference_is_renamed

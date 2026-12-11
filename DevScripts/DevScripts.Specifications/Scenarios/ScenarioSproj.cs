@@ -6,7 +6,7 @@ namespace DevScripts.Specifications.Scenarios;
 
 /// <summary>
 /// A sproj of a <see cref="ScenarioRepository"/>, laid out as Compze's are: its folder, <c>src/&lt;Name&gt;</c> or <c>test/&lt;Name&gt;</c>,<br/>
-/// with its project file and its code file, <c>&lt;Name&gt;.cs</c>. Its code is a class, <c>&lt;Name&gt;.Code</c>, whose methods call those of<br/>
+/// with its project file, which sets a property, as every one of Compze's does, and its code file, <c>&lt;Name&gt;.cs</c>. Its code is a class, <c>&lt;Name&gt;.Code</c>, whose methods call those of<br/>
 /// the sprojs it uses, the internal ones of those whose internals it uses: so the solution builds only while each reference, and<br/>
 /// each grant of access to internals, points where it should. Its members change its files, as a developer would; the scenario<br/>
 /// commits the changes.
@@ -23,7 +23,7 @@ public sealed class ScenarioSproj
       Name = name;
       Folder = $"{parentFolder}/{name}";
       SolutionFolder = solutionFolder;
-      _repository.WriteFile(ProjectFile, """<Project Sdk="Microsoft.NET.Sdk">""", "</Project>");
+      _repository.WriteFile(ProjectFile, """<Project Sdk="Microsoft.NET.Sdk">""", "  <PropertyGroup>", "    <Nullable>enable</Nullable>", "  </PropertyGroup>", "</Project>");
       WriteCode();
    }
 

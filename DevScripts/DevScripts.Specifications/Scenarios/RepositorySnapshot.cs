@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace DevScripts.Specifications.Scenarios;
 
 /// <summary>
@@ -7,7 +9,10 @@ namespace DevScripts.Specifications.Scenarios;
 /// </summary>
 public sealed class RepositorySnapshot
 {
+   /// <summary>The text of each file as its bytes hold it, byte order mark, line endings and all.</summary>
    readonly IReadOnlyDictionary<string, string> _textOfEachFile;
+
+   const char ByteOrderMark = '\uFEFF';
 
    /// <summary>Reads every file under <paramref name="root"/> but those whose path, with a <c>/</c> before and after it, contains one of <paramref name="leftOut"/>.</summary>
    internal RepositorySnapshot(string root, IReadOnlyList<string> leftOut)
@@ -18,7 +23,7 @@ public sealed class RepositorySnapshot
       _textOfEachFile = Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
                                  .Select(file => (Path: PathOf(file), File: file))
                                  .Where(it => !IsLeftOut(it.Path))
-                                 .ToDictionary(it => it.Path, it => File.ReadAllText(it.File), StringComparer.Ordinal);
+                                 .ToDictionary(it => it.Path, it => Encoding.UTF8.GetString(File.ReadAllBytes(it.File)), StringComparer.Ordinal);
       Folders = [..Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories).Select(PathOf).Where(path => !IsLeftOut(path)).Order(StringComparer.Ordinal)];
    }
 
@@ -29,7 +34,7 @@ public sealed class RepositorySnapshot
    public IReadOnlyList<string> Folders { get; }
 
    /// <summary>The text of the file at <paramref name="path"/>, with its lines ending in <c>\n</c>.</summary>
-   public string TextOf(string path) => _textOfEachFile[path].ReplaceLineEndings("\n");
+   public string TextOf(string path) => _textOfEachFile[path].TrimStart(ByteOrderMark).ReplaceLineEndings("\n");
 
    /// <summary>What ends the lines of the file at <paramref name="path"/>.</summary>
    public LineEndings LineEndingsOf(string path)
@@ -57,7 +62,11 @@ public sealed class RepositorySnapshot
    public IReadOnlyDictionary<string, LineEndings> LineEndingsOfTheProjectFilesSolutionsAndDirectoryBuildProps() =>
       ProjectFilesSolutionsAndDirectoryBuildProps.ToDictionary(path => path, LineEndingsOf);
 
-   /// <summary>The paths of the files that differ between this snapshot and <paramref name="other"/>: added, removed or changed, line endings included.</summary>
+   /// <summary>The files of <see cref="ProjectFilesSolutionsAndDirectoryBuildProps"/> that begin with a UTF-8 byte order mark, which Compze's <c>.editorconfig</c> says they don't.</summary>
+   public IReadOnlyList<string> ProjectFilesSolutionsAndDirectoryBuildPropsThatBeginWithAByteOrderMark() =>
+      [..ProjectFilesSolutionsAndDirectoryBuildProps.Where(path => _textOfEachFile[path].StartsWith(ByteOrderMark.ToString(), StringComparison.Ordinal))];
+
+   /// <summary>The paths of the files that differ between this snapshot and <paramref name="other"/>: added, removed or changed, line endings and byte order marks included.</summary>
    public IReadOnlyList<string> FilesThatDifferFrom(RepositorySnapshot other) =>
       [.._textOfEachFile.Keys.Union(other._textOfEachFile.Keys)
                         .Where(path => !_textOfEachFile.TryGetValue(path, out var text) || !other._textOfEachFile.TryGetValue(path, out var otherText) || text != otherText)

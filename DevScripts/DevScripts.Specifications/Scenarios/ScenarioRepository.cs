@@ -14,6 +14,9 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
    /// <summary>The solution that holds every sproj, as Compze's does, which DevScripts' commands work from.</summary>
    public const string AllProjectsSolution = "Compze.AllProjects.slnx";
 
+   /// <summary>The environment variable that keeps each scenario's folder after it has run when it is <c>true</c>: see <see cref="Dispose"/>.</summary>
+   public const string KeepTheScenariosVariable = "DEVSCRIPTS_SPECIFICATIONS_KEEP_THE_SCENARIOS";
+
    /// <summary>The folder, in the repository, of what the scenarios add to run DevScripts' commands: not Compze's, and not committed.</summary>
    const string HarnessFolder = "scenario-harness";
 
@@ -139,8 +142,13 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
       ProgramRun.Of(program, arguments, Root, ProgramTimeout,
                     new Dictionary<string, string> { ["TEMP"] = _temporaryFolder, ["TMP"] = _temporaryFolder, ["TMPDIR"] = _temporaryFolder });
 
+   /// <summary>
+   /// Deletes the scenario's folder, unless the environment variable <see cref="KeepTheScenariosVariable"/> is <c>true</c>: then it stays,<br/>
+   /// <c>devscripts-scenario-&lt;guid&gt;</c> in the temporary folder, for a person to look into what a scenario did.
+   /// </summary>
    public void Dispose()
    {
+      if(Environment.GetEnvironmentVariable(KeepTheScenariosVariable) == "true") return;
       // Git writes its objects read-only, which Windows doesn't delete.
       foreach(var file in Directory.EnumerateFiles(_scenarioFolder, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
       Directory.Delete(_scenarioFolder, recursive: true);

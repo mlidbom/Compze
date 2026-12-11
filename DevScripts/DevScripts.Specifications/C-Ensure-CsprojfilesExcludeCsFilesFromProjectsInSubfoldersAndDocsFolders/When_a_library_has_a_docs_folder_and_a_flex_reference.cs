@@ -34,7 +34,7 @@ public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsC
       "  </ItemGroup>"
    ];
 
-   const string ProjectStart = """<Project Sdk="Microsoft.NET.Sdk">""";
+   static readonly string[] ProjectStart = ["""<Project Sdk="Microsoft.NET.Sdk">""", "  <PropertyGroup>", "    <Nullable>enable</Nullable>", "  </PropertyGroup>"];
    const string ProjectEnd = "</Project>";
 
    public When_a_library_has_a_docs_folder_and_a_flex_reference() => Given(repository =>
@@ -54,7 +54,7 @@ public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsC
    [XF] public void it_changes_only_the_project_file_of_the_library() => Outcome.ChangedFiles.Must().SequenceEqual([$" M {LibraryProjectFile}"]);
 
    [XF] public void the_library_compiles_none_of_its_docs_examples_and_shows_them_in_a_section_before_its_flex_reference() =>
-      TextOf(LibraryProjectFile).Must().Be(Lines([ProjectStart, ..DocsSection, ..FlexReferenceToCompzeCore, ProjectEnd, ""]));
+      TextOf(LibraryProjectFile).Must().Be(Lines([..ProjectStart, ..DocsSection, ..FlexReferenceToCompzeCore, ProjectEnd, ""]));
 
    [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change() => Outcome.FilesTheFlexRefSyncChangedAfterIt.Must().BeEmpty();
 
@@ -77,12 +77,12 @@ public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsC
    {
       public and_its_docs_section_stands_after_its_flex_reference() => Given(repository =>
       {
-         repository.WriteFile(LibraryProjectFile, [ProjectStart, ..FlexReferenceToCompzeCore, ..DocsSection, ProjectEnd]);
+         repository.WriteFile(LibraryProjectFile, [..ProjectStart, ..FlexReferenceToCompzeCore, ..DocsSection, ProjectEnd]);
          repository.Commit("The section after the flex reference");
       });
 
       [XF] public void the_section_moves_before_the_flex_reference() =>
-         TextOf(LibraryProjectFile).Must().Be(Lines([ProjectStart, ..DocsSection, ..FlexReferenceToCompzeCore, ProjectEnd, ""]));
+         TextOf(LibraryProjectFile).Must().Be(Lines([..ProjectStart, ..DocsSection, ..FlexReferenceToCompzeCore, ProjectEnd, ""]));
 
       [XF] public void C_FlexRef_Sync_then_leaves_the_section_where_it_is() => Outcome.FilesTheFlexRefSyncChangedAfterIt.Must().BeEmpty();
    }
@@ -110,6 +110,6 @@ public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsC
          repository.Commit("Remove the docs");
       });
 
-      [XF] public void the_section_is_removed() => TextOf(LibraryProjectFile).Must().Be(Lines([ProjectStart, ..FlexReferenceToCompzeCore, ProjectEnd, ""]));
+      [XF] public void the_section_is_removed() => TextOf(LibraryProjectFile).Must().Be(Lines([..ProjectStart, ..FlexReferenceToCompzeCore, ProjectEnd, ""]));
    }
 }
