@@ -118,10 +118,10 @@ on it, and asserts what it does. A change to these commands, or to the checks, g
   - `-Base`, `-Head` (a commit, checked out in a temporary worktree), `-Projects` (names, wildcards allowed), `-OutFile` (markdown)
   - `-SinceRelease` - each package against its last release before `-Head` instead of `-Base`: what a release changes. By default, the packages changed since their last release, and those never released
   - A type that moved to another namespace or project, or was renamed, is listed once, with its member changes, when evidence pairs it with what it was: its file (git's rename detection, or the file of a type already paired), or its namespace's move (a project's rename, or a type already paired); the report says what each pairing rests on
-  - DocFX skips the members of C# 14 extension blocks: the report names the changed files that hold them, to compare with git diff; with `-IncludeExtensionBlockMembers`, they are read from the built assemblies, and listed under their static class as `extension(<receiver>) <member>`
+  - DocFX skips the members of C# 14 extension blocks: they are read from the built assemblies, and listed under their static class as `extension(<receiver>) <member>`
   - DocFX is the version `.config/dotnet-tools.json` names, which it restores
 
-- **C-Find-ConsumersTheReleaseMayBreak** - Lists what a release removes or changes in its packages' public API that can break a consumer's build, as `C-Compare-PublicApi -SinceRelease -IncludeExtensionBlockMembers` compares them, and each line of the consumers on this machine that spells its simple name. For checking what a release's announcement tells each consumer against what the consumer uses
+- **C-Find-ConsumersTheReleaseMayBreak** - Lists what a release removes or changes in its packages' public API that can break a consumer's build, as `C-Compare-PublicApi -SinceRelease` compares them, and each line of the consumers on this machine that spells its simple name. For checking what a release's announcement tells each consumer against what the consumer uses
   - Default: the release at `HEAD`, searched in the main checkouts beside Compze's that reference one of the release's packages or a package that depends on one
   - `-Commit` (the release's commit, released already or not), `-Repositories` (the consumers to search), `-OutFile` (markdown)
 
