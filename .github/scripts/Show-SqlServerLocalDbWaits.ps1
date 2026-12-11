@@ -1,14 +1,19 @@
 <#
 .SYNOPSIS
 Prints what SQL Server LocalDB waited for during a job's run (.github/actions/sql-server-on-windows starts it): its waits, with
-the longest single wait of each kind, and how long its reads and writes took on each drive.
+the longest single wait of each kind, the latches it waited for, and how long its reads and writes took on each drive.
 
 .DESCRIPTION
 A test that times out in SQL Server while the test process's thread pool is idle waited for the server: these say for what.
 WRITELOG is a commit waiting for its log's write, PAGEIOLATCH_* a read of a data page, PREEMPTIVE_OS_WRITEFILEGATHER the
 zeroing of a new file, such as CREATE DATABASE's log. The reads and writes are grouped by drive, by the kind of database (the
-DbPool service's and the tests' own, tempdb, and the instance's other system databases) and by data file or log, with how long
-each took on average. SQL Server counts both since the instance started.
+DbPool service's and the tests' own, tempdb, the instance's other system databases, and the resource database, which holds the
+system procedures' code, beside LocalDB's program on C:) and by data file or log, with how long each took on average. SQL Server
+counts all of them since the instance started.
+
+A wait that ends in a timeout is counted too, for as long as it lasted: a command that timed out waiting for a lock shows as an
+LCK_M_* wait at least that long. The first run of a system procedure in the instance reads its pages from the resource database,
+one at a time: in CI run 48805197963, sp_rename's first run waited 30 s for C:.
 
 .EXAMPLE
 pwsh -NoProfile -File .github/scripts/Show-SqlServerLocalDbWaits.ps1
@@ -53,14 +58,34 @@ WHERE waiting_tasks_count > 0 AND $waitsOfIdleTasks
 ORDER BY max_wait_time_ms DESC
 "@
 
+Show-Query 'Its waits for latches other than those of pages, by latch class, the longest in all first' @"
+SELECT TOP 10 latch_class AS LatchClass, waiting_requests_count AS Waits, CAST(wait_time_ms / 1000.0 AS decimal(10, 1)) AS Seconds,
+       max_wait_time_ms AS LongestMs
+FROM sys.dm_os_latch_stats
+WHERE waiting_requests_count > 0 AND latch_class <> N'BUFFER'
+ORDER BY wait_time_ms DESC
+"@
+
+# Neither sys.master_files nor sys.dm_io_virtual_file_stats(NULL, NULL) has the resource database, 32767: sys.sysaltfiles has its
+# files, and sys.dm_io_virtual_file_stats(32767, NULL) their reads and writes.
 Show-Query 'Its reads and writes, by drive, kind of database and file' @"
+WITH stats AS (
+    SELECT database_id, file_id, num_of_reads, io_stall_read_ms, num_of_writes, io_stall_write_ms FROM sys.dm_io_virtual_file_stats(NULL, NULL)
+    UNION ALL
+    SELECT database_id, file_id, num_of_reads, io_stall_read_ms, num_of_writes, io_stall_write_ms FROM sys.dm_io_virtual_file_stats(32767, NULL)
+),
+files AS (
+    SELECT database_id, file_id, physical_name, type_desc FROM sys.master_files
+    UNION ALL
+    SELECT dbid, fileid, filename, CASE WHEN groupid = 0 THEN N'LOG' ELSE N'ROWS' END FROM sys.sysaltfiles WHERE dbid = 32767
+)
 SELECT LEFT(files.physical_name, 3) AS Drive,
-       CASE WHEN files.database_id = 2 THEN 'tempdb' WHEN files.database_id <= 4 THEN 'system' ELSE 'pool and tests' END AS Databases,
+       CASE WHEN files.database_id = 32767 THEN 'resource' WHEN files.database_id = 2 THEN 'tempdb' WHEN files.database_id <= 4 THEN 'system' ELSE 'pool and tests' END AS Databases,
        files.type_desc AS Files, COUNT(*) AS FileCount,
        SUM(stats.num_of_writes) AS Writes, CAST(SUM(stats.io_stall_write_ms) * 1.0 / NULLIF(SUM(stats.num_of_writes), 0) AS decimal(10, 1)) AS AverageWriteMs,
        SUM(stats.num_of_reads) AS Reads, CAST(SUM(stats.io_stall_read_ms) * 1.0 / NULLIF(SUM(stats.num_of_reads), 0) AS decimal(10, 1)) AS AverageReadMs
-FROM sys.dm_io_virtual_file_stats(NULL, NULL) stats
-JOIN sys.master_files files ON files.database_id = stats.database_id AND files.file_id = stats.file_id
-GROUP BY LEFT(files.physical_name, 3), CASE WHEN files.database_id = 2 THEN 'tempdb' WHEN files.database_id <= 4 THEN 'system' ELSE 'pool and tests' END, files.type_desc
+FROM stats
+JOIN files ON files.database_id = stats.database_id AND files.file_id = stats.file_id
+GROUP BY LEFT(files.physical_name, 3), CASE WHEN files.database_id = 32767 THEN 'resource' WHEN files.database_id = 2 THEN 'tempdb' WHEN files.database_id <= 4 THEN 'system' ELSE 'pool and tests' END, files.type_desc
 ORDER BY Drive, Databases, Files
 "@
