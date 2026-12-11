@@ -4,12 +4,15 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.30.0-alpha
+## 0.30.1-alpha
 
 - **The warning about losing a tevent property's value on read-back (CompzeTeventive0016) accepts getters that
   compute from constants or stored properties.** Getters may follow a chain of properties when every link is read
   back. This includes explicit interface implementations. When an explicit
   property has its class's name, the warning now explains how to keep the value in a public property of another name.
+
+## 0.30.0-alpha
+
 - Compze.Threading now releases independently of Compze.Threading.Interprocess. If you also use Interprocess, pair its 0.28.0-alpha release with Threading 0.28.0.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.17.0-alpha (was 0.16.0-alpha), Compze.Internals.SystemCE 0.36.0-internal (was 0.35.0-internal), Compze.Threading 0.28.0 (was 0.27.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.24.0-alpha (was 0.23.0-alpha), Compze.Tessaging.Abstractions 0.26.0-alpha (was 0.25.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
