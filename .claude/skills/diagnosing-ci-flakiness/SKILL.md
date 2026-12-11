@@ -82,6 +82,19 @@ rather than theorise further:
   since .NET 11 (dotnet-dump 10.0.750501, 2026-11-14): a flake hunt that needs it sets `RUNTIME_ASYNC` to `false`.
 - **PostgreSQL logs lock waits and statements over a second** in CI; its container log is printed when the job
   ends. A timeout with nothing logged there was not waiting in the database.
+- **Compze's own log names a slow database call, a slow lend, and what each tessage in flight waited for:** search a
+  failed test's output for these first.
+  - "A SQL statement took", "A SQL query took … until its result began to arrive" and "Opening a connection took" are
+    warnings for a call of two seconds or more (`LongDatabaseWaits` in Compze.Sql.Common), with the server, the
+    database and the statement.
+  - "Compze.DbPool: the lend of a database … took", on the standard error, is a lend or join of two seconds or more,
+    from Compze.DbPool 0.31.1-alpha on.
+  - When the testing host's disposal times out waiting for its endpoints to come to rest, its exception names, for
+    each tessage still in flight, who holds it, since when, and the holder's step and for how long (`TessageHolderStep`):
+    such as a delivery stream "reading the delivery stream sequence number of its predecessor", or an inbox
+    "running its handlers".
+
+  windows-ci-silent-ten-seconds-hunt (2026-12-11) needed a probe of its own to see what these now show.
 
 The 2026-11-12 case: an endpoint's router parked a pool thread in its registry wait for the endpoint's whole life,
 and the PostgreSQL sql layers prepared statements synchronously from async code; on a 4-processor runner the
