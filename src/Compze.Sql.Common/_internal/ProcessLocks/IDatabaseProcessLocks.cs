@@ -62,7 +62,8 @@ interface IDatabaseProcessLocks
 
    ///<summary>Who last recorded itself as the holder of the lock named <paramref name="lockName"/>: what it holds it for, which process it<br/>
    /// is, on which machine, and since when, such as <c>for running the endpoint Orders, by process 4242 (Orders.Host) on SERVER7, since<br/>
-   /// 2026-11-26 10:15:00 +01:00</c>. Null if no holder has recorded itself yet, as when another took the lock this instant.</summary>
+   /// 2026-11-26 10:15:00 +01:00</c>. Null if no holder has recorded itself, as when another took the lock this instant, or when the<br/>
+   /// record is gone, as with a database emptied while the lock was held.</summary>
    string? HolderOf(string lockName);
 
    ///<summary>As <see cref="HolderOf"/>, holding no thread while it reads.</summary>

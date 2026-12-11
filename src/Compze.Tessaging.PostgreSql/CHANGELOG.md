@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.1-alpha
+
+- **Nothing a consumer of this package sees changed:** it names the domain database the endpoint's process lock is in, and its server, for Compze.Tessaging's refusals of an endpoint's claim.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.20.1-alpha (was 0.20.0-alpha), Compze.Sql.PostgreSql 0.13.1-alpha (was 0.13.0-alpha), Compze.Tessaging 0.51.1-alpha (was 0.51.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.9.0-alpha
 
 - **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the

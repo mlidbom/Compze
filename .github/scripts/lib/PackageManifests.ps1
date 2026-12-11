@@ -12,8 +12,8 @@ function ConvertFromPackageManifestXml([string]$ManifestXml) {
     # apart. Older Compze releases predate the stamp, so RepositoryCommit may be $null.
     #
     # RepositoryUrl is the repository element's url attribute: the repository that built the version, such as
-    # https://github.com/mlidbom/Compze.git, which tells Compze's packages from those released from their own repositories
-    # (Get-CompzeReleaseRepositories in DevScripts). $null for a package whose manifest names none.
+    # https://github.com/mlidbom/Compze.git, which tells Compze's packages from those released from their own repositories:
+    # C-Upgrade-CompzePackages in DevScripts reads a version's changelog there. $null for a package whose manifest names none.
     #
     # A dependency floor is the lowest version of a dependency that a package accepts. CompzeDependencyFloors maps the id
     # of each Compze package this one depends on to its floor.

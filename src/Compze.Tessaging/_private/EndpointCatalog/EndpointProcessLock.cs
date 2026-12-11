@@ -92,18 +92,19 @@ class EndpointProcessLock
       {
          await _catalog.InitAsync().caf();
          await RegisterTheEndpointInTheCatalogAsync().caf();
-         //Taking the lock records its holder in the same act, so a live lock and its recorded holder are one fact: a process
-         //refused here reads this holder's identity, never a blank left by a gap between taking the lock and recording it.
+         //Taking the lock records its holder before the hold is handed out, so a process refused here reads this holder's identity:
+         //HeldByAsync names the two ways it may find no record instead.
          if(_handOverWaitingAtMost is {} waitingAtMost) await TakeTheLockAskingItsHolderAsync(waitingAtMost, cancellationToken).caf();
          else await TakeTheLockAsync().caf();
       }, TransactionScopeOption.Suppress).caf();
 
-   ///<summary>Takes the lock at once, or throws <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, naming the live process that holds it.</summary>
+   ///<summary>Takes the lock at once, or throws <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, naming the domain database the<br/>
+   /// lock is in and the live process that holds it.</summary>
    async Task TakeTheLockAsync()
    {
       if(await _catalog.TryTakeProcessLockAsync(LockName, Purpose, ReportTheLockLostWhileHeld).caf() is not {} hold)
          throw new EndpointAlreadyRunningInAnotherProcessException(
-            $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is already running in another process: its process lock is held {await HeldByAsync().caf()}. "
+            $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is already running in another process: its process lock {await WhereTheLockIsAsync().caf()} is held {await HeldByAsync().caf()}. "
           + "The lock is held by a live process - a dead one's lock is released by the infrastructure - so there is nothing to wait out. "
           + "An endpoint runs in exactly one process at a time; two processes claiming it is a misconfiguration, typically a double deployment. "
           + $"Processes that take the endpoint over from each other declare {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}.");
@@ -112,7 +113,8 @@ class EndpointProcessLock
 
    ///<summary>Takes the lock asking the process that holds it to hand the endpoint over, waiting at most <paramref name="waitingAtMost"/>, or<br/>
    /// throws <see cref="EndpointAlreadyRunningInAnotherProcessException"/>, saying how the take was refused: once it asked, and how long, or<br/>
-   /// without asking, as another process asked all the time it waited. <paramref name="cancellationToken"/> cancels the wait.</summary>
+   /// without asking, as another process asked all the time it waited. It names the domain database the lock is in and the live process that<br/>
+   /// holds it. <paramref name="cancellationToken"/> cancels the wait.</summary>
    async Task TakeTheLockAskingItsHolderAsync(WaitTimeout waitingAtMost, CancellationToken cancellationToken)
    {
       var take = await _catalog.TryTakeProcessLockAskingItsHolderAsync(LockName, Purpose, waitingAtMost, ReportTheLockLostWhileHeld, cancellationToken).caf();
@@ -122,16 +124,17 @@ class EndpointProcessLock
          return;
       }
 
+      var whereTheLockIs = await WhereTheLockIsAsync().caf();
       var heldBy = await HeldByAsync().caf();
       throw new EndpointAlreadyRunningInAnotherProcessException(take.TimeItAsked is {} timeItAsked
          ? $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which didn't answer this process's ask to hand the endpoint over "
-         + $"within the {InSeconds(timeItAsked)} this process asked: its process lock is still held {heldBy}. A process that runs the endpoint answers only if it "
+         + $"within the {InSeconds(timeItAsked)} this process asked: its process lock {whereTheLockIs} is still held {heldBy}. A process that runs the endpoint answers only if it "
          + $"declares {nameof(ExactlyOnceEndpointBuilder)}.{nameof(ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses)}, and answers by running the work it declares "
          + $"with {nameof(ExactlyOnceEndpointBuilder.WhenAskedToHandOver)}, stopping, disposing its container and then releasing the lock, which may take longer: "
          + "as long as that work takes, 30 seconds to drain, and up to two minutes to dispose its container."
          : $"Endpoint '{_endpoint.Name}' ({_endpoint.Id}) is still running in another process, which this process never asked to hand the endpoint over: another "
          + $"process asked for it all the {InSeconds(waitingAtMost.Value)} this one waits, and a process asks only once another's ask has ended. Its process lock "
-         + $"is held {heldBy}.");
+         + $"{whereTheLockIs} is held {heldBy}.");
 
       static string InSeconds(TimeSpan time) => string.Create(CultureInfo.InvariantCulture, $"{time.TotalSeconds:0.#} seconds");
    }
@@ -143,11 +146,16 @@ class EndpointProcessLock
       HeldByThisProcess.TryAdd(hold, 0);
    }
 
-   ///<summary>Whom the lock is held by, as the holder it took it recorded, for a refusal: so it is held, by a live process.</summary>
+   ///<summary>Where the lock is, for a refusal to name: in the domain database, named with its server as a connection to it names them, such<br/>
+   /// as <c>in the domain database Orders on server DBSERVER1</c>, so that whoever reads the refusal can go straight to that server's live locks.</summary>
+   async Task<string> WhereTheLockIsAsync() => $"in the domain database {await _catalog.TheDatabaseAsync().caf()}";
+
+   ///<summary>Whom the lock is held by, as the holder it took it recorded, for a refusal: so it is held, by a live process. For a holder with<br/>
+   /// no record, why it may have none.</summary>
    async Task<string> HeldByAsync() =>
-      //The holder is recorded in the same act as taking the lock, so a live holder reads back non-null - a null here is the one
-      //remaining sliver: another process took the lock this instant and has not finished recording itself yet. Named as that.
-      await _catalog.ProcessLockHolderAsync(LockName).caf() ?? "by a process that took the lock this instant and is still recording itself";
+      await _catalog.ProcessLockHolderAsync(LockName).caf()
+   ?? "by a process that hasn't recorded itself as its holder: either it took the lock this instant, or its record is gone, "
+    + "as when the domain database was emptied while the process held the lock, such as by a pool that emptied the database while a test still used it";
 
    string Purpose => $"running the endpoint {_endpoint.Name}";
 

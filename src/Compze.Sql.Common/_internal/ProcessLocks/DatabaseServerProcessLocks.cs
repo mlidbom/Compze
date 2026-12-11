@@ -172,8 +172,9 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          await using(session.caf())
          {
             if(!await IsHeldAsync(session, askingLockName, cancellationToken).caf()) return null;
-            //An asker records itself as it takes the asking lock, so a null here is one that took it this instant.
-            return await HolderOfAsync(session, askingLockName, cancellationToken).caf() ?? "by a process that asked for it this instant and is still recording itself";
+            return await HolderOfAsync(session, askingLockName, cancellationToken).caf()
+                ?? "by a process that hasn't recorded itself as the asker: either it asked for it this instant, or its record is gone, "
+                 + "as when the database was emptied while the process asked, such as by a pool that emptied the database while a test still used it";
          }
       }).caf();
    }

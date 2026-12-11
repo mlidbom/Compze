@@ -1,4 +1,6 @@
 using Compze.Tessaging.Endpoints;
+using Compze.DbPool;
+using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
@@ -7,6 +9,7 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 
@@ -19,14 +22,14 @@ namespace Compze.Tests.Integration.Tessaging;
 /// instance claiming the same endpoint is refused immediately and loudly at startup, naming the endpoint and the holder<br/>
 /// (<see cref="EndpointAlreadyRunningInAnotherProcessException"/>), under any load: no pause or slowdown can make the<br/>
 /// holder look dead. The endpoints share one domain database because the testing host keys the database by the<br/>
-/// <see cref="EndpointId"/>.</summary>
-public class Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id : UniversalTestBase
+/// <see cref="EndpointId"/>. The first host has started the endpoint.</summary>
+public abstract class Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _rootContainer;
    readonly TestingEndpointHost _firstHost;
    readonly ExactlyOnceEndpoint _runningEndpoint;
 
-   public Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id()
+   protected Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id()
    {
       //One root container shared by both hosts: the database pool lives in it, so both endpoints' declarations resolve the
       //endpoint id's connection string to the one domain database the lock is contested in - the host-rebuild idiom's setup.
@@ -56,26 +59,61 @@ public class Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id
       await _rootContainer.DisposeAsync();
    }
 
-   [PCT] public async Task the_second_start_fails_loud_naming_the_endpoint_and_the_live_holder_and_the_running_endpoint_is_unaffected()
+   ///<summary>The second host starts the endpoint, which the first host runs. The host reports its endpoints' start failures as one<br/>
+   /// <see cref="AggregateException"/>, since several endpoints can fail one start phase: its one inner exception is the refusal.</summary>
+   public class when_the_second_host_starts : Given_two_hosts_each_starting_an_endpoint_with_the_same_name_and_id
    {
-      var secondHost = CurrentTestsEndpointHost.Create(_rootContainer);
-      RegisterTheContestedEndpointWith(secondHost);
+      readonly TestingEndpointHost _secondHost;
+      Exception _refusal = null!;
 
-      //The host reports its endpoints' start failures as one AggregateException - several endpoints can fail one start phase.
-      var startFailure = (await InvokingAsync(async () => await secondHost.StartAsync())
-                            .Must().ThrowAsync<AggregateException>()).Which;
-      var lockRefusal = startFailure.Flatten().InnerExceptions.Single();
-      (lockRefusal is EndpointAlreadyRunningInAnotherProcessException).Must().BeTrue();
-      lockRefusal.Message.Must().Contain(ContestedEndpointDeclaration.Name)
-                 .Contain("already running in another process")
-                 .Contain($"held for running the endpoint {ContestedEndpointDeclaration.Name}, by process {Environment.ProcessId}")
+      public when_the_second_host_starts()
+      {
+         _secondHost = CurrentTestsEndpointHost.Create(_rootContainer);
+         RegisterTheContestedEndpointWith(_secondHost);
+      }
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         var startFailure = (await InvokingAsync(async () => await _secondHost.StartAsync()).Must().ThrowAsync<AggregateException>()).Which;
+         _refusal = startFailure.Flatten().InnerExceptions.Single();
+      }
+
+      protected override async Task DisposeAsyncInternal()
+      {
+         await _secondHost.DisposeAsync();
+         await base.DisposeAsyncInternal();
+      }
+
+      ///<summary>The domain database the endpoints share, and its server, as a connection to it names them.</summary>
+      string TheDomainDatabase => _rootContainer.Resolve<IDbPool>().DatabaseFor(ContestedEndpointDeclaration.Id.ToString()).NameOnItsServer();
+
+      [PCT] public void its_start_fails_with_an_EndpointAlreadyRunningInAnotherProcessException() =>
+         _refusal.Must().BeAssignableTo<EndpointAlreadyRunningInAnotherProcessException>();
+
+      [PCT] public void the_refusal_says_the_endpoint_named_is_already_running_in_another_process() =>
+         _refusal.Message.Must().Contain($"Endpoint '{ContestedEndpointDeclaration.Name}' ({ContestedEndpointDeclaration.Id}) is already running in another process");
+
+      [PCT] public void the_refusal_names_the_domain_database_holding_the_endpoints_process_lock_and_its_server_as_a_connection_to_it_names_them() =>
+         _refusal.Message.Must().Contain($"its process lock in the domain database {TheDomainDatabase} is held for running the endpoint");
+
+      [PCT] public void the_refusal_names_the_live_holder_its_process_its_machine_and_since_when() =>
+         _refusal.Message.Must().Contain($"held for running the endpoint {ContestedEndpointDeclaration.Name}, by process {Environment.ProcessId}")
                  .Contain($"on {Environment.MachineName}, since");
 
-      _runningEndpoint.IsRunning.Must().BeTrue();
+      [PCT] public void the_running_endpoint_runs_on() => _runningEndpoint.IsRunning.Must().BeTrue();
 
-      //The claimant never took anything: disposing it must not disturb the running endpoint, whose own clean disposal in
-      //teardown - no lock-was-lost background exception - is the proof the lock stayed with its live holder.
-      await secondHost.DisposeAsync();
-      _runningEndpoint.IsRunning.Must().BeTrue();
+      ///<summary>The second host, whose endpoint never took anything, is then disposed. The running endpoint's own clean disposal in teardown,<br/>
+      /// with no exception of a lost lock, is the proof that the lock stayed with its live holder.</summary>
+      public class and_the_second_host_is_then_disposed : when_the_second_host_starts
+      {
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            await _secondHost.DisposeAsync();
+         }
+
+         [PCT] public void the_running_endpoint_runs_on_undisturbed() => _runningEndpoint.IsRunning.Must().BeTrue();
+      }
    }
 }

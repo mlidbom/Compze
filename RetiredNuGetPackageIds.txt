@@ -13,9 +13,10 @@
 # Write "dissolved: ..." when the functionality went several places rather than to one successor.
 #
 # When one package replaced it, start the text with that package's id, as "Compze.Tessaging" and
-# "Compze.Serialization.Newtonsoft, itself retired since: ..." do. C-Get-CompzeUpgradeReport then tells a
-# consumer that uses the retired package to replace it with that one, following a successor that is
-# retired too to its own record. A text that starts "none:" or "dissolved:" names no one successor.
+# "Compze.Serialization.Newtonsoft, itself retired since: ..." do. C-Upgrade-CompzePackages then replaces
+# the retired package with that one in a consumer that uses it, following a successor that is retired
+# too to its own record. A text that starts "none:" or "dissolved:" names no one successor: the command
+# leaves such a package as it is, and prints the text.
 #
 # ADDING an entry: C-Get-RetiredNuGetPackageStatus reports every id that is listed on nuget.org with
 # no project left in the solution. Confirm each is really ours and really retired before recording it

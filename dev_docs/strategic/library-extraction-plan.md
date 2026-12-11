@@ -26,8 +26,8 @@ packages with Compze's post-release binding check.
 | Compze.Build.FlexRef | mlidbom/Compze.Build.FlexRef | Compze.Build.FlexRef | tag `v<version>` |
 | Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |
 
-DevScripts' `Get-CompzeReleaseRepositories` lists them, for the commands that need to know where a package version was
-released from.
+DevScripts' `Get-PackageIdsPublishedFromOtherRepositories` lists their packages, for the commands that reason about
+Compze's packages from nuget.org's side or the NuGet cache's.
 
 ### Compze.Utilities' release families
 

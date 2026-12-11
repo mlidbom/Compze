@@ -6,17 +6,18 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ScriptScenarios;
 
 namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>
-/// Stands in for GitHub for one scenario: for Compze's other release repositories, such as Compze.Utilities, for the assets of their<br/>
-/// releases, and for GitHub's API, as gh reads it, with the CI runs the scenario adds. Git reads a repository at<br/>
+/// Stands in for GitHub for one scenario: for Compze's other release repositories, such as Compze.Utilities, for the files of each<br/>
+/// repository as a commit has them, and for GitHub's API, as gh reads it, with the CI runs the scenario adds. Git reads a repository at<br/>
 /// <c>https://github.com/&lt;owner&gt;/&lt;name&gt;.git</c> from <see cref="RepositoryFolder"/>, as the <c>url.&lt;base&gt;.insteadOf</c> of<br/>
-/// <see cref="EnvironmentOfTheScripts"/> tells it to; a local web server serves the assets the scenario attaches to their releases where<br/>
-/// the scripts read GitHub's release downloads when <see cref="EnvironmentVariable"/> names it; and gh sends its requests of GitHub's API<br/>
-/// to the same server, through a Unix domain socket that gh's configuration in <see cref="EnvironmentOfTheScripts"/> names. A repository,<br/>
-/// an asset or anything of the API that the scenario didn't add reads as missing, so a scenario never reaches GitHub.
+/// <see cref="EnvironmentOfTheScripts"/> tells it to; a local web server serves the repositories' files where the scripts read GitHub when<br/>
+/// <see cref="EnvironmentVariable"/> names it; and gh sends its requests of GitHub's API to the same server, through a Unix domain socket<br/>
+/// that gh's configuration in <see cref="EnvironmentOfTheScripts"/> names. A repository, a file or anything of the API that the scenario<br/>
+/// didn't add reads as missing, so a scenario never reaches GitHub.
 /// </summary>
 /// <remarks>
 /// gh's <c>http_unix_socket</c> setting sends its requests over the socket as plain HTTP, whatever the address: so the scripts run the<br/>
@@ -24,7 +25,7 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// </remarks>
 sealed class GitHubStandIn : IDisposable
 {
-   /// <summary>The environment variable that tells the scripts the address of the server standing in for GitHub's release downloads.</summary>
+   /// <summary>The environment variable that tells the scripts the address of the server standing in for GitHub's files.</summary>
    const string EnvironmentVariable = "COMPZE_GITHUB_STAND_IN";
 
    const string GitHub = "https://github.com/";
@@ -37,14 +38,13 @@ sealed class GitHubStandIn : IDisposable
    readonly WebApplication _server;
    readonly string _address;
 
-   /// <summary>
-   /// Each asset's content, by the repository's path on GitHub, <c>&lt;owner&gt;/&lt;name&gt;</c>, whatever its case, as GitHub takes it, then by<br/>
-   /// <c>&lt;release tag&gt;/&lt;asset&gt;</c>.
-   /// </summary>
-   readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte[]>> _releaseAssets = new(StringComparer.OrdinalIgnoreCase);
-
    /// <summary>The CI runs the scenario added, by their ids, which number them from 1 in the order the scenario added them.</summary>
    readonly ConcurrentDictionary<long, ScenarioCiRun> _ciRuns = new();
+
+   /// <summary>The folders of the repositories <see cref="ServeTheFilesOf"/> serves, by the repository's path on GitHub, <c>&lt;owner&gt;/&lt;name&gt;</c>, whatever its case.</summary>
+   readonly ConcurrentDictionary<string, string> _repositoriesKeptElsewhere = new(StringComparer.OrdinalIgnoreCase);
+
+   static readonly TimeSpan GitTimeout = TimeSpan.FromMinutes(1);
 
    GitHubStandIn(string folder, string apiSocket)
    {
@@ -62,11 +62,9 @@ sealed class GitHubStandIn : IDisposable
          kestrel.ListenUnixSocket(apiSocket);
       });
       _server = builder.Build();
-      // As GitHub serves a release's assets: as bytes, whatever they hold. A release tag may hold slashes, as Compze.Threading/v1.0.0 does.
-      _server.MapGet("/{owner}/{name}/releases/download/{**tagAndAsset}", (string owner, string name, string tagAndAsset) =>
-                        _releaseAssets.TryGetValue($"{owner}/{name}", out var assets) && assets.TryGetValue(tagAndAsset, out var content)
-                           ? Results.Bytes(content, "application/octet-stream")
-                           : Results.NotFound());
+      // As GitHub serves a file of a repository as a commit has it, at https://github.com/<owner>/<name>/raw/<commit>/<path>.
+      _server.MapGet("/{owner}/{name}/raw/{commit}/{**path}", (string owner, string name, string commit, string path) =>
+                        FileAtCommit($"{owner}/{name}", commit, path) is {} text ? Results.Text(text, "text/plain; charset=utf-8") : Results.NotFound());
       MapTheCiRunsOfGitHubsApi();
       _server.Start();
       _address = _server.Urls.Single(url => url.StartsWith("http://127.0.0.1:", StringComparison.Ordinal)) + "/";
@@ -99,9 +97,12 @@ sealed class GitHubStandIn : IDisposable
    /// </summary>
    public string RepositoryFolder(Uri repositoryUrl) => Path.Combine(_folder, $"{RepositoryPath(repositoryUrl)}.git");
 
-   /// <summary>Attaches <paramref name="content"/> to the release <paramref name="tag"/> of the repository at <paramref name="repositoryUrl"/>, as its asset <paramref name="asset"/>.</summary>
-   public void AttachToTheRelease(Uri repositoryUrl, string tag, string asset, byte[] content) =>
-      _releaseAssets.GetOrAdd(RepositoryPath(repositoryUrl), _ => new ConcurrentDictionary<string, byte[]>(StringComparer.Ordinal))[$"{tag}/{asset}"] = content;
+   /// <summary>
+   /// Serves the files of the repository at <paramref name="repositoryUrl"/>, which the scenario keeps in <paramref name="folder"/> rather than<br/>
+   /// in <see cref="RepositoryFolder"/>, as GitHub serves a file as a commit has it: as Compze's own, whose scenario repository is the one<br/>
+   /// the scripts run in.
+   /// </summary>
+   public void ServeTheFilesOf(Uri repositoryUrl, string folder) => _repositoriesKeptElsewhere[RepositoryPath(repositoryUrl)] = folder;
 
    /// <summary>
    /// Adds a run of the CI workflow of the repository at <paramref name="repositoryUrl"/>, of <paramref name="commit"/>, still running,<br/>
@@ -131,6 +132,19 @@ sealed class GitHubStandIn : IDisposable
    }
 
    ScenarioCiRun? RunOf(string owner, string name, long id) => _ciRuns.TryGetValue(id, out var run) && run.IsOf($"{owner}/{name}") ? run : null;
+
+   /// <summary>
+   /// The text of the file at <paramref name="path"/> of the repository at <paramref name="repositoryPath"/>, <c>&lt;owner&gt;/&lt;name&gt;</c>, as<br/>
+   /// <paramref name="commit"/> has it, with its lines ending in <c>\n</c>; <see langword="null"/> when the scenario has no such repository, or the<br/>
+   /// commit has no such file.
+   /// </summary>
+   string? FileAtCommit(string repositoryPath, string commit, string path)
+   {
+      var folder = _repositoriesKeptElsewhere.TryGetValue(repositoryPath, out var keptElsewhere) ? keptElsewhere : Path.Combine(_folder, $"{repositoryPath}.git");
+      if(!Directory.Exists(folder)) return null;
+      var read = ProgramRun.Of("git", ["cat-file", "blob", $"{commit}:{path}"], folder, GitTimeout);
+      return read.ExitCode == 0 ? string.Join('\n', read.Output) + "\n" : null;
+   }
 
    /// <summary>The repository's path on GitHub, <c>&lt;owner&gt;/&lt;name&gt;</c>, without the <c>.git</c> git's url of it has.</summary>
    static string RepositoryPath(Uri repositoryUrl)

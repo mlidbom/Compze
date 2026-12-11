@@ -3,7 +3,7 @@ using ScriptScenarios;
 namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>
-/// A repository that uses Compze's packages, as Deskmancer and JAStudio do, where a scenario runs <c>C-Get-CompzeUpgradeReport</c>. A git<br/>
+/// A repository that uses Compze's packages, as Deskmancer and JAStudio do, where a scenario runs a command such as <c>C-Upgrade-CompzePackages</c>. A git<br/>
 /// repository with a solution, <c>Consumer.slnx</c>, of the projects <see cref="AddProject"/> adds, and a NuGet.config whose one package<br/>
 /// source is the scenario's nuget.org (<see cref="PublicFeedsStandIn"/>).
 /// </summary>
@@ -41,9 +41,6 @@ public sealed class ConsumerRepository : ScenarioGitRepository
       return project;
    }
 
-   /// <summary>Adds a project at <paramref name="path"/> to the repository, and not to its solution, as a script's or a tool's may be.</summary>
-   public ConsumerProject AddProjectOutsideTheSolution(string path) => new(this, path);
-
    /// <summary>
    /// Writes <c>Directory.Packages.props</c> in <paramref name="folder"/>, a path from the repository's root, empty for the root: central<br/>
    /// package management, for the projects in the folder and below it, with transitive pinning or without it, naming each of<br/>
@@ -62,12 +59,6 @@ public sealed class ConsumerRepository : ScenarioGitRepository
                    "  </ItemGroup>",
                    "</Project>"
                 ]);
-
-   /// <summary>Has git ignore <paramref name="pattern"/>, as a line of the repository's <c>.gitignore</c>.</summary>
-   public void Ignore(string pattern) => File.AppendAllLines(Path.Combine(Root, ".gitignore"), [pattern]);
-
-   /// <summary>Adds a worktree of the repository in <paramref name="folder"/>, a path from its root, on a new branch, <paramref name="branch"/>, from the commit checked out.</summary>
-   public void AddWorktree(string folder, string branch) => Git("worktree", "add", "--quiet", "-b", branch, Path.Combine(Root, folder));
 
    void WriteSolution() =>
       WriteFile(SolutionFile, ["<Solution>", .._projectsInTheSolution.Select(project => $"""  <Project Path="{project.Path}" />"""), "</Solution>"]);
