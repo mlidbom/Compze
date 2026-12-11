@@ -7,7 +7,7 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// The small throwaway git repository a scenario builds, laid out as Compze's: packages under <c>src</c>, each with its project file,<br/>
 /// its version and its changelog, release tags, and a copy of Compze's release scripts and DevScripts, which work on the repository<br/>
 /// they are in. What the scenario publishes goes to its own <see cref="PublicFeedsStandIn"/>, which the scripts read as the public<br/>
-/// feeds, and what they would read of GitHub, CI runs included, its own <see cref="GitHubStandIn"/>. A scenario may add Compze's other release<br/>
+/// feeds, and what they would read of GitHub, CI runs and this repository's files included, its own <see cref="GitHubStandIn"/>. A scenario may add Compze's other release<br/>
 /// repositories (<see cref="AddOtherReleaseRepository"/>), and a repository that uses Compze's packages<br/>
 /// (<see cref="AddConsumerRepository"/>). All of it lives in a folder under the temporary folder, which <see cref="Dispose"/> deletes.
 /// </summary>
@@ -56,6 +56,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       Directory.CreateDirectory(_temporaryFolder);
       // A Unix domain socket's path may hold 107 characters at most: so the socket is in the scenario's folder itself.
       _gitHub = GitHubStandIn.Start(Path.Combine(scenarioFolder, "GitHub"), apiSocket: Path.Combine(scenarioFolder, "gh.sock"));
+      _gitHub.ServeTheFilesOf(CompzeUrl, Root);
       CopyIn(FilesFromCompze, "");
       CopyIn(Path.Combine(AppContext.BaseDirectory, "ScenarioHarness"), HarnessFolder);
 
@@ -92,6 +93,16 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    {
       Publish(packages);
       foreach(var package in packages) TagTheRelease(package);
+   }
+
+   /// <summary>
+   /// Records in RetiredNuGetPackageIds.txt, and commits, that Compze no longer publishes <paramref name="package"/>, and what replaced it,<br/>
+   /// <paramref name="replacedBy"/>: a package's id, or a text such as <c>none: …</c> when no one package did.
+   /// </summary>
+   public void RecordTheRetirementOf(ScenarioPackage package, string replacedBy)
+   {
+      File.AppendAllLines(Path.Combine(Root, "RetiredNuGetPackageIds.txt"), [$"{package.Id} -> {replacedBy}"]);
+      Commit($"{package.Id} is retired");
    }
 
    /// <summary>Tags the package's version, <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>, at the commit checked out, and publishes nothing.</summary>
@@ -163,6 +174,16 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    public UpgradeReportRun RunUpgradeReport(ConsumerRepository consumer) =>
       new(new ScriptRun(RunDevScriptsCommandLine($"Set-Location -LiteralPath '{consumer.Root}'; C-Get-CompzeUpgradeReport",
                                                  new Dictionary<string, string> { ["NUGET_PACKAGES"] = Path.Combine(_scenarioFolder, "NuGetPackages") })));
+
+   /// <summary>
+   /// Runs <c>C-Upgrade-CompzePackages</c> in <paramref name="consumer"/>, as a person runs it there with this repository's DevScripts,<br/>
+   /// as <see cref="RunDevScriptsCommand"/> runs a command. What its restore downloads goes to a NuGet global packages folder of the<br/>
+   /// scenario's own, so that the scenario's packages never reach this machine's.
+   /// </summary>
+   public UpgradeOfCompzePackagesRun RunUpgradeOfCompzePackages(ConsumerRepository consumer) =>
+      new(new ScriptRun(RunDevScriptsCommandLine($"Set-Location -LiteralPath '{consumer.Root}'; C-Upgrade-CompzePackages",
+                                                 new Dictionary<string, string> { ["NUGET_PACKAGES"] = Path.Combine(_scenarioFolder, "NuGetPackages") })),
+          consumer);
 
    ProgramRun RunDevScriptsCommandLine(string commandLine, IReadOnlyDictionary<string, string>? environment = null) =>
       RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine, "-StandIns", Path.Combine(HarnessFolder, "DevScriptsStandIns.ps1")], environment);
