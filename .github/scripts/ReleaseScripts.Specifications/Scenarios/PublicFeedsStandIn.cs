@@ -24,12 +24,24 @@ sealed class PublicFeedsStandIn : IDisposable
    /// <summary>The nupkg of each published version, by package id, then by version, each whatever its case, as NuGet's are.</summary>
    readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte[]>> _nupkgs = new(StringComparer.OrdinalIgnoreCase);
 
+   /// <summary>Each feed whose next read the stand-in answers with HTTP 503, by the path it serves the feed at, such as <c>/nuget.org/</c>.</summary>
+   readonly ConcurrentDictionary<string, byte> _feedsWhoseNextReadFails = new(StringComparer.Ordinal);
+
+   const string NuGetOrgPath = "/nuget.org/";
+   const string SharedFeedPath = "/shared-feed/";
+
    PublicFeedsStandIn()
    {
       var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
       builder.Logging.ClearProviders();
       builder.WebHost.UseUrls("http://127.0.0.1:0");
       _server = builder.Build();
+      _server.Use((context, next) =>
+      {
+         if(!_feedsWhoseNextReadFails.TryRemove(FeedPathOf(context.Request.Path), out _)) return next(context);
+         context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+         return Task.CompletedTask;
+      });
       // A restore needs only the package content API, which NuGet's service index calls the package base address.
       _server.MapGet("/nuget.org/v3/index.json", (HttpRequest request) =>
                         Results.Json(new Dictionary<string, object>
@@ -62,7 +74,20 @@ sealed class PublicFeedsStandIn : IDisposable
    public void Publish(string id, string version, byte[] nupkg) =>
       _nupkgs.GetOrAdd(id, _ => new ConcurrentDictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase))[version] = nupkg;
 
+   /// <summary>
+   /// Has nuget.org and the shared feed each answer their next read with HTTP 503 Service Unavailable, as the shared feed answered a read of<br/>
+   /// C-SimulateRelease's on 2026-12-11, and answer as before after it.
+   /// </summary>
+   public void AnswerTheNextReadOfEachFeedWithAServerError()
+   {
+      _feedsWhoseNextReadFails[NuGetOrgPath] = 0;
+      _feedsWhoseNextReadFails[SharedFeedPath] = 0;
+   }
+
    public void Dispose() => ((IDisposable)_server).Dispose();
+
+   /// <summary>The path of the feed a request reads, of the two the stand-in serves.</summary>
+   static string FeedPathOf(PathString requestPath) => requestPath.Value!.StartsWith(SharedFeedPath, StringComparison.Ordinal) ? SharedFeedPath : NuGetOrgPath;
 
    static byte[] ManifestIn(byte[] nupkg)
    {

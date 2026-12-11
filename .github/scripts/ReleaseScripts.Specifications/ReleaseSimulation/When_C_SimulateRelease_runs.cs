@@ -38,6 +38,20 @@ public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<Script
       [XF] public void it_succeeds() => Outcome.ExitCode.Must().Be(0);
 
       [XF] public void it_shows_the_version_the_release_publishes() => Outcome.PrintedText.Must().Contain(ScriptRun.Lines("New packages to release:", "  Compze.Library v1.1.0"));
+
+      /// <summary>As the shared feed answered a read of C-SimulateRelease's on 2026-12-11, which then stopped: the scripts read each feed again.</summary>
+      public class and_each_public_feed_answers_its_next_read_with_a_server_error : and_the_release_is_the_one_C_Prepare_Release_prepared
+      {
+         public and_each_public_feed_answers_its_next_read_with_a_server_error() => Given(repository => repository.AnswerTheNextReadOfEachPublicFeedWithAServerError());
+
+         [XF] public void it_succeeds_all_the_same() => Outcome.ExitCode.Must().Be(0);
+
+         [XF] public void it_warns_that_it_reads_the_shared_feed_again() =>
+            Outcome.PrintedLines.Must().Satisfy(lines => lines.Any(line => line.Contains("/shared-feed/", StringComparison.Ordinal) && line.EndsWith(" answered 503: trying again in 5 s.", StringComparison.Ordinal)));
+
+         [XF] public void it_warns_that_it_reads_nuget_org_again() =>
+            Outcome.PrintedLines.Must().Satisfy(lines => lines.Any(line => line.Contains("/nuget.org/", StringComparison.Ordinal) && line.EndsWith(" answered 503: trying again in 5 s.", StringComparison.Ordinal)));
+      }
    }
 
    public class and_the_released_package_changed_without_a_changelog_entry : When_C_SimulateRelease_runs
