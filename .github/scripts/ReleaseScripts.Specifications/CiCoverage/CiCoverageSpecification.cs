@@ -13,7 +13,7 @@ public abstract class CiCoverageSpecification : ScenarioSpecification<ScenarioRe
    static readonly TimeSpan TimeBetweenReads = TimeSpan.FromSeconds(0.1);
 
    /// <summary>The longest the wait waits: short, so that a scenario whose run never ends takes no longer, and long enough for a few reads.</summary>
-   static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(3);
+   protected virtual TimeSpan LongestWait => TimeSpan.FromSeconds(3);
 
    protected override CiRunsFirstJobs Run(ScenarioRepository repository) => repository.RunTheFirstJobsOfACiRun(TimeBetweenReads, LongestWait);
 

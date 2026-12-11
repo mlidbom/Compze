@@ -11,6 +11,13 @@ namespace ReleaseScripts.Specifications.CiCoverage;
 /// </summary>
 public class When_an_earlier_CI_run_of_the_commit_is_still_running : CiCoverageSpecification
 {
+   /// <summary>
+   /// The longest wait of a scenario whose run ends after the wait's first read: long, as it ends at the second read. The 3 s of a run<br/>
+   /// that never ends counts from before the first read, which took that long on a busy Windows runner, so that the wait failed before<br/>
+   /// it read the run again (CI run 48800469110, 2026-12-11).
+   /// </summary>
+   static readonly TimeSpan TheLongestWaitOfARunThatEnds = TimeSpan.FromMinutes(1);
+
    ScenarioCiRun _earlierRun = null!;
 
    public When_an_earlier_CI_run_of_the_commit_is_still_running() => Given(repository => _earlierRun = repository.AddCiRun());
@@ -32,6 +39,8 @@ public class When_an_earlier_CI_run_of_the_commit_is_still_running : CiCoverageS
 
    public class and_then_passes : When_an_earlier_CI_run_of_the_commit_is_still_running
    {
+      protected override TimeSpan LongestWait => TheLongestWaitOfARunThatEnds;
+
       public and_then_passes() => Given(_ => _earlierRun.CompleteAfterItsFirstReadWhileRunning(CiRunConclusion.Success));
 
       [XF] public void the_wait_exits_with_0() => Outcome.Wait!.ExitCode.Must().Be(0);
@@ -42,6 +51,8 @@ public class When_an_earlier_CI_run_of_the_commit_is_still_running : CiCoverageS
 
    public class and_then_fails : When_an_earlier_CI_run_of_the_commit_is_still_running
    {
+      protected override TimeSpan LongestWait => TheLongestWaitOfARunThatEnds;
+
       public and_then_fails() => Given(_ => _earlierRun.CompleteAfterItsFirstReadWhileRunning(CiRunConclusion.Failure));
 
       [XF] public void the_wait_exits_with_1() => Outcome.Wait!.ExitCode.Must().Be(1);
@@ -52,6 +63,8 @@ public class When_an_earlier_CI_run_of_the_commit_is_still_running : CiCoverageS
 
    public class and_then_is_cancelled : When_an_earlier_CI_run_of_the_commit_is_still_running
    {
+      protected override TimeSpan LongestWait => TheLongestWaitOfARunThatEnds;
+
       public and_then_is_cancelled() => Given(_ => _earlierRun.CompleteAfterItsFirstReadWhileRunning(CiRunConclusion.Cancelled));
 
       [XF] public void the_wait_exits_with_1() => Outcome.Wait!.ExitCode.Must().Be(1);
