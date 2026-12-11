@@ -100,6 +100,26 @@ The 2026-11-12 case: an endpoint's router parked a pool thread in its registry w
 and the PostgreSQL sql layers prepared statements synchronously from async code; on a 4-processor runner the
 pool's 4–5 threads were all parked and a recording hung in a synchronous socket read for over 10 seconds.
 
+**Synchronous tests starve the pool that a server in the same test process answers on.** xUnit v3's conservative
+scheduler runs each test on a pool thread, as many at once as the runner has processors: the pool's minimum. A test
+that waits seconds for a program, as the script scenarios wait for pwsh in `Process.WaitForExit`, holds its thread
+throughout. A Kestrel stand-in in that process then answers only once the pool adds a thread: after 0.5 s, or, with the
+machine's processors 80% busy or more, after a second for each thread the pool has (`PortableThreadPool.GateThread`).
+`Task.Wait` tells the pool its thread blocks, and the pool adds threads at once; a wait on a wait handle, such as
+`Process.WaitForExit`, doesn't. The 2026-12-11 case: ReleaseScripts.Specifications on CI's 4-processor Windows runners,
+88% busy, failed 14% of runs. Its stand-ins answered up to 4.4 s late, each answer the instant a pool stall ended. Since
+then, `ScenarioSpecification<TOutcome>` (DevScripts/ScriptScenarios) runs each scenario on a thread of its own, which
+`IAsyncLifetime.InitializeAsync` awaits. The probe that showed it, on the branch
+`flake-hunt/script-scenarios-thread-pool`, has a thread of its own queue a work item every 100 ms and log each that
+runs 200 ms or more late. Beside those stalls it logs when each stand-in got and answered a request, and when each
+script's read started and ended.
+
+**A program a test runs can leave a detached child that outlives it.** gh 2.106 ends by starting `gh send-telemetry`,
+detached, with the temporary folder as its working directory. A scenario that deleted its own temporary folder right
+after found it "being used by another process", in 2% of runs, once the scenarios ran fast enough to get there first.
+The script scenarios set `GH_TELEMETRY=false` for every program they run. When a folder is in use right after the
+programs that used it ended, list the processes started since then: the same hunt's `ScenarioRepository.Dispose` does.
+
 **A synchronous socket read that the server never answers, with the server idle, is a send that never left.**
 Npgsql 9 sends the second and later statements of a *synchronous* command, and flushes the whole command, from the
 thread pool, while the calling thread waits in `recv`. With the pool starved, `pg_stat_activity` shows as many idle
