@@ -30,6 +30,10 @@
   <ItemGroup>
     <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- ReadsTryAgainOnServerErrorsPolicy's scan, and the sample it must find reads in. -->
+    <None Update="CodePolicies\**\*.ps1" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <!-- What each scenario's repository gets of Compze's: the release scripts, DevScripts, the source of the post-release
        binding check, which the release checks build and run, and the build files they need. Copied into the output folder,
        so that a change to them is a change to the specifications' inputs, which C-Test runs them again for. -->
