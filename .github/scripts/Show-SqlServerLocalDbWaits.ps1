@@ -53,6 +53,19 @@ WHERE waiting_tasks_count > 0 AND $waitsOfIdleTasks
 ORDER BY max_wait_time_ms DESC
 "@
 
+Show-Query 'Its waits for latches other than those of pages, by latch class, the longest in all first' @"
+SELECT TOP 10 latch_class AS LatchClass, waiting_requests_count AS Waits, CAST(wait_time_ms / 1000.0 AS decimal(10, 1)) AS Seconds,
+       max_wait_time_ms AS LongestMs
+FROM sys.dm_os_latch_stats
+WHERE waiting_requests_count > 0 AND latch_class <> N'BUFFER'
+ORDER BY wait_time_ms DESC
+"@
+
+Show-Query 'Its traces' @"
+SELECT id AS Id, is_default AS IsDefault, status AS Status, event_count AS Events, buffer_count AS Buffers, buffer_size AS BufferKb, path AS Path
+FROM sys.traces
+"@
+
 Show-Query 'Its reads and writes, by drive, kind of database and file' @"
 SELECT LEFT(files.physical_name, 3) AS Drive,
        CASE WHEN files.database_id = 2 THEN 'tempdb' WHEN files.database_id <= 4 THEN 'system' ELSE 'pool and tests' END AS Databases,
