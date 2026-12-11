@@ -17,7 +17,8 @@ namespace Compze.Tessaging.Endpoints;
 ///</summary>
 ///<remarks>Disposing the host disposes every endpoint, stopping those not yet stopped, and throws what their disposals throw<br/>
 /// (see <see cref="IEndpoint"/>). What an endpoint's stop failed on is thrown only when the host's disposal stopped it. What an<br/>
-/// endpoint's <see cref="IEndpoint.StopAsync"/> threw isn't thrown again, nor a fatal failure an endpoint stopped on by itself,<br/>
+/// endpoint's <see cref="IEndpoint.StopAsync"/> threw isn't thrown again, whether the application called it or a host's <see cref="StartAsync"/><br/>
+/// that failed or was cancelled did, nor a fatal failure an endpoint stopped on by itself,<br/>
 /// which <see cref="Stopped"/> reports.</remarks>
 public interface IEndpointHost : IAsyncDisposable
 {
@@ -43,9 +44,12 @@ public interface IEndpointHost : IAsyncDisposable
     IReadOnlyList<IEndpoint> Endpoints { get; }
 
     ///<summary>Starts every registered endpoint (<see cref="IEndpoint.StartAsync"/>), each driving its own phase ordering; completes when all have started.</summary>
-    ///<remarks>When endpoints fail to start, one or several, the start throws an <see cref="AggregateException"/> of their failures, once each<br/>
-    /// endpoint's start has ended. Its message names each endpoint that failed, with the type of its failure, and .NET appends each failure's<br/>
-    /// own message, in the same order: "Endpoint 'Hub' (…) failed to start with IOException. (The file is in use.)"</remarks>
+    ///<remarks>A start either completes with every endpoint started, or ends with none of them running. When endpoints fail to start, one or<br/>
+    /// several, the start waits for each endpoint's start to end, and stops the endpoints that started, gracefully, as<br/>
+    /// <see cref="IEndpoint.StopAsync"/> does: an endpoint whose start failed left nothing of itself running (<see cref="IEndpoint.StartAsync"/>).<br/>
+    /// Then it throws an <see cref="AggregateException"/> of the failures to start, followed by any failures to stop. Its message names each<br/>
+    /// endpoint that failed, with what it failed to do and the type of its failure, and .NET appends each failure's own message, in the same<br/>
+    /// order: "Endpoint 'Hub' (…) failed to start with IOException. (The file is in use.)"</remarks>
     ///<remarks>Cancelling <paramref name="cancellationToken"/> before every endpoint has started stops every endpoint, those<br/>
     /// that had already started too, so that a cancelled start leaves none running: see <see cref="IEndpoint.StartAsync"/>.<br/>
     /// The start then throws an <see cref="OperationCanceledException"/> once they have stopped, or, when an endpoint failed to<br/>

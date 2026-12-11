@@ -50,6 +50,16 @@ public class A_type_no_reader_could_build_from_stored_data
       [XF] public void is_not_given_an_id_by_TryGetId() => TheTypeMap().TryGetId(TheSequenceOfALinqQuery, out _).Must().BeFalse();
    }
 
+   public class a_generic_types_parameter : A_type_no_reader_could_build_from_stored_data
+   {
+      static readonly Type AListOfADictionarysKeyParameter = typeof(List<>).MakeGenericType(typeof(Dictionary<,>).GetGenericArguments()[0]);
+
+      [XF] public void as_the_items_of_a_list_is_refused_saying_why() =>
+         Invoking(() => TheTypeMap().GetId(AListOfADictionarysKeyParameter)).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("is a generic type's or method's parameter");
+
+      [XF] public void as_the_items_of_a_list_is_not_given_an_id_by_TryGetId() => TheTypeMap().TryGetId(AListOfADictionarysKeyParameter, out _).Must().BeFalse();
+   }
+
    public class unlike_the_public_collections_of_dotnets_own : A_type_no_reader_could_build_from_stored_data
    {
       [XF] public void a_list_is_given_an_id() => TheTypeMap().GetId(typeof(List<int>)).Type.Must().Be(typeof(List<int>));

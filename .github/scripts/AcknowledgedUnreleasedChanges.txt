@@ -15,4 +15,4 @@
 # lines. .github/scripts/lib/UnreleasedChanges.ps1 reads the file.
 
 Compze.Internals.Testing 22cdffa6fb068b03f1a687b1e62018a059c5959d A hand-written invariant parse now calls Compze.SystemCE's TryParseInvariant with the same number styles: the same text reads the same way. Their next release carries it, with its dependency on Compze.SystemCE 0.3.0-beta through Compze.Internals.SystemCE.
-Compze.TypeIdentifiers 453ac3dd13077b7903778b7088b56a635c0dc4db Its csproj's _docs section moved before its flex references, where the csproj check and FlexRef sync agree it goes: the order of the items changes nothing built.
+Compze.Tessaging ae45fdc11c93cd467f44b7f246aff26ead15a0ca Doc comments only in IEndpointHost.cs: they say what a host start that fails now does; they ship with Tessaging's next release

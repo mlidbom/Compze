@@ -1,5 +1,4 @@
 using System.Reflection;
-using System.Runtime.Loader;
 using Compze.Must;
 using Compze.TypeIdentifiers.Specifications.TestInfrastructure;
 using Compze.xUnitBDD;
@@ -237,12 +236,11 @@ public class The_code_fix_of_a_type_that_has_no_type_id
          TheTypesItWarnedOfWithNoTypeIdIn(await (await _fixed).Loaded()).Must().BeEmpty();
 
       /// <summary>
-      /// The types it warned of that a type map built from <paramref name="assembly"/> gives no type id: in the context <paramref name="assembly"/> is<br/>
-      /// loaded in, where an array's or a constructed type's id names its items' type, as a plugin's code runs in its own.
+      /// The types it warned of, and an array and a constructed type of them, that a type map built from <paramref name="assembly"/> gives no<br/>
+      /// type id. <paramref name="assembly"/> is loaded into a load context of its own, as a plugin's is, and asked of from the default one.
       /// </summary>
       static IReadOnlyList<string> TheTypesItWarnedOfWithNoTypeIdIn(Assembly assembly)
       {
-         using var inTheContextOfTheAssembly = AssemblyLoadContext.GetLoadContext(assembly)!.EnterContextualReflection();
          var typeMap = new TypeMapBuilder().MapTypesFromAssembly(assembly).Build();
          return [..TheTypesItWarnedOfIn(assembly).Where(it => !typeMap.TryGetId(it, out _)).Select(it => it.ToString())];
       }

@@ -23,7 +23,4 @@ sealed class ArrayTypeIdentifier(TypeIdentifier element, int rank) : TypeIdentif
                 : null;
       return type != null;
    }
-
-   internal override TypeIdentifier TransformToPersisted(ITypeMappingLookup lookup) =>
-      new ArrayTypeIdentifier(Element.TransformToPersisted(lookup), Rank);
 }

@@ -29,6 +29,4 @@ sealed class MappedGenericTypeIdentifier(Guid guidValue, TypeIdentifier[] typeAr
                 : null;
       return type != null;
    }
-
-   internal override TypeIdentifier TransformToPersisted(ITypeMappingLookup lookup) => this;
 }

@@ -26,6 +26,9 @@ sealed class ActOnEachEndpoint
    ///<summary>Whether each endpoint's act succeeded, once <see cref="EndAsync"/> has completed.</summary>
    internal bool Succeeded => _acts.All(it => it.Act.IsCompletedSuccessfully);
 
+   ///<summary>The endpoints whose act succeeded, in their order, once <see cref="EndAsync"/> has completed.</summary>
+   internal IReadOnlyList<Endpoint> EndpointsWhoseActSucceeded => [.._acts.Where(it => it.Act.IsCompletedSuccessfully).Select(it => it.Endpoint)];
+
    ///<summary>What each endpoint whose act failed failed with, in the order of the endpoints, once <see cref="EndAsync"/> has completed. An act<br/>
    /// that was cancelled failed with a <see cref="TaskCanceledException"/>.</summary>
    internal IReadOnlyList<FailedActOfAnEndpoint> Failures =>

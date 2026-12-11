@@ -8,7 +8,7 @@ namespace Compze.TypeIdentifiers._private;
 
 /// <summary>
 /// Transforms between .NET <see cref="Type"/> objects and <see cref="TypeIdentifier"/> values, against a fixed set of
-/// type mappings. Caches results in both directions.
+/// type mappings. Caches what each persisted string resolves to; <see cref="TypeMap"/> caches the ids of types.
 /// </summary>
 /// <remarks>
 /// Immutable, and therefore thread-safe with no locking and no cache invalidation: the mappings are complete when the
@@ -24,8 +24,6 @@ sealed class TypeNameMapper : ITypeMappingLookup
    readonly Dictionary<Type, Guid> _openGenericToGuid;
    readonly HashSet<string> _stableAssemblyNames;
    readonly HashSet<string> _stablePublicKeyTokens;
-
-   readonly ConcurrentDictionary<Type, TypeIdentifier> _typeToIdentifier = new();
 
    ///<summary>The type each persisted string resolved to with no contextual reflection context set.</summary>
    readonly ConcurrentDictionary<string, Type> _stringToTypeWithNoContextualReflectionContext = new();
@@ -46,9 +44,6 @@ sealed class TypeNameMapper : ITypeMappingLookup
       _stablePublicKeyTokens = [..content.StablePublicKeyTokens];
    }
 
-   internal bool HasMappingForOpenGeneric(Type openGenericType) => _openGenericToGuid.ContainsKey(openGenericType);
-   internal bool HasLeafMapping(Type type) => _leafTypeToGuid.ContainsKey(type);
-
    ///<summary>Every leaf type mapped to a GUID of its own.</summary>
    internal IReadOnlyCollection<Type> LeafTypes => _leafTypeToGuid.Keys;
 
@@ -63,8 +58,11 @@ sealed class TypeNameMapper : ITypeMappingLookup
       _stablePublicKeyTokens.Contains(type.Assembly.PublicKeyTokenString)
    || _stableAssemblyNames.Contains(type.Assembly.SimpleName ?? "");
 
-   /// <summary>Given a .NET <see cref="Type"/>, produce the correct <see cref="TypeIdentifier"/> subtype.</summary>
-   internal TypeIdentifier GetId(Type type) => _typeToIdentifier.GetOrAdd(type, ComputeId);
+   /// <summary>Given a .NET <see cref="Type"/>, produce the correct <see cref="TypeIdentifier"/> subtype, throwing, saying why, where it has none.</summary>
+   internal TypeIdentifier GetId(Type type) => TryBuildId(type, out var identifier, out var whyNone) ? identifier : throw new InvalidOperationException(whyNone);
+
+   /// <summary><see cref="GetId"/>, returning false where that throws.</summary>
+   internal bool TryGetId(Type type, [NotNullWhen(true)] out TypeIdentifier? identifier) => TryBuildId(type, out identifier, out _);
 
    ///<summary>What each persisted string resolved to in the current contextual reflection context<br/>
    /// (<see cref="AssemblyLoadContext.CurrentContextualReflectionContext"/>).</summary>
@@ -100,29 +98,18 @@ sealed class TypeNameMapper : ITypeMappingLookup
       return true;
    }
 
-   /// <summary>
-   /// Given a raw <c>AssemblyQualifiedName</c>, produce the persisted string with mapped components replaced by GUIDs —
-   /// the serialize direction of <see cref="GetTypeFromPersistedString"/>.
-   /// </summary>
-   internal string GetPersistedStringFromAssemblyQualifiedName(string assemblyQualifiedName) =>
-      TypeIdentifier.Parse(assemblyQualifiedName).TransformToPersisted(this).StringRepresentation;
-
-   TypeIdentifier ComputeId(Type type)
+   /// <summary>The identifier of <paramref name="type"/>, built from the <see cref="Type"/> itself: see <see cref="TypeIdentifier.TryBuildFrom"/>.<br/>
+   /// False, with <paramref name="whyNone"/>, also where nothing reading stored data could build it: see <see cref="TypesNoReaderCanBuild"/>.</summary>
+   bool TryBuildId(Type type, [NotNullWhen(true)] out TypeIdentifier? identifier, [NotNullWhen(false)] out string? whyNone)
    {
-      if(TypesNoReaderCanBuild.WhyNothingCouldBuild(type) is {} whyNot) throw new InvalidOperationException(whyNot);
+      if(TypesNoReaderCanBuild.WhyNothingCouldBuild(type) is {} whyNothingCould)
+      {
+         identifier = null;
+         whyNone = whyNothingCould;
+         return false;
+      }
 
-      if(_leafTypeToGuid.TryGetValue(type, out var guid))
-         return new MappedTypeIdentifier(guid);
-
-      // Composite types (generics, arrays) are parsed and transformed component by component.
-      if(type.IsArray || type is {IsGenericType: true, IsGenericTypeDefinition: false})
-         return TypeIdentifier.Parse(type.AssemblyQualifiedName!).TransformToPersisted(this);
-
-      if(IsStableType(type))
-         return TypeIdentifier.Parse(type.AssemblyQualifiedName!);
-
-      throw new InvalidOperationException(
-         $"Type '{type.FullName}' from assembly '{type.Assembly.GetName().Name}' is not mapped and its assembly is not registered as stable.");
+      return TypeIdentifier.TryBuildFrom(type, this, out identifier, out whyNone);
    }
 
    bool ITypeMappingLookup.TryGetLeafType(Guid guid, [NotNullWhen(true)] out Type? type) => _guidToLeafType.TryGetValue(guid, out type);

@@ -67,7 +67,10 @@ sealed class TypeMap : ITypeMapListingItsMappedTypes
    readonly ConcurrentDictionary<Type, TypeId> _idCache = new();
 
    /// <inheritdoc />
-   public TypeId GetId(Type type) => _idCache.GetOrAdd(type, it => new TypeId(it, _typeNameMapper.GetId(it).StringRepresentation));
+   public TypeId GetId(Type type) => _idCache.TryGetValue(type, out var id) ? id : CachedId(type, _typeNameMapper.GetId(type));
+
+   ///<summary>The id of <paramref name="type"/>, whose identifier is <paramref name="identifier"/>, as cached: the one another thread cached first, if one did.</summary>
+   TypeId CachedId(Type type, TypeIdentifier identifier) => _idCache.GetOrAdd(type, static (it, persisted) => new TypeId(it, persisted), identifier.StringRepresentation);
 
    // Resolve the string to its .NET type first, then route through GetId(Type) so the same mapped-or-stable rule
    // applies: a string that resolves to a runtime type with no registered identity is rejected, not silently
@@ -79,14 +82,10 @@ sealed class TypeMap : ITypeMapListingItsMappedTypes
    /// <inheritdoc />
    public bool TryGetId(Type type, [NotNullWhen(true)] out TypeId? id)
    {
-      if(!CanResolve(type))
-      {
-         id = null;
-         return false;
-      }
+      if(_idCache.TryGetValue(type, out id)) return true;
 
-      id = GetId(type);
-      return true;
+      id = _typeNameMapper.TryGetId(type, out var identifier) ? CachedId(type, identifier) : null;
+      return id != null;
    }
 
    /// <inheritdoc />
@@ -102,27 +101,9 @@ sealed class TypeMap : ITypeMapListingItsMappedTypes
    /// <inheritdoc />
    public void AssertMappingsExistFor(IEnumerable<Type> types)
    {
-      var missing = types.Where(type => !CanResolve(type)).ToList();
+      var missing = types.Where(type => !TryGetId(type, out _)).ToList();
       if(missing.Count > 0)
          throw new InvalidOperationException(
             $"Missing type mappings for: {string.Join(", ", missing.Select(it => it.FullName))}");
-   }
-
-   bool CanResolve(Type type)
-   {
-      if(TypesNoReaderCanBuild.WhyNothingCouldBuild(type) != null)
-         return false;
-
-      if(_typeNameMapper.HasLeafMapping(type))
-         return true;
-
-      if(type.IsConstructedGenericType)
-         return (_typeNameMapper.HasMappingForOpenGeneric(type.GetGenericTypeDefinition()) || _typeNameMapper.IsStableType(type))
-             && type.GetGenericArguments().All(CanResolve);
-
-      if(type.IsArray)
-         return CanResolve(type.GetElementType()!);
-
-      return _typeNameMapper.IsStableType(type);
    }
 }
