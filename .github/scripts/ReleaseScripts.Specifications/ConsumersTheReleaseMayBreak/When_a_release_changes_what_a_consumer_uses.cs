@@ -1,4 +1,3 @@
-// ReSharper disable InconsistentNaming
 using Compze.Must;
 using Compze.xUnitBDD;
 using ReleaseScripts.Specifications.Scenarios;

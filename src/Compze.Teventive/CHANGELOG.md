@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.28.1-alpha
+
+- **Publishing a tevent allocates 88 bytes less.** The check that a deleted taggregate publishes nothing more built its error
+  message's closure on every publish; it now builds it only when the check fails. The exception and its message are as before.
+
 ## 0.28.0-alpha
 
 - **Built against the Threading family 0.27.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.

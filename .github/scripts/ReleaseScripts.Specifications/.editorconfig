@@ -1,0 +1,5 @@
+[*.cs]
+configure_await_analysis_mode = ui # Rider IDE understands this
+dotnet_diagnostic.CA2007.severity = none # The specifications await without ConfigureAwait, as those under test/ do: MSBuild/CLI requires this explicit diagnostic suppression
+dotnet_diagnostic.CA1052.severity = none # BDD-style nested specification classes cannot be static in xUnit
+resharper_inconsistent_naming_highlighting = none # Specification names are sentences, such as When_a_read_gets_no_answer_within_its_timeout: no ReSharper naming style accepts them
