@@ -157,6 +157,10 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   `OperationCanceledException`. An exactly-once endpoint keeps its process lock until it is disposed, as after any
   stop. A host's `StartAsync` takes a token
   too, and cancelling it stops every endpoint of the host, those that had already started too.
+- **A start that fails.** A start that fails once it has claimed the endpoint stops the endpoint, then throws the
+  failure. When one of a host's endpoints fails to start, the host's `StartAsync` stops the endpoints of the
+  host that started, then throws an `AggregateException` of the failures to start, followed by any failures to stop. A
+  host's start either completes with every endpoint started, or leaves none running.
 - **Stopping.** Disposing an endpoint stops it first. A stopped endpoint never starts again. The endpoint closes remote admission, retracts its address and drains the work it accepted.
   Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
   grace period. Cancelling the token passed to `IEndpoint.StopAsync` ends that grace period early and signals
