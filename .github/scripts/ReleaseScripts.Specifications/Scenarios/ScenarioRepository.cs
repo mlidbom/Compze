@@ -4,7 +4,7 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// The small throwaway git repository a scenario builds, laid out as Compze's: packages under <c>src</c>, each with its project file,<br/>
 /// its version and its changelog, release tags, and a copy of Compze's release scripts and DevScripts, which work on the repository<br/>
 /// they are in. What the scenario publishes goes to its own <see cref="PublicFeedsStandIn"/>, which the scripts read as the public<br/>
-/// feeds, and what they would read of GitHub, its own <see cref="GitHubStandIn"/>. A scenario may add Compze's other release<br/>
+/// feeds, and what they would read of GitHub, CI runs included, its own <see cref="GitHubStandIn"/>. A scenario may add Compze's other release<br/>
 /// repositories (<see cref="AddOtherReleaseRepository"/>), and a repository that uses Compze's packages<br/>
 /// (<see cref="AddConsumerRepository"/>). All of it lives in a folder under the temporary folder, which <see cref="Dispose"/> deletes.
 /// </summary>
@@ -12,6 +12,9 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 {
    /// <summary>The repository Compze's packages name in their manifests.</summary>
    static readonly Uri CompzeUrl = new("https://github.com/mlidbom/Compze.git");
+
+   /// <summary>The repository, as Compze's workflows give it to the scripts, <c>${{ github.repository }}</c>: <c>&lt;owner&gt;/&lt;name&gt;</c>.</summary>
+   const string CompzeOnGitHub = "mlidbom/Compze";
 
    /// <summary>The folder, in the repository, of what the scenarios add to run the scripts: not Compze's, and not committed.</summary>
    const string HarnessFolder = "scenario-harness";
@@ -48,7 +51,8 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       _scenarioFolder = scenarioFolder;
       _temporaryFolder = Path.Combine(scenarioFolder, "Temp");
       Directory.CreateDirectory(_temporaryFolder);
-      _gitHub = GitHubStandIn.Start(Path.Combine(scenarioFolder, "GitHub"));
+      // A Unix domain socket's path may hold 107 characters at most: so the socket is in the scenario's folder itself.
+      _gitHub = GitHubStandIn.Start(Path.Combine(scenarioFolder, "GitHub"), apiSocket: Path.Combine(scenarioFolder, "gh.sock"));
       CopyFolder(FilesFromCompze, Root);
       CopyFolder(Path.Combine(AppContext.BaseDirectory, "ScenarioHarness"), Path.Combine(Root, HarnessFolder));
 
@@ -102,6 +106,9 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 
    /// <summary>Adds a repository that uses Compze's packages, as Deskmancer does, which restores them from the scenario's public feeds.</summary>
    public ConsumerRepository AddConsumerRepository() => new(Path.Combine(_scenarioFolder, "Consumer"), PublicFeeds.NuGetOrgServiceIndex, Path.Combine(Root, "global.json"));
+
+   /// <summary>Adds a run of Compze's CI workflow of the commit checked out, still running, as GitHub lists it: started after every CI run added before it.</summary>
+   public ScenarioCiRun AddCiRun() => _gitHub.AddCiRun(CompzeUrl, HeadCommit());
 
    /// <inheritdoc cref="PublicFeedsStandIn.AnswerTheNextReadOfEachFeedWithAServerError"/>
    public void AnswerTheNextReadOfEachPublicFeedWithAServerError() => PublicFeeds.AnswerTheNextReadOfEachFeedWithAServerError();
