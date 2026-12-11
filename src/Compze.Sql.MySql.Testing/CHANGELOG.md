@@ -4,9 +4,14 @@ All notable changes to Compze.Sql.MySql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.15.3-alpha
+## 0.16.0-alpha
 
 - The SQL testing packages now use Compze.DbPool 0.34.0-alpha, which brings in Compze.Threading 0.28.0.
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.34.0-alpha (was 0.33.0-alpha), Compze.DbPool.MySql 0.34.0-alpha (was 0.33.0-alpha), Compze.DependencyInjection 0.24.0-alpha (was 0.23.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.13.14-alpha (was 0.13.13-alpha), Compze.Sql.Testing 0.15.0-alpha (was 0.14.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.15.3-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.13.13-alpha (was 0.13.12-alpha), Compze.Sql.Testing 0.14.3-alpha (was 0.14.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.15.2-alpha

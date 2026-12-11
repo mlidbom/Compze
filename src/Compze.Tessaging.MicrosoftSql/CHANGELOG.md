@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.MicrosoftSql will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.9.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.21.0-alpha (was 0.20.1-alpha), Compze.Sql.MicrosoftSql 0.13.14-alpha (was 0.13.13-alpha), Compze.Tessaging 0.52.0-alpha (was 0.51.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.9.1-alpha
 
 - **Nothing a consumer of this package sees changed:** it names the domain database the endpoint's process lock is in, and its server, for Compze.Tessaging's refusals of an endpoint's claim.

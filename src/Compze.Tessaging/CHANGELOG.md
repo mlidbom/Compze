@@ -4,9 +4,14 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.51.1-alpha
+## 0.52.0-alpha
 
 - Compze.Threading.Interprocess now releases independently. Its 0.28.0-alpha release requires exactly Compze.Threading 0.28.0.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.13.0-alpha (was 0.12.0-alpha), Compze.Internals.SystemCE 0.36.0-internal (was 0.35.0-internal), Compze.Threading 0.28.0 (was 0.27.0-alpha), Compze.Threading.Interprocess 0.28.0-alpha (was 0.27.0-alpha), Compze.Underscore 0.7.0 (was 0.6.1-beta), Compze.Unit 0.7.0 (was 0.6.1-beta). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.17.0-alpha (was 0.16.0-alpha), Compze.DependencyInjection 0.24.0-alpha (was 0.23.0-alpha), Compze.Tessaging.Abstractions 0.26.0-alpha (was 0.25.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.51.1-alpha
+
 - **A process refused an exactly-once endpoint names the domain database the endpoint's process lock is in, and its server,** as a connection to the database names them, so that whoever reads the refusal can go straight to that server's live locks: "Endpoint 'Orders' (…) is already running in another process: its process lock in the domain database Orders on server DBSERVER1 is held for running the endpoint Orders, by process 4242 (Orders.Host) on SERVER7, since …". Each `EndpointAlreadyRunningInAnotherProcessException` names it so, those of an endpoint that hands over between processes too. They named only the holder. None names the connection string, nor anything else of it, such as a password.
 - **The refusal of an endpoint whose lock's holder recorded nothing names the second cause:** besides a process that took the lock this instant, a record that is gone, as when the domain database was emptied while the lock was held, such as by a pool that emptied the database while a test still used it. It said only the first, which misled.
 
