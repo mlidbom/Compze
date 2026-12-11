@@ -20,7 +20,7 @@
       <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingVersion)" />
+      <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingTestingVersion)" />
    </ItemGroup>
    <!-- Compze.Internals.SystemCE — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
