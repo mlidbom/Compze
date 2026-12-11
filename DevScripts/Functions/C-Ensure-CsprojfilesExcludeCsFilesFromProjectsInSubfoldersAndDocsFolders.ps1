@@ -11,8 +11,11 @@ function C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolder
       None, Content);
     - a project with _docs folders compiles none of their .cs files, while keeping them visible in Solution Explorer.
 
-    A section is rewritten where it stands, added before </Project> when it is new, and removed when nothing calls for
-    it any more. Nothing else in a .csproj is touched, and a file whose sections are already right is not written.
+    A section is rewritten where it stands, added when it is new, and removed when nothing calls for it any more. It
+    stands before the project's flex references, where it agrees with C-FlexRef-Sync, which writes the flex references
+    last: a new section goes before them, or before </Project> in a project with none, and one that stands after them
+    moves before them. Nothing else in a .csproj is touched, a file keeps its line endings, and a file whose sections are
+    already right is not written.
 
     Which projects and _docs folders there are is what git sees: the files it tracks, and the new ones it doesn't
     ignore. Build output, such as the website's _site, and folders that link to others, such as its Compze junctions,
@@ -22,8 +25,12 @@ function C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolder
     param()
 
     $maintainedBy = 'This section is automatically maintained by DevScripts\C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders.ps1'
-    $docsSectionPattern = '(?s)\r?\n[ \t]*<!-- Exclude _docs files from compilation but keep them visible\.[^>]*?-->\s*<ItemGroup>.*?</ItemGroup>'
-    $subdirectoriesSectionPattern = '(?s)\r?\n[ \t]*<!-- Exclude subdirectories that have their own \.csproj files[^>]*?-->\s*<ItemGroup>.*?</ItemGroup>'
+    # The sections are found, and written, in the .csproj's text with LF line endings.
+    $docsSectionPattern = '(?s)\n[ \t]*<!-- Exclude _docs files from compilation but keep them visible\.[^>]*?-->\s*<ItemGroup>.*?</ItemGroup>'
+    $subdirectoriesSectionPattern = '(?s)\n[ \t]*<!-- Exclude subdirectories that have their own \.csproj files[^>]*?-->\s*<ItemGroup>.*?</ItemGroup>'
+    # The first flex reference: an ItemGroup whose Condition names a FlexRef property, UsePackageReference_<package>, with
+    # the comment FlexRef writes before it. FlexRef removes each such ItemGroup at a sync, and writes them again last.
+    $firstFlexReferencePattern = '(?s)\n[ \t]*(?:<!--(?:(?!-->).)*-->\s*)?<ItemGroup Condition="[^"]*\$\(UsePackageReference_'
 
     function Get-SourceFiles {
         # The repository-relative paths, with forward slashes, of the files under src/ and test/ that git tracks and
@@ -71,22 +78,24 @@ $($lines -join "`n")
     }
 
     function Set-MaintainedSection {
-        # The content with the section that the pattern finds replaced by the new one where it stands, the new one added
-        # before </Project> if there was none, or the section removed if the new one is empty. Duplicates are removed.
+        # The content with the sections that the pattern finds removed, duplicates included, and the new one, unless it is
+        # empty, where the first of them stood. Before the first flex reference when none stood before it, or before
+        # </Project> in a project with no flex reference.
         param([string]$content, [string]$sectionPattern, [string]$section)
 
         $found = [regex]::Matches($content, $sectionPattern)
-        if ($found.Count -eq 0) {
-            if (-not $section) { return $content }
-            return $content -replace '\s*</Project>\s*$', "`n$section`n</Project>"
-        }
-
+        $place = if ($found.Count -gt 0) { $found[0].Index } else { -1 }
         for ($index = $found.Count - 1; $index -ge 0; $index--) {
-            $match = $found[$index]
-            $replacement = if ($index -eq 0 -and $section) { "`n$section" } else { '' }
-            $content = $content.Remove($match.Index, $match.Length).Insert($match.Index, $replacement)
+            $content = $content.Remove($found[$index].Index, $found[$index].Length)
         }
-        return $content
+        if (-not $section) { return $content }
+
+        # This script's here-strings have the line endings of its own checkout
+        $section = $section.Replace("`r`n", "`n")
+        $firstFlexReference = [regex]::Match($content, $firstFlexReferencePattern)
+        if ($firstFlexReference.Success -and ($place -lt 0 -or $place -gt $firstFlexReference.Index)) { $place = $firstFlexReference.Index }
+        if ($place -lt 0) { return $content -replace '\s*</Project>(\s*)$', "`n$section`n</Project>`$1" }
+        return $content.Insert($place, "`n$section")
     }
 
     function Get-ChildProjectDirectories {
@@ -134,8 +143,10 @@ $($lines -join "`n")
 
         $projectPath = Join-Path $script:CompzeRoot $projectFile
         $content = Get-Content $projectPath -Raw
-        $updated = Set-MaintainedSection -content $content -sectionPattern $docsSectionPattern -section $docsSection
+        $newline = if ($content.Contains("`r`n")) { "`r`n" } else { "`n" }
+        $updated = Set-MaintainedSection -content $content.Replace("`r`n", "`n") -sectionPattern $docsSectionPattern -section $docsSection
         $updated = Set-MaintainedSection -content $updated -sectionPattern $subdirectoriesSectionPattern -section $subdirectoriesSection
+        $updated = $updated.Replace("`n", $newline)
 
         if ($updated -cne $content) {
             Set-Content -Path $projectPath -Value $updated -NoNewline
