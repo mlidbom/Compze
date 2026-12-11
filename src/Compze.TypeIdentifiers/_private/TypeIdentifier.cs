@@ -4,9 +4,9 @@ using Compze.SystemCE;
 namespace Compze.TypeIdentifiers._private;
 
 /// <summary>
-/// Internal parse tree for an <c>AssemblyQualifiedName</c>-format string. Each subtype represents a
-/// distinct structural form and knows how to render its canonical string, resolve to a .NET
-/// <see cref="Type"/>, and transform mapped components into persisted (GUID-backed) form:
+/// Internal parse tree for an <c>AssemblyQualifiedName</c>-format string, made by <see cref="Parse"/> from a persisted string, or by
+/// <see cref="TryBuildFrom"/> from a <see cref="Type"/>. Each subtype represents a distinct structural form and knows how to render its
+/// canonical string and resolve to a .NET <see cref="Type"/>:
 /// <list type="bullet">
 ///   <item><see cref="MappedTypeIdentifier"/> — leaf type with an assigned GUID.</item>
 ///   <item><see cref="MappedGenericTypeIdentifier"/> — generic type with a mapped open generic definition.</item>
@@ -62,9 +62,6 @@ abstract class TypeIdentifier : IEquatable<TypeIdentifier>
    /// <summary>GUIDs that identify mapped leaf types anywhere in this spelling. A mapped open generic
    /// definition has its own GUID, but only leaf types can be retired.</summary>
    internal virtual IEnumerable<Guid> MappedLeafGuids => [];
-
-   /// <summary>Transforms this type identifier into persisted form, replacing mapped components with GUIDs.</summary>
-   internal abstract TypeIdentifier TransformToPersisted(ITypeMappingLookup lookup);
 
    public bool Equals(TypeIdentifier? other) => other is not null && StringRepresentation == other.StringRepresentation;
    public override bool Equals(object? obj) => Equals(obj as TypeIdentifier);

@@ -108,13 +108,6 @@ sealed class TypeNameMapper : ITypeMappingLookup
       return true;
    }
 
-   /// <summary>
-   /// Given a raw <c>AssemblyQualifiedName</c>, produce the persisted string with mapped components replaced by GUIDs —
-   /// the serialize direction of <see cref="GetTypeFromPersistedString"/>.
-   /// </summary>
-   internal string GetPersistedStringFromAssemblyQualifiedName(string assemblyQualifiedName) =>
-      TypeIdentifier.Parse(assemblyQualifiedName).TransformToPersisted(this).StringRepresentation;
-
    /// <summary>The identifier of <paramref name="type"/>, built from the <see cref="Type"/> itself: see <see cref="TypeIdentifier.TryBuildFrom"/>.<br/>
    /// False, with <paramref name="whyNone"/>, also where nothing reading stored data could build it: see <see cref="TypesNoReaderCanBuild"/>.</summary>
    bool TryBuildId(Type type, [NotNullWhen(true)] out TypeIdentifier? identifier, [NotNullWhen(false)] out string? whyNone)

@@ -17,20 +17,4 @@ sealed class StableLeafTypeIdentifier(string typeName, string assemblyName) : Ty
       type = StableTypeName.Resolve(TypeName, AssemblyName);
       return type != null;
    }
-
-   internal override TypeIdentifier TransformToPersisted(ITypeMappingLookup lookup)
-   {
-      var leafType = StableTypeName.Resolve(TypeName, AssemblyName);
-      if(leafType != null)
-      {
-         if(lookup.TryGetLeafTypeGuid(leafType, out var guid))
-            return new MappedTypeIdentifier(guid);
-
-         if(lookup.IsStableType(leafType))
-            return this;
-      }
-
-      throw new InvalidOperationException(
-         $"Type '{TypeName}' from assembly '{AssemblyName}' is not mapped and its assembly is not registered as stable.");
-   }
 }

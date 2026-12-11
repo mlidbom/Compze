@@ -234,42 +234,42 @@ public class TypeNameMapper_specification
 
       [XF] public void serialize_then_deserialize_mapped_leaf()
       {
-         var persisted = _mapper.GetPersistedStringFromAssemblyQualifiedName(typeof(TestEntity).AssemblyQualifiedName!);
+         var persisted = _mapper.GetId(typeof(TestEntity)).StringRepresentation;
          var resolved = _mapper.GetTypeFromPersistedString(persisted);
          resolved.Must().Be(typeof(TestEntity));
       }
 
       [XF] public void serialize_then_deserialize_stable_leaf()
       {
-         var persisted = _mapper.GetPersistedStringFromAssemblyQualifiedName(typeof(string).AssemblyQualifiedName!);
+         var persisted = _mapper.GetId(typeof(string)).StringRepresentation;
          var resolved = _mapper.GetTypeFromPersistedString(persisted);
          resolved.Must().Be(typeof(string));
       }
 
       [XF] public void serialize_then_deserialize_generic_with_mapped_arg()
       {
-         var persisted = _mapper.GetPersistedStringFromAssemblyQualifiedName(typeof(List<TestEntity>).AssemblyQualifiedName!);
+         var persisted = _mapper.GetId(typeof(List<TestEntity>)).StringRepresentation;
          var resolved = _mapper.GetTypeFromPersistedString(persisted);
          resolved.Must().Be(typeof(List<TestEntity>));
       }
 
       [XF] public void serialize_then_deserialize_nested_generic()
       {
-         var persisted = _mapper.GetPersistedStringFromAssemblyQualifiedName(typeof(Dictionary<string, List<TestEntity>>).AssemblyQualifiedName!);
+         var persisted = _mapper.GetId(typeof(Dictionary<string, List<TestEntity>>)).StringRepresentation;
          var resolved = _mapper.GetTypeFromPersistedString(persisted);
          resolved.Must().Be(typeof(Dictionary<string, List<TestEntity>>));
       }
 
       [XF] public void serialize_then_deserialize_array_of_mapped_type()
       {
-         var persisted = _mapper.GetPersistedStringFromAssemblyQualifiedName(typeof(TestEntity[]).AssemblyQualifiedName!);
+         var persisted = _mapper.GetId(typeof(TestEntity[])).StringRepresentation;
          var resolved = _mapper.GetTypeFromPersistedString(persisted);
          resolved.Must().Be(typeof(TestEntity[]));
       }
 
       [XF] public void serialize_then_deserialize_mapped_open_generic()
       {
-         var persisted = _mapper.GetPersistedStringFromAssemblyQualifiedName(typeof(TestGenericEntity<TestEntity>).AssemblyQualifiedName!);
+         var persisted = _mapper.GetId(typeof(TestGenericEntity<TestEntity>)).StringRepresentation;
          var resolved = _mapper.GetTypeFromPersistedString(persisted);
          resolved.Must().Be(typeof(TestGenericEntity<TestEntity>));
       }
@@ -282,7 +282,7 @@ public class TypeNameMapper_specification
    public class persisting_an_array_of_a_generic_that_has_a_mapped_type_argument : TypeNameMapper_specification
    {
       readonly TypeNameMapper _mapper = CreateMapper();
-      string Persist(Type type) => _mapper.GetPersistedStringFromAssemblyQualifiedName(type.AssemblyQualifiedName!);
+      string Persist(Type type) => _mapper.GetId(type).StringRepresentation;
 
       public class that_is_single_dimensional : persisting_an_array_of_a_generic_that_has_a_mapped_type_argument
       {
