@@ -4,9 +4,13 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.18.4-alpha
+## 0.19.0-alpha
 
 - **Built against the Threading family 0.27.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.22.0-alpha (was 0.21.0-alpha), Compze.Internals.SystemCE 0.34.0-internal (was 0.33.0-internal), Compze.Threading 0.27.0-alpha (was 0.26.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.18.4-alpha
+
 - **A call to the database that took two seconds or more says so in the log, as a warning:** a connection's open, naming the server and the database; a statement, naming the server, the database and the statement, shortened to 300 characters on one line; and a query, timed until its result began to arrive, not through its caller's read of it, which may be long by design, such as a memory image reloading every row. Each says how long it took. A call takes milliseconds while its server is well; one that took seconds, such as on a server that stalled on its disk, ate much of the time of whatever waited for it, such as a test or a delivery, and nothing said so. A call that throws says nothing more: its exception tells. No parameter's value is logged. A test database pool's open includes reserving its database.
 - **Internal: a query whose result Compze reads runs as an operation of its own, `UseReader` and `ReadRows`,** beside the statements `UseCommand` runs: the one place a reader executes, which a code policy holds Compze's libraries to. Nothing else a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.33.0-internal (was 0.32.0-internal). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

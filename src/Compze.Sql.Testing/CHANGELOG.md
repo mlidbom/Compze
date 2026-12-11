@@ -4,9 +4,14 @@ All notable changes to Compze.Sql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.13.4-alpha
+## 0.14.0-alpha
 
 - **Uses DbPool 0.33.0-alpha,** whose client says what it saw when a request to the DbPool service got no answer: that it connected and sent the request, and that no answer came within 45 seconds. It no longer guesses that an older service or another program listens there. [DbPool 0.32.0-alpha release notes](https://github.com/mlidbom/Compze.DbPool/releases/tag/v0.32.0-alpha), [0.33.0-alpha](https://github.com/mlidbom/Compze.DbPool/releases/tag/v0.33.0-alpha).
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.33.0-alpha (was 0.31.1-alpha), Compze.DependencyInjection 0.22.0-alpha (was 0.21.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.19.0-alpha (was 0.18.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.13.4-alpha
+
 - **Internal: a test database pool's connections open through Compze.Sql.Common's `ConnectionSource.Open`,** which says in the log when an open, its database's reservation included, took two seconds or more. Nothing else a consumer of this package sees changed.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.18.4-alpha (was 0.18.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

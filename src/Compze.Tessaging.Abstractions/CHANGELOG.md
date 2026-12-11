@@ -4,9 +4,13 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.23.0-alpha
+## 0.24.0-alpha
 
 - **Built against the Threading family 0.27.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.15.0-alpha (was 0.14.0-alpha), Compze.Internals.SystemCE 0.34.0-internal (was 0.33.0-internal), Compze.Threading 0.27.0-alpha (was 0.26.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.23.0-alpha
+
 - **New: `INonTransactionalTypermediaTommand` and `INonTransactionalTypermediaTommand<TResult>`, with the base classes `Remotable.NonTransactional.Tommands.TypermediaTommand` and `TypermediaTommand<TResult>`: a typermedia tommand whose handler runs outside any transaction or unit of work,** for a tommand that acts outside the database, such as starting a process or running Git. Compze.Tessaging serves it.
 - **New: `IRemotableTypermediaTommand` and `IRemotableTypermediaTommand<TResult>`, the common base of `IAtMostOnceTypermediaTommand` and `INonTransactionalTypermediaTommand`:** what a typermedia navigator posts.
 - **Breaking: `NavigationSpecification.Post` and `NavigationSpecification<TResult>.Post` take an `IRemotableTypermediaTommand`,** instead of an `IAtMostOnceTypermediaTommand`, so that a navigation can post either kind. Code that posts compiles unchanged; code compiled against an earlier version that calls them must be compiled again.
