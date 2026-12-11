@@ -78,6 +78,8 @@ public class A_tevent_classs_property
    [InlineData("public string Stored { get; private set; } = value;", "string IUserTevent.Renamed.Name { get => Stored; }")]
    [InlineData("public string Stored { get; init; } = value;", "public string Name { get { return Stored; } }")]
    [InlineData("public string Stored { get; } = value;", "public string Name => Stored == \"\" ? \"none\" : Stored;")]
+   [InlineData("public string Stored { get; } = value;", "public string Name => Stored switch { \"\" => \"none\", _ => Stored };")]
+   [InlineData("public string Stored { get; } = value;", "public string Name { get { var stored = Stored; return stored is not null ? stored : \"none\"; } }")]
    public async Task computed_from_a_read_back_property_and_constants_gets_no_warning(string storage, string implementation) =>
       (await AUserWhoseRenamedClassIs($"public class Renamed(string value) : UserTevent, IUserTevent.Renamed {{ {storage} {implementation} }}").Warnings())
      .Must().BeEmpty();
@@ -94,6 +96,7 @@ public class A_tevent_classs_property
    [InlineData("public string Name => Stored; public string Stored => pending;")]
    [InlineData("public string Name => Stored; public static string Stored { get; set; } = \"\";")]
    [InlineData("public string Name => Stored.Trim(); public string Stored { get; } = pending;")]
+   [InlineData("public string Name => Stored ?? pending; public string? Stored { get; }")]
    public async Task depending_on_a_constructor_parameter_of_another_name_a_property_that_is_not_read_back_or_a_call_still_warns(string implementation) =>
       (await AUserWhoseRenamedClassIs($"public class Renamed(string pending) : UserTevent, IUserTevent.Renamed {{ {implementation} }}").Warnings())
      .Must().SequenceEqual(["CompzeTeventive0016 at Name"]);

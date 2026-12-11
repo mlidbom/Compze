@@ -30,7 +30,9 @@ static class TeventPropertyGetter
          IPropertyReferenceOperation { Instance: IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance } } reference =>
             PropertiesTheSerializerReadsBack.Includes(reference.Property, tevent),
          ILocalReferenceOperation => true,
-         IBlockOperation or IReturnOperation or IConditionalOperation or ICoalesceOperation or IParenthesizedOperation
+         IBlockOperation or IReturnOperation or IConditionalOperation or ICoalesceOperation { ValueConversion.IsUserDefined: false } or IParenthesizedOperation
+         or IIsPatternOperation or IConstantPatternOperation or INegatedPatternOperation or IBinaryPatternOperation or IRelationalPatternOperation
+         or ISwitchExpressionOperation or ISwitchExpressionArmOperation or IDiscardPatternOperation
          or IVariableDeclarationGroupOperation or IVariableDeclarationOperation or IVariableDeclaratorOperation or IVariableInitializerOperation
          or IConversionOperation { OperatorMethod: null } or IBinaryOperation { OperatorMethod: null } or IUnaryOperation { OperatorMethod: null } =>
             operation.ChildOperations.All(it => ReadsOnlyStoredValues(it, tevent)),
