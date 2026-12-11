@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.24.2-alpha
+
+- **A memory image refused the domain database's tables names the database they are in, and its server,** as a connection to the database names them, so that whoever reads the refusal can go straight to that server's live locks: "The memory image state store kept in the tables of the domain database Orders on server DBSERVER1 is held by another, …". A batch refused the tables, by `ITaggregateTables.RunHoldingTheTablesAsync`, names them the same way. Both refusals said only "the domain database's tables". Neither names the connection string, nor anything else of it, such as a password.
+
 ## 0.24.1-alpha
 
 - **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the

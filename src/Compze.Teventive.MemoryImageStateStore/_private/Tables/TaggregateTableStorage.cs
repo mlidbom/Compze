@@ -25,6 +25,10 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    ///<summary>Where the store is kept, as the store's messages name it.</summary>
    internal const string WhereItIsKept = "the domain database's tables";
 
+   ///<summary>Where the store is kept, as its refusals name it: in the tables of <paramref name="theDatabase"/>, as<br/>
+   /// <see cref="IMemoryImageStateStoreSqlLayer.TheDatabase"/> names it, such as <c>the tables of the domain database Orders on server DBSERVER1</c>.</summary>
+   internal static string WhereItIsKeptIn(string theDatabase) => $"the tables of the domain database {theDatabase}";
+
    readonly IMemoryImageStateStoreSqlLayer _sqlLayer;
    readonly SnapshotJson _snapshotJson;
    readonly TaggregateClassNames _classNames;
@@ -110,10 +114,10 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    static void InATransactionOfItsOwn(Action read) => TransactionScopeCe.Execute(read, TransactionScopeOption.RequiresNew);
 
    ///<summary>Takes the domain database's process lock on the tables, for the first load, waiting at most as long as declared for another<br/>
-   /// memory image to release it, or throws that memory image's refusal.</summary>
+   /// memory image to release it, or throws the refusal, which names the database and the holder.</summary>
    IDisposable TakeTheTablesLock() =>
       _sqlLayer.TryTakeTablesLock(StorageHeldByAnother.PurposeOfTheLock(WhereItIsKept), _waitForTheTables, RecordThatTheTablesLockWasLost, generation => _ownershipGeneration = generation)
-   ?? throw StorageHeldByAnother.Refusal(WhereItIsKept, _sqlLayer.TablesLockHolder(), _waitForTheTables);
+   ?? throw StorageHeldByAnother.Refusal(WhereItIsKeptIn(_sqlLayer.TheDatabase()), _sqlLayer.TablesLockHolder(), _waitForTheTables);
 
    void RecordThatTheTablesLockWasLost(Exception sessionDeath)
    {

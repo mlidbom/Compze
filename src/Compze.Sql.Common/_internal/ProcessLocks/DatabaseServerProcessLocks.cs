@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Transactions;
-using Compze.Internals.SystemCE;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Threading.Tasks;
 using Compze.Sql.Common._private.ProcessLocks;
@@ -151,7 +150,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          var ask = TheHoldOfTheLockOn(asking, askingLockName, sessionDeath => theAsksSessionDied = sessionDeath);
          await using(ask.caf()) await failures.RunAsync(async () => taken = await SessionThatTookTheLockAsync(lockName, purpose, waitTimeout, cancellationToken).caf()).caf();
       }).caf();
-      if(theAsksSessionDied is {} sessionDeath) failures.Add(TheAskMayStillBeHeld(sessionDeath));
+      if(theAsksSessionDied is {} howTheAsksSessionDied) failures.Add(TheAskMayStillBeHeld(howTheAsksSessionDied));
       if(failures.Count != 0 && taken is {} takenButNotHandedOut) await failures.RunAsync(() => _sessionsThatHoldLocks.ThrowAwayAsync(takenButNotHandedOut).AsTask()).caf();
       failures.ThrowIfAny($"Taking the database process lock \"{lockName}\" asking its holder to let go of it failed in several of its steps: waiting for the lock, ending the ask, and throwing away the session that took the lock.");
       return taken;
@@ -318,6 +317,26 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          await using(session.caf()) return await HolderOfAsync(session, lockName, CancellationToken.None).caf();
       }).caf();
    }
+
+   ///<remarks>On a session of the locks' own pool, outside any ambient transaction, as <see cref="HolderOf"/> reads: a take can be refused<br/>
+   /// inside a unit of work.</remarks>
+   public string TheirDatabase() =>
+      TransactionScopeCe.Execute(() =>
+      {
+         using var session = _sessionsThatHoldLocks.Open();
+         return DatabaseOf(session);
+      }, TransactionScopeOption.Suppress);
+
+   ///<remarks>On a session of the locks' own pool, outside any ambient transaction, as <see cref="HolderOfAsync(string)"/> reads.</remarks>
+   public async Task<string> TheirDatabaseAsync() =>
+      await TransactionScopeCe.SuppressAmbientAsync(async () =>
+      {
+         var session = await _sessionsThatHoldLocks.OpenAsync(CancellationToken.None).caf();
+         await using(session.caf()) return DatabaseOf(session);
+      }).caf();
+
+   ///<summary>The database <paramref name="session"/> is connected to, and its server, as the session names them: see <see cref="TheirDatabase"/>.</summary>
+   static string DatabaseOf(TConnection session) => $"{session.Database} on server {session.DataSource}";
 
    ///<summary>The holder of the lock named <paramref name="lockName"/>, as the holder table records it, read on <paramref name="session"/>.<br/>
    /// <paramref name="cancellationToken"/> cuts the read short.</summary>

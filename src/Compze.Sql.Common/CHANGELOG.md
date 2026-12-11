@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.19.1-alpha
+
+- **Nothing a consumer of this package sees changed:** a database's process locks name the database they are in, and its server, for Compze.Teventive.MemoryImageStateStore's refusals of its tables.
+
 ## 0.19.0-alpha
 
 - **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the

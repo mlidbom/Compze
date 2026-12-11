@@ -67,4 +67,12 @@ interface IDatabaseProcessLocks
 
    ///<summary>As <see cref="HolderOf"/>, holding no thread while it reads.</summary>
    Task<string?> HolderOfAsync(string lockName);
+
+   ///<summary>The database the locks are in, and its server, as a connection to it names them, such as <c>Orders on server DBSERVER1</c>:<br/>
+   /// for a refusal of a lock to name, so that whoever reads it can go straight to that server's live locks. Neither the connection<br/>
+   /// string nor anything else of it, such as a password.</summary>
+   string TheirDatabase();
+
+   ///<summary>As <see cref="TheirDatabase"/>, holding no thread while it opens its connection.</summary>
+   Task<string> TheirDatabaseAsync();
 }

@@ -165,7 +165,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
       }
 
       [PCT] public void a_memory_images_first_use_fails_saying_another_holds_the_tables() =>
-         _theMemoryImagesRefusal.Message.Must().Contain("The memory image state store kept in the domain database's tables is held by another");
+         _theMemoryImagesRefusal.Message.Must().Contain("The memory image state store kept in the tables of the domain database ").Contain(" is held by another");
 
       [PCT] public void the_memory_images_refusal_names_the_batchs_purpose_and_its_process() => _theMemoryImagesRefusal.Message.Must().Contain(HolderNamed(Purpose));
 
@@ -259,6 +259,9 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
 
       [PCT] public void the_batch_fails_naming_the_memory_image_and_its_process() =>
          _refusal.Message.Must().Contain(HolderNamed("the memory image state store kept in the domain database's tables"));
+
+      [PCT] public void the_batchs_refusal_names_the_domain_database_holding_the_tables_and_its_server_as_a_connection_to_it_names_them() =>
+         _refusal.Message.Must().Contain($"kept in the tables of the domain database {TheDatabase.NameOnItsServer()} is held by another, which the batch for {Purpose} waited");
 
       [PCT] public void the_batch_doesnt_run() => _theBatchRan.Must().BeFalse();
 

@@ -17,13 +17,13 @@ sealed class TaggregateTables : ITaggregateTables
    public async Task RunHoldingTheTablesAsync(string purpose, WaitTimeout waitingAtMost, Func<DbConnection, CancellationToken, Task> batch, CancellationToken cancellationToken = default)
    {
       if(!await _sqlLayer.TryRunHoldingTheTablesLockAsync(purpose, waitingAtMost, session => batch(session, cancellationToken), cancellationToken).caf())
-         throw Refusal(purpose, await _sqlLayer.TablesLockHolderAsync().caf(), waitingAtMost);
+         throw Refusal(purpose, await _sqlLayer.TheDatabaseAsync().caf(), await _sqlLayer.TablesLockHolderAsync().caf(), waitingAtMost);
    }
 
-   ///<summary>The refusal of the batch for <paramref name="purpose"/>, which waited <paramref name="waited"/> for the tables, which another still<br/>
-   /// holds: <paramref name="holder"/>, as that holder recorded itself as it took their lock.</summary>
-   static TimeoutException Refusal(string purpose, string? holder, WaitTimeout waited) =>
-      new($"The memory image state store kept in {TaggregateTableStorage.WhereItIsKept} is held by another, which the batch for {purpose} waited {waited} for to release it: "
+   ///<summary>The refusal of the batch for <paramref name="purpose"/>, which waited <paramref name="waited"/> for the tables in<br/>
+   /// <paramref name="theDatabase"/>, which another still holds: <paramref name="holder"/>, as that holder recorded itself as it took their lock.</summary>
+   static TimeoutException Refusal(string purpose, string theDatabase, string? holder, WaitTimeout waited) =>
+      new($"The memory image state store kept in {TaggregateTableStorage.WhereItIsKeptIn(theDatabase)} is held by another, which the batch for {purpose} waited {waited} for to release it: "
         + $"its lock is held {StorageHeldByAnother.AsRecorded(holder)}. The batch didn't run. "
         + "One memory image at a time uses the tables, from its first load until its container is disposed, and a batch holds them while it runs.");
 }
