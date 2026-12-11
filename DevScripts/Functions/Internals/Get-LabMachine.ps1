@@ -25,7 +25,7 @@ function Get-LabMachine {
         Name                = $name
         LabFolder           = $labFolder
         MachineFolder       = Join-Path $labFolder "virtual-machines\$name"
-        GuestCredentialPath = Join-Path $labFolder 'guest-credential.xml'
+        GuestCredentialPath = Join-Path $labFolder 'guest-credential.json'
         BaselineCheckpoint  = 'baseline'
         GuestComputerName   = 'COMPZE-W11-24H2'
         Switch              = 'Lab NAT'
