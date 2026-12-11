@@ -4,6 +4,11 @@ All notable changes to Compze.Internals.Logging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.13.0-alpha
+
+- The minimum Compze.Underscore version is now its first release without a pre-release marker, 0.7.0.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.SystemCE 0.36.0-internal (was 0.35.0-internal), Compze.Underscore 0.7.0 (was 0.6.1-beta). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.12.0-alpha
 
 - **Built against Compze.Contracts 0.8.0,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.

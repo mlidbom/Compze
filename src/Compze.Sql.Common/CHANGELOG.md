@@ -4,6 +4,11 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.21.0-alpha
+
+- Compze.Threading now releases independently of Compze.Threading.Interprocess. If you also use Interprocess, pair its 0.28.0-alpha release with Threading 0.28.0.
+- **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.24.0-alpha (was 0.23.0-alpha), Compze.Internals.Logging 0.13.0-alpha (was 0.12.0-alpha), Compze.Internals.SystemCE 0.36.0-internal (was 0.35.0-internal), Compze.Threading 0.28.0 (was 0.27.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.20.1-alpha
 
 - **A process that asks for a lock and has no record of itself as the asker is named with both causes,** as Compze.Tessaging's log names the asker when an exactly-once endpoint hands itself over: besides one that asked this instant, a record that is gone, as when the database was emptied while it asked, such as by a pool that emptied the database while a test still used it. It said only the first, which misled.
