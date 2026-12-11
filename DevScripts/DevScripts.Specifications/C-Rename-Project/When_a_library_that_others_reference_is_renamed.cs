@@ -9,6 +9,7 @@ namespace DevScripts.Specifications.C_Rename_Project;
 /// Compze.Library.Specifications uses its internals. Compze.Library.slnx holds it and its specifications, and Compze.Application.slnx<br/>
 /// holds Compze.Application alone. FlexRef is synced. C-Rename-Project renames Compze.Library to Compze.Renamed.
 /// </summary>
+[ChecksTheRepositoryAfterTheCommand]
 public class When_a_library_that_others_reference_is_renamed : DevScriptsCommandSpecification
 {
    const string OldProjectFile = "src/Compze.Library/Compze.Library.csproj";

@@ -12,7 +12,8 @@ public abstract class DevScriptsCommandSpecification : ScenarioSpecification<Sce
    /// <summary>The command the scenario runs, such as <c>C-Rename-Project -Old Compze.Library -New Compze.Renamed</c>.</summary>
    protected abstract string CommandLine { get; }
 
-   protected override CommandOutcome Run(ScenarioRepository repository) => new(repository, CommandLine);
+   protected override CommandOutcome Run(ScenarioRepository repository) =>
+      new(repository, CommandLine, checksTheRepositoryAfterTheCommand: GetType().IsDefined(typeof(ChecksTheRepositoryAfterTheCommandAttribute), inherit: false));
 
    /// <summary>The text of the file at <paramref name="path"/> after the command, with its lines ending in <c>\n</c>.</summary>
    protected string TextOf(string path) => Outcome.Repository.TextOf(path);

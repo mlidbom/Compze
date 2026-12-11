@@ -9,6 +9,7 @@ namespace DevScripts.Specifications.C_Delete_Project;
 /// Compze.Library.Testing's. Each is in a solution folder of its own in Compze.AllProjects.slnx, and Compze.Library.slnx holds<br/>
 /// Compze.Library and Compze.Library.Testing. FlexRef is synced. C-Delete-Project deletes Compze.Library.Testing.
 /// </summary>
+[ChecksTheRepositoryAfterTheCommand]
 public class When_a_library_that_another_references_is_deleted : DevScriptsCommandSpecification
 {
    const string ApplicationProjectFile = "src/Compze.Application/Compze.Application.csproj";
@@ -84,6 +85,7 @@ public class When_a_library_that_another_references_is_deleted : DevScriptsComma
    }
 
    /// <summary>Compze.Core is in the repository too, and <c>-ReplaceReferencesWith Compze.Core</c> names it.</summary>
+   [ChecksTheRepositoryAfterTheCommand]
    public class and_ReplaceReferencesWith_names_another_library : When_a_library_that_another_references_is_deleted
    {
       public and_ReplaceReferencesWith_names_another_library() => Given(repository =>

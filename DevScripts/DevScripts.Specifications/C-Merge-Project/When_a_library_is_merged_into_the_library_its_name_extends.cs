@@ -10,6 +10,7 @@ namespace DevScripts.Specifications.C_Merge_Project;
 /// Compze.Application references both it and Compze.Library. Compze.Library.slnx holds Compze.Library, it and the specifications.<br/>
 /// FlexRef is synced. C-Merge-Project merges it into its parent by name, Compze.Library.
 /// </summary>
+[ChecksTheRepositoryAfterTheCommand]
 public class When_a_library_is_merged_into_the_library_its_name_extends : DevScriptsCommandSpecification
 {
    const string LibraryProjectFile = "src/Compze.Library/Compze.Library.csproj";
@@ -102,6 +103,7 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
    }
 
    /// <summary><c>-Folder Testing</c> names a folder of the library's for its files.</summary>
+   [ChecksTheRepositoryAfterTheCommand]
    public class and_Folder_names_a_folder_for_its_files : When_a_library_is_merged_into_the_library_its_name_extends
    {
       protected override string CommandLine => "C-Merge-Project -Project Compze.Library.Testing -Folder Testing";
@@ -113,6 +115,7 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
    }
 
    /// <summary><c>-Into Compze.Core -Folder Testing</c> names another library to merge it into, and a folder of that library's for its files.</summary>
+   [ChecksTheRepositoryAfterTheCommand]
    public class and_Into_names_another_library : When_a_library_is_merged_into_the_library_its_name_extends
    {
       protected override string CommandLine => "C-Merge-Project -Project Compze.Library.Testing -Into Compze.Core -Folder Testing";
@@ -132,6 +135,7 @@ public class When_a_library_is_merged_into_the_library_its_name_extends : DevScr
    }
 
    /// <summary>It has a changelog and a readme, which say what its package was and did.</summary>
+   [ChecksTheRepositoryAfterTheCommand]
    public class and_it_has_a_changelog_and_a_readme : When_a_library_is_merged_into_the_library_its_name_extends
    {
       public and_it_has_a_changelog_and_a_readme() => Given(repository =>

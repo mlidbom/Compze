@@ -9,6 +9,7 @@ namespace DevScripts.Specifications.C_Ensure_CsprojfilesExcludeCsFilesFromProjec
 /// that it must not compile. Its project file has no section that excludes the example yet. The csproj check,<br/>
 /// C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders, runs.
 /// </summary>
+[ChecksTheRepositoryAfterTheCommand]
 public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsCommandSpecification
 {
    const string LibraryProjectFile = "src/Compze.Library/Compze.Library.csproj";
@@ -73,6 +74,7 @@ public class When_a_library_has_a_docs_folder_and_a_flex_reference : DevScriptsC
    }
 
    /// <summary>The library's project file has the section, after its flex reference, where the csproj check put a new section before 2026-12-11.</summary>
+   [ChecksTheRepositoryAfterTheCommand]
    public class and_its_docs_section_stands_after_its_flex_reference : When_a_library_has_a_docs_folder_and_a_flex_reference
    {
       public and_its_docs_section_stands_after_its_flex_reference() => Given(repository =>

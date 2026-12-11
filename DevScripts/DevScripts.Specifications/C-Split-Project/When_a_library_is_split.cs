@@ -9,6 +9,7 @@ namespace DevScripts.Specifications.C_Split_Project;
 /// references it. Compze.Library.slnx holds Compze.Library. FlexRef is synced. C-Split-Project splits Compze.Library.Testing off<br/>
 /// Compze.Library, with <c>-SplitProjectReferencesSourceProject</c>.
 /// </summary>
+[ChecksTheRepositoryAfterTheCommand]
 public class When_a_library_is_split : DevScriptsCommandSpecification
 {
    const string SplitProjectFile = "src/Compze.Library.Testing/Compze.Library.Testing.csproj";
@@ -81,6 +82,7 @@ public class When_a_library_is_split : DevScriptsCommandSpecification
    }
 
    /// <summary><c>-SourceProjectReferencesSplitProject</c> in place of <c>-SplitProjectReferencesSourceProject</c>: the library is to reference the split library.</summary>
+   [ChecksTheRepositoryAfterTheCommand]
    public class and_the_library_is_to_reference_the_split_library : When_a_library_is_split
    {
       protected override string CommandLine => "C-Split-Project -SourceProject Compze.Library -SplitProject Compze.Library.Testing -SourceProjectReferencesSplitProject";

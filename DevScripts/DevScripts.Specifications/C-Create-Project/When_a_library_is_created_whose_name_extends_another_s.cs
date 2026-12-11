@@ -9,6 +9,7 @@ namespace DevScripts.Specifications.C_Create_Project;
 /// its own, Compze.Library.slnx and Compze.Other.slnx. FlexRef is synced. C-Create-Project creates Compze.Library.Testing, whose<br/>
 /// neighbour, the sproj whose name shares the most leading parts with its name, is Compze.Library.
 /// </summary>
+[ChecksTheRepositoryAfterTheCommand]
 public class When_a_library_is_created_whose_name_extends_another_s : DevScriptsCommandSpecification
 {
    public When_a_library_is_created_whose_name_extends_another_s() => Given(repository =>
