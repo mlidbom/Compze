@@ -1,6 +1,8 @@
+using Compze.Tests.Infrastructure.ConsumerProjects;
+
 namespace Compze.TypeIdentifiers.Specifications.TestInfrastructure;
 
-/// <summary>The files of type mappers that a consumer writes, for <see cref="ConsumerAssembly"/>, each in the namespace <c>Consumer</c>.</summary>
+/// <summary>The files of type mappers that a consumer writes, for <see cref="ConsumerProject"/>, each in the namespace <c>Consumer</c>.</summary>
 static class TypeMappers
 {
    /// <summary>

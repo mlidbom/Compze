@@ -2,5 +2,6 @@
   <Project Path="src/Compze.TypeIdentifiers.Analyzers/Compze.TypeIdentifiers.Analyzers.csproj" />
   <Project Path="src/Compze.TypeIdentifiers.CodeFixes/Compze.TypeIdentifiers.CodeFixes.csproj" />
   <Project Path="src/Compze.TypeIdentifiers/Compze.TypeIdentifiers.csproj" />
+  <Project Path="test/Compze.Tests.Infrastructure.ConsumerProjects/Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
   <Project Path="test/Compze.TypeIdentifiers.Specifications/Compze.TypeIdentifiers.Specifications.csproj" />
 </Solution>

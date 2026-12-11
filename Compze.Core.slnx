@@ -140,6 +140,7 @@
       <Project Path="test/Compze.Tests.Benchmarks/Compze.Tests.Benchmarks.csproj" />
       <Project Path="test/Compze.Tests.Common/Compze.Tests.Common.csproj" />
       <Project Path="test/Compze.Tests.Infrastructure/Compze.Tests.Infrastructure.csproj" />
+      <Project Path="test/Compze.Tests.Infrastructure.ConsumerProjects/Compze.Tests.Infrastructure.ConsumerProjects.csproj" />
       <Project Path="test/Compze.Tests.Integration/Compze.Tests.Integration.csproj" />
       <Project Path="test/Compze.Tests.Performance.Internals/Compze.Tests.Performance.Internals.csproj" />
       <Project Path="test/Compze.Tests.SameMachine.EndpointHostProcess/Compze.Tests.SameMachine.EndpointHostProcess.csproj" />
