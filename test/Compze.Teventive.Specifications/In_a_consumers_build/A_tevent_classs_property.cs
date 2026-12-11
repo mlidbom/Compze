@@ -90,6 +90,49 @@ public class A_tevent_classs_property
      .Must().BeEmpty();
 
    [Theory]
+   [InlineData("public string Name => Request.Details.Label!;")]
+   [InlineData("string IUserTevent.Renamed.Name => Request?.Details.Label ?? \"unknown\";")]
+   public async Task following_a_chain_of_read_back_properties_gets_no_warning(string getter) =>
+      (await AUserWhoseRenamedClassIs($$"""
+                                        public sealed record DetailsOfRename(string? Label);
+                                        public sealed record RenameRequest(DetailsOfRename Details);
+                                        public class Renamed(RenameRequest request) : UserTevent, IUserTevent.Renamed
+                                        {
+                                           public RenameRequest Request { get; } = request;
+                                           {{getter}}
+                                        }
+                                        """).Warnings())
+     .Must().BeEmpty();
+
+   [Theory]
+   [InlineData("request.Stored")]
+   [InlineData("Request.Computed")]
+   [InlineData("Request.ComputedDetails.Stored")]
+   [InlineData("Request.Stored.Trim()")]
+   [InlineData("Request.Change().Stored")]
+   public async Task following_a_chain_with_an_unstored_link_or_a_call_still_warns(string expression) =>
+      (await AUserWhoseRenamedClassIs($$"""
+                                        public class RenameRequest
+                                        {
+                                           public string Stored { get; init; } = "";
+                                           public string Computed => Stored;
+                                           public RenameRequest ComputedDetails => this;
+                                           public RenameRequest Change() => this;
+                                        }
+                                        public class Renamed(RenameRequest request) : UserTevent, IUserTevent.Renamed
+                                        {
+                                           public RenameRequest Request { get; } = request;
+                                           public string Name => {{expression}};
+                                        }
+                                        """).Warnings())
+     .Must().SequenceEqual(["CompzeTeventive0016 at Name"]);
+
+   [XF] public async Task following_a_stored_timestamp_to_its_computed_Date_still_warns() =>
+      (await AUserWhoseRenamedClassIs("public class Renamed(System.DateTime at) : UserTevent, IUserTevent.Renamed { public System.DateTime At { get; } = at; public System.DateTime Name => At.Date; }",
+                                      propertyType: "System.DateTime").Warnings())
+     .Must().SequenceEqual(["CompzeTeventive0016 at Name"]);
+
+   [Theory]
    [InlineData("public string Name => pending;")]
    [InlineData("string IUserTevent.Renamed.Name => pending;")]
    [InlineData("public string Name => Stored; private string Stored { get; } = pending;")]

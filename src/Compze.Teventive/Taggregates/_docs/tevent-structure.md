@@ -186,8 +186,10 @@ The original name is lost. A public get-only auto-property, `public string Name 
 
 Compze restores public properties with a setter (including a private setter or an init accessor), get-only auto-properties,
 and properties bound by name to a parameter of the constructor it uses. A getter that reads only those properties and
-constants can reproduce its value on read-back. For example, `BegunAt => At` needs only the stored `At`. A getter that
-returns a literal, `null`, `default`, an enum member or an empty collection (`[]`) also needs no stored value.
+constants can reproduce its value on read-back. For example, `BegunAt => At` needs only the stored `At`.
+For `BegunAt => Task.GivenAt`, the serializer must restore both `Task` on the tevent and `GivenAt` on that task.
+A method call or a computed member such as `At.Date` still warns. A getter that returns a literal, `null`, `default`,
+an enum member or an empty collection (`[]`) also needs no stored value.
 
 Compze skips explicit interface implementations when it writes a tevent. The same getter rule applies to them.
 In the second example, the class itself is called `Name`, so C# requires the interface property `Name` to be explicit.

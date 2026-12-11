@@ -27,10 +27,10 @@ static class TeventPropertyGetter
       return operation switch
       {
          IDefaultValueOperation or ICollectionExpressionOperation { Elements.IsEmpty: true } => true,
-         IPropertyReferenceOperation { Instance: IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance } } reference =>
-            PropertiesTheSerializerReadsBack.Includes(reference.Property, tevent),
-         ILocalReferenceOperation => true,
+         IPropertyReferenceOperation reference => ReadsStoredProperty(reference, tevent),
+         ILocalReferenceOperation or IConditionalAccessInstanceOperation => true,
          IBlockOperation or IReturnOperation or IConditionalOperation or ICoalesceOperation { ValueConversion.IsUserDefined: false } or IParenthesizedOperation
+         or IConditionalAccessOperation
          or IIsPatternOperation or IConstantPatternOperation or INegatedPatternOperation or IBinaryPatternOperation or IRelationalPatternOperation
          or ISwitchExpressionOperation or ISwitchExpressionArmOperation or IDiscardPatternOperation
          or IVariableDeclarationGroupOperation or IVariableDeclarationOperation or IVariableDeclaratorOperation or IVariableInitializerOperation
@@ -39,4 +39,14 @@ static class TeventPropertyGetter
          _ => false
       };
    }
+
+   static bool ReadsStoredProperty(IPropertyReferenceOperation reference, INamedTypeSymbol tevent) =>
+      reference.Instance switch
+      {
+         IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance } =>
+            PropertiesTheSerializerReadsBack.Includes(reference.Property, tevent),
+         { Type: INamedTypeSymbol ownerType } owner =>
+            ReadsOnlyStoredValues(owner, tevent) && PropertiesTheSerializerReadsBack.Includes(reference.Property, ownerType),
+         _ => false
+      };
 }

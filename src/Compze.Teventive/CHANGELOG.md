@@ -7,7 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ## 0.29.0-alpha
 
 - **The warning about losing a tevent property's value on read-back (CompzeTeventive0016) accepts getters that
-  compute from constants or stored properties.** This includes explicit interface implementations. When an explicit
+  compute from constants or stored properties.** Getters may follow a chain of properties when every link is read
+  back. This includes explicit interface implementations. When an explicit
   property has its class's name, the warning now explains how to keep the value in a public property of another name.
 - **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the
   message's closure on every call, also when the assertion passed; they now take Compze.Contracts 0.8.0's interpolated message,
