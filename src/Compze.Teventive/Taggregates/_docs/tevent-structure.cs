@@ -211,6 +211,12 @@ namespace Website.Teventive.Taggregates.TeventStructure
          readonly string _name = newName;
          public string Name => _name;
       }
+
+      class Name(string newName) : UserTevent.Profile, IUserTevent.IProfile.IRenamed
+      {
+         public string StoredName { get; } = newName;
+         string IUserTevent.IProfile.IRenamed.Name => StoredName;
+      }
       #endregion
    }
 

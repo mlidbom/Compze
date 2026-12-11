@@ -180,11 +180,18 @@ folder of the project or the solution: `dotnet format analyzers --diagnostics Co
 
 [!code-csharp[](tevent-structure.cs#CompzeTeventive0016)]
 
-A stored tevent, and one sent to another endpoint, is read back by Compze's serializer: into properties with any setter and
-get-only auto-properties, and into the parameters of the constructor it creates the tevent with that are named as its properties.
-`Name` is computed, from a field set by the parameter `newName`, which no property is named as, so every `RenamedOnce` read back
-has no name. A property implemented explicitly, such as `string IUserTevent.IProfile.IRenamed.Name`, is never written at all.
-Make it a get-only auto-property set by the constructor: `public string Name { get; } = name;`.
+In `RenamedOnce`, the constructor parameter `newName` sets the field that `Name` returns. Compze's serializer writes
+`Name`, but when it reads the tevent back from the store or at another endpoint, it has no value for `newName`.
+The original name is lost. A public get-only auto-property, `public string Name { get; } = newName;`, keeps it.
+
+Compze restores public properties with a setter (including a private setter or an init accessor), get-only auto-properties,
+and properties bound by name to a parameter of the constructor it uses. A getter that reads only those properties and
+constants can reproduce its value on read-back. For example, `BegunAt => At` needs only the stored `At`. A getter that
+returns a literal, `null`, `default`, an enum member or an empty collection (`[]`) also needs no stored value.
+
+Compze skips explicit interface implementations when it writes a tevent. The same getter rule applies to them.
+In the second example, the class itself is called `Name`, so C# requires the interface property `Name` to be explicit.
+The serializer restores `StoredName`, and the explicit getter returns it.
 
 ## The warning of publishing
 
