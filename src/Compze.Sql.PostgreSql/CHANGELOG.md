@@ -6,13 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.12.11-alpha
 
+- **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the
+  message's closure on every call, also when the assertion passed; they now take Compze.Contracts 0.8.0's interpolated message,
+  which is formatted only when the assertion fails. The exceptions and their messages are as before.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.19.1-alpha (was 0.19.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.12.10-alpha
 
-- **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the
-  message's closure on every call, also when the assertion passed; they now take Compze.Contracts 0.8.0's interpolated message,
-  which is formatted only when the assertion fails. The exceptions and their messages are as before.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.15.0-alpha (was 0.14.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.19.0-alpha (was 0.18.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 

@@ -6,13 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.24.2-alpha
 
+- **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the
+  message's closure on every call, also when the assertion passed; they now take Compze.Contracts 0.8.0's interpolated message,
+  which is formatted only when the assertion fails. The exceptions and their messages are as before.
 - **A memory image refused the domain database's tables names the database they are in, and its server,** as a connection to the database names them, so that whoever reads the refusal can go straight to that server's live locks: "The memory image state store kept in the tables of the domain database Orders on server DBSERVER1 is held by another, …". A batch refused the tables, by `ITaggregateTables.RunHoldingTheTablesAsync`, names them the same way. Both refusals said only "the domain database's tables". Neither names the connection string, nor anything else of it, such as a password.
 
 ## 0.24.1-alpha
 
-- **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the
-  message's closure on every call, also when the assertion passed; they now take Compze.Contracts 0.8.0's interpolated message,
-  which is formatted only when the assertion fails. The exceptions and their messages are as before.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.28.1-alpha (was 0.28.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.24.0-alpha

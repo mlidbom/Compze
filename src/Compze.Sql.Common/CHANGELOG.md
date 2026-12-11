@@ -6,13 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.19.1-alpha
 
+- **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the
+  message's closure on every call, also when the assertion passed; they now take Compze.Contracts 0.8.0's interpolated message,
+  which is formatted only when the assertion fails. The exceptions and their messages are as before.
 - **Nothing a consumer of this package sees changed:** a database's process locks name the database they are in, and its server, for Compze.Teventive.MemoryImageStateStore's refusals of its tables.
 
 ## 0.19.0-alpha
 
-- **An assertion that passes no longer builds anything of its failure message.** Those whose messages hold values built the
-  message's closure on every call, also when the assertion passed; they now take Compze.Contracts 0.8.0's interpolated message,
-  which is formatted only when the assertion fails. The exceptions and their messages are as before.
 - **Built against the Threading family 0.27.0-alpha,** released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Nothing a consumer of this package sees changed.
 - **Requires newer minor versions of other Compze packages:** Compze.DependencyInjection 0.22.0-alpha (was 0.21.0-alpha), Compze.Internals.SystemCE 0.34.0-internal (was 0.33.0-internal), Compze.Threading 0.27.0-alpha (was 0.26.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
