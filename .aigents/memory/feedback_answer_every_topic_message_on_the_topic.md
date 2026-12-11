@@ -12,7 +12,7 @@ Answer each message Magnus writes on a topic on that topic, also when it's a rem
 "Dying to see what this does to CI times." On 2026-12-05 I answered several such remarks only in the chat, or not at
 all, and he said: "please answer topic comments on the topic :)".
 
-**Why:** he reads topics in Cloyd, not my chat; a remark answered elsewhere, or not at all, looks unanswered there.
+**Why:** he reads topics in Cloyt, not my chat; a remark answered elsewhere, or not at all, looks unanswered there.
 
 **How to apply:** a short entry on the topic, with what it adds: what happens next, a number, a link. Don't repeat it in
 the chat. The exception is a topic he parks (see [[feedback_a_topic_magnus_tags_todo_is_deferred]]). Related:
