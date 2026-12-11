@@ -13,18 +13,22 @@ namespace Compze.Tests.Integration.Serialization;
 #pragma warning disable CA1812 //Uninstantiated class (used via reflection)
 
 ///<summary>A pile of books: a taggregate whose snapshot holds the titles it was piled up with, <see cref="PiledTitles"/>, in each of the<br/>
-/// BCL's collections that System.Text.Json writes, but can't read back as they were by adding the items one by one to an empty one.</summary>
+/// BCL's collections that System.Text.Json writes, but can't read back as they were by adding the items one by one to an empty one, and<br/>
+/// the titles marked as favourites, in whichever set the caller marks them with.</summary>
 class BookPile : Taggregate<BookPile, IBookPileTevent, BookPileTevent, IBookPileTevent<IBookPileTevent>, BookPileTevent<BookPileTevent>>,
                  ISnapshotable<BookPile, BookPileSnapshot>
 {
    public BookPile(TaggregateDependencies dependencies) : base(dependencies) {}
 
    static readonly TeventRouting<BookPile, IBookPileTevent> Appliers = DeclareAppliers(it => it
-     .For<IBookPileTevent.IPiledUp>(static (pile, piledUp) => pile.Titles = PiledTitles.FromTheBottomUp(piledUp.TitlesFromTheBottomUp)));
+     .For<IBookPileTevent.IPiledUp>(static (pile, piledUp) => pile.Titles = PiledTitles.FromTheBottomUp(piledUp.TitlesFromTheBottomUp))
+     .For<IBookPileTevent.IFavouritesMarked>(static (pile, marked) => pile.Favourites = marked.Favourites));
 
    protected override TeventRouting TeventAppliers => Appliers;
 
    public PiledTitles Titles { get; private set; } = PiledTitles.FromTheBottomUp([]);
+
+   public IReadOnlySet<string> Favourites { get; private set; } = new HashSet<string>();
 
    public static BookPile PileUp(ITaggregateStoreUpdater taggregates, EntityId id, IReadOnlyList<string> titlesFromTheBottomUp)
    {
@@ -33,19 +37,23 @@ class BookPile : Taggregate<BookPile, IBookPileTevent, BookPileTevent, IBookPile
       return pile;
    }
 
-   public BookPileSnapshot TakeSnapshot() => new(Id, Titles);
+   public void MarkFavourites(IReadOnlySet<string> favourites) => Publish(new BookPileFavouritesMarked(Id, favourites));
+
+   public BookPileSnapshot TakeSnapshot() => new(Id, Titles, Favourites);
 
    public void RestoreFrom(BookPileSnapshot snapshot)
    {
       RestoreIdentity(snapshot.Id);
       Titles = snapshot.Titles;
+      Favourites = snapshot.Favourites;
    }
 }
 
-class BookPileSnapshot(EntityId id, PiledTitles titles)
+class BookPileSnapshot(EntityId id, PiledTitles titles, IReadOnlySet<string> favourites)
 {
    public EntityId Id { get; } = id;
    public PiledTitles Titles { get; } = titles;
+   public IReadOnlySet<string> Favourites { get; } = favourites;
 }
 
 ///<summary>The titles a <see cref="BookPile"/> was piled up with, the same titles in each collection: the read-only wrappers, such as the<br/>
@@ -95,6 +103,11 @@ interface IBookPileTevent : ITaggregateTevent
    {
       IReadOnlyList<string> TitlesFromTheBottomUp { get; }
    }
+
+   interface IFavouritesMarked : IBookPileTevent
+   {
+      IReadOnlySet<string> Favourites { get; }
+   }
 }
 
 [UsedImplicitly] //Built by reflection, around each tevent the taggregate publishes.
@@ -108,4 +121,9 @@ abstract class BookPileTevent : TaggregateTevent, IBookPileTevent
 class BookPilePiledUp(EntityId id, IReadOnlyList<string> titlesFromTheBottomUp) : BookPileTevent(id), IBookPileTevent.IPiledUp
 {
    public IReadOnlyList<string> TitlesFromTheBottomUp { get; } = titlesFromTheBottomUp;
+}
+
+class BookPileFavouritesMarked(EntityId id, IReadOnlySet<string> favourites) : BookPileTevent(id), IBookPileTevent.IFavouritesMarked
+{
+   public IReadOnlySet<string> Favourites { get; } = favourites;
 }

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
@@ -13,6 +14,7 @@ using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.xUnitBDD;
+using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -132,9 +134,25 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
                                                        "Emma",
                                                        "Dune"
                                                      ]
-                                                   }
+                                                   },
+                                                   "Favourites": []
                                                  }
                                                  """);
+
+   public class when_a_unit_of_work_marks_favourites_held_in_a_FrozenSet : Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_piles_up_books
+   {
+      readonly Exception _failure;
+
+      public when_a_unit_of_work_marks_favourites_held_in_a_FrozenSet() =>
+         _failure = Invoking(() => _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<ITaggregateStoreUpdater>()
+                                                                                                 .GetForUpdate<BookPile>(_pileId)
+                                                                                                 .MarkFavourites(new[] { "Dune" }.ToFrozenSet())))
+                   .Must().Throw<Exception>().Which;
+
+      [XF] public void the_unit_of_work_fails_naming_the_path_of_the_member_holding_the_FrozenSet() => _failure.Message.Must().Contain("Path '$.Favourites'");
+
+      [XF] public void the_unit_of_work_fails_saying_to_store_the_items_of_the_FrozenSet_instead() => _failure.Message.Must().Contain("Store its items instead");
+   }
 
    public class and_another_store_is_started_on_the_folder : Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_piles_up_books
    {

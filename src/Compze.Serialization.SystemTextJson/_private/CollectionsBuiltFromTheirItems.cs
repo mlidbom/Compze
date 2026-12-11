@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -16,7 +17,9 @@ namespace Compze.Serialization.SystemTextJson._private;
 /// <see cref="ImmutableValueEqualityList{T}"/>, and System.Text.Json knows no way to add to a <see cref="ConcurrentBag{T}"/>: it refuses to<br/>
 /// read them. A stack enumerates its items top first, so adding them in that order builds it upside down: System.Text.Json reads a stack back<br/>
 /// reversed, with no error.</remarks>
-///<remarks>Each item is written and read as the collection's item type, with the polymorphism of Compze's options, as an array's items are.</remarks>
+///<remarks>Each item is written and read as the collection's item type, with the polymorphism of Compze's options, as an array's items are.<br/>
+/// Each is written in a serialization of its own, and all are read in one: a <see cref="RefusedValue"/> within is thrown again within the<br/>
+/// collection, so that its message names the path from the root of the document.</remarks>
 sealed class CollectionsBuiltFromTheirItems : JsonConverterFactory
 {
    ///<summary>For each generic type definition of a collection this converts, the generic method that makes the converter of a type constructed from it,<br/>
@@ -60,13 +63,25 @@ sealed class CollectionsBuiltFromTheirItems : JsonConverterFactory
 
       internal ItemsInAJsonArray(Func<TItem[], TCollection> buildFromItsItems) => _buildFromItsItems = buildFromItsItems;
 
-      public override TCollection Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-         _buildFromItsItems(JsonSerializer.Deserialize<TItem[]>(ref reader, options)!); //Not null: System.Text.Json reads a null itself, never calling a converter that doesn't handle nulls.
+      public override TCollection Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+      {
+         TItem[] items;
+         try { items = JsonSerializer.Deserialize<TItem[]>(ref reader, options)!; } //Not null: System.Text.Json reads a null itself, never calling a converter that doesn't handle nulls.
+         catch(RefusedValue nested) { throw nested.Within(""); }
+         return _buildFromItsItems(items);
+      }
 
       public override void Write(Utf8JsonWriter writer, TCollection value, JsonSerializerOptions options)
       {
          writer.WriteStartArray();
-         foreach(var item in value) JsonSerializer.Serialize(writer, item, options);
+         var index = 0;
+         foreach(var item in value)
+         {
+            try { JsonSerializer.Serialize(writer, item, options); }
+            catch(RefusedValue nested) { throw nested.Within(string.Create(CultureInfo.InvariantCulture, $"[{index}]")); }
+            index++;
+         }
+
          writer.WriteEndArray();
       }
    }
@@ -77,10 +92,16 @@ sealed class CollectionsBuiltFromTheirItems : JsonConverterFactory
    /// and values are written as a dictionary's are, keys with a type converted to and from text included.</remarks>
    sealed class EntriesInAJsonObject<TKey, TValue> : JsonConverter<ReadOnlyDictionary<TKey, TValue>> where TKey : notnull
    {
-      public override ReadOnlyDictionary<TKey, TValue> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
-         new(JsonSerializer.Deserialize<Dictionary<TKey, TValue>>(ref reader, options)!); //Not null: System.Text.Json reads a null itself, never calling a converter that doesn't handle nulls.
+      public override ReadOnlyDictionary<TKey, TValue> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+      {
+         try { return new ReadOnlyDictionary<TKey, TValue>(JsonSerializer.Deserialize<Dictionary<TKey, TValue>>(ref reader, options)!); } //Not null: System.Text.Json reads a null itself, never calling a converter that doesn't handle nulls.
+         catch(RefusedValue nested) { throw nested.Within(""); }
+      }
 
-      public override void Write(Utf8JsonWriter writer, ReadOnlyDictionary<TKey, TValue> value, JsonSerializerOptions options) =>
-         JsonSerializer.Serialize(writer, new Dictionary<TKey, TValue>(value), options);
+      public override void Write(Utf8JsonWriter writer, ReadOnlyDictionary<TKey, TValue> value, JsonSerializerOptions options)
+      {
+         try { JsonSerializer.Serialize(writer, new Dictionary<TKey, TValue>(value), options); }
+         catch(RefusedValue nested) { throw nested.Within(""); }
+      }
    }
 }
