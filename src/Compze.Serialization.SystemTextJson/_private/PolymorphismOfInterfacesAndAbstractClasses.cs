@@ -109,7 +109,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          if(IsWrittenWithNoTypeId(value))
          {
             try { JsonSerializer.Serialize(writer, value, type, options); }
-            catch(InvalidUnion nested) { throw nested.Within(""); }
+            catch(RefusedValue nested) { throw nested.Within(""); }
             return;
          }
 
@@ -145,11 +145,12 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          if(CollectionExpressionLists.Include(valueWritten.GetType())) valueWritten = CollectionExpressionLists.TheListOfItsItems(valueWritten);
 
          var type = valueWritten.GetType();
-         if(UnionJsonContract.IsUnion(type)) throw new InvalidUnion(UnionJsonContract.WhyItNeedsItsDeclaration(type));
+         if(UnionJsonContract.IsUnion(type)) throw new RefusedValue(UnionJsonContract.WhyItNeedsItsDeclaration(type));
+         var typeId = TheTypeIdOf(type);
          JsonNode? written;
          try { written = JsonSerializer.SerializeToNode(valueWritten, type, options); }
-         catch(InvalidUnion nested) { throw nested.Within(""); }
-         var withItsTypeId = new JsonObject { [TypeIdPropertyName] = _typeMap.GetId(type).CanonicalString };
+         catch(RefusedValue nested) { throw nested.Within(""); }
+         var withItsTypeId = new JsonObject { [TypeIdPropertyName] = typeId.CanonicalString };
          if(written is JsonObject properties)
          {
             foreach(var (name, property) in properties.ToList())
@@ -166,6 +167,15 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          withItsTypeId.WriteTo(writer, options);
       }
 
+      ///<summary>The <see cref="TypeId"/> the <see cref="ITypeMap"/> gives <paramref name="type"/>. Where the type map refuses it, such as a type<br/>
+      /// it doesn't map, or one that nothing reading stored data could build, like one of .NET's non-public types, its refusal is thrown again<br/>
+      /// as a <see cref="RefusedValue"/>: so the message names the member that holds the value.</summary>
+      TypeId TheTypeIdOf(Type type)
+      {
+         try { return _typeMap.GetId(type); }
+         catch(InvalidOperationException refused) { throw new RefusedValue(refused.Message, refused); }
+      }
+
       ///<summary>Reads a collection that has no <c>$type</c> as <see cref="TheTypeReadBackAs"/>. Otherwise reads the <c>$type</c> that<br/>
       /// <see cref="WriteWithItsTypeId"/> wrote first, ahead of the reader, and then the value as that type: the items it<br/>
       /// wrapped beside its <c>$type</c>, or else the object, straight from the reader, which passes over the <c>$type</c><br/>
@@ -174,7 +184,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
       public override TDeclared? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
       {
          try { return ReadValue(ref reader, typeToConvert, options); }
-         catch(InvalidUnion nested) { throw nested.Within(""); }
+         catch(RefusedValue nested) { throw nested.Within(""); }
       }
 
       TDeclared? ReadValue(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -203,6 +213,8 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
                               && aheadOfTheReader.Read() && aheadOfTheReader.TokenType == JsonTokenType.PropertyName && aheadOfTheReader.ValueTextEquals(TypeIdPropertyName)
                               && aheadOfTheReader.Read() && aheadOfTheReader.TokenType == JsonTokenType.String;
          State.Assert(hasItsTypeIdFirst, () => $"A {typeToConvert.FullName} can't be read without the {TypeIdPropertyName} of its own type as its first member.");
+         //refactor: A stored $type the type map can't resolve, such as a GUID no longer mapped, fails here with the type map's message alone,
+         //   naming no member. Throwing its refusal again as a RefusedValue, as TheTypeIdOf does at write, would have the message name the path.
          return _typeMap.GetId(aheadOfTheReader.GetString()!).Type;
       }
 
