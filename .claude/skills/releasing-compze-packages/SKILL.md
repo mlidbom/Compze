@@ -104,7 +104,8 @@ release notes on nuget.org.
   not. [The shared feed's pruning](https://github.com/mlidbom/nuget-feed#pruning)
 - **Nobody waits for `nuget-org` or `website`.** Once the command returns and you have told
   `compze-owner-rep`, the release is done for you: go on with your next work,
-  or end. `compze-owner-rep` checks the run's outcome before it starts the next release, and has a failed job rerun.
+  or end. `compze-owner-rep` checks the run's outcome before it starts the next release, and has a failed job rerun,
+  but for a `nuget-org` that failed on the account's lock.
   Magnus, 2026-12-05, on an aigent "Waiting for prune and compze.net to finish" before starting its next step: "Hmm.
   Nothing waits huh...", and on releases waiting for nuget.org: "No more waiting for nuget please".
 - The shared-feed job summary records when the feed lists the versions and when NuGet restores their original bytes.
