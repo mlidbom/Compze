@@ -33,7 +33,7 @@ function Add-ProjectReference {
     
     # Check if reference already exists
     $existingRef = $xml.SelectNodes("//ProjectReference[@Include]") | 
-        Where-Object { $_.GetAttribute("Include") -eq $ReferencePath } | 
+        Where-Object { $_.GetAttribute("Include").Replace('\', '/') -eq $ReferencePath.Replace('\', '/') } |
         Select-Object -First 1
     
     if ($existingRef) {

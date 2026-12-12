@@ -109,7 +109,9 @@ function C-Split-Project {
         }
     }
 
-    # Step 4: Copy all project references from source to split project
+    # Copy packages and FlexRef pairs first. Add-ProjectReference then skips the pairs' project references.
+    C-Copy-PackageReferences -SourceCsprojPath $sourceProjectFile.FullName -TargetCsprojPath $splitProjectFile.FullName
+
     $sourceReferences = Get-ProjectReferences -CsprojPath $sourceProjectFile.FullName
 
     if ($sourceReferences -and $sourceReferences.Count -gt 0) {
@@ -119,9 +121,6 @@ function C-Split-Project {
             Add-ProjectReference -CsprojPath $splitProjectFile.FullName -ReferencePath $newRelativePath
         }
     }
-
-    # Step 4b: Copy all package references from source to split project
-    C-Copy-PackageReferences -SourceCsprojPath $sourceProjectFile.FullName -TargetCsprojPath $splitProjectFile.FullName
 
     # Step 5: For each project that references the source, add a reference to the split project
     $allProjects = Get-AllProjectFiles -SolutionPath $SolutionPath
@@ -164,7 +163,6 @@ function C-Split-Project {
     # Step 7: Update .csproj exclusions since files may have moved between project directories
     C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders
 
-    # Step 8: The references added above are plain ProjectReferences, and the package references copied from the source
-    # include the package halves of its FlexRef pairs. Syncing makes each a FlexRef pair, as the other project commands do.
+    # Step 8: Turn the plain ProjectReferences added above into FlexRef pairs, as the other project commands do.
     C-FlexRef-Sync | Out-Null
 }
