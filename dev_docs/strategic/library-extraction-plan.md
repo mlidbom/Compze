@@ -26,7 +26,7 @@ have released against the new one.
 | Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |
 
 DevScripts' `Get-PackageIdsPublishedFromOtherRepositories` lists their packages, for the commands that reason about
-Compze's packages from the NuGet cache's side.
+Compze's packages from a feed's side or the NuGet cache's.
 
 ### Compze.Utilities' release families
 

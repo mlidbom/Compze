@@ -8,7 +8,7 @@ function Get-RetiredNuGetPackageIds {
     .DESCRIPTION
     Each recorded line names a retired package id and what replaced it. Comment lines start with '#';
     blank lines are ignored. A line that does not carry a successor is a malformed record and fails the
-    read rather than being skipped: silently dropping it would silently leave a consumer on a retired package.
+    read rather than being skipped: silently dropping it would silently drop a package from unlisting.
 
     .OUTPUTS
     Array of objects with PackageId, ReplacedBy and SuccessorPackageId, in file order. SuccessorPackageId is the package
