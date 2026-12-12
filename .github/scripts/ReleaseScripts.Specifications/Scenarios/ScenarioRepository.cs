@@ -6,8 +6,8 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// <summary>
 /// The small throwaway git repository a scenario builds, laid out as Compze's: packages under <c>src</c>, each with its project file,<br/>
 /// its version and its changelog, release tags, and a copy of Compze's release scripts and DevScripts, which work on the repository<br/>
-/// they are in. What the scenario publishes goes to its own <see cref="SharedFeedStandIn"/>, which the scripts read as the shared<br/>
-/// feed, and what they would read of GitHub, CI runs and this repository's files included, its own <see cref="GitHubStandIn"/>. A scenario may add Compze's other release<br/>
+/// they are in. What the scenario publishes goes to its own <see cref="PublicFeedsStandIn"/>, which the scripts read as the public<br/>
+/// feeds, and what they would read of GitHub, CI runs and this repository's files included, its own <see cref="GitHubStandIn"/>. A scenario may add Compze's other release<br/>
 /// repositories (<see cref="AddOtherReleaseRepository"/>), and a repository that uses Compze's packages<br/>
 /// (<see cref="AddConsumerRepository"/>). All of it lives in a folder under the temporary folder, which <see cref="Dispose"/> deletes.
 /// </summary>
@@ -45,10 +45,10 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    readonly GitHubStandIn _gitHub;
    readonly SortedDictionary<string, string> _buildWideProperties = new(StringComparer.Ordinal);
 
-   public ScenarioRepository() : this(Path.Combine(Path.GetTempPath(), $"release-scripts-scenario-{Guid.NewGuid():N}"), SharedFeedStandIn.Start()) {}
+   public ScenarioRepository() : this(Path.Combine(Path.GetTempPath(), $"release-scripts-scenario-{Guid.NewGuid():N}"), PublicFeedsStandIn.Start()) {}
 
-   ScenarioRepository(string scenarioFolder, SharedFeedStandIn sharedFeed)
-      : base(Path.Combine(scenarioFolder, "Compze"), CompzeUrl, sharedFeed, Path.Combine(scenarioFolder, "Temp"),
+   ScenarioRepository(string scenarioFolder, PublicFeedsStandIn publicFeeds)
+      : base(Path.Combine(scenarioFolder, "Compze"), CompzeUrl, publicFeeds, Path.Combine(scenarioFolder, "Temp"),
              "/.github/scripts/*", $"!/{AcknowledgedUnreleasedChangesFile}", "/DevScripts/", "/nupkgs/", "/release/", $"/{HarnessFolder}/")
    {
       _scenarioFolder = scenarioFolder;
@@ -114,10 +114,10 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// Adds the repository of another of Compze's release repositories, <c>https://github.com/mlidbom/&lt;<paramref name="name"/>&gt;</c>,<br/>
    /// such as Compze.Utilities, as the scenario's <see cref="GitHubStandIn"/> serves it.
    /// </summary>
-   public OtherReleaseRepository AddOtherReleaseRepository(string name) => new(name, SharedFeed, _gitHub, _temporaryFolder);
+   public OtherReleaseRepository AddOtherReleaseRepository(string name) => new(name, PublicFeeds, _gitHub, _temporaryFolder);
 
-   /// <summary>Adds a repository that uses Compze's packages, as Deskmancer does, which restores them from the scenario's shared feed.</summary>
-   public ConsumerRepository AddConsumerRepository() => new(Path.Combine(_scenarioFolder, "Consumer"), SharedFeed.ServiceIndex, Path.Combine(Root, "global.json"));
+   /// <summary>Adds a repository that uses Compze's packages, as Deskmancer does, which restores them from the scenario's public feeds.</summary>
+   public ConsumerRepository AddConsumerRepository() => new(Path.Combine(_scenarioFolder, "Consumer"), PublicFeeds.NuGetOrgServiceIndex, Path.Combine(Root, "global.json"));
 
    /// <summary>Adds a run of Compze's CI workflow of the commit checked out, still running, as GitHub lists it: started after every CI run added before it.</summary>
    public ScenarioCiRun AddCiRun() => _gitHub.AddCiRun(CompzeUrl, HeadCommit());
@@ -144,8 +144,8 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       return new CiRunsFirstJobs(commit, new ScriptRun(look), skipsItsTestJobs: outputs["found"] == "true", runToWaitFor, wait is null ? null : new ScriptRun(wait));
    }
 
-   /// <inheritdoc cref="SharedFeedStandIn.AnswerTheNextReadWithAServerError"/>
-   public void AnswerTheNextReadOfTheSharedFeedWithAServerError() => SharedFeed.AnswerTheNextReadWithAServerError();
+   /// <inheritdoc cref="PublicFeedsStandIn.AnswerTheNextReadOfEachFeedWithAServerError"/>
+   public void AnswerTheNextReadOfEachPublicFeedWithAServerError() => PublicFeeds.AnswerTheNextReadOfEachFeedWithAServerError();
 
    /// <summary>
    /// Packs every package and runs the release checks, as Create Releases' pack job does: <c>C-Pack -CI</c>, then<br/>
@@ -195,7 +195,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 
    public void Dispose()
    {
-      SharedFeed.Dispose();
+      PublicFeeds.Dispose();
       _gitHub.Dispose();
       // Git writes its objects read-only, which Windows doesn't delete.
       foreach(var file in Directory.EnumerateFiles(_scenarioFolder, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
@@ -203,14 +203,14 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    }
 
    /// <summary>
-   /// Runs PowerShell in the repository with the scenario's stand-ins in place of the shared feed and GitHub, and with the scenario's<br/>
+   /// Runs PowerShell in the repository with the scenario's stand-ins in place of the public feeds and GitHub, and with the scenario's<br/>
    /// temporary folder as its own.
    /// </summary>
    ProgramRun RunPowerShell(IEnumerable<string> arguments, IReadOnlyDictionary<string, string>? environment = null) =>
       ProgramRun.Of("pwsh", ["-NoProfile", "-NonInteractive", ..arguments], Root, ScriptTimeout,
                     new Dictionary<string, string>
                     {
-                       [SharedFeedStandIn.EnvironmentVariable] = SharedFeed.Address,
+                       [PublicFeedsStandIn.EnvironmentVariable] = PublicFeeds.Address,
                        ["TEMP"] = _temporaryFolder,
                        ["TMP"] = _temporaryFolder,
                        ["TMPDIR"] = _temporaryFolder

@@ -1,6 +1,6 @@
-# A package's manifest (its .nuspec), read from a package file or from the shared feed, and the release notes written into
-# a package file's manifest. Used by the release scripts and by DevScripts. DevScripts dot-sources this file into an
-# interactive PowerShell session, so nothing in it may call exit. Needs SharedFeed.ps1 dot-sourced too, to read a
+# A package's manifest (its .nuspec), read from a package file or from a public feed, and the release notes written into a
+# package file's manifest. Used by the release scripts and by DevScripts. DevScripts dot-sources this file into an
+# interactive PowerShell session, so nothing in it may call exit. Needs PublicFeeds.ps1 dot-sourced too, to read a
 # published version's manifest.
 
 function ConvertFromPackageManifestXml([string]$ManifestXml) {
@@ -58,12 +58,19 @@ function ReadNupkgManifest([string]$NupkgPath) {
 }
 
 function ReadPublishedPackageManifest([string]$PackageId, [string]$Version) {
-    # The manifest of a published version, read from the shared feed (see ConvertFromPackageManifestXml).
+    # The manifest of a published version, read from the public feed that has it (see ConvertFromPackageManifestXml).
     return ConvertFromPackageManifestXml (ReadPublishedPackageManifestXml $PackageId $Version)
 }
 
 function WriteReleaseNotesIntoNupkg([string]$NupkgPath, [string]$ReleaseNotes) {
-    # Sets the release notes in a package file's manifest: what NuGet clients show as what the version changed.
+    # Sets the release notes in a package file's manifest: what nuget.org's package page and NuGet clients show as what
+    # the version changed. Fails when they are longer than the 35,000 characters nuget.org accepts, which would
+    # otherwise fail the push.
+    $nuGetOrgReleaseNotesLimit = 35000
+    if ($ReleaseNotes.Length -gt $nuGetOrgReleaseNotesLimit) {
+        throw "The release notes for $NupkgPath are $($ReleaseNotes.Length) characters long, and nuget.org accepts at most $nuGetOrgReleaseNotesLimit."
+    }
+
     $package = [System.IO.Compression.ZipFile]::Open($NupkgPath, [System.IO.Compression.ZipArchiveMode]::Update)
     try {
         $manifestStream = (GetManifestEntry $package $NupkgPath).Open()

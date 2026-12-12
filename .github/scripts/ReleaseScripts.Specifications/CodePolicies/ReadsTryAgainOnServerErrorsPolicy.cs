@@ -11,7 +11,7 @@ namespace ReleaseScripts.Specifications.CodePolicies;
 /// <c>InvokeHttpRead</c> for PowerShell's web cmdlets. A write is never tried again, and <c>gh run watch</c> only waits: both pass.
 /// </summary>
 /// <remarks>
-/// Why: GitHub and the shared feed at times answer a read with a server error that a second try passes. A read that doesn't try<br/>
+/// Why: GitHub and the public feeds at times answer a read with a server error that a second try passes. A read that doesn't try<br/>
 /// again ends the script that made it, as one HTTP 503 from the shared feed ended a run of C-SimulateRelease on 2026-12-11.
 /// </remarks>
 /// <remarks>

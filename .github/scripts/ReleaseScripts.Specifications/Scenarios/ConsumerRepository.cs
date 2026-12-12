@@ -5,7 +5,7 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// <summary>
 /// A repository that uses Compze's packages, as Deskmancer and JAStudio do, where a scenario runs a command such as <c>C-Upgrade-CompzePackages</c>. A git<br/>
 /// repository with a solution, <c>Consumer.slnx</c>, of the projects <see cref="AddProject"/> adds, and a NuGet.config whose one package<br/>
-/// source is the scenario's shared feed (<see cref="SharedFeedStandIn"/>).
+/// source is the scenario's nuget.org (<see cref="PublicFeedsStandIn"/>).
 /// </summary>
 public sealed class ConsumerRepository : ScenarioGitRepository
 {
@@ -13,14 +13,14 @@ public sealed class ConsumerRepository : ScenarioGitRepository
 
    readonly List<ConsumerProject> _projectsInTheSolution = [];
 
-   internal ConsumerRepository(string root, string sharedFeedServiceIndex, string globalJson) : base(root)
+   internal ConsumerRepository(string root, string nuGetOrgServiceIndex, string globalJson) : base(root)
    {
       // Its one source, and none of this machine's: <clear/> leaves out the sources and their mapping that a NuGet.config of the user's names.
       WriteFile("NuGet.config",
                 "<configuration>",
                 "  <packageSources>",
                 "    <clear />",
-                $"""    <add key="lidbom-releases" value="{sharedFeedServiceIndex}" allowInsecureConnections="true" />""",
+                $"""    <add key="nuget.org" value="{nuGetOrgServiceIndex}" allowInsecureConnections="true" />""",
                 "  </packageSources>",
                 "  <packageSourceMapping>",
                 "    <clear />",

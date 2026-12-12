@@ -12,7 +12,7 @@
       <RunAnalyzersDuringLiveAnalysis>False</RunAnalyzersDuringLiveAnalysis>
    </PropertyGroup>
    <ItemGroup>
-      <!-- SharedFeedStandIn serves the shared feed the scenarios publish to. -->
+      <!-- PublicFeedsStandIn serves the public feeds the scenarios publish to. -->
       <FrameworkReference Include="Microsoft.AspNetCore.App" />
    </ItemGroup>
    <ItemGroup>

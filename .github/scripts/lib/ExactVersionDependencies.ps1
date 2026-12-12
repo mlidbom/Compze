@@ -14,7 +14,7 @@
 #   internals of one it releases.
 #
 # Used by the release scripts and by DevScripts. DevScripts dot-sources this file into an interactive PowerShell session,
-# so nothing in it may call exit. Needs PackageManifests.ps1, and for the checks SharedFeed.ps1, dot-sourced too.
+# so nothing in it may call exit. Needs PackageManifests.ps1, and for the checks PublicFeeds.ps1, dot-sourced too.
 
 $RepositoryRoot = git -C $PSScriptRoot rev-parse --show-toplevel
 $script:ExactVersionDependenciesLineLead = '- **Requires exact versions of the Compze packages whose internals it uses:**'
@@ -110,7 +110,7 @@ function GetExactVersionDependencyFailures($PublishablePackages, [string[]]$Name
     }
 
     # Each package the release publishes requires exact versions that the release publishes too, or that are the newest
-    # published (SharedFeed.ps1): a consumer that takes the newest of each package would otherwise get NU1608.
+    # published (PublicFeeds.ps1): a consumer that takes the newest of each package would otherwise get NU1608.
     $releasedPackageIds = @($packageIds | Where-Object { $versionsOfTheRelease.ContainsKey($_) })
     $requiredFromEarlierReleases = @($releasedPackageIds | ForEach-Object { $manifests[$_].CompzeExactVersionDependencies.Keys } | Where-Object { -not $versionsOfTheRelease.ContainsKey($_) } | Sort-Object -Unique)
     $publishedVersions = if ($requiredFromEarlierReleases.Count -gt 0) { GetPublishedVersionsMap $requiredFromEarlierReleases } else { @{} }
@@ -126,7 +126,7 @@ function GetExactVersionDependencyFailures($PublishablePackages, [string[]]$Name
             }
             $newestPublished = @($publishedVersions[$dependencyId]) | Select-Object -Last 1
             if ($newestPublished -ne $version) {
-                $published = if ($newestPublished) { "its newest published version is $newestPublished" } else { 'the shared feed has no version of it' }
+                $published = if ($newestPublished) { "its newest published version is $newestPublished" } else { 'neither public feed has a version of it' }
                 "$packageId $($versionsOfTheRelease[$packageId]) requires exactly $dependencyId $version, which the release doesn't publish, and $published."
             }
         }
