@@ -9,7 +9,7 @@ namespace Compze.Teventive.Analyzers;
 
 /// <summary>
 /// Warns of a taggregate's tevent published through Tessaging's tevent publishers, <c>IUnitOfWorkTeventPublisher</c> and<br/>
-/// <c>IIndependentTeventPublisher</c>: only the taggregate publishes its tevents, with its own <c>Publish</c>.
+/// <c>IIndependentTeventPublisher</c>, or returned for publication in a <c>TommandHandlerResult</c>: only the taggregate publishes its tevents, with its own <c>Publish</c>.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TeventPublishingAnalyzer : DiagnosticAnalyzer
@@ -36,21 +36,44 @@ public sealed class TeventPublishingAnalyzer : DiagnosticAnalyzer
          var publishers = TheTeventPublishers.Select(compilation.Compilation.GetTypeByMetadataName)
                          .OfType<INamedTypeSymbol>()
                          .ToImmutableArray();
-         compilation.RegisterOperationAction(invocation => Check(invocation, tevents, publishers), OperationKind.Invocation);
+         compilation.RegisterOperationAction(invocation => CheckPublisher(invocation, tevents, publishers), OperationKind.Invocation);
+         if(compilation.Compilation.GetTypeByMetadataName("Compze.Tessaging.TessageBus.AtLeastOnce.TommandHandlerResult") is {} resultType)
+            compilation.RegisterOperationAction(creation => CheckTommandHandlerResult(creation, tevents, resultType), OperationKind.ObjectCreation);
       });
    }
 
-   static void Check(OperationAnalysisContext context, TaggregateTevents tevents, ImmutableArray<INamedTypeSymbol> publishers)
+   static void CheckPublisher(OperationAnalysisContext context, TaggregateTevents tevents, ImmutableArray<INamedTypeSymbol> publishers)
    {
       var invocation = (IInvocationOperation)context.Operation;
       var publisher = invocation.TargetMethod.ContainingType;
       if(!publishers.Contains(publisher.OriginalDefinition, SymbolEqualityComparer.Default)) return;
-      if(invocation.Arguments.FirstOrDefault(it => it.Parameter?.Ordinal == 0) is not { Value: var published } tevent) return;
+      if(invocation.Arguments.FirstOrDefault(it => it.Parameter?.Ordinal == 0) is not { Value: var published }) return;
 
+      ReportIfTaggregateTevent(context, tevents, published, publisher);
+   }
+
+   static void CheckTommandHandlerResult(OperationAnalysisContext context, TaggregateTevents tevents, INamedTypeSymbol resultType)
+   {
+      var creation = (IObjectCreationOperation)context.Operation;
+      if(!SymbolEqualityComparer.Default.Equals(creation.Type, resultType)) return;
+      foreach(var argument in creation.Arguments)
+      {
+         var items = WithoutImplicitConversions(argument.Value) switch
+         {
+            IArrayCreationOperation { Initializer: {} initializer } => initializer.ElementValues,
+            ICollectionExpressionOperation collection => collection.Elements,
+            _ => ImmutableArray<IOperation>.Empty
+         };
+         foreach(var item in items) ReportIfTaggregateTevent(context, tevents, item, resultType);
+      }
+   }
+
+   static void ReportIfTaggregateTevent(OperationAnalysisContext context, TaggregateTevents tevents, IOperation published, INamedTypeSymbol publisher)
+   {
       var publishedType = WithoutImplicitConversions(published).Type;
       if(!tevents.IsATaggregatesTevent(publishedType)) return;
 
-      context.ReportDiagnostic(Diagnostic.Create(IsPublishedFromOutsideItsTaggregate, tevent.Syntax.GetLocation(), Display.Of(publishedType!), Display.Of(publisher)));
+      context.ReportDiagnostic(Diagnostic.Create(IsPublishedFromOutsideItsTaggregate, published.Syntax.GetLocation(), Display.Of(publishedType!), Display.Of(publisher)));
    }
 
    static IOperation WithoutImplicitConversions(IOperation value)

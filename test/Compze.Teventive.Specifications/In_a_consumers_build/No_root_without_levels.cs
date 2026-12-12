@@ -6,6 +6,10 @@ namespace Compze.Teventive.Specifications.In_a_consumers_build;
 
 public class No_root_without_levels
 {
+   [XF] public async Task a_base_taggregate_is_told_to_pull_up_shared_tevents_before_suppressing_the_warning() =>
+      (await ConsumerBuild.TeventStructureWarningMessagesCompiling("public interface IAnimalTevent : ITaggregateTevent;"))
+     .Single().Must().Contain("If 'IAnimalTevent' is the root of a base taggregate, pull up into it the tevents that the taggregates inheriting it share. Suppress this warning only if that base taggregate truly publishes nothing.");
+
    [XF] public async Task a_root_with_levels_nested_in_it_gets_none() =>
       (await ConsumerBuild.TeventStructureWarningsCompiling(ConsumerCode.AUser)).Must().BeEmpty();
 

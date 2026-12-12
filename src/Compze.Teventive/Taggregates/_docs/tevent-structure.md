@@ -91,7 +91,8 @@ it is nested in, or a level below that one:
 A root holds its taggregate's tevents, each nested in it, so that it shows in one place everything the taggregate publishes. A
 hierarchy declared flat warns at each of its interfaces: nest `IAccountClosed` in `IAccountTevent`, as
 `IAccountTevent.IClosed`. The root of the own tevents of a taggregate that inherits another has its levels nested in it too; a
-taggregate that publishes no tevents of its own needs no root of its own.
+taggregate that publishes no tevents of its own needs no root of its own. For a base taggregate, pull up into its root the
+tevents that the taggregates inheriting it share. Suppress the warning only if that base taggregate truly publishes nothing.
 
 <a id="CompzeTeventive0003"></a>
 
@@ -205,7 +206,8 @@ The serializer restores `StoredName`, and the explicit getter returns it.
 
 Only the taggregate publishes its tevents, with its own `Publish`: that sets the taggregate's id, its version and the time
 on the tevent, applies the tevent to the taggregate, and has the [taggregate store](taggregate-stores.md) keep it. Published
-through `IUnitOfWorkTeventPublisher` or `IIndependentTeventPublisher`, it would change no taggregate, and tell every
+through `IUnitOfWorkTeventPublisher`, `IIndependentTeventPublisher`, or a tommand handler returning a `TommandHandlerResult`,
+it would change no taggregate, and tell every
 subscriber of something that never happened to one, so they refuse it, wrapped in its wrapper tevent or not, with an
 `ArgumentException`. The refusal also catches what this warning can't see, such as a tevent held as an `ITevent`.
 

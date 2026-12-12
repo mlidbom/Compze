@@ -6,6 +6,24 @@ namespace Compze.Teventive.Specifications.In_a_consumers_build;
 
 public class Publishing_through_a_tevent_publisher
 {
+   [XF] public async Task returning_a_taggregates_tevent_in_a_tommand_handlers_result_warns_at_each_visible_tevent() =>
+      (await ConsumerBuild.TeventStructureWarningsCompiling("""
+         using Compze.Tessaging.TessageBus.AtLeastOnce;
+         public interface IOrderTevent : ITaggregateTevent, IExactlyOnceTevent
+         {
+            interface Placed : IOrderTevent;
+         }
+         public static class Results
+         {
+            public static TommandHandlerResult Expanded(IOrderTevent.Placed first, IExactlyOnceTevent other, IOrderTevent last)
+               => new TommandHandlerResult(first, other, last);
+            public static TommandHandlerResult Array(IOrderTevent placed) => new(new IAtLeastOnceTessage[] { placed });
+            public static TommandHandlerResult Collection(IOrderTevent placed) => new([placed]);
+            public static TommandHandlerResult Empty() => new();
+         }
+         """))
+     .Must().SequenceEqual(["CompzeTeventive0007 at first", "CompzeTeventive0007 at last", "CompzeTeventive0007 at placed", "CompzeTeventive0007 at placed"]);
+
    [XF] public async Task a_taggregates_tevent_with_IUnitOfWorkTeventPublisher_Publish_gets_CompzeTeventive0007_at_the_tevent() =>
       (await ConsumerBuild.TeventStructureWarningsCompiling(ConsumerCode.AUser + """
                                                                                  public static class Renaming

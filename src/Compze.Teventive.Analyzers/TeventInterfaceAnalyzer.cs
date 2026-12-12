@@ -68,15 +68,17 @@ public sealed class TeventInterfaceAnalyzer : DiagnosticAnalyzer
 
    const string NoRootWithoutLevels = "The root of a taggregate's tevents has no levels nested in it";
 
+   const string IfItRootsABaseTaggregate = " If '{0}' is the root of a base taggregate, pull up into it the tevents that the taggregates inheriting it share. Suppress this warning only if that base taggregate truly publishes nothing.";
+
    static readonly DiagnosticDescriptor ARootHasNoLevels = TeventStructureRule.Warning(
       "CompzeTeventive0010",
       NoRootWithoutLevels,
-      "'{0}' is the root of a taggregate's tevents, yet no tevent interface is nested in it. Every tevent interface of a taggregate except its root is nested in the root, in the level it extends, so that the root shows in one place everything the taggregate publishes: a root without levels is a hierarchy declared flat. Nest the taggregate's tevents in '{0}'.");
+      "'{0}' is the root of a taggregate's tevents, yet no tevent interface is nested in it. Every tevent interface of a taggregate except its root is nested in the root, in the level it extends, so that the root shows in one place everything the taggregate publishes: a root without levels is a hierarchy declared flat. Nest the taggregate's tevents in '{0}'." + IfItRootsABaseTaggregate);
 
    static readonly DiagnosticDescriptor ARootExtendingAnotherHasNoLevels = TeventStructureRule.Warning(
       "CompzeTeventive0010",
       NoRootWithoutLevels,
-      "'{0}' extends '{1}', the root of a taggregate's tevents, from outside it, and no tevent interface is nested in it. Only the root of the own tevents of a taggregate that inherits another extends the other's root, and those tevents are nested in it. If the taggregate whose tevents '{1}' roots publishes '{0}', nest '{0}' in '{1}'. If '{0}' roots the own tevents of a taggregate that inherits that one, nest those tevents in '{0}': a taggregate that publishes no tevents of its own needs no root of its own. If something else publishes '{0}', root it in a tevent hierarchy of its own.");
+      "'{0}' extends '{1}', the root of a taggregate's tevents, from outside it, and no tevent interface is nested in it. Only the root of the own tevents of a taggregate that inherits another extends the other's root, and those tevents are nested in it. If the taggregate whose tevents '{1}' roots publishes '{0}', nest '{0}' in '{1}'. If '{0}' roots the own tevents of a taggregate that inherits that one, nest those tevents in '{0}': a taggregate that publishes no tevents of its own needs no root of its own. If something else publishes '{0}', root it in a tevent hierarchy of its own." + IfItRootsABaseTaggregate);
 
    /// <inheritdoc/>
    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =

@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Reflection;
 using Compze.Abstractions;
 using Compze.Must;
+using Compze.Tessaging.TessageBus.AtLeastOnce;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Tests.Infrastructure.ConsumerProjects;
@@ -55,7 +56,7 @@ static class ConsumerBuild
 
    static readonly ImmutableArray<MetadataReference> TessagingAndTheRuntime =
    [
-      ..new[] { typeof(object).Assembly, Assembly.Load("System.Runtime"), typeof(ITevent).Assembly, typeof(EntityId).Assembly }
+      ..new[] { typeof(object).Assembly, Assembly.Load("System.Runtime"), typeof(ITevent).Assembly, typeof(TommandHandlerResult).Assembly, typeof(EntityId).Assembly }
        .Select(assembly => MetadataReference.CreateFromFile(assembly.Location))
    ];
 
