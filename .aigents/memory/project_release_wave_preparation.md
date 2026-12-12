@@ -51,11 +51,12 @@ we fix them."): when a consumer hits a missing type or member at runtime, releas
 `Compze.Tessaging.Transport.AspNetCore`) need a rename bullet naming the old package, and the changelog
 header's "All notable changes to X" must be updated — the old name lingers there otherwise.
 
-**Local builds under final versions are handled by tooling since 2026-11-10:** `C-Clear-ReleasedLocalBuilds` (run by a
-user-level SessionStart hook) removes any cached local build of a version once nuget.org has it, including ones a
-Compze restore extracted from `nupkgs/` after `C-SimulateRelease`. To let a consumer use a version before nuget.org
-has it, `C-Publish-ToPendingReleaseFeed` after the version-bump commit. See the user-level rule on local-feed cache
-poisoning for the workflow.
+**Local builds under final versions stay out of the consumers' cache since 2026-12-12:** Compze's checkouts restore
+into a packages folder of their own, `~/.nuget/compze-packages` (`RestorePackagesPath` in `Directory.Build.props`;
+`NUGET_PACKAGES` still wins), so a package that `C-SimulateRelease` or `C-Pack -CI` packs under a release number never
+reaches the folder consumers restore from. `C-Clear-NuGetCache` clears Compze's folder. The cleaner
+(`C-Clear-ReleasedLocalBuilds`), the pending-release feed and the trial builds are gone: a consumer gets a version from
+the shared feed once it is released.
 
 Related: [[project_logging_serilog_lockstep_versioning]] (a lockstep pair must be bumped together even when
 one has no changes of its own).
