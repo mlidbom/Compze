@@ -1,9 +1,10 @@
 # DevScripts
 
-The repo's PowerShell command module. **It must be imported before any `C-*` command works:**
+The repo's PowerShell command module. **It must be imported before any `C-*` command works.** The loader at the
+checkout's root imports that checkout's module, from any folder in it:
 
 ```powershell
-Import-Module <repo>/DevScripts/Compze.psm1 -DisableNameChecking
+. <repo>/load-development-commands.ps1
 ```
 
 Discover all commands: `C-Get-Commands` or `C-<Tab>` in PowerShell.
