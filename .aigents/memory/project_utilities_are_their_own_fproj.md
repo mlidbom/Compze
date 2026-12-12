@@ -1,6 +1,6 @@
 ---
 name: utilities-are-their-own-fproj
-description: "Since 2026-12-05 Compze's utilities (Contracts, Unit, Underscore, xUnit trio, Must, Threading family) live in mlidbom/Compze.Utilities at C:\\Dev\\Compze.Utilities, released per family by tag through compze-owner-rep; Compze and DbPool stay on Threading 0.17/0.18/0.9.2 until they move together"
+description: "Since 2026-12-05 Compze's utilities (Contracts, Unit, Underscore, xUnit trio, Must, Threading family) live in mlidbom/Compze.Utilities, released per family by tag through compze-owner-rep; Compze and DbPool stay on Threading 0.17/0.18/0.9.2 until they move together"
 metadata:
   node_type: memory
   type: project
@@ -9,10 +9,8 @@ metadata:
 ---
 
 The ten utility packages moved out of Compze on 2026-12-05 (Magnus's go, topic 5fcc183f7e254f758985e508e6e7a36a). They
-are in mlidbom/Compze.Utilities, checked out at `C:\Dev\Compze.Utilities`, in six release families with a version each.
-`ReleaseFamilies.props` there gives every family's version, and no project file has one. A release is the tag
-`<family>/v<version>`, such as `Compze.Threading/v0.19.0-alpha`, on compze-owner-rep's go. Its `dev_docs/moving-in-from-compze.md`
-is the as-built record.
+are in mlidbom/Compze.Utilities. Each release family has its own version and tag, such as
+`Compze.Threading/v0.19.0-alpha`, on compze-owner-rep's go. Compze.Utilities records each family's migration.
 
 **Why:** a utility release no longer drags Compze's packages through Compze's whole verification; Magnus decided the
 families keep their own cadence ("I don't think their release cadence needs to be synced").
@@ -24,7 +22,7 @@ families keep their own cadence ("I don't think their release cadence needs to b
 - **Compze's `src/` stays on the Contracts, Unit and Underscore versions its packages were released with;** its other
   projects take the newest.
 - **The Threading family is the exception:** every Compze project, tests included, stays on Threading 0.17.0-alpha,
-  Interprocess 0.18.0-alpha and Testing 0.9.2-alpha. So does DbPool's `src/`. Interprocess requires exactly its own
+  Interprocess 0.18.0-alpha and Testing 0.9.2-alpha. So does DbPool's published libraries. Interprocess requires exactly its own
   family's Threading and reaches the tests through Compze.Hosting, Tessaging and DbPool. A newer family in the tests alone
   fails restore (NU1608 or NU1605). Compze and DbPool move to it together, each as a release (compze-owner-rep, 2026-12-05).
 - **Moving projects between repositories:** Compze's `C-Export-ProjectsWithHistory` and `C-Replace-ProjectsWithPackages`.

@@ -1,6 +1,6 @@
 ---
 name: project_threadripper_runs_default_to_sqlite
-description: "A C-Test run on threadripper through run-on-threadripper.ps1 tests only the default combinations (MySql:Microsoft with NamedPipes and Tcp) unless -Combinations names others; since 2026-12-09 release gates don't run there at all: they are C-Verify-ReleaseCommit in CI."
+description: "A C-Test run on threadripper tests only the default combinations (MySql:Microsoft with NamedPipes and Tcp) unless -Combinations names others; since 2026-12-09 release gates don't run there at all: they are C-Verify-ReleaseCommit in CI."
 metadata:
   node_type: memory
   type: project
@@ -8,7 +8,7 @@ metadata:
   modified: 2026-12-11T08:48:37.990Z
 ---
 
-The Compze checkout that Cloyt's `C:\Dev\Cloyt\src\run-on-threadripper.ps1` makes on threadripper has the default
+A fresh Compze checkout prepared with the `running-on-threadripper` skill uses the default
 `src/TestUsingPluggableComponentCombinations`. Until 2026-12-05 that was SqliteMemory only, and a `C-Test -All` there
 passed while two server-database-only specifications failed in CI on every server database (Compze.Tessaging
 0.22.0-alpha's release, 2026-12-03). Since SQLite's removal (main 8fc8ce9bf, 2026-12-06) the defaults are

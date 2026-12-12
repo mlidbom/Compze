@@ -47,5 +47,4 @@ host restarts. The lab machine has 10.77.42.10 on each host, set in its Windows 
 **Why:** the development machine runs several Riders and fprojs at once, and memory is its constraint.
 
 **How to apply:** run the lab through the default path; reach for `-OnThisMachine` only when asked or when threadripper is
-unreachable, and say so. The machinery mirrors Deskmancer's `hyper-v-host.ps1`, whose setup notes are in Deskmancer's
-`Deskmancer.LiveDesktopSpecifications/dev_docs/hyper-v-build-matrix/overview.md`.
+unreachable, and say so. Compze's lab uses the same Hyper-V host as Deskmancer's lab.

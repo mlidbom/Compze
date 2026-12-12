@@ -19,8 +19,6 @@ Two standing approvals Magnus gave on 2026-12-04, so neither needs his word agai
 **Why:** both are routine upkeep that otherwise waited on him; the project rule against changing external environments
 (GitHub included) would have required his word each time.
 
-**How to apply:** do them without asking, and say what was done in the report. Update the service with Compze's
-`C-Update-InstalledDbPoolService -Version <v>` (from schema-lending's b4a72d791 on), which waits until no test of any
-machine is connected; on threadripper run its file in an elevated session (`New-SessionOnThreadripper`, then
-`Invoke-Command -FilePath`). Never end other sessions' `wsmprovhost` processes there to clear an orphan of yours. Anything beyond them, such as other GitHub
-changes, still needs his word. Related: [[route-what-needs-magnus-through-compze-owner-rep]].
+**How to apply:** do them without asking, and say what was done in the report. DbPool owns the service upgrade procedure, which waits for clients on all machines to disconnect.
+On threadripper, use the `running-on-threadripper` skill and run the upgrade from the DbPool checkout there.
+Other GitHub changes still need Magnus's word. Related: [[route-what-needs-magnus-through-compze-owner-rep]].
