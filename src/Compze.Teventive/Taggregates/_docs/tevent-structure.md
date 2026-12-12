@@ -43,6 +43,18 @@ Every other warning of those kinds stands.
 
 ## The warnings of the tevent interfaces
 
+<a id="CompzeTeventive0017"></a>
+
+### CompzeTeventive0017: A nested tevent interface is referred to without its whole nesting
+
+Outside the declaration of the outermost interface, write each level of the tevent interface from that interface down.
+For example, a subscriber to `IUserTevent.IProfile.IRenamed` can see from its parameter which profile was renamed.
+This applies to plain tevents as well as a taggregate's tevents.
+
+The warning points to the shortened reference, whether it comes from a static import, a type alias or a type visible
+through inheritance. Apply **Write the tevent interface's whole nesting** to one reference, or use **Fix all**. From
+the command line, run `dotnet format analyzers --diagnostics CompzeTeventive0017 --severity warn`.
+
 <a id="CompzeTeventive0009"></a>
 
 ### CompzeTeventive0009: A taggregate's tevents don't have exactly one root

@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.30.1-alpha
 
+- **Write nested tevent interfaces with their whole nesting.** CompzeTeventive0017 warns at a shortened reference
+  outside the outermost interface declaration. Its code fix writes every level and supports Fix all.
+- **CompzeTeventive0007 also warns when a tommand handler returns a taggregate's tevent in a `TommandHandlerResult`.**
+- **CompzeTeventive0010 explains how to give a base taggregate its shared tevents** when its root has no levels.
+
 - **The warning about losing a tevent property's value on read-back (CompzeTeventive0016) accepts getters that
   compute from constants or stored properties.** Getters may follow a chain of properties when every link is read
   back. This includes explicit interface implementations. When an explicit
