@@ -21,8 +21,6 @@ function C-Publish-ToPendingReleaseFeed {
       (Invoke-InCleanWorktreeOfHead), whatever the checkout's working tree holds. Uncommitted changes in the checkout
       don't stop it, and are not published: it warns that they exist. It builds the solution from scratch there.
     - A version nuget.org already has is refused.
-    - So is a set of versions the release would refuse because the post-release binding check fails for it
-      (.github/scripts/Invoke-PostReleaseBindingCheck.ps1): a consumer here would get the same runtime failures.
     - So is a set the release would refuse because it leaves behind a package whose shipped files changed since its
       release, unacknowledged (.github/scripts/lib/UnreleasedChanges.ps1): the release would never publish that set.
     - A version already in the feed is republished only when its package's source (src/<PackageId>) changed since it was

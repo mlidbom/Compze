@@ -31,7 +31,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// </summary>
    const string BuildWidePropertiesFile = "CompzePackagesFromOtherRepositories.props";
 
-   /// <summary>Long enough for the release checks to evaluate the packages' projects with MSBuild, and to build and run the post-release binding check.</summary>
+   /// <summary>Long enough for the release checks to evaluate the packages' projects with MSBuild.</summary>
    static readonly TimeSpan ScriptTimeout = TimeSpan.FromMinutes(5);
 
    static readonly string FilesFromCompze = Path.Combine(AppContext.BaseDirectory, "ScenarioRepositoryFiles");
@@ -67,8 +67,6 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       WriteFile(AcknowledgedUnreleasedChangesFile, "# Acknowledged unreleased changes: one line per package, <PackageId> <full commit id> <reason>.");
       // As Compze's, which records the packages it retired: none, to begin with.
       WriteFile("RetiredNuGetPackageIds.txt", "# Package identities Compze no longer publishes under, one line per retired id: <retired package id> -> <what replaced it>");
-      // The binding check's project takes its Compze.Contracts version from Compze's build files, which the repository's own don't have.
-      WriteFile(".github/scripts/PostReleaseBindingCheck/Directory.Build.props", "<Project>", """  <Import Project="CompzePackagesFromOtherRepositories.props" />""", "</Project>");
       Commit("The repository");
    }
 

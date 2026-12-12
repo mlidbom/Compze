@@ -20,9 +20,7 @@
 #      dependencies hold: each requires an exact version of exactly the packages whose internals it uses, each of those
 #      versions is published by the release or is the newest published, and no package the release leaves behind uses the
 #      internals of one it publishes (lib/ExactVersionDependencies.ps1)
-#   5. Run the post-release binding check (Invoke-PostReleaseBindingCheck.ps1): the new packages and the newest published
-#      version of every other package must not fail at runtime against each other
-#   6. Show each new package's release: its tag, at the commit built, and its changelog section, its release notes. With
+#   5. Show each new package's release: its tag, at the commit built, and its changelog section, its release notes. With
 #      -StageDirectory, copy each new package's nupkg and snupkg there, with release.json, which names the commit built and
 #      the new packages with their release notes.
 #
@@ -95,12 +93,6 @@ if ($newPackages.Count -eq 0) {
         if ($exactVersionDependencies.Count -gt 0) {
             Write-Host "    requires exactly: $(($exactVersionDependencies.Keys | ForEach-Object { "$_ $($exactVersionDependencies[$_])" }) -join ', ')"
         }
-    }
-
-    & "$scriptDir/Invoke-PostReleaseBindingCheck.ps1" -NupkgsPath $nupkgsPath
-    if ($LASTEXITCODE -ne 0) {
-        Write-Error "The post-release binding check failed (see above), so the release is refused."
-        exit 1
     }
 
     # The commit checked out and built: each release's tag names it, whatever the branch has moved to since.

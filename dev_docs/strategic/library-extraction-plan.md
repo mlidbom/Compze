@@ -14,8 +14,7 @@ December 2026: DbPool on topic `5b3e4b0e1b0141da9a334a585cad5dc8`, the utilities
 
 **What it costs:** a change that spans both sides becomes two releases: the library first, then Compze adapting. A
 breaking change to an API Compze's or DbPool's released packages use keeps the old API through one release, until they
-have released against the new one. Each library repository checks its releases against the newest published Compze
-packages with Compze's post-release binding check.
+have released against the new one.
 
 ## Where each library lives
 

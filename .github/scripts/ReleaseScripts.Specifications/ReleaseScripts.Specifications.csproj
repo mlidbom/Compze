@@ -46,16 +46,10 @@
       <!-- The scenarios, and DevScripts with the files its commands read, which each scenario's repository gets. -->
       <ProjectReference Include="..\..\..\DevScripts\ScriptScenarios\ScriptScenarios.csproj" />
    </ItemGroup>
-   <!-- What each scenario's repository gets of Compze's beside DevScripts: the release scripts, the source of the post-release binding
-        check, which the release checks build and run, and the build files they need. Copied into the output folder, so that a change
-        to them is a change to the specifications' inputs, which C-Test runs them again for. -->
+   <!-- The release scripts read by each scenario are inputs to C-Test. -->
    <ItemGroup>
       <None Include="Scenarios\*.ps1" Link="ScenarioHarness\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
       <None Include="..\*.ps1" LinkBase="ScenarioRepositoryFiles\.github\scripts" CopyToOutputDirectory="PreserveNewest" />
       <None Include="..\lib\*.ps1" LinkBase="ScenarioRepositoryFiles\.github\scripts\lib" CopyToOutputDirectory="PreserveNewest" />
-      <None Include="..\PostReleaseBindingCheck\**\*.cs;..\PostReleaseBindingCheck\*.csproj" Exclude="..\PostReleaseBindingCheck\bin\**;..\PostReleaseBindingCheck\obj\**"
-            LinkBase="ScenarioRepositoryFiles\.github\scripts\PostReleaseBindingCheck" CopyToOutputDirectory="PreserveNewest" />
-      <None Include="..\..\..\CompzePackagesFromOtherRepositories.props" Link="ScenarioRepositoryFiles\.github\scripts\PostReleaseBindingCheck\CompzePackagesFromOtherRepositories.props" CopyToOutputDirectory="PreserveNewest" />
-      <None Include="..\..\..\.editorconfig" Link="ScenarioRepositoryFiles\.github\scripts\PostReleaseBindingCheck\.editorconfig" CopyToOutputDirectory="PreserveNewest" />
    </ItemGroup>
 </Project>

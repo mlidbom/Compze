@@ -246,7 +246,7 @@ internals of those it prepares.
 ## 4. What checks it
 
 **Three checks in `ExactVersionDependencies.ps1`, called from `GetPackagesToRelease` (`ReleaseSelection.ps1`).** Create
-Releases, `C-SimulateRelease`, `C-Publish-ToPendingReleaseFeed` and the post-release binding check's script all select
+Releases, `C-SimulateRelease` and `C-Publish-ToPendingReleaseFeed` all select
 through that function, so all of them refuse alike, listing every failure:
 
 - **(a) The packages require exactly what the grants say.** Each packed package's exact-version dependencies are the Compze
@@ -265,11 +265,6 @@ through that function, so all of them refuse alike, listing every failure:
 that the package was compiled against. The unreleased-changes refusal guarantees that: the source at the commit is the
 source of that package's released version, but for acknowledged changes. And (b) and (c), at every release, keep each
 exact version that nuget.org serves satisfied by nuget.org's newest versions.
-
-**The post-release binding check needs no change.** Its tool is `.github/scripts/PostReleaseBindingCheck`, with its
-specifications in `.github/scripts/PostReleaseBindingCheck.Specifications`, not under `test/`. By (c), every package that
-uses the internals of a released one is in the release, and the tool goes on checking references and type loading across
-the set. A check in it that the set satisfies every exact version would repeat (b) and (c), so I left it out.
 
 **`C-SimulateRelease` shows them:** `Invoke-ReleaseChecks.ps1` lists each package's exact-version dependencies
 under its name.
@@ -426,6 +421,6 @@ Verified by `C-Build` at 0 warnings, the full suite on MsSql, PgSql, MySql, Sqli
 Microsoft:Newtonsoft:AspNetCore, and a `C-SimulateRelease` that shows the exact versions. Nothing awaits release at HEAD,
 so that simulation ran in a throwaway worktree, with the 28 changed packages acknowledged there, where
 `C-Prepare-Release -PackageId Compze.Sql.Sqlite -Patch` prepared Sql.Sqlite and the 6 packages that use its internals, as
-patches with the generated line. The dry run listed each package's exact versions, and passed the changelog checks, the
-three checks of section 4 and the post-release binding check. Run before the line's wording changed, it refused the 5
+patches with the generated line. The dry run listed each package's exact versions, and passed the changelog checks and the
+three exact-version checks. Run before the line's wording changed, it refused the 5
 sections whose line was stale, which a rerun of `C-Prepare-Release` with the same `-PackageId` fixed.

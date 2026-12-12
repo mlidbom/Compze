@@ -2,7 +2,6 @@
 # releases publish, at the version its project file states, named <PackageId>.<Version>.nupkg. Each holds what the release
 # scripts read of a package: its manifest, with its id, its version, the repository and the commit it was built from, and
 # its dependencies.
-# It compiles nothing, so a nupkg holds no assembly, and the post-release binding check finds nothing to fail.
 #
 # Each dependency is what packing Compze's projects gives it:
 #   - a ProjectReference: the version the referenced project states; exactly that version, [x.y.z], when the referenced

@@ -85,7 +85,7 @@ release notes on nuget.org.
 - Run `C-Wait-ForReleaseToFinishPublishing -RunId <create-releases-run-id>`. When it returns,
   tell `compze-owner-rep` immediately so it can notify consumers and start the next release.
 - The workflow builds Release, runs `C-Pack -CI -NoBuild`, selects the releasable packages and validates their changelogs,
-  dependency floors, exact versions and runtime binding. One artifact supplies the same nupkg bytes to the `shared-feed`,
+  dependency floors and exact versions. One artifact supplies the same nupkg bytes to the `shared-feed`,
   `github-releases` and `nuget-org` jobs.
 - `shared-feed`, which `gh run view` lists as `shared-feed / publish`, succeeds after an isolated NuGet restore from the
   public feed returns the original bytes of every version. Consumers' machines and CI can restore at this point.
@@ -118,7 +118,7 @@ The local pending-release feed is for trial and migration builds. Consumers of r
    `C-Publish-TrialBuild -Label <label>`. It prepares the
    changed packages, unreleased versions and transitive dependents that require their exact versions, in a detached
    worktree under the temporary folder. Trial versions and changelog sections exist there only. The pending-feed
-   publisher checks dependency floors, exact versions and runtime binding before publishing.
+   publisher checks dependency floors and exact versions before publishing.
 2. Reference the printed versions in the consumer and restore on this machine. Each version uses the numeric
    part of the planned release and the suffix `-0.<label>.<number>`, so the eventual alpha or stable release sorts
    above it. Publishing the same label again gives the whole build the next number. The start hook reports each

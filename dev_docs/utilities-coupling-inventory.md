@@ -210,10 +210,7 @@ today, released in six release-families:** the Threading family, the xUnit famil
 
 **A utility release must not break the newest published Compze and DbPool packages, so a breaking change to an API they
 use ships in two releases.** Consumers such as JAStudio, Deskmancer and Cloyt run Compze's packages beside the
-utilities' newest release, and Compze's dependency versions have no upper bound. Inside Compze this is
-`PostReleaseBindingCheck`'s job today: it fails a release whose packages the published ones no longer bind against. The
-utilities' repository needs the same check against every `Compze.*` package on the feeds, as a copy or as a shared tool.
-With it:
+utilities' newest release, and Compze's dependency versions have no upper bound.
 
 1. The utility adds the new API beside the old one, and releases.
 2. Compze, and DbPool where it uses the API, release against the new one.
@@ -243,7 +240,7 @@ work, some of it prepared before. This one has no protocol to replace, DbPool's 
    Internals.Testing and SystemCE; the specifications of Unit, Underscore and xUnitMatrix drop their unused global usings.
 3. **The repository, with the light ones: Contracts, Unit, Underscore and the xUnit family (medium).**
    - **The repository:** their sprojs with their history, a solution, build files and `nuget.config` after DbPool's; CI,
-     and publishing per release-family with the binding check; the shared catalog and Compze's universal rules; the code
+     and publishing per release-family; the shared catalog and Compze's universal rules; the code
      policies. Their specifications take Must from the feed until step 5.
    - **Compze:** 77 of its 140 flex references to the utilities, in Contracts 31 sprojs, Underscore 23, Unit 3, xUnitBDD
      17 and xUnitMatrix 3, become package references at one pinned version each, set in one place, such as central package

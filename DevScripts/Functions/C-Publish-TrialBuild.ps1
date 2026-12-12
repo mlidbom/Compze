@@ -13,7 +13,7 @@ function C-Publish-TrialBuild {
     The prerelease suffix becomes -0.<label>.<number>, below the eventual alpha or stable release.
     Every package in the trial gets the same number. Publishing again advances it, even after removal.
 
-    Checks the packed changelogs, dependencies and runtime binding with the release publisher. The packages
+    Checks the packed changelogs and dependencies with the release publisher. The packages
     go only to this machine's pending-release feed. Reference the printed versions in the consumer.
 
     .PARAMETER Label

@@ -46,17 +46,6 @@ function Invoke-PendingReleasePublication {
             throw "The trial includes a version outside $TrialVersionSuffix. Nothing was published."
         }
 
-        Push-Location $script:CompzeRoot
-        try {
-            & (Join-Path $script:CompzeRoot ".github/scripts/Invoke-PostReleaseBindingCheck.ps1") -NupkgsPath $nupkgsDirectory
-            $bindingCheckExitCode = $LASTEXITCODE
-        } finally {
-            Pop-Location
-        }
-        if ($bindingCheckExitCode -ne 0) {
-            throw "${Command}: the release would refuse these versions, since Compze packages would fail at runtime against each other (see above). Nothing was published."
-        }
-
         # Decide for every package before publishing any, so a refusal publishes nothing.
         $feedDirectory = Initialize-PendingReleaseFeed
         $headCommit = git -C $script:CompzeRoot rev-parse HEAD

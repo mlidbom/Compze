@@ -8,12 +8,8 @@ function C-SimulateRelease {
     Packs all projects with real versions (C-Pack -CI), then runs the release's checks,
     as Create Releases' pack job runs them before it publishes anything
     (.github/scripts/Invoke-ReleaseChecks.ps1). This shows what the release would
-    publish: which packages are new, their changelog entries, and the post-release
-    binding check.
+    publish, including each new package and its changelog entry.
 
-    The post-release binding check (.github/scripts/PostReleaseBindingCheck/README.md)
-    stops the run, as it would stop the release, when the new packages and the newest
-    published version of the other packages would fail at runtime against each other.
     Published means on a public feed: the shared feed, which serves a release minutes
     after its merge, or nuget.org (.github/scripts/lib/PublicFeeds.ps1). So it can run as
     soon as the release before has finished publishing, and refuses, before anything else,

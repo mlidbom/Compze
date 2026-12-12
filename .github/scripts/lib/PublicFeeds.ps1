@@ -94,21 +94,11 @@ function ReadSharedFeedVersionsMap {
     return $versionsByPackageName
 }
 
-function GetPublishedPackageFileUris([string]$PackageId, [string]$Version, [ValidateSet('nupkg', 'nuspec')][string]$File) {
-    # Where the nupkg or the manifest (the .nuspec) of a published version is, in the order to try: the shared feed's, then
-    # nuget.org's. When the shared feed lacks the version, nuget.org has it: either it was published before the shared feed
-    # was, or prune removed it a week after nuget.org listed it. Both feeds lay their files out as NuGet's package content
-    # API does.
-    $id = $PackageId.ToLowerInvariant()
-    $normalizedVersion = $Version.ToLowerInvariant()
-    $fileName = if ($File -eq 'nupkg') { "$id.$normalizedVersion.nupkg" } else { "$id.nuspec" }
-    $path = "$id/$normalizedVersion/$fileName"
-    return @("$($script:SharedFeedPackageBaseAddress)$path", "$($script:NuGetOrgPackageBaseAddress)$path")
-}
-
 function ReadPublishedPackageManifestXml([string]$PackageId, [string]$Version) {
-    # The text of the manifest (the .nuspec) of a published version, from the public feed that has it.
-    foreach ($uri in GetPublishedPackageFileUris $PackageId $Version 'nuspec') {
+    # Try the shared feed first. After a version is pruned there, nuget.org serves its manifest.
+    $id = $PackageId.ToLowerInvariant()
+    $path = "$id/$($Version.ToLowerInvariant())/$id.nuspec"
+    foreach ($uri in "$($script:SharedFeedPackageBaseAddress)$path", "$($script:NuGetOrgPackageBaseAddress)$path") {
         $response = InvokeHttpRead -Uri $uri -SkipHttpErrorCheck -TimeoutSec 30
         if ($response.StatusCode -eq 404) { continue }
         if ($response.StatusCode -ne 200) { throw "$uri returned $($response.StatusCode)" }
@@ -118,28 +108,4 @@ function ReadPublishedPackageManifestXml([string]$PackageId, [string]$Version) {
         return $manifest.OuterXml
     }
     throw "Neither public feed has $PackageId $Version."
-}
-
-function SavePublishedNupkgs($Packages, [string]$Directory) {
-    # Downloads the nupkg of each published version, objects with PackageName and Version, into the directory, each from
-    # the public feed that has it. Returns the paths. Downloads in parallel.
-    $downloads = @($Packages | ForEach-Object {
-        [PSCustomObject]@{
-            Uris = GetPublishedPackageFileUris $_.PackageName $_.Version 'nupkg'
-            Path = Join-Path $Directory "$($_.PackageName.ToLowerInvariant()).$($_.Version.ToLowerInvariant()).nupkg"
-        }
-    })
-    $invokeHttpRead = ${function:InvokeHttpRead}.ToString()
-    $downloads | ForEach-Object -Parallel {
-        $ErrorActionPreference = 'Stop'
-        $ProgressPreference = 'SilentlyContinue'
-        ${function:InvokeHttpRead} = $using:invokeHttpRead
-        foreach ($uri in $_.Uris) {
-            $response = InvokeHttpRead -Uri $uri -OutFile $_.Path -PassThru -SkipHttpErrorCheck -TimeoutSec 60
-            if ($response.StatusCode -eq 200) { return }
-            if ($response.StatusCode -ne 404) { throw "$uri returned $($response.StatusCode)" }
-        }
-        throw "Neither public feed has $(Split-Path $_.Path -Leaf)."
-    } -ThrottleLimit 20
-    return @($downloads | ForEach-Object { $_.Path })
 }
