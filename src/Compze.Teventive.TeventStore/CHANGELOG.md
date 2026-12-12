@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.23.2-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.31.0-alpha (was 0.30.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.23.1-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.30.1-alpha (was 0.30.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
