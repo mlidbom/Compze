@@ -7,10 +7,10 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// </summary>
 public sealed class OtherReleaseRepository : ReleaseRepository
 {
-   internal OtherReleaseRepository(string name, PublicFeedsStandIn publicFeeds, GitHubStandIn gitHub, string packingFolder)
-      : this(new Uri($"https://github.com/mlidbom/{name}"), publicFeeds, gitHub, packingFolder) {}
+   internal OtherReleaseRepository(string name, SharedFeedStandIn sharedFeed, GitHubStandIn gitHub, string packingFolder)
+      : this(new Uri($"https://github.com/mlidbom/{name}"), sharedFeed, gitHub, packingFolder) {}
 
-   OtherReleaseRepository(Uri url, PublicFeedsStandIn publicFeeds, GitHubStandIn gitHub, string packingFolder) : base(gitHub.RepositoryFolder(url), url, publicFeeds, packingFolder)
+   OtherReleaseRepository(Uri url, SharedFeedStandIn sharedFeed, GitHubStandIn gitHub, string packingFolder) : base(gitHub.RepositoryFolder(url), url, sharedFeed, packingFolder)
    {
       WriteFile("README.md", $"# {url}");
       Commit("The repository");

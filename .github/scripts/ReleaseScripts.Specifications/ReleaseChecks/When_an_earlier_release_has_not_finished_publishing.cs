@@ -22,7 +22,7 @@ public abstract class When_an_earlier_release_has_not_finished_publishing : Rele
 
       [XF] public void the_refusal_names_the_version_and_what_to_find_out() =>
          Printed.Must().Contain(Lines("::error::An earlier release hasn't finished publishing:",
-                                      "  - Compze.Library 1.0.0 has its release tag, but neither public feed has it. Create Releases tags a version only once the shared feed serves it, and removes it from the shared feed only once nuget.org serves it: find out what made the tag, or removed the version, before releasing."));
+                                      "  - Compze.Library 1.0.0 has its release tag, but the shared feed doesn't have it. Create Releases tags a version only once the shared feed serves it, and the shared feed keeps each package's newest versions: find out what made the tag, or removed the version, before releasing."));
    }
 
    public class and_a_published_version_has_no_release_tag : When_an_earlier_release_has_not_finished_publishing

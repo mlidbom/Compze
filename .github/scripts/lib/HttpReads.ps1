@@ -1,5 +1,5 @@
-# Reads over HTTP that are tried again when the server answers with a server error, or no answer comes: the public feeds
-# (PublicFeeds.ps1), the assets of GitHub releases, compze.net. Such a failure passes when the read is repeated:
+# Reads over HTTP that are tried again when the server answers with a server error, or no answer comes: the shared feed
+# (SharedFeed.ps1), the assets of GitHub releases, compze.net. Such a failure passes when the read is repeated:
 #   - On 2026-12-10 nuget.org closed connections while 20 requests to it ran at once: two runs of C-SimulateRelease in a row
 #     failed on "An existing connection was forcibly closed by the remote host", and the third passed.
 #   - On 2026-12-11 the shared feed answered a read of C-SimulateRelease's with an HTTP 503; run again, it passed.
@@ -20,8 +20,7 @@ function InvokeHttpRead {
     # try gave: the response, with -SkipHttpErrorCheck, or the error.
     #
     # ForEach-Object -Parallel runs its block in runspaces of their own, which don't see this file's functions: such a block
-    # defines this one from its definition, as PublicFeeds.ps1's GetNuGetOrgRestorableVersionsMap does. So it calls no other
-    # function of this file.
+    # defines this one from its definition. So it calls no other function of this file.
     param([uri]$Uri)
     for ($attempt = 1; ; $attempt++) {
         $pause = [Math]::Min(5 * $attempt, 15)

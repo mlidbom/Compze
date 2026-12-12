@@ -10,12 +10,12 @@ function C-SimulateRelease {
     (.github/scripts/Invoke-ReleaseChecks.ps1). This shows what the release would
     publish, including each new package and its changelog entry.
 
-    Published means on a public feed: the shared feed, which serves a release minutes
-    after its merge, or nuget.org (.github/scripts/lib/PublicFeeds.ps1). So it can run as
+    Published means on the shared feed, which serves a release minutes after its merge
+    (.github/scripts/lib/SharedFeed.ps1). So it can run as
     soon as the release before has finished publishing, and refuses, before anything else,
     until then: while a Create Releases run's pack, shared-feed or github-releases job is
     unfinished (.github/scripts/lib/ReleaseRunsStillPublishing.ps1), as the release itself
-    refuses, and while a version with a release tag is on neither feed, or one on a feed
+    refuses, and while a version with a release tag isn't on the shared feed, or one on it
     has no release tag.
 
     It refuses, before packing, as the release refuses, when a package that the release
@@ -37,12 +37,12 @@ function C-SimulateRelease {
 
     Use -NoBuild to skip building when only iterating on changelogs or versions.
     Use -NoPack to skip both building and packing, using existing nupkg files.
-    Use -NoSummary to skip the end-of-run summary table (which queries nuget.org).
+    Use -NoSummary to skip the end-of-run summary table (which queries the shared feed).
     Use -Verbose to show each release's tag and the files it publishes too.
 
     The run ends with a summary table listing every package whose local version
-    differs from its latest git tag or its latest version on nuget.org — useful
-    for spotting failed publishes (TAG MISSING / NUGET MISSING) as well as the
+    differs from its latest git tag or its newest version on the shared feed — useful
+    for spotting failed publishes (TAG MISSING / NOT PUBLISHED) as well as the
     normal PENDING set.
 
     .EXAMPLE
@@ -58,7 +58,7 @@ function C-SimulateRelease {
 
     .EXAMPLE
     C-SimulateRelease -NoSummary
-    Skips the nuget.org lookup at the end (faster, works offline).
+    Skips the shared feed lookup at the end (faster, works offline).
 
     .EXAMPLE
     C-SimulateRelease -Verbose

@@ -10,9 +10,9 @@
 #   1. Refuse when a package that the release doesn't release has shipped files that changed since its release tag, and the
 #      changes aren't acknowledged in AcknowledgedUnreleasedChanges.txt, or shipped dependencies that changed since that tag,
 #      such as a version that CompzePackagesFromOtherRepositories.props sets (lib/UnreleasedChanges.ps1)
-#   2. Refuse while an earlier release hasn't finished publishing: a version with a release tag that neither public feed
-#      has, or one on a public feed with no release tag (lib/ReleaseSelection.ps1). What is published is what nuget.org or
-#      the shared feed has (lib/PublicFeeds.ps1), so a release needn't wait for nuget.org to serve the one before it.
+#   2. Refuse while an earlier release hasn't finished publishing: a version with a release tag that the shared feed
+#      lacks, or one on the shared feed with no release tag (lib/ReleaseSelection.ps1). What is published is what the
+#      shared feed has (lib/SharedFeed.ps1).
 #   3. Detect which packages are new by checking for existing git tags ({PackageName}/v{Version})
 #   4. Validate that every new package has a CHANGELOG.md entry for its version, and that the entry states the dependency
 #      floors the version raises across a minor version over the previous published version (lib/DependencyFloors.ps1)
@@ -50,7 +50,7 @@ $scriptDir = $PSScriptRoot
 . "$scriptDir/lib/ReleaseDetails.ps1"
 . "$scriptDir/lib/ReleaseSelection.ps1"
 . "$scriptDir/lib/GitHubReleases.ps1"
-. "$scriptDir/lib/PublicFeeds.ps1"
+. "$scriptDir/lib/SharedFeed.ps1"
 . "$scriptDir/lib/SummaryReport.ps1"
 . "$scriptDir/lib/UnreleasedChanges.ps1"
 

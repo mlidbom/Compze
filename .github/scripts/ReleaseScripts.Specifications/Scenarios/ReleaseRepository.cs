@@ -6,7 +6,7 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// A git repository a scenario builds that releases packages, standing in for one of Compze's release repositories: Compze's own,<br/>
 /// <see cref="ScenarioRepository"/>, or another, <see cref="OtherReleaseRepository"/>. Its packages are laid out as Compze's are, each<br/>
 /// under <c>src</c> with its project file, which states its version, its changelog and its code. What the scenario publishes of it goes<br/>
-/// to the scenario's <see cref="PublicFeedsStandIn"/>, packed as the repository at <see cref="Url"/> packs its packages.
+/// to the scenario's <see cref="SharedFeedStandIn"/>, packed as the repository at <see cref="Url"/> packs its packages.
 /// </summary>
 public abstract class ReleaseRepository : ScenarioGitRepository
 {
@@ -18,17 +18,17 @@ public abstract class ReleaseRepository : ScenarioGitRepository
    /// <summary>Where it packs what it publishes, before publishing it: a folder of the scenario's, outside every repository.</summary>
    readonly string _packingFolder;
 
-   private protected ReleaseRepository(string root, Uri url, PublicFeedsStandIn publicFeeds, string packingFolder, params string[] excluded) : base(root, excluded)
+   private protected ReleaseRepository(string root, Uri url, SharedFeedStandIn sharedFeed, string packingFolder, params string[] excluded) : base(root, excluded)
    {
       Url = url;
-      PublicFeeds = publicFeeds;
+      SharedFeed = sharedFeed;
       _packingFolder = packingFolder;
    }
 
    /// <summary>The repository on GitHub, as the manifests of its packages name it.</summary>
    public Uri Url { get; }
 
-   private protected PublicFeedsStandIn PublicFeeds { get; }
+   private protected SharedFeedStandIn SharedFeed { get; }
 
    /// <summary>The packages under <c>src</c>.</summary>
    public IReadOnlyCollection<ScenarioPackage> Packages => _packages.Values;
@@ -48,7 +48,7 @@ public abstract class ReleaseRepository : ScenarioGitRepository
       _packages.Remove(package.Id);
    }
 
-   /// <summary>Publishes each package at its version, packed from the commit checked out, to the public feeds, and tags nothing.</summary>
+   /// <summary>Publishes each package at its version, packed from the commit checked out, to the shared feed, and tags nothing.</summary>
    public void Publish(params ScenarioPackage[] packages)
    {
       foreach(var package in packages) AssertIsCommitted(package);
@@ -56,7 +56,7 @@ public abstract class ReleaseRepository : ScenarioGitRepository
       ProgramRun.Of("pwsh", ["-NoProfile", "-NonInteractive", "-File", PackScript, "-RepositoryRoot", Root, "-OutputDirectory", packed, "-PackageId", string.Join(',', packages.Select(package => package.Id)), "-RepositoryUrl", Url.AbsoluteUri],
                     Root, PackTimeout)
                 .Succeeded($"Packing {string.Join(", ", packages.Select(package => package.Id))}");
-      foreach(var package in packages) PublicFeeds.Publish(package.Id, package.Version, File.ReadAllBytes(Path.Combine(packed, $"{package.Id}.{package.Version}.nupkg")));
+      foreach(var package in packages) SharedFeed.Publish(package.Id, package.Version, File.ReadAllBytes(Path.Combine(packed, $"{package.Id}.{package.Version}.nupkg")));
       Directory.Delete(packed, recursive: true);
    }
 

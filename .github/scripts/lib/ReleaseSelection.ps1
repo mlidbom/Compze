@@ -29,9 +29,8 @@ function GetEarlierReleasesNotFinishedPublishing($PublishablePackages) {
     # version with a release tag is published, and no version without one is.
     #
     # Create Releases publishes a release to the shared feed in its shared-feed job, and then tags each version, creating
-    # its GitHub release, in its github-releases job (GitHubReleases.ps1). The next release can start once both are done:
-    # nothing waits for its nuget-org job, which pushes the versions to nuget.org meanwhile, since the shared feed serves
-    # them until nuget.org does (PublicFeeds.ps1). Before then, the next release would go wrong:
+    # its GitHub release, in its github-releases job (GitHubReleases.ps1). The next release can start once both are done
+    # (SharedFeed.ps1). Before then, the next release would go wrong:
     # - a version published with no release tag yet, it would publish again, built from its own commit;
     # - a version tagged and not yet published, it would check against the version before it, and compare with it. The
     #   workflow tags a version only once the shared feed serves it, so only a tag made otherwise leaves this.
@@ -46,7 +45,7 @@ function GetEarlierReleasesNotFinishedPublishing($PublishablePackages) {
             "$($package.PackageName) $($package.Version) is published, but has no release tag $($package.Tag): wait for the github-releases job of the release that published it, which tags it, or rerun the job if it failed. If that release is done, fetch its tags: git fetch --tags."
         }
         if ($isTagged -and -not $isPublished) {
-            "$($package.PackageName) $($package.Version) has its release tag, but neither public feed has it. Create Releases tags a version only once the shared feed serves it, and removes it from the shared feed only once nuget.org serves it: find out what made the tag, or removed the version, before releasing."
+            "$($package.PackageName) $($package.Version) has its release tag, but the shared feed doesn't have it. Create Releases tags a version only once the shared feed serves it, and the shared feed keeps each package's newest versions: find out what made the tag, or removed the version, before releasing."
         }
     }
 }

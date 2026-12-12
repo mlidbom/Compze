@@ -16,8 +16,8 @@ function C-Prepare-Release {
       gets the lines the release requires: when the version raises Compze dependency floors across a minor version
       (.github/scripts/lib/DependencyFloors.ps1 says why), and when it changes its exact-version dependencies
       (.github/scripts/lib/ExactVersionDependencies.ps1). It loses a line that no longer holds. They are computed as the
-      release computes them, against the package's previous published version: the newest before it on nuget.org or the
-      shared feed, which serves a release minutes after its merge. A version prepared before its dependencies were gets its
+      release computes them, against the package's previous published version: the newest before it on the shared feed,
+      which serves a release minutes after its merge. A version prepared before its dependencies were gets its
       lines then, so running the command again is safe.
 
     A package whose top section gained nothing isn't prepared: a change no changelog entry describes isn't one to release.
@@ -40,7 +40,7 @@ function C-Prepare-Release {
     which the release makes moot. With nothing to release, it reports that and refuses nothing.
 
     It also refuses, before changing anything, while a Create Releases run hasn't finished publishing: until its
-    shared-feed and github-releases jobs are done, that release's versions are on no public feed or have no release tag,
+    shared-feed and github-releases jobs are done, that release's versions aren't on the shared feed or have no release tag,
     and the preparation would take them for this release's own. Create Releases and C-SimulateRelease refuse by the same
     check (.github/scripts/lib/ReleaseRunsStillPublishing.ps1). So the next release's preparation can start the moment the
     preceding release is on main: this stops it only for those minutes, and says when to run it again.

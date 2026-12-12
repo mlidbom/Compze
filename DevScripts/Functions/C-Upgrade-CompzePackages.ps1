@@ -14,8 +14,7 @@ function C-Upgrade-CompzePackages {
 
     It:
     - Raises every Compze PackageVersion line in the selected Directory.Packages.props files to the newest version
-      published on the shared feed or nuget.org (.github/scripts/lib/PublicFeeds.ps1). The shared feed serves each
-      release first. A line that names a version newer than every published one, as a trial build's is, stays as it is.
+      published on the shared feed (.github/scripts/lib/SharedFeed.ps1). A line that names a version newer than every published one, as a trial build's is, stays as it is.
     - Replaces each retired package (RetiredNuGetPackageIds.txt) with the package that replaced it, following a
       successor that is retired too to its own record: in each Directory.Packages.props, its PackageVersion line becomes
       one for the successor, at its newest version, and in each sproj, its PackageReference one for the successor. Where
@@ -50,7 +49,7 @@ function C-Upgrade-CompzePackages {
     $ErrorActionPreference = 'Stop'
 
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/Changelogs.ps1")
-    . (Join-Path $script:CompzeRoot ".github/scripts/lib/PublicFeeds.ps1")
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/SharedFeed.ps1")
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/PackageManifests.ps1")
 
     # The helpers come first: PowerShell knows a function only once its definition has run.
@@ -153,7 +152,7 @@ function C-Upgrade-CompzePackages {
         $published = GetPublishedVersionsMap $packageIdsToRaise
         foreach ($packageId in $packageIdsToRaise) {
             $newestVersions[$packageId] = $published[$packageId] | Select-Object -Last 1
-            if (-not $newestVersions[$packageId]) { throw "C-Upgrade-CompzePackages: neither the shared feed nor nuget.org has $packageId." }
+            if (-not $newestVersions[$packageId]) { throw "C-Upgrade-CompzePackages: the shared feed doesn't have $packageId." }
         }
     }
 

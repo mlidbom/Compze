@@ -18,7 +18,7 @@ function Set-ReleaseDependencyLines($AwaitingRelease) {
 
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/DependencyFloors.ps1")
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/ExactVersionDependencies.ps1")
-    . (Join-Path $script:CompzeRoot ".github/scripts/lib/PublicFeeds.ps1")
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/SharedFeed.ps1")
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/PackageManifests.ps1")
     $publishedVersions = Get-PublishedVersions -PackageId @($AwaitingRelease | ForEach-Object { $_.PackageId })
     foreach ($package in $AwaitingRelease) {

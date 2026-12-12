@@ -1,5 +1,5 @@
 # The Create Releases runs (publish-nuget.yml) that haven't finished publishing: whose pack, shared-feed or github-releases
-# job is unfinished. Until those are done, such a run's versions are on no public feed, or have no release tag yet, and a
+# job is unfinished. Until those are done, such a run's versions aren't on the shared feed, or have no release tag yet, and a
 # release prepared, simulated or packed meanwhile would take them for its own: it would publish them again, built from its
 # own commit. From the shared-feed job on, ReleaseSelection.ps1 refuses too, by what the feeds and the tags show; before the
 # run publishes anything, only the run tells.

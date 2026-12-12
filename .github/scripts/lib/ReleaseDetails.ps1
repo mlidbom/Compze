@@ -1,7 +1,7 @@
 # What the release says about each package it publishes: the package's changelog section for its version (see
 # Changelogs.ps1), which must state the dependency floors the version raises across a minor version (see
 # DependencyFloors.ps1) and the exact-version dependencies it changes (see ExactVersionDependencies.ps1). Needs
-# Changelogs.ps1, PackageManifests.ps1, DependencyFloors.ps1, ExactVersionDependencies.ps1 and PublicFeeds.ps1
+# Changelogs.ps1, PackageManifests.ps1, DependencyFloors.ps1, ExactVersionDependencies.ps1 and SharedFeed.ps1
 # dot-sourced too.
 
 function GetReleaseDetails($Package) {
@@ -23,7 +23,7 @@ function GetReleaseDetails($Package) {
 
 function FindDependencyLinesErrors($Package, $ReleaseDetails, $PublishedVersions) {
     # Why the changelog section's lines about the version's Compze dependencies, against the previous published version
-    # (PublicFeeds.ps1), are missing or wrong; nothing when they are right. One line states the dependency floors the
+    # (SharedFeed.ps1), are missing or wrong; nothing when they are right. One line states the dependency floors the
     # version raises across a minor version (DependencyFloors.ps1), the other the exact-version dependencies it changes
     # (ExactVersionDependencies.ps1). The first release of a package changes neither, and then the section must have
     # neither line.
