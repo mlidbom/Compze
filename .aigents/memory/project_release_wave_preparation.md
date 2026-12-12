@@ -12,7 +12,7 @@ Compze release prep (validated with `C-SimulateRelease`, which packs with real v
 `.github/scripts/Publish-NuGetWithReleases.ps1`): a package is detected as new purely by the absence of a
 `{PackageName}/v{Version}` git tag, and publishing aborts unless its `CHANGELOG.md` has a `## {Version}`
 section with content. Since 2026-11-12 the section must also hold the exact generated line stating the Compze dependency
-floors the version raises across a minor version over the previous published version (the release prints the line to add);
+floors the version raises across a minor version over nuget.org's previous version (the release prints the line to add);
 a wave's first release of a package after a minor release of its dependency almost always needs one.
 
 **Since 2026-11-14 `C-Prepare-Release` (DevScripts) does the split, the version bumps and the dependency floors

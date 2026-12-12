@@ -25,5 +25,4 @@ it can never be a fully supported layer, and no consumer (JAStudio, Deskmancer, 
 - Fixing SQL Server's password-login cost (Windows logins, or keeping connections across borrows) and DbPool performance
   are tuning of their own, alongside or after. Magnus expects SQL Server to be the best local performer once its logins
   are fixed.
-- Deprecating them on nuget.org after the final release: Magnus said yes (2026-12-05). Moot since 2026-12-12: we no
-  longer publish to nuget.org, and leave the versions there as they are.
+- Deprecating them on nuget.org after the final release: Magnus said yes (2026-12-05).

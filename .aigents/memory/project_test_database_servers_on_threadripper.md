@@ -36,7 +36,7 @@ the Windows service `Compze.DbPool.Service`, owning its three servers under the 
 one service only", topic b0b85d390b3b44efa7696f850df98e8d). Installed as a global tool from the prepared build, configured
 in `C:\ProgramData\Compze.DbPool.Service\configuration.json`, log `service.log` beside it, a firewall rule for its program.
 On this machine `COMPOSABLE_DBPOOL_SERVICE=192.168.0.11:7531` is set beside the connection strings, which code before the
-release ignores. Once released: reinstall it there from the shared feed.
+release ignores. Once released: reinstall it there from nuget.org.
 
 **How to apply:** when server-combination tests time out on connecting, check that threadripper is up before suspecting
 code; `C-Set-TestDatabaseServers` without switches shows the current choice. After the release, a reservation that waits
