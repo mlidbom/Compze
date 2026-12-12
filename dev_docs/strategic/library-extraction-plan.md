@@ -41,7 +41,7 @@ Compze's packages from nuget.org's side or the NuGet cache's.
 | Compze.Threading | Compze.Threading, Compze.Threading.Interprocess, Compze.Threading.Testing | 2026-12-05 |
 
 `dev_docs/utilities-coupling-inventory.md` is the mapping that the move followed: what coupled each utility to Compze,
-and the steps. Compze.Utilities' `dev_docs/moving-in-from-compze.md` is the record of each family's move.
+and the steps. Compze.Utilities records the migration and first release of each family.
 
 Compze takes each family's packages at the versions its own packages were released with, so a release of the utilities
 releases nothing of Compze's. The Threading family's newer releases can't reach even Compze's tests while its packages

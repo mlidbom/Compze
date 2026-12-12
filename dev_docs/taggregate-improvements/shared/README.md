@@ -7,17 +7,16 @@ sessions, then reviewed by two independent agents and revised: what the review c
 public API change independently, and Magnus decided its questions:
 [reviews/end-review-consolidated.md](reviews/end-review-consolidated.md). The names here are the ones decided then,
 in [the-naming-pass.md](the-naming-pass.md) and the end review's other specifications. A passage that says what was
-built at a time keeps that time's name, with today's beside it. jastudio-rep-opus manages this folder and reports for
-Compze; taggregates-fable manages JAStudio's `dev_docs/taggregates/shared/` and reports for JAStudio.
+built at a time keeps that time's name, with today's beside it. jastudio-rep-opus reports the
+Compze findings here, and taggregates-fable reports the consumer findings in JAStudio.
 
-| Team | Compze session | JAStudio session | Their own records |
+| Team | Compze session | JAStudio session | Records in Compze |
 |---|---|---|---|
-| opus | jastudio-rep-opus | taggregates-opus | `../opus/`, and JAStudio's `dev_docs/taggregates/opus/` |
-| fable | jastudio-rep-fable | taggregates-fable | `../fable/`, and JAStudio's `dev_docs/taggregates/fable/` |
+| opus | jastudio-rep-opus | taggregates-opus | [Opus](../opus/) |
+| fable | jastudio-rep-fable | taggregates-fable | [Fable](../fable/) |
 
-**JAStudio's side** is in `C:\Dev\JAStudio.wt2\dev_docs\taggregates\shared\`, on JAStudio's branch `compze-taggretates`:
-what the notes require of Compze, what the teams found about JAStudio, its answers for the store
-(`answers-about-jastudio-for-the-taggregate-store.md`), and what is left on JAStudio's side. This folder holds the
+**JAStudio's side** of the spike is on its `compze-taggretates` branch. It records what the notes require of Compze,
+what the teams found about JAStudio, its answers for the store and the remaining work for JAStudio. This folder holds the
 design, the order of work in Compze, and the full list of what Magnus decides.
 
 ## Before the spike ends: review every public API change, for its design as much as its names

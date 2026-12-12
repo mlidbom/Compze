@@ -73,8 +73,7 @@ function C-Test {
     time by 18% at the same wall time: dev_docs/msbuild-node-counts-of-builds-and-test-runs.md has the measurements. And
     MySQL's DDL is bound by its syncs to disk, and its throughput stops rising at about 8 statements at once: with a test
     class per logical processor, the DbPool's resets of its databases take seconds, tests run past their reservations, and
-    two runs at once exhaust the server's connections. Measured in
-    https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.MySql/dev_docs/why-resets-take-seconds-on-mysql.md (Magnus, 2026-11-27).
+    two runs at once exhaust the server's connections. DbPool's MySQL measurements established this limit (2026-11-27).
 
     .PARAMETER ServerGc
     Runs the test processes on server GC instead of workstation GC, with no rebuild: gives them DOTNET_gcServer=1 through

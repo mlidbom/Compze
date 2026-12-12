@@ -3,7 +3,8 @@
 # their environment, which overrides their runtimeconfig.json and reaches the processes they start. One build serves
 # both, so nothing but the GC differs. Run from the repository's root, on a machine of its own:
 #
-#   pwsh C:/Dev/Cloyt/src/run-on-threadripper.ps1 -Checkout <this checkout> -Alone -Command 'dev_docs/Misc-Exploration/server-gc-for-the-test-processes/measure-on-threadripper.ps1'
+#   Follow the running-on-threadripper skill and Compze's build instructions to prepare the checkout.
+#   From its root on threadripper, run ./dev_docs/Misc-Exploration/server-gc-for-the-test-processes/measure-on-threadripper.ps1.
 #
 # A sampler reads the test processes' server GC threads every 5 seconds (C-Get-ServerGcThreads), so that the output shows
 # which GC each run's processes actually ran.

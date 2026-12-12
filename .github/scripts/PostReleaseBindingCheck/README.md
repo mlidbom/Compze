@@ -61,7 +61,7 @@ tool. It runs before anything is published:
 - in `Invoke-ReleaseChecks.ps1`, so in the Create Releases workflow and in `C-SimulateRelease`;
 - in `C-Publish-ToPendingReleaseFeed`, since a consumer on this machine would get the same failures.
 
-Compze.Utilities' publish workflow runs it too, at a commit of Compze it pins, through its `binding_check.py`.
+Compze.Utilities' publish workflow runs it too, at a pinned Compze commit.
 
 To run it by hand: `dotnet run --project .github/scripts/PostReleaseBindingCheck -- --this-release <nupkg>... --published <nupkg>...`.
 It is silent when the set binds. Otherwise it prints each failure, grouped by the pair of packages it is between: first

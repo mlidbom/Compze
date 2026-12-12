@@ -300,7 +300,7 @@ Three things that looked like evidence and weren't:
   for scans.
 
 What proved it was a kernel trace of the stall, with context-switch stacks, taken during a full suite on threadripper,
-from an elevated remoting session there (`New-SessionOnThreadripper` in Cloyt's `src/Threadripper.psm1`, `C:\Dev\Cloyt`):
+from an elevated shell. To repeat the capture there, follow the `running-on-threadripper` skill:
 `xperf -on PROC_THREAD+LOADER+FILE_IO+FILE_IO_INIT+CSWITCH+DISPATCHER -stackwalk CSwitch+ReadyThread`, about 10 GB a
 minute and a half. A program on TraceProcessor (`Microsoft.Windows.EventTracing.Processing.All`) listed each long wait
 of the test process's threads, from `ICpuSchedulingDataSource.ThreadActivity`: the stack it waited at (`SwitchIn.Stack`)
@@ -327,5 +327,4 @@ plan cache had the service's own search for the sessions holding locks in a retu
 processor time, up to 45 s a run. The service's restarts had planned that search for every database while the
 instance was quiet, and those kept plans listed every lock of the instance once for each of its user sessions. A
 return waits for the search whenever a session is still connected to its database. DbPool 0.17.1-alpha lists the
-locks once, and logs each request it refuses on a deadline as a warning. How to read the figures, and the case in full:
-DbPool's `src/Compze.DbPool.Service/dev_docs/what-the-services-sql-costs-a-sql-server.md`.
+locks once, and logs each request it refuses on a deadline as a warning. Compare the execution count and total worker time of the lock query across the stall.

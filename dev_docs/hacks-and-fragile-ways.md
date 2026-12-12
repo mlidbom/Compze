@@ -15,7 +15,7 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
   `FileReplacement`'s failures say that Windows didn't tell who uses the file, instead of naming the processes.
 - **Could replace it:** Windows' Restart Manager, which is documented, at about 700 ms a file instead of about 80 ms,
   and which refuses a folder (measured 2026-11-24).
-- **Also used by:** Cloyt (mlidbom/Cloyt), whose entry of the same name is in its `dev_docs/hacks-and-fragile-ways.md`.
+- **Also used by:** Cloyt (mlidbom/Cloyt).
 
 ### `msbuild-compile-inputs-hash`: compiling again when the compiler's features change
 
@@ -67,8 +67,7 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
   stops on a fatal failure again, as before the workaround.
 - **Could replace it:** nothing on our side; a .NET whose completion knows the cancelled token in this race makes the
   workaround never fire.
-- **Also used by:** DbPool, from 0.31.0-alpha, in every asynchronous open of its own, the DbPool service's included:
-  the entry of the same name in mlidbom/Compze.DbPool's `dev_docs/hacks-and-fragile-ways.md`.
+- **Also used by:** DbPool, from 0.31.0-alpha, in every asynchronous connection open, including those of its service.
 
 ### Recognising SqlClient cancellation before a command is sent
 

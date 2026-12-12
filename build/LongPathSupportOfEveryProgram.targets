@@ -11,10 +11,8 @@
         its build fails until it does.
         Set as the build begins, before the manifest is read, where the program's OutputType is known however its packages
         set it.
-        Both files are Cloyt's (github.com/mlidbom/Cloyt, src/cfprojs), copied here, and imported once, from
-        Directory.Build.targets. Not Cloyt's LongPathsOfTheMachine.targets, which stops the build on a machine where
-        Windows' long paths are off: others build Compze, CI's runners too, and a library's build doesn't stop on a setting
-        of the machine. -->
+        Compze adopted this target and manifest from Cloyt. Directory.Build.targets imports the target once.
+        Consumers and CI can build the libraries with either value of the machine's Windows long-path setting. -->
    <Target Name="DeclareLongPathSupportInTheManifestOfTheProgram" BeforeTargets="PrepareForBuild"
            Condition="'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'">
       <PropertyGroup>

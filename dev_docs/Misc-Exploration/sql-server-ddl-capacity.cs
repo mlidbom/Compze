@@ -2,9 +2,8 @@
 #:property NuGetAuditMode=direct
 
 // How many pool-database uses a SQL Server completes per second when a test suite's worth of them run at once, with each
-// way of resetting a database: the counterpart for SQL Server of
-// https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.MySql/dev_docs/measuring-a-mysql-test-server/ddl_capacity.py, for lending databases with their
-// schemas (https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool/dev_docs/TODO/lending-databases-with-their-schemas.md).
+// way of resetting a database. This repeats DbPool's MySQL capacity comparison on SQL Server for databases lent
+// with their schemas already in place.
 //
 // Each of <workers> workers holds a connection of its own to a database of its own, dbpool_measurement_capacity_<n>, and
 // loops for <seconds>: the reset, a test's schema creation (the 15 tables below, each behind IF NOT EXISTS, as Compze's

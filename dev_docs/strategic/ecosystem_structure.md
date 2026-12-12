@@ -11,18 +11,16 @@ These are the lowest-level building blocks. Each is a promotable concept in its 
 
 #### Contracts
 > Argument validation, preconditions, postconditions.
-- `src/Compze.Contracts`
-- `test/Compze.Contracts.Specifications`
+- `Compze.Contracts`, released by Compze.Utilities.
 - **Dependencies**: _(none)_
 - **Status**: Already published as a separate NuGet package.
 
 #### Functional
 > Pipe forward operator, unit type, Action/Func converters, chainable extensions.
-- `src/Compze.Underscore`
-- `test/Compze.Underscore.Specifications`
+- `Compze.Underscore`, released by Compze.Utilities.
 - **Dependencies**: _(none)_
 - **Status**: Already published as a separate NuGet package.
-- **Done since**: the `unit` type + Action/Func converters live in their own `Compze.Unit` package (`src/Compze.Unit`). **Still planned**: Rename to `Compze.Fluent` — "Functional" overpromises; the library doesn't address immutability, monads, or other FP tenets. What it provides is fluent, left-to-right chainable code.
+- **Done since**: the `unit` type + Action/Func converters live in their own `Compze.Unit` package. **Still planned**: Rename to `Compze.Fluent` — "Functional" overpromises; the library doesn't address immutability, monads, or other FP tenets. What it provides is fluent, left-to-right chainable code.
 
 ---
 
@@ -32,19 +30,20 @@ These are the lowest-level building blocks. Each is a promotable concept in its 
 - `src/Compze.Internals.SystemCE`
 - **Dependencies**: Contracts, Functional
 - **Status**: Published as NuGet package (internal).
-- **Done since**: `MachineWideSharedObject` moved out and grew into its own sub-product — `IInterprocessObject` in `src/Compze.InterprocessObject`, and since 2026-11-26 in `src/Compze.Threading.Interprocess`.
+- **Done since**: `MachineWideSharedObject` moved out and grew into its own sub-product — `IInterprocessObject`, first in Compze.InterprocessObject and since 2026-11-26 in Compze.Threading.Interprocess.
 
 ---
 
 ### Threading
 > Thread safety made easy and reliable.
 
-- `src/Compze.Threading` — core threading primitives (MutexCE, IMonitor, ResourceAccess, etc.)
-- `src/Compze.Threading.Interprocess` — the cross-process implementations (IAwaitableMutex, InterprocessSignal, InterprocessChangeCounter, IProcessLock, IInterprocessObject)
-- `src/Compze.Threading.Testing` — testing utilities for threading code
-- **Done since**: the interprocess-object candidate shipped as its own sub-product, `src/Compze.InterprocessObject` (+ `Compze.InterprocessObject.MemoryPack`), and on 2026-11-26 moved into `src/Compze.Threading.Interprocess`, beside the `IAwaitableProcessShared<T>` it extends (+ `Compze.Threading.Interprocess.MemoryPack`, retired on 2026-11-28 as unused: the built-in JSON serializer covers it).
+Compze.Utilities releases three threading packages.
+
+- `Compze.Threading` — in-process synchronization, including IMonitor.
+- `Compze.Threading.Interprocess` — synchronization across processes, including IProcessLock and IInterprocessObject.
+- `Compze.Threading.Testing` — testing utilities for threading code.
+- **Done since**: the interprocess-object candidate shipped as its own sub-product, `Compze.InterprocessObject` (+ `Compze.InterprocessObject.MemoryPack`), and on 2026-11-26 moved into `Compze.Threading.Interprocess`, beside the `IAwaitableProcessShared<T>` it extends (+ `Compze.Threading.Interprocess.MemoryPack`, retired on 2026-11-28 as unused: the built-in JSON serializer covers it).
 - **Dependencies**: Contracts, Functional, SystemCE
-- **Test projects**: dedicated projects exist — `test/Compze.Threading.Specifications`, `test/Compze.Threading.Tests`, `test/Compze.Threading.InternalSpecifications`, `test/Compze.Threading.Testing.Specifications`.
 
 ---
 
@@ -61,22 +60,16 @@ These are the lowest-level building blocks. Each is a promotable concept in its 
 ### Testing
 > Test infrastructure, assertion libraries, xUnit integration.
 
-- `src/Compze.Must` — assertion library
-- `src/Compze.xUnit`, `src/Compze.xUnitBDD`, `src/Compze.xUnitMatrix` — xUnit integration, BDD-style specifications, matrix testing
-- `test/Compze.xUnitBDD.Tests`, `test/Compze.xUnitMatrix.Tests`, `test/Compze.Must.Specifications`
-- **Dependencies**: Contracts, Functional, DependencyInjection, Logging, SystemCE, ThreadingCE
+Compze.Utilities releases `Compze.Must` for assertions, and the `Compze.xUnit`, `Compze.xUnitBDD` and
+`Compze.xUnitMatrix` packages for xUnit integration, BDD specifications and matrix testing.
 
 ---
 
 ### DbPool
 > Cross-process test database pooling with pluggable SQL providers.
 
-- `src/Compze.DbPool` — core pooling (uses `MachineWideSharedObject` for cross-process state)
-- `src/Compze.DbPool.MicrosoftSql`
-- `src/Compze.DbPool.MySql`
-- `src/Compze.DbPool.PostgreSql`
-- `test/Compze.DbPool.Tests` — DbPool tests
-- **Dependencies**: Contracts, Functional, DependencyInjection, Logging, SystemCE, ThreadingCE, Sql (internal)
+Compze.DbPool releases the pool, its SQL Server, MySQL and PostgreSQL providers, the service client and
+the `compze-dbpool-service` tool. Compze's tests borrow databases through the provider packages.
 
 ---
 

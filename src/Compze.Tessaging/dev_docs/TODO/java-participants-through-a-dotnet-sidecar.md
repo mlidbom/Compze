@@ -7,7 +7,7 @@ machine. Four sessions took part:
 
 - java-tessaging, here;
 - compze-rep, for Compze;
-- tessaging-in-tooling, for Cloyt (`C:\Dev\Cloyt`);
+- tessaging-in-tooling, for Cloyt;
 - tessinging-in-cloyd, for Cloyt's plugin for JetBrains IDEs, then called Cloyd. Its chats have since moved into Cloyt's
   UI, a .NET desktop application of its own, which takes part in Tessaging itself.
 
@@ -182,8 +182,5 @@ Magnus's, put to him on 2026-11-20 and deferred with the work:
 - [Peers](../peers.md)
 - [A TCP transport and discovery across machines](tcp-transport-and-discovery-across-machines.md), released in
   Compze.Tessaging 0.21.0-alpha and Compze.Hosting 0.9.0-alpha.
-- **Cloyt's side,** outside this repository: `dev_docs/tessaging-in-the-tooling.md` in Cloyt, mlidbom/Cloyt (commit
-  241f181), which `dev_docs/tessaging-and-taggregates/` has since replaced. It covers why Cloyt would join, its
-  processes and their calls, and the hub handover.
-- **The plugin's requirements,** outside this repository: `dev_docs/claude-sessions.md` in ClaudeSymbolLinker (commit
-  130b271), section "Talking to the hub through Tessaging (considered, not built)".
+- **Cloyt's side** covers its processes, their calls and the hub handover. [Original design in Cloyt](https://github.com/mlidbom/Cloyt/commit/241f181)
+- **ClaudeSymbolLinker** considered using Tessaging to talk to the hub. [Plugin requirements in ClaudeSymbolLinker](https://github.com/mlidbom/ClaudeSymbolLinker/commit/130b271)

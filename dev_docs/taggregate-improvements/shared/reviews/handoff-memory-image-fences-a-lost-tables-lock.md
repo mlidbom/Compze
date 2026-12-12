@@ -61,7 +61,8 @@ minutes apart, the databases on the same machine. Each run warmed up with 100 co
 units of work changing one taggregate. An earlier single run of the baseline gave 763, 226 and 1,110. The cost was
 posted on the topic, and the freeze waits for Magnus's answer to it. Logs: suffixes `193300.log` (after, and the two
 specifications passing on all six combinations at `e75a3d1dd`) and `193554.log` (before).
-For comparable after-numbers, pass `-Alone` to `run-on-threadripper.ps1` and give it the following command.
+For comparable timings, reserve threadripper for the measurement and run the following in the prepared Compze
+checkout over SSH, as described in the `running-on-threadripper` skill.
 
 ```powershell
 Import-Module ./DevScripts/Compze.psm1 -DisableNameChecking

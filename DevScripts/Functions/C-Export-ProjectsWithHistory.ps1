@@ -45,7 +45,7 @@ function C-Export-ProjectsWithHistory {
     The branch to copy from. Defaults to this checkout's.
 
     .EXAMPLE
-    C-Export-ProjectsWithHistory -Project Compze.Contracts, Compze.Contracts.Specifications -Destination C:\Dev\Compze.Utilities -PackageVersion @{ 'Compze.Must' = '0.12.1-alpha' }
+    C-Export-ProjectsWithHistory -Project Compze.Contracts, Compze.Contracts.Specifications -Destination $destinationCheckout -PackageVersion @{ 'Compze.Must' = '0.12.1-alpha' }
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]

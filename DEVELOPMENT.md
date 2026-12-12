@@ -33,11 +33,9 @@ databases to the test processes of every machine that uses it.
 
 #### Running a service on this machine
 
-Install the DbPool service, a .NET tool, and run it, as its [README](https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.Service/README.md)
-says. DbPool's repository, [mlidbom/Compze.DbPool](https://github.com/mlidbom/Compze.DbPool), has the commands that start one from its build and
-upgrade an installed one. An installed service owns the servers its configuration file names, as the README says. One that
-DbPool's `C-Start-DbPoolService` starts from DbPool's build owns the servers these environment variables name, or this machine's
-with the development credentials when they aren't set:
+Install and run the DbPool service using the [Compze.DbPool.Service package instructions](https://www.nuget.org/packages/Compze.DbPool.Service).
+An installed service owns the servers its configuration file specifies. When developing DbPool, a service started from
+its build uses these environment variables, or this machine's servers with the development credentials when unset:
 
 ```
 COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Data Source=localhost;Initial Catalog=master;Integrated Security=True;TrustServerCertificate=True;
@@ -45,11 +43,8 @@ COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Host=localhost
 COMPOSABLE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Server=localhost;Database=mysql;Uid=root;Pwd=Development!1;
 ```
 
-The servers want settings a production server doesn't have, which the service's
-[README](https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.Service/README.md) explains: commits that don't
-wait for the disk, room for 2,000 connections, and on Windows PostgreSQL's `lc_messages = 'C'`. DbPool's development command
-`C-Set-TestDatabaseServerSettings [-Computer <machine>]` gives a machine's servers all of them. CI's servers keep
-production's settings.
+The service's package instructions describe the test server settings, including commits that can finish before disk writes,
+room for 2,000 connections and PostgreSQL's `lc_messages = 'C'` on Windows. CI's servers keep production settings.
 
 #### Using a service on another machine
 

@@ -48,6 +48,8 @@ failures, 110 skips, and reused passes for 18 unchanged test assemblies. The cor
 C-Test -NoBuild -Combinations 'MsSql:Microsoft:NamedPipes','MsSql:Autofac:Tcp','PgSql:Microsoft:NamedPipes','PgSql:Autofac:Tcp','MySql:Autofac:NamedPipes','MySql:Microsoft:Tcp'
 ```
 
+To repeat the commands on threadripper, prepare the Compze checkout with the `running-on-threadripper` skill.
+
 [Final threadripper log](C:/Dev/AgentTMP/ClaudeTooling/run-on-threadripper-Compze-memory-image-stops-on-a-commit-in-doubt-20261207-192652.log)
 
 ## Remaining release work

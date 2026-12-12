@@ -18,7 +18,7 @@ Whether a consumer uses a type today doesn't decide it. It tells which of the st
 
 ## What moves
 
-The column *Outside Compze* counts uses in Royder, Deskmancer, JAStudio, Cloyt (`C:\Dev\Cloyt`) and
+The column *Outside Compze* counts uses in Royder, Deskmancer, JAStudio, Cloyt and
 Compze.Utilities, in the files that import a SystemCE namespace. It is a rough count by regex, so a namesake from another
 library in the same file counts too.
 
@@ -124,7 +124,7 @@ If `TaskCE` moves to Compze.Threading, JAStudio and Cloyt keep only a handful of
 ## Later, once the family exists
 
 Compze.Utilities' Must, xUnitMatrix and Threading.Testing keep private copies of SystemCE helpers, made when they moved
-there (`dev_docs/moving-in-from-compze.md` in Compze.Utilities). Must's `StringCE` copy is mostly the ordinal helpers, and
+there. Must's `StringCE` copy is mostly the ordinal helpers, and
 xUnitMatrix's is `CartesianProduct`. Whether they take the new family instead is a question of their own dependencies, for
 after this release.
 
