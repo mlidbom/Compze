@@ -1,6 +1,6 @@
 ---
 name: project-released-packages-carry-lf-literals
-description: Compze's nuget.org packages are built on Linux, so their raw/verbatim string literals hold LF line endings even when run on Windows; code splitting on Environment.NewLine breaks for consumers on Windows; since 2026-12-09 Compze's own Windows test runs see it too
+description: Compze's released packages are built on Linux, so their raw/verbatim string literals hold LF line endings even when run on Windows; code splitting on Environment.NewLine breaks for consumers on Windows; since 2026-12-09 Compze's own Windows test runs see it too
 metadata:
   type: project
   originSessionId: 919e132b-79c2-45aa-936f-c4ecc84926cd
