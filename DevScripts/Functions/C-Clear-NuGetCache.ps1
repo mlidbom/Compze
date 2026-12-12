@@ -24,7 +24,7 @@ function C-Clear-NuGetCache {
     }
     if (-not (Test-Path -LiteralPath $pkgDir -PathType Container)) { return }
 
-    # Packages this repository never packs come from the shared feed, so clearing them would only force a re-download
+    # Packages this repository never packs come from nuget.org, so clearing them would only force a re-download
     $keepPatterns = @(Get-PackageIdsPublishedFromOtherRepositories | ForEach-Object { $_.ToLowerInvariant() })
 
     $cleared = 0

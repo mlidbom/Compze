@@ -6,7 +6,7 @@ function Write-ChangelogSectionsIntoPackages {
     Writes each package file's changelog section for its version into the package, as its release notes
 
     .DESCRIPTION
-    Release notes are what NuGet clients show as what a version changed. A package whose
+    Release notes are what nuget.org's package page and NuGet clients show as what a version changed. A package whose
     changelog has no section for its version gets none: the release refuses to publish such a package anyway
     (.github/scripts/lib/ReleaseDetails.ps1).
 
