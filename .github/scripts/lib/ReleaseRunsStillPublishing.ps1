@@ -4,9 +4,8 @@
 # own commit. From the shared-feed job on, ReleaseSelection.ps1 refuses too, by what the feeds and the tags show; before the
 # run publishes anything, only the run tells.
 #
-# A run's nuget-org and website jobs don't count: no release waits for nuget.org (PublicFeeds.ps1), which nuget-org pushes
-# to, and a failed nuget-org job is rerun on its own. A dry run, a run of
-# create-releases-dry-run.yml, publishes nothing, and isn't a run of publish-nuget.yml. Nor does a run that GitHub never
+# A run's website job doesn't count: no release waits for compze.net. A dry run, a run of create-releases-dry-run.yml,
+# publishes nothing, and isn't a run of publish-nuget.yml. Nor does a run that GitHub never
 # started, with no jobs ten minutes after it was created (GitHubNeverStarted).
 #
 # Used by the Create Releases workflow's pack job (Assert-NoEarlierReleaseIsPublishing.ps1), C-Prepare-Release

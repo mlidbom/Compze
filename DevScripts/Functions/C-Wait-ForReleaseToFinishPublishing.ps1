@@ -3,7 +3,7 @@ function C-Wait-ForReleaseToFinishPublishing {
     .SYNOPSIS
     Waits until a Create Releases run has published to the shared feed and created its GitHub releases.
     .DESCRIPTION
-    Returns as soon as both jobs succeed, even if nuget-org or website is still running.
+    Returns as soon as both jobs succeed, even if website is still running.
     Throws with the run URL if packing or publishing fails, a required job is skipped, or 15 minutes elapse.
 
     It writes which run it follows, with its URL, at the start, and the reason when it fails, to the information stream,
