@@ -8,7 +8,7 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 /// writing a whole reply. A slow handler never holds the reader or writer.</summary>
 sealed class ServerConnection
 {
-   readonly Stream _stream;
+   readonly ServerEndOfAConnection _stream;
    readonly ServerPeer _peer;
    readonly TransportRequestHandlerMap _handlers;
    readonly CancellationToken _remoteAdmissionClosed;
@@ -19,7 +19,7 @@ sealed class ServerConnection
    ulong _lastId;
    int _executing;
 
-   ServerConnection(Stream stream, ServerPeer peer, TransportRequestHandlerMap handlers, SemaphoreSlim writer)
+   ServerConnection(ServerEndOfAConnection stream, ServerPeer peer, TransportRequestHandlerMap handlers, SemaphoreSlim writer)
    {
       _stream = stream;
       _peer = peer;
@@ -31,7 +31,7 @@ sealed class ServerConnection
 
    ///<summary>Serves connection <paramref name="connectionNumber"/> of the client instance <paramref name="peer"/> stands<br/>
    /// for, until it ends. A straggler is not served at all: see <see cref="ServerPeer.TrySupersedeWith"/>.</summary>
-   internal static async Task ServeAsync(Stream stream, ServerPeer peer, ulong connectionNumber, TransportRequestHandlerMap handlers, TaskCompletionSource readToEnd, CancellationToken stopping)
+   internal static async Task ServeAsync(ServerEndOfAConnection stream, ServerPeer peer, ulong connectionNumber, TransportRequestHandlerMap handlers, TaskCompletionSource readToEnd, CancellationToken stopping)
    {
       using var writer = new SemaphoreSlim(1, 1);
       var connection = new ServerConnection(stream, peer, handlers, writer);
@@ -127,7 +127,7 @@ sealed class ServerConnection
          finally { _state.Update(() => _executing--); }
       }
 
-      static bool TheConnectionEnded(Exception failure) => failure is ObjectDisposedException || failure is IOException ended && ConnectionEnded.Explains(ended);
+      static bool TheConnectionEnded(Exception failure) => failure is IOException ended && ConnectionEnded.Explains(ended);
 
       async Task ReplyAsync(TransportResponse response)
       {

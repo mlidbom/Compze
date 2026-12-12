@@ -11,8 +11,10 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 /// client instance. A reconnect shares the same execution window as work on the old connection until that work<br/>
 /// actually ends, and supersedes the old connection when the server still holds it.</summary>
 ///<remarks>Each connection is served by a task of the endpoint's <see cref="ITaskRunner"/>, so a failure that ends serving it,<br/>
-/// other than the connection's own end (<see cref="ConnectionEnded"/>) and a malformed frame, is the endpoint's fatal failure<br/>
-/// (<see cref="FatalFailures"/>): the endpoint stops on it, rather than go on with the failure seen by no one.</remarks>
+/// other than the stop, the connection's own end (<see cref="ConnectionEnded"/>) and a malformed frame, is the endpoint's fatal<br/>
+/// failure (<see cref="FatalFailures"/>): the endpoint stops on it, rather than go on with the failure seen by no one. The<br/>
+/// server's own close of a connection is one of its ends, whatever exception it makes a read or a write fail with<br/>
+/// (<see cref="ServerEndOfAConnection"/>).</remarks>
 sealed class FramedConnectionServer : IAsyncDisposable
 {
    readonly IConnectionListener _listener;
@@ -70,15 +72,16 @@ sealed class FramedConnectionServer : IAsyncDisposable
       _cancellationSource.Dispose();
    }
 
-   void ServeUntilDoneThenDispose(Stream connection)
+   void ServeUntilDoneThenDispose(Stream accepted)
    {
       var readToEnd = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
       _monitor.Locked(() => _connectionReaders.Add(readToEnd.Task));
-      _taskRunner.Run($"Serving a connection at {Address.Uri}", () => ServeConnectionThenDisposeAsync(connection, readToEnd));
+      _taskRunner.Run($"Serving a connection at {Address.Uri}", () => ServeConnectionThenDisposeAsync(accepted, readToEnd));
    }
 
-   async Task ServeConnectionThenDisposeAsync(Stream connection, TaskCompletionSource readToEnd)
+   async Task ServeConnectionThenDisposeAsync(Stream accepted, TaskCompletionSource readToEnd)
    {
+      var connection = new ServerEndOfAConnection(accepted);
       try { await ServeConnectionAsync(connection, readToEnd).caf(); }
       finally
       {
@@ -91,7 +94,7 @@ sealed class FramedConnectionServer : IAsyncDisposable
       }
    }
 
-   async Task ServeConnectionAsync(Stream connection, TaskCompletionSource readToEnd)
+   async Task ServeConnectionAsync(ServerEndOfAConnection connection, TaskCompletionSource readToEnd)
    {
       try
       {
@@ -128,9 +131,8 @@ sealed class FramedConnectionServer : IAsyncDisposable
       {
          this.Log().Warning(malformed, "Closed a connection with an invalid protocol frame.");
       }
-      catch(OperationCanceledException) {} //Stopping interrupts in-flight conversations through our own cancellation token. Over a pipe, closing the connection under a read cancels the read too.
-      catch(ObjectDisposedException) {} //A failed reply closes its connection, and so does a newer connection of its client instance.
-      catch(IOException ended) when(ConnectionEnded.Explains(ended)) {} //The client closed or vanished mid-conversation, or the server closed the connection. The client side is the one that observes and handles the failure.
+      catch(OperationCanceledException) when(_cancellationSource.IsCancellationRequested) {} //Stopping interrupts in-flight conversations through our own cancellation token.
+      catch(IOException ended) when(ConnectionEnded.Explains(ended)) {} //The server closed the connection, or the client closed its end or vanished mid-conversation. The client side is the one that observes and handles the failure.
    }
 
    ///<summary>Logs that a client of another version of the protocol was refused, for whoever deploys the two, and tells the<br/>
