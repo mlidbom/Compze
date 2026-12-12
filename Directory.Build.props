@@ -1,4 +1,5 @@
 <Project>
+  <Import Project="$(MSBuildThisFileDirectory)build/CompzeRestorePackages.props" />
   <!-- Import FlexRef infrastructure (reads solution content) -->
   <Import Project="$(MSBuildThisFileDirectory)build\FlexRef.props" />
   <!-- Per-dependency auto-detection managed by FlexRef -->

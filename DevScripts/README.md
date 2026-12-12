@@ -157,7 +157,7 @@ on it, and asserts what it does. A change to these commands, or to the checks, g
 - **C-Upgrade-CompzePackages** - Run in a repository that uses Compze, to upgrade its Compze packages, every one to its newest version together: each release checks its packages against the newest published version of every other Compze package, so the newest versions were checked together. Raises every Compze `PackageVersion` line, in every `Directory.Packages.props` of the repository, to the newest version on the shared feed or nuget.org; replaces each retired package (`RetiredNuGetPackageIds.txt`) with the package that replaced it, in the `Directory.Packages.props` files and the sprojs' `PackageReference` items; leaves a sproj with its own Compze versions alone, and reports a retired item whose successor is under a different condition; restores the solution; and prints each package it raised, from and to which version, with its changelog's sections in between, as the commit that built the newest version has them, read from GitHub. With `-Solution`, edits only its sprojs and their nearest `Directory.Packages.props` files. Specified by the CompzePackagesUpgrade scenarios of `.github/scripts/ReleaseScripts.Specifications`
   - `-Solution` - The solution to restore, when the current directory doesn't hold exactly one
 
-- **C-Clear-NuGetCache** - Removes all cached Compze packages from the NuGet global packages folder, so focused solutions pick up freshly packed versions
+- **C-Clear-NuGetCache** - Removes this repository's packages from Compze's restore folder (`~/.nuget/compze-packages` by default). Use it before restoring a focused solution when a local pack reused a version. Ordinary C-Pack gives each build a timestamped version.
 
 ### Code Quality & Structure
 

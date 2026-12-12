@@ -1,0 +1,8 @@
+<Project>
+  <!-- Focused solutions restore sibling packages from nupkgs. Even a local pack at a release version belongs
+       only to Compze's checkouts. An explicit packages folder (including a specification's) still wins. -->
+  <PropertyGroup Condition="'$(RestorePackagesPath)' == ''">
+    <RestorePackagesPath Condition="'$(NUGET_PACKAGES)' == ''">$([MSBuild]::ValueOrDefault('$(USERPROFILE)', '$(HOME)'))/.nuget/compze-packages</RestorePackagesPath>
+    <RestorePackagesPath Condition="'$(NUGET_PACKAGES)' != ''">$(NUGET_PACKAGES)</RestorePackagesPath>
+  </PropertyGroup>
+</Project>

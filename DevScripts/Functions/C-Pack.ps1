@@ -18,7 +18,7 @@ function C-Pack {
 
     .EXAMPLE
     C-Pack
-    Packs all projects with timestamped dev versions, clears NuGet cache for Compze packages.
+    Packs all projects with timestamped dev versions. A focused solution's next restore picks up the new versions.
 
     .EXAMPLE
     C-Pack -CI

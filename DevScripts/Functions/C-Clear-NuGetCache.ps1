@@ -5,7 +5,7 @@ function C-Clear-NuGetCache {
     Clears the NuGet cache for Compze packages
 
     .DESCRIPTION
-    Removes cached Compze packages from the NuGet global-packages folder so that
+    Removes cached Compze packages from this checkout's restore packages folder so that
     subset solutions pick up freshly packed versions from the local nupkgs/ feed.
 
     Leaves the packages this repository does not publish — see Get-PackageIdsPublishedFromOtherRepositories.
@@ -18,7 +18,11 @@ function C-Clear-NuGetCache {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
     param()
 
-    $pkgDir = Get-NuGetGlobalPackagesDirectory
+    $pkgDir = & dotnet msbuild -maxCpuCount:8 (Join-Path $script:CompzeRoot 'Directory.Build.props') -getProperty:RestorePackagesPath
+    if ($LASTEXITCODE -ne 0 -or -not [IO.Path]::IsPathFullyQualified($pkgDir)) {
+        throw "Could not read the checkout's RestorePackagesPath: $pkgDir"
+    }
+    if (-not (Test-Path -LiteralPath $pkgDir -PathType Container)) { return }
 
     # Packages this repository never packs come from nuget.org, so clearing them would only force a re-download
     $keepPatterns = @(Get-PackageIdsPublishedFromOtherRepositories | ForEach-Object { $_.ToLowerInvariant() })
@@ -31,7 +35,7 @@ function C-Clear-NuGetCache {
             if ($name -eq $pattern) { $keep = $true; break }
         }
         if (-not $keep) {
-            Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+            Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
             $cleared++
         }
     }

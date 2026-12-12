@@ -53,8 +53,6 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
                 "  </packageSourceMapping>",
                 "</configuration>");
       WriteFile("FlexRef.config.xml", "<FlexRef>", "  <AutoDiscover />", "</FlexRef>");
-      // FlexRef's sync fills it, as it fills Compze's.
-      WriteFile("Directory.Build.props", "<Project>", "</Project>");
       // As Compze's: a library is packable unless its project file says otherwise, which makes it a package FlexRef's sync finds.
       WriteFile("src/Directory.Build.props",
                 "<Project>",
