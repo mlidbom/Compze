@@ -26,11 +26,11 @@ public sealed class AnalyzerAssembly
    public IReadOnlyList<DiagnosticAnalyzer> Analyzers() =>
       new AnalyzerFileReference(_path, new LoaderOfThisProcess()).GetAnalyzers(LanguageNames.CSharp);
 
-   /// <summary>The code fix it exports, as an IDE finds it: an assembly of code fixes that exports one.</summary>
-   internal CodeFixProvider TheCodeFix() =>
-      (CodeFixProvider)Activator.CreateInstance(Assembly.LoadFrom(_path)
-                                                        .GetTypes()
-                                                        .Single(it => it.GetCustomAttribute<ExportCodeFixProviderAttribute>() is not null))!;
+   /// <summary>The code fixes it exports, as an IDE finds them.</summary>
+   internal IReadOnlyList<CodeFixProvider> CodeFixes() =>
+      [..Assembly.LoadFrom(_path).GetTypes()
+                 .Where(it => it.GetCustomAttribute<ExportCodeFixProviderAttribute>() is not null)
+                 .Select(it => (CodeFixProvider)Activator.CreateInstance(it)!)];
 
    /// <summary>Loads an analyzer's assembly into this process, as a compiler host loads one into its own.</summary>
    sealed class LoaderOfThisProcess : IAnalyzerAssemblyLoader

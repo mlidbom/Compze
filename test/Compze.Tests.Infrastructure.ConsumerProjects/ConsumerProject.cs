@@ -82,8 +82,8 @@ public sealed class ConsumerProject
    public async Task<ConsumerProject> AfterTheFixOf(string codeAtTheWarning) =>
       await AfterApplying((await TheFixesOfTheWarningAt(codeAtTheWarning)).Single());
 
-   /// <summary>The project once the code fix is applied to every warning of the project at once, as the IDE's "fix all in project" does.</summary>
-   public async Task<ConsumerProject> AfterFixingEveryWarning() => await AfterApplying(await _packages.TheFixOfEveryWarningIn(_project));
+   /// <summary>The project once the IDE fixes every warning of <paramref name="diagnosticId"/> in the project. Without an id, exactly one code fix must apply.</summary>
+   public async Task<ConsumerProject> AfterFixingEveryWarning(string? diagnosticId = null) => await AfterApplying(await _packages.TheFixOfEveryWarningIn(_project, diagnosticId));
 
    /// <summary>
    /// The project's assembly, compiled and loaded into a load context of its own, which can be unloaded, as a program that uses it loads it.<br/>

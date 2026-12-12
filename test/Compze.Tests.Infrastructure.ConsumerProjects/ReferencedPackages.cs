@@ -25,26 +25,24 @@ public sealed class ReferencedPackages
    const string AnAnalyzerThrew = "AD0001";
 
    readonly Lazy<ImmutableArray<DiagnosticAnalyzer>> _analyzers;
-   readonly Lazy<CodeFixProvider> _codeFix;
+   readonly Lazy<IReadOnlyList<CodeFixProvider>> _codeFixes;
 
    /// <param name="assemblies">The packages' assemblies, which the project's code compiles against, as it does against the runtime's.</param>
    /// <param name="analyzerAssemblies">The assemblies of the packages' analyzers.</param>
-   /// <param name="codeFixAssembly">The assembly of the packages' code fix, which exports one.</param>
+   /// <param name="codeFixAssembly">The assembly that exports the packages' code fixes.</param>
    public ReferencedPackages(IEnumerable<Assembly> assemblies, IEnumerable<AnalyzerAssembly> analyzerAssemblies, AnalyzerAssembly codeFixAssembly)
    {
       Assembly[] theRuntimesAndThePackages = [typeof(object).Assembly, Assembly.Load("System.Runtime"), ..assemblies];
       TheAssembliesItCompilesAgainst = [..theRuntimesAndThePackages.Select(it => MetadataReference.CreateFromFile(it.Location))];
       AnalyzerAssembly[] theAnalyzersAssemblies = [..analyzerAssemblies];
       _analyzers = new(() => [..theAnalyzersAssemblies.SelectMany(it => it.Analyzers())]);
-      _codeFix = new(codeFixAssembly.TheCodeFix);
+      _codeFixes = new(codeFixAssembly.CodeFixes);
    }
 
    /// <summary>The assemblies the code of a project that references the packages compiles against: the runtime's and the packages'.</summary>
    internal ImmutableArray<MetadataReference> TheAssembliesItCompilesAgainst { get; }
 
    ImmutableArray<DiagnosticAnalyzer> TheAnalyzers => _analyzers.Value;
-
-   CodeFixProvider TheCodeFix => _codeFix.Value;
 
    /// <summary>
    /// Each warning the packages' analyzers give compiling <paramref name="project"/>, in the order of the files and of the code. The<br/>
@@ -63,7 +61,8 @@ public sealed class ReferencedPackages
    internal async Task<IReadOnlyList<CodeAction>> TheFixesOf(Diagnostic warning, Project project)
    {
       var fixes = new List<CodeAction>();
-      await TheCodeFix.RegisterCodeFixesAsync(new CodeFixContext(TheFileOf(warning, project), warning, (fix, _) => fixes.Add(fix), TestContext.Current.CancellationToken));
+      foreach(var provider in _codeFixes.Value.Where(it => it.FixableDiagnosticIds.Contains(warning.Id)))
+         await provider.RegisterCodeFixesAsync(new CodeFixContext(TheFileOf(warning, project), warning, (fix, _) => fixes.Add(fix), TestContext.Current.CancellationToken));
       return fixes;
    }
 
@@ -71,18 +70,22 @@ public sealed class ReferencedPackages
    /// The packages' code fix applied to every warning of <paramref name="project"/> that it fixes, at once, as an IDE's "fix all in<br/>
    /// project" applies it.
    /// </summary>
-   internal async Task<CodeAction> TheFixOfEveryWarningIn(Project project)
+   internal async Task<CodeAction> TheFixOfEveryWarningIn(Project project, string? diagnosticId)
    {
-      var theWarningsItFixes = TheCodeFix.FixableDiagnosticIds;
-      var aWarningItFixes = (await TheWarningsIn(project)).First(it => theWarningsItFixes.Contains(it.Id));
+      var warnings = await TheWarningsIn(project);
+      var provider = _codeFixes.Value.Single(fix => diagnosticId is null
+                                                       ? warnings.Any(it => fix.FixableDiagnosticIds.Contains(it.Id))
+                                                       : fix.FixableDiagnosticIds.Contains(diagnosticId));
+      var theWarningsItFixes = provider.FixableDiagnosticIds;
+      var aWarningItFixes = warnings.First(it => theWarningsItFixes.Contains(it.Id));
       var fixAll = new FixAllContext(TheFileOf(aWarningItFixes, project),
-                                     TheCodeFix,
+                                     provider,
                                      FixAllScope.Project,
                                      theWarningsItFixes[0],
                                      theWarningsItFixes,
                                      new TheWarningsOfTheAnalyzers(this),
                                      TestContext.Current.CancellationToken);
-      return (await TheCodeFix.GetFixAllProvider()!.GetFixAsync(fixAll))!;
+      return (await provider.GetFixAllProvider()!.GetFixAsync(fixAll))!;
    }
 
    static Document TheFileOf(Diagnostic warning, Project project) => project.GetDocument(warning.Location.SourceTree)!;
