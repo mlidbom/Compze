@@ -1,7 +1,7 @@
 # Checks the release that the packed packages make, as Create Releases checks it before publishing anything, and shows what
 # it would publish. With -StageDirectory, stages it for the workflow's publishing jobs. Publishes nothing itself: the
-# workflow's shared-feed and github-releases jobs publish what its pack job staged here (Create-GitHubReleases.ps1). Used by
-# the Create Releases workflow's pack job and by C-SimulateRelease.
+# workflow's shared-feed, github-releases and nuget-org jobs publish what its pack job staged here
+# (Publish-ReleaseArtifact.ps1). Used by the Create Releases workflow's pack job and by C-SimulateRelease.
 #
 # Prerequisites: Run C-Pack -CI first to create nupkg files in nupkgs/, each with its changelog section for its version as
 # its release notes

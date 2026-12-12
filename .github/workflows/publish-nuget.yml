@@ -110,7 +110,7 @@ jobs:
       deploy-key: ${{ secrets.NUGET_FEED_DEPLOY_KEY }}
 
   # Tags each version, by creating its GitHub release, as soon as the shared feed serves it: then the release has finished
-  # publishing, and the next one can start (Assert-NoEarlierReleaseIsPublishing.ps1).
+  # publishing, and the next one can start (Assert-NoEarlierReleaseIsPublishing.ps1). Nothing waits for nuget-org.
   github-releases:
     needs: [pack, shared-feed]
     runs-on: ubuntu-latest
@@ -128,10 +128,36 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/Create-GitHubReleases.ps1 -Directory release
+        run: .github/scripts/Publish-ReleaseArtifact.ps1 -Directory release -To GitHubReleases
+
+  nuget-org:
+    needs: pack
+    if: ${{ needs.pack.outputs.artifact && !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.pack.outputs.artifact }}
+          path: release
+      # The nuget.org Trusted Publishing policy is tied to this repository and workflow filename.
+      - uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: MagnusLidbom
+      - name: Push the packed files to nuget.org
+        shell: pwsh
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: .github/scripts/Publish-ReleaseArtifact.ps1 -Directory release -To NuGetOrg
 
   website:
-    needs: shared-feed
+    needs: [shared-feed, nuget-org]
     concurrency:
       group: publish-compze-net
       queue: max
