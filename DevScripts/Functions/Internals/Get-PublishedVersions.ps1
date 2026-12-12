@@ -7,7 +7,7 @@ function Get-PublishedVersions {
 
     .DESCRIPTION
     Answers "has a release published this version yet". The shared feed serves a release minutes after its merge, and
-    until nuget.org serves it too, so a version on either is published, and the two together hold every published version.
+    nuget.org once it has validated it, so a version on either is published.
 
     The implementation is the release scripts' own (.github/scripts/lib/PublicFeeds.ps1), so the release preparation and
     the release's checks never disagree about what is published.

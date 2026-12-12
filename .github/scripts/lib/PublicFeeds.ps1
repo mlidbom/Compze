@@ -3,10 +3,12 @@
 # published: a consumer, its CI and this machine can restore it.
 #
 # The shared feed serves a version minutes after its release's merge to main. nuget.org serves it once it has validated
-# and indexed it: typically 5 to 20 minutes after the push, at times an hour. A week after nuget.org lists it, the daily
-# prune workflow of mlidbom/nuget-feed removes it from the shared feed. So the two together hold every published version,
-# and the release preparation and the release's checks compare against what either has: against nuget.org alone, a
-# release prepared while nuget.org indexes the one before compares against stale versions.
+# and indexed it: typically 5 to 20 minutes after the push, at times an hour, and not since 2026-12-10, while nuget.org
+# has locked the account. The daily prune workflow of mlidbom/nuget-feed keeps every version of the last 7 days, each
+# package's newest 3 and what those depend on, whether nuget.org has them or not, and deletes the rest. So the shared
+# feed always has each package's newest version and the one before, and the release preparation and the release's checks
+# compare against what either feed has: against nuget.org alone, a release prepared while nuget.org indexes the one
+# before compares against stale versions.
 #
 # Used by the release scripts and by DevScripts. DevScripts dot-sources this file into an interactive PowerShell session,
 # so nothing in it may call exit.
@@ -34,8 +36,8 @@ function GetPublishedVersionsMap($PackageNames) {
     # Returns a hashtable: package name -> its published versions, those on either public feed, normalized, lowercase and
     # in ascending semver order; an empty array for a package neither has.
     #
-    # Reads the shared feed first: a version pruned from it meanwhile is one nuget.org serves already, by the time
-    # nuget.org is read.
+    # Reads the shared feed first: a version pruned from it meanwhile is still found if nuget.org has it. The prune never
+    # deletes a package's newest 3 versions.
     $onSharedFeed = ReadSharedFeedVersionsMap
     return MergePublishedVersions $PackageNames $onSharedFeed (GetNuGetOrgRestorableVersionsMap $PackageNames)
 }
@@ -57,8 +59,8 @@ function GetNuGetOrgRestorableVersionsMap($PackageNames) {
     # Reads nuget.org's package content index (the v3 flat container), which is where restore itself downloads from.
     # A freshly pushed version appears there only once nuget.org has validated and indexed it. Even then, an edge server of
     # nuget.org's CDN may serve a package's list without it for a while: on 2026-12-05 one did, for this machine, while
-    # GitHub's runner read it fresh. The shared feed keeps each version for a week after nuget.org lists it, which covers
-    # that.
+    # GitHub's runner read it fresh. The shared feed keeps each version for a week, and each package's newest 3 however
+    # old, which covers that.
     #
     # Fails when nuget.org can't be reached or answers with an error, rather than reporting the package as unpublished.
     # Queries in parallel.
@@ -82,7 +84,7 @@ function GetNuGetOrgRestorableVersionsMap($PackageNames) {
 
 function ReadSharedFeedVersionsMap {
     # Returns a hashtable: package name -> its versions on the shared feed, lowercase; every package the feed has, and none
-    # when it is empty, as it is once nuget.org serves every release.
+    # when it is empty.
     #
     # Reads the feed's package index, which lists the whole feed in one small response. GitHub Pages serves it, and
     # caches each URL at its edge for 10 minutes, so the query string makes the URL one no earlier request cached: an index
@@ -95,7 +97,7 @@ function ReadSharedFeedVersionsMap {
 }
 
 function ReadPublishedPackageManifestXml([string]$PackageId, [string]$Version) {
-    # Try the shared feed first. After a version is pruned there, nuget.org serves its manifest.
+    # Try the shared feed first. After a version is pruned there, nuget.org serves its manifest, if it has the version.
     $id = $PackageId.ToLowerInvariant()
     $path = "$id/$($Version.ToLowerInvariant())/$id.nuspec"
     foreach ($uri in "$($script:SharedFeedPackageBaseAddress)$path", "$($script:NuGetOrgPackageBaseAddress)$path") {

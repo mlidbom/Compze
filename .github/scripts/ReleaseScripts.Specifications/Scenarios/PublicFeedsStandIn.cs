@@ -12,7 +12,7 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// A local web server that stands in for the public feeds, nuget.org and the shared feed, for one scenario: it serves what the<br/>
 /// scenario published, as the feeds' package content APIs lay it out, at the paths the release scripts' <c>lib/PublicFeeds.ps1</c><br/>
 /// reads when <see cref="EnvironmentVariable"/> names its <see cref="Address"/>. What a scenario publishes is on nuget.org, and the<br/>
-/// shared feed is empty, as it is once nuget.org serves every release. A restore reads its nuget.org at <see cref="NuGetOrgServiceIndex"/>.
+/// shared feed is empty. A restore reads its nuget.org at <see cref="NuGetOrgServiceIndex"/>.
 /// </summary>
 sealed class PublicFeedsStandIn : IDisposable
 {

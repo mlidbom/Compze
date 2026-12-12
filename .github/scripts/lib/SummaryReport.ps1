@@ -87,7 +87,7 @@ function WriteSummaryReport($AllPackages, $ChangelogMap) {
     if (-not $ChangelogMap) { $ChangelogMap = @{} }
 
     $names = @($AllPackages | ForEach-Object { $_.PackageName })
-    # The shared feed first, as GetPublishedVersionsMap reads it: a version pruned from it meanwhile is on nuget.org then.
+    # The shared feed first, as GetPublishedVersionsMap reads it: a version pruned from it meanwhile is found if nuget.org has it.
     $onSharedFeed = ReadSharedFeedVersionsMap
     $nugetMap = GetLatestNuGetVersionMap $names
 
