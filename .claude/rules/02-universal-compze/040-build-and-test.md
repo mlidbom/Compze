@@ -17,6 +17,13 @@ C-Build-Website          # Build the website with DocFX: fails, listing them, on
 A change to a published page (`_docs/`) is checked with `C-Build-Website`, and, when the page's example code
 (`_docs/*.cs`) changed, with `C-Build`, which compiles it.
 
+## Building on threadripper
+
+Follow the `running-on-threadripper` skill to send the commit and create its worktree. From each new Compze
+worktree there, run `sh .claude/attach-shared-claude-config.sessionstart-hook.sh` before importing the module
+and running `C-Build`. The hook attaches the shared catalog that the build verifies. If PowerShell cannot find
+`sh`, use Git for Windows' shell, `& "$env:ProgramFiles/Git/bin/sh.exe"`, with the same argument.
+
 ## Running tests
 
 ```powershell

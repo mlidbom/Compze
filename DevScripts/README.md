@@ -49,7 +49,8 @@ C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-m
   - `-Filter <filter>` - Run only the tests that match, passed to `dotnet test --filter`, such as `"FullyQualifiedName~CQRS.TaggregateStores"`. A filter that matches no test fails the run. Starts the test hosts of only the test projects whose built assemblies hold a class and method whose names, as `<class>.<method>`, the filter can match, through a solution filter of them alone; a nested class is joined to the class it is nested in with a `+`
   - `-WhatIf` - Preview what would be deleted by git clean (with `-FullGitReset`)
 
-- **DbPool's commands** - C-Start-DbPoolService, C-Stop-DbPoolService, C-Update-InstalledDbPoolService and C-Watch-DbPool moved with DbPool to its own repository, [mlidbom/Compze.DbPool](https://github.com/mlidbom/Compze.DbPool), in its DevScripts/Compze.DbPool.psm1.
+- **Database measurements** — `C-Measure-CompzeOnThreadripper` compares prebuilt Compze checkouts in interleaved rounds. Its help shows how to prepare the checkouts and read the results.
+- **DbPool service** — `compze-dbpool-service status` shows which databases the installed service lends. DbPool maintains its service tools. [Compze.DbPool.Service](https://www.nuget.org/packages/Compze.DbPool.Service)
 
 ### The across-machines lab
 
@@ -63,7 +64,7 @@ The switch, the translation and the firewall rule are set up once for each host,
 
 The host is this computer, unless `C:\CompzeVMLab\hyper-v-host.json` names another, such as a workstation nobody works at, so that the lab machine takes its memory from that machine: `{ "ComputerName": "192.168.0.11", "CredentialFile": "<a credential of an administrator there, saved here with Export-Clixml>" }`. Then every `C-VM-*` command runs there: what it reads from the repository is copied there, to `C:\CompzeVMLab\hyper-v-host-scripts\<worktree>`, the command runs there in PowerShell 7 over WinRM, what it writes is shown here, and what it returns is returned here. Both sides of a conversation run there, so an address a command returns is one only that host reaches. `-OnThisMachine`, on any `C-VM-*` command, uses a lab machine on this computer instead, which is left as it is. Deskmancer names its Hyper-V host for its build VMs in a file of the same name and fields.
 
-What the other machine needs, as threadripper was set up on 2026-11-16 (mostly for Deskmancer, whose setup notes are in its `Deskmancer.LiveDesktopSpecifications/dev_docs/hyper-v-build-matrix/overview.md`):
+What the other machine needs, as threadripper was set up on 2026-11-16 for Deskmancer's lab:
 
 - **WinRM** (`Enable-PSRemoting`, its network profile Private), its address in this computer's WinRM `TrustedHosts`, and its `C$` share reachable from here.
 - **PowerShell 7 and the .NET runtime the projects target.**
