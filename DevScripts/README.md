@@ -104,11 +104,6 @@ C-Prepare-Release, C-SimulateRelease, C-Acknowledge-UnreleasedChanges and the re
 C-Test and CI run. Each builds a small throwaway repository with packages, versions, changelogs and release tags, runs a command
 on it, and asserts what it does. A change to these commands, or to the checks, gets its scenario there.
 
-- **C-Publish-TrialBuild** `-Label <label>` builds a numbered trial from the branch's committed changes in a temporary
-  worktree and publishes the changed packages and their required dependents to this machine's pending-release feed.
-- **C-Remove-TrialBuild** `-Label <label>` removes all numbered builds of that label from the feed and NuGet global
-  packages folder.
-
 - **C-Pack** - Packs every package into the local `nupkgs/` feed that Compze's focused solutions restore from
   - Default: timestamped dev versions (`0.6.0-alpha.dev.20261110093000`), each a fresh NuGet cache entry
   - `-CI` - Real versions, as the release workflow packs them, each with its changelog section for its version as its release notes (what nuget.org's package page shows)
@@ -146,13 +141,6 @@ on it, and asserts what it does. A change to these commands, or to the checks, g
   - Refuses, before anything else, while a Create Releases run hasn't finished publishing, as C-Prepare-Release and the release itself do
   - Refuses, before packing, a package the release doesn't release whose shipped files changed since its release tag, unless the changes are acknowledged, or whose shipped dependencies changed since then, as C-Prepare-Release does; the Create Releases workflow refuses it too
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
-
-- **C-Publish-ToPendingReleaseFeed** - Publish prepared package versions for a local migration. The local pending-release feed also holds trial builds. Create Releases publishes ordinary releases to the shared feed.
-  - Packs what HEAD holds, in a temporary clean worktree of HEAD, so a published version is frozen to the code that ships; uncommitted changes in the checkout don't stop it, and are not published
-  - `-Replace` - Replace a published version whose package source changed since (also purges the old build from the NuGet cache)
-  - Push a consumer that references this version once the shared feed or nuget.org serves it
-
-- **C-Clear-ReleasedLocalBuilds** - Removes every local build of a version a release has published, on the shared feed or nuget.org, from the pending-release feed and the NuGet global packages folder, so restores take the published build; reports versions still pending. A user-level SessionStart hook runs it in every Claude session
 
 - **C-Upgrade-CompzePackages** - Run in a repository that uses Compze, to upgrade its Compze packages, every one to its newest version together: each release checks its packages against the newest published version of every other Compze package, so the newest versions were checked together. Raises every Compze `PackageVersion` line, in every `Directory.Packages.props` of the repository, to the newest version on the shared feed or nuget.org; replaces each retired package (`RetiredNuGetPackageIds.txt`) with the package that replaced it, in the `Directory.Packages.props` files and the sprojs' `PackageReference` items; leaves a sproj with its own Compze versions alone, and reports a retired item whose successor is under a different condition; restores the solution; and prints each package it raised, from and to which version, with its changelog's sections in between, as the commit that built the newest version has them, read from GitHub. With `-Solution`, edits only its sprojs and their nearest `Directory.Packages.props` files. Specified by the CompzePackagesUpgrade scenarios of `.github/scripts/ReleaseScripts.Specifications`
   - `-Solution` - The solution to restore, when the current directory doesn't hold exactly one

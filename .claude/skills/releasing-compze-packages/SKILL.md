@@ -3,7 +3,7 @@ name: releasing-compze-packages
 description: >-
   Prepare a Compze release on its work branch, verify the release commit, publish its packages at merge to the
   shared feed and nuget.org, and follow the release through compze.net. Use before preparing a release, changing
-  a package version, publishing a trial or migration build, or shipping packages to a consumer.
+  a package version, or shipping packages to a consumer.
 ---
 
 # Release each package change when its branch merges to main
@@ -109,20 +109,3 @@ release notes on nuget.org.
   The first 29-package release restored from the shared feed 6 minutes 47 seconds after merge. Nuget.org listed all
   versions after 1 hour 1 minute 36 seconds, including a workflow retry.
   [First release timings and cache checks](../../../dev_docs/first-shared-feed-release.md)
-
-The local pending-release feed is for trial and migration builds. Consumers of released versions use the shared feed.
-
-## A consumer can try a branch before its release
-
-1. Commit the branch changes, import that checkout's `DevScripts/Compze.psm1`, and run
-   `C-Publish-TrialBuild -Label <label>`. It prepares the
-   changed packages, unreleased versions and transitive dependents that require their exact versions, in a detached
-   worktree under the temporary folder. Trial versions and changelog sections exist there only. The pending-feed
-   publisher checks dependency floors and exact versions before publishing.
-2. Reference the printed versions in the consumer and restore on this machine. Each version uses the numeric
-   part of the planned release and the suffix `-0.<label>.<number>`, so the eventual alpha or stable release sorts
-   above it. Publishing the same label again gives the whole build the next number. The start hook reports each
-   build's label, number, package count and source commit.
-3. Once consumers have moved on, run `C-Remove-TrialBuild -Label <label>`. It removes all numbers of that label
-   from the pending-release feed and NuGet global packages folder. Ordinary release preparation still starts from
-   the branch's own changelog entries and versions.
