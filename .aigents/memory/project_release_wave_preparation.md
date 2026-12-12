@@ -43,11 +43,9 @@ but main's release opened a new top section above yours, so your bullets end up 
 After such a merge, move them up to the new top section, or `C-Get-PackagesChangedSinceTheirRelease` and the preparation
 treat them as already shipped.
 
-Packages whose only diff is an unused-using removal are deliberately not released. **Such partial releases are
-checked since 2026-11-10:** the post-release binding check (in the dry run and the release, see
-`.github/scripts/PostReleaseBindingCheck/README.md`) loads this release's packages with nuget.org's newest version of
-every other package and fails when any would hit a missing type or member, an inaccessible one, an unimplemented
-abstract member or a sealed base class. The usual fix when it fires: release the failing package too. Renamed packages
+Packages whose only diff is an unused-using removal are deliberately not released. **Nothing checks such partial releases since
+2026-12-12** (the post-release binding check was deleted on Magnus's word: "We are alpha. Things break. When they break
+we fix them."): when a consumer hits a missing type or member at runtime, release the dependent package then. Renamed packages
 (`Compze.Internals.Sql.*` → `Compze.Sql.*`, `Compze.Internals.Serialization.Newtonsoft` →
 `Compze.Serialization.Newtonsoft`, `Compze.Internals.Transport.AspNet` →
 `Compze.Tessaging.Transport.AspNetCore`) need a rename bullet naming the old package, and the changelog

@@ -37,9 +37,5 @@ was released without a Serilog release, and Magnus kept that call (2026-11-28): 
 The float-dependency (`*-*`, meaning `>=`) is what *allows* the skew: a new core satisfies old-backend's
 `>= oldcore` constraint, so nothing forces the pair to move together. Lockstep-bump is the guardrail.
 
-**Since 2026-11-10 the release enforces the binding half of it:** the post-release binding check
-(`.github/scripts/PostReleaseBindingCheck/`, run by the release workflow, `C-SimulateRelease` and
-`C-Publish-ToPendingReleaseFeed`) fails a release whose new core breaks nuget.org's newest backend. Verified on the
-real case: Serilog 0.4.1-alpha against Logging 0.5.0-alpha reports `MissingType: type Compze.Internals.Logging.Logger
-is missing`. It does nothing about the stale-cache half (same version repacked locally). See
+**Nothing enforces it since 2026-12-12:** the post-release binding check, which from 2026-11-10 failed a release whose new core broke the newest published backend, was deleted on Magnus's word ("We are alpha. Things break. When they break we fix them. We iterate fast."). A breaking change to the backend contract with only the core bumped shows up as a consumer's `TypeLoadException`/`MissingMethodException`, and the fix is to release Serilog then. See
 [[project_typermedia_tessaging_split_status]] neighbours for other packaging notes.
