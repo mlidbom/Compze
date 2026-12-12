@@ -171,10 +171,13 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// as <see cref="RunDevScriptsCommand"/> runs a command. What its restore downloads goes to a NuGet global packages folder of the<br/>
    /// scenario's own, so that the scenario's packages never reach this machine's.
    /// </summary>
-   public UpgradeOfCompzePackagesRun RunUpgradeOfCompzePackages(ConsumerRepository consumer) =>
-      new(new ScriptRun(RunDevScriptsCommandLine($"Set-Location -LiteralPath '{consumer.Root}'; C-Upgrade-CompzePackages",
-                                                 new Dictionary<string, string> { ["NUGET_PACKAGES"] = Path.Combine(_scenarioFolder, "NuGetPackages") })),
-          consumer);
+   public UpgradeOfCompzePackagesRun RunUpgradeOfCompzePackages(ConsumerRepository consumer, string? solution = null)
+   {
+      var command = $"Set-Location -LiteralPath '{consumer.Root}'; C-Upgrade-CompzePackages";
+      if(solution != null) command += $" -Solution '{solution.Replace("'", "''", StringComparison.Ordinal)}'";
+      var run = RunDevScriptsCommandLine(command, new Dictionary<string, string> { ["NUGET_PACKAGES"] = Path.Combine(_scenarioFolder, "NuGetPackages") });
+      return new(new ScriptRun(run), consumer);
+   }
 
    ProgramRun RunDevScriptsCommandLine(string commandLine, IReadOnlyDictionary<string, string>? environment = null) =>
       RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine, "-StandIns", Path.Combine(HarnessFolder, "DevScriptsStandIns.ps1")], environment);

@@ -13,13 +13,16 @@ function C-Upgrade-CompzePackages {
     check.
 
     It:
-    - Raises every Compze PackageVersion line, in every Directory.Packages.props of the repository, to the newest version
+    - Raises every Compze PackageVersion line in the selected Directory.Packages.props files to the newest version
       published on the shared feed or nuget.org (.github/scripts/lib/PublicFeeds.ps1). The shared feed serves each
       release first. A line that names a version newer than every published one, as a trial build's is, stays as it is.
     - Replaces each retired package (RetiredNuGetPackageIds.txt) with the package that replaced it, following a
       successor that is retired too to its own record: in each Directory.Packages.props, its PackageVersion line becomes
       one for the successor, at its newest version, and in each sproj, its PackageReference one for the successor. Where
-      the file names the successor already, the retired package's item goes. A retired package that no one package
+      the successor is already present unconditionally or under the same condition, the retired item goes.
+      Where only differently conditioned successors exist, it leaves the retired item in place and reports it.
+      A sproj with a Version on any Compze PackageReference keeps all its references. A central version stays available
+      to any sproj that still references the retired package. A retired package that no one package
       replaced stays as it is, and the command prints what its record says to use instead.
     - Restores the solution, when it has changed a file.
 
@@ -31,7 +34,9 @@ function C-Upgrade-CompzePackages {
     It reads everything it needs before it changes a file, so a read that fails changes nothing.
 
     .PARAMETER Solution
-    The solution to restore. Defaults to the only solution file in the current directory.
+    Limits edits to the solution's sprojs and the nearest Directory.Packages.props above each. These central files
+    can also supply other sprojs. Restores this solution. When omitted, edits repository-wide and restores the only
+    solution file in the current directory.
 
     .EXAMPLE
     C-Upgrade-CompzePackages
@@ -59,60 +64,6 @@ function C-Upgrade-CompzePackages {
         return $solutionFiles[0].FullName
     }
 
-    function ReadRepositoryFiles([string]$NamePattern) {
-        # The repository's files whose paths match the pattern, as git lists them: tracked, or untracked and not ignored, so
-        # neither bin nor obj, nor a worktree nested in the repository. Each as Read-ReleaseTextFile reads it, with Name, its
-        # path from the repository root, and NewText, its text as the upgrade changes it.
-        $listing = git -c core.quotepath=off -C $repositoryRoot ls-files --cached --others --exclude-standard 2>&1
-        if ($LASTEXITCODE -ne 0) { throw "C-Upgrade-CompzePackages: listing the files of the repository $repositoryRoot failed:`n$($listing -join "`n")" }
-        foreach ($name in @($listing | Where-Object { $_ -match $NamePattern })) {
-            $path = Join-Path $repositoryRoot $name
-            # --cached lists a tracked file deleted from the working tree too.
-            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
-            $file = Read-ReleaseTextFile $path
-            $file | Add-Member -NotePropertyName Name -NotePropertyValue $name
-            $file | Add-Member -NotePropertyName NewText -NotePropertyValue $file.Text
-            $file
-        }
-    }
-
-    function ItemPattern([string]$ItemType) {
-        # An item of the type, empty or with child elements, with the indentation before it and the line ending after it
-        # when it is alone on its line, so that removing it removes its line.
-        return "(?ms)(?<lineStart>^[ \t]*)?<$ItemType\b[^>]*?(?:/>|>.*?</$ItemType\s*>)(?<lineEnd>[ \t]*\n)?"
-    }
-
-    function GetAttribute([string]$Item, [string]$Name) {
-        $attribute = [regex]::Match($Item, "\b$Name\s*=\s*([`"'])(?<value>.*?)\1")
-        if ($attribute.Success) { return $attribute.Groups['value'].Value }
-        return $null
-    }
-
-    function SetAttribute([string]$Item, [string]$Name, [string]$Value) {
-        return [regex]::Replace($Item, "(?<before>\b$Name\s*=\s*(?<quote>[`"'])).*?(?<after>\k<quote>)", "`${before}$Value`${after}")
-    }
-
-    function GetItems($File, [string]$ItemType) {
-        # The file's items of the type that name a Compze package: each with PackageId, and Version, as written.
-        foreach ($match in [regex]::Matches($File.Text, (ItemPattern $ItemType))) {
-            $packageId = GetAttribute $match.Value 'Include'
-            if ($packageId -like 'Compze.*') { [PSCustomObject]@{ File = $File; PackageId = $packageId; Version = GetAttribute $match.Value 'Version' } }
-        }
-    }
-
-    function ChangeItems($File, [string]$ItemType, [scriptblock]$Change) {
-        # Each of the file's items of the type, as $Change gives it for the item: the item, changed or not, or $null to remove
-        # it, with its line when it is alone on its line.
-        $File.NewText = [regex]::Replace($File.NewText, (ItemPattern $ItemType), {
-            param($match)
-            $item = $match.Value.Substring($match.Groups['lineStart'].Length, $match.Value.Length - $match.Groups['lineStart'].Length - $match.Groups['lineEnd'].Length)
-            $changed = & $Change $item
-            if ($null -ne $changed) { return $match.Groups['lineStart'].Value + $changed + $match.Groups['lineEnd'].Value }
-            if ($match.Groups['lineStart'].Success -and $match.Groups['lineEnd'].Success) { return '' }
-            return $match.Groups['lineStart'].Value + $match.Groups['lineEnd'].Value
-        })
-    }
-
     function FindSuccessor([string]$RetiredPackageId) {
         # The record a retired package's successors end at: its own, or, while the package its record names is retired too,
         # that one's, as Compze.Internals.Serialization.Newtonsoft's ends at Compze.Serialization.Newtonsoft's, whose
@@ -128,12 +79,6 @@ function C-Upgrade-CompzePackages {
             $retirement = $retirements[$retirement.SuccessorPackageId]
         }
         return $retirement
-    }
-
-    function NewestVersion([string]$PackageId) {
-        $newest = $publishedVersions[$PackageId] | Select-Object -Last 1
-        if (-not $newest) { throw "C-Upgrade-CompzePackages: neither the shared feed nor nuget.org has $PackageId." }
-        return $newest
     }
 
     function TestIsVersion([string]$Text) {
@@ -186,82 +131,101 @@ function C-Upgrade-CompzePackages {
     $solutionPath = FindSolution
     $repositoryRoot = git -C (Split-Path -Parent $solutionPath) rev-parse --show-toplevel 2>&1
     if ($LASTEXITCODE -ne 0) { throw "C-Upgrade-CompzePackages: finding the git repository that holds $solutionPath failed:`n$repositoryRoot" }
-    $packagesPropsFiles = @(ReadRepositoryFiles '(^|/)Directory\.Packages\.props$')
-    $sprojs = @(ReadRepositoryFiles '\.\w*proj$')
-    $packageVersionLines = @($packagesPropsFiles | ForEach-Object { GetItems $_ 'PackageVersion' })
+    $repositoryRoot = [IO.Path]::GetFullPath($repositoryRoot)
+    $files = Read-PackageUpgradeFiles $repositoryRoot $(if ($Solution) { $solutionPath })
+    $sprojs = $files.Projects
+    $packagesPropsFiles = $files.CentralFiles
+    $centralVersionsStillUsed = $files.CentralVersionsStillUsed
+    $packageVersionLines = @($packagesPropsFiles | ForEach-Object { $_.Items })
     foreach ($line in $packageVersionLines | Where-Object { -not (TestIsVersion $_.Version) }) {
-        throw "C-Upgrade-CompzePackages: the PackageVersion line of $($line.PackageId) in $($line.File.Name) names '$($line.Version)', which is no version to raise."
+        throw "C-Upgrade-CompzePackages: the PackageVersion line of $($line.PackageId) in $($line.FileName) names '$($line.Version)', which is no version to raise."
     }
 
     $retirements = @{}
     foreach ($retirement in Get-RetiredNuGetPackageIds) { $retirements[$retirement.PackageId] = $retirement }
-    $usedPackageIds = @(@($packageVersionLines | ForEach-Object PackageId) + @($sprojs | ForEach-Object { GetItems $_ 'PackageReference' } | ForEach-Object PackageId) | Sort-Object -Unique)
+    $usedPackageIds = @(@($packageVersionLines | ForEach-Object PackageId) + @($sprojs | ForEach-Object { $_.Items } | ForEach-Object PackageId) | Sort-Object -Unique)
     $retiredPackageIds = @($usedPackageIds | Where-Object { $retirements.ContainsKey($_) })
     $successors = @{}
     foreach ($retiredPackageId in $retiredPackageIds) { $successors[$retiredPackageId] = (FindSuccessor $retiredPackageId).SuccessorPackageId }
     $packageIdsToRaise = @(@($packageVersionLines | ForEach-Object PackageId | Where-Object { $retiredPackageIds -notcontains $_ }) + @($successors.Values | Where-Object { $_ }) | Sort-Object -Unique)
-    $publishedVersions = GetPublishedVersionsMap $packageIdsToRaise
+    $newestVersions = @{}
+    if ($packageIdsToRaise.Count) {
+        $published = GetPublishedVersionsMap $packageIdsToRaise
+        foreach ($packageId in $packageIdsToRaise) {
+            $newestVersions[$packageId] = $published[$packageId] | Select-Object -Last 1
+            if (-not $newestVersions[$packageId]) { throw "C-Upgrade-CompzePackages: neither the shared feed nor nuget.org has $packageId." }
+        }
+    }
 
     $raised = @(foreach ($packageId in $packageIdsToRaise) {
-        $olderVersions = @($packageVersionLines | Where-Object { $_.PackageId -eq $packageId -and [semver]$_.Version -lt [semver](NewestVersion $packageId) } | ForEach-Object Version)
+        $olderVersions = @($packageVersionLines | Where-Object { $_.PackageId -eq $packageId -and [semver]$_.Version -lt [semver]$newestVersions[$packageId] } | ForEach-Object Version)
         if ($olderVersions.Count -gt 0) {
             $fromVersion = $olderVersions | Sort-Object { [semver]$_ } | Select-Object -First 1
-            [PSCustomObject]@{ PackageId = $packageId; FromVersion = $fromVersion; ToVersion = NewestVersion $packageId }
+            [PSCustomObject]@{ PackageId = $packageId; FromVersion = $fromVersion; ToVersion = $newestVersions[$packageId] }
         }
     })
     $filesOnGitHub = @{}
     foreach ($upgrade in $raised) { $upgrade | Add-Member -NotePropertyName Changelog -NotePropertyValue (ReadChangelog $upgrade.PackageId $upgrade.FromVersion $upgrade.ToVersion) }
 
-    foreach ($file in $packagesPropsFiles) {
-        $packageIdsNamed = @(GetItems $file 'PackageVersion' | ForEach-Object PackageId)
-        ChangeItems $file 'PackageVersion' {
-            param($item)
-            $packageId = GetAttribute $item 'Include'
-            if ($packageId -notlike 'Compze.*') { return $item }
-            if ($successors.ContainsKey($packageId)) {
-                $successorId = $successors[$packageId]
-                if (-not $successorId) { return $item }
-                if ($packageIdsNamed -contains $successorId) { return $null }
-                return SetAttribute (SetAttribute $item 'Include' $successorId) 'Version' (NewestVersion $successorId)
-            }
-            if ([semver](GetAttribute $item 'Version') -lt [semver](NewestVersion $packageId)) { return SetAttribute $item 'Version' (NewestVersion $packageId) }
-            return $item
-        }
-    }
+    $replacedIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $leftInPlace = [Collections.Generic.List[string]]::new()
+    $centralReplacements = @($packagesPropsFiles | ForEach-Object { Get-RetiredPackageReplacements $_ $successors })
+    $uncertainCentralVersions = @($centralReplacements | Where-Object Action -eq 'Keep')
     foreach ($sproj in $sprojs) {
-        $packageIdsReferenced = @(GetItems $sproj 'PackageReference' | ForEach-Object PackageId)
-        ChangeItems $sproj 'PackageReference' {
-            param($item)
-            $successorId = $successors[(GetAttribute $item 'Include')]
-            if (-not $successorId) { return $item }
-            if ($packageIdsReferenced -contains $successorId) { return $null }
-            return SetAttribute $item 'Include' $successorId
+        $leaveInPlace = @($uncertainCentralVersions | Where-Object { $_.File.Name -eq $sproj.CentralFile } | ForEach-Object { $_.Item.PackageId })
+        foreach ($item in $sproj.Items | Where-Object { $_.PackageId -in $leaveInPlace }) {
+            $leftInPlace.Add("  $($item.PackageId) in $($sproj.Name): its central version in $($sproj.CentralFile) has a condition the successor does not cover.")
+        }
+        foreach ($replacement in Get-RetiredPackageReplacements $sproj $successors $leaveInPlace) {
+            Set-RetiredPackageReplacement $replacement $null $newestVersions $replacedIds $leftInPlace
+        }
+        if ($sproj.CentralFile) {
+            foreach ($item in $sproj.Items | Where-Object { $_.Element.ParentNode }) {
+                $null = $centralVersionsStillUsed[$sproj.CentralFile].Add($item.Element.GetAttribute('Include'))
+            }
         }
     }
-    $changedFiles = @(@($packagesPropsFiles) + @($sprojs) | Where-Object { $_.NewText -ne $_.Text })
-    foreach ($file in $changedFiles) { Write-ReleaseTextFile $file @($file.NewText -split "`n") }
+    foreach ($file in $packagesPropsFiles) {
+        $stillUsed = $centralVersionsStillUsed[$file.Name]
+        $onlyRetiredIdUsed = @($stillUsed | Where-Object { $successors[$_] -and -not $stillUsed.Contains($successors[$_]) })
+        foreach ($replacement in Get-RetiredPackageReplacements $file $successors $onlyRetiredIdUsed) {
+            Set-RetiredPackageReplacement $replacement $stillUsed $newestVersions $replacedIds $leftInPlace
+        }
+        foreach ($item in $file.Items) {
+            if (-not $retirements.ContainsKey($item.PackageId) -and [semver]$item.Version -lt [semver]$newestVersions[$item.PackageId]) {
+                $item.VersionNode.set_InnerText($newestVersions[$item.PackageId])
+                $file.Changed = $true
+            }
+        }
+    }
+    $changedFiles = @(@($packagesPropsFiles) + @($sprojs) | Where-Object Changed)
+    foreach ($file in $changedFiles) { Write-ReleaseTextFile $file.TextFile @($file.Xml.OuterXml -split "`n") }
 
     if ($raised.Count -gt 0) {
         "Raised to their newest versions:"
         WriteTable @($raised | ForEach-Object { , @($_.PackageId, $_.FromVersion, '->', $_.ToVersion) })
     }
-    $replaced = @($retiredPackageIds | Where-Object { $successors[$_] })
+    $replaced = @($replacedIds | Sort-Object)
     if ($replaced.Count -gt 0) {
         "Replaced, as retired:"
-        WriteTable @($replaced | ForEach-Object { , @($_, '->', $successors[$_], (NewestVersion $successors[$_])) })
+        WriteTable @($replaced | ForEach-Object { , @($_, '->', $successors[$_], $newestVersions[$successors[$_]]) })
+    }
+    if ($leftInPlace.Count) {
+        'Retired items left in place:'
+        $leftInPlace
     }
     $notReplaced = @($retiredPackageIds | Where-Object { -not $successors[$_] })
     if ($notReplaced.Count -gt 0) {
         "Retired, and no one package replaced them, so they stay as they are: replace each as its record in RetiredNuGetPackageIds.txt says."
         foreach ($packageId in $notReplaced) { "  ${packageId}: $((FindSuccessor $packageId).ReplacedBy)" }
     }
-    $newerThanPublished = @($packageVersionLines | Where-Object { $retiredPackageIds -notcontains $_.PackageId -and [semver]$_.Version -gt [semver](NewestVersion $_.PackageId) })
+    $newerThanPublished = @($packageVersionLines | Where-Object { $retiredPackageIds -notcontains $_.PackageId -and [semver]$_.Version -gt [semver]$newestVersions[$_.PackageId] })
     if ($newerThanPublished.Count -gt 0) {
         "Newer than every published version, so they stay as they are:"
-        WriteTable @($newerThanPublished | ForEach-Object { , @($_.PackageId, $_.Version, "in $($_.File.Name)") })
+        WriteTable @($newerThanPublished | ForEach-Object { , @($_.PackageId, $_.Version, "in $($_.FileName)") })
     }
     if ($changedFiles.Count -eq 0) {
-        "Every Compze package is at its newest version."
+        "No Compze package changes."
         return
     }
     # Group-Object orders the groups by their keys, so they are put back in the order of the packages' ids.
