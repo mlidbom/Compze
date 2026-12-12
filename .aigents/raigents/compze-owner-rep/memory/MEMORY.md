@@ -2,3 +2,4 @@
 - [Teventive design rules need Magnus's sign-off](feedback_teventive_design_rules_need_magnus_sign_off.md) — what an analyzer enforces on tevent structure ships only after he signs off on each rule; an urgent go is no sign-off (2026-12-10)
 - [Utilities and DbPool haigents release by their own rule](project_utilities_haigents_release_by_their_own_rule.md) — releasing-compze-packages can't load outside Compze; brief them with their repository's 020-build-test-and-release rule
 - [Weigh prevention tooling against how often it failed](feedback_weigh_prevention_tooling_against_incident_frequency.md) — Magnus 2026-12-12: no tooling that makes a rare, cheaply fixed failure impossible at many times the cost; count incidents and fix cost first
+- [Pause, not remove, what Magnus stops "for now"](feedback_for_now_means_pause_not_remove.md) — 2026-12-12 I removed nuget.org support when he meant a pause; carry his qualifiers into questions and briefs, prefer the reversible change
