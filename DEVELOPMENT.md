@@ -33,7 +33,7 @@ databases to the test processes of every machine that uses it.
 
 #### Running a service on this machine
 
-Install and run the DbPool service using the [Compze.DbPool.Service package instructions](https://www.nuget.org/packages/Compze.DbPool.Service).
+Install and run the DbPool service using the [Compze.DbPool.Service package instructions](https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.Service/README.md).
 An installed service owns the servers its configuration file specifies. When developing DbPool, a service started from
 its build uses these environment variables, or this machine's servers with the development credentials when unset:
 

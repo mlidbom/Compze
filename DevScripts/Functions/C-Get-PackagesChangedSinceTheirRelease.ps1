@@ -5,8 +5,9 @@ function C-Get-PackagesChangedSinceTheirRelease {
     Lists the packages whose shipped files or dependencies changed since their last release tag, for checking a release's changelogs
 
     .DESCRIPTION
-    For each packable project under src, whose <Version> is published to nuget.org: its last release tag merged into
-    HEAD (<PackageId>/v<Version>, the most recently created), and what it ships that changed between that tag and HEAD:
+    For each packable project under src that is released, whose <Version> isn't 0.0.0-not-published-to-nuget: its last
+    release tag merged into HEAD (<PackageId>/v<Version>, the most recently created), and what it ships that changed
+    between that tag and HEAD:
     - the files of its project folder, leaving out its CHANGELOG.md and its _docs and dev_docs folders, which the package
       doesn't ship;
     - its shipped dependencies, what its nuspec says it depends on, as MSBuild evaluates its project with the build-wide

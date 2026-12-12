@@ -26,7 +26,7 @@ have released against the new one.
 | Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |
 
 DevScripts' `Get-PackageIdsPublishedFromOtherRepositories` lists their packages, for the commands that reason about
-Compze's packages from nuget.org's side or the NuGet cache's.
+Compze's packages from a feed's side or the NuGet cache's.
 
 ### Compze.Utilities' release families
 
@@ -61,7 +61,7 @@ and DbPool's. Compze moves to a newer family as a release of its own.
    Compze code a library uses. The library's own couplings, such as SystemCE helpers, can go in its new repository.
 2. **`C-Export-ProjectsWithHistory`** copies the projects into the new repository, or one that already holds others,
    with their history and their packages' release tags, and rewrites their references.
-3. **The new repository** gets its build, CI, publishing (the shared feed through its own deploy key, nuget.org through a
-   Trusted Publishing policy), the shared Claude catalog and its rules, and releases the packages.
+3. **The new repository** gets its build, CI, publishing (the shared feed through its own deploy key: since 2026-12-12
+   nothing goes to nuget.org), the shared Claude catalog and its rules, and releases the packages.
 4. **`C-Replace-ProjectsWithPackages`** deletes the projects from Compze and has every project that referenced them take
    the released packages, at versions set in one place.

@@ -50,7 +50,7 @@ C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-m
   - `-WhatIf` - Preview what would be deleted by git clean (with `-FullGitReset`)
 
 - **Database measurements** — `C-Measure-CompzeOnThreadripper` compares prebuilt Compze checkouts in interleaved rounds. Its help shows how to prepare the checkouts and read the results.
-- **DbPool service** — `compze-dbpool-service status` shows which databases the installed service lends. DbPool maintains its service tools. [Compze.DbPool.Service](https://www.nuget.org/packages/Compze.DbPool.Service)
+- **DbPool service** — `compze-dbpool-service status` shows which databases the installed service lends. DbPool maintains its service tools. [Compze.DbPool.Service](https://github.com/mlidbom/Compze.DbPool/blob/main/src/Compze.DbPool.Service/README.md)
 
 ### The across-machines lab
 
@@ -106,7 +106,7 @@ on it, and asserts what it does. A change to these commands, or to the checks, g
 
 - **C-Pack** - Packs every package into the local `nupkgs/` feed that Compze's focused solutions restore from
   - Default: timestamped dev versions (`0.6.0-alpha.dev.20261110093000`), each a fresh NuGet cache entry
-  - `-CI` - Real versions, as the release workflow packs them, each with its changelog section for its version as its release notes (what nuget.org's package page shows)
+  - `-CI` - Real versions, as the release workflow packs them, each with its changelog section for its version as its release notes (what NuGet clients show)
   - `-NoBuild` - Pack without building first
 
 - **C-Compare-PublicApi** - Lists the public API changes between two commits, project by project: every public and protected type and member added, removed or changed, from the declarations DocFX's metadata step gives them. For a review of a branch's public API, and for a release's changelog
@@ -142,7 +142,7 @@ on it, and asserts what it does. A change to these commands, or to the checks, g
   - Refuses, before packing, a package the release doesn't release whose shipped files changed since its release tag, unless the changes are acknowledged, or whose shipped dependencies changed since then, as C-Prepare-Release does; the Create Releases workflow refuses it too
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
 
-- **C-Upgrade-CompzePackages** - Run in a repository that uses Compze, to upgrade its Compze packages, every one to its newest version together: each release checks its packages against the newest published version of every other Compze package, so the newest versions were checked together. Raises every Compze `PackageVersion` line, in every `Directory.Packages.props` of the repository, to the newest version on the shared feed or nuget.org; replaces each retired package (`RetiredNuGetPackageIds.txt`) with the package that replaced it, in the `Directory.Packages.props` files and the sprojs' `PackageReference` items; leaves a sproj with its own Compze versions alone, and reports a retired item whose successor is under a different condition; restores the solution; and prints each package it raised, from and to which version, with its changelog's sections in between, as the commit that built the newest version has them, read from GitHub. With `-Solution`, edits only its sprojs and their nearest `Directory.Packages.props` files. Specified by the CompzePackagesUpgrade scenarios of `.github/scripts/ReleaseScripts.Specifications`
+- **C-Upgrade-CompzePackages** - Run in a repository that uses Compze, to upgrade its Compze packages, every one to its newest version together: each release checks its packages against the newest published version of every other Compze package, so the newest versions were checked together. Raises every Compze `PackageVersion` line, in every `Directory.Packages.props` of the repository, to the newest version on the shared feed; replaces each retired package (`RetiredNuGetPackageIds.txt`) with the package that replaced it, in the `Directory.Packages.props` files and the sprojs' `PackageReference` items; leaves a sproj with its own Compze versions alone, and reports a retired item whose successor is under a different condition; restores the solution; and prints each package it raised, from and to which version, with its changelog's sections in between, as the commit that built the newest version has them, read from GitHub. With `-Solution`, edits only its sprojs and their nearest `Directory.Packages.props` files. Specified by the CompzePackagesUpgrade scenarios of `.github/scripts/ReleaseScripts.Specifications`
   - `-Solution` - The solution to restore, when the current directory doesn't hold exactly one
 
 - **C-Clear-NuGetCache** - Removes this repository's packages from Compze's restore folder (`~/.nuget/compze-packages` by default). Use it before restoring a focused solution when a local pack reused a version. Ordinary C-Pack gives each build a timestamped version.

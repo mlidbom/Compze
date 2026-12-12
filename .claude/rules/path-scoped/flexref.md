@@ -9,7 +9,7 @@ paths:
 
 ## What It Is
 
-FlexRef ([Compze.Build.FlexRef](https://www.nuget.org/packages/Compze.Build.FlexRef/)) is a dotnet tool that generates MSBuild boilerplate so that references to packable projects become **flex references** — `ProjectReference` when the referenced project is in the current solution, `PackageReference` when it is not.
+FlexRef ([Compze.Build.FlexRef](https://github.com/mlidbom/Compze.Build.FlexRef)) is a dotnet tool that generates MSBuild boilerplate so that references to packable projects become **flex references** — `ProjectReference` when the referenced project is in the current solution, `PackageReference` when it is not.
 
 This lets us maintain multiple `.slnx` solutions of any size: a monolithic one with everything, and focused ones with just a subset of projects. The same csproj works in all of them without modification.
 
