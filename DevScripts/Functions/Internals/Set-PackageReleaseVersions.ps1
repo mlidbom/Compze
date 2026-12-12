@@ -3,8 +3,7 @@ function Set-PackageReleaseVersions {
     param(
         [string[]]$PackageId,
         [switch]$Patch,
-        [string[]]$PatchPackageId = @(),
-        [string]$TrialVersionSuffix
+        [string[]]$PatchPackageId = @()
     )
 
     $ErrorActionPreference = 'Stop'
@@ -14,7 +13,7 @@ function Set-PackageReleaseVersions {
         foreach ($package in GetPublishablePackagesUnderSrc) {
             $folder = Join-Path $script:CompzeRoot $package.ProjectFolder
             $changelog = Join-Path $folder 'CHANGELOG.md'
-            if (-not $TrialVersionSuffix -and -not (Test-Path -LiteralPath $changelog)) { continue }
+            if (-not (Test-Path -LiteralPath $changelog)) { continue }
             [PSCustomObject]@{
                 PackageId   = $package.PackageId
                 Version     = $package.Version
@@ -26,8 +25,8 @@ function Set-PackageReleaseVersions {
     }
 
     function Get-PackagesAwaitingRelease($Packages) {
-        $Packages | Where-Object { -not $_.IsReleased -and ($TrialVersionSuffix -or
-            (Get-TopChangelogSection (Read-ReleaseTextFile $_.Changelog).Lines).Version -eq $_.Version) }
+        $Packages | Where-Object { -not $_.IsReleased -and
+            (Get-TopChangelogSection (Read-ReleaseTextFile $_.Changelog).Lines).Version -eq $_.Version }
     }
 
     function Get-PackagesToPrepareForTheInternalsTheyUse($Packages, $ToPrepare, $AlreadyAwaitingRelease, $PackagesWhoseInternalsEachUses) {
@@ -40,7 +39,7 @@ function Set-PackageReleaseVersions {
         $releasedTogether = $released + $added
         foreach ($package in @($Packages | Where-Object { $_.IsReleased -and $added -contains $_.PackageId })) {
             $usesTheInternalsOf = @($PackagesWhoseInternalsEachUses[$package.PackageId] | Where-Object { $releasedTogether -contains $_ })
-            $gainedLines = @(if (-not $TrialVersionSuffix) { Get-ChangelogLinesGainedSinceTheRelease $package })
+            $gainedLines = @(Get-ChangelogLinesGainedSinceTheRelease $package)
             [PSCustomObject]@{
                 Package     = $package
                 GainedLines = $gainedLines
@@ -109,13 +108,8 @@ function Set-PackageReleaseVersions {
 
     $packages = @(Get-ReleasePackages)
     $alreadyAwaitingRelease = @(Get-PackagesAwaitingRelease $packages)
-    $changedSinceRelease = @(if ($TrialVersionSuffix) { GetUnacknowledgedUnreleasedChanges | ForEach-Object PackageId })
     $toPrepare = @(foreach ($package in $packages) {
         if (-not $package.IsReleased -or ($PackageId -and $PackageId -notcontains $package.PackageId)) { continue }
-        if ($changedSinceRelease -contains $package.PackageId) {
-            [PSCustomObject]@{ Package = $package; GainedLines = @(); Reason = 'what it ships';Patch = $false }
-            continue
-        }
         $gainedLines = @(Get-ChangelogLinesGainedSinceTheRelease $package)
         if ($gainedLines | Where-Object { $_.Trim() }) { [PSCustomObject]@{ Package = $package; GainedLines = $gainedLines; Reason = 'its changelog'; Patch = $false } }
     })
@@ -129,29 +123,12 @@ function Set-PackageReleaseVersions {
     $notPrepared = @($PatchPackageId | Where-Object { @($toPrepare | ForEach-Object { $_.Package.PackageId }) -notcontains $_ })
     if ($notPrepared.Count -gt 0) { throw "C-Prepare-Release refuses, and prepared nothing: -PatchPackageId names packages it doesn't prepare in this run: $($notPrepared -join ', ')." }
 
-    if ($TrialVersionSuffix) {
-        $toPrepare += @(foreach ($package in $alreadyAwaitingRelease) {
-            [PSCustomObject]@{ Package = $package; GainedLines = @(); Reason = 'its unreleased version'; Patch = $false }
-        })
-    } else {
-        $unacknowledgedUnreleasedChanges = @(GetUnacknowledgedUnreleasedChanges -PackagesBeingPrepared @($toPrepare | ForEach-Object { $_.Package.PackageId }))
-        if ($unacknowledgedUnreleasedChanges.Count -gt 0) { throw "C-Prepare-Release refuses, and prepared nothing: $(FormatUnreleasedChangesRefusal $unacknowledgedUnreleasedChanges)" }
-    }
+    $unacknowledgedUnreleasedChanges = @(GetUnacknowledgedUnreleasedChanges -PackagesBeingPrepared @($toPrepare | ForEach-Object { $_.Package.PackageId }))
+    if ($unacknowledgedUnreleasedChanges.Count -gt 0) { throw "C-Prepare-Release refuses, and prepared nothing: $(FormatUnreleasedChangesRefusal $unacknowledgedUnreleasedChanges)" }
 
     $prepared = @(foreach ($preparation in $toPrepare) {
-        $newVersion = $preparation.Package.Version
-        if ($preparation.Package.IsReleased) {
-            $newVersion = Get-BumpedVersion $newVersion -Patch:($Patch -or $preparation.Patch -or $PatchPackageId -contains $preparation.Package.PackageId)
-        }
-        if ($TrialVersionSuffix) {
-            $trialVersion = ($newVersion -split '-', 2)[0] + $TrialVersionSuffix
-            if ([semver]$trialVersion -ge [semver]$newVersion) { throw "Trial version $trialVersion must precede its release $newVersion." }
-            $newVersion = $trialVersion
-            # This changelog lives only in the detached worktree. Give even a new package a nonempty section.
-            Set-Content -LiteralPath $preparation.Package.Changelog -Value @("# $($preparation.Package.PackageId)", "", "## $newVersion", "", "- Local trial build of $($preparation.Package.PackageId).")
-        } else {
-            Split-ReleasedChangelogSection $preparation.Package $newVersion $preparation.GainedLines
-        }
+        $newVersion = Get-BumpedVersion $preparation.Package.Version -Patch:($Patch -or $preparation.Patch -or $PatchPackageId -contains $preparation.Package.PackageId)
+        Split-ReleasedChangelogSection $preparation.Package $newVersion $preparation.GainedLines
         Set-ProjectVersion $preparation.Package $newVersion
         [PSCustomObject]@{ PackageId = $preparation.Package.PackageId; From = $preparation.Package.Version; To = $newVersion; Reason = $preparation.Reason }
     })

@@ -9,8 +9,8 @@
 # create-releases-dry-run.yml, publishes nothing, and isn't a run of publish-nuget.yml. Nor does a run that GitHub never
 # started, with no jobs ten minutes after it was created (GitHubNeverStarted).
 #
-# Used by the Create Releases workflow's pack job (Assert-NoEarlierReleaseIsPublishing.ps1), and by C-Prepare-Release,
-# C-SimulateRelease and C-Publish-ToPendingReleaseFeed. DevScripts dot-sources this file into an interactive PowerShell
+# Used by the Create Releases workflow's pack job (Assert-NoEarlierReleaseIsPublishing.ps1), C-Prepare-Release
+# and C-SimulateRelease. DevScripts dot-sources this file into an interactive PowerShell
 # session, so nothing in it may call exit. Needs gh, with read access to the repository's Actions (GH_TOKEN in a workflow).
 
 . "$PSScriptRoot/GitHubReads.ps1"

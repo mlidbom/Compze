@@ -5,8 +5,6 @@ function GetPublishablePackages($Packages) {
 
 function GetPackagesToRelease($PublishablePackages) {
     # The packages a release publishes: the versions with no release tag yet, each with its changelog section.
-    # The release workflow and C-Publish-ToPendingReleaseFeed both select through here, so a version published to the
-    # pending-release feed ahead of the public feeds is exactly one the release will publish.
     # Exits 1 when an earlier release hasn't finished publishing (see GetEarlierReleasesNotFinishedPublishing), when one of
     # them has no changelog entry for its version (see GetAllReleaseDetails), and when the packages' exact-version
     # dependencies refuse the release (see GetExactVersionDependencyFailures).
