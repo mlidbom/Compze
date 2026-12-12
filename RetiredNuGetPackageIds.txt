@@ -1,8 +1,4 @@
-# Package identities Compze has published to nuget.org and no longer publishes under.
-#
-# C-Unlist-RetiredNuGetPackages unlists every version of every id recorded here. Unlisting hides a
-# package from nuget.org search and from version resolution. It is not a delete: anyone already
-# depending on an exact version can still restore it, so nothing breaks for existing consumers.
+# Package identities Compze has published and no longer publishes under.
 #
 # Format, one line per retired id:
 #
@@ -18,19 +14,11 @@
 # too to its own record. A text that starts "none:" or "dissolved:" names no one successor: the command
 # leaves such a package as it is, and prints the text.
 #
-# ADDING an entry: C-Get-RetiredNuGetPackageStatus reports every id that is listed on nuget.org with
-# no project left in the solution. Confirm each is really ours and really retired before recording it
-# — a Compze package published from its own repository looks exactly the same from nuget.org's side.
+# ADDING an entry: when a package id is no longer published, such as when its project is renamed,
+# merged or deleted. A Compze package published from its own repository isn't retired: it belongs in
+# DevScripts' Get-PackageIdsPublishedFromOtherRepositories instead.
 #
-# REMOVING an entry: only when a project reclaims the id. C-Unlist-RetiredNuGetPackages refuses to run
-# while any id recorded here belongs to a project in the solution, so a reclaimed id must leave.
-#
-# Unlisting is one-way from the command line: nuget.org offers no API to re-list, only a per-version
-# checkbox on the website. Read the plan the command prints before running it with -Execute.
-#
-# Consider deprecating an id on nuget.org before unlisting it. Deprecation carries the successor named
-# below to consumers ("dotnet list package --deprecated", Visual Studio); unlisting only hides. It is
-# website-only, so it cannot be scripted here. See dev_docs/retiring-nuget-package-identities.md.
+# REMOVING an entry: only when a project reclaims the id.
 
 
 # ── Compze.Core emptied out and was removed (e2f67aa3f, 2026-06-22) ──
