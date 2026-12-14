@@ -15,6 +15,7 @@ using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Typermedia;
 using Compze.Threading;
 using Compze.Threading.Tasks;
 using Compze.TypeIdentifiers;

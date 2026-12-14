@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Typermedia;
 using Compze.Tessaging._private.Transport.FramedConnections;
 
 namespace Compze.Tessaging._private.Transport.NamedPipes;

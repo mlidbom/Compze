@@ -1,3 +1,5 @@
+using Compze.Tessaging.Typermedia;
+
 namespace Compze.Tessaging._private.Transport;
 
 ///<summary>What whoever deploys two processes is told when the two speak different versions of Compze's transport protocol,<br/>
