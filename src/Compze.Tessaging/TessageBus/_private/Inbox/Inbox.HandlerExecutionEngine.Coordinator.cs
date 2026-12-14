@@ -283,9 +283,18 @@ partial class Inbox
             int OrdinaryExecutions => ExecutingCount - _runningNonTransactionalTries;
 
             bool HasCapacityFor(HandlerExecutionTask execution)
-               => execution.NonTransactionalHandler is {} registration
-                  ? !_nonTransactionalTriesStopped && _triesByRegistration.GetValueOrDefault(registration) < registration.MaximumConcurrentTries
-                  : OrdinaryExecutions < MaxConcurrentlyExecutingHandlers;
+            {
+               //bug: A tessage waiting to be tried again counts as one of the MaxConcurrentlyExecutingHandlers: it executes from its
+               //   dispatch until it is handled or marked failed. So that many failing tessages that gave up their place
+               //   (HandlingOrder.None) stop the endpoint from handling anything else for as long as they are retried, for ever
+               //   with RetryPolicy.RetryForever, though HandlingOrder.None promises that one that keeps failing holds up nothing.
+               //   Count the tries that run, not the tessages waiting between tries (_waitingToBeTriedAgainCount): a waiting
+               //   tessage keeps its place in the order, and nothing else. Found by the design study
+               //   dev_docs/WIP/handling-in-order-per-key.md, and put to Magnus on topic 2d610459e2034c58a8c22291c1b58858.
+               return execution.NonTransactionalHandler is {} registration
+                         ? !_nonTransactionalTriesStopped && _triesByRegistration.GetValueOrDefault(registration) < registration.MaximumConcurrentTries
+                         : OrdinaryExecutions < MaxConcurrentlyExecutingHandlers;
+            }
             int _waitingToBeTriedAgainCount;
 
             ///<summary>True while a tessage whose handlers keep their place in the order executes, waiting to be tried again<br/>
