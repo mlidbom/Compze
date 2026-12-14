@@ -71,7 +71,7 @@ jobs:
       matrix:
         runner: [1, 2]
         os: [ubuntu-latest]
-        persistence: [MySql, PgSql, MsSql]
+        persistence: [PgSql]
         di: [Microsoft]
         transport: [NamedPipes]
 
@@ -202,7 +202,7 @@ jobs:
                 dotnet run --file $probe -- mysql "Server=localhost;Uid=root;Pwd=Development!1;" 500 | tail -n 2
               done ;;
             PgSql)
-              docker exec ${{ job.services.postgres.id }} pg_test_fsync -s 2 -f /var/lib/postgresql/data/pg_test_fsync.out | head -n 20
+              docker exec ${{ job.services.postgres.id }} pg_test_fsync -s 2 -f /var/lib/postgresql/data/pg_test_fsync.out
               dotnet run --file $probe -- pgsql "Host=localhost;Username=postgres;Password=Development!1;Database=postgres" 500 | tail -n 2 ;;
             MsSql)
               dotnet run --file $probe -- mssql "Data Source=localhost;Initial Catalog=master;User Id=sa;Password=Development!1;TrustServerCertificate=True" 500 | tail -n 2 ;;
