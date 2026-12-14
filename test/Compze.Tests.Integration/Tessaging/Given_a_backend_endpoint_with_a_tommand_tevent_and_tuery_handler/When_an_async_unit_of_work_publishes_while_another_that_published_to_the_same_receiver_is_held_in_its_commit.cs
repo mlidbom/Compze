@@ -32,7 +32,9 @@ public class When_an_async_unit_of_work_publishes_while_another_that_published_t
                                                             await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent())),
                                           CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
       var theCallReturnedWhileTheFirstWasHeld = await ReturnsWithinAsync(calling, TimeSpan.FromSeconds(5));
-      var theSecondWaitedForTheFirst = second is { IsCompleted: false };
+      //Given the time to complete: one that waits for nothing does in milliseconds. Asked at once, as the call returns, a second unit
+      //of work that hadn't finished its round trips yet looked as if it waited, whether it did or not.
+      var theSecondWaitedForTheFirst = second is {} theSecond && !await ReturnsWithinAsync(theSecond, TimeSpan.FromSeconds(2));
 
       theFirstsCommit.Release();
       await first.WaitAsync(Patience);
