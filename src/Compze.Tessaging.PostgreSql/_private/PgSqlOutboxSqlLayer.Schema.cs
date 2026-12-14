@@ -29,7 +29,7 @@ partial class PgSqlOutboxSqlLayer
        (
         {Dispatch.TessageId}                    {PgSqlGuidType} NOT NULL,
         {Dispatch.EndpointId}                   {PgSqlGuidType} NOT NULL,
-        {Dispatch.DeliveryStreamSequenceNumber} bigint          NOT NULL,
+        {Dispatch.DeliveryStreamSequenceNumber} bigint          NULL,
         {Dispatch.IsReceived}                   boolean         NOT NULL,
         {Dispatch.IsStranded}                   boolean         NOT NULL DEFAULT false,
         {Dispatch.RetryCount}                   integer         NOT NULL DEFAULT 0,
@@ -43,6 +43,11 @@ partial class PgSqlOutboxSqlLayer
          -- One position in a pair's delivery stream is one tessage: the loud backstop for the counter-assigned sequence.
          CONSTRAINT IX_{tables.Prefix}_OutboxStreamPosition UNIQUE ( {Dispatch.EndpointId}, {Dispatch.DeliveryStreamSequenceNumber} )
        )
+       """,
+      //The rows the outbox has yet to number. wip: the counter-lock study's prototype.
+      $"""
+       CREATE INDEX IF NOT EXISTS IX_{tables.Prefix}_OutboxNumbering ON {tables.OutboxTessageDispatching} ( {Dispatch.TessageId} )
+           WHERE {Dispatch.DeliveryStreamSequenceNumber} IS NULL
        """,
       //One row per receiver peer: the last sequence number assigned in that pair's delivery stream. The row's lock, taken by the save
       //transaction's increment, serializes the pair's commits - sequence order is commit order.

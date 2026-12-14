@@ -28,7 +28,7 @@ partial class MsSqlOutboxSqlLayer
            (
                {Dispatching.TessageId}                    uniqueidentifier NOT NULL,
                {Dispatching.EndpointId}                   uniqueidentifier NOT NULL,
-               {Dispatching.DeliveryStreamSequenceNumber} bigint           NOT NULL,
+               {Dispatching.DeliveryStreamSequenceNumber} bigint           NULL,
                {Dispatching.IsReceived}                   bit              NOT NULL,
                {Dispatching.IsStranded}                   bit              NOT NULL DEFAULT 0,
                {Dispatching.RetryCount}                   int              NOT NULL DEFAULT 0,
@@ -38,11 +38,18 @@ partial class MsSqlOutboxSqlLayer
                CONSTRAINT PK_{tables.OutboxTessageDispatching} PRIMARY KEY CLUSTERED( {Dispatching.TessageId}, {Dispatching.EndpointId})
                    WITH (ALLOW_ROW_LOCKS  = ON, ALLOW_PAGE_LOCKS  = OFF),
 
-               CONSTRAINT FK_{tables.OutboxTessageDispatching}_{Dispatching.TessageId} FOREIGN KEY ( {Dispatching.TessageId} )  REFERENCES {tables.OutboxTessages} ({Outbox.TessageId}),
-
-               -- One position in a pair's delivery stream is one tessage: the loud backstop for the counter-assigned sequence.
-               CONSTRAINT IX_{tables.Prefix}_OutboxStreamPosition UNIQUE ( {Dispatching.EndpointId}, {Dispatching.DeliveryStreamSequenceNumber} )
+               CONSTRAINT FK_{tables.OutboxTessageDispatching}_{Dispatching.TessageId} FOREIGN KEY ( {Dispatching.TessageId} )  REFERENCES {tables.OutboxTessages} ({Outbox.TessageId})
            )
+
+           -- One position in a pair's delivery stream is one tessage: the loud backstop for the stream's numbering. Filtered, since a
+           -- unique index holds one null at most, and each row waits for its number with a null.
+           CREATE UNIQUE INDEX IX_{tables.Prefix}_OutboxStreamPosition ON {tables.OutboxTessageDispatching} ( {Dispatching.EndpointId}, {Dispatching.DeliveryStreamSequenceNumber} )
+               WHERE {Dispatching.DeliveryStreamSequenceNumber} IS NOT NULL
+
+           -- The rows the outbox has yet to number. wip: the counter-lock study's prototype.
+           CREATE INDEX IX_{tables.Prefix}_OutboxUnnumbered ON {tables.OutboxTessageDispatching} ( {Dispatching.TessageId}, {Dispatching.EndpointId} )
+               INCLUDE ( {Dispatching.IsStranded} )
+               WHERE {Dispatching.DeliveryStreamSequenceNumber} IS NULL
 
            -- One row per receiver peer: the last sequence number assigned in that pair's delivery stream. The row's lock,
            -- taken by the save transaction's increment, serializes the pair's commits - sequence order is commit order.

@@ -30,7 +30,7 @@ partial class MySqlOutboxSqlLayer
         (
             {D.TessageId}                    {MySqlGuidType} NOT NULL,
             {D.EndpointId}                   {MySqlGuidType} NOT NULL,
-            {D.DeliveryStreamSequenceNumber} bigint          NOT NULL,
+            {D.DeliveryStreamSequenceNumber} bigint          NULL,
             {D.IsReceived}                   bit             NOT NULL,
             {D.IsStranded}                   bit             NOT NULL DEFAULT 0,
             {D.RetryCount}                   int             NOT NULL DEFAULT 0,
@@ -44,7 +44,10 @@ partial class MySqlOutboxSqlLayer
             FOREIGN KEY ({D.TessageId}) REFERENCES {tables.OutboxTessages} ({M.TessageId}),
 
             -- One position in a pair's delivery stream is one tessage: the loud backstop for the counter-assigned sequence.
-            UNIQUE INDEX IX_{tables.Prefix}_OutboxStreamPosition ( {D.EndpointId}, {D.DeliveryStreamSequenceNumber} )
+            UNIQUE INDEX IX_{tables.Prefix}_OutboxStreamPosition ( {D.EndpointId}, {D.DeliveryStreamSequenceNumber} ),
+
+            -- The rows the outbox has yet to number. wip: the counter-lock study's prototype.
+            INDEX IX_{tables.Prefix}_OutboxNumbering ( {D.DeliveryStreamSequenceNumber} )
         )
         ENGINE = InnoDB
         DEFAULT CHARACTER SET = utf8mb4;

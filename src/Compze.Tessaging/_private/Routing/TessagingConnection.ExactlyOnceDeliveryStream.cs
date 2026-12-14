@@ -28,19 +28,21 @@ partial class TessagingConnection
       internal class Factory
       {
          readonly Outbox.ITessageStorage _tessageStorage;
+         readonly Outbox.Numbering _numbering;
          readonly int _mostTessagesInABatch;
 
          ///<param name="tessageStorage">The outbox's storage, which backs every stream.</param>
          ///<param name="mostTessagesInABatch">The most tessages one exchange delivers.</param>
          //wip: the parameter lets the internal specification When_delivery_is_interrupted deliver one tessage at a time, as it
          //   expects. Built for main, a specification of an interrupted batch joins it, and the parameter goes.
-         internal Factory(Outbox.ITessageStorage tessageStorage, int? mostTessagesInABatch = null)
+         internal Factory(Outbox.ITessageStorage tessageStorage, Outbox.Numbering numbering, int? mostTessagesInABatch = null)
          {
             _tessageStorage = tessageStorage;
+            _numbering = numbering;
             _mostTessagesInABatch = mostTessagesInABatch ?? WipDeliveryInBatches.MostTessagesInABatch;
          }
 
-         internal ExactlyOnceDeliveryStream CreateFor(TessagingConnection connection) => new(connection, _tessageStorage, _mostTessagesInABatch);
+         internal ExactlyOnceDeliveryStream CreateFor(TessagingConnection connection) => new(connection, _tessageStorage, _numbering, _mostTessagesInABatch);
       }
 
       ///<summary>The most characters of their bodies the tessages of one exchange have, unless its first tessage alone has more.</summary>
@@ -50,6 +52,7 @@ partial class TessagingConnection
 
       readonly TessagingConnection _connection;
       readonly Outbox.ITessageStorage _tessageStorage;
+      readonly Outbox.Numbering _numbering;
       //Keyed by delivery stream sequence number: the send loop always leads with the lowest-sequenced undelivered tessage,
       //and a second offer of an already queued sequence number collapses into the existing entry.
       readonly IThreadShared<SortedDictionary<long, TransportTessage.OutGoing>> _queue = IThreadShared.New(new SortedDictionary<long, TransportTessage.OutGoing>());
@@ -63,10 +66,11 @@ partial class TessagingConnection
       /// the line is tried again, backing off, until it is delivered.</summary>
       readonly IFailuresReportedOncePerRunForEach<TessageId> _failuresToDeliver;
 
-      internal ExactlyOnceDeliveryStream(TessagingConnection connection, Outbox.ITessageStorage tessageStorage, int mostTessagesInABatch)
+      internal ExactlyOnceDeliveryStream(TessagingConnection connection, Outbox.ITessageStorage tessageStorage, Outbox.Numbering numbering, int mostTessagesInABatch)
       {
          _connection = connection;
          _tessageStorage = tessageStorage;
+         _numbering = numbering;
          _mostTessagesInABatch = mostTessagesInABatch;
          _failuresToDeliver = IFailuresReportedOncePerRunForEach.New<TessageId>(
             reportAFailure: (tessageId, failure) => this.Log().Warning(failure, $"Delivery failed for tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}. It is tried again, backing off, and the log reports again only a failure that differs, and the delivery that succeeds."),
@@ -98,6 +102,9 @@ partial class TessagingConnection
       {
          //The router still holds its monitor. A visible route has already registered its backlog as work in flight.
          _connection._tessagesInFlightTracker.BeganLoadingExactlyOnceBacklog();
+         //wip: the counter-lock study's prototype: registered before the backlog loads, so that what the numbering numbers from now on reaches
+         //   the queue, and what it numbered before is in the backlog.
+         _numbering.Register(_connection.EndpointInformation.Id, this);
          try { _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"ExactlyOnceDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop, ThreadPriority.BelowNormal); }
          catch
          {
@@ -123,7 +130,7 @@ partial class TessagingConnection
          if(undelivered.Count == 0) return;
 
          this.Log().Info($"Loading {undelivered.Count} undelivered tessage(s) for recovery to endpoint {_connection.EndpointInformation.Id}");
-         foreach(var undeliveredTessage in undelivered)
+         foreach(var undeliveredTessage in undelivered.Where(it => it.DeliveryStreamSequenceNumber != null))
          {
             _connection._cancellationSource.Token.ThrowIfCancellationRequested();
             var tessageType = undeliveredTessage.TypeId.Type;
@@ -281,6 +288,10 @@ partial class TessagingConnection
       static IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)> WithTheirPredecessors(IReadOnlyList<TransportTessage.OutGoing> batch, long predecessorOfTheFirst) =>
          [..batch.Select((tessage, index) => (tessage, index == 0 ? predecessorOfTheFirst : batch[index - 1].DeliveryStreamSequenceNumber._assert().NotNull().Value))];
 
-      public void Dispose() => _signal.Dispose();
+      public void Dispose()
+      {
+         _numbering.Unregister(_connection.EndpointInformation.Id, this);
+         _signal.Dispose();
+      }
    }
 }

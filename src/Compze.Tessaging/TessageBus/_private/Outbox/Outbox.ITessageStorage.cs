@@ -44,6 +44,13 @@ partial class Outbox
       /// receiver's shrunk advertisement no longer serves its type.</summary>
       Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
+      ///<summary>The outbox's numbering, in one transaction: gives the committed rows that have no sequence number theirs in their<br/>
+      /// receivers' streams, in the order they were written, up to a bound read first, at most <paramref name="most"/>. Answers the<br/>
+      /// rows it numbered, in that order.</summary>
+      //wip: the numbering of the counter-lock study, src/Compze.Tessaging/dev_docs/WIP/taking-a-pairs-sequence-from-its-committed-rows.md
+      //   on its branch. A prototype, not for main.
+      Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken);
+
       Task StartAsync();
    }
 }

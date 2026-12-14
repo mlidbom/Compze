@@ -99,6 +99,31 @@ partial class Outbox
       public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
          await _sqlLayer.StrandUndeliveredTessagesAsync(endpointId, tessageIds, cancellationToken).caf();
 
+      ///<summary>The row of the counters' table whose lock a numbering takes first, so that the outbox's numberings run one after<br/>
+      /// another, in this process and any other of the endpoint's.</summary>
+      static readonly EndpointId TheNumberingsLock = new(new Guid("5e9a7c1e-0b4f-4d55-9a37-1c0f6a2b8d01"));
+
+      public async Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken) =>
+         await TransactionScopeCe.ExecuteAsync(async () =>
+         {
+            await _sqlLayer.LockTheCounterOfAsync(TheNumberingsLock, cancellationToken).caf();
+            //The bound in a statement of its own, before the rows: every row written before the bound's was committed when the bound was
+            //read, so a unit of work that committed before another wrote its rows is numbered no later than that one.
+            var bound = await _sqlLayer.GetTheBoundOfTheUnnumberedAsync(cancellationToken).caf();
+            if(bound == 0) return (IReadOnlyList<(EndpointId, ITessagingSqlLayer.UndeliveredTessage)>)[];
+            var unnumbered = await _sqlLayer.GetTheUnnumberedUpToAsync(bound, most, cancellationToken).caf();
+            var numbered = new List<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>();
+            //Each receiver's counter in the order of the receivers' ids: the one order in which every numbering locks them.
+            foreach(var ofAReceiver in unnumbered.GroupBy(it => it.ReceiverId).OrderBy(it => it.Key.Value))
+            {
+               var lastAssigned = await _sqlLayer.LockTheCounterOfAsync(ofAReceiver.Key, cancellationToken).caf();
+               var itsNumbered = ofAReceiver.Select((it, index) => new ITessagingSqlLayer.UndeliveredTessage(it.Tessage.TessageId, lastAssigned + 1 + index, it.Tessage.TypeId, it.Tessage.SerializedTessage)).ToList();
+               await _sqlLayer.NumberAsync(ofAReceiver.Key, [..itsNumbered.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber!.Value))], lastAssigned + itsNumbered.Count, cancellationToken).caf();
+               numbered.AddRange(itsNumbered.Select(it => (ofAReceiver.Key, it)));
+            }
+            return numbered;
+         }).caf();
+
       public async Task StartAsync() => await _sqlLayer.InitAsync().caf();
    }
 }

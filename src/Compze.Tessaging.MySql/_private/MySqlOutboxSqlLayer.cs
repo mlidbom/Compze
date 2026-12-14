@@ -6,7 +6,6 @@ using Compze.Internals.SystemCE.LinqCE;
 using Compze.Threading.Tasks;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.TypeIdentifiers.Interning;
-using CounterTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxDeliveryStreamCountersSchemaStrings;
 using DispatchingTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 
@@ -24,14 +23,8 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      var assignedSequenceNumbers = new Dictionary<EndpointId, long>();
-      foreach(var endpointId in tessageWithReceivers.ReceiverEndpointIds)
-      {
-         _connectionFactory.UseCommand(command => TheAdvanceOfTheCounterOf(command, endpointId).ExecuteNonQuery());
-         assignedSequenceNumbers[endpointId] = _connectionFactory.UseCommand(command => (long)TheReadOfTheCounterOf(command, endpointId).ExecuteScalar()!);
-      }
-      _connectionFactory.UseCommand(command => TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId, assignedSequenceNumbers).ExecuteNonQuery());
-      return assignedSequenceNumbers;
+      _connectionFactory.UseCommand(command => TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId).ExecuteNonQuery());
+      return new Dictionary<EndpointId, long>();
    }
 
    public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
@@ -40,49 +33,13 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
       // inside a held one deadlocks the pool.
       cancellationToken.ThrowIfCancellationRequested();
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      var assignedSequenceNumbers = new Dictionary<EndpointId, long>();
-      foreach(var endpointId in tessageWithReceivers.ReceiverEndpointIds)
-      {
-         await _connectionFactory.UseCommandAsync(async command => await TheAdvanceOfTheCounterOf(command, endpointId).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
-         assignedSequenceNumbers[endpointId] = await _connectionFactory.UseCommandAsync(async command => (long)(await TheReadOfTheCounterOf(command, endpointId).ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
-      }
-      await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId, assignedSequenceNumbers).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
-      return assignedSequenceNumbers;
+      await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+      return new Dictionary<EndpointId, long>();
    }
 
-   ///<summary>The upsert that advances the counter row of the stream to <paramref name="receiverId"/> by one.</summary>
-   ///<remarks>The counter row's lock, taken by this upsert inside the caller's save transaction and held to its commit, serializes the<br/>
-   /// pair's commits: sequence order is commit order. Run for one receiver at a time, in<br/>
-   /// <see cref="ITessagingSqlLayer.OutboxTessageWithReceivers"/>' deterministic order: the lock order that keeps concurrent saves to<br/>
-   /// overlapping receiver sets deadlock-free.</remarks>
-   MySqlCommand TheAdvanceOfTheCounterOf(MySqlCommand command, EndpointId receiverId) =>
-      command.SetCommandText(
-                 $"""
-
-                  INSERT INTO {_tables.OutboxDeliveryStreamCounters}
-                              ({CounterTable.EndpointId}, {CounterTable.LastAssignedSequenceNumber})
-                      VALUES (@{CounterTable.EndpointId}, 1)
-                  ON DUPLICATE KEY UPDATE {CounterTable.LastAssignedSequenceNumber} = {CounterTable.LastAssignedSequenceNumber} + 1;
-
-                  """)
-             .AddParameter(CounterTable.EndpointId, receiverId.Value);
-
-   ///<summary>The read of the sequence number the advance just assigned, on the same transaction-affine connection: the row is ours<br/>
-   /// until commit, so the upsert's lock guarantees the value read is the one just assigned.</summary>
-   MySqlCommand TheReadOfTheCounterOf(MySqlCommand command, EndpointId receiverId) =>
-      command.SetCommandText(
-                 $"""
-
-                  SELECT {CounterTable.LastAssignedSequenceNumber}
-                  FROM {_tables.OutboxDeliveryStreamCounters}
-                  WHERE {CounterTable.EndpointId} = @{CounterTable.EndpointId};
-
-                  """)
-             .AddParameter(CounterTable.EndpointId, receiverId.Value);
-
-   ///<summary>The insert of the tessage row, and of one dispatching row for each receiver, at the sequence number<br/>
-   /// <paramref name="assignedSequenceNumbers"/> holds for it.</summary>
-   MySqlCommand TheInsertOfTheTessageAndItsDispatchingRows(MySqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId, IReadOnlyDictionary<EndpointId, long> assignedSequenceNumbers)
+   ///<summary>The insert of the tessage row, and of one dispatching row for each receiver, with no sequence number: the receiver's<br/>
+   /// delivery stream numbers it once it is committed.</summary>
+   MySqlCommand TheInsertOfTheTessageAndItsDispatchingRows(MySqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId)
    {
       command
         .SetCommandText(
@@ -104,12 +61,11 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
             => command.AppendCommandText($"""
 
                                           INSERT {_tables.OutboxTessageDispatching}
-                                                      ({DispatchingTable.TessageId},  {DispatchingTable.EndpointId},          {DispatchingTable.DeliveryStreamSequenceNumber},          {DispatchingTable.IsReceived})
-                                              VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.DeliveryStreamSequenceNumber}_{index}, @{DispatchingTable.IsReceived});
+                                                      ({DispatchingTable.TessageId},  {DispatchingTable.EndpointId},          {DispatchingTable.IsReceived})
+                                              VALUES (@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.IsReceived});
 
                                           """)
-                      .AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value)
-                      .AddParameter($"{DispatchingTable.DeliveryStreamSequenceNumber}_{index}", assignedSequenceNumbers[endpointId]));
+                      .AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value));
       return command;
    }
 
@@ -239,7 +195,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                     """)
                .AddParameter("endpointId", endpointId.Value);
          },
-         reader => (TessageId: new TessageId(reader.GetGuid(0)), SequenceNumber: reader.GetInt64(1), TypeId: reader.GetInt32(2), Body: reader.GetString(3)),
+         reader => (TessageId: new TessageId(reader.GetGuid(0)), SequenceNumber: reader.IsDBNull(1) ? (long?)null : reader.GetInt64(1), TypeId: reader.GetInt32(2), Body: reader.GetString(3)),
          cancellationToken).caf();
 
       return [..raw.Select(row => new ITessagingSqlLayer.UndeliveredTessage(

@@ -12,6 +12,8 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Peers._private;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging._internal.TessagesInFlight;
+using Compze.Tessaging.TessageBus._internal;
 using Compze.Threading.ResourceAccess;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
@@ -28,12 +30,14 @@ partial class Outbox : IOutbox
    internal static void RegisterWith(IComponentRegistrar registrar)
    {
       registrar.Register(Singleton.For<IOutbox>()
-                                  .CreatedBy((ITessagingRouter tessagingRouter, ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability)
-                                                => new Outbox(tessagingRouter, tessageStorage, peerRegistry, handlerAvailability)));
+                                  .CreatedBy((ITessagingRouter tessagingRouter, ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering)
+                                                => new Outbox(tessagingRouter, tessageStorage, peerRegistry, handlerAvailability, numbering)));
+      //wip: the counter-lock study's prototype: the outbox's numbering, which the outbox wakes and the delivery streams take their tessages from.
+      registrar.Register(Singleton.For<Numbering>().CreatedBy((ITessageStorage tessageStorage, ITessagesInFlightTracker tessagesInFlightTracker, ITessagingSerializer serializer) => new Numbering(tessageStorage, tessagesInFlightTracker, serializer)));
       //Wiring the outbox is what wires the endpoint's exactly-once tevent delivery: the outbox joins the delivery-leg set the IUnitOfWorkTeventPublisher routes through...
       registrar.Register(Singleton.ForSet<IExactlyOnceTeventDeliveryLeg>().CreatedBy((IOutbox outbox) => outbox));
       //...and what grants the router's connections their exactly-once delivery streams, backed by the outbox's storage: on an endpoint without the outbox this set is empty and connections carry no such stream (see TessagingConnection).
-      registrar.Register(Singleton.ForSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory>().CreatedBy((ITessageStorage tessageStorage) => new TessagingConnection.ExactlyOnceDeliveryStream.Factory(tessageStorage)));
+      registrar.Register(Singleton.ForSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory>().CreatedBy((ITessageStorage tessageStorage, Numbering numbering) => new TessagingConnection.ExactlyOnceDeliveryStream.Factory(tessageStorage, numbering)));
       //...and the outbox's side of the peer lifecycle: the peer registry notifies the observer set on every recorded advertisement, and this member keeps the undelivered rows consistent with what each peer's advertisement declares. An endpoint without the outbox contributes nothing.
       registrar.Register(Singleton.ForSet<IPeerLifecycleObserver>().CreatedBy((ITessageStorage tessageStorage, TeventTypeClosures teventTypeClosures) => new PeerLifecycleObserver(tessageStorage, teventTypeClosures)));
       registrar.Register(TessageStorage.RegisterWith);
@@ -43,12 +47,14 @@ partial class Outbox : IOutbox
    readonly IPeerRegistry _peerRegistry;
    readonly ITessagingRouter _tessagingRouter;
    readonly IHandlerAvailability _handlerAvailability;
+   readonly Numbering _numbering;
 
    ///<summary>What each unit of work that has yet to complete publishes or sends through the outbox, by its transaction's local identifier.</summary>
    readonly IThreadShared<Dictionary<string, SavesOfAUnitOfWork>> _uncommittedUnitsOfWork = IThreadShared.New(new Dictionary<string, SavesOfAUnitOfWork>());
 
-   Outbox(ITessagingRouter tessagingRouter, ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability)
+   Outbox(ITessagingRouter tessagingRouter, ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering)
    {
+      _numbering = numbering;
       _storage = tessageStorage;
       _peerRegistry = peerRegistry;
       _tessagingRouter = tessagingRouter;
@@ -136,6 +142,7 @@ partial class Outbox : IOutbox
       //work, which refuses every send or publish that would begin, and joins those admitted, before it gives up its process
       //lock. So every row is written before the endpoint's next process loads its backlog.
       _running = false;
+      _numbering.Stop();
       this.Log().Info("Stopped");
       await Task.CompletedTask.caf();
    }
