@@ -1,8 +1,29 @@
 # Changelog
 
-All notable changes to Compze.Internals.SystemCE will be documented in this file.
+All notable changes to Compze.Internals.SystemBX, named Compze.Internals.SystemCE up to 0.36.1-internal, will be
+documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
+
+## 0.37.0-internal
+
+- **Breaking: renamed from Compze.Internals.SystemCE, and its bux classes are marked BX, not CE:** BX marks a bux, our word
+  for beautifying, simplifying extensions for another library. Take the package Compze.Internals.SystemBX in place of
+  Compze.Internals.SystemCE, and rename:
+  - **The namespaces:** `Compze.Internals.SystemCE` is `Compze.Internals.SystemBX`, and each `CE` below it is `BX`:
+    `CollectionsBX.GenericBX`, `DiagnosticsBX`, `IOBX`, `LinqBX`, `ReflectionBX`, `ThreadingBX`, `ThreadingBX.TasksBX` and
+    `TransactionsBX`.
+  - **The classes:** `AssemblyCE`, `CastCE`, `DateTimeCE`, `DirectoryCE`, `DirectoryInfoCE`, `EnumCE`, `EnumerableCE`,
+    `FileSystemInfoCE`, `LinkedListCE`, `ObjectCE`, `PathCE`, `ReadOnlyDictionaryCE`, `ReadonlyCollectionsCE`, `StringCE`,
+    `SyncOrAsyncCE`, `TaskCE`, `TimeSpanCE`, `TransactionCE` and `TypeCE` end in `BX`; `DisposableCECollections` is
+    `DisposableBXCollections`, `TaskCEExceptionHandling` is `TaskBXExceptionHandling`, and `TransactionScopeCe` is
+    `TransactionScopeBX`. `ObjectCE.ToStringCE` is `ObjectBX.ToStringBX`.
+  - **`IAsyncLockCE` is `IAsyncLock`:** our own lock over `SemaphoreSlim`, not a bux, so it has no mark.
+  An extension method called as one compiles unchanged once its namespace is renamed, but code compiled against
+  0.36.1-internal must be rebuilt.
+- **Built against Compze.SystemBX 0.5.0-beta, which was Compze.SystemCE 0.4.0-beta,** with Compze.Unit 0.8.0, whose `Unit`
+  is in the root namespace `Compze`, Compze.Underscore 0.8.0 and the Threading family 0.29.0, released from
+  [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). Their changelogs say what else a consumer renames.
 
 ## 0.36.1-internal
 

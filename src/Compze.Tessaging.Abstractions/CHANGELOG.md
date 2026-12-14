@@ -9,6 +9,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **The documentation of the tevent publishers and the tommand senders says when the durable rows are written:** as the
   caller's unit of work commits, not as the tessage is published or sent, and that the cancellation token covers the
   participating handlers and the wait for a receiver, not the write. Compze.Tessaging made that change.
+- **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,
+  simplifying extensions for another library. They are Compze.Internals.SystemBX 0.37.0-internal, which was
+  Compze.Internals.SystemCE, and Compze.SystemBX 0.5.0-beta, which was Compze.SystemCE, with Compze.Unit 0.8.0 and the
+  Threading family 0.29.0, released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). What code
+  of yours that uses them renames:
+  - `using Compze.SystemCE;` for `Unit` becomes `using Compze;`, needed only outside a namespace under `Compze`, and
+    `using static Compze.SystemCE.UnitStatics;` becomes `using static Compze.UnitStatics;`.
+  - The namespaces `Compze.SystemCE` and `Compze.Internals.SystemCE` become `Compze.SystemBX` and
+    `Compze.Internals.SystemBX`, and each `CE` below them `BX`, such as `Compze.Internals.SystemBX.LinqBX`.
+  - Their classes' `CE` becomes `BX`: `LazyCE` is `LazyBX`, `StringCE` is `StringBX`, and so on; `IAsyncLockCE` is `IAsyncLock`.
+  Their changelogs list each.
 
 ## 0.26.0-alpha
 
