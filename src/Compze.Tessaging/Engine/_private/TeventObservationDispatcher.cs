@@ -15,7 +15,8 @@ namespace Compze.Tessaging.Engine._private;
 
 ///<summary>The engine's tevent observation dispatch — its only background machinery: observers observe committed facts only,<br/>
 /// off-thread, each in the order the tevents were committed. A local publisher's unit of work takes its place in each matching<br/>
-/// observer's queue as it prepares to commit, and its observations are dispatched once it has committed (<see cref="QueueAtTheCommitOf"/>);<br/>
+/// observer's queue as it prepares to commit, and in that of each dynamic observer created while its commit is under way, and its<br/>
+/// observations are dispatched once it has committed (<see cref="QueueAtTheCommitOf"/>);<br/>
 /// an endpoint's arrival paths queue an already-committed fact as it arrives (<see cref="QueueForObservers"/>). Each observer's<br/>
 /// queue dispatches in its own time: an observer's failure never fails the publisher, and an observer's latency never blocks<br/>
 /// it, while an observing read model still sees the tevents in order.</summary>
@@ -48,7 +49,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
    readonly ITaskRunner _taskRunner;
    readonly IMonitor _dynamicObserversMonitor = IMonitor.New();
    volatile IReadOnlyList<ObserverDispatchQueue> _dynamicObserverQueues = [];
-   readonly IAwaitableThreadShared<Dictionary<UnitOfWorkId, ObservationsOfAUnitOfWork>> _uncommittedUnitsOfWork = IAwaitableThreadShared.New(new Dictionary<UnitOfWorkId, ObservationsOfAUnitOfWork>());
+   readonly IAwaitableThreadShared<UncommittedUnitsOfWork> _uncommittedUnitsOfWork = IAwaitableThreadShared.New(new UncommittedUnitsOfWork());
    volatile bool _hasStopped;
    ///<summary>What <see cref="StopAsync"/> stopped, for the messages that refuse what comes after; null until then.</summary>
    string? _whatStopped;
@@ -80,13 +81,13 @@ sealed partial class TeventObservationDispatcher : IDisposable
    {
       var aNewUnitOfWork = _uncommittedUnitsOfWork.Update(ObservationsOfAUnitOfWork? (uncommittedUnitsOfWork) =>
       {
-         if(uncommittedUnitsOfWork.TryGetValue(unitOfWork.Id, out var observations))
+         if(uncommittedUnitsOfWork.Of(unitOfWork.Id) is {} observations)
          {
             observations.Add(wrappedTevent);
             return null;
          }
 
-         uncommittedUnitsOfWork.Add(unitOfWork.Id, observations = new ObservationsOfAUnitOfWork(this, unitOfWork.Id, wrappedTevent));
+         uncommittedUnitsOfWork.Add(observations = new ObservationsOfAUnitOfWork(this, unitOfWork.Id, wrappedTevent));
          return observations;
       });
 
@@ -121,7 +122,12 @@ sealed partial class TeventObservationDispatcher : IDisposable
       _composedObserverQueues.Any(it => it.Observes(wrapperTeventType)) || _dynamicObserverQueues.Any(it => it.Observes(wrapperTeventType));
 
    ///<summary>Creates the observers <paramref name="observe"/> declares, observing from now on, until the returned object ends<br/>
-   /// them: <see cref="IDynamicTeventObservers.ObserveTevents"/>.</summary>
+   /// them: <see cref="IDynamicTeventObservers.ObserveTevents"/>. Each takes a place for every unit of work whose commit is under<br/>
+   /// way, in the order they took their places in the queues there were, before it observes anything else: so it observes every unit of<br/>
+   /// work that commits after this returns, and a unit of work that rolls back withdraws its place here too.</summary>
+   ///<remarks>A unit of work's commit is under way from when it takes its places in the queues, as it prepares to commit, until its<br/>
+   /// transaction has completed. Its changes are made by then, such as a memory image's, which installs them as the transaction<br/>
+   /// commits: a read after this returns sees what it misses of a unit of work whose commit ended before.</remarks>
    public IDynamicTeventObservation ObserveTevents(Action<ITeventObservationRegistrar> observe)
    {
       State.Assert(!_hasStopped, $"{_whatStopped} has stopped, so it publishes no more tevents: an observer created now would observe nothing. Create observers before stopping it.");
@@ -130,7 +136,11 @@ sealed partial class TeventObservationDispatcher : IDisposable
       observers.ForEach(_assertADynamicObserverMissesNothing);
 
       IReadOnlyList<ObserverDispatchQueue> queues = [..observers.Select(NewQueueFor)];
-      _dynamicObserversMonitor.Locked(() => _dynamicObserverQueues = [.._dynamicObserverQueues, ..queues]);
+      _uncommittedUnitsOfWork.Update(uncommittedUnitsOfWork =>
+      {
+         foreach(var unitOfWork in uncommittedUnitsOfWork.CommitsUnderWay) unitOfWork.TakeThePlacesIn(queues);
+         _dynamicObserversMonitor.Locked(() => _dynamicObserverQueues = [.._dynamicObserverQueues, ..queues]);
+      });
       return new DynamicObservation(this, queues);
    }
 
@@ -180,7 +190,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
    /// only after the stop has. The engine's stop bounds how long its caller waits, and goes on.</summary>
    public async Task StopAsync(string whatStops, UnitOfWorkId? theUnitOfWorkTheStopRunsIn)
    {
-      await _uncommittedUnitsOfWork.AwaitAsync(it => it.Keys.All(unitOfWork => unitOfWork == theUnitOfWorkTheStopRunsIn)).caf();
+      await _uncommittedUnitsOfWork.AwaitAsync(it => it.UnitsOfWork.All(unitOfWork => unitOfWork == theUnitOfWorkTheStopRunsIn)).caf();
       await DrainAsync(WaitTimeout.Infinite).caf();
       _whatStopped = whatStops;
       _hasStopped = true;
