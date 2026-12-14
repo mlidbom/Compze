@@ -14,7 +14,8 @@ namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 
 ///<summary>Two exactly-once endpoints in a host of their own, with databases of their own: a Sender, with no handlers, and a<br/>
 /// Receiver, which handles the <see cref="ThroughputTommand"/>s and <see cref="IThroughputTevent.Published"/>s the Sender<br/>
-/// transmits, and does nothing else. Several of them at once share nothing but the machine and the database server.</summary>
+/// transmits, and does nothing else. Several of them at once share nothing but the machine and the database server. Their<br/>
+/// databases commit as production's do when the test's timings are asserted: <see cref="PerformanceTestDatabases.CommitDurability"/>.</summary>
 class SenderAndReceiver : IAsyncDisposable
 {
    readonly TestingEndpointHost _host;
@@ -27,7 +28,7 @@ class SenderAndReceiver : IAsyncDisposable
    ///<param name="receiversHandlingOrder">The <see cref="HandlingOrder"/> the Receiver's handlers are registered with.</param>
    internal SenderAndReceiver(HandlingOrder receiversHandlingOrder)
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = CurrentTestsEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
       var sender = _host.RegisterEndpoint(new SenderDeclaration());
       _host.RegisterEndpoint(new ReceiverDeclaration(_handled, receiversHandlingOrder));
       _sendersTeventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();

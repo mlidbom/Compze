@@ -36,7 +36,12 @@ namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 /// no disk: as the suite ran the servers on this machine that day. MySQL with innodb_flush_log_at_trx_commit 2 and<br/>
 /// sync_binlog 0, as on threadripper, PostgreSQL with synchronous_commit off, SQL Server's pool databases with delayed<br/>
 /// durability forced. On PostgreSQL and SQL Server the two columns differ by less than the runs' spread.<br/>
-/// TCP measured the same as named pipes, within the runs' spread.
+/// TCP measured the same as named pipes, within the runs' spread.<br/>
+/// Since 2026-12-14 the endpoints' databases commit as production's whenever the timings are asserted<br/>
+/// (<see cref="PerformanceTestDatabases.CommitDurability"/>): on MySQL from a second server set up so, MySQL97Durable, as<br/>
+/// DbPool's <c>C-Install-DurableMySqlServer</c> installs it. There, medians of 5 runs, each started while the processors were less<br/>
+/// than 30% busy: one after another, tevents 79 and tommands 78; ten at once 77, and 78 with HandlingOrder.None; four pairs at<br/>
+/// once 233 in all. The disk column's, within its spread.
 ///</remarks>
 public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
 {
