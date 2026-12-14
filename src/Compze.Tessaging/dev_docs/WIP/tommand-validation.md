@@ -1,7 +1,12 @@
 # Tommand validation: declared rules, the serving endpoint's rules, and a refusal a caller can use
 
 > A proposal for discussion with Magnus, written 2026-12-14. Nothing here is decided or implemented. Every sname in it is
-> provisional. It follows from topic `3654ee6bfc8c4aa38dca97431ec958ca`, "Tommand validation today: the inventory".
+> provisional. Its topics:
+>
+> - `3654ee6bfc8c4aa38dca97431ec958ca`, "Tommand validation today: the inventory", which it follows from.
+> - `83b320946654409c9bee6ecc196b1bf0`, "Designing tommand validation at the serving endpoint", where it is discussed.
+> - `82fbb5c005774bf08c71bba225737777`, "Should the serving endpoint check a tommand's declared rules again?", which is
+>   decision 5 below.
 
 **A tommand's serving endpoint gets rules of its own, registered beside the tommand's handler. Compze runs them in two
 places: when a caller asks whether a tommand is valid, executing nothing, and at every post, before the handler. Both
