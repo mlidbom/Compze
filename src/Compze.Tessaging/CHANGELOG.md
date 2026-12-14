@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.55.1-alpha
 
+- **An exactly-once endpoint that owes a receiver a tessage it can no longer deserialize starts, and delivers it.** As it
+  started, an endpoint deserialized every tessage its outbox still owed a receiver, though it sends the stored body as it
+  is. A body the endpoint could no longer read, as after a deployment that changed a tevent's class, stopped the endpoint
+  on a fatal failure, and nothing more went out from it. It now sends the body as it stored it, for the receiver to read.
 - **An endpoint's stop runs in no transaction, whoever starts it.** The stop of an endpoint asked to hand over to another
   process ran with the completed transaction scope of the watch that started it as its ambient one, where reading
   `Transaction.Current` would have thrown. Nothing read it there, so nothing a consumer sees changes.
