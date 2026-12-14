@@ -10,7 +10,8 @@ Nothing of it is built on main, and nothing is built beyond a prototype without 
   only as far as the measurements show what limits a sender and receiver pair once part 1 is in place.
 - **The prototype,** enough to measure, is on the branch `in-order-per-key-prototype`.
 - **The measurements** are under "What it gains, measured", and what they say of part 2 under "Part 2".
-- **The decisions are Magnus's,** each on a topic of its own, listed at the end.
+- **The decisions are Magnus's,** each on a topic of its own, listed at the end. Decision 1, where the key comes from,
+  is settled.
 
 ## The headline
 
@@ -165,10 +166,11 @@ The order is chosen where a handler is registered today, so the key could be too
 - **Against it: the largest API.** `HandlingOrder` can't stay an enum, or every handler verb, with its overloads, gains
   a parameter.
 
-### Recommendation: form 2
+### Chosen: form 2
 
 One partitioner that may decline, declared once for the endpoint. It is Magnus's alternative, and it is the form the
-rules on Compze's public API ask for: the minimal surface, nothing a consumer can do as well itself.
+rules on Compze's public API ask for: the minimal surface, nothing a consumer can do as well itself. Magnus chose it on
+topic `239b86b159494c34bbd2c119f2d32b62`, 2026-12-14.
 
 ### What the partitioner must be
 
@@ -560,8 +562,9 @@ Not designed here, and nothing above stands in their way.
 
 Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
 
-1. **Where the key comes from:** one partitioner that may decline, form 2. Recommended. Topic
-   `239b86b159494c34bbd2c119f2d32b62` ("Order per key: one partitioner that may decline, your alternative?").
+1. **Where the key comes from:** settled, one partitioner that may decline, form 2. Magnus, on topic
+   `239b86b159494c34bbd2c119f2d32b62` ("Order per key: one partitioner that may decline, your alternative?"),
+   2026-12-14: "LGTM".
 2. **How partitioned and unpartitioned tessages interleave:** an unpartitioned tessage keeps its place among them all,
    B. Recommended. Topic `5fd508ab534a43e88388f7257605075c` ("Order per key: does a tessage with no key wait for the
    keyed ones?").
