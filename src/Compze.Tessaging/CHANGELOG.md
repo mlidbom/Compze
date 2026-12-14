@@ -4,13 +4,16 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.54.1-alpha
+## 0.55.0-alpha
 
 - **A caller can tell that a call failed because the endpoint speaks another version of Compze's transport protocol.**
   `EndpointSpeaksAnotherProtocolVersionException` is public, with the version each of the two processes speaks:
   `ThisProcessSpeaks` and `TheEndpointSpeaks`. As before, it is the `InnerException` of the `TessageNotExecutedException`
   that such a call fails with. A process that launches the endpoint can catch it, replace the endpoint's process with one
   that runs its own Compze packages, and call again.
+
+## 0.54.1-alpha
+
 - **An exactly-once publish or send in an asynchronous unit of work holds no thread through its database writes again.**
   Since 0.53.0-alpha the outbox wrote the rows with synchronous commands as the unit of work prepared to commit. So the unit
   of work held its caller's thread through the writes and the commit, and callers that awaited several such units of work
