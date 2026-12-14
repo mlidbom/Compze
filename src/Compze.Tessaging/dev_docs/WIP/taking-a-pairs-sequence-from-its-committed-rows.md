@@ -9,25 +9,29 @@ main, and nothing is built beyond a prototype without Magnus's go on the design.
 - **Where it came from:** [delivering a pair's waiting tessages in batches](https://github.com/mlidbom/Compze/blob/in-order-per-key-design-study/src/Compze.Tessaging/dev_docs/WIP/delivering-a-pairs-waiting-tessages-in-batches.md)
   (topic `872c58eabf324e46ab959e76e564a287`) lifts the delivery stream's limit, and names the next one: a sender's units
   of work that publish to one receiver commit one at a time.
-- **Done so far:** the design, and the guarantee walked through it. Measuring a prototype comes next.
+- **Done so far:** the design, and the guarantee walked through it. Magnus answered on topic
+  `cd8b924d57224c3692e905235eb0d17a` that the order it keeps is the same guarantee in substance, with compze-owner-rep's
+  two conditions, both met below: every receiver sees the tessages it shares with another in the same relative order,
+  and the documents state the promise precisely. Build it only if the prototype's numbers are good. Measuring the
+  prototype comes next.
 
 ## The headline
 
-A unit of work writes its outbox rows with no sequence number, and takes no lock for them. The pair's delivery stream
-numbers the committed rows itself, in the order they were written, in the transaction in which it marks the previous
-exchange received. Nothing a unit of work holds waits for another's commit, so units of work that publish to one receiver
-commit side by side, and the database can group their waits for the disk.
+A unit of work writes its outbox rows with no sequence number, and takes no lock for them. The outbox numbers the
+committed rows itself, round by round, in the order they were written, and each delivery stream delivers its own rows in
+that order. Nothing a unit of work holds waits for another's commit, so units of work that publish to one receiver commit
+side by side, and the database can group their waits for the disk.
 
 - **The guarantee:** exactly-once is unchanged, by today's constructions: a number, once delivered, names one tessage for
   good. The order is the same in substance, by construction: a unit of work's tessages come after those of every unit of
-  work that committed before it wrote its own, so after everything it could have seen. A row that commits late is never
-  skipped: it has no number until the stream gives it one, after everything numbered before.
+  work that committed before it wrote its own, so after everything it could have seen. Every receiver gets the tessages it
+  shares with another in the same relative order. A row that commits late is never skipped: it has no number until the
+  outbox gives it one, after everything numbered before.
 - **What it gives up:** delivery in exactly the order the sender's database committed. Two units of work whose commits
   overlap, so that neither could see the other's work, may be delivered in either order. Today the counter's lock makes
   their commits not overlap.
-- **What it costs:** a tessage that finds the stream idle waits for one more commit on the sender, the numbering, before
-  it is posted. Under load the numbering shares the commit that marks the previous exchange received, so it costs no
-  commit of its own.
+- **What it costs:** one commit on the sender for each round of the outbox's numbering, shared by all its streams and
+  run beside their deliveries. A tessage that finds everything idle waits for that one commit more before it is posted.
 - **What it gives:** not yet measured.
 
 ## What limits it today
@@ -55,30 +59,40 @@ such as a receiver that handles in `HandlingOrder.None`, or by key, fanning in.
   number null. It touches no counter.
 - The tessage row's generated id, which every engine allocates as the row is inserted, is the order in which the rows
   were written: call it the *write order*. A unit of work's tessages are written in the order it published and sent them.
-- Once it has committed, its commit hook hands each tessage to the live connection of each receiver, as today, but with
-  no number: the connection keeps it until the stream numbers it, and wakes the stream.
+- Once it has committed, its commit hook wakes the outbox's numbering.
 
-### The stream numbers what is committed
+### The outbox numbers what is committed
 
-The stream numbers rows in a *numbering*: one transaction, which
+The outbox numbers rows in *rounds*: one transaction each, which
 
-1. locks the pair's counter row, which now only numberings take;
-2. marks received the tessages the previous exchange delivered, if any: today a transaction of its own;
-3. reads the *bound*: the highest write order among the pair's committed rows that have no number and aren't stranded;
-4. then, in a statement of its own, reads those rows whose write order is at most the bound, in write order;
-5. gives them the next numbers, counting on from the counter, and advances the counter;
-6. commits.
+1. locks the outbox's numbering row, so that rounds run one after another, in this process and in any other of the
+   endpoint's;
+2. reads the *bound*: the highest write order among the committed rows that have no number and aren't stranded, whatever
+   their receiver;
+3. then, in a statement of its own, reads those rows whose write order is at most the bound, in write order, and a
+   tessage's rows in the order of their receivers;
+4. gives each row the next number of its receiver's stream, counting on from that pair's counter row, which only rounds
+   lock now, and advances the counters;
+5. commits.
 
-It then delivers what is numbered, as today: lowest number first, one exchange at a time, alone or in batches, each
-delivery declaring the predecessor read from the durable rows. A numbering runs
+It then hands each live stream the rows it numbered for that stream's receiver. A stream delivers what is numbered, as
+today: lowest number first, one exchange at a time, alone or in batches, each delivery declaring the predecessor read from
+the durable rows. A round runs
 
-- **when the stream starts,** before it loads its backlog: whatever committed while no stream ran gets its numbers then;
-- **after each delivered exchange,** in the transaction that marks it received;
-- **when the stream is idle and woken** by a commit hook.
+- **when a unit of work that wrote rows commits,** woken by its commit hook;
+- **when a stream starts,** for what the endpoint's earlier processes left unnumbered. The stream registers for the rows
+  rounds number from then on before it loads its backlog, the numbered rows not yet received, so it misses none: what was
+  numbered before is in the backlog, and a row in both is queued once, by its number.
 
-A commit hook that arrives sets a flag that the next numbering clears *before* it reads the bound, so a row whose hook
-arrives after a numbering began gets another numbering. There is no timer and no polling: every committed row is
-numbered at the latest by the numbering its own commit hook causes, or at the next start.
+A commit hook sets a flag that the next round clears *before* it reads the bound, so a row whose hook arrives after a
+round began gets another round. There is no timer and no polling: every committed row is numbered at the latest by the
+round its own commit hook causes, or at the next start.
+
+**Why the outbox numbers, not each stream:** a stream that numbered its own rows when it got to them could number one of
+two units of work that commit side by side before the other had committed, while another receiver's stream, numbering
+later, found both committed and numbered them the other way. The two receivers would then get the two units of work in
+opposite orders, which today's lock never allows. One sequence of rounds for the whole outbox gives every receiver the
+same relative order.
 
 ### What it no longer needs
 
@@ -86,7 +100,8 @@ numbered at the latest by the numbering its own commit hook causes, or at the ne
   receivers in different orders.
 - **The refusal of a tessage whose predecessor's commit hook runs late.** Today the stream may hold a tessage whose
   predecessor committed first but has not reached the queue yet: it posts it, is refused, and tries again. The stream
-  now delivers only what it numbered from the committed rows, so it never holds a tessage before its predecessor.
+  now gets its rows from the rounds, which number only committed rows and hand them over in order, so it never holds a
+  tessage before its predecessor.
 
 ## The guarantee, walked through
 
@@ -104,16 +119,24 @@ Three facts, the first two by construction:
    sending after that throws), so everything its tessages could depend on was read before.
 3. **Two units of work whose windows overlap,** each from writing its rows to its commit, **may come in either order.**
    Neither committed before the other wrote, so neither could have seen the other's work.
+4. **Every receiver gets the tessages it shares with another in the same relative order,** by construction: rounds run
+   one after another, each numbers in write order, and each row's number in its receiver's stream comes from the round
+   that numbered it. Two tessages that one round numbered are in write order in every stream; of two that different rounds
+   numbered, the earlier round's comes first in every stream.
 
 The proof of 2. Write orders are allocated in increasing order as rows are inserted (below, per engine), and A's rows
-were inserted before A committed, so before B's: A's write orders are lower than B's. Say a numbering gives B's rows
-their numbers. They were among the rows of its step 4, so their write order is at most its bound. The bound is the write
-order of a row that step 3 saw, so that row was inserted before step 3 ended; and its write order is at least B's, so it
-was allocated no earlier than B's, which was after A committed. So A committed before step 3 ended, before step 4 began,
-and step 4 sees every row committed before it began, on every engine at read committed. So A's rows were numbered
-before, or are among step 4's rows, below B's in write order, and numbered ahead of them. ∎
+were inserted before A committed, so before B's: A's write orders are lower than B's. Say a round gives B's rows their
+numbers. They were among the rows of its step 3, so their write order is at most its bound. The bound is the write order
+of a row that step 2 saw, so that row was inserted before step 2 ended; and its write order is at least B's, so it was
+allocated no earlier than B's, which was after A committed. So A committed before step 2 ended, before step 3 began, and
+step 3 sees every row committed before it began, on every engine at read committed. So A's rows were numbered by an
+earlier round, or are among step 3's rows, below B's in write order, and numbered ahead of them. ∎
 
-**Is it the same guarantee in substance?** What a receiver can rely on is unchanged: a tessage never arrives before
+**The promise, worded precisely:** a receiver gets each tessage after every tessage its sender committed before the
+tessage's unit of work wrote it, and after those its unit of work published or sent before it. Not "in commit order".
+
+**Is it the same guarantee in substance?** Magnus's answer is yes (topic `cd8b924d57224c3692e905235eb0d17a`). What a
+receiver can rely on is unchanged: a tessage never arrives before
 anything its sender saw before sending it, and a sender that awaits one unit of work before it starts the next gets
 them delivered in that order. What changes is only the order of units of work that ran side by side. Today the counter's
 lock decides it, by whichever took the lock first, and then forces their commits into that order. With this design the
@@ -126,60 +149,62 @@ makes two that write the same taggregate one after the other: the second must ha
 
 ### No row is skipped
 
-A row has no number until a numbering gives it one, and a numbering reads every committed row that has none, up to its
-bound. So a row whose unit of work commits late, after the stream has numbered and even delivered rows written after it,
-is numbered at the next numbering, after them, and delivered after them. By 3 above, that is a valid order: the late row
-and the rows written after it overlapped, or the late row would have been visible to the numbering that numbered them.
+A row has no number until a round gives it one, and a round reads every committed row that has none, up to its bound. So a row whose unit of work commits late, after the outbox has numbered and even delivered rows written after it, is
+numbered at the next round, after them, and delivered after them. By 3 above, that is a valid order: the late row and
+the rows written after it overlapped, or the late row would have been visible to the round that numbered them.
 
 ### Exactly once: unchanged
 
 The receiver is unchanged: it admits a tessage if its high-water mark equals the declared predecessor, answers one at
 or below the mark as a duplicate, and refuses the rest. That rests on a number naming one tessage for good, so
-**a number must be durable before the tessage is posted.** The numbering commits before the stream posts what it
+**a number must be durable before the tessage is posted.** A round commits before it hands the streams what it
 numbered, and the unique index on each pair's numbers stays. Were a delivered number lost, as when a sender crashes
-before its numbering commits, the next numbering could give it to another tessage, and the receiver would take that one
-for a duplicate and drop it.
+before its round commits, the next round could give it to another tessage, and the receiver would take that one for a
+duplicate and drop it.
 
-- **The numbering itself:** only numberings advance the counter, and each locks the counter's row first, so two numberings
-  of one pair run one after the other: two streams of a pair during a connection's replacement, or two processes of an
-  endpoint during a hand-over. Each reads after it has the lock, so it numbers only what the other left unnumbered.
+- **The rounds themselves:** only rounds advance the counters, and each locks the outbox's numbering row first, so two
+  rounds run one after the other, as when two processes of an endpoint overlap during a hand-over. Each reads after it
+  has the lock, so it numbers only what the other left unnumbered. A round locks the pairs' counters in the order of the
+  receivers' ids, after the numbering row, so rounds never deadlock.
 - **Stranding:** a row whose type the receiver's advertisement renounced is stranded whether it has a number or not.
-  A numbering skips stranded rows, so a row stranded before its numbering never gets one, and leaves no hole. One
-  stranded after its numbering is a hole that the declared predecessor crosses, as today. A numbering and a stranding of
-  the same row lock it one after the other, and either order ends as one of those two.
+  A round skips stranded rows, so a row stranded before its round never gets a number, and leaves no hole. One stranded
+  after its round is a hole that the declared predecessor crosses, as today. A round and a stranding of the same row lock
+  it one after the other, and either order ends as one of those two. The reconciliation that strands reads the
+  receiver's undelivered rows, numbered or not.
 - **The refusal that carries the receiver's mark** (0.54.0-alpha): a number the receiver admitted is durable, so the
   sender's records and the receiver's still disagree only by what the sender didn't record as received, as today.
 
 ### The windows
 
 - **A crash after a unit of work commits, before its rows are numbered:** they are committed and unnumbered, and the
-  numbering at the stream's next start numbers them.
-- **A crash during a numbering:** it rolls back whole, marks included. Nothing it numbered was posted.
-- **A crash after a numbering commits, before delivery:** the rows are numbered and not received, and the backlog loaded
+  round that the first stream's start causes, at the endpoint's next start, numbers them.
+- **A crash during a round:** it rolls back whole. Nothing it numbered was handed to a stream.
+- **A crash after a round commits, before delivery:** the rows are numbered and not received, and the backlog loaded
   at the next start delivers them in number order: today's recovery.
 - **A crash after the receiver admits, before the sender marks them received:** the backlog delivers them again, and the
   receiver answers them as duplicates: today's.
 - **An answer lost:** as today, and as with batches.
 - **An endpoint replaced mid-stream, by a hand-over to another process:** the old process ends its units of work and its
-  streams before it lets go of the endpoint's process lock. The new process's streams number at their start whatever the
-  old one left unnumbered.
-- **A connection replaced while its old stream still sends:** both streams number under the counter's lock, and the
-  receiver decides each delivery by its rule, as today.
-- **A tommand bound to its receiver:** its dispatching row names that receiver, so only that receiver's stream numbers
-  it, whenever that receiver next connects. A successor never gets it.
+  streams before it lets go of the endpoint's process lock. The new process's first stream to start has a round number
+  whatever the old one left unnumbered.
+- **A connection replaced while its old stream still sends:** the new stream registers for the rounds' rows, and loads
+  the backlog, numbered and not received, which holds whatever the old stream didn't deliver. The receiver decides each
+  delivery of the two by its rule, as today.
+- **A tommand bound to its receiver:** its dispatching row names that receiver, and its number is in that receiver's
+  stream alone, which delivers it whenever that receiver next connects. A successor never gets it.
 - **The stream to itself,** deferred tommands and `PublishAt`, doesn't use the outbox: it lines up on its admission row's
   lock in the endpoint's own inbox, and is unchanged by this design. It has the same limit, and can be lifted by a
   construction of its own, outlined below.
-- **A commit hook runs only once the database has committed, so the numbering it causes sees the rows.** That is what
+- **A commit hook runs only once the database has committed, so the round it causes sees the rows.** That is what
   makes every committed row numbered promptly, with no timer:
   - **On MySQL and PostgreSQL,** Compze's database transaction commits as the transaction's decision, in a single phase,
     before any participant is told the outcome (`DatabaseTransactionAsTheDecision`), and votes to roll back every
     distributed transaction. So a unit of work's commit hook runs after its rows are committed.
   - **On SQL Server,** SqlClient's own enlistment does the same, unless the application allows distributed transactions
     and one becomes distributed. Then the hook may run while the database still waits for the second phase, holding the
-    rows' locks. The numbering reads its bound with a locking read (`READCOMMITTEDLOCK`, so also where the database reads
+    rows' locks. The round reads its bound with a locking read (`READCOMMITTEDLOCK`, so also where the database reads
     committed from snapshots), which waits for a locked row in the pair's unnumbered rows. The row was inserted before its
-    hook ran, so before the numbering began: the read reaches it, and waits until it is committed.
+    hook ran, so before the round began: the read reaches it, and waits until it is committed.
 
 ## How the stream finds committed, unnumbered rows
 
@@ -196,8 +221,8 @@ tessage row's generated id is that, on each engine:
   documentation promises unique values, not increasing ones across transactions. A `rowversion` column on the tessage's row,
   which is never updated, is documented as a counter that increases, and would make the construction rest on a promise.
 
-None of them is the commit order: a row may become visible after rows with higher ids. That is why the numbering reads
-a bound first, and doesn't number past it.
+None of them is the commit order: a row may become visible after rows with higher ids. That is why a round reads a
+bound first, and doesn't number past it.
 
 ### What the reads see
 
@@ -212,7 +237,7 @@ a bound first, and doesn't number past it.
 
 ### What a gap looks like
 
-- **A row written and not yet committed** is invisible to the numbering. If its write order is below the bound, the rows
+- **A row written and not yet committed** is invisible to the round. If its write order is below the bound, the rows
   numbered past it overlapped it, and it gets the next numbers once it commits.
 - **A row rolled back** leaves no row at all: a gap in the write orders, never in the numbers.
 - **The numbers have no gaps,** except where a row was stranded after it was numbered, which the declared predecessor
@@ -222,11 +247,11 @@ a bound first, and doesn't number past it.
 
 - **The unit of work:** no counter's upsert, and on MySQL no read of the counter after it: one or two statements fewer for
   each receiver, and no lock to wait for.
-- **The stream, for each numbering:** the counter's lock, the two reads, an update of each row it numbers, and the
-  counter's update, in the transaction that marks the previous exchange received. The reads find the unnumbered rows by
-  the index on the pair's numbers, and join each to its tessage's row for its write order: work in proportion to the rows
-  numbered.
-- **A tessage that finds the stream idle:** one more commit on the sender before it is posted. On MySQL with commits that
+- **The outbox, for each round:** the numbering row's lock, the two reads, the lock and update of each receiver's counter,
+  an update of each row it numbers, and one commit. The reads find the unnumbered rows by an index of their own, and join
+  each to its tessage's row for its write order: work in proportion to the rows numbered. Under load a round numbers what
+  committed during the one before, so its commit is shared by many tessages, and it runs beside the streams' deliveries.
+- **A tessage that finds everything idle:** one more commit on the sender before it is posted. On MySQL with commits that
   wait for the disk, that is one more wait for the disk in its latency.
 
 ## Alternatives weighed
@@ -256,10 +281,12 @@ the outbox's lift is built.
 
 ## How it fits delivery in batches and order per key
 
-- **Batches:** a numbering gives consecutive numbers to what it finds, and that run is the next batch: the stream sends up to
-  the cap of it in one exchange. The batching design's gaps from commit hooks that run late go away; only stranding leaves
-  holes. The receiver's rule for a batch is unchanged. Marking a batch received and numbering the next is one transaction,
-  so the sender commits once for each exchange, as in the batching design.
+- **Batches:** a round gives each stream consecutive numbers for what it finds, and hands them over at once, so that run
+  is the next batch: the stream sends up to the cap of it in one exchange. The batching design's gaps from commit hooks
+  that run late go away; only stranding leaves holes. The receiver's rule for a batch is unchanged. The sender commits once
+  for each exchange, to mark it received, as in the batching design, and once for each round of the numbering, which
+  serves every stream. The two could share a commit: a round could mark received what the streams delivered meanwhile,
+  as a marking need not be durable before the next exchange. Not prototyped.
 - **Order per key:** handling per key, at the receiver, is unaffected. Delivery per key, part 2, was meant to keep units of work
   publishing under different keys from lining up on one counter; with no counter in the unit of work, nothing lines up.
 
@@ -270,6 +297,23 @@ throughput test's rounds of ten units of work at once, `AsAdmitted` and `Handlin
 `Task.WhenAll(Select(...))` as the test has them, on MySQL, PostgreSQL and SQL Server, with `CommitDurability.Full` and
 `Fastest`, against main and against the batching prototype at the same commit, in the same machine conditions. Also a tessage
 alone, for the numbering's latency.
+
+## What changes in the documents
+
+The promise is worded as above wherever in-order delivery is described, and what describes the counter's lock goes:
+
+- **`_docs/delivery-guarantees.md`,** the published page: its "In order" bullet says "in the order the sending
+  transactions committed".
+- **`dev_docs/tevent-delivery-model.md`,** its section "Ordering": the sender's sequence number from a counter row whose
+  lock serializes the pair's commits, "so sequence order is commit order".
+- **`dev_docs/storage.md`:** the counters table, whose lock "serializes the pair's commits", and the numbering row.
+- **The code's own documentation:** the remarks of `Outbox.SavesOfAUnitOfWork`, the `IOutboxSqlLayer` members
+  `SaveTessage`, `SaveTessageAsync` and `GetUndeliveredTessagesForEndpointAsync` ("which is commit order"), the stream's
+  summary, and the schema comments of each engine ("sequence order is commit order").
+- **Compze.Tessaging's changelog,** with the changed promise.
+
+Unchanged: `_docs/observing-tevents.md`, whose local observers see tevents in the order their units of work committed,
+and arrivals in the order they arrived.
 
 ## Decisions for Magnus
 
