@@ -24,7 +24,6 @@ partial class Outbox
       ///<summary>The delivery attempt's declared predecessor — see<br/>
       /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync"/>.</summary>
       Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
-      Task MarkAsReceivedAsync(TessageId tessageId, EndpointId receiverId);
 
       ///<summary>Marks the tessages <paramref name="tessageIds"/> received by <paramref name="receiverId"/>, all in one transaction.</summary>
       Task MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId receiverId);

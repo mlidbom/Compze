@@ -53,7 +53,21 @@ partial class Outbox
       public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>
          await _sqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync(receiverId, sequenceNumber, cancellationToken).caf();
 
-      public async Task MarkAsReceivedAsync(TessageId tessageId, EndpointId receiverId)
+      public async Task MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId receiverId)
+      {
+         if(tessageIds.Count == 1)
+         {
+            await MarkOneAsReceivedAsync(tessageIds[0], receiverId).caf();
+            return;
+         }
+
+         await TransactionScopeCe.ExecuteAsync(async () =>
+         {
+            foreach(var tessageId in tessageIds) await MarkOneAsReceivedAsync(tessageId, receiverId).caf();
+         }).caf();
+      }
+
+      async Task MarkOneAsReceivedAsync(TessageId tessageId, EndpointId receiverId)
       {
          var result = await _sqlLayer.MarkAsReceivedAsync(tessageId, receiverId).caf();
 
@@ -61,20 +75,6 @@ partial class Outbox
          {
             this.Log().Info($"Tessage {tessageId} to endpoint {receiverId.Value} was already marked as received.");
          }
-      }
-
-      public async Task MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId receiverId)
-      {
-         if(tessageIds.Count == 1)
-         {
-            await MarkAsReceivedAsync(tessageIds[0], receiverId).caf();
-            return;
-         }
-
-         await TransactionScopeCe.ExecuteAsync(async () =>
-         {
-            foreach(var tessageId in tessageIds) await MarkAsReceivedAsync(tessageId, receiverId).caf();
-         }).caf();
       }
 
       public async Task RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)

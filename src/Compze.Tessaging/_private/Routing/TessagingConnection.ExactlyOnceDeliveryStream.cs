@@ -28,25 +28,18 @@ partial class TessagingConnection
       internal class Factory
       {
          readonly Outbox.ITessageStorage _tessageStorage;
-         readonly int _mostTessagesInABatch;
 
          ///<param name="tessageStorage">The outbox's storage, which backs every stream.</param>
-         ///<param name="mostTessagesInABatch">The most tessages one exchange delivers.</param>
-         //wip: the parameter lets the internal specification When_delivery_is_interrupted deliver one tessage at a time, as it
-         //   expects. Built for main, a specification of an interrupted batch joins it, and the parameter goes.
-         internal Factory(Outbox.ITessageStorage tessageStorage, int? mostTessagesInABatch = null)
-         {
-            _tessageStorage = tessageStorage;
-            _mostTessagesInABatch = mostTessagesInABatch ?? WipDeliveryInBatches.MostTessagesInABatch;
-         }
+         internal Factory(Outbox.ITessageStorage tessageStorage) => _tessageStorage = tessageStorage;
 
-         internal ExactlyOnceDeliveryStream CreateFor(TessagingConnection connection) => new(connection, _tessageStorage, _mostTessagesInABatch);
+         internal ExactlyOnceDeliveryStream CreateFor(TessagingConnection connection) => new(connection, _tessageStorage);
       }
+
+      ///<summary>The most tessages one exchange delivers.</summary>
+      const int MostTessagesInABatch = 100;
 
       ///<summary>The most characters of their bodies the tessages of one exchange have, unless its first tessage alone has more.</summary>
       const long MostBodyCharactersInABatch = 1_000_000;
-
-      readonly int _mostTessagesInABatch;
 
       readonly TessagingConnection _connection;
       readonly Outbox.ITessageStorage _tessageStorage;
@@ -63,11 +56,10 @@ partial class TessagingConnection
       /// the line is tried again, backing off, until it is delivered.</summary>
       readonly IFailuresReportedOncePerRunForEach<TessageId> _failuresToDeliver;
 
-      internal ExactlyOnceDeliveryStream(TessagingConnection connection, Outbox.ITessageStorage tessageStorage, int mostTessagesInABatch)
+      internal ExactlyOnceDeliveryStream(TessagingConnection connection, Outbox.ITessageStorage tessageStorage)
       {
          _connection = connection;
          _tessageStorage = tessageStorage;
-         _mostTessagesInABatch = mostTessagesInABatch;
          _failuresToDeliver = IFailuresReportedOncePerRunForEach.New<TessageId>(
             reportAFailure: (tessageId, failure) => this.Log().Warning(failure, $"Delivery failed for tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}. It is tried again, backing off, and the log reports again only a failure that differs, and the delivery that succeeds."),
             reportTheRecovery: tessageId => this.Log().Info($"Delivered tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}, after failed deliveries."));
@@ -199,7 +191,7 @@ partial class TessagingConnection
 
       ///<summary>The tessages the stream delivers next, in one exchange: the lowest-sequenced waiting tessage, the head of the line in<br/>
       /// the pair's delivery stream, and each waiting tessage whose sequence number follows the previous one's, up to<br/>
-      /// <see cref="_mostTessagesInABatch"/> and <see cref="MostBodyCharactersInABatch"/>. A tessage not yet queued, or stranded,<br/>
+      /// <see cref="MostTessagesInABatch"/> and <see cref="MostBodyCharactersInABatch"/>. A tessage not yet queued, or stranded,<br/>
       /// ends the batch: there is no row between two consecutive sequence numbers, so each tessage after the head declares the one<br/>
       /// before it as its predecessor.</summary>
       IReadOnlyList<TransportTessage.OutGoing> TheBatchAtTheHeadOf(SortedDictionary<long, TransportTessage.OutGoing> queue)
@@ -209,7 +201,7 @@ partial class TessagingConnection
          foreach(var (sequenceNumber, tessage) in queue)
          {
             if(batch.Count > 0 && (sequenceNumber != batch[^1].DeliveryStreamSequenceNumber + 1
-                                || batch.Count == _mostTessagesInABatch
+                                || batch.Count == MostTessagesInABatch
                                 || bodyCharacters + tessage.Body.Length > MostBodyCharactersInABatch)) break;
             batch.Add(tessage);
             bodyCharacters += tessage.Body.Length;
@@ -253,7 +245,6 @@ partial class TessagingConnection
 
          this.Log().Debug($"Delivered {batch.Count} tessage(s), the first {pending.TessageId}, to endpoint {_connection.EndpointInformation.Id}");
          _failuresToDeliver.ARoundSucceeded(pending.TessageId);
-         WipDeliveryInBatches.Delivered(batch.Count);
          //The peer confirmed durable admission. Settle these exact receiver rows before retiring the stream.
          _step.Began("marking it as received", pending.TessageId);
          _tessageStorage.MarkAsReceivedAsync([..batch.Select(it => it.TessageId)], _connection.EndpointInformation.Id).GetAwaiter().GetResult();
@@ -265,13 +256,17 @@ partial class TessagingConnection
       /// endpoint had not recorded as received, and then stranded: the last it admitted, <paramref name="lastAdmitted"/>, lies above<br/>
       /// the predecessor the delivery declared, <paramref name="declaredPredecessor"/>.</summary>
       ///<remarks>Every row between the declared predecessor and the tessage delivered is stranded and unreceived: that is what the<br/>
-      /// declared predecessor skips. One of them admitted by the receiver was delivered, and its answer lost, as when this endpoint<br/>
-      /// crashed or the connection broke, before the receiver's advertisement dropped its type and the row was stranded. The stream<br/>
-      /// delivers one tessage at a time, and each once the one before it is recorded as received, so the only one admitted and not<br/>
-      /// recorded is the last the receiver admitted. Once it is recorded as received, the next attempt declares it, and the receiver<br/>
-      /// admits by the rule it always does. The rows between that were never delivered stay stranded.</remarks>
+      /// declared predecessor skips. Those of them the receiver admitted were delivered in a batch whose answer was lost, as when this<br/>
+      /// endpoint crashed or the connection broke, before the receiver's advertisement dropped their types and the rows were stranded.<br/>
+      /// Once the last the receiver admitted is recorded as received, the next attempt declares it, and the receiver admits by the rule<br/>
+      /// it always does. The other stranded rows stay as they are: this endpoint can't tell those of them that the receiver admitted<br/>
+      /// from those that were never delivered.</remarks>
       static bool TheReceiverAdmittedAStrandedTessage(PeerExchangeFailedException failure, long declaredPredecessor, out long lastAdmitted)
       {
+         //bug: of a batch the receiver admitted, whose answer was lost, and whose rows were then stranded, only the last is recorded as
+         //   received: the others stay recorded as stranded and never delivered, though the receiver has them. The guarantee holds, since
+         //   stranded rows are never delivered again, but this endpoint's record of them is wrong. Only the receiver knows which it
+         //   admitted, so a fix needs it to say which of this endpoint's stranded sequence numbers it holds.
          lastAdmitted = failure.CallerException is DeliveryRefusedAwaitingItsPredecessorException refusal ? refusal.LastAdmittedSequenceNumber : 0;
          return lastAdmitted > declaredPredecessor;
       }

@@ -36,7 +36,7 @@ public partial class When_delivery_is_interrupted
       using var queues = new BestEffortTeventQueues([], [], map, new NullOpTessagesInFlightTracker());
       var sending = Signal();
       var finish = Signal();
-      var posts = new Posting((_, _, _, _) => { sending.SetResult(); return finish.Task; });
+      var posts = Posting.OfBestEffortTevents((_, _, _, _) => { sending.SetResult(); return finish.Task; });
       await using var connection = NewConnection(sender, target.Address!, posts, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
       await connection.InitAsync(CancellationToken.None);
       connection.StartDelivery();
@@ -84,7 +84,7 @@ public partial class When_delivery_is_interrupted
       var failFirst = Signal();
       var posted = new ConcurrentQueue<int>();
       var transport = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
-      var posts = new Posting(async (outgoing, address, predecessor, token) =>
+      var posts = Posting.OfBestEffortTevents(async (outgoing, address, predecessor, token) =>
       {
          var number = ((IPublisherTevent<INumberTevent.Published>)outgoing.Tessage).Tevent.SequenceNumber;
          posted.Enqueue(number);
