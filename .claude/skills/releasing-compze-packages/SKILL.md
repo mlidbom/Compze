@@ -25,19 +25,6 @@ and resume preparation once it returns. Omitting `-RunId` follows the latest Cre
 
 ## Prepare after the last merge of main
 
-**Run each command that builds at 4 MSBuild nodes, with node reuse off:** `C-Prepare-Release`, `C-SimulateRelease`,
-`C-Pack`, `C-Compare-PublicApi` and `C-Find-ConsumersTheReleaseMayBreak` build Compze at 8 nodes unless given
-`-MaxCpuCount`, a load to fit between others' work on this machine. machine-manager's terms, as they stand:
-
-- **At 4 nodes with node reuse off, no gap is needed:**
-  `$env:MSBUILDDISABLENODEREUSE = '1'; C-Prepare-Release -MaxCpuCount 4`. One such command at a time: two side by
-  side, such as `C-Find-ConsumersTheReleaseMayBreak` beside `C-Compare-PublicApi`, are 8 nodes.
-- **At 8, or two at once, ask machine-manager for a gap first.**
-- **When machine-manager says hold or stop, do.** Its terms can change.
-- **A haigent still needs its place from machine-manager before it starts:** these terms cover its commands, not its start.
-
-`C-Verify-ReleaseCommit` runs on GitHub, and needs none of this.
-
 First find what changed without entries: `C-Get-PackagesChangedSinceTheirRelease` lists each package
 whose shipped files or shipped dependencies changed since its release tag, with whether its version is bumped and its
 changelog changed, and the packages its release releases as well (below). Its shipped dependencies are what its nuspec
@@ -78,7 +65,7 @@ the freeze to one CI run, so the next release waits as little as possible.
 
 1. **Before asking for the freeze,** on a branch up to date with main: prepare the release (above), commit the
    preparation, and run the local checks, `C-SimulateRelease` and `C-Find-ConsumersTheReleaseMayBreak` (step 4). A
-   wait for machine-manager's gap here holds up no one.
+   wait for machine-manager here holds up no one.
 2. **Ask `compze-owner-rep` for the freeze.** Once you hold it, if main has moved since you prepared, merge it, prepare
    again and commit; then start CI at once (step 3), and run the local checks again while it runs.
 3. Push the branch, then run `C-Verify-ReleaseCommit -Branch <branch>` from its DevScripts module: the whole

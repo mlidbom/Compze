@@ -15,8 +15,7 @@ C-Build-Website          # Build the website with DocFX: fails, listing them, on
 ```
 
 Every command that builds, packs or cleans the solution, C-Test's build and the release commands included, builds with 8
-MSBuild nodes unless given `-MaxCpuCount`. With MSBuild's node reuse off, 4 nodes need no gap from machine-manager, one
-such command at a time: `$env:MSBUILDDISABLENODEREUSE = '1'; C-Build -MaxCpuCount 4`. At 8, ask it for a gap first.
+MSBuild nodes unless given `-MaxCpuCount`.
 
 A change to a published page (`_docs/`) is checked with `C-Build-Website`, and, when the page's example code
 (`_docs/*.cs`) changed, with `C-Build`, which compiles it.
