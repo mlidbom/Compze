@@ -4,13 +4,11 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemCE.TransactionsCE;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.TessageTypes;
-using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.TessagesInFlight;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
@@ -64,7 +62,7 @@ public class When_tessages_wait_in_a_delivery_stream
 
    ///<summary>Saves <paramref name="tommands"/> for the receiver, and delivers them through a delivery stream that loads them all as it<br/>
    /// starts, but the one at the position <paramref name="heldBackUntilARefusal"/>, if given: that one is queued once the receiver<br/>
-   /// has refused an exchange, as a commit hook that runs late queues its tessage. Asserts that the receiver handles each once, in the<br/>
+   /// has refused an exchange, as a commit hook that runs late queues its tessage, before the stream learns of the refusal. Asserts that the receiver handles each once, in the<br/>
    /// order they were saved, and that the sender records them all received. Answers the stream's exchanges.</summary>
    static async Task<IReadOnlyList<Exchange>> DeliverAsync(IReadOnlyList<Remotable.ExactlyOnce.Tommand> tommands, int? heldBackUntilARefusal = null)
    {
@@ -82,9 +80,10 @@ public class When_tessages_wait_in_a_delivery_stream
       var heldBack = heldBackUntilARefusal is {} position ? tommands[position - 1] : null;
 
       var exchanges = new ConcurrentQueue<Exchange>();
-      var allRecorded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      var refused = Signal();
+      var heldBackQueued = Signal();
+      var allRecorded = Signal();
       var recorded = 0;
-      TessagingConnection? connection = null;
       var poster = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
       var posting = Posting.OfExactlyOnceTessages(async (batch, address, token) =>
       {
@@ -96,7 +95,8 @@ public class When_tessages_wait_in_a_delivery_stream
          catch(PeerExchangeFailedException failure) when(failure.CallerException is DeliveryRefusedAwaitingItsPredecessorException)
          {
             exchanges.Enqueue(new Exchange(delivered, refused: true));
-            if(heldBack != null) QueueTheHeldBackTessage();
+            refused.TrySetResult();
+            if(heldBack != null) await heldBackQueued.Task.WaitAsync(Patience, token);
             throw;
          }
          exchanges.Enqueue(new Exchange(delivered, refused: false));
@@ -111,10 +111,16 @@ public class When_tessages_wait_in_a_delivery_stream
          }
       };
       using var queues = new BestEffortTeventQueues([], [], sender.ServiceLocator.Resolve<ITypeMap>(), new NullOpTessagesInFlightTracker());
-      await using(connection = DeliveryStreamConnection.New(sender, target.Address!, posting, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues, observedStorage))
+      await using(var connection = DeliveryStreamConnection.New(sender, target.Address!, posting, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues, observedStorage))
       {
          await connection.InitAsync(CancellationToken.None);
          connection.StartDelivery();
+         if(heldBack != null)
+         {
+            await refused.Task.WaitAsync(Patience);
+            connection.EnqueueForExactlyOnceDelivery(storage.TheWireRepresentationOf(heldBack, heldBack.Id).AtSequence(sequenceNumbers[heldBackUntilARefusal!.Value - 1]));
+            heldBackQueued.SetResult();
+         }
          await allRecorded.Task.WaitAsync(Patience);
          await receiver.AllCommitted.Task.WaitAsync(Patience);
       }
@@ -122,14 +128,9 @@ public class When_tessages_wait_in_a_delivery_stream
       receiver.Commits.Must().SequenceEqual(tommands.Select(it => it.Id));
       (await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id, CancellationToken.None)).Must().BeEmpty();
       return [..exchanges];
-
-      void QueueTheHeldBackTessage()
-      {
-         var tommand = heldBack!;
-         heldBack = null;
-         connection!.EnqueueForExactlyOnceDelivery(storage.TheWireRepresentationOf(tommand, tommand.Id).AtSequence(sequenceNumbers[heldBackUntilARefusal!.Value - 1]));
-      }
    }
+
+   static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
    sealed class Sender : ExactlyOnceEndpointDeclaration<Sender>, IEndpointIdentity
    {
@@ -147,7 +148,7 @@ public class When_tessages_wait_in_a_delivery_stream
       public static string Name => "WaitingTessagesReceiver";
       public static EndpointId Id { get; } = new(Guid.Parse("6e1d9c47-8a25-4b3f-b0d2-95f4e8a7c613"));
       internal ConcurrentQueue<TessageId> Commits { get; } = new();
-      internal TaskCompletionSource AllCommitted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+      internal TaskCompletionSource AllCommitted { get; } = Signal();
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
          handle.ForTommand((MyExactlyOnceTommandSentInOrder tommand, IUnitOfWorkResolver work) => RecordOnCommit(tommand.Id, work))

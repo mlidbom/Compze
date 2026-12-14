@@ -14,8 +14,8 @@ partial class TessagingConnection
    /// The queue is keyed and ordered by each tessage's delivery stream sequence number (see <see cref="Compze.Tessaging._internal.Transport.DeliveryStreamPosition"/>),<br/>
    /// so the send order is the pair's stream order by construction — whatever order commit hooks and the recovery backlog load<br/>
    /// happened to enqueue in, and with the one legitimate double-enqueue (a commit hook racing the backlog load) collapsing to a<br/>
-   /// single entry. The loop does not look past the lowest-sequenced tessage until it is delivered and acknowledged, retrying a<br/>
-   /// failed delivery with backoff; the storage bookkeeping (delivered / failed) and the recovery at start — reloading the<br/>
+   /// single entry. The loop delivers the run of consecutive tessages at the head of the line in one exchange, and looks past it<br/>
+   /// only once it is delivered and acknowledged, retrying a failed delivery with backoff; the storage bookkeeping (delivered / failed) and the recovery at start — reloading the<br/>
    /// endpoint's undelivered backlog — are what make the guarantee and the ordering survive restarts<br/>
    /// (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>). A connection carries this stream exactly when the endpoint<br/>
    /// wires the outbox, whose registration grants the router the storage.</summary>
@@ -194,7 +194,7 @@ partial class TessagingConnection
       /// <see cref="MostTessagesInABatch"/> and <see cref="MostBodyCharactersInABatch"/>. A tessage not yet queued, or stranded,<br/>
       /// ends the batch: there is no row between two consecutive sequence numbers, so each tessage after the head declares the one<br/>
       /// before it as its predecessor.</summary>
-      IReadOnlyList<TransportTessage.OutGoing> TheBatchAtTheHeadOf(SortedDictionary<long, TransportTessage.OutGoing> queue)
+      static IReadOnlyList<TransportTessage.OutGoing> TheBatchAtTheHeadOf(SortedDictionary<long, TransportTessage.OutGoing> queue)
       {
          var batch = new List<TransportTessage.OutGoing>();
          var bodyCharacters = 0L;
@@ -246,7 +246,7 @@ partial class TessagingConnection
          this.Log().Debug($"Delivered {batch.Count} tessage(s), the first {pending.TessageId}, to endpoint {_connection.EndpointInformation.Id}");
          _failuresToDeliver.ARoundSucceeded(pending.TessageId);
          //The peer confirmed durable admission. Settle these exact receiver rows before retiring the stream.
-         _step.Began("marking it as received", pending.TessageId);
+         _step.Began(batch.Count == 1 ? "marking it as received" : $"marking it as received, with the {batch.Count - 1} tessages after it", pending.TessageId);
          _tessageStorage.MarkAsReceivedAsync([..batch.Select(it => it.TessageId)], _connection.EndpointInformation.Id).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
          return DeliveryAttempt.Delivered;

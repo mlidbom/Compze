@@ -126,7 +126,9 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       using var reader = new BinaryReader(new MemoryStream(request, sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort), request.Length - (sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort))), Encoding.UTF8);
       ReadString(); //Their sender.
       var count = reader.ReadInt32();
-      return [..Enumerable.Range(0, count).Select(_ => ReadOne())];
+      var deliveries = new List<ExactlyOnceDelivery>(count);
+      for(var index = 0; index < count; index++) deliveries.Add(ReadOne());
+      return deliveries;
 
       ExactlyOnceDelivery ReadOne()
       {

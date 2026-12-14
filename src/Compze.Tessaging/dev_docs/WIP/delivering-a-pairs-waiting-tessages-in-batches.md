@@ -289,8 +289,11 @@ On the branch `delivering-a-pairs-waiting-tessages-in-batches`, from main with t
    tessage or many ([the protocol's versions](multiplexed-named-pipe-transport.md)).
 3. **Specifications,** in `Compze.Tessaging.InternalSpecifications`: `When_delivery_is_interrupted` interrupts a batch at
    each boundary, and its replay repeats part of the batch before it; `When_tessages_wait_in_a_delivery_stream`
-   specifies the caps, a gap that ends a run, and a run refused whole until the late tessage is queued. A performance
-   fact, `ExactlyOnceThroughputPerformanceTests`' backlog, times a backlog through to its handling.
+   specifies the caps, a gap that ends a run, and a run refused whole until the late tessage is queued. With the cap at 1,
+   one tessage at a time as before, each of them fails. A performance fact in `ExactlyOnceThroughputPerformanceTests`
+   times a backlog of 500 tevents from its unit of work's commit through to the handling of the last: 721 a second on
+   MySQL, 893 on PostgreSQL and 514 on SQL Server, against 106, 381 and 270 one tessage at a time (medians, on Magnus's
+   workstation against threadripper's servers, durable as production's, 2026-12-14).
 4. **Documents:** the ordering section of [the tevent delivery model](../tevent-delivery-model.md), and the changelog.
 
 What the prototype needed on main went in with it, found by taking-the-sequence-from-committed-rows: the batch's refusal

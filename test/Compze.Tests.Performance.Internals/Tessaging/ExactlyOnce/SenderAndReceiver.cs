@@ -21,6 +21,7 @@ class SenderAndReceiver : IAsyncDisposable
    readonly TestingEndpointHost _host;
    readonly IIndependentTeventPublisher _sendersTeventPublisher;
    readonly IIndependentTommandSender _sendersTommandSender;
+   readonly IScopeFactory _sendersScopes;
 
    ///<summary>Passed through once by each tessage the Receiver handles.</summary>
    readonly IThreadGate _handled = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "Handled by the Receiver");
@@ -33,6 +34,7 @@ class SenderAndReceiver : IAsyncDisposable
       _host.RegisterEndpoint(new ReceiverDeclaration(_handled, receiversHandlingOrder));
       _sendersTeventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
       _sendersTommandSender = sender.ServiceLocator.Resolve<IIndependentTommandSender>();
+      _sendersScopes = sender.ServiceLocator.Resolve<IScopeFactory>();
    }
 
    ///<summary>Starts the Sender and the Receiver, and completes once they have met, so that the first tessage the Sender<br/>
@@ -56,6 +58,20 @@ class SenderAndReceiver : IAsyncDisposable
       {
          for(var index = 0; index < count; index++) await TransmitAsync(kind);
       }
+   }
+
+   ///<summary>Has the Sender publish <paramref name="tevents"/> in one unit of work: a backlog, all waiting for the delivery stream at<br/>
+   /// once, as they wait when a receiver comes back. Returns once the unit of work has committed, with the Receiver's handling of<br/>
+   /// them all, which completes once it has handled the last.</summary>
+   internal Task PublishABacklogInOneUnitOfWork(int tevents)
+   {
+      var handledBefore = _handled.Passed;
+      _sendersScopes.ExecuteUnitOfWork(unitOfWork =>
+      {
+         var publisher = unitOfWork.Resolve<IUnitOfWorkTeventPublisher>();
+         for(var index = 0; index < tevents; index++) publisher.Publish(new ThroughputTevent());
+      });
+      return _handled.AwaitPassedThroughCountEqualToAsync(handledBefore + tevents);
    }
 
    async Task TransmitAsync(TessageKind kind)

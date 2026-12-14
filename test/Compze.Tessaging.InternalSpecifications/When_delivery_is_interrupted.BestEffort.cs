@@ -147,9 +147,13 @@ public partial class When_delivery_is_interrupted
       }
    }
 
-   sealed class DiscoveryDuringOutage(IEndpointInformationQueryTransport inner) : IEndpointInformationQueryTransport
+   sealed class DiscoveryDuringOutage : IEndpointInformationQueryTransport
    {
+      readonly IEndpointInformationQueryTransport _inner;
       int _queries;
+
+      internal DiscoveryDuringOutage(IEndpointInformationQueryTransport inner) => _inner = inner;
+
       internal int Probes => Volatile.Read(ref _queries) - 1; //The first query establishes the connection.
       internal TaskCompletionSource AwaitingRecovery { get; } = Signal();
       internal TaskCompletionSource Recover { get; } = Signal();
@@ -162,7 +166,7 @@ public partial class When_delivery_is_interrupted
             AwaitingRecovery.SetResult();
             await Recover.Task.WaitAsync(Patience, cancellationToken);
          }
-         return await inner.GetAsync(query, address, cancellationToken);
+         return await _inner.GetAsync(query, address, cancellationToken);
       }
 
       public TResult Get<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default) where TResult : class =>
