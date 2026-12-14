@@ -1,6 +1,6 @@
 ---
 name: feedback-open-questions-get-topics-of-their-own
-description: "Each significant open question a piece of work turns up goes to Magnus as a topic of its own, not only into a document or a list in a report (Magnus 2026-12-02)."
+description: "Each significant open question, and each defect or regression found, goes to Magnus as a topic of its own, not only into a document, a report's list or a comment on another topic (Magnus 2026-12-02, 2026-12-14)."
 metadata:
   node_type: memory
   type: feedback
@@ -15,6 +15,10 @@ Recording them in a todo document or listing them as bullets in a report is not 
 Magnus, 2026-12-02, in the tcp-protocol hsession, after I had listed three caveats of the rebuilt transport as bullets
 and written that I would record them in the todo document: "Create individual topic for any significant questions
 that need adressing please. Documents go forgotten, the topics I will get around to."
+
+The same holds for a defect or regression found: Magnus, 2026-12-14, after compze-owner-rep had posted the cause of
+0.53's lost asynchrony as a comment on the release's report topic: "When something like this is found, please make sure
+to create a topic for it, I don't want it just as a comment on something else."
 
 **Why:** he works through his topics, and does not come back to documents.
 
