@@ -86,7 +86,10 @@ sealed partial class LocalTessagingEngine
          _notifying = _abortDrain.CancelAsync();
       });
 
-      internal void Start() => _ = FinishAsync();
+      ///<summary>Starts the stop, and leaves it running, in a scope of its own with no transaction: the stop outlives whatever<br/>
+      /// <see cref="System.Transactions.TransactionScope"/> its starter runs in, which would otherwise stay its ambient one after it<br/>
+      /// completed, so that reading <see cref="System.Transactions.Transaction.Current"/> anywhere in the stop would throw.</summary>
+      internal void Start() => _ = TransactionScopeCe.SuppressAmbientAsync(FinishAsync);
 
       ///<summary>Tells the stop's timeline that the phase <paramref name="description"/> began, for what a stop that overruns tells of<br/>
       /// where its time went.</summary>
