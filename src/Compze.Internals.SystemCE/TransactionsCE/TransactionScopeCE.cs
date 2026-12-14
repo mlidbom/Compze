@@ -44,8 +44,10 @@ public static class TransactionScopeCe
 
    public static async Task ExecuteAsync([InstantHandle] Func<Task> action, TransactionScopeOption option = TransactionScopeOption.Required)
    {
+      var ambient = Transaction.Current;
       using var transactionScope = NewTransactionScope(option, UnitOfWorkTransactionOptions);
       await action().caf();
+      await DoTheAsyncWorkBeforeCommitOfATransactionItBeganAsync(ambient).caf();
       CompleteAndDispose(transactionScope);
    }
 
@@ -56,10 +58,12 @@ public static class TransactionScopeCe
    /// same moment: a timer of its own rolls the transaction back at its timeout, as .NET's would.</remarks>
    public static async Task ExecuteAsync([InstantHandle] Func<Task> action, TimeSpan timeout, TransactionScopeOption option = TransactionScopeOption.Required)
    {
+      var ambient = Transaction.Current;
       using var transactionScope = NewTransactionScope(option, UnitOfWorkTransactionOptionsTimingOutAfter(timeout));
       using(TransactionTimeoutTimer.For(Transaction.Current, timeout)) //Disposed before the transaction completes, as its remarks require.
       {
          await action().caf();
+         await DoTheAsyncWorkBeforeCommitOfATransactionItBeganAsync(ambient).caf();
       }
       CompleteAndDispose(transactionScope);
    }
@@ -67,10 +71,30 @@ public static class TransactionScopeCe
    public static async Task<TResult> SuppressAmbientAsync<TResult>([InstantHandle] Func<Task<TResult>> action) => await ExecuteAsync(action, TransactionScopeOption.Suppress).caf();
    public static async Task<TResult> ExecuteAsync<TResult>([InstantHandle] Func<Task<TResult>> action, TransactionScopeOption option = TransactionScopeOption.Required)
    {
+      var ambient = Transaction.Current;
       using var transactionScope = NewTransactionScope(option, UnitOfWorkTransactionOptions);
       var result = await action().caf();
+      await DoTheAsyncWorkBeforeCommitOfATransactionItBeganAsync(ambient).caf();
       CompleteAndDispose(transactionScope);
       return result;
+   }
+
+   ///<summary>Does the <see cref="AsyncWorkBeforeCommit"/> of the scope's transaction, when the scope began it: when the transaction is<br/>
+   /// another than <paramref name="ambient"/>, the one before the scope. Work that fails aborts the transaction, as a participant that<br/>
+   /// refuses the commit does: see <see cref="CompleteAndDispose"/>.</summary>
+   static async Task DoTheAsyncWorkBeforeCommitOfATransactionItBeganAsync(Transaction? ambient)
+   {
+      if(Transaction.Current is not {} transaction
+      || transaction.TransactionInformation.LocalIdentifier == ambient?.TransactionInformation.LocalIdentifier) return;
+
+      try
+      {
+         await AsyncWorkBeforeCommit.DoAsync(transaction).caf();
+      }
+      catch(Exception reason) when(reason is not TransactionAbortedException)
+      {
+         throw new TransactionAbortedException($"The transaction has aborted: {reason.Message}", reason);
+      }
    }
 
    ///<summary>A scope of <paramref name="option"/>, flowing across awaits, which begins a transaction of <paramref name="options"/> or<br/>
