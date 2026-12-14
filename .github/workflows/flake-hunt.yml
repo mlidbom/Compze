@@ -69,9 +69,9 @@ jobs:
       fail-fast: false
       max-parallel: 8
       matrix:
-        runner: [1, 2, 3, 4, 5, 6, 7, 8]
+        runner: [1, 2]
         os: [ubuntu-latest]
-        persistence: [PgSql]
+        persistence: [MySql, PgSql, MsSql]
         di: [Microsoft]
         transport: [NamedPipes]
 
@@ -89,6 +89,17 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      mysql:
+        image: ${{ matrix.os == 'ubuntu-latest' && matrix.persistence == 'MySql' && 'mysql:8' || '' }}
+        env:
+          MYSQL_ROOT_PASSWORD: "Development!1"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
       mssql:
         image: ${{ matrix.os == 'ubuntu-latest' && matrix.persistence == 'MsSql' && 'mcr.microsoft.com/mssql/server:2022-latest' || '' }}
         env:
@@ -103,14 +114,14 @@ jobs:
           --health-retries 10
 
     env:
-      HUNTED_TEST_PROJECT: test/Compze.Tessaging.InternalSpecifications/Compze.Tessaging.InternalSpecifications.csproj
+      HUNTED_TEST_PROJECT: test/Compze.Tests.Performance.Internals/Compze.Tests.Performance.Internals.csproj
       # Empty runs every test of the project. Otherwise dotnet test's --filter, such as FullyQualifiedName~When_a_thing_happens:
       # a hunt of a few tests of a big project then runs them many more times in a job's time.
-      HUNTED_TEST_FILTER: ""
+      HUNTED_TEST_FILTER: "FullyQualifiedName~ExactlyOnceThroughputPerformanceTests"
       # Empty, or an environment variable for the test process, NAME=value, which dotnet test's --environment sets: such as
       # DOTNET_SYSTEM_NET_SOCKETS_INLINE_COMPLETIONS=1, with which CI runs the specifications that hold every thread-pool thread.
       HUNTED_TEST_ENVIRONMENT: ""
-      RUNS_PER_RUNNER: "20"
+      RUNS_PER_RUNNER: "6"
       # No run starts after this many minutes, so that a hunt of many short runs leaves time to analyze its dumps before the job's timeout.
       HUNT_MINUTES: "40"
       # "true": the whole project runs over and over in a second test process while the hunt lasts, so that the hunted tests meet
@@ -139,6 +150,12 @@ jobs:
         with:
           server: PgSql
           container-id: ${{ job.services.postgres.id }}
+
+      - if: matrix.os == 'ubuntu-latest' && matrix.persistence == 'MySql'
+        uses: ./.github/actions/raise-the-limit-of-connections
+        with:
+          server: MySql
+          container-id: ${{ job.services.mysql.id }}
 
       - if: matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql'
         uses: ./.github/actions/postgresql-logs-lock-waits
@@ -170,6 +187,26 @@ jobs:
         run: |
           dotnet tool restore > /dev/null
           dotnet build "$HUNTED_TEST_PROJECT" --configuration Debug -p:CompzeRuntimeAsync=$RUNTIME_ASYNC
+
+      # The exactly-once throughput research (src/Compze.Tessaging/dev_docs/exactly-once-throughput-by-engine.md): what one
+      # commit costs the server, as it is set up, and on MySQL with each of its two flushes left out.
+      - name: What one commit costs
+        run: |
+          probe=dev_docs/Misc-Exploration/what-a-durable-commit-costs.cs
+          case "${{ matrix.persistence }}" in
+            MySql)
+              mysql_root="docker exec ${{ job.services.mysql.id }} mysql -uroot -pDevelopment!1"
+              for settings in "1 1" "1 0" "2 1" "1 1"; do
+                set -- $settings
+                $mysql_root -e "SET GLOBAL innodb_flush_log_at_trx_commit=$1; SET GLOBAL sync_binlog=$2" 2>/dev/null
+                dotnet run --file $probe -- mysql "Server=localhost;Uid=root;Pwd=Development!1;" 500 | tail -n 2
+              done ;;
+            PgSql)
+              docker exec ${{ job.services.postgres.id }} pg_test_fsync -s 2 -f /var/lib/postgresql/data/pg_test_fsync.out | head -n 20
+              dotnet run --file $probe -- pgsql "Host=localhost;Username=postgres;Password=Development!1;Database=postgres" 500 | tail -n 2 ;;
+            MsSql)
+              dotnet run --file $probe -- mssql "Data Source=localhost;Initial Catalog=master;User Id=sa;Password=Development!1;TrustServerCertificate=True" 500 | tail -n 2 ;;
+          esac
 
       - name: Hunt
         env:
@@ -248,6 +285,10 @@ jobs:
               cat "run-$run.log"
               if [ -f "$RUNNER_TEMP/dbpool-service.log" ]; then echo "----- the DbPool service's log -----"; tail -n 100 "$RUNNER_TEMP/dbpool-service.log"; fi
             fi
+            echo "Run $run, exactly-once tessages a second:"
+            for trx in TestResults/run-$run/*.trx; do
+              python3 -c "import sys, re, xml.etree.ElementTree as t; ns = {'t': 'http://microsoft.com/schemas/VisualStudio/TeamTest/2010'}; [print('  ' + (re.search(r'handled a second: (\d+)', r.findtext('t:Output/t:StdOut', '', ns)) or [None, '?'])[1].rjust(6), r.get('testName').split('ExactlyOnceThroughputPerformanceTests.')[-1][:60]) for r in t.parse(sys.argv[1]).getroot().iterfind('.//t:UnitTestResult', ns)]" "$trx"
+            done
             # A slow test that passes prints nothing of its own: the slowest of each run, with when they ran.
             pwsh -NoProfile -File .github/scripts/Show-SlowestTests.ps1 -Directory "TestResults/run-$run" -Top "$SLOWEST_TESTS_PER_RUN"
           done
