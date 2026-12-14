@@ -21,25 +21,30 @@ public class OrderOfHandlingThroughputMeasurements : UniversalTestBase
 
    KeyedSenderAndReceiver? _pair;
 
-   [PCT] public Task Handler_waiting_0_ms__AsAdmitted() => MeasureAsync(OrderOfHandling.AsAdmitted, keys: 100, handlerWorkMilliseconds: 0);
-   [PCT] public Task Handler_waiting_0_ms__with_a_partitioner_that_declines() => MeasureAsync(OrderOfHandling.PartitionerThatDeclines, keys: 100, handlerWorkMilliseconds: 0);
-   [PCT] public Task Handler_waiting_0_ms__None() => MeasureAsync(OrderOfHandling.None, keys: 100, handlerWorkMilliseconds: 0);
-   [PCT] public Task Handler_waiting_0_ms__PerKey_with_100_keys() => MeasureAsync(OrderOfHandling.PerKey, keys: 100, handlerWorkMilliseconds: 0);
+   ///<summary>More keys than the inbox handles tessages at once, and few enough for each to get several tevents in a round.</summary>
+   static int ManyKeys => TestEnv.SqlLayer.ValueFor(mySql: 25, pgSql: 100, msSql: 100);
 
-   [PCT] public Task Handler_waiting_5_ms__AsAdmitted() => MeasureAsync(OrderOfHandling.AsAdmitted, keys: 100, handlerWorkMilliseconds: 5);
-   [PCT] public Task Handler_waiting_5_ms__PerKey_with_100_keys() => MeasureAsync(OrderOfHandling.PerKey, keys: 100, handlerWorkMilliseconds: 5);
+   [PCT] public Task Handler_waiting_0_ms__AsAdmitted() => MeasureAsync(OrderOfHandling.AsAdmitted, ManyKeys, handlerWorkMilliseconds: 0);
+   [PCT] public Task Handler_waiting_0_ms__with_a_partitioner_that_declines() => MeasureAsync(OrderOfHandling.PartitionerThatDeclines, ManyKeys, handlerWorkMilliseconds: 0);
+   [PCT] public Task Handler_waiting_0_ms__None() => MeasureAsync(OrderOfHandling.None, ManyKeys, handlerWorkMilliseconds: 0);
+   [PCT] public Task Handler_waiting_0_ms__PerKey_with_many_keys() => MeasureAsync(OrderOfHandling.PerKey, ManyKeys, handlerWorkMilliseconds: 0);
 
-   [PCT] public Task Handler_waiting_20_ms__AsAdmitted() => MeasureAsync(OrderOfHandling.AsAdmitted, keys: 100, handlerWorkMilliseconds: 20);
-   [PCT] public Task Handler_waiting_20_ms__None() => MeasureAsync(OrderOfHandling.None, keys: 100, handlerWorkMilliseconds: 20);
+   [PCT] public Task Handler_waiting_5_ms__AsAdmitted() => MeasureAsync(OrderOfHandling.AsAdmitted, ManyKeys, handlerWorkMilliseconds: 5);
+   [PCT] public Task Handler_waiting_5_ms__PerKey_with_many_keys() => MeasureAsync(OrderOfHandling.PerKey, ManyKeys, handlerWorkMilliseconds: 5);
+
+   [PCT] public Task Handler_waiting_20_ms__AsAdmitted() => MeasureAsync(OrderOfHandling.AsAdmitted, ManyKeys, handlerWorkMilliseconds: 20);
+   [PCT] public Task Handler_waiting_20_ms__None() => MeasureAsync(OrderOfHandling.None, ManyKeys, handlerWorkMilliseconds: 20);
    [PCT] public Task Handler_waiting_20_ms__PerKey_with_1_key() => MeasureAsync(OrderOfHandling.PerKey, keys: 1, handlerWorkMilliseconds: 20);
    [PCT] public Task Handler_waiting_20_ms__PerKey_with_4_keys() => MeasureAsync(OrderOfHandling.PerKey, keys: 4, handlerWorkMilliseconds: 20);
    [PCT] public Task Handler_waiting_20_ms__PerKey_with_20_keys() => MeasureAsync(OrderOfHandling.PerKey, keys: 20, handlerWorkMilliseconds: 20);
-   [PCT] public Task Handler_waiting_20_ms__PerKey_with_100_keys() => MeasureAsync(OrderOfHandling.PerKey, keys: 100, handlerWorkMilliseconds: 20);
+   [PCT] public Task Handler_waiting_20_ms__PerKey_with_many_keys() => MeasureAsync(OrderOfHandling.PerKey, ManyKeys, handlerWorkMilliseconds: 20);
+   [PCT] public Task Handler_waiting_20_ms__PerKey_with_many_keys_and_1_in_100_declined() => MeasureAsync(OrderOfHandling.PerKey, ManyKeys, handlerWorkMilliseconds: 20, oneInThisManyIsDeclinedByThePartitioner: 100);
+   [PCT] public Task Handler_waiting_20_ms__PerKey_with_many_keys_and_1_in_10_declined() => MeasureAsync(OrderOfHandling.PerKey, ManyKeys, handlerWorkMilliseconds: 20, oneInThisManyIsDeclinedByThePartitioner: 10);
 
-   [PCT] public Task Handler_waiting_100_ms__None() => MeasureAsync(OrderOfHandling.None, keys: 100, handlerWorkMilliseconds: 100);
-   [PCT] public Task Handler_waiting_100_ms__PerKey_with_100_keys() => MeasureAsync(OrderOfHandling.PerKey, keys: 100, handlerWorkMilliseconds: 100);
+   [PCT] public Task Handler_waiting_100_ms__None() => MeasureAsync(OrderOfHandling.None, ManyKeys, handlerWorkMilliseconds: 100);
+   [PCT] public Task Handler_waiting_100_ms__PerKey_with_many_keys() => MeasureAsync(OrderOfHandling.PerKey, ManyKeys, handlerWorkMilliseconds: 100);
 
-   async Task MeasureAsync(OrderOfHandling order, int keys, int handlerWorkMilliseconds)
+   async Task MeasureAsync(OrderOfHandling order, int keys, int handlerWorkMilliseconds, int oneInThisManyIsDeclinedByThePartitioner = 0)
    {
       var handlerWork = TimeSpan.FromMilliseconds(handlerWorkMilliseconds);
       _pair = new KeyedSenderAndReceiver(order);
@@ -47,14 +52,15 @@ public class OrderOfHandlingThroughputMeasurements : UniversalTestBase
 
       await _pair.PublishAndAwaitTheirHandlingAsync(tevents: keys, keys, TimeSpan.Zero); //Warmup
 
-      var round = await _pair.PublishAndAwaitTheirHandlingAsync(TeventsForARoundOfAFewSeconds(), keys, handlerWork);
+      var round = await _pair.PublishAndAwaitTheirHandlingAsync(TeventsForARoundOfAFewSeconds(), keys, handlerWork, oneInThisManyIsDeclinedByThePartitioner);
 
       TestContext.Current.TestOutputHelper!.WriteLine(
-         $"MEASURED|{TestEnv.SqlLayer}|{order}|keys {round.Keys}|handler asked to wait {handlerWorkMilliseconds} ms|handler took {round.MeanHandlerTime.TotalMilliseconds:F1} ms|{round.Tevents} tevents"
+         $"MEASURED|{TestEnv.SqlLayer}|{order}|keys {round.Keys}|declined 1 in {oneInThisManyIsDeclinedByThePartitioner}|handler asked to wait {handlerWorkMilliseconds} ms|handler took {round.MeanHandlerTime.TotalMilliseconds:F1} ms|{round.Tevents} tevents"
        + $"|published in {round.Published.TotalMilliseconds:F0} ms|handled in {round.Handled.TotalMilliseconds:F0} ms|published a second {round.Tevents / round.Published.TotalSeconds:F0}|handled a second {round.Tevents / round.Handled.TotalSeconds:F0}"
-       + $"|most handled at once {round.MostHandledAtOnce}|handled out of their key's order {round.HandledOutOfTheirKeysOrder}");
+       + $"|most handled at once {round.MostHandledAtOnce}|handled out of their key's order {round.HandledOutOfTheirKeysOrder}|handled beside one the partitioner declined {round.HandledBesideOneThePartitionerDeclined}");
 
       if(order != OrderOfHandling.None) round.HandledOutOfTheirKeysOrder.Must().Be(0);
+      if(order == OrderOfHandling.PerKey) round.HandledBesideOneThePartitionerDeclined.Must().Be(0);
       round.MostHandledAtOnce.Must().BeLessThanOrEqualTo(MostHandlingsAtOnceIn(order, keys));
       return;
 
@@ -64,7 +70,8 @@ public class OrderOfHandlingThroughputMeasurements : UniversalTestBase
          var aPairDeliversASecond = TestEnv.SqlLayer.ValueFor(mySql: 40, pgSql: 700, msSql: 600);
          var handledASecond = handlerWorkMilliseconds == 0
                                  ? aPairDeliversASecond
-                                 : Math.Min(aPairDeliversASecond, MostHandlingsAtOnceIn(order, keys) * 1000 / (handlerWorkMilliseconds + 12));
+                                 : Math.Min(aPairDeliversASecond, MostHandlingsAtOnceIn(order, keys) * 1000 / (handlerWorkMilliseconds + 2));
+         if(oneInThisManyIsDeclinedByThePartitioner != 0) handledASecond = Math.Min(handledASecond, 20 * oneInThisManyIsDeclinedByThePartitioner);
          return Math.Max(keys, (int)(handledASecond * 2.5));
       }
    }

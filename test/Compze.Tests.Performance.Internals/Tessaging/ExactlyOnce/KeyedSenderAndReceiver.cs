@@ -27,6 +27,8 @@ class KeyedSenderAndReceiver : IAsyncDisposable
    int _handled;
    int _handledOutOfTheirKeysOrder;
    int _handlingNow;
+   int _handlingNowOfThoseThePartitionerDeclines;
+   int _handledBesideOneThePartitionerDeclined;
    int _mostHandledAtOnce;
    long _handlerTicks;
    TaskCompletionSource _allHandled = new();
@@ -48,14 +50,17 @@ class KeyedSenderAndReceiver : IAsyncDisposable
    }
 
    ///<summary>Has the Sender publish <paramref name="tevents"/> tevents, spread evenly over <paramref name="keys"/> keys, whose<br/>
-   /// handler waits for <paramref name="handlerWork"/>, and completes once the Receiver has handled them all.</summary>
-   internal async Task<Round> PublishAndAwaitTheirHandlingAsync(int tevents, int keys, TimeSpan handlerWork)
+   /// handler waits for <paramref name="handlerWork"/>, and completes once the Receiver has handled them all. Of each key's tevents,<br/>
+   /// every one whose number divides evenly by <paramref name="oneInThisManyIsDeclinedByThePartitioner"/> is one the Receiver's<br/>
+   /// ordering partitioner declines: none when that is 0.</summary>
+   internal async Task<Round> PublishAndAwaitTheirHandlingAsync(int tevents, int keys, TimeSpan handlerWork, int oneInThisManyIsDeclinedByThePartitioner = 0)
    {
       var teventsOfEachKey = Math.Max(1, tevents / keys);
       var keysOfEachPublisher = 1.Through(keys).Select(_ => Guid.NewGuid()).Chunk(Math.Max(1, (int)Math.Ceiling((double)keys / PublishersAtOnce))).ToArray();
       var total = teventsOfEachKey * keys;
 
       _handledOutOfTheirKeysOrder = 0;
+      _handledBesideOneThePartitionerDeclined = 0;
       _mostHandledAtOnce = 0;
       _handlerTicks = 0;
       _allHandled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -67,21 +72,30 @@ class KeyedSenderAndReceiver : IAsyncDisposable
       await _allHandled.Task.WaitAsync(TimeSpan.FromSeconds(60));
       var handled = Stopwatch.GetElapsedTime(started);
 
-      return new Round(total, keys, handlerWork, published, handled, _mostHandledAtOnce, _handledOutOfTheirKeysOrder,
+      return new Round(total, keys, handlerWork, published, handled, _mostHandledAtOnce, _handledOutOfTheirKeysOrder, _handledBesideOneThePartitionerDeclined,
                        meanHandlerTime: Stopwatch.GetElapsedTime(0, Volatile.Read(ref _handlerTicks) / total));
 
       async Task PublishTheTeventsOfItsKeysAsync(Guid[] itsKeys)
       {
          for(var number = 1; number <= teventsOfEachKey; number++)
             foreach(var key in itsKeys)
-               await _sendersTeventPublisher.PublishAsync(new KeyedThroughputTevent(key, number, (int)handlerWork.TotalMilliseconds));
+               await _sendersTeventPublisher.PublishAsync(new KeyedThroughputTevent(key, number, (int)handlerWork.TotalMilliseconds,
+                                                                                    isDeclinedByThePartitioner: oneInThisManyIsDeclinedByThePartitioner != 0 && number % oneInThisManyIsDeclinedByThePartitioner == 0));
       }
    }
 
    async Task HandleAsync(IKeyedThroughputTevent tevent, CancellationToken cancellationToken)
    {
       var began = Stopwatch.GetTimestamp();
-      InterlockedMax(ref _mostHandledAtOnce, Interlocked.Increment(ref _handlingNow));
+      var handlingNow = Interlocked.Increment(ref _handlingNow);
+      InterlockedMax(ref _mostHandledAtOnce, handlingNow);
+      //One the partitioner declines is handled alone: no other is handled while it is.
+      if(tevent.IsDeclinedByThePartitioner)
+      {
+         Interlocked.Increment(ref _handlingNowOfThoseThePartitionerDeclines);
+         if(handlingNow != 1) Interlocked.Increment(ref _handledBesideOneThePartitionerDeclined);
+      } else if(Volatile.Read(ref _handlingNowOfThoseThePartitionerDeclines) != 0) Interlocked.Increment(ref _handledBesideOneThePartitionerDeclined);
+
       try
       {
          if(tevent.HandlerWorkMilliseconds > 0) await Task.Delay(tevent.HandlerWorkMilliseconds, cancellationToken);
@@ -91,6 +105,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
       }
       finally
       {
+         if(tevent.IsDeclinedByThePartitioner) Interlocked.Decrement(ref _handlingNowOfThoseThePartitionerDeclines);
          Interlocked.Decrement(ref _handlingNow);
          Interlocked.Add(ref _handlerTicks, Stopwatch.GetTimestamp() - began);
       }
@@ -126,7 +141,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
    }
 
    ///<summary>What one round of publishing and handling measured.</summary>
-   internal class Round(int tevents, int keys, TimeSpan handlerWork, TimeSpan published, TimeSpan handled, int mostHandledAtOnce, int handledOutOfTheirKeysOrder, TimeSpan meanHandlerTime)
+   internal class Round(int tevents, int keys, TimeSpan handlerWork, TimeSpan published, TimeSpan handled, int mostHandledAtOnce, int handledOutOfTheirKeysOrder, int handledBesideOneThePartitionerDeclined, TimeSpan meanHandlerTime)
    {
       internal int Tevents { get; } = tevents;
       internal int Keys { get; } = keys;
@@ -142,6 +157,9 @@ class KeyedSenderAndReceiver : IAsyncDisposable
 
       ///<summary>How many tevents the handler got before the tevent of the same key published before it.</summary>
       internal int HandledOutOfTheirKeysOrder { get; } = handledOutOfTheirKeysOrder;
+
+      ///<summary>How many times a tevent was handled at the same time as one the Receiver's ordering partitioner declined.</summary>
+      internal int HandledBesideOneThePartitionerDeclined { get; } = handledBesideOneThePartitionerDeclined;
 
       ///<summary>How long the handler took on average, its wait included.</summary>
       internal TimeSpan MeanHandlerTime { get; } = meanHandlerTime;
@@ -180,7 +198,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
          switch(_order)
          {
             case OrderOfHandling.PerKey:
-               endpoint.PartitionTheHandlingOrderBy(tessage => tessage is IKeyedThroughputTevent keyed ? keyed.Key : null);
+               endpoint.PartitionTheHandlingOrderBy(tessage => tessage is IKeyedThroughputTevent { IsDeclinedByThePartitioner: false } keyed ? keyed.Key : null);
                break;
             case OrderOfHandling.PartitionerThatDeclines:
                endpoint.PartitionTheHandlingOrderBy(_ => null);
