@@ -414,8 +414,9 @@ The handler waiting 20 ms, and publishing an exactly-once tevent of its own to a
 | per key, 100 keys | nothing | 880 to 910 | 940 to 960 | 490 |
 | | once it has waited | 720 | 850 to 860 | 460 |
 | | before it waits | 49 | 48 to 49 | 48 |
-| `None` | once it has waited | | 870 | |
-| | before it waits | 47 | 49 | |
+| `None` | nothing | 880 to 920 | 630 to 940 | 400 |
+| | once it has waited | 380 to 570 | 870 | |
+| | before it waits | 47 to 49 | 49 | |
 | `AsAdmitted` | before it waits | 47 | 47 to 48 | 44 |
 
 ### What the numbers say
@@ -434,7 +435,8 @@ The handler waiting 20 ms, and publishing an exactly-once tevent of its own to a
 - **A declined tessage costs what it should:** each one waits for what is ahead of it and holds up what is behind. One
   in 100 took about a quarter off, and one in 10 left 5 times `AsAdmitted`.
 - **A handler that publishes before it works gains nothing,** from order per key or from `HandlingOrder.None`: 47 to 49
-  a second, as with `AsAdmitted`. One that publishes last loses a tenth to a fifth.
+  a second, as with `AsAdmitted`. One that publishes last loses a tenth on SQL Server, and on PostgreSQL a fifth to a
+  half, in rounds that differed more than the others.
 
 ## Part 2, delivery per key, as far as the measurements judge it
 
