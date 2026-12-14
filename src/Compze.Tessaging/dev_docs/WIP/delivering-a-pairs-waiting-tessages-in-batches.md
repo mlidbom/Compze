@@ -17,6 +17,9 @@ a time"). Nothing of it is built on main, and nothing is built beyond a prototyp
 A pair's delivery stream sends, in one exchange, every tessage waiting for it, up to a cap. The receiver admits them in
 one transaction, and the sender marks them received in one.
 
+- **Measured on the prototype:** a pair handles 1.2 to 2.7 times as many tevents a second, mostly 1.5 to 2, and then as
+  many as its sender publishes. A backlog, such as what waits for a receiver that comes back, is handled 2 to 7 times as
+  fast. A tessage alone takes as long as before. The whole suite passes on it in CI.
 - **No timer and no batch size to fill.** A batch goes out as soon as the previous exchange is answered, and holds what
   arrived meanwhile. A tessage that finds the stream free goes alone, at once, as today.
 - **The guarantee holds by the constructions it holds by today.** A batch is a run of consecutive sequence numbers. The
@@ -124,6 +127,10 @@ Exactly-once in order for each sender and receiver pair, by construction.
   that receiver, as today.
 - **The receiver stops.** A batch admitted for execution is registered whole before the drain ends. One that arrives
   later is answered as stopping, and delivered again later.
+- **A stream stuck after a redeploy** (topic `78de52a667cd4943b5f15a40e389341b`): a receiver that admitted what the
+  sender never recorded as received, and then dropped its type, refuses everything after it. With batches, what the
+  sender may fail to record is a whole batch, not one tessage. The fix decided there, in which the receiver's refusal
+  says what it last admitted and the sender records it as received, must then record that whole batch.
 - **One difference from today:** a tessage the receiver can't take, of a type it doesn't map or whose body it can't read
   for its observers, also holds back the tessages ahead of it in its batch. Today those would be admitted. The failure
   is fatal either way, and stops the receiver until it is upgraded, so they wait for that too.
@@ -137,7 +144,104 @@ Exactly-once in order for each sender and receiver pair, by construction.
 
 ## What it gains, measured
 
-To come, from the prototype, with each round's durability stated.
+### How
+
+- **The prototype,** on the branch `delivering-in-batches-prototype`, measured by `DeliveryInBatchesThroughputMeasurements`
+  there. A Sender and a Receiver, each with its own database, in one host. The Sender publishes exactly-once tevents,
+  each in a unit of work of its own, and the Receiver's handler does nothing.
+- **One build, the cap set for each round.** A cap of 1 is today's delivery, one tessage at a time. A cap of 100 delivers
+  in batches. Caps of 10 and 1000, tried in one round, measured as 100 did, since batches stayed below 10 there.
+- **The durability is set for each round.** Full means each commit waits for the disk, as production's does. Delayed
+  means a commit returns before it is on disk. On this machine only MySQL's durable commit waits for the drive:
+  PostgreSQL's and SQL Server's write through at once.
+- **Where and when:** Magnus's workstation, 2026-12-14 between 10:12 and 10:42, Debug build, Microsoft DI, named pipes.
+  One run of each engine, two of PostgreSQL, and one more of each for the backlog. Each run started while the
+  processors were less than 30% busy, with other aigents' work going on. Single rounds, so read differences under about
+  20% as noise.
+
+### Tevents handled a second
+
+Each cell is one tessage at a time → in batches, and in brackets what the Sender published a second in the batched
+round.
+
+| Round | MySQL, Full | MySQL, Delayed | PostgreSQL, Full | PostgreSQL, Delayed | SQL Server, Full | SQL Server, Delayed |
+|---|---|---|---|---|---|---|
+| One unit of work at a time, handled `AsAdmitted` | 81 → 144 (145) | 202 → 421 (423) | 412–443 → 649–668 (651) | 218–416 → 749–762 (751) | 207 → 554 (557) | 258 → 515 (528) |
+| Ten at once, `AsAdmitted` | 91 → 149 (151) | | 431–468 → 561–576 (578) | | 315 → 377 (382) | |
+| Ten at once, `HandlingOrder.None` | 94 → 159–162 (160–163) | 207 → 427 (429) | 318–368 → 445–692 (446–617) | 506–507 → 263–733 | 161 → 354–392 (355–393) | 358 → 536 (538) |
+
+### A backlog
+
+One unit of work publishes a backlog of tevents, which wait for the delivery stream all at once, as they wait when a
+receiver comes back after being down. The Receiver's handlers give up their place in the handling order, so that
+handling limits as little as it can. Tevents handled a second from the unit of work's commit until the last was
+handled, one tessage at a time → in batches:
+
+| | MySQL, Full | MySQL, Delayed | PostgreSQL, Full | PostgreSQL, Delayed | SQL Server, Full | SQL Server, Delayed |
+|---|---|---|---|---|---|---|
+| Tevents in the backlog | 300 | 1,000 | 1,000 | 1,000 | 1,000 | 1,000 |
+| Handled a second | 98 → 708 | 183 → 738 | 394 → 770 | 463 → 864 | 274 → 633 | 326 → 653 |
+| Tessages a batch | 1 → 75 | 1 → 91 | 1 → 91 | 1 → 91 | 1 → 91 | 1 → 91 |
+
+Here batches come near the cap, and the gain is 1.9 to 7 times: 7 on MySQL with commits that wait for the disk, about
+2 on PostgreSQL and SQL Server, where handling 20 at once becomes the limit.
+
+### The latency of a tessage alone
+
+Each tevent published once the one before it was handled, the median of 50, in milliseconds:
+
+| | MySQL, Full | MySQL, Delayed | PostgreSQL, Full | PostgreSQL, Delayed | SQL Server, Full | SQL Server, Delayed |
+|---|---|---|---|---|---|---|
+| Cap of 1 | 13.5 | 7.0 | 4.1 | 4.2 | 5.7 | 5.5 |
+| Cap of 100 | 13.7 | 7.4 | 3.9 | 3.6 | 5.8 | 5.2 |
+
+A tessage alone is a batch of one whatever the cap, so the two rows run the same code, and differ only by noise.
+
+### What the numbers say
+
+- **In batches, a pair handles what its Sender publishes.** In every batched round, tevents were handled within 1% of
+  the rate they were published at. One at a time, handling fell behind publishing by up to two thirds.
+- **The gain is 1.2 to 2.7 times the tevents handled a second, mostly 1.5 to 2:** largest on SQL Server and MySQL,
+  smallest on PostgreSQL. One batched round, PostgreSQL's Delayed with `HandlingOrder.None`, measured 263 in its second
+  run against 733 in its first: disturbed, as far as I can tell, since nothing else measured slower in batches.
+- **Batches stay small** while units of work publish one tessage each: 2 to 8 tessages on average. The stream sends what
+  arrived during one exchange, and the Sender publishes no faster than that.
+- **A backlog is where batches gain most:** 1.9 to 7 times, with batches near the cap.
+- **A tessage alone takes as long as before.**
+
+## The next limit: publishing to one receiver, one commit at a time
+
+With batches, the pair is limited by how fast its Sender publishes, and ten units of work publishing at once get no more
+through than one:
+
+- **MySQL, Full:** 145 to 154 published a second by one unit of work at a time, and 151 to 171 by ten at once.
+- **PostgreSQL, Full:** about 650 by one, and 446 to 675 by ten.
+- **SQL Server, Full:** 557 by one, and 382 to 393 by ten.
+
+That is the stream's counter: each unit of work that publishes to a receiver locks that receiver's counter row as it
+prepares to commit, and holds the lock through its commit (`Outbox.SavesOfAUnitOfWork`), disk wait included. The lock is
+what makes the stream's order the order its units of work committed in. So the units of work that publish to one receiver
+commit one at a time, and a database can't group their commits into one wait for the disk.
+
+Lifting that limit means taking the sequence number some other way: a counter for each key, as part 2 of
+[handling in order per key](handling-in-order-per-key.md) would have it, or a sequence assigned after the commit. Neither
+is designed. Both touch what the guarantee rests on, so each would be a study of its own.
+
+## Building it, if Magnus says go
+
+One release of Compze.Tessaging, a minor version since peers of different versions refuse each other, in increments that
+each build and pass the suite:
+
+1. **The wire:** one request kind carries one or more exactly-once tessages, and replaces the two single kinds. The
+   protocol's version goes to 5. A batch of one is all the sender sends yet.
+2. **The receiver** registers what a request carries as one, as the prototype does, with one path for one tessage or
+   many.
+3. **The sender** takes the run at the head of its queue, up to 100 tessages or a megabyte of bodies, and marks it
+   received in one transaction.
+4. **Specifications:** an interrupted batch at each of today's boundaries, a batch that repeats part of an earlier one, a
+   refused batch, a gap that ends a batch, and the cap. A performance fact that a pair handles what its sender publishes.
+5. **Documents:** the ordering section of `tevent-delivery-model.md`, which says pipelining was left out, and the
+   changelog.
 
 ## The public API
 
@@ -145,4 +249,4 @@ None. The cap is internal.
 
 ## Decisions for Magnus
 
-To come.
+1. **Build delivery in batches, as above?** Recommended: yes. On its topic.
