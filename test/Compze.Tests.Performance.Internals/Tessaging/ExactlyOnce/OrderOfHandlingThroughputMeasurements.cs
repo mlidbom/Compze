@@ -44,6 +44,8 @@ public class OrderOfHandlingThroughputMeasurements : UniversalTestBase
    [PCT] public Task Handler_waiting_20_ms__PerKey_with_many_keys__publishing_before_it_waits() => MeasureAsync(OrderOfHandling.PerKey, ManyKeys, handlerWorkMilliseconds: 20, handlerPublishes: HandlerPublishes.BeforeItWaits);
    [PCT] public Task Handler_waiting_20_ms__PerKey_with_many_keys__publishing_after_it_has_waited() => MeasureAsync(OrderOfHandling.PerKey, ManyKeys, handlerWorkMilliseconds: 20, handlerPublishes: HandlerPublishes.AfterItHasWaited);
    [PCT] public Task Handler_waiting_20_ms__AsAdmitted__publishing_before_it_waits() => MeasureAsync(OrderOfHandling.AsAdmitted, ManyKeys, handlerWorkMilliseconds: 20, handlerPublishes: HandlerPublishes.BeforeItWaits);
+   [PCT] public Task Handler_waiting_20_ms__None__publishing_before_it_waits() => MeasureAsync(OrderOfHandling.None, ManyKeys, handlerWorkMilliseconds: 20, handlerPublishes: HandlerPublishes.BeforeItWaits);
+   [PCT] public Task Handler_waiting_20_ms__None__publishing_after_it_has_waited() => MeasureAsync(OrderOfHandling.None, ManyKeys, handlerWorkMilliseconds: 20, handlerPublishes: HandlerPublishes.AfterItHasWaited);
 
    [PCT] public Task Handler_waiting_100_ms__None() => MeasureAsync(OrderOfHandling.None, ManyKeys, handlerWorkMilliseconds: 100);
    [PCT] public Task Handler_waiting_100_ms__PerKey_with_many_keys() => MeasureAsync(OrderOfHandling.PerKey, ManyKeys, handlerWorkMilliseconds: 100);
