@@ -37,15 +37,21 @@ partial class PgSqlOutboxSqlLayer
                 .Append(";\n");
             for(var receiver = 0; receiver < tessage.ReceiverEndpointIds.Count; receiver++) command.AddParameter($"Receiver_{index}_{receiver}", tessage.ReceiverEndpointIds[receiver].Value);
          }
+         //The try for the lock is a statement of its own, before the numbering's, as a round's wait is: see NumberInOneCommandAsync.
+         text.Append($"SELECT set_config('{GotTheLock}', (SELECT COUNT(*) FROM (SELECT 1 FROM {_tables.OutboxDeliveryStreamCounters} WHERE {CounterTable.EndpointId} = @NumberingsLock FOR UPDATE SKIP LOCKED) locked)::text, true);\n");
          return text.ToString();
       }, numberingsLock, most, cancellationToken).caf();
    }
 
    ///<remarks>The wait for the numbering's lock is a statement of its own, before the numbering's: the numbering's statement reads from a<br/>
    /// snapshot taken as it starts, which must be after the lock is held, or it would read as unnumbered rows that the lock's last holder<br/>
-   /// numbered.</remarks>
+   /// numbered, and number them again. A unit of work's try for the lock is a statement of its own for the same reason: a holder that<br/>
+   /// commits between the snapshot and the try would leave the lock free to a numbering that doesn't see its numbers.</remarks>
    public async Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> NumberInOneCommandAsync(EndpointId numberingsLock, int most, CancellationToken cancellationToken) =>
-      (await NumberAsync(_ => $"SELECT 1 FROM {_tables.OutboxDeliveryStreamCounters} WHERE {CounterTable.EndpointId} = @NumberingsLock FOR UPDATE;\n", numberingsLock, most, cancellationToken).caf())!;
+      (await NumberAsync(_ => $"SELECT 1 FROM {_tables.OutboxDeliveryStreamCounters} WHERE {CounterTable.EndpointId} = @NumberingsLock FOR UPDATE;\nSELECT set_config('{GotTheLock}', '1', true);\n", numberingsLock, most, cancellationToken).caf())!;
+
+   ///<summary>The setting, local to the transaction, by which the statement that takes the numbering's lock tells the numbering's whether it did.</summary>
+   const string GotTheLock = "compze.numbering_got_the_lock";
 
    ///<summary>Runs, in one command, what <paramref name="before"/> adds, then the numbering, which takes the numbering's lock unless another<br/>
    /// transaction holds it. Null when it didn't get the lock.</summary>
@@ -59,7 +65,7 @@ partial class PgSqlOutboxSqlLayer
             command.SetCommandText(
                        $"""
                         {statementsBefore}
-                        WITH got AS MATERIALIZED (SELECT 1 FROM {counters} WHERE {CounterTable.EndpointId} = @NumberingsLock FOR UPDATE SKIP LOCKED),
+                        WITH got AS MATERIALIZED (SELECT 1 WHERE current_setting('{GotTheLock}') = '1'),
                         bound AS (SELECT COALESCE(MAX(m.{TessageTable.GeneratedId}), 0) AS b
                                   FROM {_tables.OutboxTessageDispatching} d INNER JOIN {_tables.OutboxTessages} m ON m.{TessageTable.TessageId} = d.{DispatchingTable.TessageId}
                                   WHERE d.{DispatchingTable.DeliveryStreamSequenceNumber} IS NULL AND d.{DispatchingTable.IsStranded} = false AND EXISTS (SELECT 1 FROM got)),
