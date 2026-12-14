@@ -12,6 +12,8 @@ function C-Delete-Project {
     3. Deletes the entire project directory
     4. Runs C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders to clean up exclusions
     5. Runs C-FlexRef-Sync, so FlexRef's properties, conditions and NCrunch solutions no longer name the project
+    6. Runs C-Clean, a deep clean of the whole solution, so that stale obj and bin folders cause no duplicate assembly
+       attribute errors
     
     WARNING: This is a destructive operation that deletes all files in the project directory.
     
@@ -23,6 +25,10 @@ function C-Delete-Project {
     
     .PARAMETER SolutionPath
     Path to the main solution file (defaults to Compze.AllProjects.slnx)
+
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes its C-Clean uses, which runs dotnet clean on the whole solution: C-Clean's -MaxCpuCount. By
+    default 8, or one for each logical processor on a machine with fewer.
     
     .EXAMPLE
     C-Delete-Project -Project Compze.Wiring.Testing
@@ -40,7 +46,9 @@ function C-Delete-Project {
         
         [string]$ReplaceReferencesWith,
         
-        [string]$SolutionPath
+        [string]$SolutionPath,
+
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
     
     # Set default solution path if not provided
@@ -117,5 +125,5 @@ function C-Delete-Project {
     
     # Step 7: Run C-Clean to remove all build artifacts
     # This prevents duplicate assembly attribute errors from stale obj/bin folders
-    C-Clean
+    C-Clean -MaxCpuCount $MaxCpuCount
 }

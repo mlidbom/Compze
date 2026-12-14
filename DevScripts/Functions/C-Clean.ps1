@@ -5,14 +5,19 @@ function C-Clean {
     Performs a deep clean of the Compze solution
     
     .DESCRIPTION
-    Performs a deep clean by running 'dotnet clean', with the MSBuild nodes and priority C-Build builds with, and then deleting all
-    \obj\ folders. With -FullGitReset, performs a full git clean after backing up TestUsingPluggableComponentCombinations.
+    Performs a deep clean of the whole solution, Compze.AllProjects.slnx, by running 'dotnet clean' on it, which runs MSBuild
+    on every project, with the MSBuild nodes and priority C-Build builds with, and then deleting all \obj\ folders. With
+    -FullGitReset, performs a full git clean after backing up TestUsingPluggableComponentCombinations.
     
     .PARAMETER FullGitReset
     When specified, performs a full git reset that removes all untracked files and directories.
     This will backup TestUsingPluggableComponentCombinations before running git clean.
     Requires a clean working tree (no uncommitted changes).
     
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes dotnet clean uses, as C-Build's -MaxCpuCount: by default 8, or one for each logical processor on
+    a machine with fewer. MSBuild keeps them for later builds unless the environment variable MSBUILDDISABLENODEREUSE is 1.
+
     .PARAMETER WhatIf
     Shows what would be deleted by git clean without actually deleting anything (only applies with -FullGitReset).
     
@@ -33,7 +38,8 @@ function C-Clean {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '')]
     param(
         [Parameter(Mandatory = $false)]
-        [switch]$FullGitReset
+        [switch]$FullGitReset,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
     
     # If FullGitReset with WhatIf, skip normal clean and just show git clean preview
@@ -85,7 +91,7 @@ function C-Clean {
     
     Push-Location $script:CompzeSrcRoot
     try {
-        dotnet clean $script:CompzeSolutionPath $script:ArgumentsThatKeepABuildToItsShareOfTheMachine | Out-Null
+        dotnet clean $script:CompzeSolutionPath (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) | Out-Null
         
         if ($LASTEXITCODE -ne 0) {
             Write-Warning "dotnet clean reported errors, but continuing..."

@@ -21,7 +21,7 @@ Then reload: `. $PROFILE`
 
 ### Build & Test Workflow
 
-C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor, and below normal priority (`-lowPriority`), so that the rest of the machine's work comes first. C-Test runs 8 test assemblies at once by default, which is no slower than more. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
+Every command that builds, packs or cleans the solution, such as C-Build, C-Pack, C-Clean, C-Test's build, C-Prepare-Release and C-Compare-PublicApi, builds with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor, and below normal priority (`-lowPriority`), so that the rest of the machine's work comes first. `-MaxCpuCount <n>` on each of them sets the node count. MSBuild keeps its nodes after a build, for the next to reuse, unless the environment variable `MSBUILDDISABLENODEREUSE` is `1`: `$env:MSBUILDDISABLENODEREUSE = '1'; C-Build -MaxCpuCount 4` builds with 4 nodes, which end with the build. C-Test runs 8 test assemblies at once by default, which is no slower than more. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
 
 - **C-Clean** - Performs a deep clean of the Compze solution
   - `-FullGitReset` - Performs full git reset, removes all untracked files (requires clean working tree, backs up TestUsingPluggableComponentCombinations)

@@ -21,6 +21,9 @@ function Get-PublicApiComparison {
     The projects to compare, by name, wildcards allowed. Defaults to the Compze projects under src with changed files: since
     the merge-base, or, with SinceRelease, the packages changed since their last release, and those never released.
 
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes each project's build uses: C-Build's -MaxCpuCount.
+
     .OUTPUTS
     One object:
     - Description: what was compared with what, as a sentence.
@@ -44,7 +47,8 @@ function Get-PublicApiComparison {
         [Parameter(ParameterSetName = 'SinceRelease', Mandatory = $true)]
         [switch]$SinceRelease,
         [string]$Head,
-        [string[]]$Projects
+        [string[]]$Projects,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
 
     $ErrorActionPreference = 'Stop'
@@ -156,7 +160,7 @@ function Get-PublicApiComparison {
         if ($existing.Count -eq 0) { return @{} }
 
         foreach ($project in $existing) {
-            $output = & dotnet build -c Debug -nologo -v q $script:ArgumentsThatKeepABuildToItsShareOfTheMachine (Join-Path $root "src/$project/$project.csproj") 2>&1
+            $output = & dotnet build -c Debug -nologo -v q (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) (Join-Path $root "src/$project/$project.csproj") 2>&1
             if ($LASTEXITCODE -ne 0) { throw "Building $project in $root failed:`n$($output -join "`n")" }
         }
 

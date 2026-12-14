@@ -17,6 +17,9 @@ function GitBisect-FindFirstBadCommit {
     
     .PARAMETER Iterations
     Number of times to run the test suite for each commit
+
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes each commit's clean and build use: C-Build's -MaxCpuCount
     
     .OUTPUTS
     None - Function continues until bisect completes
@@ -29,7 +32,8 @@ function GitBisect-FindFirstBadCommit {
     param(
         [string]$FailureText,
         [int]$MaxFailures,
-        [int]$Iterations
+        [int]$Iterations,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
     
     Write-Host "`nStarting automated bisect process..." -ForegroundColor Cyan
@@ -51,7 +55,7 @@ function GitBisect-FindFirstBadCommit {
         
         # Try to build
         Write-Host "Building..." -ForegroundColor Yellow
-        C-Build -Clean
+        C-Build -Clean -MaxCpuCount $MaxCpuCount
         
         if ($LASTEXITCODE -ne 0) {
             Write-Host "Build failed, marking as skip..." -ForegroundColor Yellow

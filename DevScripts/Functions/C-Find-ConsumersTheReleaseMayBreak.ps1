@@ -10,7 +10,8 @@ function C-Find-ConsumersTheReleaseMayBreak {
     internal, when the announcement had said that Deskmancer needed no change.
 
     The release is the packages whose version at the commit is not one released before it: each released package is
-    compared with its last release, as C-Compare-PublicApi -SinceRelease compares it, which builds them at both commits. A
+    compared with its last release, as C-Compare-PublicApi -SinceRelease compares it, which builds them, each with the
+    projects it references, at both commits, with -MaxCpuCount MSBuild nodes. A
     package never released before can break nothing, and is only named.
 
     What can break a consumer's build:
@@ -54,6 +55,11 @@ function C-Find-ConsumersTheReleaseMayBreak {
     .PARAMETER OutFile
     Where to write the report, as Markdown. Defaults to writing it to the output.
 
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes each package's build uses: C-Compare-PublicApi's -MaxCpuCount. By default 8, or one for each
+    logical processor on a machine with fewer. MSBuild keeps them for later builds unless the environment variable
+    MSBUILDDISABLENODEREUSE is 1.
+
     .EXAMPLE
     C-Find-ConsumersTheReleaseMayBreak -OutFile $env:TEMP\consumers-the-release-may-break.md
 
@@ -66,7 +72,8 @@ function C-Find-ConsumersTheReleaseMayBreak {
     param(
         [string]$Commit = 'HEAD',
         [string[]]$Repositories,
-        [string]$OutFile
+        [string]$OutFile,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
 
     $ErrorActionPreference = 'Stop'
@@ -266,7 +273,7 @@ function C-Find-ConsumersTheReleaseMayBreak {
     })
     $releasedBefore = @($released | Where-Object LastRelease)
 
-    $comparison = if ($releasedBefore.Count -gt 0) { Get-PublicApiComparison -SinceRelease -Head $commitId -Projects @($releasedBefore.PackageId) } else { $null }
+    $comparison = if ($releasedBefore.Count -gt 0) { Get-PublicApiComparison -SinceRelease -Head $commitId -Projects @($releasedBefore.PackageId) -MaxCpuCount $MaxCpuCount } else { $null }
     $changesOfEachPackage = @{}
     foreach ($package in $released) { $changesOfEachPackage[$package.PackageId] = @() }
     foreach ($project in @(if ($comparison) { $comparison.Projects })) { $changesOfEachPackage[$project.Project] = @(BreakingChangesOf $project) }

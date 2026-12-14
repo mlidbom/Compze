@@ -2,10 +2,11 @@
 function C-Build {
     <#
     .SYNOPSIS
-    Builds the Compze solution
-    
+    Builds the whole Compze solution
+
     .DESCRIPTION
-    Builds the Compze solution. Optionally performs a deep clean before building.
+    Builds the whole Compze solution, Compze.AllProjects.slnx: every project, in Debug. Optionally performs a deep clean
+    before building.
 
     After the build it says how many projects it compiled, and counts the warnings in every project, compiled or not, in its
     last line: "Warnings in all 110 projects: 0, of which this build reported 0." MSBuild reports a project's warnings only
@@ -15,10 +16,10 @@ function C-Build {
     whose last compile left no error log, such as one by a build of a commit from before ErrorLog was set, is named, and
     the count says it leaves that project out: C-Build -Clean compiles every project again.
 
-    Builds with 8 MSBuild nodes (-maxCpuCount:8), or one for each logical processor on a machine with fewer, where dotnet
-    by default starts one for each logical processor: on a machine with more, 8 build no slower, and take less of its
-    processor time. dev_docs/msbuild-node-counts-of-builds-and-test-runs.md has the measurements. MSBuild and its nodes run
-    below normal priority (-lowPriority), so that the rest of the machine's work comes first.
+    Builds with 8 MSBuild nodes (-maxCpuCount:8), or one for each logical processor on a machine with fewer, unless given
+    -MaxCpuCount, where dotnet by default starts one for each logical processor: on a machine with more, 8 build no slower,
+    and take less of its processor time. dev_docs/msbuild-node-counts-of-builds-and-test-runs.md has the measurements.
+    MSBuild and its nodes run below normal priority (-lowPriority), so that the rest of the machine's work comes first.
 
     Before building it fails on a broken solution structure (C-Validate-SolutionStructure), such as a solution file that
     names a project file that doesn't exist.
@@ -39,12 +40,25 @@ function C-Build {
     This will backup TestUsingPluggableComponentCombinations before running git clean.
     Requires a clean working tree (no uncommitted changes). Implies -Clean.
     
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes the build uses, and the clean before it, passed to MSBuild as -maxCpuCount: by default 8, or one
+    for each logical processor on a machine with fewer. Fewer leave more of the machine to its other work, such as when
+    the machine's scheduler allows a build only so many.
+
+    MSBuild keeps its nodes after the build, for the next build to reuse, unless the environment variable
+    MSBUILDDISABLENODEREUSE is 1: set it, as $env:MSBUILDDISABLENODEREUSE = '1', for a build that leaves no nodes behind,
+    such as an aigent's on a machine that others' work shares.
+
     .PARAMETER WhatIf
     Shows what would be deleted by git clean without actually deleting anything (only applies with -FullGitReset).
-    
+
     .EXAMPLE
     C-Build
     Builds the solution
+
+    .EXAMPLE
+    $env:MSBUILDDISABLENODEREUSE = '1'; C-Build -MaxCpuCount 4
+    Builds the solution with 4 MSBuild nodes, which end with the build
     
     .EXAMPLE
     C-Build -NoBuild
@@ -68,7 +82,8 @@ function C-Build {
     param(
         [switch]$NoBuild,
         [switch]$Clean,
-        [switch]$FullGitReset
+        [switch]$FullGitReset,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
     
     # If NoBuild is specified, return immediately with success
@@ -103,11 +118,11 @@ function C-Build {
                 C-Clean -FullGitReset -WhatIf
                 return
             } else {
-                C-Clean -FullGitReset
+                C-Clean -FullGitReset -MaxCpuCount $MaxCpuCount
             }
         }
         elseif ($Clean) {
-            C-Clean
+            C-Clean -MaxCpuCount $MaxCpuCount
         }
         
         # The file logger writes each warning the build reports, for the report of every project's warnings. Quiet, or MSBuild
@@ -115,7 +130,7 @@ function C-Build {
         $warningsTheBuildReportedLog = Join-Path $script:CompzeRoot 'obj\warnings-the-last-c-build-reported.log'
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $warningsTheBuildReportedLog) | Out-Null
         $buildStartedAtUtc = [DateTime]::UtcNow
-        dotnet build $script:CompzeSolutionPath $script:ArgumentsThatKeepABuildToItsShareOfTheMachine -fileLogger "-fileLoggerParameters:LogFile=$warningsTheBuildReportedLog;WarningsOnly;Verbosity=quiet"
+        dotnet build $script:CompzeSolutionPath (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) -fileLogger "-fileLoggerParameters:LogFile=$warningsTheBuildReportedLog;WarningsOnly;Verbosity=quiet"
 
         if ($LASTEXITCODE -ne 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "Build failed!"

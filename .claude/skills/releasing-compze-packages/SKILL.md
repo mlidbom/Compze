@@ -25,9 +25,18 @@ and resume preparation once it returns. Omitting `-RunId` follows the latest Cre
 
 ## Prepare after the last merge of main
 
-**Ask machine-manager for a gap before each command that builds:** `C-Prepare-Release`, `C-SimulateRelease`, `C-Pack`,
-`C-Compare-PublicApi` and `C-Find-ConsumersTheReleaseMayBreak` build Compze at 8 nodes, a load to fit between others'
-work on this machine. `C-Verify-ReleaseCommit` runs on GitHub, and needs none.
+**Run each command that builds at 4 MSBuild nodes, with node reuse off:** `C-Prepare-Release`, `C-SimulateRelease`,
+`C-Pack`, `C-Compare-PublicApi` and `C-Find-ConsumersTheReleaseMayBreak` build Compze at 8 nodes unless given
+`-MaxCpuCount`, a load to fit between others' work on this machine. machine-manager's terms, as they stand:
+
+- **At 4 nodes with node reuse off, no gap is needed:**
+  `$env:MSBUILDDISABLENODEREUSE = '1'; C-Prepare-Release -MaxCpuCount 4`. One such command at a time: two side by
+  side, such as `C-Find-ConsumersTheReleaseMayBreak` beside `C-Compare-PublicApi`, are 8 nodes.
+- **At 8, or two at once, ask machine-manager for a gap first.**
+- **When machine-manager says hold or stop, do.** Its terms can change.
+- **A haigent still needs its place from machine-manager before it starts:** these terms cover its commands, not its start.
+
+`C-Verify-ReleaseCommit` runs on GitHub, and needs none of this.
 
 First find what changed without entries: `C-Get-PackagesChangedSinceTheirRelease` lists each package
 whose shipped files or shipped dependencies changed since its release tag, with whether its version is bumped and its

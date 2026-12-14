@@ -6,7 +6,8 @@ function C-Test {
     
     .DESCRIPTION
     Runs the full Compze test suite, or with -Filter the tests that match, on the combinations of pluggable components in
-    src/TestUsingPluggableComponentCombinations, or with -Combinations on those. By default, builds the solution before running tests.
+    src/TestUsingPluggableComponentCombinations, or with -Combinations on those. By default, builds the whole solution before
+    running tests, as C-Build does, with -MaxCpuCount MSBuild nodes.
     Tests run in parallel according to assembly-level attributes by default.
 
     Skips each test assembly that is unchanged since it passed in this checkout, and lists those it skipped. A test assembly
@@ -47,6 +48,11 @@ function C-Test {
 
     .PARAMETER NoBuild
     Skip building the solution before running tests (assumes already built)
+
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes the build before the tests uses, and the clean before it: C-Build's -MaxCpuCount. By default 8,
+    or one for each logical processor on a machine with fewer. MSBuild keeps them for later builds unless the environment
+    variable MSBUILDDISABLENODEREUSE is 1. How many test assemblies run at once is -MaxParallelAssemblies.
 
     .PARAMETER Clean
     Performs a deep clean and build before running tests
@@ -183,6 +189,7 @@ function C-Test {
     param(
         [switch]$All,
         [switch]$NoBuild,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount,
         [switch]$Clean,
         [switch]$FullGitReset,
         [switch]$SingleThreadedTesting,
@@ -217,7 +224,7 @@ function C-Test {
         Restore-CombinationsFileCopies -WarnIfAnyAreRestored
 
         # Build and validate
-        if (-not (Invoke-BuildWithValidation -NoBuild:$NoBuild -Clean:$Clean -FullGitReset:$FullGitReset)) {
+        if (-not (Invoke-BuildWithValidation -NoBuild:$NoBuild -Clean:$Clean -FullGitReset:$FullGitReset -MaxCpuCount $MaxCpuCount)) {
             if ($LASTEXITCODE -ne 0) {
                 Write-CommandFailure -Command $PSCmdlet -Message "The build failed, so no tests ran."
             }

@@ -2,9 +2,10 @@
 
 **The DevScripts build with 8 MSBuild nodes, and C-Test runs 8 test assemblies at once,** where dotnet by default uses
 one node for each logical processor: 32 on Magnus's machine and on threadripper. A machine with fewer logical processors
-than that gets one for each, as before. `$script:BuildNodeCount` and `$script:DefaultMaxParallelTestAssemblies` in
-`DevScripts/Compze.psm1` hold the numbers; C-Build, C-Pack, C-Clean and C-Compare-PublicApi pass the first as
-`-maxCpuCount`, and C-Test and C-Run-TestRun the second, unless given `-MaxParallelAssemblies`.
+than that gets one for each, as before. `$script:DefaultMaxCpuCount` and `$script:DefaultMaxParallelTestAssemblies` in
+`DevScripts/Compze.psm1` hold the numbers; every command that builds, packs or cleans, such as C-Build, C-Pack, C-Clean,
+C-Test's build and C-Compare-PublicApi, passes the first as `-maxCpuCount` unless given `-MaxCpuCount`, and C-Test and
+C-Run-TestRun the second, unless given `-MaxParallelAssemblies`.
 
 ## Why
 
