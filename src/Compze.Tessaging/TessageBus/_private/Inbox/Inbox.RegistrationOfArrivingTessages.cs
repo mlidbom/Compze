@@ -8,19 +8,26 @@ using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
+using Compze.Threading.ResourceAccess;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 
 partial class Inbox
 {
    ///<summary>Registers the exactly-once tessages that arrive for the endpoint: saves each, deduplicated and in its pair's<br/>
-   /// delivery stream order, then queues a new one for the endpoint's observers and takes it into the handling order.</summary>
-   ///<remarks>A registration that fails is a fatal failure (<see cref="TessageRegistrationFailedException"/>), which stops the<br/>
+   /// delivery stream order, then queues a new one for the endpoint's observers and takes it into the handling order. It<br/>
+   /// registers one tessage of a sender at a time, in the sender's turn (<see cref="TurnsOfTheSenders"/>).</summary>
+   ///<remarks>The sender's turn is what keeps a sender's tessages in the handling order, and in each observer's queue, in the<br/>
+   /// order they were admitted. Without it, a tessage saved and not yet taken into the handling order could be overtaken by its<br/>
+   /// successor: the sender's connection breaks, the sender delivers the tessage again on a new connection, is told the inbox<br/>
+   /// already has it, and delivers the next, which is saved and taken into the handling order first. In the sender's turn, the<br/>
+   /// redelivery is answered only once the tessage it repeats has taken its place.<br/>
+   /// A registration that fails is a fatal failure (<see cref="TessageRegistrationFailedException"/>), which stops the<br/>
    /// endpoint, and from then on every arriving tessage is refused (<see cref="TessageRefusedAfterAFailedRegistrationException"/>).<br/>
    /// A tessage saved and then lost from the handling order would otherwise be handled after the tessages its sender sent after<br/>
    /// it: the sender, answered with the failure, delivers it again, is told the inbox already has it, and goes on to the next.<br/>
-   /// The refusal holds that order by construction, whatever the time the stop takes. The next start's recovery scan takes the<br/>
-   /// saved tessage into its place, before the transport serves anything new.</remarks>
+   /// The refusal, decided in the sender's turn, holds that order by construction, whatever the time the stop takes. The next<br/>
+   /// start's recovery scan takes the saved tessage into its place, before the transport serves anything new.</remarks>
    sealed class RegistrationOfArrivingTessages
    {
       readonly ITessageStorage _storage;
@@ -28,6 +35,7 @@ partial class Inbox
       readonly HandlerExecutionEngine _handlerExecutionEngine;
       readonly FatalFailures _fatalFailures;
       readonly EndpointConfiguration _endpoint;
+      readonly TurnsOfTheSenders _turnsOfTheSenders = new();
       TessageRegistrationFailedException? _failedRegistration;
 
       internal RegistrationOfArrivingTessages(ITessageStorage storage, TeventObservationDispatcher observationDispatcher, HandlerExecutionEngine handlerExecutionEngine, FatalFailures fatalFailures, EndpointConfiguration endpoint)
@@ -39,7 +47,10 @@ partial class Inbox
          _endpoint = endpoint;
       }
 
-      internal async Task RegisterAsync(TransportTessage.InComing tessage)
+      internal Task RegisterAsync(TransportTessage.InComing tessage) =>
+         _turnsOfTheSenders.RunInTheTurnOfAsync(tessage.DeliveryStreamPosition._assert().NotNull().SenderEndpointId, () => RegisterInItsSendersTurnAsync(tessage));
+
+      async Task RegisterInItsSendersTurnAsync(TransportTessage.InComing tessage)
       {
          if(Volatile.Read(ref _failedRegistration) is {} failedRegistration) throw new TessageRefusedAfterAFailedRegistrationException(tessage, failedRegistration);
 
@@ -111,6 +122,30 @@ partial class Inbox
          Interlocked.CompareExchange(ref _failedRegistration, failedRegistration, null);
          _fatalFailures.Report(failedRegistration);
          return failedRegistration;
+      }
+
+      ///<summary>Each sender's turn to have a tessage registered: one registration of a sender's tessages at a time, from before<br/>
+      /// it is saved until it has taken its place in the handling order and in the observers' queues. The registrations of<br/>
+      /// different senders don't wait for each other.</summary>
+      sealed class TurnsOfTheSenders
+      {
+         ///<summary>The senders one of whose tessages is being registered.</summary>
+         readonly IAwaitableThreadShared<HashSet<EndpointId>> _sendersInTheirTurn = IAwaitableThreadShared.New(new HashSet<EndpointId>());
+
+         ///<summary>Runs <paramref name="registration"/> in <paramref name="sender"/>'s turn, once no other tessage of the sender is<br/>
+         /// being registered, holding no thread while it waits.</summary>
+         internal async Task RunInTheTurnOfAsync(EndpointId sender, Func<Task> registration)
+         {
+            await _sendersInTheirTurn.UpdateWhenAsync(it => !it.Contains(sender), it => { it.Add(sender); }).caf();
+            try
+            {
+               await registration().caf();
+            }
+            finally
+            {
+               _sendersInTheirTurn.Update(it => { State.Assert(it.Remove(sender)); });
+            }
+         }
       }
    }
 }

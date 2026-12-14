@@ -250,17 +250,30 @@ partial class Inbox
                return delay;
             }
 
+            ///<summary>Waits <paramref name="delay"/> before the next try. Meanwhile the tessage is none of the tries the inbox runs at<br/>
+            /// once, so that a failing tessage, which mostly waits, keeps no other from being handled. It keeps its place in the handling<br/>
+            /// order all the while. Once it has waited, it takes its place among the running tries again, ahead of the tessages in the<br/>
+            /// line, waiting for room if as many tries run as the inbox runs at once.</summary>
             async Task WaitBeforeTryingAgainAsync(TimeSpan delay)
             {
+               //Tried again at once: it stays one of the tries the inbox runs at once.
+               if(delay == TimeSpan.Zero) return;
+
                _coordinator.StartedWaitingToBeTriedAgain();
-               Step.Began("waiting to be tried again");
+               var isDue = false;
                try
                {
+                  Step.Began("waiting to be tried again");
                   await _coordinator._clock.DelayAsync(delay, _stopping).caf();
+                  _coordinator.BecameDueToBeTriedAgain();
+                  isDue = true;
+                  Step.Began("waiting for room among the tries the inbox runs at once, to be tried again");
+                  await _coordinator.BeginItsNextTryOnceThereIsRoomAsync().caf();
                }
-               finally
+               catch
                {
-                  _coordinator.StoppedWaitingToBeTriedAgain();
+                  _coordinator.GaveUpWaitingToBeTriedAgain(isDue);
+                  throw;
                }
             }
 

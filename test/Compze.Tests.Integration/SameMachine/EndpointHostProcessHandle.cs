@@ -171,14 +171,37 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
    {
       var addressFile = new FileInfo(Path.Combine(_registryServerWritesItsAddressIn._assert().NotNull().FullName, EndpointHostProcessProgram.RegistryServerAddressFileName));
       var deadline = DateTime.UtcNow + PatienceWithStartup;
-      while(!File.Exists(addressFile.FullName))
+      string? address;
+      while(!File.Exists(addressFile.FullName) || (address = TryReadWhileAnotherProcessMayHoldIt(addressFile)) == null)
       {
          ThrowDescribingTheFailureIfTheProcessHasExited();
-         if(DateTime.UtcNow > deadline) throw new TimeoutException($"The endpoint host process wrote no registry server address within {PatienceWithStartup}.{Environment.NewLine}{ConsoleOutput}");
+         if(DateTime.UtcNow > deadline) throw new TimeoutException($"The endpoint host process wrote no registry server address that could be read within {PatienceWithStartup}.{Environment.NewLine}{ConsoleOutput}");
          Thread.Sleep(PauseBetweenLooksForTheAddress);
       }
-      return IPEndPoint.Parse(File.ReadAllText(addressFile.FullName));
+      return IPEndPoint.Parse(address);
    }
+
+   ///<summary>Reads <paramref name="file"/>, sharing it with whatever else holds it, or answers null if a process holds it in a way<br/>
+   /// that refuses even that: something on a Windows runner of CI run 49218428951 held the address file, just renamed into<br/>
+   /// place, for a moment, failing the read with "being used by another process".</summary>
+   static string? TryReadWhileAnotherProcessMayHoldIt(FileInfo file)
+   {
+      try
+      {
+         using var reader = new StreamReader(new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+         return reader.ReadToEnd();
+      }
+      //A sharing violation only: the endpoint host process closes the file before renaming it into place, so whoever holds it
+      //is another process, which lets go of it.
+      catch(IOException sharingViolation) when(sharingViolation.HResult == SharingViolation)
+      {
+         return null;
+      }
+   }
+
+   ///<summary>The <see cref="Exception.HResult"/> of the <see cref="IOException"/> Windows answers an open of a file that another<br/>
+   /// process holds in a way that refuses it with: ERROR_SHARING_VIOLATION.</summary>
+   const int SharingViolation = unchecked((int)0x80070020);
 
    ///<summary>Has a process that <see cref="StartHostingARegistryServer"/> launched able to be forbidden to accept forbid itself to<br/>
    /// accept connections, and returns once it has: from then on, its registry server's every attempt to accept a connection fails.</summary>

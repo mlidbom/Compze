@@ -305,6 +305,11 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
   duplicate, and anything else is refused back into the sender's retry, which heals the stream by leading
   with the missing predecessor. No sender-side path — a commit hook racing the recovery backlog load, a
   restarted process, anything — can make the receiver register out of order.
+- **The inbox takes a pair's tessages into its handling order, and its observers' queues, in the order it
+  admitted them.** It registers one tessage of a sender at a time, in the sender's turn: from before the
+  tessage is saved until it has taken its place. A redelivery that arrives meanwhile, such as on a new
+  connection after the first one broke, waits for its turn, so it is acknowledged as a duplicate only once the
+  tessage it repeats has its place, and the successor the sender then delivers takes its place behind it.
 
 Per rung:
 
@@ -355,8 +360,11 @@ Per rung:
   doesn't count, and its tessage is left UnHandled the same way.
 - **The handling order: a handler's registration may give up the tessage's place in it.** Every handler verb
   the inbox serves takes a `HandlingOrder`: `AsAdmitted`, the default, is the one-at-a-time line above;
-  `None` lets the inbox dispatch the tessage as soon as it is ready, up to 20 executing at once, beside
-  anything else. The order is looked up in the roster as the tessage is enqueued, the recovery scan's
+  `None` lets the inbox dispatch the tessage as soon as it is ready, beside anything else. The inbox runs up
+  to 20 tries at once, whatever their order. A tessage waiting to be tried again is none of the 20, so failing
+  tessages, which mostly wait, keep no other from being handled; once it has waited, it takes its place among
+  the 20 again before any tessage in the line is dispatched, waiting for room if 20 tries run. The order is
+  looked up in the roster as the tessage is enqueued, the recovery scan's
   included, and a tevent gives up its place only when every participation handler it runs does; one that
   runs none keeps it, since what observers see follows the order the handlings commit in. Admission is
   unchanged: still once, in stream order per pair. A tessage that gave up its place and keeps failing holds

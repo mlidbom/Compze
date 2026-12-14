@@ -269,10 +269,10 @@ coordinator's lock, over the line and the set of executing tessages, which chang
   place first. It is rare, and not reproduced. A tessage the endpoint sends itself has no such gap: it reserves its place
   inside the transaction that admits it. Put to Magnus on topic `09d3cbd7b33c43d99310123b5a80273a` ("An arriving tessage
   can be handled before its predecessor: a gap between admission and the line"), and taken by compze-owner-rep, whose
-  haigent arriving-tessage-keeps-its-place fixed it the same day: the inbox registers one tessage of a sender at a time,
-  from before its save until it is in the handling order and the observers' queues, so a redelivery is answered only
-  once the tessage has its place. Order per key needs that fix as much as `AsAdmitted` does, and no more: a tessage's
-  partition is found within that turn.
+  haigent arriving-tessage-keeps-its-place fixed it in Compze.Tessaging 0.52.2-alpha: the inbox registers one tessage of
+  a sender at a time, from before its save until it is in the handling order and the observers' queues, so a redelivery
+  is answered only once the tessage has its place. Order per key needs that fix as much as `AsAdmitted` does, and no
+  more: a tessage's partition is found within that turn.
 - **Failure and retry.** A tessage executes from its dispatch until it is handled or marked failed, its waits between
   tries included. So a failing tessage holds its partition for as long as it is retried, and no other.
 - **Marked failed.** Marking a tessage failed releases its place, as today: its partition goes on with the tessages
@@ -321,17 +321,17 @@ What the prototype does simply, and a build would do properly:
   handled. A recovery scan of a deep backlog would then hold every tessage both as its body and read. A build reads it
   for the partitioner without keeping it.
 
-One thing found on the way, which partitions make matter more:
+One thing found on the way, which partitions would have made matter more, and which is fixed since:
 
-- **A tessage waiting to be tried again holds one of the 20 that the inbox handles at once.** A tessage takes one of the
-  20 when the inbox starts handling it, and keeps it until it is handled or marked failed, also while it waits between
-  two tries, when none of its code runs. So twenty failing tessages of different partitions, or twenty whose handlers
-  chose `HandlingOrder.None`, stop the endpoint from handling anything else for as long as they are retried, 5 minutes
-  by default. A build should have a tessage take one of the 20 only while a try of it runs: while it waits, it still
-  holds its partition, and nothing else. It is in today's code for `HandlingOrder.None`: marked `bug:` at
-  `Coordinator.HasCapacityFor`, and put to Magnus on topic `2d610459e2034c58a8c22291c1b58858` ("A tessage waiting to be
-  tried again holds one of the inbox's 20 places"). On his go there, it is fixed as a Tessaging patch of its own, on the
-  branch `waiting-to-be-tried-again-frees-its-place-among-the-running-tries`.
+- **A tessage waiting to be tried again held one of the 20 that the inbox handles at once.** A tessage took one of the
+  20 when the inbox started handling it, and kept it until it was handled or marked failed, also while it waited between
+  two tries, when none of its code runs. So twenty failing tessages whose handlers chose `HandlingOrder.None` stopped the
+  endpoint from handling anything else for as long as they were retried, 5 minutes by default, and twenty failing
+  tessages of different partitions would have done the same. Put to Magnus on topic
+  `2d610459e2034c58a8c22291c1b58858` ("A tessage waiting to be tried again holds one of the inbox's 20 places"), and on
+  his go fixed in Compze.Tessaging 0.52.3-alpha: a tessage waiting to be tried again is none of the 20, and takes its
+  place among them again before its next try, ahead of the tessages in the line. A waiting tessage still holds its place
+  in the order, and with partitions its partition, and nothing else.
 
 ## What it asks of the consumer
 
@@ -525,8 +525,7 @@ How it meets the rules on Compze's public API:
 A release of Compze.Tessaging, through compze-owner-rep's freeze, in two increments that each build clean and pass
 the suite:
 
-1. **The inbox's line keeps a queue for each place in the order,** with no change in what it does, and a tessage takes
-   one of the 20 only while a try of it runs.
+1. **The inbox's line keeps a queue for each place in the order,** with no change in what it does.
 2. **The ordering partitioner:** the public API above, the dispatch rule, and what the documents say of the handling
    order: `HandlingOrder`'s own documentation, [the tevent delivery model](../tevent-delivery-model.md) under
    "Ordering", and the public page on delivery guarantees.
@@ -576,6 +575,6 @@ Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
 Found on the way, in today's code, each on a topic of its own:
 
 - **An arriving tessage can be handled before its predecessor:** topic `09d3cbd7b33c43d99310123b5a80273a`, taken by
-  compze-owner-rep. See "How the line gets its order" above.
+  compze-owner-rep. Fixed in Compze.Tessaging 0.52.2-alpha. See "How the line gets its order" above.
 - **A tessage waiting to be tried again holds one of the inbox's 20 places:** topic `2d610459e2034c58a8c22291c1b58858`.
-  See "The mechanism" above.
+  Fixed in Compze.Tessaging 0.52.3-alpha. See "The mechanism" above.
