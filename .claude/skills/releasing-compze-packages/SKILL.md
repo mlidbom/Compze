@@ -25,6 +25,10 @@ and resume preparation once it returns. Omitting `-RunId` follows the latest Cre
 
 ## Prepare after the last merge of main
 
+**Ask machine-manager for a gap before each command that builds:** `C-Prepare-Release`, `C-SimulateRelease`, `C-Pack`,
+`C-Compare-PublicApi` and `C-Find-ConsumersTheReleaseMayBreak` build Compze at 8 nodes, a load to fit between others'
+work on this machine. `C-Verify-ReleaseCommit` runs on GitHub, and needs none.
+
 First find what changed without entries: `C-Get-PackagesChangedSinceTheirRelease` lists each package
 whose shipped files or shipped dependencies changed since its release tag, with whether its version is bumped and its
 changelog changed, and the packages its release releases as well (below). Its shipped dependencies are what its nuspec
