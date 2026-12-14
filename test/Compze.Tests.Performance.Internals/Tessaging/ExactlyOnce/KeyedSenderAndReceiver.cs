@@ -53,9 +53,9 @@ class KeyedSenderAndReceiver : IAsyncDisposable
    }
 
    ///<summary>Has the Sender publish <paramref name="tevents"/> tevents, spread evenly over <paramref name="keys"/> keys, whose<br/>
-   /// handler waits for <paramref name="handlerWork"/>, and completes once the Receiver has handled them all. Of each key's tevents,<br/>
-   /// every one whose number divides evenly by <paramref name="oneInThisManyIsDeclinedByThePartitioner"/> is one the Receiver's<br/>
-   /// ordering partitioner declines: none when that is 0.</summary>
+   /// handler waits for <paramref name="handlerWork"/>, and completes once the Receiver has handled them all. Of the tevents each<br/>
+   /// unit of work publishes, one in <paramref name="oneInThisManyIsDeclinedByThePartitioner"/> is one the Receiver's ordering<br/>
+   /// partitioner declines: none when that is 0.</summary>
    internal async Task<Round> PublishAndAwaitTheirHandlingAsync(int tevents, int keys, TimeSpan handlerWork, int oneInThisManyIsDeclinedByThePartitioner = 0, HandlerPublishes handlerPublishes = HandlerPublishes.Nothing)
    {
       var teventsOfEachKey = Math.Max(1, tevents / keys);
@@ -81,10 +81,11 @@ class KeyedSenderAndReceiver : IAsyncDisposable
 
       async Task PublishTheTeventsOfItsKeysAsync(Guid[] itsKeys)
       {
+         var published = 0;
          for(var number = 1; number <= teventsOfEachKey; number++)
             foreach(var key in itsKeys)
                await _sendersTeventPublisher.PublishAsync(new KeyedThroughputTevent(key, number, (int)handlerWork.TotalMilliseconds,
-                                                                                    isDeclinedByThePartitioner: oneInThisManyIsDeclinedByThePartitioner != 0 && number % oneInThisManyIsDeclinedByThePartitioner == 0,
+                                                                                    isDeclinedByThePartitioner: oneInThisManyIsDeclinedByThePartitioner != 0 && ++published % oneInThisManyIsDeclinedByThePartitioner == 0,
                                                                                     handlerPublishes));
       }
 
