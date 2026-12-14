@@ -75,7 +75,8 @@ public interface IRemotableTommand : ITommand, IRemotableTessage;
 public interface IRemotableTommand<out TResult> : ITommand<TResult>, IRemotableTommand where TResult : class;
 public interface IRemotableTuery<out TResult> : ITuery<TResult>, IRemotableTessage where TResult : class;
 
-//Clients that are not .NET types need to send the query to the closest .NET endpoint before that will bounce the result back.
+///<summary>An <see cref="IRemotableTuery{TResult}"/> that creates its own result, as an <see cref="ICreateMyOwnResultTuery{TResult}"/>:<br/>
+/// getting it sends nothing, and its result is created where the caller is.</summary>
 public interface IRemotableCreateMyOwnResultTuery<out TResult> : IRemotableTuery<TResult>, ICreateMyOwnResultTuery<TResult> where TResult : class;
 
 public interface ITessageWithIdentity : ITessage

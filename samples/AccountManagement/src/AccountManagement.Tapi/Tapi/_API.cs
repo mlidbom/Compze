@@ -9,13 +9,13 @@ using Compze.Tessaging.Typermedia;
 namespace AccountManagement.Tapi;
 
 /// <summary>
-/// This class provides the ability to use type safe navigation of the AccountManagement tapi from a type that does not run on .Net. For instance via Typescript in browser.
-/// We generate typescript interfaces for each of the resources exposed via the Tueries and tommands ultimately reachable through the Start Tuery.
-/// A generic browser type can then be used to navigate the whole tapi remotely.
-/// For .Net clients <see cref="AccountApi"/> is a far more convenient way to consume the tapi.
+/// The start of the AccountManagement tapi: the one tuery a client needs to know. Everything else the tapi offers is<br/>
+/// reached from the <see cref="StartResource"/> it gets. <see cref="AccountApi"/> offers the navigations from it.
 /// </summary>
 static class AccountWebClientApi
 {
+   //refactor: AccountWebClientApi is named after, and kept apart from AccountApi for, a client that isn't .NET, navigating the
+   //   tapi from TypeScript in a browser. Compze has no plans for such clients (Magnus, 2026-12-14). Its Start belongs in AccountApi.
    public static Remotable.NonTransactional.Tueries.NewableResultLink<StartResource> Start => new();
 }
 
