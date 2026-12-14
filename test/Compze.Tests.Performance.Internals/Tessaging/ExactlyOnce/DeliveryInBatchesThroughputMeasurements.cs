@@ -37,6 +37,11 @@ public class DeliveryInBatchesThroughputMeasurements : UniversalTestBase
    [PCT] public Task TenAtOnce__None__batches_of_1__Delayed() => MeasureThroughputAsync(mostInABatch: 1, CommitDurability.Delayed, unitsOfWorkAtOnce: 10, HandlingOrder.None);
    [PCT] public Task TenAtOnce__None__batches_of_100__Delayed() => MeasureThroughputAsync(mostInABatch: 100, CommitDurability.Delayed, unitsOfWorkAtOnce: 10, HandlingOrder.None);
 
+   [PCT] public Task Backlog__None__batches_of_1__Full() => MeasureABacklogAsync(mostInABatch: 1, CommitDurability.Full);
+   [PCT] public Task Backlog__None__batches_of_100__Full() => MeasureABacklogAsync(mostInABatch: 100, CommitDurability.Full);
+   [PCT] public Task Backlog__None__batches_of_1__Delayed() => MeasureABacklogAsync(mostInABatch: 1, CommitDurability.Delayed);
+   [PCT] public Task Backlog__None__batches_of_100__Delayed() => MeasureABacklogAsync(mostInABatch: 100, CommitDurability.Delayed);
+
    [PCT] public Task Alone__batches_of_1__Full() => MeasureLatencyAsync(mostInABatch: 1, CommitDurability.Full);
    [PCT] public Task Alone__batches_of_100__Full() => MeasureLatencyAsync(mostInABatch: 100, CommitDurability.Full);
    [PCT] public Task Alone__batches_of_1__Delayed() => MeasureLatencyAsync(mostInABatch: 1, CommitDurability.Delayed);
@@ -66,6 +71,26 @@ public class DeliveryInBatchesThroughputMeasurements : UniversalTestBase
 
       //Sized so that a round takes a few seconds one tessage at a time, and more than one in batches.
       int TessagesForARoundOfAFewSeconds() => TestEnv.SqlLayer.ValueFor(mySql: durability == CommitDurability.Full ? 300 : 1500, pgSql: 1500, msSql: 1500) / pairs;
+   }
+
+   ///<summary>One unit of work publishes a backlog of tevents, all waiting for the delivery stream at once, as they wait when a<br/>
+   /// receiver comes back. The Receiver's handlers give up their place in the handling order, so that handling them limits as little<br/>
+   /// as it can.</summary>
+   async Task MeasureABacklogAsync(int mostInABatch, CommitDurability durability)
+   {
+      var tevents = TestEnv.SqlLayer.ValueFor(mySql: durability == CommitDurability.Full ? 300 : 1000, pgSql: 1000, msSql: 1000);
+      await StartAsync(mostInABatch, durability, HandlingOrder.None, pairs: 1);
+      var pair = _pairs.Single();
+      await pair.PublishInOneUnitOfWorkAndAwaitTheirHandlingAsync(10); //Warmup
+      WipDeliveryInBatches.TakeTheCounts();
+
+      var stopwatch = Stopwatch.StartNew();
+      var published = await pair.PublishInOneUnitOfWorkAndAwaitTheirHandlingAsync(tevents);
+      stopwatch.Stop();
+      var (batches, delivered) = WipDeliveryInBatches.TakeTheCounts();
+      var afterTheCommit = stopwatch.Elapsed - published;
+      Report($"backlog|{durability}|handling None|most in a batch {mostInABatch}|{tevents} tevents published in one unit of work|published in {published.TotalMilliseconds:F0} ms"
+           + $"|handled {afterTheCommit.TotalMilliseconds:F0} ms after its commit|handled a second after its commit {tevents / afterTheCommit.TotalSeconds:F0}|batches {batches}|tessages a batch {(batches == 0 ? 0 : (double)delivered / batches):F1}");
    }
 
    async Task MeasureLatencyAsync(int mostInABatch, CommitDurability durability)

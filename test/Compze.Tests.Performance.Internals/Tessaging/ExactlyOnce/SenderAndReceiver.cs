@@ -23,6 +23,7 @@ class SenderAndReceiver : IAsyncDisposable
    readonly TestingEndpointHost _host;
    readonly IIndependentTeventPublisher _sendersTeventPublisher;
    readonly IIndependentTommandSender _sendersTommandSender;
+   readonly IScopeFactory _sendersScopes;
 
    ///<summary>Passed through once by each tessage the Receiver handles.</summary>
    readonly IThreadGate _handled = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "Handled by the Receiver");
@@ -36,6 +37,7 @@ class SenderAndReceiver : IAsyncDisposable
       _host.RegisterEndpoint(new ReceiverDeclaration(_handled, receiversHandlingOrder));
       _sendersTeventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
       _sendersTommandSender = sender.ServiceLocator.Resolve<IIndependentTommandSender>();
+      _sendersScopes = sender.ServiceLocator.Resolve<IScopeFactory>();
    }
 
    ///<summary>Starts the Sender and the Receiver, and completes once they have met, so that the first tessage the Sender<br/>
@@ -63,6 +65,23 @@ class SenderAndReceiver : IAsyncDisposable
       {
          for(var index = 0; index < count; index++) await TransmitAsync(kind);
       }
+   }
+
+   ///<summary>Has the Sender publish <paramref name="tevents"/> in one unit of work, and completes once the Receiver has handled them<br/>
+   /// all: a backlog, all waiting for the delivery stream at once.</summary>
+   ///<returns>How long the Sender took to publish them.</returns>
+   internal async Task<TimeSpan> PublishInOneUnitOfWorkAndAwaitTheirHandlingAsync(int tevents)
+   {
+      var handledBefore = _handled.Passed;
+      var publishing = Stopwatch.StartNew();
+      await _sendersScopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
+      {
+         var publisher = unitOfWork.Resolve<IUnitOfWorkTeventPublisher>();
+         for(var index = 0; index < tevents; index++) await publisher.PublishAsync(new ThroughputTevent());
+      });
+      var published = publishing.Elapsed;
+      await _handled.AwaitPassedThroughCountEqualToAsync(handledBefore + tevents);
+      return published;
    }
 
    async Task TransmitAsync(TessageKind kind)
