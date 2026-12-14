@@ -10,14 +10,13 @@ partial class Outbox
 {
    public interface ITessageStorage
    {
-      ///<summary>Persists the tessage with one dispatching row per receiver, in the caller's save transaction — see<br/>
-      /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.SaveTessageAsync"/>. Returns the saved representation and each receiver's assigned sequence<br/>
-      /// number. The commit hook delivers those same contents on the connection's exactly-once stream.</summary>
-      Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId dedupId, EndpointId[] receiverEndpointIds, CancellationToken cancellationToken);
+      ///<summary>The tessage as the outbox saves it and the wire carries it: serialized as it is now, when it is published or sent.</summary>
+      TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId dedupId);
 
-      ///<summary>The synchronous form of <see cref="SaveTessageAsync"/>: the same rows, written on the calling thread — see<br/>
-      /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.SaveTessage"/>.</summary>
-      (TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences) SaveTessage(ITessage tessage, TessageId dedupId, EndpointId[] receiverEndpointIds);
+      ///<summary>Persists <paramref name="tessage"/> with one dispatching row per receiver, in the ambient transaction, on the calling<br/>
+      /// thread — see <see cref="ITessagingSqlLayer.IOutboxSqlLayer.SaveTessage"/>. Returns each receiver's assigned sequence number, at<br/>
+      /// which the tessage is delivered on that receiver's exactly-once stream.</summary>
+      IReadOnlyDictionary<EndpointId, long> SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds);
 
       ///<summary>The delivery attempt's declared predecessor — see<br/>
       /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync"/>.</summary>

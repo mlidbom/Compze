@@ -32,7 +32,8 @@ namespace Compze.Tessaging.TessageBus;
 public interface IUnitOfWorkTeventPublisher
 {
    ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, on the calling thread: its participation<br/>
-   /// handlers, then, for an <see cref="IExactlyOnceTevent"/>, the durable outbox write its contract demands.</summary>
+   /// handlers, then, for an <see cref="IExactlyOnceTevent"/>, the durable outbox rows its contract demands, which are written as the<br/>
+   /// caller's unit of work commits.</summary>
    ///<remarks>It runs only participation handlers registered in their synchronous form: when any handler the tevent would run was<br/>
    /// registered in its asynchronous form, it throws an <see cref="InvalidOperationException"/> before any handler runs. Publish such<br/>
    /// a tevent with <see cref="PublishAsync"/>, or register the handler in its synchronous form. A taggregate's tevents are published<br/>
@@ -51,12 +52,16 @@ public interface IUnitOfWorkTeventPublisher
    /// <paramref name="cancellationToken"/> applies to the scheduling write.</summary>
    Task PublishAtAsync(IExactlyOnceTevent tevent, DateTimeOffset earliestHandlingTime, CancellationToken cancellationToken = default);
 
-   ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, awaiting participation and the<br/>
-   /// durable outbox write an <see cref="IExactlyOnceTevent"/>'s contract demands. It runs participation handlers of either form.</summary>
+   ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, awaiting participation. It runs<br/>
+   /// participation handlers of either form. An <see cref="IExactlyOnceTevent"/>'s durable outbox rows, which its contract demands, are<br/>
+   /// written as the caller's unit of work commits.</summary>
+   ///<remarks>Writing them as the unit of work commits, rather than as the tevent is published, keeps a unit of work that publishes<br/>
+   /// and then goes on working from holding up the other units of work that publish to the same subscribers: each subscriber gets<br/>
+   /// the tevents in the order their units of work committed. A database failure to write them fails the unit of work's commit.</remarks>
    ///<param name="tevent">The tevent to publish.</param>
-   ///<param name="cancellationToken">The participating handlers and an exactly-once tevent's outbox write honour this token. Cancellation<br/>
-   /// during persistence throws an <see cref="OperationCanceledException"/> and rolls back the publisher's unit of work.<br/>
-   /// Once the publish returns, delivery follows the outcome of that unit of work independently of this token.</param>
+   ///<param name="cancellationToken">The participating handlers honour this token. Cancelled before the publish returns, it throws an<br/>
+   /// <see cref="OperationCanceledException"/>, and the publisher's unit of work rolls back. Once the publish returns, delivery follows<br/>
+   /// the outcome of that unit of work independently of this token.</param>
    ///<exception cref="ArgumentException"><paramref name="tevent"/> is a taggregate's tevent, or wraps one: only its taggregate<br/>
    /// publishes it.</exception>
    Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default);

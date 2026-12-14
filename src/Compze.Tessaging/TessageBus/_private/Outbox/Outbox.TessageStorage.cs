@@ -34,28 +34,16 @@ partial class Outbox
          _serializer = serializer;
       }
 
-      public (TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences) SaveTessage(ITessage tessage, TessageId dedupId, EndpointId[] receiverEndpointIds)
-      {
-         var saved = TheWireRepresentationOf(tessage, dedupId);
-         using var save = new TransactionScope();
-         var sequences = _sqlLayer.SaveTessage(new ITessagingSqlLayer.OutboxTessageWithReceivers(saved.Body, saved.Type, dedupId, receiverEndpointIds));
-         save.Complete();
-         return (saved, sequences);
-      }
-
-      public async Task<(TransportTessage.OutGoing Saved, IReadOnlyDictionary<EndpointId, long> Sequences)> SaveTessageAsync(ITessage tessage, TessageId dedupId, EndpointId[] receiverEndpointIds, CancellationToken cancellationToken)
-      {
-         var saved = TheWireRepresentationOf(tessage, dedupId);
-         using var save = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
-         var sequences = await _sqlLayer.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(saved.Body, saved.Type, dedupId, receiverEndpointIds), cancellationToken).caf();
-         cancellationToken.ThrowIfCancellationRequested();
-         save.Complete();
-         return (saved, sequences);
-      }
-
-      ///<summary>The tessage as the outbox saves it and the wire carries it.</summary>
-      TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId dedupId) =>
+      public TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId dedupId) =>
          TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer);
+
+      public IReadOnlyDictionary<EndpointId, long> SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds)
+      {
+         using var save = new TransactionScope();
+         var sequences = _sqlLayer.SaveTessage(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds));
+         save.Complete();
+         return sequences;
+      }
 
       public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>
          await _sqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync(receiverId, sequenceNumber, cancellationToken).caf();
