@@ -20,5 +20,9 @@ On 2026-11-29 Magnus asked about two of compze-owner-rep's requests: "Theres a h
   bullets. On 2026-12-02 he missed two of my questions: one was the last bullet of a status post ("I don't remember
   seeing this question"), the other sat at the end of a three-clause headline ("I don't see a suggested action in
   there"). A question never rides on a status post: it gets a post of its own.
+- **No table in a request, and no question made conditional on other topics.** 2026-12-14, the order-per-key study led
+  with a table of measurements and ended on "Build it ..., once you have answered the two design questions on topics
+  ...?": "There appears to be a suggestion hidden in there somewhere but no matter how many times I read the comment I
+  just cannot see it". The findings go in a post or document of their own; the request says what he'd get, in words.
 
 Related: [[feedback_route_what_needs_magnus_through_compze_owner_rep]]
