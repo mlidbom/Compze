@@ -4,7 +4,7 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.26.3-alpha
+## 0.26.4-alpha
 
 - **A store kept in the domain database writes an asynchronous unit of work's rows asynchronously, just before it
   commits.** It wrote them with synchronous commands as the unit of work's transaction prepared, holding the caller's
@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **A synchronous unit of work, or one that a caller's own `TransactionScope` commits,** still writes them as its
     transaction prepares.
   - **A store kept in files** still writes as the unit of work's transaction prepares.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.31.2-alpha (was 0.31.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.26.3-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.31.1-alpha (was 0.31.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.26.2-alpha
