@@ -63,6 +63,20 @@ partial class Outbox
          }
       }
 
+      public async Task MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId receiverId)
+      {
+         if(tessageIds.Count == 1)
+         {
+            await MarkAsReceivedAsync(tessageIds[0], receiverId).caf();
+            return;
+         }
+
+         await TransactionScopeCe.ExecuteAsync(async () =>
+         {
+            foreach(var tessageId in tessageIds) await MarkAsReceivedAsync(tessageId, receiverId).caf();
+         }).caf();
+      }
+
       public async Task RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
       {
          var recorded = await _sqlLayer.RecordTheStrandedTessageAtAsReceivedAsync(receiverId, sequenceNumber, cancellationToken).caf();

@@ -47,6 +47,28 @@ class TransportRequest
    /// this endpoint sends, or one it executes itself through its loopback.</summary>
    internal IClientInstancePresence? SenderPresence { get; }
 
+   ///<summary>The tessages a <see cref="TransportRequestKind.ExactlyOnceTessages"/> request carries, in their delivery stream's<br/>
+   /// order, each as a request of its own kind would carry it. Null for every other kind.</summary>
+   internal IReadOnlyList<TransportRequest>? ExactlyOnceTessages { get; }
+
+   ///<summary>A request of the kind <see cref="TransportRequestKind.ExactlyOnceTessages"/>, carrying <paramref name="exactlyOnceTessages"/>.<br/>
+   /// Diagnostics name it by its first.</summary>
+   internal TransportRequest(IReadOnlyList<TransportRequest> exactlyOnceTessages)
+      : this(TransportRequestKind.ExactlyOnceTessages, FirstOf(exactlyOnceTessages).TessageId, FirstOf(exactlyOnceTessages).PayloadTypeIdString, FirstOf(exactlyOnceTessages).PayloadTypeName, body: "")
+   {
+      if(exactlyOnceTessages.Any(it => it.Kind is not (TransportRequestKind.ExactlyOnceTevent or TransportRequestKind.ExactlyOnceTommand) || it.DeliveryStreamPosition == null))
+         throw new InvalidDataException($"{TransportRequestKind.ExactlyOnceTessages} carries only exactly-once tessages, each with its delivery stream position.");
+      ExactlyOnceTessages = exactlyOnceTessages;
+   }
+
+   ///<summary>A <see cref="TransportRequestKind.ExactlyOnceTessages"/> request as it was read from the wire, sent by the client<br/>
+   /// instance whose presence is <paramref name="senderPresence"/>.</summary>
+   internal TransportRequest(IReadOnlyList<TransportRequest> exactlyOnceTessages, IClientInstancePresence senderPresence)
+      : this(exactlyOnceTessages) => SenderPresence = senderPresence;
+
+   static TransportRequest FirstOf(IReadOnlyList<TransportRequest> exactlyOnceTessages) =>
+      exactlyOnceTessages.Count > 0 ? exactlyOnceTessages[0] : throw new InvalidDataException($"{TransportRequestKind.ExactlyOnceTessages} carries at least one tessage.");
+
    ///<summary>A request to send, of a payload of the type <paramref name="payloadType"/>.</summary>
    internal TransportRequest(TransportRequestKind kind, TessageId tessageId, TypeId payloadType, string body, DeliveryStreamPosition? deliveryStreamPosition = null, RemoteCallDeadline? deadline = null, EndpointInstance? publisher = null)
       : this(kind, tessageId, payloadType.CanonicalString, NameOf(payloadType.Type), body, deliveryStreamPosition, deadline, publisher) {}

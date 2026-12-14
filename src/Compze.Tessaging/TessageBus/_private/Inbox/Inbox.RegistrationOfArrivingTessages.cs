@@ -100,6 +100,100 @@ partial class Inbox
          }
       }
 
+      ///<summary>Registers <paramref name="tessages"/>, consecutive members of one sender's delivery stream, as one, in the sender's<br/>
+      /// turn: saves them in one transaction, each by the rule a single tessage is saved by, then queues the new ones for the<br/>
+      /// endpoint's observers and takes them into the handling order, in their order.</summary>
+      internal Task RegisterAsync(IReadOnlyList<TransportTessage.InComing> tessages) =>
+         _turnsOfTheSenders.RunInTheTurnOfAsync(TheSenderOf(tessages), () => RegisterInItsSendersTurnAsync(tessages));
+
+      static EndpointId TheSenderOf(IReadOnlyList<TransportTessage.InComing> tessages)
+      {
+         Argument.Assert(tessages.Count > 0);
+         var sender = tessages[0].DeliveryStreamPosition._assert().NotNull().SenderEndpointId;
+         Argument.Assert(tessages.All(it => it.DeliveryStreamPosition._assert().NotNull().SenderEndpointId == sender),
+                         () => "Tessages registered together are of one sender's delivery stream.");
+         return sender;
+      }
+
+      async Task RegisterInItsSendersTurnAsync(IReadOnlyList<TransportTessage.InComing> tessages)
+      {
+         if(Volatile.Read(ref _failedRegistration) is {} failedRegistration) throw new TessageRefusedAfterAFailedRegistrationException(tessages[0], failedRegistration);
+
+         State.Assert(tessages.All(it => it.TessageTypeId.Type != typeof(ScheduledTeventPublication)),
+                      () => "Only the publishing endpoint can schedule a tevent in its own inbox.");
+         this.Log().Debug($"Receiving {tessages.Count} tessages together, the first {tessages[0].TessageId}");
+         var registration = await RegisterInStorageAsync(tessages).caf();
+         //The refusal travels back over the transport as this delivery's failure; the sender's sequence-ordered retry
+         //redelivers the stream in order, predecessor first.
+         if(registration.Refused is {} refused) throw new TessageRefusedAwaitingItsPredecessorException(refused, await _storage.GetLastAdmittedSequenceNumberAsync(refused.DeliveryStreamPosition._assert().NotNull().SenderEndpointId).caf());
+
+         foreach(var (tessage, forObservers) in registration.New) QueueForObserversAndTakeIntoTheHandlingOrder(tessage, forObservers);
+      }
+
+      async Task<RegistrationTogether> RegisterInStorageAsync(IReadOnlyList<TransportTessage.InComing> tessages)
+      {
+         var saving = tessages[0];
+         try
+         {
+            //One transaction: the high-water mark's advances and the tessages' rows commit together, or none of them do.
+            return await TransactionScopeCe.ExecuteAsync(async () =>
+            {
+               var registration = new RegistrationTogether();
+               foreach(var tessage in tessages)
+               {
+                  saving = tessage;
+                  var result = await _storage.SaveIncomingTessageAsync(tessage).caf();
+                  registration.Saved(tessage, result, result == ITessagingSqlLayer.SaveTessageResult.NewTessage ? ForObservers(tessage) : null);
+                  if(result == ITessagingSqlLayer.SaveTessageResult.RefusedAwaitingItsPredecessor) break;
+               }
+               return registration;
+            }).caf();
+         }
+#pragma warning disable CA1031 //The boundary where a failure to register an arriving tessage is surfaced: as a fatal failure, which stops the endpoint.
+         catch(Exception failure)
+#pragma warning restore CA1031
+         {
+            throw StopRegistering(TessageRegistrationFailedException.WhileSaving(_endpoint, saving, failure));
+         }
+      }
+
+      ///<summary>The tevent to queue for the endpoint's observers, if <paramref name="tessage"/> is an exactly-once tevent any observe:<br/>
+      /// read in the transaction that saves it, so that a body that can't be read rolls the registration back.</summary>
+      IPublisherTevent<ITevent>? ForObservers(TransportTessage.InComing tessage) =>
+         tessage.TessageTypeEnum == TransportTessageType.ExactlyOnceTevent && _observationDispatcher.AnyTeventObserversFor(tessage.TessageTypeId.Type)
+            ? PublisherTevent.Wrapped((ITevent)tessage.DeserializeTessageAndCacheForNextCall())
+            : null;
+
+      ///<summary>What saving tessages registered together came to. By construction it is a run of duplicates, then either new<br/>
+      /// tessages to the end or a refusal: each tessage after the first declares the one before it as its predecessor.</summary>
+      sealed class RegistrationTogether
+      {
+         readonly List<(TransportTessage.InComing Tessage, IPublisherTevent<ITevent>? ForObservers)> _new = [];
+
+         internal IReadOnlyList<(TransportTessage.InComing Tessage, IPublisherTevent<ITevent>? ForObservers)> New => _new;
+         internal TransportTessage.InComing? Refused { get; private set; }
+
+         internal void Saved(TransportTessage.InComing tessage, ITessagingSqlLayer.SaveTessageResult result, IPublisherTevent<ITevent>? forObservers)
+         {
+            State.Assert(Refused == null);
+            switch(result)
+            {
+               case ITessagingSqlLayer.SaveTessageResult.NewTessage:
+                  _new.Add((tessage, forObservers));
+                  break;
+               case ITessagingSqlLayer.SaveTessageResult.Duplicate:
+                  State.Assert(_new.Count == 0, $"Tessage {tessage.TessageId} is a duplicate, though the inbox has just admitted the one before it.");
+                  break;
+               case ITessagingSqlLayer.SaveTessageResult.RefusedAwaitingItsPredecessor:
+                  State.Assert(_new.Count == 0, $"Tessage {tessage.TessageId} is refused, though the inbox has just admitted the one before it, its declared predecessor.");
+                  Refused = tessage;
+                  break;
+               default:
+                  throw new ArgumentOutOfRangeException(nameof(result), result, null);
+            }
+         }
+      }
+
       void QueueForObserversAndTakeIntoTheHandlingOrder(TransportTessage.InComing tessage, IPublisherTevent<ITevent>? forObservers)
       {
          try
