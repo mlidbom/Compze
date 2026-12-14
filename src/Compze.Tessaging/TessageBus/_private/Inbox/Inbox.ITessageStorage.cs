@@ -10,11 +10,7 @@ partial class Inbox
    {
       Task<ITessagingSqlLayer.SaveTessageResult> SaveIncomingTessageAsync(TransportTessage.InComing tessage);
 
-      ///<summary>Admits a tessage the endpoint sends itself, in the sender's ambient transaction — see<br/>
-      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.SaveTessageSentToItselfAsync"/>.</summary>
-      Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken);
-
-      ///<summary>The synchronous form of <see cref="SaveTessageSentToItselfAsync"/> — see<br/>
+      ///<summary>Admits a tessage the endpoint sends itself, in the sender's ambient transaction, on the calling thread — see<br/>
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.SaveTessageSentToItself"/>.</summary>
       void SaveTessageSentToItself(TransportTessage.InComing tessage);
 

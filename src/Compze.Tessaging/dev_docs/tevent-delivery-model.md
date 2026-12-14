@@ -147,12 +147,12 @@ tevent's type declares:
   commit);
 - not `IRemotableTevent` → local only.
 
-Both forms serve every kind, and differ only in synchrony: `PublishAsync` awaits participation and the
-durable outbox write an exactly-once tevent's contract demands, while `Publish` makes the same write with
-synchronous commands on the calling thread, and runs only participation handlers registered in their
-synchronous form, refusing before any handler runs when one was registered asynchronously and pointing at
+Both forms serve every kind, and differ only in synchrony: `PublishAsync` awaits participation, while
+`Publish` runs only participation handlers registered in their synchronous form, refusing before any handler runs when one was registered asynchronously and pointing at
 `PublishAsync`. A taggregate publishes with `Publish`. See
-[the design, as built](WIP/synchronous-calls-run-only-synchronous-handlers.md).
+[the design, as built](WIP/synchronous-calls-run-only-synchronous-handlers.md). Neither writes an exactly-once
+tevent's durable outbox rows: the outbox writes them, with synchronous commands, as the unit of work prepares to
+commit (see [Ordering](#ordering)).
 
 It requires and honors the ambient transaction. Required: publishing with none present throws — there is no
 unit of work to publish within, and the independent publisher is the interface for such callers. Honored: both
@@ -294,8 +294,11 @@ only through `ObserveAdministrationTevents`, never through `ObserveTevents`. See
 On the exactly-once rung the order is enforced by construction, at both ends of the pair's delivery stream:
 
 - **The sender assigns each tessage its delivery stream sequence number** inside the transaction that saves
-  it — from a per-receiver counter row whose lock serializes the pair's commits, so sequence order is commit
-  order whatever interleaving the sending transactions had. The connection's send queue is keyed by that
+  it, as that transaction prepares to commit — from a per-receiver counter row whose lock serializes the pair's
+  commits, so sequence order is commit order whatever interleaving the sending transactions had. Taken as the
+  transaction prepares, the lock is held for its commit alone: a unit of work that publishes or sends and then
+  goes on working holds up no other unit of work that publishes or sends to the same receiver
+  (`Outbox.SavesOfAUnitOfWork`). The connection's send queue is keyed by that
   sequence number: the loop always leads with the lowest-sequenced undelivered tessage, one in flight per
   destination, never looking past it until it is delivered and acknowledged. Pipelining (multiple in flight)
   is deliberately not implemented: it is only worth its complexity for high-latency links, and same-machine
@@ -397,8 +400,8 @@ which takes the same three paths below on the calling thread. A tommand whose ha
 in the sender's own roster never touches delivery machinery at all: it executes inline, in the sender's
 execution — exactly-once by construction, per the consistency law (see
 [Tessaging](tessaging.md)). Unless its handler is deferred: then the endpoint admits it to its own inbox in
-the sender's transaction, advancing the endpoint's stream to itself, a row of the inbox's admissions table
-whose lock makes the sends to the endpoint itself commit one after another, and handles it in an execution
+the sender's transaction as it prepares to commit, advancing the endpoint's stream to itself, a row of the
+inbox's admissions table whose lock makes the sends to the endpoint itself commit one after another, and handles it in an execution
 of its own once the sender has committed, in the order the senders committed unless the handler gives up its
 place in the handling order (see [Ordering](#ordering)). A tommand whose handler lives elsewhere binds to its one
 specific receiver at send time — the live handler when one is connected, otherwise the sole remembered peer

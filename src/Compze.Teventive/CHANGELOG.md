@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.31.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.26.1-alpha (was 0.26.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.31.0-alpha
 
 - **Write nested tevent interfaces with their whole nesting.** CompzeTeventive0017 warns at a shortened reference

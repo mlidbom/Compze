@@ -23,18 +23,22 @@ public interface IUnitOfWorkTommandSender
    /// pool is busy. When no endpoint that handles the tommand is bindable, it waits on the calling thread, at most the endpoint's<br/>
    /// handler-availability patience, and fails as <see cref="SendAsync"/> does when that runs out.</remarks>
    ///<param name="tommand">The tommand to send.</param>
-   ///<param name="cancellationToken">Gives up the send while it waits for a receiver, or before it writes its row: it then throws an<br/>
+   ///<param name="cancellationToken">Gives up the send while it waits for a receiver: it then throws an<br/>
    /// <see cref="OperationCanceledException"/>, and the sender's unit of work rolls back.</param>
    void Send(IAtLeastOnceTommand tommand, CancellationToken cancellationToken = default);
 
    ///<summary>Sends <paramref name="tommand"/> within the caller's unit of work under its declared handling contract. A tommand whose handler is in<br/>
    /// this endpoint's own roster executes inline in the caller's execution (the consistency law), unless the handler is<br/>
-   /// deferred: then the endpoint's own inbox stores it inside the caller's transaction, and handles it in a unit of work of<br/>
+   /// deferred: then the endpoint's own inbox stores it inside the caller's transaction, as it commits, and handles it in a unit of work of<br/>
    /// its own once the caller has committed. Any other joins the ambient transaction through the endpoint's outbox — a durable<br/>
-   /// row written inside the caller's transaction — and its receiver executes its handler in a unit of work of its own.</summary>
+   /// row written inside the caller's transaction, as it commits — and its receiver executes its handler in a unit of work of its own.</summary>
+   ///<remarks>The outbox or inbox row is written as the caller's unit of work commits, rather than as the tommand is sent, so that a<br/>
+   /// unit of work that sends and then goes on working doesn't hold up the other units of work that send to the same receiver: the<br/>
+   /// receiver gets the tommands in the order their units of work committed. A database failure to write it fails the unit of work's<br/>
+   /// commit.</remarks>
    ///<param name="tommand">The tommand to send.</param>
-   ///<param name="cancellationToken">The inline handler, the wait for a receiver, and the outbox write or deferred inbox admission honour<br/>
-   /// this token. Cancellation during persistence throws an <see cref="OperationCanceledException"/> and rolls back the sender's<br/>
-   /// unit of work. Once the send returns, delivery follows the outcome of that unit of work independently of this token.</param>
+   ///<param name="cancellationToken">The inline handler and the wait for a receiver honour this token.<br/>
+   /// Cancelled before the send returns, it throws an <see cref="OperationCanceledException"/>, and the sender's unit of work rolls<br/>
+   /// back. Once the send returns, delivery follows the outcome of that unit of work independently of this token.</param>
    Task SendAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken = default);
 }

@@ -17,6 +17,7 @@ using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
+using Compze.Threading.ResourceAccess;
 using Compze.TypeIdentifiers;
 using JetBrains.Annotations;
 using Compze.Tessaging._private.Transport;
@@ -63,6 +64,9 @@ static class InboxRegistrar
    readonly RegistrationOfArrivingTessages _registrationOfArrivingTessages;
    readonly RepublishingOfTheTessagesMarkedFailed _republishingOfTheTessagesMarkedFailed;
    readonly RunOnce _disposal = new();
+
+   ///<summary>What each unit of work that has yet to complete sends the endpoint itself, by its transaction's local identifier.</summary>
+   readonly IThreadShared<Dictionary<string, AdmissionsOfAUnitOfWork>> _uncommittedUnitsOfWork = IThreadShared.New(new Dictionary<string, AdmissionsOfAUnitOfWork>());
 
    internal Inbox(HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, ITessagingSerializer serializer, FatalFailures fatalFailures, EndpointConfiguration configuration)
    {
@@ -133,16 +137,31 @@ static class InboxRegistrar
    public void AdmitTommandSentToItself(IAtLeastOnceTommand tommand)
    {
       var (admission, tessage) = BeginAdmitting(tommand);
-      _storage.SaveTessageSentToItself(tessage);
-      admission.TakeAPlaceInTheLine(tessage);
+      AdmissionsOfTheAmbientUnitOfWork().Add(admission, tessage);
    }
 
-   public async Task AdmitTommandSentToItselfAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
+   public Task AdmitTommandSentToItselfAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
    {
-      //Begun before the first await: the hooks must bind to the sender's unit of work even if the ambient has drifted in a continuation.
-      var (admission, tessage) = BeginAdmitting(tommand);
-      await _storage.SaveTessageSentToItselfAsync(tessage, cancellationToken).caf();
-      admission.TakeAPlaceInTheLine(tessage);
+      cancellationToken.ThrowIfCancellationRequested();
+      AdmitTommandSentToItself(tommand);
+      return Task.CompletedTask;
+   }
+
+   ///<summary>The admissions of the tommands the ambient unit of work sends the endpoint, which it writes as the unit of work<br/>
+   /// prepares to commit.</summary>
+   AdmissionsOfAUnitOfWork AdmissionsOfTheAmbientUnitOfWork()
+   {
+      var unitOfWork = Transaction.Current._assert().NotNull();
+      var identifier = unitOfWork.TransactionInformation.LocalIdentifier;
+      var (admissions, isNew) = _uncommittedUnitsOfWork.Locked(units =>
+      {
+         if(units.TryGetValue(identifier, out var existing)) return (existing, false);
+         var created = new AdmissionsOfAUnitOfWork(this, identifier);
+         units.Add(identifier, created);
+         return (created, true);
+      });
+      if(isNew) admissions.EnlistInTheUnitOfWork();
+      return admissions;
    }
 
    ///<summary>Begins admitting <paramref name="tommand"/>, which the endpoint sends itself, in the sender's transaction: its<br/>

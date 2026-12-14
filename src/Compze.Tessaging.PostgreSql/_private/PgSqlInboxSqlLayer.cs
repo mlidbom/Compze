@@ -74,22 +74,6 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
       });
    }
 
-   public async Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken)
-   {
-      // Intern before opening a connection: interning may hit the database, and nesting a second connection
-      // inside a held one deadlocks the pool.
-      var internedTypeId = _typeIdInterner.GetOrInternId(typeId);
-      //The advance and the tessage's row commit together. The advance's row lock is held to the end of the sender's
-      //transaction, so the sends to the endpoint itself commit one after another, in the order of their sequence numbers.
-      await TransactionScopeCe.ExecuteAsync(async () =>
-      {
-         AssertTheStreamToItselfAdvanced(await _connectionFactory.UseCommandAsync(async command => await TheAdvanceOfTheStreamToItself(command, endpointId).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf());
-         var sequenceNumber = await GetLastAdmittedSequenceNumberAsync(endpointId, cancellationToken).caf();
-         await InsertTheTessagesRowAsync(tessageId, internedTypeId, endpointId, sequenceNumber, serializedTessage, cancellationToken).caf();
-         cancellationToken.ThrowIfCancellationRequested();
-      }).caf();
-   }
-
    ///<summary>The update that advances the endpoint's stream to itself by one, taking its admission row's lock to the end of the<br/>
    /// sender's transaction.</summary>
    NpgsqlCommand TheAdvanceOfTheStreamToItself(NpgsqlCommand command, EndpointId endpointId) =>

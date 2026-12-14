@@ -29,16 +29,16 @@ interface IInbox : IInboxAdministration
    /// <see cref="TessageRegistrationFailedException"/>.</summary>
    Task ReceiveAsync(TransportTessage.InComing tessage);
 
-   ///<summary>Admits <paramref name="tommand"/>, which the endpoint sends itself, in its sender's unit of work: its row commits<br/>
-   /// with the sender, and once the sender has committed, the inbox handles it in a unit of work of its own, as it handles a<br/>
-   /// tommand another endpoint sent. The endpoint's sends to itself are handled in the order their senders committed.</summary>
+   ///<summary>Admits <paramref name="tommand"/>, which the endpoint sends itself, in its sender's unit of work: its row is written<br/>
+   /// as the sender prepares to commit, and commits with it (<see cref="Inbox.AdmissionsOfAUnitOfWork"/>). Once the sender has<br/>
+   /// committed, the inbox handles it in a unit of work of its own, as it handles a tommand another endpoint sent. The endpoint's<br/>
+   /// sends to itself are handled in the order their senders committed.</summary>
    ///<remarks>Refused before the inbox has opened, since what the endpoint's previous process left unhandled must take its<br/>
    /// place in the line first, being older, and once the endpoint's stop has ended (<see cref="StopAdmittingTessagesSentToItselfAsync"/>),<br/>
    /// since its next process may then own the inbox. One sent once the stop has begun is admitted, and waits for the next start.</remarks>
    Task AdmitTommandSentToItselfAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken);
 
-   ///<summary>The synchronous form of <see cref="AdmitTommandSentToItselfAsync"/>: the same admission, its row written by synchronous<br/>
-   /// commands on the calling thread.</summary>
+   ///<summary>The synchronous form of <see cref="AdmitTommandSentToItselfAsync"/>.</summary>
    void AdmitTommandSentToItself(IAtLeastOnceTommand tommand);
 
    ///<summary>Refuses the tommands the endpoint sends itself from now on (<see cref="AdmitTommandSentToItselfAsync"/>), and waits<br/>

@@ -28,9 +28,9 @@ public interface IIndependentTeventPublisher
    /// publishes it.</exception>
    void Publish(ITevent tevent);
 
-   ///<summary>Publishes <paramref name="tevent"/> as its own unit of work, awaiting participation and the durable outbox write an<br/>
-   /// <see cref="IExactlyOnceTevent"/>'s contract demands. It runs participation handlers of either form. The unit of work<br/>
-   /// commits when the awaited publish completes; an exactly-once tevent is then durably on its way.</summary>
+   ///<summary>Publishes <paramref name="tevent"/> as its own unit of work, awaiting participation and the commit, which writes the<br/>
+   /// durable outbox rows an <see cref="IExactlyOnceTevent"/>'s contract demands. It runs participation handlers of either form. Once<br/>
+   /// the awaited publish completes, an exactly-once tevent is durably on its way.</summary>
    ///<param name="tevent">The tevent to publish.</param>
    ///<param name="cancellationToken">Gives up the publish, as for <see cref="IUnitOfWorkTeventPublisher.PublishAsync"/>: the<br/>
    /// unit of work then rolls back.</param>

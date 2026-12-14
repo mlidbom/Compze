@@ -12,6 +12,7 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Peers._private;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.Endpoints;
+using Compze.Threading.ResourceAccess;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
 
@@ -43,6 +44,9 @@ partial class Outbox : IOutbox
    readonly ITessagingRouter _tessagingRouter;
    readonly IHandlerAvailability _handlerAvailability;
 
+   ///<summary>What each unit of work that has yet to complete publishes or sends through the outbox, by its transaction's local identifier.</summary>
+   readonly IThreadShared<Dictionary<string, SavesOfAUnitOfWork>> _uncommittedUnitsOfWork = IThreadShared.New(new Dictionary<string, SavesOfAUnitOfWork>());
+
    Outbox(ITessagingRouter tessagingRouter, ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability)
    {
       _storage = tessageStorage;
@@ -53,93 +57,61 @@ partial class Outbox : IOutbox
 
    public void PublishTransactionally(IPublisherTevent<IExactlyOnceTevent> wrappedTevent)
    {
-      var transaction = TheTransactionToPublishWithin(wrappedTevent);
-      var subscriberIds = _peerRegistry.SubscriberIdsFor(wrappedTevent);
-      var (saved, assignedSequenceNumbers) = _storage.SaveTessage(wrappedTevent, wrappedTevent.Tevent.Id, [..subscriberIds]);
-      EnqueueAtTheCommitOf(transaction, wrappedTevent, subscriberIds, saved, assignedSequenceNumbers);
+      var savesOfItsUnitOfWork = SavesOfTheUnitOfWorkThatPublishes(wrappedTevent);
+      savesOfItsUnitOfWork.Add(new SaveOfATevent(wrappedTevent, _storage.TheWireRepresentationOf(wrappedTevent, wrappedTevent.Tevent.Id), _peerRegistry.SubscriberIdsFor(wrappedTevent)));
    }
 
-   public async Task PublishTransactionallyAsync(IPublisherTevent<IExactlyOnceTevent> wrappedTevent, CancellationToken cancellationToken)
+   public Task PublishTransactionallyAsync(IPublisherTevent<IExactlyOnceTevent> wrappedTevent, CancellationToken cancellationToken)
    {
-      //Captured before the first await: the commit hook must bind to the caller's unit of work even if the ambient has drifted in a continuation.
-      var transaction = TheTransactionToPublishWithin(wrappedTevent);
-      var subscriberIds = _peerRegistry.SubscriberIdsFor(wrappedTevent);
-      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(wrappedTevent, wrappedTevent.Tevent.Id, [..subscriberIds], cancellationToken).caf();
-      EnqueueAtTheCommitOf(transaction, wrappedTevent, subscriberIds, saved, assignedSequenceNumbers);
+      cancellationToken.ThrowIfCancellationRequested();
+      PublishTransactionally(wrappedTevent);
+      return Task.CompletedTask;
    }
 
-   ///<summary>The caller's transaction, which publishing <paramref name="wrappedTevent"/> writes its rows within.</summary>
-   Transaction TheTransactionToPublishWithin(IPublisherTevent<IExactlyOnceTevent> wrappedTevent)
+   SavesOfAUnitOfWork SavesOfTheUnitOfWorkThatPublishes(IPublisherTevent<IExactlyOnceTevent> wrappedTevent)
    {
-      var transaction = Transaction.Current._assert().NotNull();
       this.Log().Debug($"Will publish tevent if transaction succeeds: {wrappedTevent.Tevent.Id} ({wrappedTevent.GetType().Name})");
-      return transaction;
-   }
-
-   ///<summary>Has the saved tevent enqueued, when <paramref name="transaction"/> commits, on the live connection of each of<br/>
-   /// <paramref name="subscriberIds"/>, the subscribers it was saved for, at the sequence number it was assigned for each.</summary>
-   ///<remarks>The subscribers are the peer registry's remembered subscribers, never the live connections: a subscribing peer that is<br/>
-   /// down at publish time still gets its receiver row, and the recovery backlog its next connection loads delivers the tevent on<br/>
-   /// its return. A peer is another endpoint, so the registry never lists this one: the tevents it handles itself are dispatched to<br/>
-   /// its participation handlers in-process.</remarks>
-   void EnqueueAtTheCommitOf(Transaction transaction, IPublisherTevent<IExactlyOnceTevent> wrappedTevent, IReadOnlyList<EndpointId> subscriberIds, TransportTessage.OutGoing saved, IReadOnlyDictionary<EndpointId, long> assignedSequenceNumbers)
-   {
-      var dedupId = wrappedTevent.Tevent.Id;
-      transaction.OnCommittedSuccessfully(() =>
-      {
-         //A connection registers its routes before starting delivery. Its stream reads the backlog before sending its
-         //first head. A commit that missed the route is in that read; one that sees the route can enqueue now.
-         //If both offer the row, the stream collapses them by sequence. Deliver only to the subscribers it was saved for.
-         //A commit after the endpoint's stop has stopped the router finds no connection: the row waits for the next start.
-         _tessagingRouter.SubscriberConnectionsForACommittedTevent(wrappedTevent)
-                         .Where(connection => subscriberIds.Contains(connection.EndpointInformation.Id))
-                         .ForEach(connection =>
-                          {
-                             this.Log().Debug($"OnCommittedSuccessfully: Delivering tevent {dedupId} to endpoint {connection.EndpointInformation.Id}");
-                             connection.EnqueueForExactlyOnceDelivery(saved.AtSequence(assignedSequenceNumbers[connection.EndpointInformation.Id]));
-                          });
-      });
+      return SavesOfTheAmbientUnitOfWork();
    }
 
    public void SendTransactionally(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
    {
-      var transaction = TheTransactionToSendWithin(tommand);
+      var savesOfItsUnitOfWork = SavesOfTheUnitOfWorkThatSends(tommand);
       var receiverId = _handlerAvailability.AwaitBindableReceiverOf(tommand.GetType(), cancellationToken);
-      var (saved, assignedSequenceNumbers) = _storage.SaveTessage(tommand, tommand.Id, [receiverId]);
-      EnqueueAtTheCommitOf(transaction, tommand, receiverId, saved, assignedSequenceNumbers);
+      cancellationToken.ThrowIfCancellationRequested();
+      savesOfItsUnitOfWork.Add(new SaveOfATommand(tommand, _storage.TheWireRepresentationOf(tommand, tommand.Id), receiverId));
    }
 
    public async Task SendTransactionallyAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
    {
-      //Captured before the first await: the commit hook must bind to the caller's unit of work even if the ambient has drifted in a continuation.
-      var transaction = TheTransactionToSendWithin(tommand);
+      //Found before the first await: the tommand must be saved in the caller's unit of work even if the ambient has drifted in a continuation.
+      var savesOfItsUnitOfWork = SavesOfTheUnitOfWorkThatSends(tommand);
       var receiverId = await _handlerAvailability.AwaitBindableReceiverOfAsync(tommand.GetType(), cancellationToken).caf();
-      var (saved, assignedSequenceNumbers) = await _storage.SaveTessageAsync(tommand, tommand.Id, [receiverId], cancellationToken).caf();
-      EnqueueAtTheCommitOf(transaction, tommand, receiverId, saved, assignedSequenceNumbers);
+      cancellationToken.ThrowIfCancellationRequested();
+      savesOfItsUnitOfWork.Add(new SaveOfATommand(tommand, _storage.TheWireRepresentationOf(tommand, tommand.Id), receiverId));
    }
 
-   ///<summary>The caller's transaction, which sending <paramref name="tommand"/> writes its rows within.</summary>
-   Transaction TheTransactionToSendWithin(IAtLeastOnceTommand tommand)
+   SavesOfAUnitOfWork SavesOfTheUnitOfWorkThatSends(IAtLeastOnceTommand tommand)
    {
-      var transaction = Transaction.Current._assert().NotNull();
       this.Log().Debug($"Will send tommand if transaction succeeds: {tommand.Id} ({tommand.GetType().Name})");
-      return transaction;
+      return SavesOfTheAmbientUnitOfWork();
    }
 
-   ///<summary>Has the saved tommand enqueued, when <paramref name="transaction"/> commits, on the live connection to<br/>
-   /// <paramref name="receiverId"/>, the receiver it was bound to, if that is still the live handler, at the sequence number it was<br/>
-   /// assigned.</summary>
-   void EnqueueAtTheCommitOf(Transaction transaction, IAtLeastOnceTommand tommand, EndpointId receiverId, TransportTessage.OutGoing saved, IReadOnlyDictionary<EndpointId, long> assignedSequenceNumbers) =>
-      transaction.OnCommittedSuccessfully(() =>
+   ///<summary>What the ambient unit of work publishes and sends through the outbox, which it writes as the unit of work prepares to commit.</summary>
+   SavesOfAUnitOfWork SavesOfTheAmbientUnitOfWork()
+   {
+      var unitOfWork = Transaction.Current._assert().NotNull();
+      var identifier = unitOfWork.TransactionInformation.LocalIdentifier;
+      var (saves, isNew) = _uncommittedUnitsOfWork.Locked(units =>
       {
-         //Registration precedes delivery start and the stream's backlog read. A commit that missed the route is
-         //in that read; a commit that sees it enqueues now. Both offers collapse by sequence on the bound receiver.
-         //A commit after the endpoint's stop has stopped the router finds no connection: the row waits for the next start.
-         var liveConnection = _tessagingRouter.LiveConnectionToHandlerForACommittedTommand(tommand.GetType());
-         if(liveConnection == null || !liveConnection.EndpointInformation.Id.Equals(receiverId)) return;
-         this.Log().Debug($"OnCommittedSuccessfully: Delivering tommand {tommand.Id} to endpoint {receiverId}");
-         liveConnection.EnqueueForExactlyOnceDelivery(saved.AtSequence(assignedSequenceNumbers[receiverId]));
+         if(units.TryGetValue(identifier, out var existing)) return (existing, false);
+         var created = new SavesOfAUnitOfWork(this, identifier);
+         units.Add(identifier, created);
+         return (created, true);
       });
+      if(isNew) saves.EnlistInTheUnitOfWork();
+      return saves;
+   }
 
    bool _running = false;
 

@@ -12,6 +12,6 @@ interface ITaggregateTeventPublisher
 {
    ///<summary>Publishes <paramref name="taggregateTevent"/> on the calling thread, as <see cref="IUnitOfWorkTeventPublisher.Publish"/><br/>
    /// publishes any other tevent: its participation handlers registered in their synchronous form, then, for an<br/>
-   /// <see cref="IExactlyOnceTevent"/>, the durable outbox write its contract demands, in the caller's transaction.</summary>
+   /// <see cref="IExactlyOnceTevent"/>, the durable outbox rows its contract demands, written in the caller's transaction as it commits.</summary>
    void Publish(ITevent taggregateTevent);
 }
