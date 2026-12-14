@@ -152,9 +152,11 @@ Exactly-once in order for each sender and receiver pair, by construction.
 - **One build, the cap set for each round.** A cap of 1 is today's delivery, one tessage at a time. A cap of 100 delivers
   in batches. Caps of 10 and 1000, tried in one round, measured as 100 did, since batches stayed below 10 there.
 - **The durability is set for each round.** Full means each commit waits for the disk, as production's does. Delayed
-  means a commit returns before it is on disk. On this machine only MySQL's durable commit waits for the drive:
-  PostgreSQL's and SQL Server's write through at once.
-- **Where and when:** Magnus's workstation, 2026-12-14 between 10:12 and 10:42, Debug build, Microsoft DI, named pipes.
+  means a commit returns before it is on disk.
+- **Where and when:** the endpoints ran on Magnus's workstation, and their databases on threadripper's servers, over the
+  network: the DbPool service that `Directory.Build.targets` names for test projects. How each of threadripper's servers
+  waits for its drive at a durable commit is not measured. 2026-12-14 between 10:12 and 10:42, Debug build, Microsoft DI,
+  named pipes.
   One run of each engine, two of PostgreSQL, and one more of each for the backlog. Each run started while the
   processors were less than 30% busy, with other aigents' work going on. Single rounds, so read differences under about
   20% as noise.
