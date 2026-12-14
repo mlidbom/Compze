@@ -6,6 +6,7 @@ using System.Text;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.FramedConnections;
 using Compze.Tests.Infrastructure.Net;
+using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
@@ -20,7 +21,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
    {
       if(FramedConnectionWire.IsSpokenOverANamedPipeInTheCurrentTest)
       {
-         _pipe = $"Compze.v4.{Guid.NewGuid():N}";
+         _pipe = TheTransportProtocol.AUniquePipeName();
          Address = new(new Uri($"compze.pipe://localhost/{_pipe}"));
       }
       else
@@ -103,6 +104,8 @@ sealed class FramedDeliveryRelay : DeliveryRelay
          {
             var request = await ReadFrameAsync(client, stopping);
             var kind = KindOf(request);
+            if(kind is Exchange.ExactlyOnceTevent or Exchange.ExactlyOnceTommand && request[sizeof(int)] == FramedConnectionWire.RequestFrame)
+               Forwarding(ExactlyOnceDeliveryIn(request));
             if(await DropAsync(kind, At.Request, stopping)) return;
             await server.WriteAsync(request, stopping);
             if(request[sizeof(int)] != FramedConnectionWire.RequestFrame) continue;
@@ -113,6 +116,19 @@ sealed class FramedDeliveryRelay : DeliveryRelay
             await client.WriteAsync(reply, stopping);
          }
       }
+   }
+
+   ///<summary>The exactly-once tessage's delivery that <paramref name="request"/> asks for: after the frame's header and its empty<br/>
+   /// extension block come the tessage's id, its type's id and name, its body and its sender, each a length and UTF-8, then its<br/>
+   /// sequence number and its declared predecessor.</summary>
+   static ExactlyOnceDelivery ExactlyOnceDeliveryIn(byte[] request)
+   {
+      using var reader = new BinaryReader(new MemoryStream(request, sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort), request.Length - (sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort))), Encoding.UTF8);
+      var tessageId = Guid.Parse(ReadString());
+      for(var field = 0; field < 4; field++) ReadString(); //Its type's id and name, its body, and its sender.
+      return new ExactlyOnceDelivery(tessageId, sequenceNumber: reader.ReadInt64(), declaredPredecessor: reader.ReadInt64());
+
+      string ReadString() => Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32()));
    }
 
    static Exchange KindOf(byte[] frame) => frame[sizeof(int) + 1] switch

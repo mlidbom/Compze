@@ -4,6 +4,12 @@ All notable changes to Compze.Internals.SystemCE will be documented in this file
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.36.1-internal
+
+- **`AsyncWorkBeforeCommit`:** work that a transaction's participants register to do asynchronously just before it commits.
+  `TransactionScopeCe`'s asynchronous forms do it, after their own work and before they commit, when their scope began the
+  transaction. Work that fails aborts the transaction, with a `TransactionAbortedException` whose inner exception is the failure.
+
 ## 0.36.0-internal
 
 - Compze.Threading now releases independently of Compze.Threading.Interprocess. If you also use Interprocess, pair its 0.28.0-alpha release with Threading 0.28.0.

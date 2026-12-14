@@ -13,8 +13,21 @@ function C-Pack {
     that version as their release notes (Write-ChangelogSectionsIntoPackages). Local dev packs append
     a '.dev.YYYYMMDDHHMMSS' suffix (e.g., 0.1.0-alpha.3.dev.20260223143052).
 
-    Packs with the MSBuild nodes C-Build builds with, 8, or one for each logical processor on a machine with fewer, and below
-    normal priority, as C-Build does.
+    Builds the whole solution, Compze.AllProjects.slnx, in Release, unless given -NoBuild, and packs every packable project.
+    With -NoBuild, dotnet pack still runs MSBuild on every project, without compiling.
+
+    Packs with the MSBuild nodes C-Build builds with, 8, or one for each logical processor on a machine with fewer, unless
+    given -MaxCpuCount, and below normal priority, as C-Build does.
+
+    .PARAMETER CI
+    Packs at the real version from each .csproj, with each package's changelog section for that version as its release notes.
+
+    .PARAMETER NoBuild
+    Packs what the last Release build built, without building.
+
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes dotnet pack uses, as C-Build's -MaxCpuCount: by default 8, or one for each logical processor on a
+    machine with fewer. MSBuild keeps them for later builds unless the environment variable MSBUILDDISABLENODEREUSE is 1.
 
     .EXAMPLE
     C-Pack
@@ -33,7 +46,8 @@ function C-Pack {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidGlobalVars', '')]
     param(
         [switch]$CI,
-        [switch]$NoBuild
+        [switch]$NoBuild,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
 
     $nupkgsPath = Join-Path $script:CompzeRoot "nupkgs"
@@ -59,7 +73,7 @@ function C-Pack {
     # Pack main solution
     $noBuildArg = @()
     if ($NoBuild) { $noBuildArg = @("--no-build") }
-    dotnet pack $script:CompzeSolutionPath --configuration Release --output $nupkgsPath $script:ArgumentsThatKeepABuildToItsShareOfTheMachine @versionArgs @noBuildArg
+    dotnet pack $script:CompzeSolutionPath --configuration Release --output $nupkgsPath (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) @versionArgs @noBuildArg
     if ($LASTEXITCODE -ne 0) {
         Write-Error "C-Pack: Solution pack failed!"
         return

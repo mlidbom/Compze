@@ -1,5 +1,6 @@
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.Tests.Infrastructure.Matrix;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -43,7 +44,7 @@ public abstract class When_a_client_introduces_a_connection_that_an_endpoint_can
    {
       const int LengthOfAnIntroductionTheEndpointKnowsNothingOf = 40;
 
-      protected override ReadOnlyMemory<byte> TheClientsFirstWords => (byte[])[.. FramedConnectionWire.PrefaceOfVersion(5), .. new byte[LengthOfAnIntroductionTheEndpointKnowsNothingOf]];
+      protected override ReadOnlyMemory<byte> TheClientsFirstWords => (byte[])[.. FramedConnectionWire.PrefaceOfVersion(SimulatedEndpointOfALaterProtocolVersion.VersionItSpeaks), .. new byte[LengthOfAnIntroductionTheEndpointKnowsNothingOf]];
 
       [PCT] public async Task the_endpoint_answers_with_the_preface_of_its_own_version() => (await ThePrefaceTheEndpointAnswersWithAsync()).Must().SequenceEqual(FramedConnectionWire.Preface);
    }

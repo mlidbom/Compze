@@ -73,6 +73,8 @@ function C-Run-TestRun {
       which is what its test process wrote to standard error, among the lines of xUnit's adapter, such as why its test
       process crashed; and its ResultsFile, where its TRX file is kept, or
       nothing when it was deleted
+    - OutputOfPassedTests: For each test that passed and wrote to its test output, xUnit's ITestOutputHelper, its
+      TestName, as the results give it, and its Output, in lines. dotnet test's console shows only a failed test's.
 
     .EXAMPLE
     $result = C-Run-TestRun -SolutionPath "C:\Dev\Compze\Compze.AllProjects.slnx"
@@ -153,6 +155,7 @@ function C-Run-TestRun {
     # A TRX file's path is read literally: VSTest names a file whose name is taken with a suffix such as "[1]", which a wildcard
     # path would read as a character class.
     $testAssemblyRuns = @()
+    $outputOfPassedTests = @()
     if (Test-Path -LiteralPath $resultsDirectory) {
         foreach ($resultsFile in Get-ChildItem -LiteralPath $resultsDirectory -Filter *.trx) {
             [xml]$results = Get-Content -LiteralPath $resultsFile.FullName -Raw
@@ -162,6 +165,10 @@ function C-Run-TestRun {
                     'Passed' { $succeeded++ }
                     'NotExecuted' { $skipped++ }
                     default { $failed++ }
+                }
+                $outputOfTheTest = "$($result.Output.StdOut)".TrimEnd()
+                if ($result.outcome -eq 'Passed' -and $outputOfTheTest) {
+                    $outputOfPassedTests += [PSCustomObject]@{ TestName = $result.testName; Output = @($outputOfTheTest -split '\r?\n') }
                 }
             }
             # Each TRX file holds one test assembly's run. Its outcome is Completed only when no test failed and the test process
@@ -239,5 +246,6 @@ function C-Run-TestRun {
         AssembliesWithNoTestHost = $assembliesWithNoTestHost
         AssembliesNotFound = $assembliesNotFound
         TestAssemblyRuns = $testAssemblyRuns
+        OutputOfPassedTests = $outputOfPassedTests
     }
 }

@@ -145,9 +145,11 @@ public partial class When_delivery_is_interrupted
       {
          foreach(var id in ids) await mark(id, peer);
       }
+      public Task RecordTheStrandedTessageAtAsReceivedAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => inner.RecordTheStrandedTessageAtAsReceivedAsync(peer, sequence, cancellationToken);
       public Task StartAsync() => inner.StartAsync();
       public TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId id) => inner.TheWireRepresentationOf(tessage, id);
       public IReadOnlyDictionary<EndpointId, long> SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> peers) => inner.SaveTessage(tessage, peers);
+      public Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> peers) => inner.SaveTessageAsync(tessage, peers);
       public Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => inner.GetDeliveryStreamPredecessorSequenceNumberAsync(peer, sequence, cancellationToken);
       public Task RecordDeliveryFailureAsync(TessageId id, EndpointId peer, Exception? failure, CancellationToken cancellationToken) => inner.RecordDeliveryFailureAsync(id, peer, failure, cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId peer, CancellationToken cancellationToken) => inner.GetUndeliveredTessagesForEndpointAsync(peer, cancellationToken);

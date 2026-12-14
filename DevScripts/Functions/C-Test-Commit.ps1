@@ -7,7 +7,7 @@ function C-Test-Commit {
     .DESCRIPTION
     Runs the test suite for the current commit with configurable failure detection.
     Useful for testing intermittent failures or as part of automated bisect processes.
-    By default, builds the solution before running tests.
+    By default, builds the whole solution before running tests, as C-Build does, with -MaxCpuCount MSBuild nodes.
     Use -NoBuild to skip building (assumes already built).
     Use -Clean or -FullGitReset to clean and build before testing.
 
@@ -27,6 +27,11 @@ function C-Test-Commit {
     
     .PARAMETER NoBuild
     Skip building the solution before running tests (assumes already built)
+
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes the build before the tests uses, and the clean before it: C-Build's -MaxCpuCount. By default 8,
+    or one for each logical processor on a machine with fewer. MSBuild keeps them for later builds unless the environment
+    variable MSBUILDDISABLENODEREUSE is 1.
     
     .PARAMETER Clean
     Performs a deep clean and build before running tests
@@ -84,6 +89,8 @@ function C-Test-Commit {
         [int]$MaxFailures = 1,
         
         [switch]$NoBuild,
+
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount,
         
         [switch]$Clean,
         
@@ -106,7 +113,7 @@ function C-Test-Commit {
     Push-Location $script:CompzeSrcRoot
     try {
         # Build and validate
-        if (-not (Invoke-BuildWithValidation -NoBuild:$NoBuild -Clean:$Clean -FullGitReset:$FullGitReset)) {
+        if (-not (Invoke-BuildWithValidation -NoBuild:$NoBuild -Clean:$Clean -FullGitReset:$FullGitReset -MaxCpuCount $MaxCpuCount)) {
             if ($LASTEXITCODE -ne 0) {
                 Write-CommandFailure -Command $PSCmdlet -Message "The build failed, so no tests ran."
             }

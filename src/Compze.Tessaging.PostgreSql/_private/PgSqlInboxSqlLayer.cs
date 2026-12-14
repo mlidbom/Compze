@@ -60,6 +60,21 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
                    .AddParameter(Admissions.SenderEndpointId, endpointId.Value)
                    .ExecutePreparedNonQueryAsync().caf()).caf();
 
+   public async Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken)
+   {
+      // Intern before opening a connection: interning may hit the database, and nesting a second connection
+      // inside a held one deadlocks the pool.
+      var internedTypeId = _typeIdInterner.GetOrInternId(typeId);
+      //The advance and the tessage's row commit together. The advance's row lock is held to the end of the sender's
+      //transaction, so the sends to the endpoint itself commit one after another, in the order of their sequence numbers.
+      await TransactionScopeCe.ExecuteAsync(async () =>
+      {
+         AssertTheStreamToItselfAdvanced(await _connectionFactory.UseCommandAsync(async command => await TheAdvanceOfTheStreamToItself(command, endpointId).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf());
+         var sequenceNumber = await GetLastAdmittedSequenceNumberAsync(endpointId, cancellationToken).caf();
+         await InsertTheTessagesRowAsync(tessageId, internedTypeId, endpointId, sequenceNumber, serializedTessage, cancellationToken).caf();
+      }).caf();
+   }
+
    public void SaveTessageSentToItself(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
@@ -157,7 +172,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
    long GetLastAdmittedSequenceNumber(EndpointId senderEndpointId) =>
       _connectionFactory.UseCommand(command => (long)TheReadOfTheLastAdmittedSequenceNumber(command, senderEndpointId).PrepareStatement().ExecuteScalar()!);
 
-   async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken = default) =>
+   public async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken = default) =>
       await _connectionFactory.UseCommandAsync(async command => (long)(await TheReadOfTheLastAdmittedSequenceNumber(command, senderEndpointId).ExecutePreparedScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
    NpgsqlCommand TheReadOfTheLastAdmittedSequenceNumber(NpgsqlCommand command, EndpointId senderEndpointId) =>

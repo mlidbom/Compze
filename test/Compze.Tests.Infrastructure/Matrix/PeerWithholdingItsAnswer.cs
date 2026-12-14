@@ -31,7 +31,7 @@ public sealed class PeerWithholdingItsAnswer : IAsyncDisposable
    {
       if(TestEnv.Transport == Transport.NamedPipes)
       {
-         var pipeName = $"Compze.v4.{Guid.NewGuid():N}";
+         var pipeName = TheTransportProtocol.AUniquePipeName();
          return new PeerWithholdingItsAnswer(new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous),
                                              null,
                                              new EndpointAddress(new Uri($"compze.pipe://localhost/{pipeName}")));

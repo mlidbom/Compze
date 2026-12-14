@@ -4,6 +4,34 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.54.1-alpha
+
+- **An exactly-once publish or send in an asynchronous unit of work holds no thread through its database writes again.**
+  Since 0.53.0-alpha the outbox wrote the rows with synchronous commands as the unit of work prepared to commit. So the unit
+  of work held its caller's thread through the writes and the commit, and callers that awaited several such units of work
+  together had them run one after another: four sender and receiver pairs in one process got half as many tevents through.
+  What an asynchronous caller gets back now:
+  - **`PublishAsync`, `PublishAtAsync` and `SendAsync`** still return at once, once they have run the participation handlers
+    and recorded what to write.
+  - **A unit of work that `ExecuteUnitOfWorkAsync` runs,** as `IIndependentTeventPublisher` and `IIndependentTommandSender` and
+    the inbox's handling run theirs, awaits the writes asynchronously just before it commits. Its task completes once it has
+    committed, and holds no thread while the writes wait for the database.
+  - **A synchronous unit of work, or one that a caller's own `TransactionScope` commits,** still writes them as it prepares to
+    commit.
+  - **A failure to write them** still fails the unit of work's commit, with a `TransactionAbortedException`.
+  - **The order is unchanged:** the receiver's stream is still locked only for the commit, which still decides the order.
+
+## 0.54.0-alpha
+
+- **A receiver redeployed without a tessage's type no longer stops its sender's exactly-once stream to it for good.** When
+  a receiver had admitted a tessage whose answer was lost, to a crash or a broken connection, and came back with an
+  advertisement that no longer takes the tessage's type, the sender stranded the tessage, never having recorded its
+  delivery. From then on the receiver refused every tessage the sender delivered to it, each declaring the last tessage
+  before the stranded one as its predecessor. Now the receiver's refusal says which tessage it last admitted, and the
+  sender records the stranded one as received, which it was, and goes on.
+- **Peers of 0.53.0-alpha and earlier refuse peers of this version,** and so every process of a system takes it together.
+  The refusal travels in version 5 of the transport protocol, so a pipe's name now begins `Compze.v5.`.
+
 ## 0.53.0-alpha
 
 - **A unit of work that publishes or sends exactly-once and then goes on working no longer holds up the other units of work

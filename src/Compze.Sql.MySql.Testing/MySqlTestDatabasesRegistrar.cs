@@ -21,10 +21,10 @@ public static class MySqlTestDatabasesRegistrar
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does.</param>
       ///<param name="connectionSettings">Settings of the driver's for the connections to the databases, such as a <c>Max Pool Size</c>, set on its<br/>
       /// empty connection string builder. The pool decides the server, the database and the login.</param>
-      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk: as the server is set up<br/>
-      /// unless given. A performance test that measures what production would see asks for <see cref="CommitDurability.Full"/>.</param>
+      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk:<br/>
+      /// <see cref="CommitDurability.Fastest"/>, the fastest the DbPool service can give, unless given. A performance test that measures what production would see asks for <see cref="CommitDurability.Full"/>.</param>
       public IComponentRegistrar MySqlTestDatabases(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, Action<MySqlConnectionStringBuilder>? connectionSettings = null,
-                                                   CommitDurability durability = CommitDurability.AsTheServerIs) =>
+                                                   CommitDurability durability = CommitDurability.Fastest) =>
          TestDatabases.RegisterReservingEachDatabase(@this, reservationLength: null, schemas, connectionSettings, durability);
 
       ///<summary>Reserves databases for <paramref name="reservationLength"/> from their first use.</summary>
@@ -34,10 +34,10 @@ public static class MySqlTestDatabasesRegistrar
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does.</param>
       ///<param name="connectionSettings">Settings of the driver's for the connections to the databases, such as a <c>Max Pool Size</c>, set on its<br/>
       /// empty connection string builder. The pool decides the server, the database and the login.</param>
-      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk: as the server is set up<br/>
-      /// unless given. A performance test that measures what production would see asks for <see cref="CommitDurability.Full"/>.</param>
+      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk:<br/>
+      /// <see cref="CommitDurability.Fastest"/>, the fastest the DbPool service can give, unless given. A performance test that measures what production would see asks for <see cref="CommitDurability.Full"/>.</param>
       public IComponentRegistrar MySqlTestDatabases(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, Action<MySqlConnectionStringBuilder>? connectionSettings = null,
-                                                   CommitDurability durability = CommitDurability.AsTheServerIs) =>
+                                                   CommitDurability durability = CommitDurability.Fastest) =>
          TestDatabases.RegisterReservingEachDatabase(@this, reservationLength, schemas, connectionSettings, durability);
 
       ///<summary>Has the named MySQL domain database <paramref name="databaseName"/> of this root and its clones use the database another<br/>
@@ -50,9 +50,9 @@ public static class MySqlTestDatabasesRegistrar
       ///<param name="connectionSettings">Settings of the driver's for the connections to the database, such as a <c>Max Pool Size</c>, set on its<br/>
       /// empty connection string builder. The pool decides the server, the database and the login.</param>
       ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk: the durability the<br/>
-      /// other process's pool asked for, as the server is set up unless given.</param>
+      /// other process's pool asked for, <see cref="CommitDurability.Fastest"/> unless given.</param>
       public IComponentRegistrar MySqlTestDatabaseSharedByAnotherProcess(string databaseName, SharedReservation sharedReservation, Action<MySqlConnectionStringBuilder>? connectionSettings = null,
-                                                                   CommitDurability durability = CommitDurability.AsTheServerIs) =>
+                                                                   CommitDurability durability = CommitDurability.Fastest) =>
          TestDatabases.RegisterJoiningTheDatabaseOfAnotherProcess(@this, databaseName, sharedReservation, connectionSettings, durability);
    }
 

@@ -25,6 +25,19 @@ and resume preparation once it returns. Omitting `-RunId` follows the latest Cre
 
 ## Prepare after the last merge of main
 
+**Run each command that builds at 4 MSBuild nodes, with node reuse off:** `C-Prepare-Release`, `C-SimulateRelease`,
+`C-Pack`, `C-Compare-PublicApi` and `C-Find-ConsumersTheReleaseMayBreak` build Compze at 8 nodes unless given
+`-MaxCpuCount`, a load to fit between others' work on this machine. machine-manager's terms, as they stand:
+
+- **At 4 nodes with node reuse off, no gap is needed:**
+  `$env:MSBUILDDISABLENODEREUSE = '1'; C-Prepare-Release -MaxCpuCount 4`. One such command at a time: two side by
+  side, such as `C-Find-ConsumersTheReleaseMayBreak` beside `C-Compare-PublicApi`, are 8 nodes.
+- **At 8, or two at once, ask machine-manager for a gap first.**
+- **When machine-manager says hold or stop, do.** Its terms can change.
+- **A haigent still needs its place from machine-manager before it starts:** these terms cover its commands, not its start.
+
+`C-Verify-ReleaseCommit` runs on GitHub, and needs none of this.
+
 First find what changed without entries: `C-Get-PackagesChangedSinceTheirRelease` lists each package
 whose shipped files or shipped dependencies changed since its release tag, with whether its version is bumped and its
 changelog changed, and the packages its release releases as well (below). Its shipped dependencies are what its nuspec
@@ -58,32 +71,40 @@ which takes only what changelogs gained.
 Then run `C-SimulateRelease`, which checks it all as the release will. Each section also becomes its package's
 release notes on nuget.org.
 
-## Verify and merge the prepared commit
+## Check before the freeze, verify and merge under it
 
-1. Commit the release preparation on the work branch.
-2. Push the branch, then run `C-Verify-ReleaseCommit -Branch <branch>` from its DevScripts module: the whole
+`compze-owner-rep` releases one at a time: a haigent holds its freeze while it verifies and merges its release. Keep
+the freeze to one CI run, so the next release waits as little as possible.
+
+1. **Before asking for the freeze,** on a branch up to date with main: prepare the release (above), commit the
+   preparation, and run the local checks, `C-SimulateRelease` and `C-Find-ConsumersTheReleaseMayBreak` (step 4). A
+   wait for machine-manager's gap here holds up no one.
+2. **Ask `compze-owner-rep` for the freeze.** Once you hold it, if main has moved since you prepared, merge it, prepare
+   again and commit; then start CI at once (step 3), and run the local checks again while it runs.
+3. Push the branch, then run `C-Verify-ReleaseCommit -Branch <branch>` from its DevScripts module: the whole
    verification, run on GitHub alone. A Codex haigent asks its Claude peer to run the command. It starts full CI, waits
    for its run on the pushed SHA, and ends with one verdict: `Assert-CiPassedForCommit.ps1`'s, that the run ran the full
    test matrix, including Release on Linux, and every job passed; and no warnings in CI's builds. Investigate failures
    with the diagnosing-ci-flakiness skill. If the wait itself is interrupted, `C-Verify-ReleaseCommit -RunId <id>` waits
    for that run again rather than starting another.
-3. While CI runs, run `C-Find-ConsumersTheReleaseMayBreak -OutFile $env:TEMP\consumers-the-release-may-break.md` on
-   the committed preparation. It builds the release's packages at their last releases and at the commit, and lists what
-   the release removes or changes in their public API that can break a consumer's build, with each line of the consumers
+4. `C-Find-ConsumersTheReleaseMayBreak -OutFile $env:TEMP\consumers-the-release-may-break.md` runs on the committed
+   preparation, before the freeze or beside CI, never before CI under the freeze. It builds the release's packages at
+   their last releases and at the commit, and lists what the release removes or changes in their public API that can break a consumer's build, with each line of the consumers
    on this machine that spells it: what compze-owner-rep tells each consumer is then checked against what the consumer
    uses, not read from the changelogs alone.
-4. Send `compze-owner-rep` the SHA, packages, verification results and that report. On its go, fast-forward main in
-   `C:\Dev\Compze` to that SHA and push main from there. Record the UTC time of the successful push. If main has advanced
+5. Send `compze-owner-rep` the SHA, packages, verification results and that report. On its go, fast-forward main in
+   `C:\Dev\Compze` to that SHA and push main from there. Record the UTC time of the successful push, and tell
+   `compze-owner-rep` at once: the freeze passes on at the push (Magnus, 2026-12-14). If main has advanced
    away from the branch, integrate it, review the preparation against the new release tags, verify and get the go for
    the new commit.
-5. For a package release, start Create Releases immediately with `gh workflow run publish-nuget.yml --ref main -f commit=<full-sha>`.
+6. For a package release, start Create Releases immediately with `gh workflow run publish-nuget.yml --ref main -f commit=<full-sha>`.
    A Codex haigent has its Claude peer dispatch it. The workflow checks both the approved SHA and the release gate.
    A package-free merge ends at the push to main.
 
 ## Follow Create Releases
 
 - Run `C-Wait-ForReleaseToFinishPublishing -RunId <create-releases-run-id>`. When it returns,
-  tell `compze-owner-rep` immediately so it can notify consumers and start the next release.
+  tell `compze-owner-rep` immediately so it can notify consumers.
 - The workflow builds Release, runs `C-Pack -CI -NoBuild`, selects the releasable packages and validates their changelogs,
   dependency floors and exact versions. One artifact supplies the same nupkg bytes to the `shared-feed`,
   `github-releases` and `nuget-org` jobs.

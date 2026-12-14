@@ -8,13 +8,13 @@ using Compze.Tests.Infrastructure.Net;
 
 namespace Compze.Tests.Infrastructure.Matrix;
 
-///<summary>An endpoint of version 5 of the transport protocol, as far as a client of an earlier version can come to know<br/>
+///<summary>An endpoint of the transport protocol's next version, as far as a client of an earlier version can come to know<br/>
 /// one: it listens at an address of the current test's transport, and tells a client which version it speaks in the way<br/>
 /// that every version of the protocol does on that transport. Nothing of it is the transport's own code.</summary>
 public abstract class SimulatedEndpointOfALaterProtocolVersion : IAsyncDisposable
 {
    ///<summary>The version of the protocol that it speaks: one that no released Compze speaks yet.</summary>
-   public const byte VersionItSpeaks = 5;
+   public const byte VersionItSpeaks = TheTransportProtocol.Version + 1;
 
    int _timesAClientConnected;
 

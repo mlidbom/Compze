@@ -12,13 +12,13 @@ function C-Prepare-Release {
     - A section for the new version goes above the released one, holding the lines the released section gained, in their
       order. Lines edited in place count as gained: they describe the code as it is now.
     - The released section is restored to the text it was released with, from the release tag.
-    - Then everything is packed (C-Pack -CI), and the section of every version awaiting release, prepared now or before,
-      gets the lines the release requires: when the version raises Compze dependency floors across a minor version
-      (.github/scripts/lib/DependencyFloors.ps1 says why), and when it changes its exact-version dependencies
-      (.github/scripts/lib/ExactVersionDependencies.ps1). It loses a line that no longer holds. They are computed as the
-      release computes them, against the package's previous published version: the newest before it on nuget.org or the
-      shared feed, which serves a release minutes after its merge. A version prepared before its dependencies were gets its
-      lines then, so running the command again is safe.
+    - Then everything is packed (C-Pack -CI), which builds the whole solution in Release, and the section of every version
+      awaiting release, prepared now or before, gets the lines the release requires: when the version raises Compze
+      dependency floors across a minor version (.github/scripts/lib/DependencyFloors.ps1 says why), and when it changes
+      its exact-version dependencies (.github/scripts/lib/ExactVersionDependencies.ps1). It loses a line that no longer
+      holds. They are computed as the release computes them, against the package's previous published version: the newest
+      before it on nuget.org or the shared feed, which serves a release minutes after its merge. A version prepared before
+      its dependencies were gets its lines then, so running the command again is safe.
 
     A package whose top section gained nothing isn't prepared: a change no changelog entry describes isn't one to release.
     Neither is a package without a release tag at its version: a new package, or one already prepared.
@@ -59,6 +59,11 @@ function C-Prepare-Release {
     Bump the patch version of these packages, and the minor version of the others it prepares for their changelogs: for a
     release that mixes the two. Each must be one it prepares in this run; it refuses otherwise, changing nothing.
 
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes the build and pack use: C-Pack's -MaxCpuCount. By default 8, or one for each logical processor
+    on a machine with fewer. MSBuild keeps them for later builds unless the environment variable MSBUILDDISABLENODEREUSE
+    is 1.
+
     .EXAMPLE
     C-Prepare-Release
 
@@ -73,17 +78,18 @@ function C-Prepare-Release {
     param(
         [string[]]$PackageId,
         [switch]$Patch,
-        [string[]]$PatchPackageId = @()
+        [string[]]$PatchPackageId = @(),
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
 
     $ErrorActionPreference = 'Stop'
 
     Assert-NoReleaseIsPublishing 'C-Prepare-Release'
     Update-CompzeReleaseTags
-    $release = Set-PackageReleaseVersions @PSBoundParameters
+    $release = Set-PackageReleaseVersions -PackageId $PackageId -Patch:$Patch -PatchPackageId $PatchPackageId
     if (-not $release) { return }
 
-    C-Pack -CI
+    C-Pack -CI -MaxCpuCount $MaxCpuCount
     if ($global:LASTEXITCODE -ne 0) { throw "C-Prepare-Release: packing failed (see above), so the lines about the versions' Compze dependencies weren't checked." }
 
     Set-ReleaseDependencyLines $release.AwaitingRelease

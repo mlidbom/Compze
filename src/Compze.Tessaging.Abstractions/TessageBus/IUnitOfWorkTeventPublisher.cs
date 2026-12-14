@@ -29,6 +29,9 @@ namespace Compze.Tessaging.TessageBus;
 ///<remarks>Neither publishes a taggregate's tevent, wrapped in its wrapper tevent or not: each throws an <see cref="ArgumentException"/>.<br/>
 /// Only the taggregate publishes its tevents. Published from anywhere else, a taggregate's tevent changes no taggregate, and tells<br/>
 /// subscribers of a change that never happened.</remarks>
+//todo: The second remarks' last sentence lost its end when 0.53.0 moved the outbox's writes to the commit: "An IExactlyOnceTevent's
+//   outbox rows are written within the caller's transaction by either: by synchronous commands from Publish." It should say that
+//   either form leaves them to be written just before the caller's unit of work commits. Left for the package's next release.
 public interface IUnitOfWorkTeventPublisher
 {
    ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, on the calling thread: its participation<br/>
