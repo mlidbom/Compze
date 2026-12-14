@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.52.1-alpha
 
+- **Tessages that keep failing no longer keep an exactly-once endpoint from handling others.** An endpoint's inbox runs at
+  most 20 handlings at once, and a tessage counted as one of them from its first try until it was handled or marked failed,
+  also while it waited to be tried again, when none of its code runs. So twenty failing tessages whose handlers chose
+  `HandlingOrder.None` stopped the endpoint from handling anything else for as long as they were retried: 5 minutes by
+  default, and for ever with `RetryPolicy.RetryForever`. A tessage waiting to be tried again is now none of the 20. It
+  takes its place among them again when its next try is due, ahead of the tessages not yet started, waiting for room if 20
+  run. A waiting tessage that keeps its place in the handling order still holds up the tessages behind it in that order.
 - **An endpoint serving over TCP no longer stops when a client reconnects at the wrong instant.** An endpoint closes a client's connection itself when the client opens a newer one. When that close came just as the endpoint began its next read on the older connection, the read failed in a way the endpoint did not take for the connection's end: the endpoint stopped on a fatal failure, and its host stopped its other endpoints. Now a read or a write that fails once the endpoint has closed the connection itself ends the endpoint's serving of that connection, and nothing else, whatever the transport threw.
 
 ## 0.52.0-alpha

@@ -355,8 +355,11 @@ Per rung:
   doesn't count, and its tessage is left UnHandled the same way.
 - **The handling order: a handler's registration may give up the tessage's place in it.** Every handler verb
   the inbox serves takes a `HandlingOrder`: `AsAdmitted`, the default, is the one-at-a-time line above;
-  `None` lets the inbox dispatch the tessage as soon as it is ready, up to 20 executing at once, beside
-  anything else. The order is looked up in the roster as the tessage is enqueued, the recovery scan's
+  `None` lets the inbox dispatch the tessage as soon as it is ready, beside anything else. The inbox runs up
+  to 20 tries at once, whatever their order. A tessage waiting to be tried again is none of the 20, so failing
+  tessages, which mostly wait, keep no other from being handled; once it has waited, it takes its place among
+  the 20 again before any tessage in the line is dispatched, waiting for room if 20 tries run. The order is
+  looked up in the roster as the tessage is enqueued, the recovery scan's
   included, and a tevent gives up its place only when every participation handler it runs does; one that
   runs none keeps it, since what observers see follows the order the handlings commit in. Admission is
   unchanged: still once, in stream order per pair. A tessage that gave up its place and keeps failing holds
