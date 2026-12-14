@@ -184,7 +184,7 @@ handled, one tessage at a time → in batches:
 | Tessages a batch | 1 → 75 | 1 → 91 | 1 → 91 | 1 → 91 | 1 → 91 | 1 → 91 |
 
 Here batches come near the cap, and the gain is 1.9 to 7 times: 7 on MySQL with commits that wait for the disk, about
-2 on PostgreSQL and SQL Server, where handling 20 at once becomes the limit.
+2 on PostgreSQL and SQL Server, where something else then limits: not measured, most likely the handling, 20 at once.
 
 ### The latency of a tessage alone
 
