@@ -36,6 +36,23 @@ public sealed class MyAtLeastOnceTommandHandledOutsideTheDatabase : IAtLeastOnce
    public TessageId Id { get; } = TessageId.New();
 }
 
+///<summary>An exactly-once tommand that a specification sends one after another, its receiver's handler recording the order it<br/>
+/// handles them in.</summary>
+public class MyExactlyOnceTommandSentInOrder : Remotable.ExactlyOnce.Tommand;
+
+///<summary>An exactly-once tevent that a specification publishes one after another, its receiver's handler and observer recording<br/>
+/// the order they get them in.</summary>
+public interface IMyExactlyOnceTeventPublishedInOrder : IExactlyOnceTevent
+{
+   ///<summary>The specification published it.</summary>
+   interface Published : IMyExactlyOnceTeventPublishedInOrder;
+}
+
+public class MyExactlyOnceTeventPublishedInOrder : IMyExactlyOnceTeventPublishedInOrder.Published
+{
+   public TessageId Id { get; set; } = TessageId.New();
+}
+
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
 class AssemblyTypeMapper : IAssemblyTypeMapper
 {
@@ -48,7 +65,11 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<INumberTevent>("170d8a8f-ad59-4968-bb0e-147e4d477986")
             .Map<INumberTevent.Published>("9f31c0a7-6b2e-4854-a1d9-38e7052bc46f")
             .Map<SequencedBestEffortTevent>("2e8b56c3-1a94-4d07-b3f8-5c60d729ae13")
-            .Map<MyAtLeastOnceTommandHandledOutsideTheDatabase>("645a64b0-9909-4f4b-946c-af8ceba92736");
+            .Map<MyAtLeastOnceTommandHandledOutsideTheDatabase>("645a64b0-9909-4f4b-946c-af8ceba92736")
+            .Map<MyExactlyOnceTommandSentInOrder>("b29ce731-2c15-4ea2-91b2-8bc109cb11df")
+            .Map<IMyExactlyOnceTeventPublishedInOrder>("ca4e9c0d-16d1-4a5d-861e-ade43c6a3a9f")
+            .Map<IMyExactlyOnceTeventPublishedInOrder.Published>("df8f9cc3-5f7b-451e-8098-ae3425e746ef")
+            .Map<MyExactlyOnceTeventPublishedInOrder>("e2e3624c-64e5-4fd1-9ebc-45a5928754a0");
 }
 
 static class TessagingInternalSpecificationTypeMappings

@@ -305,6 +305,11 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
   duplicate, and anything else is refused back into the sender's retry, which heals the stream by leading
   with the missing predecessor. No sender-side path — a commit hook racing the recovery backlog load, a
   restarted process, anything — can make the receiver register out of order.
+- **The inbox takes a pair's tessages into its handling order, and its observers' queues, in the order it
+  admitted them.** It registers one tessage of a sender at a time, in the sender's turn: from before the
+  tessage is saved until it has taken its place. A redelivery that arrives meanwhile, such as on a new
+  connection after the first one broke, waits for its turn, so it is acknowledged as a duplicate only once the
+  tessage it repeats has its place, and the successor the sender then delivers takes its place behind it.
 
 Per rung:
 
