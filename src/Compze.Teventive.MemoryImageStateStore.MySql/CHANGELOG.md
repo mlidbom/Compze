@@ -4,11 +4,8 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MySql will be docu
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.7.36-alpha
+## 0.8.0-alpha
 
-- **Writes an asynchronous unit of work's rows with asynchronous commands:** see Compze.Teventive.MemoryImageStateStore's
-  changelog.
-- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.26.4-alpha (was 0.26.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 - **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,
   simplifying extensions for another library. They are Compze.Internals.SystemBX 0.37.0-internal, which was
   Compze.Internals.SystemCE, and Compze.SystemBX 0.5.0-beta, which was Compze.SystemCE, with Compze.Unit 0.8.0 and the
@@ -20,6 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     `Compze.Internals.SystemBX`, and each `CE` below them `BX`, such as `Compze.Internals.SystemBX.LinqBX`.
   - Their classes' `CE` becomes `BX`: `LazyCE` is `LazyBX`, `StringCE` is `StringBX`, and so on; `IAsyncLockCE` is `IAsyncLock`.
   Their changelogs list each.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.22.0-alpha (was 0.21.0-alpha), Compze.Sql.MySql 0.13.15-alpha (was 0.13.14-alpha), Compze.Teventive.MemoryImageStateStore 0.27.0-alpha (was 0.26.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.7.36-alpha
+
+- **Writes an asynchronous unit of work's rows with asynchronous commands:** see Compze.Teventive.MemoryImageStateStore's
+  changelog.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.26.4-alpha (was 0.26.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.7.35-alpha
 

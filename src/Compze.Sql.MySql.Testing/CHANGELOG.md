@@ -4,11 +4,8 @@ All notable changes to Compze.Sql.MySql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.18.0-alpha
+## 0.19.0-alpha
 
-- **`MySqlTestDatabases` and `MySqlTestDatabaseSharedByAnotherProcess` default to `CommitDurability.Fastest`,** Compze.DbPool 0.36.0-alpha's new default, which replaces `AsTheServerIs`: the test databases commit `Delayed` on SQL Server and PostgreSQL however the server is set up, and on MySQL from a MySQL server of the DbPool service set up for speed, if it has one. A server may then keep the commit settings it is installed with, as production's. Code that passed `CommitDurability.AsTheServerIs` passes `Fastest`, or leaves the argument out.
-- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.36.0-alpha (was 0.35.0-alpha), Compze.DbPool.MySql 0.36.0-alpha (was 0.35.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
-- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Testing 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 - **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,
   simplifying extensions for another library. They are Compze.Internals.SystemBX 0.37.0-internal, which was
   Compze.Internals.SystemCE, and Compze.SystemBX 0.5.0-beta, which was Compze.SystemCE, with Compze.Unit 0.8.0 and the
@@ -20,6 +17,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     `Compze.Internals.SystemBX`, and each `CE` below them `BX`, such as `Compze.Internals.SystemBX.LinqBX`.
   - Their classes' `CE` becomes `BX`: `LazyCE` is `LazyBX`, `StringCE` is `StringBX`, and so on; `IAsyncLockCE` is `IAsyncLock`.
   Their changelogs list each.
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.37.0-alpha (was 0.36.0-alpha), Compze.DbPool.MySql 0.37.0-alpha (was 0.36.0-alpha), Compze.DependencyInjection 0.25.0-alpha (was 0.24.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MySql 0.13.15-alpha (was 0.13.14-alpha), Compze.Sql.Testing 0.18.0-alpha (was 0.17.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.18.0-alpha
+
+- **`MySqlTestDatabases` and `MySqlTestDatabaseSharedByAnotherProcess` default to `CommitDurability.Fastest`,** Compze.DbPool 0.36.0-alpha's new default, which replaces `AsTheServerIs`: the test databases commit `Delayed` on SQL Server and PostgreSQL however the server is set up, and on MySQL from a MySQL server of the DbPool service set up for speed, if it has one. A server may then keep the commit settings it is installed with, as production's. Code that passed `CommitDurability.AsTheServerIs` passes `Fastest`, or leaves the argument out.
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.36.0-alpha (was 0.35.0-alpha), Compze.DbPool.MySql 0.36.0-alpha (was 0.35.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Testing 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.17.0-alpha
 

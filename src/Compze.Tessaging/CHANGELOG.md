@@ -4,15 +4,8 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.56.2-alpha
+## 0.57.0-alpha
 
-- **A dynamic observer created while a unit of work commits observes it.** Since 0.52.4-alpha a unit of work takes its
-  places in the observers' queues as it prepares to commit. A dynamic observer created between then and the end of its
-  commit got no place in it, and a read made then didn't see its changes either, since they are made as it commits: code
-  that created an observer, then read what the tevents change, lost that change for good. Such an observer now takes a
-  place for each unit of work whose commit is under way, in the order they took theirs, and a unit of work that rolls back
-  withdraws it. `IDynamicTeventObservers.ObserveTevents` promises the tevents of every unit of work that commits after it
-  returns.
 - **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,
   simplifying extensions for another library. They are Compze.Internals.SystemBX 0.37.0-internal, which was
   Compze.Internals.SystemCE, and Compze.SystemBX 0.5.0-beta, which was Compze.SystemCE, with Compze.Unit 0.8.0 and the
@@ -24,6 +17,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     `Compze.Internals.SystemBX`, and each `CE` below them `BX`, such as `Compze.Internals.SystemBX.LinqBX`.
   - Their classes' `CE` becomes `BX`: `LazyCE` is `LazyBX`, `StringCE` is `StringBX`, and so on; `IAsyncLockCE` is `IAsyncLock`.
   Their changelogs list each.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.14.0-alpha (was 0.13.0-alpha), Compze.Threading 0.29.0 (was 0.28.0), Compze.Threading.Interprocess 0.29.0-alpha (was 0.28.0-alpha), Compze.TypeIdentifiers 0.14.0-alpha (was 0.13.0-alpha), Compze.Underscore 0.8.0 (was 0.7.0), Compze.Unit 0.8.0 (was 0.7.0). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.18.0-alpha (was 0.17.0-alpha), Compze.DependencyInjection 0.25.0-alpha (was 0.24.0-alpha), Compze.Tessaging.Abstractions 0.27.0-alpha (was 0.26.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.56.2-alpha
+
+- **A dynamic observer created while a unit of work commits observes it.** Since 0.52.4-alpha a unit of work takes its
+  places in the observers' queues as it prepares to commit. A dynamic observer created between then and the end of its
+  commit got no place in it, and a read made then didn't see its changes either, since they are made as it commits: code
+  that created an observer, then read what the tevents change, lost that change for good. Such an observer now takes a
+  place for each unit of work whose commit is under way, in the order they took theirs, and a unit of work that rolls back
+  withdraws it. `IDynamicTeventObservers.ObserveTevents` promises the tevents of every unit of work that commits after it
+  returns.
 
 ## 0.56.1-alpha
 

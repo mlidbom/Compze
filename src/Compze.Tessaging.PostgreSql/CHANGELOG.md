@@ -4,9 +4,8 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.9.14-alpha
+## 0.10.0-alpha
 
-- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.56.2-alpha (was 0.56.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 - **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,
   simplifying extensions for another library. They are Compze.Internals.SystemBX 0.37.0-internal, which was
   Compze.Internals.SystemCE, and Compze.SystemBX 0.5.0-beta, which was Compze.SystemCE, with Compze.Unit 0.8.0 and the
@@ -18,6 +17,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     `Compze.Internals.SystemBX`, and each `CE` below them `BX`, such as `Compze.Internals.SystemBX.LinqBX`.
   - Their classes' `CE` becomes `BX`: `LazyCE` is `LazyBX`, `StringCE` is `StringBX`, and so on; `IAsyncLockCE` is `IAsyncLock`.
   Their changelogs list each.
+- **Requires newer minor versions of other Compze packages:** Compze.TypeIdentifiers.Interning.PostgreSql 0.7.0-alpha (was 0.6.19-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.22.0-alpha (was 0.21.0-alpha), Compze.Sql.PostgreSql 0.14.0-alpha (was 0.13.2-alpha), Compze.Tessaging 0.57.0-alpha (was 0.56.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.9.14-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.56.2-alpha (was 0.56.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.9.13-alpha
 

@@ -4,9 +4,8 @@ All notable changes to Compze.Internals.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.12.0-alpha
+## 0.13.0-alpha
 
-- **`TestEnv.PerformanceTestsAssertTheirTimings`:** whether performance tests assert their timings, rather than run as stress tests only, as the environment variable `COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY` says.
 - **Breaking: `StopwatchCE` is `StopwatchBX`,** its extensions of `Stopwatch` marked BX like every bux's.
 - **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,
   simplifying extensions for another library. They are Compze.Internals.SystemBX 0.37.0-internal, which was
@@ -19,6 +18,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     `Compze.Internals.SystemBX`, and each `CE` below them `BX`, such as `Compze.Internals.SystemBX.LinqBX`.
   - Their classes' `CE` becomes `BX`: `LazyCE` is `LazyBX`, `StringCE` is `StringBX`, and so on; `IAsyncLockCE` is `IAsyncLock`.
   Their changelogs list each.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.14.0-alpha (was 0.13.0-alpha), Compze.Threading 0.29.0 (was 0.28.0), Compze.Threading.Interprocess 0.29.0-alpha (was 0.28.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
+## 0.12.0-alpha
+
+- **`TestEnv.PerformanceTestsAssertTheirTimings`:** whether performance tests assert their timings, rather than run as stress tests only, as the environment variable `COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY` says.
 
 ## 0.11.0-alpha
 

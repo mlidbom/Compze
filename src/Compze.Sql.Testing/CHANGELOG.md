@@ -4,10 +4,8 @@ All notable changes to Compze.Sql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.17.0-alpha
+## 0.18.0-alpha
 
-- The SQL testing packages now use Compze.DbPool 0.36.0-alpha, whose pools that name no commit durability get the fastest the DbPool service can give, `CommitDurability.Fastest`, in place of `AsTheServerIs`.
-- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.36.0-alpha (was 0.35.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,
   simplifying extensions for another library. They are Compze.Internals.SystemBX 0.37.0-internal, which was
   Compze.Internals.SystemCE, and Compze.SystemBX 0.5.0-beta, which was Compze.SystemCE, with Compze.Unit 0.8.0 and the
@@ -19,6 +17,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     `Compze.Internals.SystemBX`, and each `CE` below them `BX`, such as `Compze.Internals.SystemBX.LinqBX`.
   - Their classes' `CE` becomes `BX`: `LazyCE` is `LazyBX`, `StringCE` is `StringBX`, and so on; `IAsyncLockCE` is `IAsyncLock`.
   Their changelogs list each.
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.37.0-alpha (was 0.36.0-alpha), Compze.DependencyInjection 0.25.0-alpha (was 0.24.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.22.0-alpha (was 0.21.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.17.0-alpha
+
+- The SQL testing packages now use Compze.DbPool 0.36.0-alpha, whose pools that name no commit durability get the fastest the DbPool service can give, `CommitDurability.Fastest`, in place of `AsTheServerIs`.
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.36.0-alpha (was 0.35.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
 ## 0.16.0-alpha
 
