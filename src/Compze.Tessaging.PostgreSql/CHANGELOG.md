@@ -4,10 +4,6 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.9.12-alpha
-
-- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.55.2-alpha (was 0.55.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
-
 ## 0.9.11-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.55.1-alpha (was 0.55.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
