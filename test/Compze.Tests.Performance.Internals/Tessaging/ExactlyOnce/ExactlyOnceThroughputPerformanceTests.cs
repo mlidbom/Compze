@@ -11,33 +11,64 @@ using static Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.SenderAndR
 
 namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 
-///<summary>How many exactly-once tessages a Sender gets through to a Receiver's handler a second: each fact times as many<br/>
-/// tessages as its limit allows half a second for, from the first transmission through the Receiver's handling of the last,<br/>
-/// with the endpoints' start and stop outside the clock. Each tessage is transmitted in a unit of work of its own.</summary>
+///<summary>How many exactly-once tessages a Sender gets through to a Receiver's handler a second. Each fact times the<br/>
+/// tessages its limit allows half a second for, and at least 20 a pair, from the first transmission through the Receiver's<br/>
+/// handling of the last, with the endpoints' start and stop outside the clock. Each tessage is transmitted in a unit of work of<br/>
+/// its own. Each run writes the rate it measured to the test's output.</summary>
+///<remarks>
+/// The limits are about two thirds of what this machine got through when the facts were written, with the database servers<br/>
+/// waiting for the disk at each commit, as production does. They are asserted only when<br/>
+/// <c>COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY</c> is false.<br/>
+/// Measured 2026-12-14 on Magnus's workstation: AMD Ryzen 9 9950X3D, 32 logical processors, Samsung 990 PRO NVMe; Debug build,<br/>
+/// Microsoft DI, named pipes, against the machine's own servers through its DbPool service. Medians of 4 or 5 runs, each run<br/>
+/// started while the processors were less than 30% busy with other work. Tessages a second:
+/// <code>
+///                                       MySQL 9.7          PostgreSQL 18      SQL Server 2025
+///                                       disk  no disk      disk  no disk      disk  no disk
+/// One after another, tevents              84      353       557      654       559      621
+/// Ten at once, tevents                    79      412       588      695       463      622
+/// Ten at once, HandlingOrder.None         73      411       799      622       500      654
+/// One after another, tommands             84      361       844      726       508      636
+/// Four pairs at once, tevents, in all    265     1299      2059     2033      1864     2134
+/// </code>
+/// disk: each commit waits for the disk. MySQL with innodb_flush_log_at_trx_commit 1 and sync_binlog 1, PostgreSQL with<br/>
+/// synchronous_commit on, SQL Server with delayed durability disabled.<br/>
+/// no disk: as the suite ran the servers on this machine that day. MySQL with innodb_flush_log_at_trx_commit 2 and<br/>
+/// sync_binlog 0, as on threadripper, PostgreSQL with synchronous_commit off, SQL Server's pool databases with delayed<br/>
+/// durability forced. On PostgreSQL and SQL Server the two columns differ by less than the runs' spread.<br/>
+/// TCP measured the same as named pipes, within the runs' spread.
+///</remarks>
 public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
 {
    readonly List<SenderAndReceiver> _sendersAndReceivers = [];
 
-   [PCT] public async Task OneAfterAnother_publishes_exactly_once_tevents_through_to_the_remote_handler_at_1_a_second() =>
-      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 25, pgSql: 600, msSql: 500));
+   [PCT] public async Task OneAfterAnother_publishes_exactly_once_tevents_through_to_the_remote_handler_at_60_a_second_on_MySql_and_360_on_PgSql_and_MsSql() =>
+      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 60, pgSql: 360, msSql: 360));
 
-   [PCT] public async Task TenAtOnce_publish_exactly_once_tevents_through_to_the_remote_handler_at_1_a_second() =>
-      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 10, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 35, pgSql: 500, msSql: 550));
+   [PCT] public async Task TenAtOnce_publish_exactly_once_tevents_through_to_the_remote_handler_at_50_a_second_on_MySql_400_on_PgSql_and_320_on_MsSql() =>
+      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 10, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 50, pgSql: 400, msSql: 320));
 
-   [PCT] public async Task TenAtOnce_publish_exactly_once_tevents_through_to_a_remote_handler_that_gives_up_its_handling_order_at_1_a_second() =>
-      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 10, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 35, pgSql: 550, msSql: 550), receiversHandlingOrder: HandlingOrder.None);
+   [PCT] public async Task TenAtOnce_publish_exactly_once_tevents_through_to_a_remote_handler_that_gives_up_its_handling_order_at_50_a_second_on_MySql_400_on_PgSql_and_340_on_MsSql() =>
+      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 10, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 50, pgSql: 400, msSql: 340), receiversHandlingOrder: HandlingOrder.None);
 
-   [PCT] public async Task OneAfterAnother_sends_exactly_once_tommands_through_to_the_remote_handler_at_1_a_second() =>
-      await RunScenarioAsync(TessageKind.Tommand, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 30, pgSql: 650, msSql: 550));
+   [PCT] public async Task OneAfterAnother_sends_exactly_once_tommands_through_to_the_remote_handler_at_60_a_second_on_MySql_480_on_PgSql_and_350_on_MsSql() =>
+      await RunScenarioAsync(TessageKind.Tommand, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 60, pgSql: 480, msSql: 350));
 
-   [PCT] public async Task FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_1_a_second_in_all() =>
-      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 100, pgSql: 2200, msSql: 1900), pairs: 4);
+   [PCT] public async Task FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_180_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all() =>
+      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 180, pgSql: 1400, msSql: 1300), pairs: 4);
 
-   ///<summary>Times the tessages that the limit, <paramref name="atLeastASecond"/>, allows half a second for, through to their<br/>
-   /// handling, after a warmup of one tessage in each of the units of work at once.</summary>
+   ///<summary>How long the timed tessages take at exactly the fact's limit.</summary>
+   const double SecondsTheLimitAllows = 0.5;
+
+   ///<summary>The fewest tessages a pair transmits while timed, so that a slow engine's rate rests on more than a handful.</summary>
+   const int FewestTimedTessagesAPair = 20;
+
+   ///<summary>Times the tessages that the limit, <paramref name="atLeastASecond"/>, allows <see cref="SecondsTheLimitAllows"/><br/>
+   /// for, and at least <see cref="FewestTimedTessagesAPair"/> a pair, through to their handling, after a warmup of one tessage in<br/>
+   /// each of the units of work at once.</summary>
    async Task RunScenarioAsync(TessageKind kind, int unitsOfWorkAtOnce, int atLeastASecond, int pairs = 1, HandlingOrder receiversHandlingOrder = HandlingOrder.AsAdmitted)
    {
-      var tessagesPerPair = Math.Max(1, (int)Math.Ceiling(atLeastASecond * 0.5 / pairs / unitsOfWorkAtOnce)) * unitsOfWorkAtOnce;
+      var tessagesPerPair = (int)Math.Ceiling(Math.Max(FewestTimedTessagesAPair, atLeastASecond * SecondsTheLimitAllows / pairs) / unitsOfWorkAtOnce) * unitsOfWorkAtOnce;
       var tessages = tessagesPerPair * pairs;
       var maxTotal = TimeSpan.FromSeconds((double)tessages / atLeastASecond);
 
