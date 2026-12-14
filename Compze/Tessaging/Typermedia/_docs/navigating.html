@@ -181,6 +181,12 @@ wire is skipped. So an API that moves to another endpoint changes nothing for th
 refused before execution, for example when the receiver cannot resolve the payload type or deserialize its body.
 Its subtype <code>EndpointStoppingBeforeExecutionException</code> lets the caller recognize
 handover and post to the successor.</li>
+<li><strong>A receiver of another Compze version may refuse before anything is sent.</strong> Two processes whose Compze packages
+speak different versions of the transport's protocol can't converse. A call to such a receiver fails with a
+<code>TessageNotExecutedException</code> whose <code>InnerException</code> is an <code>EndpointSpeaksAnotherProtocolVersionException</code>, which
+names the version each process speaks. A process that launches the receiver can replace it with one that runs its own
+Compze packages, and call again. A type that only such a receiver could serve is one that no connected endpoint
+serves: the navigation waits for a server, and its failure names that receiver.</li>
 <li><strong>A handler's failure reaches the caller.</strong> <code>TessageHandlerFailedException</code> includes the handler's exception
 type and diagnostic detail. An at-most-once tommand's unit of work rolls back if the handler throws or if its result
 cannot be serialized and encoded in UTF-8. A non-transactional tommand's handler leaves done what it did before it
