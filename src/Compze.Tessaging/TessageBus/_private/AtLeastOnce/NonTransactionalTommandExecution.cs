@@ -15,12 +15,12 @@ namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 ///<summary>Runs a claimed tommand in its own scope, joins the invocation, and settles its durable outcome.
 /// A timeout is recorded even if the cancelled delegate still holds up its registration and the endpoint's stop.</summary>
 sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runner, TransportTessage.InComing input,
-                                              EndpointId sender, NonTransactionalTommandRegistration registration)
+                                              EndpointId sender, NonTransactionalTommandRegistration registration, IAtLeastOnceTommand tommand)
 {
    readonly NonTransactionalTommandRunner _runner = runner;
    readonly TransportTessage.InComing _input = input;
    readonly EndpointId _sender = sender;
-   readonly IAtLeastOnceTommand _tommand = runner.ReadTommand(input);
+   readonly IAtLeastOnceTommand _tommand = tommand;
    readonly NonTransactionalTommandRegistration _registration = registration;
 
    internal async Task<Outcome> RunClaimedTryAsync(TommandExecutionJournal.Claim claim, CancellationToken stopping)

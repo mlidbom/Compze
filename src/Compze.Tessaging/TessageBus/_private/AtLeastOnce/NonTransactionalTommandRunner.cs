@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.ExceptionServices;
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
@@ -48,7 +50,10 @@ sealed class NonTransactionalTommandRunner
       if(claim == null) return new Outcome();
       if(claim.State.Stage == Phase.Retry) return new Outcome(claim.State.DueUtc);
 
-      var execution = new NonTransactionalTommandExecution(this, input, sender, registration);
+      if(!TryReadTommand(input, out var tommand, out var failureToDeserialize))
+         return await new NonTransactionalTommandItCannotDeserialize(this, input, sender, registration, failureToDeserialize).SettleAsync(claim.State, stopping).caf();
+
+      var execution = new NonTransactionalTommandExecution(this, input, sender, registration, tommand);
       return claim.State.Stage == Phase.AwaitingPolicy
          ? await execution.DecideAfterFailureAsync(claim.State, originalException: null, stopping).caf()
          : await execution.RunClaimedTryAsync(claim, stopping).caf();
@@ -56,8 +61,29 @@ sealed class NonTransactionalTommandRunner
 
    internal IAtLeastOnceTommand ReadTommand(TransportTessage.InComing input)
    {
-      var tommand = (IAtLeastOnceTommand)_serializer.DeserializeTessage(input.TessageTypeId.Type, input.Body);
-      State.Assert(tommand.Id == input.TessageId && tommand is not IMustBeHandledTransactionally);
+      if(!TryReadTommand(input, out var tommand, out var failureToDeserialize)) ExceptionDispatchInfo.Throw(failureToDeserialize);
       return tommand;
+   }
+
+   ///<summary>Reads the tommand <paramref name="input"/> carries, or answers what deserializing its body failed with: a failure no<br/>
+   /// try can mend, since the body and the endpoint's types are the same at every try.</summary>
+   bool TryReadTommand(TransportTessage.InComing input, [NotNullWhen(true)] out IAtLeastOnceTommand? tommand, [NotNullWhen(false)] out Exception? failureToDeserialize)
+   {
+      try
+      {
+         tommand = (IAtLeastOnceTommand)_serializer.DeserializeTessage(input.TessageTypeId.Type, input.Body);
+      }
+#pragma warning disable CA1031 //Whatever deserializing the body fails with, the tommand is settled with it: see NonTransactionalTommandItCannotDeserialize.
+      catch(Exception exception)
+#pragma warning restore CA1031
+      {
+         tommand = null;
+         failureToDeserialize = exception;
+         return false;
+      }
+
+      State.Assert(tommand.Id == input.TessageId && tommand is not IMustBeHandledTransactionally);
+      failureToDeserialize = null;
+      return true;
    }
 }

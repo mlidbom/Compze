@@ -15,6 +15,10 @@ failing time or whether it timed out. Return `ITommandRetryDecision.RetryAfter(d
 `ITommandRetryDecision.GiveUp`. During a delay the original tommand remains in its receiver's inbox and holds
 no registration place.
 
+A tommand the endpoint can't deserialize is marked failed at its first try, with an empty result: no try can mend
+that, and neither the policy nor `OnGivingUp` can be asked, as both take the tommand. Under `RetryPolicy.RetryForever`
+it is tried again after the growing delays, for a deployment of the endpoint that can read it.
+
 Both the policy and `OnGivingUp` run outside a transaction. Keep them repeatable and side-effect free. A crash
 can require evaluating an uncommitted decision again. A try cut short by an endpoint stop leaves the failed-try
 count and retry budget intact. The successor starts its own full execution interval.
