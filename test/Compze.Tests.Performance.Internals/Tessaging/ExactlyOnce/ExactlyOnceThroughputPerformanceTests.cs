@@ -39,7 +39,12 @@ namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 /// no disk: as the suite ran the servers on this machine that day. MySQL with innodb_flush_log_at_trx_commit 2 and<br/>
 /// sync_binlog 0, as on threadripper, PostgreSQL with synchronous_commit off, SQL Server's pool databases with delayed<br/>
 /// durability forced. On PostgreSQL and SQL Server the two columns differ by less than the runs' spread.<br/>
-/// TCP measured the same as named pipes, within the runs' spread.
+/// TCP measured the same as named pipes, within the runs' spread.<br/>
+/// Since 2026-12-14 the endpoints' databases commit as production's whenever the timings are asserted<br/>
+/// (<see cref="PerformanceTestDatabases.CommitDurability"/>): on MySQL from a second server set up so, MySQL97Durable, as<br/>
+/// DbPool's <c>C-Install-DurableMySqlServer</c> installs it. There, medians of 5 runs, each started while the processors were less<br/>
+/// than 30% busy: one after another, tevents 79 and tommands 78; ten at once 77, and 78 with HandlingOrder.None; four pairs at<br/>
+/// once 233 in all. The disk column's, within its spread.
 ///</remarks>
 public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
 {
@@ -57,8 +62,10 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
    [PCT] public async Task OneAfterAnother_sends_exactly_once_tommands_through_to_the_remote_handler_at_60_a_second_on_MySql_480_on_PgSql_and_350_on_MsSql() =>
       await RunScenarioAsync(TessageKind.Tommand, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 60, pgSql: 480, msSql: 350));
 
-   [PCT] public async Task FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_180_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all() =>
-      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 180, pgSql: 1400, msSql: 1300), pairs: 4);
+   //MySQL's limit is 150, not two thirds of the 265 first measured: on MySQL97Durable four pairs measured 185 to 263 a second, 233 at the
+   //median (2026-12-14), and 180 left a slow round no margin.
+   [PCT] public async Task FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_150_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all() =>
+      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 150, pgSql: 1400, msSql: 1300), pairs: 4);
 
    ///<summary>How long the timed tessages take at exactly the fact's limit.</summary>
    const double SecondsTheLimitAllows = 0.5;

@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
@@ -11,6 +12,9 @@ using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.Specifications.Typermedia;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.Threading;
+using Compze.Threading.Tasks;
+using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
@@ -136,6 +140,38 @@ public class Given_a_best_effort_publication
       await sending.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new CountedPublication { Number = 2 });
       (await ordinary.NextAsync()).Must().Be(2);
       (await optOut.NextAsync()).Must().Be(2);
+   }
+
+   ///<summary>The unit of work that commits first is held up after its commit, as it completes, before its commit hooks have run,<br/>
+   /// while a second commits: the subscriber receives the first's tevent first all the same.</summary>
+   [PCT] public async Task a_subscriber_receives_the_tevents_of_units_of_work_in_the_order_they_committed_also_when_the_first_is_slow_to_complete()
+   {
+      using var discovery = new ControlledEndpointDiscovery();
+      var subscriber = new OrdinarySubscriber();
+      await using var receiving = subscriber.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
+      await using var sending = new Publisher().Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment(discovery));
+      await receiving.StartAsync();
+      await sending.StartAsync();
+      await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery)));
+
+      var scopes = sending.ServiceLocator.Resolve<IScopeFactory>();
+      var asTheFirstCompletes = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "AsTheFirstUnitOfWorkCompletes");
+      var first = Task.RunOnDedicatedThreadAsync(() => scopes.ExecuteUnitOfWork(work =>
+      {
+         //Registered before the publish, so that it runs before what the endpoint registers for the unit of work's completion.
+         Transaction.Current!.TransactionCompleted += (_, _) => asTheFirstCompletes.AwaitPassThrough();
+         work.Resolve<IUnitOfWorkTeventPublisher>().Publish(new CountedPublication { Number = 1 });
+      }));
+      try
+      {
+         await asTheFirstCompletes.AwaitQueueLengthEqualToAsync(1);
+         scopes.ExecuteUnitOfWork(work => work.Resolve<IUnitOfWorkTeventPublisher>().Publish(new CountedPublication { Number = 2 }));
+      }
+      finally { asTheFirstCompletes.Open(); }
+      await first;
+
+      (await subscriber.NextAsync()).Must().Be(1);
+      (await subscriber.NextAsync()).Must().Be(2);
    }
 
    sealed class RollBackThePublications : Exception;

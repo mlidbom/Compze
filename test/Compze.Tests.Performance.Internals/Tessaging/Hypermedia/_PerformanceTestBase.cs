@@ -20,7 +20,7 @@ public abstract class PerformanceTestBase : UniversalTestBase
 
    protected PerformanceTestBase()
    {
-      Host = CurrentTestsEndpointHost.Create();
+      Host = CurrentTestsEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
       ServerEndpoint = Host.RegisterEndpoint(new BackendEndpointDeclaration());
    }
 

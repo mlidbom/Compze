@@ -5,6 +5,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging._internal.TessagesInFlight;
+using Compze.Tessaging._private.CommitOrder;
 using Compze.Tessaging._private.SystemCE.ThreadingCE;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
@@ -19,7 +20,8 @@ sealed partial class TeventObservationDispatcher
    /// observer delays only its own queue.</summary>
    ///<remarks>An observation is what one call to the observer gets: one tevent, or one unit of work's tevents as a list<br/>
    /// (<see cref="TeventObserverRegistration"/>). Each tevent in it counts as one observation in flight for the<br/>
-   /// <see cref="ITessagesInFlightTracker"/>.</remarks>
+   /// <see cref="ITessagesInFlightTracker"/>, from when its unit of work takes its place in the queue.<br/>
+   /// The observations stand in the queue in the order their units of work committed (<see cref="QueueInCommitOrder{TItem}"/>).</remarks>
    sealed class ObserverDispatchQueue
    {
       ///<summary>The queue whose observer's call the current execution runs inside, if any: set for each call, and flowing into<br/>
@@ -44,7 +46,7 @@ sealed partial class TeventObservationDispatcher
 
       internal bool Observes(Type wrapperTeventType) => _observer.Observes(wrapperTeventType);
 
-      ///<summary>Whether a call of its observer is under way, or observations are queued for it.</summary>
+      ///<summary>Whether a call of its observer is under way, or observations are queued for it, committed or not yet.</summary>
       internal bool IsBusy => _state.Read(it => it.Pumping || it.PendingObservations.Count > 0);
 
       ///<summary>Whether the current execution runs inside a call of its observer: what waits for that call would wait for itself.</summary>
@@ -53,32 +55,62 @@ sealed partial class TeventObservationDispatcher
       ///<summary>Its observer, as a stop that overran its time names it.</summary>
       internal string ObserverDescription => $"the observer of {_observer.SubscribedTeventType.FullName}";
 
-      ///<summary>Queues the observations <paramref name="committedTevents"/>, one unit of work's tevents, give this queue's observer.</summary>
+      ///<summary>Queues the observations <paramref name="committedTevents"/>, one unit of work's tevents, give this queue's observer: tevents<br/>
+      /// that are committed already, such as those that arrived from another endpoint.</summary>
       internal void EnqueueObservationsOf(IReadOnlyList<IPublisherTevent<ITevent>> committedTevents)
       {
-         foreach(var observation in _observer.ObservationsOf(committedTevents)) Enqueue(observation);
-      }
-
-      void Enqueue(IReadOnlyList<IPublisherTevent<ITevent>> observation)
-      {
+         if(ObservationsOf(committedTevents) is not {} observations) return;
          //Queued is reported before the enqueuing work item completes, so the tracker can never see a momentary at-rest between
          //a tessage finishing and its observation work becoming visible.
-         ReportQueued(observation);
+         foreach(var observation in observations) ReportQueued(observation);
          var outcome = _state.Update(it =>
          {
             if(it.HasEnded) return EnqueueOutcome.DroppedSinceTheObserverHasEnded;
-            it.PendingObservations.Enqueue(observation);
-            if(it.Pumping) return EnqueueOutcome.Queued;
-            it.Pumping = true;
-            return EnqueueOutcome.QueuedAndThePumpMustStart;
+            it.PendingObservations.Enqueue(observations);
+            return it.StartsPumping() ? EnqueueOutcome.QueuedAndThePumpMustStart : EnqueueOutcome.Queued;
          });
 
          switch(outcome)
          {
             case EnqueueOutcome.QueuedAndThePumpMustStart: StartPumpWithNoFlowingExecutionContext(); break;
-            case EnqueueOutcome.DroppedSinceTheObserverHasEnded: ReportDispatched(observation); break;
+            case EnqueueOutcome.DroppedSinceTheObserverHasEnded:
+               foreach(var observation in observations) ReportDispatched(observation);
+               break;
          }
       }
+
+      ///<summary>Takes a place at the end of the queue for the observations <paramref name="tevents"/> give this queue's observer, the<br/>
+      /// tevents of a unit of work that prepares to commit. They are dispatched once it has committed (<see cref="Committed"/>), and<br/>
+      /// leave the queue if it doesn't (<see cref="Withdrawn"/>). Null if the observer observes none of them, or has ended.</summary>
+      internal QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place? TakeAPlaceForTheObservationsOf(IReadOnlyList<IPublisherTevent<ITevent>> tevents)
+      {
+         if(ObservationsOf(tevents) is not {} observations) return null;
+         foreach(var observation in observations) ReportQueued(observation);
+         var place = _state.Update(it => it.HasEnded ? null : it.PendingObservations.TakeAPlace(observations));
+         if(place == null)
+            foreach(var observation in observations) ReportDispatched(observation);
+         return place;
+      }
+
+      ///<summary>The unit of work of <paramref name="place"/> committed: its observations are dispatched in their turn.</summary>
+      internal void Committed(QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place place)
+      {
+         //A place the queue dropped as it ended was reported dispatched then.
+         if(_state.Update(it => it.PendingObservations.Commit(place) && it.StartsPumping())) StartPumpWithNoFlowingExecutionContext();
+      }
+
+      ///<summary>The unit of work of <paramref name="place"/> didn't commit: its observations leave the queue, and those behind it are<br/>
+      /// dispatched in their turn.</summary>
+      internal void Withdrawn(QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place place)
+      {
+         var (withdrawn, thePumpMustStart) = _state.Update(it => (it.PendingObservations.Withdraw(place), it.StartsPumping()));
+         foreach(var observation in withdrawn) ReportDispatched(observation);
+         if(thePumpMustStart) StartPumpWithNoFlowingExecutionContext();
+      }
+
+      ///<summary>The observations <paramref name="tevents"/> give this queue's observer, null if none.</summary>
+      IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>>? ObservationsOf(IReadOnlyList<IPublisherTevent<ITevent>> tevents) =>
+         _observer.ObservationsOf(tevents).ToList() is { Count: > 0 } observations ? observations : null;
 
       ///<summary>Ends this queue, for a dynamic observer that was ended, or a dispatcher disposed before it stopped: nothing is<br/>
       /// queued from now on, and what is queued and not yet taken is dropped, no longer counting as in flight. Returns how many<br/>
@@ -90,9 +122,7 @@ sealed partial class TeventObservationDispatcher
          {
             if(it.HasEnded) return [];
             it.HasEnded = true;
-            IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>> pending = [..it.PendingObservations];
-            it.PendingObservations.Clear();
-            return pending;
+            return it.PendingObservations.Clear();
          });
          foreach(var observation in dropped) ReportDispatched(observation);
          return dropped.Count;
@@ -163,9 +193,7 @@ sealed partial class TeventObservationDispatcher
          {
             it.HasEnded = true;
             it.Pumping = false;
-            IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>> pending = [..it.PendingObservations];
-            it.PendingObservations.Clear();
-            return (pending, it.TakeWhatWaitsForTheLastCall());
+            return (it.PendingObservations.Clear(), it.TakeWhatWaitsForTheLastCall());
          });
          foreach(var observation in dropped) ReportDispatched(observation);
          foreach(var then in afterTheLastCall) then();
@@ -182,7 +210,7 @@ sealed partial class TeventObservationDispatcher
          {
             var (nextObservation, afterTheLastCall) = _state.Update((IReadOnlyList<IPublisherTevent<ITevent>>? Next, IReadOnlyList<Action> AfterTheLastCall) (it) =>
             {
-               if(it.PendingObservations.Count > 0) return (it.PendingObservations.Dequeue(), []);
+               if(it.PendingObservations.TryTake(out var next)) return (next, []);
                it.Pumping = false;
                return (null, it.TakeWhatWaitsForTheLastCall());
             });
@@ -234,8 +262,17 @@ sealed partial class TeventObservationDispatcher
 
       class NonThreadSafeState
       {
-         internal readonly Queue<IReadOnlyList<IPublisherTevent<ITevent>>> PendingObservations = new();
+         internal readonly QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>> PendingObservations = new();
          internal bool Pumping;
+
+         ///<summary>Whether the pump must start: it isn't pumping, and the first observation in the queue can be dispatched. Marks<br/>
+         /// it pumping if so.</summary>
+         internal bool StartsPumping()
+         {
+            if(Pumping || !PendingObservations.HasAnItemToTake) return false;
+            Pumping = true;
+            return true;
+         }
          internal bool HasEnded;
          ///<summary>What <see cref="AfterItsLastCall"/> was given while a call was under way: the pump runs it once it stops.</summary>
          internal readonly List<Action> AfterTheLastCall = [];

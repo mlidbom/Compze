@@ -238,10 +238,14 @@ The observation contract — the fine print a subscriber accepts by dropping to 
 - **Off-thread, isolated in both directions.** Dispatch runs on the engine's `TeventObservationDispatcher`,
   never on the publisher's or the transport's thread: an observer's failure never fails the caller, and an
   observer's latency never blocks it.
-- **Per-observer FIFO.** Each observer has its own dispatch queue, so an observing read model sees tevents in
-  the order they were queued — publish order locally, arrival order remotely — while a slow observer delays
-  only itself. Tevents a participation handler publishes in response to another are observed after their
-  cause.
+- **Per-observer FIFO, in commit order.** Each observer has its own dispatch queue, so an observing read model
+  sees tevents in the order they were committed — locally, the order their units of work committed, and within
+  one, publish order; remotely, arrival order — while a slow observer delays only itself. A unit of work takes
+  its place in each observer's queue as it prepares to commit, after every lock it takes and before it
+  releases any, and its tevents are dispatched once it has committed; one that rolls back has its places
+  withdrawn. Its commit hooks would be too late: a unit of work that waited for its lock may have committed,
+  and run its hooks, first. Tevents a participation handler publishes in response to another are observed
+  after their cause.
 - **At most once, never duplicates.** The exactly-once path queues observers only on first registration, so
   the inbox's dedup shields observers too; the best-effort path delivers at most once by nature.
 - **Ordering relative to transactional handlers is unspecified.** Observation is queued at commit/arrival and
@@ -330,6 +334,9 @@ Per rung:
   it keeps nothing for is delivered to only while connected — ephemerality is a property of the
   relationship, and every peer not declared gets queue-while-down. On the receive side, the acknowledgement
   is written after the handlers execute, so single-in-flight keeps *handling* in send order too.
+  A publish takes its place in each subscriber's queue as its unit of work prepares to commit, after every
+  lock it takes, and is delivered once it has committed: the queue holds tevents in the order their units of
+  work committed, whichever ran its commit hooks first.
 - **Best-effort: in order across the publisher's instances too.** The queue is the publisher instance's, so a new
   instance (a restart, a handover to another process) has a new queue and a new connection. Each best-effort tevent
   names its publisher instance on the wire, and the subscriber handles one instance of a publisher at a time: a newer

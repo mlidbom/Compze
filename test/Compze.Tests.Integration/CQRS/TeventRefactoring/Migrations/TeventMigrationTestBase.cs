@@ -1,3 +1,4 @@
+using Compze.DbPool;
 using Compze.Tests.Infrastructure.Matrix;
 using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using Compze.Internals.Testing;
@@ -171,12 +172,16 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
    }
 
    ///<summary>A container whose tevent store keeps <see cref="TestTaggregate"/>, with the migrations <paramref name="migrationsFactory"/><br/>
-   /// gives, and whose clock is <paramref name="clock"/>, so that its tevents' stamps are the clock's time, not the moment they were published.</summary>
-   protected static IDependencyInjectionContainer CreateContainerForTeventStoreType(Func<IReadOnlyList<ITeventMigration>> migrationsFactory, TimeProvider clock)
+   /// gives, and whose clock is <paramref name="clock"/>, so that its tevents' stamps are the clock's time, not the moment they were published.<br/>
+   /// Its database's commits wait for the disk as <paramref name="durability"/> says: a performance test asks for<br/>
+   /// <see cref="PerformanceTestDatabases.CommitDurability"/>.</summary>
+   protected static IDependencyInjectionContainer CreateContainerForTeventStoreType(Func<IReadOnlyList<ITeventMigration>> migrationsFactory, TimeProvider clock,
+                                                                                    CommitDurability durability = CommitDurability.AsTheServerIs)
    {
       var container = TestEnv.DIContainer.CreateContainerForTesting(registrar => registrar.RequireIntegrationTestTypeMappings()
                                                                                           .Register(Singleton.For<TimeProvider>().Instance(clock)),
-                                                                    register => register.TeventStoreForFlexibleTesting(migrationsFactory, store => store.Taggregate(dependencies => new TestTaggregate(dependencies))));
+                                                                    register => register.TeventStoreForFlexibleTesting(migrationsFactory, store => store.Taggregate(dependencies => new TestTaggregate(dependencies))),
+                                                                    selectTheDbPool: registrar => registrar.CurrentTestsDbPoolIfNotCloneContainer(durability: durability));
 
       return container;
    }

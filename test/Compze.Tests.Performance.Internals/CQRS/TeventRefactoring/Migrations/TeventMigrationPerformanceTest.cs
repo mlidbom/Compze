@@ -38,7 +38,7 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
 
 
       _currentMigrations = Enumerable.Empty<ITeventMigration>().ToList();
-      _container = CreateContainerForTeventStoreType(migrationsFactory: () => _currentMigrations, TimeProvider.System);
+      _container = CreateContainerForTeventStoreType(migrationsFactory: () => _currentMigrations, TimeProvider.System, PerformanceTestDatabases.CommitDurability);
 
       _taggregate = new TestTaggregate(_container.RootResolver.Resolve<TaggregateDependencies>());
       var published = new TeventsPublishedBy(_taggregate);
