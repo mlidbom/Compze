@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.26.3-alpha
 
+- **A store kept in the domain database writes an asynchronous unit of work's rows asynchronously, just before it
+  commits.** It wrote them with synchronous commands as the unit of work's transaction prepared, holding the caller's
+  thread through the writes and the commit, so callers that awaited several such units of work together had them one
+  after another.
+  - **A unit of work that `ExecuteUnitOfWorkAsync` runs** awaits the writes just before it commits, holding no thread
+    while they wait for the database. The rows are written in its transaction, and commit or roll back with it, as before.
+  - **A synchronous unit of work, or one that a caller's own `TransactionScope` commits,** still writes them as its
+    transaction prepares.
+  - **A store kept in files** still writes as the unit of work's transaction prepares.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.31.1-alpha (was 0.31.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.26.2-alpha

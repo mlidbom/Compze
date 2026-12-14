@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.31.1-alpha
 
+- **An asynchronous unit of work prepares its taggregate stores' writes asynchronously, just before it commits, where a
+  store can:** Compze.Teventive.MemoryImageStateStore's store kept in the domain database does. Its caller's thread isn't
+  held through those writes, and callers awaiting several such units of work together have them run together. A
+  synchronous unit of work, or one that a caller's own `TransactionScope` commits, prepares them as its transaction
+  prepares, as before.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging.Abstractions 0.26.1-alpha (was 0.26.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.31.0-alpha

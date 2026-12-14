@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.55.0-alpha
 
+- **An endpoint's stop runs in no transaction, whoever starts it.** The stop of an endpoint asked to hand over to another
+  process ran with the completed transaction scope of the watch that started it as its ambient one, where reading
+  `Transaction.Current` would have thrown. Nothing read it there, so nothing a consumer sees changes.
 - **A caller can tell that a call failed because the endpoint speaks another version of Compze's transport protocol.**
   `EndpointSpeaksAnotherProtocolVersionException` is public, with the version each of the two processes speaks:
   `ThisProcessSpeaks` and `TheEndpointSpeaks`. As before, it is the `InnerException` of the `TessageNotExecutedException`
