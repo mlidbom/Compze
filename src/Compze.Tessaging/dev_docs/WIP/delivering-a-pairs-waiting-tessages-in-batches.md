@@ -170,6 +170,12 @@ round.
 | Ten at once, `AsAdmitted` | 91 → 149 (151) | | 431–468 → 561–576 (578) | | 315 → 377 (382) | |
 | Ten at once, `HandlingOrder.None` | 94 → 159–162 (160–163) | 207 → 427 (429) | 318–368 → 445–692 (446–617) | 506–507 → 263–733 | 161 → 354–392 (355–393) | 358 → 536 (538) |
 
+**The rounds of ten at once ran one unit of work after another.** Since 0.53.0-alpha, an exactly-once publish in a unit of
+work of its own does its database work synchronously as it commits, and its `PublishAsync` returns a completed task. So
+the ten loops the harness started and awaited together ran one after the other: mysql-commit-cost found it, 2026-12-14.
+Those rows measure one unit of work at a time, as the first row does, and their gains stand as such. What publishers that
+really run at once would get is not measured here.
+
 ### A backlog
 
 One unit of work publishes a backlog of tevents, which wait for the delivery stream all at once, as they wait when a
@@ -209,19 +215,17 @@ A tessage alone is a batch of one whatever the cap, so the two rows run the same
 - **A backlog is where batches gain most:** 1.9 to 7 times, with batches near the cap.
 - **A tessage alone takes as long as before.**
 
-## The next limit: publishing to one receiver, one commit at a time
+## The next limit: probably publishing to one receiver, one commit at a time
 
-With batches, the pair is limited by how fast its Sender publishes, and ten units of work publishing at once get no more
-through than one:
+With batches, the pair is limited by how fast its Sender publishes. In these rounds the Sender published one unit of work
+at a time, so that was one commit's time each: on MySQL with commits that wait for the disk, 145 to 171 a second. The
+rounds meant to publish ten at once ran one after another too (above), so what concurrent publishers get is not measured.
 
-- **MySQL, Full:** 145 to 154 published a second by one unit of work at a time, and 151 to 171 by ten at once.
-- **PostgreSQL, Full:** about 650 by one, and 446 to 675 by ten.
-- **SQL Server, Full:** 557 by one, and 382 to 393 by ten.
-
-That is the stream's counter: each unit of work that publishes to a receiver locks that receiver's counter row as it
-prepares to commit, and holds the lock through its commit (`Outbox.SavesOfAUnitOfWork`), disk wait included. The lock is
-what makes the stream's order the order its units of work committed in. So the units of work that publish to one receiver
-commit one at a time, and a database can't group their commits into one wait for the disk.
+By construction they would commit one at a time: each unit of work that publishes to a receiver locks that receiver's
+counter row as it prepares to commit, and holds the lock through its commit (`Outbox.SavesOfAUnitOfWork`), disk wait
+included. The lock is what makes the stream's order the order its units of work committed in. So the units of work that
+publish to one receiver commit one at a time, and a database can't group their commits into one wait for the disk. How
+much that limits is for a measurement with publishers that really run at once, once 0.53's lost asynchrony is fixed.
 
 Lifting that limit means taking the sequence number some other way: a counter for each key, as part 2 of
 [handling in order per key](handling-in-order-per-key.md) would have it, or a sequence assigned after the commit. Neither
