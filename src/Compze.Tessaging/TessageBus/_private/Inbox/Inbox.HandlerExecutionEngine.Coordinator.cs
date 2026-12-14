@@ -26,10 +26,11 @@ partial class Inbox
    {
       //refactor: Consider moving all tessage type specific responsibilities into the tessage class or other class. Probably create more subtypes so that no type checking is required. See also inbox.
       // ReSharper disable once ArrangeTypeMemberModifiers ReSharper is confused: a nested class is private without it, and the engine hands out an AdmissionOfATessageSentToItself.
-      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerRoster roster, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId, InboxClock clock) : IDisposable
+      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerRoster roster, OrderingPartitioner orderingPartitioner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId, InboxClock clock) : IDisposable
       {
          readonly ITaskRunner _taskRunner = taskRunner;
          readonly TessageHandlerRoster _roster = roster;
+         readonly OrderingPartitioner _orderingPartitioner = orderingPartitioner;
          readonly ITessageStorage _tessageStorage = tessageStorage;
          readonly IScopeFactory _scopeFactory = scopeFactory;
          readonly TessageHandlerExecutor _executor = executor;
@@ -125,11 +126,13 @@ partial class Inbox
             return token.Register(() => _ = StopDispatchingAsync());
          }
 
-         internal void EnqueueTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _implementation.Update(implementation =>
+         internal void EnqueueTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar)
          {
             this.Log().Debug($"Enqueueing {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
-            implementation.EnqueueForHandling(NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false));
-         });
+            //Made before the lock is taken: finding the tessage's ordering partition reads the tessage from its body.
+            var execution = NewHandlerExecutionTask(tessage, sender, failuresSoFar, sentByTheEndpointToItself: false);
+            _implementation.Update(implementation => implementation.EnqueueForHandling(execution));
+         }
 
          ///<summary>Opens the admission of the tessages the endpoint sends itself: once the recovery scan has enqueued what the<br/>
          /// endpoint's previous process left unhandled, which must have its place in the line first, being older.</summary>
@@ -221,7 +224,9 @@ partial class Inbox
             var registration = _roster.NonTransactionalHandlerFor(type);
             State.Assert(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type) || registration != null,
                          $"Endpoint {_endpointId} owes handling of {type}, but has no compatible nontransactional registration. Restore its handler and restart this endpoint on its store.");
-            return new HandlerExecutionTask(tessage, sender, failuresSoFar, InboxHandlingOf(tessage), sentByTheEndpointToItself, this, _taskRunner, _tessageStorage,
+            var inboxHandling = InboxHandlingOf(tessage);
+            var place = registration == null && inboxHandling.Order == HandlingOrder.AsAdmitted ? _orderingPartitioner.PlaceOf(tessage) : PlaceInTheHandlingOrder.None;
+            return new HandlerExecutionTask(tessage, sender, failuresSoFar, inboxHandling, place, sentByTheEndpointToItself, this, _taskRunner, _tessageStorage,
                _scopeFactory, _executor, _retryPolicy, _administrationTevents, registration, _stopping.Token);
          }
 
@@ -288,9 +293,13 @@ partial class Inbox
                   : OrdinaryExecutions < MaxConcurrentlyExecutingHandlers;
             int _waitingToBeTriedAgainCount;
 
-            ///<summary>True while a tessage whose handlers keep their place in the order executes, waiting to be tried again<br/>
-            /// included: no other such tessage is dispatched meanwhile.</summary>
-            bool _aTessageKeepingItsPlaceExecutes;
+            ///<summary>The places in the handling order of the tessages that execute, those waiting to be tried again included: no<br/>
+            /// tessage that must stay in order with one of them is dispatched meanwhile.</summary>
+            readonly PlacesInTheHandlingOrder _placesOfTheExecutingTessages = new();
+
+            ///<summary>The places of the tessages a walk of the line has passed: kept between walks only to spare each walk two sets.</summary>
+            readonly PlacesInTheHandlingOrder _placesAheadInTheLine = new();
+            readonly PlacesInTheHandlingOrder _placesOfTheEndpointsOwnTessagesAheadAwaitingTheirSendersCommit = new();
             AdmissionOfTessagesSentToItself _admissionOfTessagesSentToItself = AdmissionOfTessagesSentToItself.NotYetOpen;
             bool _tessagesSentToItselfTakeAPlaceInTheLine = true;
 
@@ -308,8 +317,21 @@ partial class Inbox
             /// order and waits to be tried again holds up the waiting tessages that keep theirs. A waiting tessage whose sender<br/>
             /// hasn't committed counts as one that can be dispatched: its sender's end makes it ready, or withdraws it.</summary>
             internal bool IsDrained => !_handlingHasStarted
-                                    || ExecutingCount == _waitingToBeTriedAgainCount
-                                       && _tessagesWaitingToExecute.All(it => !HasCapacityFor(it) || IsHeldUpByTheExecutingTessageKeepingItsPlace(it));
+                                    || ExecutingCount == _waitingToBeTriedAgainCount && NoWaitingTessageCanBeDispatchedUntilAnExecutingOneIsDone();
+
+            ///<summary>Whether every waiting tessage lacks capacity, or must stay in order with an executing tessage, or with a waiting<br/>
+            /// one ahead of it that does.</summary>
+            bool NoWaitingTessageCanBeDispatchedUntilAnExecutingOneIsDone()
+            {
+               _placesAheadInTheLine.Clear();
+               foreach(var waiting in _tessagesWaitingToExecute)
+               {
+                  if(HasCapacityFor(waiting) && !_placesOfTheExecutingTessages.HoldUp(waiting.Place) && !_placesAheadInTheLine.HoldUp(waiting.Place)) return false;
+                  _placesAheadInTheLine.Include(waiting.Place);
+               }
+
+               return true;
+            }
 
             ///<summary>False until the endpoint starts handling (<see cref="StartHandling"/>): nothing is dispatched until then. A recovered<br/>
             /// handler can send the endpoint a tommand or schedule a tevent, so handling starts only once the admission of the tessages the<br/>
@@ -336,31 +358,33 @@ partial class Inbox
             ///<summary>The first tessage in the line that may be dispatched, passing over every tessage the endpoint sent itself<br/>
             /// whose sender hasn't committed.</summary>
             ///<remarks>One whose handlers gave up their place in the order may be dispatched at once. One that keeps its place may<br/>
-            /// be once no other such tessage executes, passing over every tessage the endpoint sent itself that keeps its place<br/>
-            /// behind such a one whose sender hasn't committed: the endpoint's stream to itself is handled in the order its senders<br/>
-            /// committed. Other streams don't wait for it.</remarks>
+            /// be once no tessage it must stay in order with executes, or is ahead of it in the line (<see cref="PlaceInTheHandlingOrder.MustStayInOrderWith"/>).<br/>
+            /// A tessage the endpoint sent itself whose sender hasn't committed holds up only the endpoint's own tessages behind it:<br/>
+            /// the endpoint's stream to itself is handled in the order its senders committed. Other streams don't wait for it.</remarks>
             internal HandlerExecutionTask? FirstDispatchableTessage()
             {
                if(!_handlingHasStarted || _dispatchingStopped) return null;
-               var aTessageSentToItselfKeepingItsPlaceAwaitsItsSendersCommit = false;
+               _placesAheadInTheLine.Clear();
+               _placesOfTheEndpointsOwnTessagesAheadAwaitingTheirSendersCommit.Clear();
                foreach(var waiting in _tessagesWaitingToExecute)
                {
                   if(waiting.AwaitsItsSendersCommit)
                   {
-                     if(waiting.KeepsItsPlaceInTheOrder) aTessageSentToItselfKeepingItsPlaceAwaitsItsSendersCommit = true;
+                     _placesOfTheEndpointsOwnTessagesAheadAwaitingTheirSendersCommit.Include(waiting.Place);
                      continue;
                   }
 
-                  if(HasCapacityFor(waiting) && (!waiting.KeepsItsPlaceInTheOrder || ItsTurnHasCome(waiting))) return waiting;
+                  if(HasCapacityFor(waiting) && ItsTurnHasCome(waiting)) return waiting;
+                  _placesAheadInTheLine.Include(waiting.Place);
                }
 
                return null;
 
-               bool ItsTurnHasCome(HandlerExecutionTask keepingItsPlace) =>
-                  !_aTessageKeepingItsPlaceExecutes && !(keepingItsPlace.IsSentByTheEndpointToItself && aTessageSentToItselfKeepingItsPlaceAwaitsItsSendersCommit);
+               bool ItsTurnHasCome(HandlerExecutionTask waiting) =>
+                  !_placesOfTheExecutingTessages.HoldUp(waiting.Place)
+               && !_placesAheadInTheLine.HoldUp(waiting.Place)
+               && !(waiting.IsSentByTheEndpointToItself && _placesOfTheEndpointsOwnTessagesAheadAwaitingTheirSendersCommit.HoldUp(waiting.Place));
             }
-
-            bool IsHeldUpByTheExecutingTessageKeepingItsPlace(HandlerExecutionTask waiting) => waiting.KeepsItsPlaceInTheOrder && _aTessageKeepingItsPlaceExecutes;
 
             ///<summary>Takes <paramref name="tessage"/> into the line, to be handled: in flight, for the tessages-in-flight tracker,<br/>
             /// until the endpoint is done with it.</summary>
@@ -525,11 +549,8 @@ partial class Inbox
                   _triesByRegistration[registration] = _triesByRegistration.GetValueOrDefault(registration) + 1;
                   _runningNonTransactionalTries++;
                }
-               if(dispatchable.KeepsItsPlaceInTheOrder)
-               {
-                  State.Assert(!_aTessageKeepingItsPlaceExecutes);
-                  _aTessageKeepingItsPlaceExecutes = true;
-               }
+               State.Assert(!_placesOfTheExecutingTessages.HoldUp(dispatchable.Place));
+               _placesOfTheExecutingTessages.Include(dispatchable.Place);
 
                _tessagesWaitingToExecute.Remove(dispatchable);
             }
@@ -549,7 +570,7 @@ partial class Inbox
                   _triesByRegistration[registration]--;
                   _runningNonTransactionalTries--;
                }
-               if(executing.KeepsItsPlaceInTheOrder) _aTessageKeepingItsPlaceExecutes = false;
+               _placesOfTheExecutingTessages.TakeOut(executing.Place);
             }
          }
       }

@@ -12,6 +12,7 @@ using Compze.Tessaging.TessageBus.AtLeastOnce;
 using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;
 using Compze.Tessaging.TessageBus._private;
+using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
 
 namespace Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -29,6 +30,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    DirectoryInfo? _folderOfTheTommandRunnerLocks;
    DirectoryInfo? _folderOfTheTommandRunnerLocksOfTests;
    WaitTimeout? _handOverWaitingAtMost;
+   Func<IExactlyOnceTessage, OrderingPartitionId?>? _orderingPartitionOf;
    readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenClaimed = [];
    readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenAskedToHandOver = [];
 
@@ -50,6 +52,30 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       AssertStillComposing();
       State.Assert(_retryPolicy is null, () => "The endpoint already declared its retry policy — an endpoint has exactly one.");
       _retryPolicy = policy;
+      return this;
+   }
+
+   ///<summary>Declares the endpoint's ordering partitioner: <paramref name="orderingPartitionOf"/> answers which ordering partition a<br/>
+   /// tessage belongs to, or null to decline it. The endpoint's inbox handles the tessages of one ordering partition one at a time,<br/>
+   /// in the order it admitted them, and different ordering partitions at the same time, up to 20 tessages at once. A tessage that<br/>
+   /// keeps failing holds up its own ordering partition. Declared at most once; an endpoint that declares none handles every tessage<br/>
+   /// that keeps its place in the handling order one at a time (<see cref="HandlingOrder.AsAdmitted"/>).</summary>
+   ///<remarks>A tessage it declines keeps its place among all the others: it is handled once every tessage admitted before it<br/>
+   /// that keeps its place is, alone, and those admitted after it wait for it. So declaring a partitioner gives up only the order<br/>
+   /// between tessages of different ordering partitions. It is asked only about tessages that keep their place: not about one<br/>
+   /// whose handlers all gave it up (<see cref="HandlingOrder.None"/>).</remarks>
+   ///<remarks><paramref name="orderingPartitionOf"/> gets a tommand, or a tevent without its publisher's wrapper. It must answer the<br/>
+   /// same for the same tessage for as long as the process runs, read nothing but the tessage, and not throw: the inbox calls it<br/>
+   /// once for each tessage, as the tessage takes its place in the handling order. Should it throw, the tessage keeps its place<br/>
+   /// among all the others, and each try of its handling fails with what was thrown. Handlers of different ordering partitions<br/>
+   /// run at the same time, so what they share in memory needs locking.</remarks>
+   public ExactlyOnceEndpointBuilder PartitionTheHandlingOrderBy(Func<IExactlyOnceTessage, OrderingPartitionId?> orderingPartitionOf)
+   {
+      //wip: A prototype, for the design study src/Compze.Tessaging/dev_docs/WIP/handling-in-order-per-key.md: not for main without Magnus's go on the design.
+      //review-naming: PartitionTheHandlingOrderBy, and its parameter orderingPartitionOf (the study, topic 239b86b159494c34bbd2c119f2d32b62).
+      AssertStillComposing();
+      State.Assert(_orderingPartitionOf is null, () => "The endpoint already declared its ordering partitioner: an endpoint has one, which answers for every tessage.");
+      _orderingPartitionOf = orderingPartitionOf;
       return this;
    }
 
@@ -199,7 +225,8 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
       Registrar.Register(Singleton.For<TommandRunnerLockDomain>().Instance(new TommandRunnerLockDomain(_folderOfTheTommandRunnerLocks ?? _folderOfTheTommandRunnerLocksOfTests)),
                          Singleton.For<TommandAttemptRecorder>().CreatedBy((IIndependentLocalTypermediaNavigator navigator) =>
                             new TommandAttemptRecorder(navigator.Execute, navigator.ExecuteAsync)),
-                         Singleton.For<RetryPolicy>().Instance(_retryPolicy ?? ExactlyOnce.RetryPolicy.Default));
+                         Singleton.For<RetryPolicy>().Instance(_retryPolicy ?? ExactlyOnce.RetryPolicy.Default),
+                         Singleton.For<OrderingPartitioner>().Instance(new OrderingPartitioner(_orderingPartitionOf)));
       _registerDomainDatabase!(Registrar);
       Registrar.Register(Registrar.IsRegistered<EndpointTableNumbering>()
                             ? Singleton.For<EndpointTableSet>().CreatedBy((EndpointTableNumbering numbering) => numbering.TableSetFor(Configuration))

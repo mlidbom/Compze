@@ -1,0 +1,191 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using Compze.DependencyInjection;
+using Compze.DependencyInjection.Abstractions;
+using Compze.SystemCE;
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Hosting.Testing;
+using Compze.Tessaging.TessageBus;
+using Compze.Tests.Infrastructure.Matrix;
+
+namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
+
+///<summary>Two exactly-once endpoints in a host of their own, with databases of their own: a Sender, with no handlers, and a<br/>
+/// Receiver, which handles the <see cref="IKeyedThroughputTevent.Published"/>s the Sender publishes, in the order of handling it<br/>
+/// was built with. Its handler waits for as long as each tevent says, and notes whether the tevents of each key reach it in the<br/>
+/// order they were published, and how many of its handlings run at the same time.</summary>
+//wip: Measures the prototype of the design study src/Compze.Tessaging/dev_docs/WIP/handling-in-order-per-key.md.
+class KeyedSenderAndReceiver : IAsyncDisposable
+{
+   ///<summary>How many units of work publish at the same time, at most: each key's tevents are published by one of them.</summary>
+   const int PublishersAtOnce = 10;
+
+   readonly TestingEndpointHost _host;
+   readonly IIndependentTeventPublisher _sendersTeventPublisher;
+   readonly ConcurrentDictionary<Guid, int> _lastHandledNumberOfEachKey = new();
+   int _handled;
+   int _handledOutOfTheirKeysOrder;
+   int _handlingNow;
+   int _mostHandledAtOnce;
+   long _handlerTicks;
+   TaskCompletionSource _allHandled = new();
+   int _handledWhenAllAre;
+
+   ///<param name="order">The order the Receiver handles the tevents in.</param>
+   internal KeyedSenderAndReceiver(OrderOfHandling order)
+   {
+      _host = CurrentTestsEndpointHost.Create();
+      var sender = _host.RegisterEndpoint(new SenderDeclaration());
+      _host.RegisterEndpoint(new ReceiverDeclaration(this, order));
+      _sendersTeventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
+   }
+
+   internal async Task StartAsync()
+   {
+      await _host.StartAsync();
+      await _host.AwaitEndpointsHaveMetEachOtherAsync();
+   }
+
+   ///<summary>Has the Sender publish <paramref name="tevents"/> tevents, spread evenly over <paramref name="keys"/> keys, whose<br/>
+   /// handler waits for <paramref name="handlerWork"/>, and completes once the Receiver has handled them all.</summary>
+   internal async Task<Round> PublishAndAwaitTheirHandlingAsync(int tevents, int keys, TimeSpan handlerWork)
+   {
+      var teventsOfEachKey = Math.Max(1, tevents / keys);
+      var keysOfEachPublisher = 1.Through(keys).Select(_ => Guid.NewGuid()).Chunk(Math.Max(1, (int)Math.Ceiling((double)keys / PublishersAtOnce))).ToArray();
+      var total = teventsOfEachKey * keys;
+
+      _handledOutOfTheirKeysOrder = 0;
+      _mostHandledAtOnce = 0;
+      _handlerTicks = 0;
+      _allHandled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      Volatile.Write(ref _handledWhenAllAre, Volatile.Read(ref _handled) + total);
+
+      var started = Stopwatch.GetTimestamp();
+      await Task.WhenAll(keysOfEachPublisher.Select(PublishTheTeventsOfItsKeysAsync));
+      var published = Stopwatch.GetElapsedTime(started);
+      await _allHandled.Task.WaitAsync(TimeSpan.FromSeconds(60));
+      var handled = Stopwatch.GetElapsedTime(started);
+
+      return new Round(total, keys, handlerWork, published, handled, _mostHandledAtOnce, _handledOutOfTheirKeysOrder,
+                       meanHandlerTime: Stopwatch.GetElapsedTime(0, Volatile.Read(ref _handlerTicks) / total));
+
+      async Task PublishTheTeventsOfItsKeysAsync(Guid[] itsKeys)
+      {
+         for(var number = 1; number <= teventsOfEachKey; number++)
+            foreach(var key in itsKeys)
+               await _sendersTeventPublisher.PublishAsync(new KeyedThroughputTevent(key, number, (int)handlerWork.TotalMilliseconds));
+      }
+   }
+
+   async Task HandleAsync(IKeyedThroughputTevent tevent, CancellationToken cancellationToken)
+   {
+      var began = Stopwatch.GetTimestamp();
+      InterlockedMax(ref _mostHandledAtOnce, Interlocked.Increment(ref _handlingNow));
+      try
+      {
+         if(tevent.HandlerWorkMilliseconds > 0) await Task.Delay(tevent.HandlerWorkMilliseconds, cancellationToken);
+         var last = _lastHandledNumberOfEachKey.GetValueOrDefault(tevent.Key);
+         if(tevent.NumberWithinItsKey != last + 1) Interlocked.Increment(ref _handledOutOfTheirKeysOrder);
+         _lastHandledNumberOfEachKey[tevent.Key] = Math.Max(last, tevent.NumberWithinItsKey);
+      }
+      finally
+      {
+         Interlocked.Decrement(ref _handlingNow);
+         Interlocked.Add(ref _handlerTicks, Stopwatch.GetTimestamp() - began);
+      }
+
+      if(Interlocked.Increment(ref _handled) == Volatile.Read(ref _handledWhenAllAre)) _allHandled.TrySetResult();
+   }
+
+   static void InterlockedMax(ref int target, int value)
+   {
+      int current;
+      do current = Volatile.Read(ref target);
+      while(value > current && Interlocked.CompareExchange(ref target, value, current) != current);
+   }
+
+   public async ValueTask DisposeAsync() => await _host.DisposeAsync();
+
+   ///<summary>The order a Receiver handles the tevents in.</summary>
+   internal enum OrderOfHandling
+   {
+      ///<summary><see cref="HandlingOrder.AsAdmitted"/>, with no ordering partitioner: one at a time for the whole endpoint.</summary>
+      AsAdmitted,
+
+      ///<summary><see cref="HandlingOrder.None"/>: up to 20 at once, in no order.</summary>
+      None,
+
+      ///<summary><see cref="HandlingOrder.AsAdmitted"/>, with an ordering partitioner that names each tevent's key: the tevents<br/>
+      /// of one key one at a time, in order, and different keys at the same time.</summary>
+      PerKey,
+
+      ///<summary><see cref="HandlingOrder.AsAdmitted"/>, with an ordering partitioner that declines every tevent: one at a time<br/>
+      /// for the whole endpoint, as <see cref="AsAdmitted"/>, but with what asking the partitioner costs.</summary>
+      PartitionerThatDeclines
+   }
+
+   ///<summary>What one round of publishing and handling measured.</summary>
+   internal class Round(int tevents, int keys, TimeSpan handlerWork, TimeSpan published, TimeSpan handled, int mostHandledAtOnce, int handledOutOfTheirKeysOrder, TimeSpan meanHandlerTime)
+   {
+      internal int Tevents { get; } = tevents;
+      internal int Keys { get; } = keys;
+      internal TimeSpan HandlerWork { get; } = handlerWork;
+
+      ///<summary>From the first publish until the last publish had returned.</summary>
+      internal TimeSpan Published { get; } = published;
+
+      ///<summary>From the first publish until the Receiver had handled the last tevent.</summary>
+      internal TimeSpan Handled { get; } = handled;
+
+      internal int MostHandledAtOnce { get; } = mostHandledAtOnce;
+
+      ///<summary>How many tevents the handler got before the tevent of the same key published before it.</summary>
+      internal int HandledOutOfTheirKeysOrder { get; } = handledOutOfTheirKeysOrder;
+
+      ///<summary>How long the handler took on average, its wait included.</summary>
+      internal TimeSpan MeanHandlerTime { get; } = meanHandlerTime;
+   }
+
+   class SenderDeclaration : ExactlyOnceEndpointDeclaration<SenderDeclaration>, IEndpointIdentity
+   {
+      public static string Name => "KeyedSender";
+      public static EndpointId Id => new(Guid.Parse("5E0E9C56-9D0B-4D0E-8A39-0B5E1A2A7C11"));
+
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceTestTypeMappings();
+   }
+
+   class ReceiverDeclaration : ExactlyOnceEndpointDeclaration<ReceiverDeclaration>, IEndpointIdentity
+   {
+      public static string Name => "KeyedReceiver";
+      public static EndpointId Id => new(Guid.Parse("C2B0A3F4-6E1D-4B7A-9F58-3D4C5E6F7A22"));
+
+      readonly KeyedSenderAndReceiver _pair;
+      readonly OrderOfHandling _order;
+
+      internal ReceiverDeclaration(KeyedSenderAndReceiver pair, OrderOfHandling order)
+      {
+         _pair = pair;
+         _order = order;
+      }
+
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceTestTypeMappings();
+
+      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
+         .ForTevent((IKeyedThroughputTevent.Published tevent, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _pair.HandleAsync(tevent, cancellationToken),
+                    _order == OrderOfHandling.None ? HandlingOrder.None : HandlingOrder.AsAdmitted);
+
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
+      {
+         switch(_order)
+         {
+            case OrderOfHandling.PerKey:
+               endpoint.PartitionTheHandlingOrderBy(tessage => tessage is IKeyedThroughputTevent keyed ? keyed.Key : null);
+               break;
+            case OrderOfHandling.PartitionerThatDeclines:
+               endpoint.PartitionTheHandlingOrderBy(_ => null);
+               break;
+         }
+      }
+   }
+}
