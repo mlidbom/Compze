@@ -4,8 +4,8 @@ using Compze.DocumentDb.Exceptions;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.TransactionsCE;
-using Compze.Internals.SystemCE.UsageGuards;
+using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.SystemBX.UsageGuards;
 using Compze.Contracts;
 
 namespace Compze.DocumentDb._private;

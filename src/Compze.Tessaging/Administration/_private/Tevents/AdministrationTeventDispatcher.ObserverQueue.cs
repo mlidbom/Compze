@@ -2,7 +2,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Threading;
 
 namespace Compze.Tessaging.Administration._private.Tevents;

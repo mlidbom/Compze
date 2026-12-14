@@ -12,6 +12,6 @@ public class SeqTests : UniversalTestBase
    public void CreateShouldEnumerateAllParamsInOrder()
    {
       var oneToTen = 1.Through(10).ToList();
-      EnumerableCE.Create(oneToTen.ToArray()).Must().SequenceEqual(oneToTen);
+      EnumerableBX.Create(oneToTen.ToArray()).Must().SequenceEqual(oneToTen);
    }
 }

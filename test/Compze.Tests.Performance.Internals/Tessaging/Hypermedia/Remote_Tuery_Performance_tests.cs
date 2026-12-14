@@ -52,11 +52,11 @@ public class RemoteTueryPerformanceTests : PerformanceTestBase
 
       if(threaded)
       {
-         StopwatchCE.TimeExecutionThreaded(RunRequest, iterations: requests); //Warmup
+         StopwatchBX.TimeExecutionThreaded(RunRequest, iterations: requests); //Warmup
          TimeAsserter.ExecuteThreaded(RunRequest, iterations: requests, maxTotal: maxTotal);
       } else
       {
-         StopwatchCE.TimeExecution(RunRequest, iterations: requests); //Warmup
+         StopwatchBX.TimeExecution(RunRequest, iterations: requests); //Warmup
          TimeAsserter.Execute(RunRequest, iterations: requests, maxTotal: maxTotal);
       }
 

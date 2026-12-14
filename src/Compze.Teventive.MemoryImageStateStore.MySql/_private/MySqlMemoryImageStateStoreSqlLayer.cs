@@ -1,7 +1,7 @@
 using System.Data.Common;
 using System.Globalization;
 using Compze.Abstractions;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Sql.MySql._internal;
@@ -99,7 +99,7 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    void EnsureTheSchemaIsInitialized()
    {
       _schemaManager.EnsureSchemaInitialized();
-      _givingATableOfAnEarlierVersionItsSnapshotHash.RunIfFirstCall(() => TransactionScopeCe.SuppressAmbient(() =>
+      _givingATableOfAnEarlierVersionItsSnapshotHash.RunIfFirstCall(() => TransactionScopeBX.SuppressAmbient(() =>
       {
          if(Convert.ToInt64(_loadsConnectionPool.ExecuteScalar(TheSnapshotHashColumnExists), CultureInfo.InvariantCulture) == 0)
             _loadsConnectionPool.ExecuteNonQuery(AddTheSnapshotHashColumn);

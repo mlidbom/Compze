@@ -41,14 +41,14 @@ function C-Get-AssemblyUses {
     declaration the provider's metadata doesn't hold, such as a member inherited from a type in a third assembly.
 
     .EXAMPLE
-    C-Get-AssemblyUses Compze.Sql.Common -Provider Compze.Internals.SystemCE -InternalOnly | Format-Table Type, Member, Signature
+    C-Get-AssemblyUses Compze.Sql.Common -Provider Compze.Internals.SystemBX -InternalOnly | Format-Table Type, Member, Signature
 
-    What Compze.Sql.Common uses of Compze.Internals.SystemCE's internals, which SystemCE's InternalsVisibleTo grant to it lets it use.
+    What Compze.Sql.Common uses of Compze.Internals.SystemBX's internals, which SystemBX's InternalsVisibleTo grant to it lets it use.
 
     .EXAMPLE
-    C-Get-AssemblyUses Compze.Tessaging, Compze.Teventive -Provider Compze.Internals.SystemCE -NoBuild | Group-Object Consumer, Type | Format-Table Count, Name
+    C-Get-AssemblyUses Compze.Tessaging, Compze.Teventive -Provider Compze.Internals.SystemBX -NoBuild | Group-Object Consumer, Type | Format-Table Count, Name
 
-    Which of SystemCE's types each of two packages uses, and how much of each.
+    Which of SystemBX's types each of two packages uses, and how much of each.
     #>
     [CmdletBinding()]
     param(

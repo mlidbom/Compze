@@ -1,5 +1,5 @@
 using System.Data.Common;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
@@ -51,7 +51,7 @@ public class When_two_transactions_each_update_the_row_the_other_updated_first :
    [PCT] public void the_sql_layer_says_a_primary_key_violation_is_no_deadlocks_victim() =>
       IsDeadlockVictim(Invoking(() => _database.ExecuteNonQuery("INSERT INTO DeadlockRows (Id, Amount) VALUES (1, 0)")).Must().Throw<DbException>().Which).Must().BeFalse();
 
-   void UpdateTheRowsInTheOrder(int firstRow, int secondRow) => TransactionScopeCe.Execute(() =>
+   void UpdateTheRowsInTheOrder(int firstRow, int secondRow) => TransactionScopeBX.Execute(() =>
    {
       Update(firstRow);
       _rowsUpdatedFirst.Update(it => it.Add(firstRow));

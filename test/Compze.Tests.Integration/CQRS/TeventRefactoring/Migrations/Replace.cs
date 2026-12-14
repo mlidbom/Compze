@@ -9,8 +9,8 @@ class Replace<TTevent> : TeventMigration<ITestTaggregateTevent>
 {
    readonly Migrator _migratorSingleton;
 
-   public static Replace<TTevent> With<T1>() => new(EnumerableCE.OfTypes<T1>());
-   public static Replace<TTevent> With<T1, T2>() => new(EnumerableCE.OfTypes<T1, T2>());
+   public static Replace<TTevent> With<T1>() => new(EnumerableBX.OfTypes<T1>());
+   public static Replace<TTevent> With<T1, T2>() => new(EnumerableBX.OfTypes<T1, T2>());
 
    Replace(IEnumerable<Type> replaceWith) : base(Guid.Parse("9B51F7BC-D9B3-43C7-A183-76CA5E662091"), "Replace", "Long description of Replace") => _migratorSingleton = new Migrator(replaceWith);
 

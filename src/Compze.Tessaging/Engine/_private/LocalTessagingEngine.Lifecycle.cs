@@ -1,8 +1,8 @@
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.TransactionsCE;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Threading;
 using Compze.Threading.Tasks;
 

@@ -3,7 +3,7 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemCE.UsageGuards;
+using Compze.Internals.SystemBX.UsageGuards;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.TessageBus._private.Inbox;

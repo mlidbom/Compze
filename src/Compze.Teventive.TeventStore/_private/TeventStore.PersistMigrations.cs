@@ -1,7 +1,7 @@
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 using Compze.SystemBX;
 using Compze.Tessaging;
 using Compze.Teventive.Taggregates.Tevents;

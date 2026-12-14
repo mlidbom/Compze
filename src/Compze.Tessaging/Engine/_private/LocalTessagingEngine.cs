@@ -5,7 +5,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging._internal.TessagesInFlight;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Engine._private;

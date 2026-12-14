@@ -16,7 +16,7 @@
       <ProjectReference Include="..\Compze.DependencyInjection.Specifications\Compze.DependencyInjection.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Internals.Logging.Specifications\Compze.Internals.Logging.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Internals.Testing.Specifications\Compze.Internals.Testing.Specifications.csproj" />
-      <ProjectReference Include="..\Compze.Internals.SystemCE.Tests\Compze.Internals.SystemCE.Tests.csproj" />
+      <ProjectReference Include="..\Compze.Internals.SystemBX.Tests\Compze.Internals.SystemBX.Tests.csproj" />
       <ProjectReference Include="..\Compze.Serialization.SystemTextJson.InternalSpecifications\Compze.Serialization.SystemTextJson.InternalSpecifications.csproj" />
       <ProjectReference Include="..\Compze.Sql.InternalSpecifications\Compze.Sql.InternalSpecifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.InternalSpecifications\Compze.Tessaging.InternalSpecifications.csproj" />
@@ -92,12 +92,12 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging_Serilog)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Internals.Logging.Serilog\Compze.Internals.Logging.Serilog.csproj" />
    </ItemGroup>
-   <!-- Compze.Internals.SystemCE — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
-      <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
+   <!-- Compze.Internals.SystemBX — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
+      <PackageReference Include="Compze.Internals.SystemBX" Version="*-*" />
    </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
    </ItemGroup>
    <!-- Compze.Serialization.SystemTextJson — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">

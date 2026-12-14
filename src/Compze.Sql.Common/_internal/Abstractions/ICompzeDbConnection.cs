@@ -70,7 +70,7 @@ interface ICompzeDbConnection<out TCommand, out TReader>
       UseReader(prepare, read.ToFunc(), cancellationToken);
 
    ///<summary><see cref="UseReader{TResult}"/>, for a caller that awaits it, whose <paramref name="prepareAsync"/> may await, such as to prepare<br/>
-   /// the statement on the server: see <see cref="DbCommandCE.PrepareStatementAsync"/>.</summary>
+   /// the statement on the server: see <see cref="DbCommandBX.PrepareStatementAsync"/>.</summary>
    async Task<TResult> UseReaderAsync<TResult>(Func<TCommand, Task> prepareAsync, Func<TReader, Task<TResult>> read, CancellationToken cancellationToken = default)
    {
       var command = CreateCommand();

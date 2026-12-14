@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -75,7 +75,7 @@ public class When_tessages_wait_in_a_delivery_stream
       await receiversHost.StartAsync();
 
       var storage = sender.ServiceLocator.Resolve<Outbox.ITessageStorage>();
-      var sequenceNumbers = tommands.Select(tommand => TransactionScopeCe.Execute(() => storage.SaveTessage(storage.TheWireRepresentationOf(tommand, tommand.Id), [Receiver.Id]))[Receiver.Id]).ToList();
+      var sequenceNumbers = tommands.Select(tommand => TransactionScopeBX.Execute(() => storage.SaveTessage(storage.TheWireRepresentationOf(tommand, tommand.Id), [Receiver.Id]))[Receiver.Id]).ToList();
       var positions = tommands.Select((tommand, index) => (tommand.Id, Position: index + 1)).ToDictionary(it => it.Id, it => it.Position);
       var heldBack = heldBackUntilARefusal is {} position ? tommands[position - 1] : null;
 

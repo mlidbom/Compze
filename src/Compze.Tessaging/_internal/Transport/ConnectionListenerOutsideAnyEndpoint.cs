@@ -1,7 +1,7 @@
 using System.Net;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.Discovery;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.Transport.FramedConnections;
 using Compze.Tessaging._private.Transport.NamedPipes;
 using Compze.Tessaging._private.Transport.Tcp;

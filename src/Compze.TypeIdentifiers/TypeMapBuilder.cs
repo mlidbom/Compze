@@ -43,8 +43,8 @@ public sealed class TypeMapBuilder
    /// it depends on nothing of Compze's.</summary>
    public TypeMapBuilder()
    {
-      DeclareStrategyFor(SystemCEAssemblyTypeMapper.Assembly, AssemblyTypeIdentityStrategy.MappedToDeclaredGuids);
-      AddTheMappingsDeclaredBy(new SystemCEAssemblyTypeMapper(), SystemCEAssemblyTypeMapper.Assembly);
+      DeclareStrategyFor(SystemBXAssemblyTypeMapper.Assembly, AssemblyTypeIdentityStrategy.MappedToDeclaredGuids);
+      AddTheMappingsDeclaredBy(new SystemBXAssemblyTypeMapper(), SystemBXAssemblyTypeMapper.Assembly);
    }
 
    /// <summary>Declares that the types of the assembly containing <typeparamref name="T"/> are mapped to the GUIDs that

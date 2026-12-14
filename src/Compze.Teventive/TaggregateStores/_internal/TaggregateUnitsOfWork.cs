@@ -3,7 +3,7 @@ using System.Transactions;
 using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Contracts;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 
 namespace Compze.Teventive.TaggregateStores._internal;
 
@@ -64,7 +64,7 @@ sealed class TaggregateUnitsOfWork
    static void ThrowIfItHasAborted(Transaction transaction)
    {
       if(transaction.TransactionInformation.Status == TransactionStatus.Aborted)
-         throw new TransactionAbortedException($"The transaction of this unit of work has aborted before the unit of work ended, so the unit of work reads and changes no more taggregates, and nothing it changed will commit. A unit of work's transaction aborts like this when the unit of work outlives the transaction's timeout, of {TransactionScopeCe.DefaultTimeout.TotalSeconds} seconds unless it was given another, as a handler's registration can give it, or when something rolls the transaction back.");
+         throw new TransactionAbortedException($"The transaction of this unit of work has aborted before the unit of work ended, so the unit of work reads and changes no more taggregates, and nothing it changed will commit. A unit of work's transaction aborts like this when the unit of work outlives the transaction's timeout, of {TransactionScopeBX.DefaultTimeout.TotalSeconds} seconds unless it was given another, as a handler's registration can give it, or when something rolls the transaction back.");
    }
 
    static string KeyOf(Transaction transaction) => transaction.TransactionInformation.LocalIdentifier;

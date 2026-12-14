@@ -7,7 +7,7 @@ using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using System.Transactions;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Must;
@@ -47,7 +47,7 @@ public class TeventStoreTests : UniversalTestBase
    public void StreamTeventsSinceReturnsWholeTeventLogWhenFromTeventIdIsNull() => _container.ExecuteInIsolatedScope(scope =>
    {
       var (taggregate, published) = ATaggregateThatPublished(10);
-      TransactionScopeCe.Execute(() => Save(published, scope.TeventStore()));
+      TransactionScopeBX.Execute(() => Save(published, scope.TeventStore()));
 
       scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().Tevents()
                  .ToList()
@@ -62,7 +62,7 @@ public class TeventStoreTests : UniversalTestBase
       const int moreTeventsThanTheBatchSizeForStreamingTevents = batchSize + 10;
       var (taggregate, published) = ATaggregateThatPublished(moreTeventsThanTheBatchSizeForStreamingTevents);
 
-      TransactionScopeCe.Execute(() => Save(published, scope.TeventStore()));
+      TransactionScopeBX.Execute(() => Save(published, scope.TeventStore()));
 
       scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize(batchSize: batchSize)
                  .Tevents()
@@ -76,7 +76,7 @@ public class TeventStoreTests : UniversalTestBase
    {
       var taggregates = 1.Through(10).Select(_ => ATaggregateThatPublished(10)).ToList();
 
-      TransactionScopeCe.Execute(() => taggregates.ForEach(it => Save(it.Published, scope.TeventStore())));
+      TransactionScopeBX.Execute(() => taggregates.ForEach(it => Save(it.Published, scope.TeventStore())));
 
       var allTaggregateIds = scope.TeventStore().StreamTaggregateIdsInCreationOrder()
                                         .ToList();
@@ -89,7 +89,7 @@ public class TeventStoreTests : UniversalTestBase
    {
       var taggregates = 1.Through(10).Select(_ => ATaggregateThatPublished(10)).ToList();
 
-      TransactionScopeCe.Execute(() => taggregates.ForEach(it => Save(it.Published, scope.TeventStore())));
+      TransactionScopeBX.Execute(() => taggregates.ForEach(it => Save(it.Published, scope.TeventStore())));
       var allTaggregateIds = scope.TeventStore().StreamTaggregateIdsInCreationOrder<ITestTaggregateTevent>()
                                         .ToList();
 
@@ -131,7 +131,7 @@ public class TeventStoreTests : UniversalTestBase
 
          user.Register("email@email.se", "password", EntityId.New());
 
-         TransactionScopeCe.Execute(() =>
+         TransactionScopeBX.Execute(() =>
          {
             Save(published.All, teventStore);
             teventStore.GetTaggregateHistory(user.Id);

@@ -4,7 +4,7 @@ using Compze.Contracts;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._internal.Transport;
 using Compze.TypeIdentifiers;
@@ -30,7 +30,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
       var internedTypeId = _typeIdInterner.GetOrInternId(typeId);
       //Admission and registration are one atomic act: the high-water mark advance and the tessage row commit together,
       //so no crash or race can admit a tessage without registering it, or register one out of stream order.
-      return await TransactionScopeCe.ExecuteAsync(async () =>
+      return await TransactionScopeBX.ExecuteAsync(async () =>
       {
          if(!await TryAdvanceAdmissionHighWaterMarkAsync(deliveryStreamPosition).caf())
             //One position in the stream is one tessage, so at or below the mark means this very tessage was admitted
@@ -67,7 +67,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
       var internedTypeId = _typeIdInterner.GetOrInternId(typeId);
       //The advance and the tessage's row commit together. The advance's row lock is held to the end of the sender's
       //transaction, so the sends to the endpoint itself commit one after another, in the order of their sequence numbers.
-      await TransactionScopeCe.ExecuteAsync(async () =>
+      await TransactionScopeBX.ExecuteAsync(async () =>
       {
          AssertTheStreamToItselfAdvanced(await _connectionFactory.UseCommandAsync(async command => await TheAdvanceOfTheStreamToItself(command, endpointId).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf());
          var sequenceNumber = await GetLastAdmittedSequenceNumberAsync(endpointId, cancellationToken).caf();
@@ -82,7 +82,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
       var internedTypeId = _typeIdInterner.GetOrInternId(typeId);
       //The advance and the tessage's row commit together. The advance's row lock is held to the end of the sender's
       //transaction, so the sends to the endpoint itself commit one after another, in the order of their sequence numbers.
-      TransactionScopeCe.Execute(() =>
+      TransactionScopeBX.Execute(() =>
       {
          AssertTheStreamToItselfAdvanced(_connectionFactory.UseCommand(command => TheAdvanceOfTheStreamToItself(command, endpointId).ExecuteNonQuery()));
          InsertTheTessagesRow(tessageId, internedTypeId, endpointId, GetLastAdmittedSequenceNumber(endpointId), serializedTessage);
@@ -206,7 +206,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
-      var raw = await TransactionScopeCe.ExecuteAsync(() => _connectionFactory.ReadRowsAsync(
+      var raw = await TransactionScopeBX.ExecuteAsync(() => _connectionFactory.ReadRowsAsync(
          command =>
          {
             command.SetCommandText(

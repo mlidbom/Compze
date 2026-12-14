@@ -1,5 +1,5 @@
 using Compze.Contracts;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageTypes;
 using TessageTypeInspector = Compze.Tessaging.Validation._internal.TessageTypeInspector;
 

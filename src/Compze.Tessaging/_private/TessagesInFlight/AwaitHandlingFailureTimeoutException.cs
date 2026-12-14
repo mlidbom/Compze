@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Threading;
 using Compze.Threading.Exceptions;
 using Compze.Tessaging._internal.TessagesInFlight;

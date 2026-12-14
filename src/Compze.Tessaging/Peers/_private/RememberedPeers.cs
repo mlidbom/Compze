@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
+using Compze.Internals.SystemBX.CollectionsBX.GenericBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;

@@ -40,11 +40,11 @@
       <Compile Remove="_docs\**\*.cs" />
       <None Include="_docs\**\*.cs" />
    </ItemGroup>
-   <!-- Compze.Internals.SystemCE — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
-      <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
+   <!-- Compze.Internals.SystemBX — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
+      <PackageReference Include="Compze.Internals.SystemBX" Version="*-*" />
    </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
-      <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
    </ItemGroup>
 </Project>

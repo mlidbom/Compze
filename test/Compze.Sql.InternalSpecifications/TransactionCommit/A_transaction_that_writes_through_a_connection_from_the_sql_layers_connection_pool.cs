@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Transactions;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.Common._internal;
@@ -38,7 +38,7 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
    void WriteARow() => _database.ExecuteNonQuery("INSERT INTO Written (Id) VALUES (1)");
 
    ///<summary>How many rows the table the transaction writes holds, read outside any transaction.</summary>
-   long RowsWritten() => Convert.ToInt64(TransactionScopeCe.Execute(() => _database.ExecuteScalar("SELECT COUNT(*) FROM Written"), TransactionScopeOption.Suppress), CultureInfo.InvariantCulture);
+   long RowsWritten() => Convert.ToInt64(TransactionScopeBX.Execute(() => _database.ExecuteScalar("SELECT COUNT(*) FROM Written"), TransactionScopeOption.Suppress), CultureInfo.InvariantCulture);
 
    ParticipantThatRecordsWhatItIsTold EnlistAParticipant(EnlistmentOptions options)
    {
@@ -55,7 +55,7 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
          readonly ParticipantThatRecordsWhatItIsTold _participant;
 
          public with_a_participant_enlisted_with_EnlistDuringPrepareRequired() =>
-            _participant = TransactionScopeCe.Execute(() =>
+            _participant = TransactionScopeBX.Execute(() =>
             {
                var participant = EnlistAParticipant(EnlistmentOptions.EnlistDuringPrepareRequired);
                WriteARow();
@@ -72,7 +72,7 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
          readonly ParticipantThatRecordsWhatItIsTold _participant;
 
          public with_a_participant_enlisted_with_no_options() =>
-            _participant = TransactionScopeCe.Execute(() =>
+            _participant = TransactionScopeBX.Execute(() =>
             {
                var participant = EnlistAParticipant(EnlistmentOptions.None);
                WriteARow();
@@ -92,7 +92,7 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
       readonly Exception _thrownWriting;
 
       public that_holds_a_durable_resource_of_its_own() =>
-         _thrownWriting = Invoking(() => TransactionScopeCe.Execute(() =>
+         _thrownWriting = Invoking(() => TransactionScopeBX.Execute(() =>
                           {
                              DurableResourceOfItsOwn.TakesPartInTheAmbientTransaction();
                              WriteARow();
@@ -117,7 +117,7 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
       TransactionStatus? _statusTheTransactionCompletedWith;
 
       public whose_commit_the_database_fails_with_a_participant_enlisted_with_EnlistDuringPrepareRequired() =>
-         _thrownCompletingTheTransaction = Invoking(() => TransactionScopeCe.Execute(() =>
+         _thrownCompletingTheTransaction = Invoking(() => TransactionScopeBX.Execute(() =>
                                            {
                                               Transaction.Current!.TransactionCompleted += (_, completed) => _statusTheTransactionCompletedWith = completed.Transaction!.TransactionInformation.Status;
                                               _participant = EnlistAParticipant(EnlistmentOptions.EnlistDuringPrepareRequired);
@@ -157,7 +157,7 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
                throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.");
          }
 
-         void KillTheTransactionsSession(object? sessionId) => TransactionScopeCe.SuppressAmbient(() => _database.ExecuteNonQuery($"KILL {sessionId}"));
+         void KillTheTransactionsSession(object? sessionId) => TransactionScopeBX.SuppressAmbient(() => _database.ExecuteNonQuery($"KILL {sessionId}"));
       }
    }
 }

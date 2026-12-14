@@ -1,5 +1,5 @@
 using Compze.Contracts;
-using Compze.Internals.SystemCE;
+using Compze.Internals.SystemBX;
 using Compze.Threading;
 
 namespace Compze.Teventive.TaggregateStores._internal;

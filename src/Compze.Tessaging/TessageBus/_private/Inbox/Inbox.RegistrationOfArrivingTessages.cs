@@ -1,11 +1,11 @@
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging._internal.SqlLayer;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading.ResourceAccess;
@@ -87,7 +87,7 @@ partial class Inbox
          {
             //One transaction: the high-water mark's advances and the tessages' rows commit together, or none of them do. A body
             //read for the observers that fails rolls them all back, and the sender can deliver them again after the receiver restarts.
-            return await TransactionScopeCe.ExecuteAsync(async () =>
+            return await TransactionScopeBX.ExecuteAsync(async () =>
             {
                var registration = new RegistrationTogether();
                //performance: each tessage is admitted with statements of its own, a round trip each. On SQL Server on threadripper that

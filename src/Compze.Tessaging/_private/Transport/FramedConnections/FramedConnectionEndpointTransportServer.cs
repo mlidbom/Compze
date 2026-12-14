@@ -1,6 +1,6 @@
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.Discovery;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 

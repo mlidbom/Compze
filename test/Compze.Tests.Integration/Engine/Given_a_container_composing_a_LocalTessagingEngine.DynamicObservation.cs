@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Transactions;
 using Compze.DependencyInjection;
-using Compze.Internals.SystemCE.TransactionsCE.Testing;
+using Compze.Internals.SystemBX.TransactionsBX.Testing;
 using Compze.Must;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.TessageBus;

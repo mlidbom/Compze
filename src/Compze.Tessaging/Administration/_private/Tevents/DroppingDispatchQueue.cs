@@ -1,7 +1,7 @@
 using System.Transactions;
 using Compze.Contracts;
 using Compze.Threading.Tasks;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 

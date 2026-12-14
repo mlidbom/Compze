@@ -23,7 +23,7 @@ public static class SynchronousWaitsThatMissCancellationsPolicy
    [XF] public static void No_library_calls_a_synchronous_wait_that_can_miss_its_cancellation()
    {
       //todo: dotnet/runtime#129083 moved ManualResetEventSlim.Wait's check of its CancellationToken out of the lock it waits under, in .NET 11.
-      //   Once a .NET release fixes it, this policy goes, and so can Compze.Threading's SynchronousWaitCE.
+      //   Once a .NET release fixes it, this policy goes, and so can Compze.Threading's SynchronousWaitBX.
       CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
       CallsToAWaitThatCanMissItsCancellationIn(AppDomain.CurrentDomain.AllCompzeLibraryTypes()).Must().SequenceEqual([]);
    }

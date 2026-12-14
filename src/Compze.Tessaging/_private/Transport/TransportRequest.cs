@@ -1,5 +1,5 @@
 
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging.Endpoints._private;
 using Compze.TypeIdentifiers;

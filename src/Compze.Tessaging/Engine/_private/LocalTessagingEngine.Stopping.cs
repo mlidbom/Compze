@@ -1,5 +1,5 @@
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Threading;
 using Compze.Threading.Tasks;
 using Compze.DependencyInjection.Abstractions;
@@ -89,7 +89,7 @@ sealed partial class LocalTessagingEngine
       ///<summary>Starts the stop, and leaves it running, in a scope of its own with no transaction: the stop outlives whatever<br/>
       /// <see cref="System.Transactions.TransactionScope"/> its starter runs in, which would otherwise stay its ambient one after it<br/>
       /// completed, so that reading <see cref="System.Transactions.Transaction.Current"/> anywhere in the stop would throw.</summary>
-      internal void Start() => _ = TransactionScopeCe.SuppressAmbientAsync(FinishAsync);
+      internal void Start() => _ = TransactionScopeBX.SuppressAmbientAsync(FinishAsync);
 
       ///<summary>Tells the stop's timeline that the phase <paramref name="description"/> began, for what a stop that overruns tells of<br/>
       /// where its time went.</summary>
@@ -112,7 +112,7 @@ sealed partial class LocalTessagingEngine
       {
          var theFinalJoinEnds = TheEndOfTheFinalJoinAsync();
          _ = ForceOnTheFirstFatalFailureAsync();
-         var work = Task.Run(() => TransactionScopeCe.SuppressAmbientAsync(RunPhasesAsync));
+         var work = Task.Run(() => TransactionScopeBX.SuppressAmbientAsync(RunPhasesAsync));
          var grace = Task.WhenAny(work, _forced.Task).WaitAsync(Grace);
          await ((Task)grace).caf(ConfigureAwaitOptions.SuppressThrowing);
 
@@ -157,7 +157,7 @@ sealed partial class LocalTessagingEngine
       async Task<IReadOnlyList<Exception>> HandOverAsync(IWireOfTheEngine wire, Task theFinalJoinEnds)
       {
          //On a thread of the pool, so that a disposal that blocks doesn't hold off the budget, and in no transaction, as the phases.
-         var handingOver = Task.Run(() => TransactionScopeCe.SuppressAmbientAsync(() => wire.HandOverAsync(ReportPhase)));
+         var handingOver = Task.Run(() => TransactionScopeBX.SuppressAmbientAsync(() => wire.HandOverAsync(ReportPhase)));
          var withinItsTime = Task.WhenAny(handingOver, theFinalJoinEnds).WaitAsync(HandOverBudget);
          await ((Task)withinItsTime).caf(ConfigureAwaitOptions.SuppressThrowing);
          List<Exception> failures = [];

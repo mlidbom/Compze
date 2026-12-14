@@ -1,5 +1,5 @@
 using Compze.Tessaging.Endpoints;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 
 namespace Compze.Tessaging.Typermedia.Client;
 

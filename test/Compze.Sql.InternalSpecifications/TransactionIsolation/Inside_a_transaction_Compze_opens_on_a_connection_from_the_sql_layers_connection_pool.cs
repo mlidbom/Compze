@@ -1,6 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.MicrosoftSql._internal;
@@ -15,7 +15,7 @@ using System.Diagnostics;
 namespace Compze.Sql.InternalSpecifications.TransactionIsolation;
 
 ///<summary>Asks each sql layer's server what isolation level it runs Compze's transactions at. Every transaction Compze opens,<br/>
-/// through <see cref="TransactionScopeCe"/>, asks for read committed, and the connection the sql layer's connection pool gives out<br/>
+/// through <see cref="TransactionScopeBX"/>, asks for read committed, and the connection the sql layer's connection pool gives out<br/>
 /// inside it must run it at that level: SQL Server, PostgreSQL and MySQL each report read committed for it.</summary>
 ///<remarks>A provider can run the transaction at another level without anything else failing, and a wrong isolation level breaks<br/>
 /// things in ways hard to trace to it: MySqlConnector's XA transactions, which Compze used until <c>CompzeMySqlConnectionSettings</c><br/>
@@ -64,7 +64,7 @@ public class Inside_a_transaction_Compze_opens_on_a_connection_from_the_sql_laye
       TheIsolationLevelTheServerReportsForTheTransaction().Must().Be(ReadCommitted);
 
    string? TheIsolationLevelTheServerReportsForTheTransaction() =>
-      TransactionScopeCe.Execute(() => (string?)(TestEnv.SqlLayer switch
+      TransactionScopeBX.Execute(() => (string?)(TestEnv.SqlLayer switch
       {
          SqlLayer.MsSql => _database.Container.Resolve<IMsSqlConnectionPool>().ExecuteScalar(MsSqlTheSessionsIsolationLevel),
          SqlLayer.MySql => _database.Container.Resolve<IMySqlConnectionPool>().ExecuteScalar(MySqlTheActiveTransactionsIsolationLevel),

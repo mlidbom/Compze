@@ -29,11 +29,11 @@ public class Local_Tuery_performance_tests : PerformanceTestBase
 
       if(threaded)
       {
-         StopwatchCE.TimeExecutionThreaded(RunRequest, iterations: requests);
+         StopwatchBX.TimeExecutionThreaded(RunRequest, iterations: requests);
          TimeAsserter.ExecuteThreaded(RunRequest, iterations: requests, maxTotal: maxTotal);
       } else
       {
-         StopwatchCE.TimeExecution(RunRequest, iterations: requests);
+         StopwatchBX.TimeExecution(RunRequest, iterations: requests);
          TimeAsserter.Execute(RunRequest, iterations: requests, maxTotal: maxTotal);
       }
 

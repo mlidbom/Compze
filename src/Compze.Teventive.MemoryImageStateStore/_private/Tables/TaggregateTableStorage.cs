@@ -2,7 +2,7 @@ using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
@@ -112,7 +112,7 @@ sealed class TaggregateTableStorage : ITaggregateStorageWritingInTheTransaction
          _sqlLayer.ReadRows(toRead, row => handOver(() => Read(row)));
    }
 
-   static void InATransactionOfItsOwn(Action read) => TransactionScopeCe.Execute(read, TransactionScopeOption.RequiresNew);
+   static void InATransactionOfItsOwn(Action read) => TransactionScopeBX.Execute(read, TransactionScopeOption.RequiresNew);
 
    ///<summary>Takes the domain database's process lock on the tables, for the first load, waiting at most as long as declared for another<br/>
    /// memory image to release it, or throws the refusal, which names the database and the holder.</summary>
@@ -179,7 +179,7 @@ sealed class TaggregateTableStorage : ITaggregateStorageWritingInTheTransaction
    {
       AssertTheTablesLockIsNotLost();
       var rows = everything.Select(RowToSave).ToList();
-      TransactionScopeCe.Execute(() => _sqlLayer.Write(_ownershipGeneration, rows, deleted: []), TransactionScopeOption.RequiresNew);
+      TransactionScopeBX.Execute(() => _sqlLayer.Write(_ownershipGeneration, rows, deleted: []), TransactionScopeOption.RequiresNew);
    });
 
    TaggregateRowToSave RowToSave(TaggregateSnapshot snapshot) =>

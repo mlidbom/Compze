@@ -3,7 +3,7 @@ using System.Reflection;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.TypeIdentifiers;

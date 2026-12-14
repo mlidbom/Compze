@@ -8,7 +8,7 @@ using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.SystemCE.CollectionsCE.ConcurrentCE;
+using Compze.Tests.Infrastructure.SystemBX.CollectionsBX.ConcurrentBX;
 using Compze.Tests.Infrastructure.XUnit;
 using System.Collections.Concurrent;
 using Compze.Abstractions;
@@ -33,7 +33,7 @@ public class PerformanceTest : UniversalTestBase
       _client = await CurrentTestsTypermediaClient.ConnectToAsync(endpoint.Address!, registrar => registrar.RequireAccountManagementTypeMappings()).caf();
       _scenarioApi = new AccountScenarioApi(_client.Navigator);
       //Warmup
-      StopwatchCE.TimeExecution(() => _scenarioApi.Register.Execute(), iterations: 10);
+      StopwatchBX.TimeExecution(() => _scenarioApi.Register.Execute(), iterations: 10);
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -93,7 +93,7 @@ public class PerformanceTest : UniversalTestBase
    {
       var created = new ConcurrentBag<(string Email, string Password, EntityId Id)>();
 
-      StopwatchCE.TimeExecutionThreaded(
+      StopwatchBX.TimeExecutionThreaded(
          () =>
          {
             var registerAccountScenario = _scenarioApi!.Register;

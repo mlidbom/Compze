@@ -4,7 +4,7 @@ using Compze.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._internal.Transport.Tcp;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.Transport.FramedConnections;
 
 namespace Compze.Tessaging._private.Transport.Tcp;

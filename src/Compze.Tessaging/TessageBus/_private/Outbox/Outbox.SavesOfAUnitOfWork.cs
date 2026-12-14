@@ -1,7 +1,7 @@
 using System.Transactions;
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Routing;
@@ -22,7 +22,7 @@ partial class Outbox
    /// receiver, whatever the order its receiver handled them in.<br/>
    /// It writes as it prepares, so it prepares with the participants that write as they prepare, such as a taggregate store: before the<br/>
    /// participants that take places in queues in commit order, and before the database commits.<br/>
-   /// An asynchronous unit of work, which <see cref="TransactionScopeCe.ExecuteAsync(Func{Task},TransactionScopeOption)"/> commits, writes<br/>
+   /// An asynchronous unit of work, which <see cref="TransactionScopeBX.ExecuteAsync(Func{Task},TransactionScopeOption)"/> commits, writes<br/>
    /// them asynchronously first, just before it commits, so its caller's thread isn't held through the writes: callers awaiting several<br/>
    /// units of work together have them run together. The lock is then taken there, and held through the commit as well.</remarks>
    sealed class SavesOfAUnitOfWork : VolatileTransactionParticipant

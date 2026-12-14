@@ -1,6 +1,6 @@
 using System.Reflection;
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.CollectionsBX.GenericBX;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
 

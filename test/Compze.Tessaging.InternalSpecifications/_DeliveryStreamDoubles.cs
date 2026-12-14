@@ -10,7 +10,7 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.Routing;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.TessagesInFlight;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;

@@ -1,6 +1,6 @@
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
 

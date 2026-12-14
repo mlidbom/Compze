@@ -4,7 +4,7 @@ using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Threading;
 using Compze.TypeIdentifiers;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 

@@ -1,6 +1,6 @@
 using System.Threading.Channels;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
+using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints._private;
 using Compze.Tessaging.Endpoints.Discovery;

@@ -7,11 +7,11 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Threading;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._internal.SqlLayer;
 
 namespace Compze.Tessaging._private.EndpointCatalog;
@@ -88,7 +88,7 @@ class EndpointProcessLock
    /// over, and waiting for it. Throws <see cref="EndpointAlreadyRunningInAnotherProcessException"/> when another process still holds it.</summary>
    ///<param name="cancellationToken">Cancels a claim that waits for a hand-over, which then holds nothing.</param>
    public async Task AcquireAsync(CancellationToken cancellationToken) =>
-      await TransactionScopeCe.ExecuteAsync(async () =>
+      await TransactionScopeBX.ExecuteAsync(async () =>
       {
          await _catalog.InitAsync().caf();
          await RegisterTheEndpointInTheCatalogAsync().caf();

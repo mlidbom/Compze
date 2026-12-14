@@ -1,5 +1,5 @@
 using System.Transactions;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Threading;
 
 namespace Compze.Sql.Common._internal;
@@ -33,7 +33,7 @@ sealed class SessionScopedLock<TConnection> where TConnection : IPoolableConnect
 
    ///<summary>Runs <paramref name="work"/> on a session that holds the lock, outside any ambient transaction, and then releases the lock.</summary>
    internal TResult Holding<TResult>(Func<TConnection, TResult> work) =>
-      _turnsOfThisProcess.Locked(() => TransactionScopeCe.Execute(() =>
+      _turnsOfThisProcess.Locked(() => TransactionScopeBX.Execute(() =>
       {
          var session = _newSession();
          var holdsNoLock = false;

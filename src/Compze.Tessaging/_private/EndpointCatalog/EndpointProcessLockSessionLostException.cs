@@ -1,5 +1,5 @@
 using Compze.Tessaging.Endpoints;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 
 namespace Compze.Tessaging._private.EndpointCatalog;
 

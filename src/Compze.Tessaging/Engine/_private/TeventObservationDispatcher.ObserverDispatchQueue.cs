@@ -6,7 +6,7 @@ using Compze.Threading.Tasks;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.CommitOrder;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;

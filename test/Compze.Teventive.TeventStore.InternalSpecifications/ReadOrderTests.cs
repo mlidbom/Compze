@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 using Compze.SystemBX;
 using Compze.Tests.Infrastructure;
 using Compze.Must;

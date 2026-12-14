@@ -9,8 +9,8 @@ using Compze.Internals.Testing;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.SystemCE;
-using Compze.Internals.SystemCE.TransactionsCE.Testing;
+using Compze.Tests.Infrastructure.SystemBX;
+using Compze.Internals.SystemBX.TransactionsBX.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.XUnit;
@@ -22,7 +22,6 @@ using Compze.Teventive;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions;
-using EnumerableCE = Compze.Internals.SystemCE.LinqCE.EnumerableCE;
 
 // ReSharper disable AccessToDisposedClosure
 
@@ -529,9 +528,9 @@ public class TeventStoreUpdaterTest : UniversalTestBase
 
       await Task.Delay(100.Milliseconds());
 
-      var bothTasksReadUserException = ExceptionCE.TryCatch(() => hasFetchedUser.Passed.Must().Be(1, "Only one thread should have been able to fetch the taggregate"));
+      var bothTasksReadUserException = ExceptionBX.TryCatch(() => hasFetchedUser.Passed.Must().Be(1, "Only one thread should have been able to fetch the taggregate"));
 
-      var bothTasksCompletedException = ExceptionCE.TryCatch(() => changeEmailSection.ExitGate.Queued.Must().Be(1, "One thread should be blocked by transaction and never reach here until the other completes the transaction."));
+      var bothTasksCompletedException = ExceptionBX.TryCatch(() => changeEmailSection.ExitGate.Queued.Must().Be(1, "One thread should be blocked by transaction and never reach here until the other completes the transaction."));
 
       changeEmailSection.Open();
 
@@ -540,7 +539,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
       var taskException = allTasks.Exception; //Sql duplicate key (TaggregateId, Version) Exception would be thrown here if history was not serialized. Or a deadlock will be thrown if the locking is not done correctly.
 
       if(bothTasksCompletedException != null || taskException != null || bothTasksReadUserException != null)
-         throw new AggregateException(EnumerableCE.Create(bothTasksCompletedException).Append(bothTasksReadUserException).Concat(taskException?.InnerExceptions ?? new ReadOnlyCollection<Exception>([])).Where(it => it != null).Cast<Exception>());
+         throw new AggregateException(EnumerableBX.Create(bothTasksCompletedException).Append(bothTasksReadUserException).Concat(taskException?.InnerExceptions ?? new ReadOnlyCollection<Exception>([])).Where(it => it != null).Cast<Exception>());
 
       {
          var userHistory = TeventStoreReader.GetHistory(user.Id)

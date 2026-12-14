@@ -3,7 +3,7 @@ using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.SystemBX.ReactiveBX;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Teventive._internal;
 using Compze.Teventive.MemoryImageStateStore._private.Indexes;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;

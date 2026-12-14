@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Must;
 using Compze.SystemBX;
 using Compze.Tessaging.Endpoints;
@@ -81,7 +81,7 @@ public class The_folder_of_the_tommand_runner_locks : UniversalTestBase
       _storeIdOfTheEarlierVersionsGeneration = Guid.NewGuid();
       var machine = await TommandRunnerLockDomain.MachineIdAsync(CancellationToken.None);
       var row = JsonSerializer.Serialize(new { StoreId = _storeIdOfTheEarlierVersionsGeneration, Domain = earlierVersionsDomain, Generation = Guid.NewGuid(), Location = "an earlier version's process", Machine = machine });
-      await TransactionScopeCe.ExecuteAsync(() => sql.WriteRunnerAsync(row, creating: true, CancellationToken.None));
+      await TransactionScopeBX.ExecuteAsync(() => sql.WriteRunnerAsync(row, creating: true, CancellationToken.None));
       return host;
    }
 

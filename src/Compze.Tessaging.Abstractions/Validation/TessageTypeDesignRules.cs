@@ -1,6 +1,6 @@
 using System.Reflection;
-using Compze.Internals.SystemCE;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Validation._internal;
 

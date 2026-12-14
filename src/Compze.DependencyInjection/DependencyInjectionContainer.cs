@@ -2,8 +2,8 @@ using Compze.Contracts;
 using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.LinqCE;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Internals.SystemBX.LinqBX;
+using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
 using Compze.SystemBX;
 using Compze.Threading.Tasks;
 

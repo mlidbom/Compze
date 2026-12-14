@@ -1,5 +1,5 @@
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageTypes;
@@ -46,10 +46,10 @@ namespace Compze.Tessaging.Peers._private;
       //3. The in-memory mirror learns the peer, so nothing binds to it before its advertisement is durable.
       //A crash between the steps loses no consequence: reconciliation reruns on every replacement, and the next fetch of this
       //peer's advertisement records it again - the same rerun that already covers a publish racing the recording.
-      await TransactionScopeCe.SuppressAmbientAsync(async () =>
+      await TransactionScopeBX.SuppressAmbientAsync(async () =>
       {
          var untilConsequencesCommit = await _lifecycleObservers.NotifyAdvertisementRecordedAsync(previous, peer, cancellationToken).caf();
-         await TransactionScopeCe.ExecuteAsync(async () =>
+         await TransactionScopeBX.ExecuteAsync(async () =>
          {
             await _sqlLayer.SaveAdvertisementAsync(advertisement.Id, advertisement.HandledTessageTypes, untilConsequencesCommit).caf();
             untilConsequencesCommit.ThrowIfCancellationRequested();

@@ -4,7 +4,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting;
 using Compze.SystemBX;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 using Compze.Threading.Tasks;
 using Compze.Internals.Testing;
 using Compze.Must;

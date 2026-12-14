@@ -1,7 +1,7 @@
 using Compze.Threading.Tasks;
 using System.Globalization;
 using System.Transactions;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
@@ -42,7 +42,7 @@ public class A_transaction_on_the_connection_another_transactions_completion_ret
 
       using(new WhenSqlClientHasClosedTheConnectionThatRan(TheFirstTransactionsCommand, () =>
             {
-               secondTransaction = Task.RunOnDedicatedThreadAsync(() => TransactionScopeCe.Execute(() =>
+               secondTransaction = Task.RunOnDedicatedThreadAsync(() => TransactionScopeBX.Execute(() =>
                {
                   _secondTransactionsSession = _database.ExecuteScalar("SELECT @@SPID");
                   theSecondTransactionHasItsConnection.Open();
@@ -52,7 +52,7 @@ public class A_transaction_on_the_connection_another_transactions_completion_ret
                theSecondTransactionHasItsConnection.AwaitPassThrough();
             }))
       {
-         _firstTransactionsSession = TransactionScopeCe.Execute(() => _database.ExecuteScalar($"SELECT @@SPID {TheFirstTransactionsCommand}"));
+         _firstTransactionsSession = TransactionScopeBX.Execute(() => _database.ExecuteScalar($"SELECT @@SPID {TheFirstTransactionsCommand}"));
          theFirstTransactionHasCompleted.Open();
          await secondTransaction.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
          _secondTransactionsFailure = secondTransaction.Exception;
@@ -61,7 +61,7 @@ public class A_transaction_on_the_connection_another_transactions_completion_ret
 
    protected override async Task DisposeAsyncInternal() => await _database.DisposeAsync();
 
-   long RowsWritten() => Convert.ToInt64(TransactionScopeCe.Execute(() => _database.ExecuteScalar("SELECT COUNT(*) FROM Written"), TransactionScopeOption.Suppress), CultureInfo.InvariantCulture);
+   long RowsWritten() => Convert.ToInt64(TransactionScopeBX.Execute(() => _database.ExecuteScalar("SELECT COUNT(*) FROM Written"), TransactionScopeOption.Suppress), CultureInfo.InvariantCulture);
 
    [PCT, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql], SqlClientsEventsStartTheSecondTransaction)]
    public void it_runs_on_the_same_session_as_the_other_transaction() => _secondTransactionsSession.Must().Be(_firstTransactionsSession);

@@ -1,5 +1,5 @@
 using Compze.Contracts;
-using Compze.Internals.SystemCE;
+using Compze.Internals.SystemBX;
 using Compze.SystemBX;
 
 namespace Compze.Internals.Testing.Performance;
@@ -46,7 +46,7 @@ public static partial class TimeAsserter
 
       ///<summary>True if the timings of the scenario's next try, <paramref name="executionSummary"/>, keep within the limits, which it then logs: false<br/>
       /// if they don't, and another try is due. Throws if they don't on the last try.</summary>
-      internal bool KeptWithinTheLimits(StopwatchCE.TimedExecutionSummary executionSummary)
+      internal bool KeptWithinTheLimits(StopwatchBX.TimedExecutionSummary executionSummary)
       {
          _tries++;
          if(HowTheTimingsExceededTheLimits(executionSummary) is {} howTheyExceededThem)
@@ -78,7 +78,7 @@ public static partial class TimeAsserter
       }
 
       ///<summary>Null if <paramref name="executionSummary"/> keeps within the limits.</summary>
-      string? HowTheTimingsExceededTheLimits(StopwatchCE.TimedExecutionSummary executionSummary)
+      string? HowTheTimingsExceededTheLimits(StopwatchBX.TimedExecutionSummary executionSummary)
       {
          if(_maxTotal.HasValue && executionSummary.Total > _maxTotal.Value)
             return $"Total:{executionSummary.Total.FormatReadable()} {Percent(executionSummary.Total, _maxTotal.Value)} of maxTotal: {_maxTotal.FormatReadable()}";
@@ -89,7 +89,7 @@ public static partial class TimeAsserter
          return null;
       }
 
-      void PrintSummary(StopwatchCE.TimedExecutionSummary executionSummary)
+      void PrintSummary(StopwatchBX.TimedExecutionSummary executionSummary)
       {
          var maxAverageReport = _maxAverage == null
                                    ? ""
@@ -107,7 +107,7 @@ public static partial class TimeAsserter
                         """
                      : $"Total:   {executionSummary.Total.FormatReadable()} {maxTotalReport} ");
 
-         if(executionSummary is StopwatchCE.TimedThreadedExecutionSummary threadedSummary)
+         if(executionSummary is StopwatchBX.TimedThreadedExecutionSummary threadedSummary)
          {
             Log.Info($"""
 

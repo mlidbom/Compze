@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -113,7 +113,7 @@ public partial class When_delivery_is_interrupted
       (await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id, CancellationToken.None)).Must().BeEmpty();
 
       void Save(MyExactlyOnceTommandWhoseHandlerKeepsFailing tommand) =>
-         TransactionScopeCe.Execute(() => storage.SaveTessage(storage.TheWireRepresentationOf(tommand, tommand.Id), [Receiver.Id]));
+         TransactionScopeBX.Execute(() => storage.SaveTessage(storage.TheWireRepresentationOf(tommand, tommand.Id), [Receiver.Id]));
       string Described(IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)> batch) =>
          string.Join(" ", batch.Select(it => names[it.Tessage.TessageId]));
       async Task InterruptReplyAsync(CancellationToken token)

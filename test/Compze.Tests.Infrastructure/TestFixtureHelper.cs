@@ -1,7 +1,7 @@
 using System.Globalization;
 using Compze.Internals.Logging;
 using Compze.Internals.Logging.Serilog;
-using Compze.Internals.SystemCE;
+using Compze.Internals.SystemBX;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;

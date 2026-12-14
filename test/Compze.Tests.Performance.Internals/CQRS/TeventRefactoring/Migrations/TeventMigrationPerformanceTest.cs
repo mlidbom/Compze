@@ -13,7 +13,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.TeventRefactoring.Migrations;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 using Compze.Contracts;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations.Tevents;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
@@ -28,13 +28,13 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
    IReadOnlyList<ITeventMigration> _currentMigrations;
    public TeventMigrationPerformanceTest()
    {
-      var historyTypes = EnumerableCE.OfTypes<Ec1>()
+      var historyTypes = EnumerableBX.OfTypes<Ec1>()
                                      .Concat(
                                          1.Through(10)
                                           .SelectMany(
                                               _ => 1.Through(10)
                                                     .Select(_ => typeof(E1))
-                                                    .Concat(EnumerableCE.OfTypes<E2, E4, E6, E8>()))).ToList();
+                                                    .Concat(EnumerableBX.OfTypes<E2, E4, E6, E8>()))).ToList();
 
 
       _currentMigrations = Enumerable.Empty<ITeventMigration>().ToList();
@@ -88,7 +88,7 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
 
    [PCT]  public async Task With_four_migrations_mutation_that_all_actually_changes_things_uncached_loading_takes_less_than_X_milliseconds_cached_less_than_Y_milliseconds()
    {
-      var teventMigrations = EnumerableCE.Create<ITeventMigration>(
+      var teventMigrations = EnumerableBX.Create<ITeventMigration>(
          Before<E2>.Insert<E3>(),
          Before<E4>.Insert<E5>(),
          Before<E6>.Insert<E7>(),
@@ -103,7 +103,7 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
 
    [PCT]  public async Task With_four_migrations_that_change_nothing_uncached_loading_takes_less_than_X_milliseconds_cached_less_than_X_milliseconds()
    {
-      var teventMigrations = EnumerableCE.Create<ITeventMigration>(
+      var teventMigrations = EnumerableBX.Create<ITeventMigration>(
          Before<E3>.Insert<E1>(),
          Before<E5>.Insert<E1>(),
          Before<E7>.Insert<E1>(),
@@ -118,7 +118,7 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
 
    [PCT]  public async Task When_there_are_no_migrations_uncached_loading_takes_less_than_X_milliseconds_cached_less_than_Y_milliseconds()
    {
-      var teventMigrations = EnumerableCE.Create<ITeventMigration>().ToArray();
+      var teventMigrations = EnumerableBX.Create<ITeventMigration>().ToArray();
       await AssertUncachedAndCachedTaggregateLoadTimes(
          maxUncachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 30, mySql: 45, pgSql: 40).Milliseconds().EnvMultiply(instrumented: 3),
          maxCachedLoadTime: TestEnv.SqlLayer.ValueFor(msSql: 2, mySql: 3, pgSql: 8).Milliseconds().EnvMultiply(instrumented: 2.5),

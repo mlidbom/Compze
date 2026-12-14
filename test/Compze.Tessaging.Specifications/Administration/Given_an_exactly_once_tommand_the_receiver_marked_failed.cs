@@ -1,6 +1,6 @@
 using Compze.Contracts;
 using Compze.Abstractions;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Must;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.TessageTypes;

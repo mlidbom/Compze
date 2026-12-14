@@ -14,13 +14,13 @@ public class TeventDispatcherConfig
    public static readonly TeventDispatcherConfig IgnoreAllUnhandled = new(ignoresAllUnhandled: true);
 
    ///<summary>Create a copy of the config that allows the passed types to be unhandled when published.</summary>
-   public TeventDispatcherConfig IgnoreUnhandled<T1>() => new(this) { IgnoredUnhandled = [.. IgnoredUnhandled, .. EnumerableCE.OfTypes<T1>()] };
+   public TeventDispatcherConfig IgnoreUnhandled<T1>() => new(this) { IgnoredUnhandled = [.. IgnoredUnhandled, .. EnumerableBX.OfTypes<T1>()] };
    ///<summary>Create a copy of the config that allows the passed types to be unhandled when published.</summary>
-   public TeventDispatcherConfig IgnoreUnhandled<T1, T2>() => new(this) { IgnoredUnhandled = [.. IgnoredUnhandled, .. EnumerableCE.OfTypes<T1, T2>()] };
+   public TeventDispatcherConfig IgnoreUnhandled<T1, T2>() => new(this) { IgnoredUnhandled = [.. IgnoredUnhandled, .. EnumerableBX.OfTypes<T1, T2>()] };
    ///<summary>Create a copy of the config that allows the passed types to be unhandled when published.</summary>
-   public TeventDispatcherConfig IgnoreUnhandled<T1, T2, T3>() => new(this) { IgnoredUnhandled = [.. IgnoredUnhandled, .. EnumerableCE.OfTypes<T1, T2, T3>()] };
+   public TeventDispatcherConfig IgnoreUnhandled<T1, T2, T3>() => new(this) { IgnoredUnhandled = [.. IgnoredUnhandled, .. EnumerableBX.OfTypes<T1, T2, T3>()] };
    ///<summary>Create a copy of the config that allows the passed types to be unhandled when published.</summary>
-   public TeventDispatcherConfig IgnoreUnhandled<T1, T2, T3, T4>() => new(this) { IgnoredUnhandled = [.. IgnoredUnhandled, .. EnumerableCE.OfTypes<T1, T2, T3, T4>()] };
+   public TeventDispatcherConfig IgnoreUnhandled<T1, T2, T3, T4>() => new(this) { IgnoredUnhandled = [.. IgnoredUnhandled, .. EnumerableBX.OfTypes<T1, T2, T3, T4>()] };
 
    ///<summary>When true, no dispatched tevent is required to have a matching handler: the <see cref="TeventUnhandledException"/> check is disabled entirely — see <see cref="IgnoreAllUnhandled"/>.</summary>
    internal bool IgnoresAllUnhandled { get; init; }
