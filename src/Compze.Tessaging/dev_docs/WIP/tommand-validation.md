@@ -1,7 +1,7 @@
 # Tommand validation: declared rules, the serving endpoint's rules, and a refusal a caller can use
 
-> A proposal for discussion with Magnus, written 2026-12-14. Nothing here is decided or implemented. Every sname in it is
-> provisional. Its topics:
+> A proposal for discussion with Magnus, written 2026-12-14. Nothing here is implemented, and only what "Decided" lists
+> is decided. Every sname in it is provisional. Its topics:
 >
 > - `3654ee6bfc8c4aa38dca97431ec958ca`, "Tommand validation today: the inventory", which it follows from.
 > - `83b320946654409c9bee6ecc196b1bf0`, "Designing tommand validation at the serving endpoint", where it is discussed.
@@ -9,20 +9,22 @@
 >   decision 5 below.
 
 **A tommand's serving endpoint gets rules of its own, registered beside the tommand's handler. Compze runs them in two
-places: when a caller asks whether a tommand is valid, executing nothing, and at every post, before the handler. Both
-answer the same way: a list of failures, each a message and the members it concerns.** The rules a tommand declares
-itself, with DataAnnotations, become the first part of that same answer, and anyone who holds the tommand can check them.
+places: when a caller asks whether the endpoint would accept a tommand, executing nothing, and at every post, before the
+handler. Both answer the same way: a list of failures, each a message and the members it concerns.** The rules a tommand
+declares itself, with DataAnnotations, stay the standard library's: a UI checks them before it posts, and Compze only
+guards against a caller that didn't.
 
 ## What a caller can find out today
 
 | Question | Answer today |
 |---|---|
-| Does this tommand break a rule it declares itself? | Whoever holds it runs DataAnnotations themselves. Compze's own check, `TommandValidator`, is internal: the sample's tests copy its four lines. |
+| Does this tommand break a rule it declares itself? | Whoever holds it runs DataAnnotations' `Validator`, or their UI framework does. |
 | I posted one that does. | The navigator throws an internal exception with the failures as text, before sending. |
 | Would the serving endpoint accept this tommand? | Nobody can ask. |
 | I posted one it doesn't accept. | The handler throws, and the caller gets `TessageHandlerFailedException`, whose message holds the exception's type and stack trace as text. Or the handler returns a result type the tapi invented for the purpose. |
 
-The serving endpoint never checks the declared rules: it deserializes the tommand and runs the handler.
+The first two stay as they are: see "2. The declared rules stay the standard library's". The serving endpoint never
+checks the declared rules: it deserializes the tommand and runs the handler.
 
 ## What consumers built for lack of it
 
@@ -54,8 +56,8 @@ This proposal standardizes the second and the third. The first is in "What this 
   endpoint's state: "the email is not registered yet".
 - **Validator:** the function a serving endpoint registers for a tommand type, which checks that endpoint's rules.
 - **Failure:** one reason a tommand is invalid: a message for a human, and the snames of the members it concerns.
-- **Validating:** getting a tommand's failures without executing it.
-- **Refusing:** the serving endpoint not running a posted tommand's handler, because the tommand has failures.
+- **Validating:** asking the serving endpoint for a tommand's failures, without executing it.
+- **Refusing:** the serving endpoint not running a posted tommand's handler, because its validator found failures.
 
 ## The design
 
@@ -64,20 +66,24 @@ This proposal standardizes the second and the third. The first is in "What this 
 A message and member snames is what `System.ComponentModel.DataAnnotations.ValidationResult` already is, what the
 declared rules already produce, and what MVC, Blazor and the MVVM toolkits already turn into a message beside a field.
 So Compze adds no type of its own: validators return `ValidationResult`s, validating answers them, and a refusal carries
-them. A UI then binds one list, whoever found the failures.
+them. A UI then shows the serving endpoint's failures as it shows those of the declared rules.
 
 A failure with no member snames concerns the tommand as a whole.
 
-### 2. The declared rules, checked by whoever holds the tommand
+### 2. The declared rules stay the standard library's
 
-The check the navigators run today becomes public, in Compze.Tessaging.Abstractions, so that a UI and the navigator's
-guard share one definition:
+A UI checks a tommand's declared rules before it posts, with `System.ComponentModel.DataAnnotations.Validator`, or its UI
+framework does: MVC's model binding and Blazor's `DataAnnotationsValidator` both do. Compze adds nothing to that, and
+makes no check of its own public. The navigator's guard runs the standard call, and nothing else:
 
 ```csharp
-IReadOnlyCollection<ValidationResult> failures = tommand.DeclaredRuleFailures();
+Validator.TryValidateObject(tommand, new ValidationContext(tommand), failures, validateAllProperties: true);
 ```
 
-It makes no round trip and waits on nothing, so a UI can run it at every keystroke.
+- **The guard stays what it is:** it throws at a caller that posts a tommand that breaks a declared rule. That is a bug
+  in the caller, so its exception stays internal: nobody catches it.
+- **A UI that checks less than the guard hears it at the first such post.** The usual slip is to leave out
+  `validateAllProperties: true`: of the attributes on properties, only `[Required]` is then checked.
 
 ### 3. The serving endpoint's rules: a validator beside the handler
 
@@ -114,12 +120,12 @@ protected override void RegisterTommandValidators(ITommandValidatorRegistrar val
 IReadOnlyCollection<ValidationResult> failures = await navigator.ValidateAsync(tommand, cancellationToken);
 ```
 
-- **Declared rules first, where the caller is.** If any fails, those failures are the answer, with no round trip.
-- **Then the serving endpoint's,** for a type that says `IValidatedByItsServingEndpoint`: the tommand goes to the endpoint
-  that serves it, routed as a post of it would be. The endpoint checks the declared rules again, runs the validator in a
-  scope of its own with no transaction, as a tuery, and answers the failures. No handler runs.
-- **For any other tommand type** the declared rules are the whole answer, and nothing is sent: as getting an
-  `ICreateMyOwnResultTuery` sends nothing today.
+- **It asks only what the standard library can't answer:** whether the serving endpoint's rules accept the tommand. It
+  takes only a tommand whose type says `IValidatedByItsServingEndpoint`, so asking about any other doesn't compile.
+- **The tommand goes to the endpoint that serves it,** routed as a post of it would be. The endpoint runs the validator in
+  a scope of its own with no transaction, as a tuery, and answers the failures. No handler runs.
+- **The guard applies as at a post:** a tommand that breaks a declared rule throws at the caller, before anything is sent.
+  So a UI asks once its own check of the declared rules passes.
 
 On the wire it is a new kind of request that carries the tommand, not a tuery type of its own. So it needs no type
 mapping, and it can't be routed anywhere but where the tommand is served.
@@ -128,25 +134,28 @@ mapping, and it can't be routed anywhere but where the tommand is served.
 
 The serving endpoint, on every post:
 
-1. Checks the declared rules.
+1. Checks the declared rules, which is decision 5 below.
 2. Runs the validator: for an at-most-once tommand inside its unit of work, so that the validator and the handler read in
    one transaction.
 3. Runs the handler, only if there were no failures.
 
-With failures, nothing was done, and the caller gets them:
+The two steps find different things, which reach the caller differently:
+
+- **A broken declared rule is a bug in the caller,** which got past its guard: a client built against an older tapi
+  assembly, or one that isn't Compze's navigator. The endpoint refuses the tommand as it refuses one it can't deserialize
+  today: the caller gets `TessageNotExecutedException`, with the failures as text.
+- **The validator's failures are a refusal,** which a correct caller can meet, and shows its user:
 
 ```csharp
 try { account = await navigator.PostAsync(tommand, cancellationToken); }
-catch(InvalidTommandException refused) { Show(refused.Failures); }
+catch(TommandRefusedException refused) { Show(refused.Failures); }
 ```
 
-`InvalidTommandException` is a `TessageNotExecutedException`: its handler never ran, which is what that type says.
+`TommandRefusedException` is a `TessageNotExecutedException`: its handler never ran, which is what that type says. It is
+the one public exception this design adds.
 
-A caller that validated first can still be refused: someone else registered the email in between. So validating spares
-most invalid posts, and never replaces the check at the post.
-
-**The navigator's own guard then throws the same exception,** before sending, where it throws its internal one today. A
-caller has one thing to catch for an invalid tommand, wherever it was found.
+A caller that validated first can still be refused: someone else registered the email in between. That is rare, and it
+is why the check at the post can't be left out.
 
 ### 6. In one process
 
@@ -161,7 +170,7 @@ the same exception.
   where it returns a status today.
 - `ChangePassword`'s validator answers "Wrong password" for `OldPassword`, where the handler throws
   `WrongPasswordException` today.
-- `RegisterController` adds the failures to `ModelState`, whoever found them, with one loop.
+- `RegisterController` adds the serving endpoint's failures to `ModelState` with one loop, beside those MVC found itself.
 - `LogIn` keeps its result. A failed login is no refusal: it happened, and the account records it, as
   `IAccountTevent.LoginFailed`. That is the line between the two: a refusal does nothing.
 
@@ -180,14 +189,24 @@ the same exception.
   validation, caching layers etc.". Validation needs two fixed steps, one in the navigator and one before the handler,
   and no consumer has asked to add a step of their own.
 
-## Decisions, and what I recommend
+## Decided
+
+By Magnus, 2026-12-14, on topic `3654ee6bfc8c4aa38dca97431ec958ca`, "Tommand validation today: the inventory":
+
+- **Compze is no middleman to the standard validation library.** It makes no check of the declared rules public: "I
+  don't see why compze should be acting middle man to the standard validation library".
+- **The navigator's check is a guard,** not something a UI uses: "The UI should check for that type of validation error
+  before sending. The navigator just guards against a UI that messed up and throws if it did."
+
+## Open decisions, and what I recommend
 
 1. **Failures are `ValidationResult`s,** not a type of Compze's. Recommended: every UI framework already understands
    them, and Compze's own type would add only the word a program tells apart.
 2. **A validator gets only tommands that pass their declared rules.** Recommended: nobody can write a validator that
-   breaks on malformed input. The price: a form that is half filled in gets no answer from the serving endpoint, so
-   "Email is already registered" shows only once the password is valid too. The alternative runs the validator always,
-   and every validator must then tolerate whatever a half-filled form holds.
+   breaks on malformed input, and it is what the guard already means. The price: a UI asks the serving endpoint only
+   once the whole form passes its declared rules, so "Email is already registered" shows only once the password is valid
+   too. The alternative lets a tommand that breaks a declared rule through to the validator, and every validator must
+   then tolerate whatever a half-filled form holds.
 3. **The tommand's type says that its serving endpoint has rules,** with a marker interface. Recommended: the tapi tells
    it, the navigator makes the round trip only where there is something to ask, and a forgotten validator stops the
    endpoint from starting. The alternative has no marker, and every validation makes the round trip.
@@ -203,15 +222,16 @@ the same exception.
   Processes that speak different versions can't converse, so every process of an application takes the release together.
 - **Checking the declared rules costs about 0.7 µs and 1.9 kB for a tommand of three properties,** a bit more than twice a
   System.Text.Json round trip of the same tommand. Measured with a stopwatch loop on a machine doing other work, so the
-  size is rough. A post would pay it twice, at the navigator and at the serving endpoint.
+  size is rough. A post pays it at the navigator today, and would pay it once more at the serving endpoint.
 - **A validator's reads happen at every post,** and once more for each time a caller validates first.
 
 ## Increments
 
-Each builds and passes the suite by itself.
+Each builds, has its specifications, and passes the suite by itself.
 
-1. `DeclaredRuleFailures` and `InvalidTommandException` are public, and the navigators' guard throws the exception.
-2. The serving endpoint checks the declared rules before the handler, and a refusal crosses the wire with its failures.
-3. Validators, `IValidatedByItsServingEndpoint`, and the endpoint's check that each has the other.
-4. `Validate` on the navigators, with the new kind of request.
-5. The sample, the published pages, and the specifications of all of it.
+1. The serving endpoint checks the declared rules before the handler, and refuses a tommand that breaks one as it refuses
+   one it can't deserialize.
+2. Validators, `IValidatedByItsServingEndpoint`, the endpoint's check that each has the other, and a refused post that
+   carries its failures to the caller.
+3. `Validate` on the navigators, with the new kind of request.
+4. The sample and the published pages.
