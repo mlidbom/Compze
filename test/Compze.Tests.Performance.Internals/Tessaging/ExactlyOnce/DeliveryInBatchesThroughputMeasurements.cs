@@ -50,16 +50,17 @@ public class DeliveryInBatchesThroughputMeasurements : UniversalTestBase
       WipDeliveryInBatches.TakeTheCounts();
 
       var stopwatch = Stopwatch.StartNew();
-      await TransmitAndAwaitTheirHandlingAsync(tessagesEach);
+      var published = (await TransmitAndAwaitTheirHandlingAsync(tessagesEach)).Max();
       stopwatch.Stop();
       var (batches, delivered) = WipDeliveryInBatches.TakeTheCounts();
 
       var tessages = tessagesEach * pairs;
-      Report($"throughput|{durability}|handling {receiversHandlingOrder}|units of work at once {unitsOfWorkAtOnce}|pairs {pairs}|most in a batch {mostInABatch}|{tessages} tevents|handled in {stopwatch.Elapsed.TotalMilliseconds:F0} ms"
-           + $"|handled a second {tessages / stopwatch.Elapsed.TotalSeconds:F0}|batches {batches}|tessages a batch {(batches == 0 ? 0 : (double)delivered / batches):F1}");
+      Report($"throughput|{durability}|handling {receiversHandlingOrder}|units of work at once {unitsOfWorkAtOnce}|pairs {pairs}|most in a batch {mostInABatch}|{tessages} tevents"
+           + $"|published in {published.TotalMilliseconds:F0} ms|handled in {stopwatch.Elapsed.TotalMilliseconds:F0} ms|published a second {tessages / published.TotalSeconds:F0}|handled a second {tessages / stopwatch.Elapsed.TotalSeconds:F0}"
+           + $"|batches {batches}|tessages a batch {(batches == 0 ? 0 : (double)delivered / batches):F1}");
       return;
 
-      async Task TransmitAndAwaitTheirHandlingAsync(int count) =>
+      async Task<TimeSpan[]> TransmitAndAwaitTheirHandlingAsync(int count) =>
          await Task.WhenAll(_pairs.Select(it => it.TransmitAndAwaitTheirHandlingAsync(TessageKind.Tevent, count, unitsOfWorkAtOnce)));
 
       //Sized so that a round takes a few seconds one tessage at a time, and more than one in batches.
