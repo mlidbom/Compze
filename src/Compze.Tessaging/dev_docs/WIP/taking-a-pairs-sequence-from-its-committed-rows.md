@@ -170,9 +170,16 @@ for a duplicate and drop it.
 - **The stream to itself,** deferred tommands and `PublishAt`, doesn't use the outbox: it lines up on its admission row's
   lock in the endpoint's own inbox, and is unchanged by this design. It has the same limit, and can be lifted by a
   construction of its own, outlined below.
-- **A distributed transaction,** which Compze asserts against unless an application allows it: a commit hook may run
-  before the row is visible to the stream's reads. The row is then numbered at the next numbering, which the next commit
-  or start causes, not at once. Safe, but not prompt. Today's design doesn't have this delay.
+- **A commit hook runs only once the database has committed, so the numbering it causes sees the rows.** That is what
+  makes every committed row numbered promptly, with no timer:
+  - **On MySQL and PostgreSQL,** Compze's database transaction commits as the transaction's decision, in a single phase,
+    before any participant is told the outcome (`DatabaseTransactionAsTheDecision`), and votes to roll back every
+    distributed transaction. So a unit of work's commit hook runs after its rows are committed.
+  - **On SQL Server,** SqlClient's own enlistment does the same, unless the application allows distributed transactions
+    and one becomes distributed. Then the hook may run while the database still waits for the second phase, holding the
+    rows' locks. The numbering reads its bound with a locking read (`READCOMMITTEDLOCK`, so also where the database reads
+    committed from snapshots), which waits for a locked row in the pair's unnumbered rows. The row was inserted before its
+    hook ran, so before the numbering began: the read reaches it, and waits until it is committed.
 
 ## How the stream finds committed, unnumbered rows
 
@@ -198,7 +205,8 @@ a bound first, and doesn't number past it.
   committed before that, and none committed later.
 - **SQL Server** at read committed reads without a snapshot, unless the database has `READ_COMMITTED_SNAPSHOT` on: a scan
   may pass where a row will be inserted, and see a row inserted after it. Reading the bound in a statement of its own
-  first is what makes the construction hold there too.
+  first is what makes the construction hold there too. Both reads lock (`READCOMMITTEDLOCK`), whichever way the
+  database reads committed, so that they wait for a row whose commit is in doubt, as above.
 - **The unique index on a pair's numbers** stays. MySQL and PostgreSQL let it hold many nulls. SQL Server lets a unique
   constraint hold one null, so there it becomes a unique index filtered to rows that have a number.
 
