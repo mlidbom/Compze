@@ -125,7 +125,7 @@ partial class Inbox
          var registration = await RegisterInStorageAsync(tessages).caf();
          //The refusal travels back over the transport as this delivery's failure; the sender's sequence-ordered retry
          //redelivers the stream in order, predecessor first.
-         if(registration.Refused is {} refused) throw new TessageRefusedAwaitingItsPredecessorException(refused);
+         if(registration.Refused is {} refused) throw new TessageRefusedAwaitingItsPredecessorException(refused, await _storage.GetLastAdmittedSequenceNumberAsync(refused.DeliveryStreamPosition._assert().NotNull().SenderEndpointId).caf());
 
          foreach(var (tessage, forObservers) in registration.New) QueueForObserversAndTakeIntoTheHandlingOrder(tessage, forObservers);
       }
