@@ -90,6 +90,9 @@ partial class Inbox
             return await TransactionScopeCe.ExecuteAsync(async () =>
             {
                var registration = new RegistrationTogether();
+               //performance: each tessage is admitted with statements of its own, a round trip each. On SQL Server on threadripper that
+               //   is 2 to 3 ms a tessage, which decides what a delivery stream gets through (taking-the-sequence-from-committed-rows,
+               //   2026-12-14). Admitting a batch in one command would make it cost little more than admitting one tessage.
                foreach(var tessage in tessages)
                {
                   saving = tessage;

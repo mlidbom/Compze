@@ -61,6 +61,9 @@ partial class Outbox
             return;
          }
 
+         //performance: one update for each tessage, a round trip each. On SQL Server on threadripper that is 2 to 3 ms a tessage, which
+         //   decides what a delivery stream gets through (taking-the-sequence-from-committed-rows, 2026-12-14). One update of the whole
+         //   batch's rows would make marking a batch cost little more than marking one tessage.
          await TransactionScopeCe.ExecuteAsync(async () =>
          {
             foreach(var tessageId in tessageIds) await MarkOneAsReceivedAsync(tessageId, receiverId).caf();
