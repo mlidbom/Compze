@@ -61,7 +61,7 @@ public class When_a_sender_starts_with_a_waiting_tevent_it_cannot_deserialize : 
 
    sealed class Sender : ExactlyOnceEndpointDeclaration<Sender>, IEndpointIdentity
    {
-      public static string Name => "SenderThatCannotDeserializeItsBacklog";
+      public static string Name => "SenderOfABacklog";
       public static EndpointId Id { get; } = new(Guid.Parse("6f7d2c1a-9b3e-4a58-8d21-0e4c7b9a5f36"));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
    }
@@ -70,7 +70,7 @@ public class When_a_sender_starts_with_a_waiting_tevent_it_cannot_deserialize : 
    /// deserialize it is tried again.</summary>
    sealed class TheReceiver : ExactlyOnceEndpointDeclaration<TheReceiver>, IEndpointIdentity
    {
-      public static string Name => "ReceiverOfABacklogItsSenderCannotDeserialize";
+      public static string Name => "ReceiverOfABacklog";
       public static EndpointId Id { get; } = new(Guid.Parse("c2a9e4b7-3d18-4f6c-a05e-7b1d9e3c2f84"));
 
       readonly Channel<int> _commits = Channel.CreateUnbounded<int>();
