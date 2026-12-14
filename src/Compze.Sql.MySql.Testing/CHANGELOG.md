@@ -4,9 +4,14 @@ All notable changes to Compze.Sql.MySql.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.17.0-alpha
+## 0.18.0-alpha
 
 - **`MySqlTestDatabases` and `MySqlTestDatabaseSharedByAnotherProcess` default to `CommitDurability.Fastest`,** Compze.DbPool 0.36.0-alpha's new default, which replaces `AsTheServerIs`: the test databases commit `Delayed` on SQL Server and PostgreSQL however the server is set up, and on MySQL from a MySQL server of the DbPool service set up for speed, if it has one. A server may then keep the commit settings it is installed with, as production's. Code that passed `CommitDurability.AsTheServerIs` passes `Fastest`, or leaves the argument out.
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.36.0-alpha (was 0.35.0-alpha), Compze.DbPool.MySql 0.36.0-alpha (was 0.35.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Testing 0.17.0-alpha (was 0.16.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.17.0-alpha
+
 - **`MySqlTestDatabases` and `MySqlTestDatabaseSharedByAnotherProcess` take a `durability`,** Compze.DbPool's new `CommitDurability`: whether a commit to the test databases returns before or after the server has it on disk, as the server is set up unless given. A performance test that measures what production would see asks for `Full`. A MySQL server sets it for every database on it, so `Full` or `Delayed` other than the server's own needs a second MySQL server, set up the other way, in the DbPool service: its README tells how. A root that joins another process's shared reservation asks for the durability of the pool that shares it.
 - The SQL testing packages now use Compze.DbPool 0.35.0-alpha, whose pools choose a commit durability, and whose service refuses a pool one it can't give.
 - **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.35.0-alpha (was 0.34.0-alpha), Compze.DbPool.MySql 0.35.0-alpha (was 0.34.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
