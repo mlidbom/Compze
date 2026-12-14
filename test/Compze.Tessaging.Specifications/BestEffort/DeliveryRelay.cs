@@ -19,6 +19,22 @@ abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
    int _notificationExchanges;
    internal int NotificationExchanges => Volatile.Read(ref _notificationExchanges);
    internal EndpointAddress Destination { get; set; } = destination;
+
+   ///<summary>An exactly-once tessage's delivery that the relay forwarded: which tessage, and its position in the sender's<br/>
+   /// delivery stream as the request declared it.</summary>
+   internal sealed class ExactlyOnceDelivery(Guid tessageId, long sequenceNumber, long declaredPredecessor)
+   {
+      internal Guid TessageId { get; } = tessageId;
+      internal long SequenceNumber { get; } = sequenceNumber;
+      internal long DeclaredPredecessor { get; } = declaredPredecessor;
+   }
+
+   readonly ConcurrentQueue<ExactlyOnceDelivery> _exactlyOnceDeliveries = new();
+
+   ///<summary>The exactly-once tessages' deliveries the relay forwarded, in the order it forwarded them.</summary>
+   internal IReadOnlyList<ExactlyOnceDelivery> ExactlyOnceDeliveries => [.._exactlyOnceDeliveries];
+
+   protected void Forwarding(ExactlyOnceDelivery delivery) => _exactlyOnceDeliveries.Enqueue(delivery);
    internal abstract EndpointAddress Address { get; }
    internal static Task<DeliveryRelay> StartAsync(EndpointAddress destination, bool serveLegacyAdvertisement = false) =>
       Task.FromResult<DeliveryRelay>(new FramedDeliveryRelay(destination) { ServeLegacyAdvertisement = serveLegacyAdvertisement });

@@ -157,7 +157,7 @@ partial class PgSqlInboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlSq
    long GetLastAdmittedSequenceNumber(EndpointId senderEndpointId) =>
       _connectionFactory.UseCommand(command => (long)TheReadOfTheLastAdmittedSequenceNumber(command, senderEndpointId).PrepareStatement().ExecuteScalar()!);
 
-   async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken = default) =>
+   public async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken = default) =>
       await _connectionFactory.UseCommandAsync(async command => (long)(await TheReadOfTheLastAdmittedSequenceNumber(command, senderEndpointId).ExecutePreparedScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
    NpgsqlCommand TheReadOfTheLastAdmittedSequenceNumber(NpgsqlCommand command, EndpointId senderEndpointId) =>

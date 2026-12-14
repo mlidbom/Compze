@@ -1,4 +1,5 @@
 using Compze.Tessaging.Administration;
+using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._private.Transport;
 
@@ -9,6 +10,10 @@ partial class Inbox
    internal interface ITessageStorage
    {
       Task<ITessagingSqlLayer.SaveTessageResult> SaveIncomingTessageAsync(TransportTessage.InComing tessage);
+
+      ///<summary>The sequence number of the last tessage admitted from <paramref name="senderEndpointId"/>'s delivery stream — see<br/>
+      /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.GetLastAdmittedSequenceNumberAsync"/>.</summary>
+      Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId);
 
       ///<summary>Admits a tessage the endpoint sends itself, in the sender's ambient transaction, on the calling thread — see<br/>
       /// <see cref="ITessagingSqlLayer.IInboxSqlLayer.SaveTessageSentToItself"/>.</summary>

@@ -65,9 +65,10 @@ partial class Inbox
                this.Log().Debug($"Skipping duplicate tessage {tessage.TessageId}");
                return;
             case ITessagingSqlLayer.SaveTessageResult.RefusedAwaitingItsPredecessor:
-               //The refusal travels back over the transport as this delivery's failure; the sender's sequence-ordered retry
-               //redelivers the stream in order, predecessor first.
-               throw new TessageRefusedAwaitingItsPredecessorException(tessage);
+               //The refusal travels back over the transport as this delivery's failure, with the mark it was refused against: the
+               //sender's sequence-ordered retry redelivers the stream in order, predecessor first. Read in the sender's turn, so no
+               //admission from this sender has moved the mark since the refusal.
+               throw new TessageRefusedAwaitingItsPredecessorException(tessage, await _storage.GetLastAdmittedSequenceNumberAsync(tessage.DeliveryStreamPosition._assert().NotNull().SenderEndpointId).caf());
          }
 
          QueueForObserversAndTakeIntoTheHandlingOrder(tessage, forObservers);

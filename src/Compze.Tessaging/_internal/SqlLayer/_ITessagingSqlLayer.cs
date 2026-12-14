@@ -49,6 +49,12 @@ interface ITessagingSqlLayer
 
       Task<MarkAsReceivedResult> MarkAsReceivedAsync(TessageId tessageId, EndpointId endpointId);
 
+      ///<summary>Records the stranded tessage at <paramref name="sequenceNumber"/> in the delivery stream to <paramref name="receiverId"/> as<br/>
+      /// received, as the receiver said it is: the receiver admitted it before this endpoint recorded its delivery, and the stranding<br/>
+      /// followed. Answers whether a stranded tessage there is recorded as received now, by this call or an earlier one: false when<br/>
+      /// no stranded tessage is there.</summary>
+      Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
+
       Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, CancellationToken cancellationToken);
 
       ///<summary>The endpoint's recovery backlog: every tessage bound to <paramref name="endpointId"/> and not yet received,<br/>
@@ -104,6 +110,10 @@ interface ITessagingSqlLayer
       /// Advancing the high-water mark and inserting the row commit atomically, so exactly-once in-order admission holds by<br/>
       /// construction.</summary>
       Task<SaveTessageResult> SaveTessageAsync(TessageId tessageId, TypeId typeId, string serializedTessage, DeliveryStreamPosition deliveryStreamPosition);
+
+      ///<summary>The pair's admission high-water mark: the sequence number of the last tessage admitted from<br/>
+      /// <paramref name="senderEndpointId"/>'s delivery stream, 0 before the first.</summary>
+      Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken);
 
       ///<summary>Opens the endpoint's stream to itself, unless it is open already: the endpoint's own row of the admissions table<br/>
       /// (<see cref="InboxDeliveryStreamAdmissionsSchemaStrings"/>), with nothing admitted yet. Run at the inbox's start, while<br/>

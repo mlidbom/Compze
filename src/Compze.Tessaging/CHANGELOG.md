@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.53.0-alpha
 
+- **A receiver redeployed without a tessage's type no longer stops its sender's exactly-once stream to it for good.** When
+  a receiver had admitted a tessage whose answer was lost, to a crash or a broken connection, and came back with an
+  advertisement that no longer takes the tessage's type, the sender stranded the tessage, never having recorded its
+  delivery. From then on the receiver refused every tessage the sender delivered to it, each declaring the last tessage
+  before the stranded one as its predecessor. Now the receiver's refusal says which tessage it last admitted, and the
+  sender records the stranded one as received, which it was, and goes on.
+- **Peers of 0.53.0-alpha and earlier refuse peers of this version,** and so every process of a system takes it together.
+  The refusal travels in version 5 of the transport protocol, so a pipe's name now begins `Compze.v5.`.
 - **A unit of work that publishes or sends exactly-once and then goes on working no longer holds up the other units of work
   that publish or send to the same receiver.** The outbox wrote an exactly-once tessage's rows as it was published or sent,
   taking the lock of its receiver's delivery stream, which it held until the unit of work committed: that is what makes the

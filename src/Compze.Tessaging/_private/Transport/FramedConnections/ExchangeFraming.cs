@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
+using Compze.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints._private;
@@ -9,7 +10,7 @@ using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>Version 4 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
+///<summary>Version 5 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
 /// connections.<br/>
 /// The length of a frame includes its direction, kind or outcome,<br/>
 /// extension length, extensions and payload. The stream is reusable only after a complete exchange.</summary>
@@ -19,7 +20,7 @@ static partial class ExchangeFraming
 {
    ///<summary>The version of the protocol: the byte that ends each side's preface. Two peers of different versions refuse<br/>
    /// each other, and each learns the other's version from its preface (<see cref="ReadPeersVersionAsync"/>).</summary>
-   internal const byte Version = 4;
+   internal const byte Version = 5;
    const byte RequestFrame = 1;
    const byte ResponseFrame = 2;
    const byte CancellationFrame = 3;
@@ -213,6 +214,7 @@ static partial class ExchangeFraming
          {
             WriteString(writer, response.FailureType);
             WriteString(writer, response.Detail);
+            if(response.Outcome == TransportOutcome.RefusedAwaitingItsPredecessor) writer.Write(response.LastAdmittedSequenceNumber._assert().NotNull().Value);
          }
       });
 
@@ -230,6 +232,7 @@ static partial class ExchangeFraming
          TransportOutcome.ExpiredBeforeExecution => TransportResponse.Expired,
          TransportOutcome.HandlerFailed or TransportOutcome.RefusedBeforeExecution or TransportOutcome.OutcomeUnknown =>
             TransportResponse.Failure(outcome, ReadString(frame), ReadString(frame)),
+         TransportOutcome.RefusedAwaitingItsPredecessor => TransportResponse.RefusedAwaitingItsPredecessor(ReadString(frame), ReadString(frame), frame.ReadInt64()),
          _ => throw new InvalidDataException($"Unknown transport outcome {outcome}.")
       };
       RequireEndOfFrame(frame);

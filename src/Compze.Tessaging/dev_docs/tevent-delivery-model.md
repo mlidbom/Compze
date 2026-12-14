@@ -312,6 +312,11 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
   duplicate, and anything else is refused back into the sender's retry, which heals the stream by leading
   with the missing predecessor. No sender-side path — a commit hook racing the recovery backlog load, a
   restarted process, anything — can make the receiver register out of order.
+  A refusal tells the sender the mark it was refused against. A mark above the predecessor the sender declared
+  names a tessage the receiver admitted that the sender stranded before it recorded the delivery: its answer was
+  lost to a crash or a broken connection, and the receiver came back with an advertisement that no longer takes its
+  type. The sender records that tessage as received, which it was, and its next attempt declares it. Without that,
+  the sender would declare the same predecessor at every attempt, and the stream would stop for good.
 - **The inbox takes a pair's tessages into its handling order, and its observers' queues, in the order it
   admitted them.** It registers one tessage of a sender at a time, in the sender's turn: from before the
   tessage is saved until it has taken its place. A redelivery that arrives meanwhile, such as on a new

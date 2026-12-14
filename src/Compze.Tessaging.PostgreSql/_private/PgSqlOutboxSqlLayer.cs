@@ -145,6 +145,45 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                 : ITessagingSqlLayer.MarkAsReceivedResult.WasAlreadyMarked;
    }
 
+   public async Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
+   {
+      await _connectionFactory.UseCommandAsync(
+         async command => await command
+                   .SetCommandText(
+                       $"""
+
+                        UPDATE {_tables.OutboxTessageDispatching}
+                            SET {DispatchingTable.IsReceived} = true
+                        WHERE {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                            AND {DispatchingTable.DeliveryStreamSequenceNumber} = @{DispatchingTable.DeliveryStreamSequenceNumber}
+                            AND {DispatchingTable.IsStranded} = true
+                            AND {DispatchingTable.IsReceived} = false;
+
+                        """)
+                   .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
+                   .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
+                   .ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+
+      //Read rather than counted from the update: an earlier call may have recorded it, which the update then leaves as it is.
+      var recordedAsReceived = await _connectionFactory.UseCommandAsync(
+         async command => Convert.ToInt64(await command
+                   .SetCommandText(
+                       $"""
+
+                        SELECT COUNT(*)
+                        FROM {_tables.OutboxTessageDispatching}
+                        WHERE {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                            AND {DispatchingTable.DeliveryStreamSequenceNumber} = @{DispatchingTable.DeliveryStreamSequenceNumber}
+                            AND {DispatchingTable.IsStranded} = true
+                            AND {DispatchingTable.IsReceived} = true;
+
+                        """)
+                   .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
+                   .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
+                   .ExecutePreparedScalarAsync(cancellationToken).caf(), System.Globalization.CultureInfo.InvariantCulture), cancellationToken).caf();
+      return recordedAsReceived == 1;
+   }
+
    public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(

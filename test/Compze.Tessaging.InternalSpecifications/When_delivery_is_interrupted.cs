@@ -135,6 +135,7 @@ public partial class When_delivery_is_interrupted
    sealed class MarkingReceipt(Outbox.ITessageStorage inner, Func<TessageId, EndpointId, Task> mark) : Outbox.ITessageStorage
    {
       public Task MarkAsReceivedAsync(TessageId id, EndpointId peer) => mark(id, peer);
+      public Task RecordTheStrandedTessageAtAsReceivedAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => inner.RecordTheStrandedTessageAtAsReceivedAsync(peer, sequence, cancellationToken);
       public Task StartAsync() => inner.StartAsync();
       public TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId id) => inner.TheWireRepresentationOf(tessage, id);
       public IReadOnlyDictionary<EndpointId, long> SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> peers) => inner.SaveTessage(tessage, peers);

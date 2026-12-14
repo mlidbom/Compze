@@ -20,6 +20,9 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    public async Task<ITessagingSqlLayer.SaveTessageResult> SaveIncomingTessageAsync(TransportTessage.InComing tessage)
       => await _sqlLayer.SaveTessageAsync(tessage.TessageId, tessage.TessageTypeId, tessage.Body, tessage.DeliveryStreamPosition._assert().NotNull()).caf();
 
+   public async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId)
+      => await _sqlLayer.GetLastAdmittedSequenceNumberAsync(senderEndpointId, CancellationToken.None).caf();
+
    public void SaveTessageSentToItself(TransportTessage.InComing tessage)
       => _sqlLayer.SaveTessageSentToItself(tessage.TessageId, tessage.TessageTypeId, tessage.Body, _endpointId);
 
