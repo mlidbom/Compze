@@ -10,6 +10,10 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
    public void Map(IAssemblyTypeMappingRegistrar map)
    {
       map.Map<Serialization.TestTevent>("7b513dd1-e697-4544-83c3-06c17819eaeb")
-         .Map<Tessaging.Hypermedia.PerformanceTestBase.MyRemoteTuery>("1061c1d5-f5cd-4885-88ad-1fd48d405ff0");
+         .Map<Tessaging.Hypermedia.PerformanceTestBase.MyRemoteTuery>("1061c1d5-f5cd-4885-88ad-1fd48d405ff0")
+         .Map<Tessaging.ExactlyOnce.ThroughputTommand>("90ab2e1f-707f-48dd-b2f6-532f9bb36697")
+         .Map<Tessaging.ExactlyOnce.IThroughputTevent>("b39949f3-976f-43af-a6e9-d7744e06c0f3")
+         .Map<Tessaging.ExactlyOnce.IThroughputTevent.Published>("8f6065eb-a9ec-44b8-87ac-4041fb69eaa3")
+         .Map<Tessaging.ExactlyOnce.ThroughputTevent>("57d43b78-5fd4-4d72-90f9-b89abf4ab4db");
    }
 }
