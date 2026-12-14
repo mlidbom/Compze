@@ -24,8 +24,10 @@ partial class Inbox
       partial class Coordinator
       {
          ///<summary>The handling of one received tessage: tried, and tried again while it fails, for as long as the endpoint's<br/>
-         /// <see cref="RetryPolicy"/> allow, and then marked failed. Until it is handled or marked failed, a tessage that keeps its<br/>
-         /// place in the order (<see cref="HandlingOrder.AsAdmitted"/>) holds up every other tessage that keeps its place.</summary>
+         /// <see cref="RetryPolicy"/> allow, and then marked failed. A tessage whose body the endpoint can't deserialize is marked failed<br/>
+         /// at its first try, unless the policy never gives up (<see cref="RetryPolicy.GivesUpOnAFailureNoTryCanMend"/>). Until it is<br/>
+         /// handled or marked failed, a tessage that keeps its place in the order (<see cref="HandlingOrder.AsAdmitted"/>) holds up<br/>
+         /// every other tessage that keeps its place.</summary>
          ///<remarks>A failed try counts once recorded. A failure to record it or mark the tessage failed stops dispatch
          /// before this execution leaves its place. The next start reads the committed rows in admission order.</remarks>
          // ReSharper disable once MemberCanBePrivate.Local Resharper is just confused....
@@ -134,6 +136,12 @@ partial class Inbox
 
             async Task HandleTryingAgainWhileItFailsAsync()
             {
+               if(TheFailureToDeserializeIt() is {} unreadable && _retryPolicy.GivesUpOnAFailureNoTryCanMend)
+               {
+                  await MarkFailedAtItsFirstTryAsync(unreadable).caf();
+                  return;
+               }
+
                while(true)
                {
                   _stopping.ThrowIfCancellationRequested();
@@ -157,7 +165,7 @@ partial class Inbox
 
                   if(_theNextTryIsTheLast || _retryPolicy.GivesUpAfterFailingFor(_failuresSoFar.FailingTime))
                   {
-                     await MarkFailedAsync(failure).caf();
+                     await MarkFailedAsync(failure, $"{_failuresSoFar.FailedTries} tries of it failed, for {_failuresSoFar.FailingTime}, and the endpoint's retry policy is {_retryPolicy}").caf();
                      return;
                   }
 
@@ -174,6 +182,38 @@ partial class Inbox
                   }
                   await WaitBeforeTryingAgainAsync(delay).caf();
                }
+            }
+
+            ///<summary>Deserializes the tessage for its handlers, before its first try: what that fails with, or null if it didn't. The<br/>
+            /// body and the endpoint's types are the same at every try, so a failure here is one no try can mend.</summary>
+            Exception? TheFailureToDeserializeIt()
+            {
+               Step.Began("deserializing it");
+               try
+               {
+                  TransportTessage.DeserializeTessageAndCacheForNextCall();
+                  return null;
+               }
+#pragma warning disable CA1031 //Whatever deserializing the body fails with, the tessage is marked failed with it: see MarkFailedAtItsFirstTryAsync.
+               catch(Exception exception)
+#pragma warning restore CA1031
+               {
+                  return exception;
+               }
+            }
+
+            ///<summary>Records <paramref name="failureNoTryCanMend"/> as the tessage's first failed try, and marks it failed: trying<br/>
+            /// again would only hold up the tessages behind it for as long as the retry policy allows. A tessage whose handling<br/>
+            /// turns out to have committed already, as in an earlier process, succeeded.</summary>
+            async Task MarkFailedAtItsFirstTryAsync(Exception failureNoTryCanMend)
+            {
+               if(!await TryRecordFailedTryAsync(failureNoTryCanMend).caf())
+               {
+                  _coordinator.Succeeded(this);
+                  return;
+               }
+
+               await MarkFailedAsync(failureNoTryCanMend, "the endpoint can't deserialize it, which no try can mend").caf();
             }
 
             ///<summary>One try: a unit of work that claims the tessage, runs its handlers and marks it succeeded, all of which<br/>
@@ -277,16 +317,16 @@ partial class Inbox
                }
             }
 
-            ///<summary>Marks the tessage failed and releases its place in one turn, so an administrative retry sees the
-            /// committed mark and can take the row only after it has left the line.</summary>
-            Task MarkFailedAsync(Exception lastFailure)
+            ///<summary>Marks the tessage failed, <paramref name="why"/> as the log tells it, and releases its place in one turn, so an<br/>
+            /// administrative retry sees the committed mark and can take the row only after it has left the line.</summary>
+            Task MarkFailedAsync(Exception lastFailure, string why)
             {
                Step.Began("waiting for its turn to be marked failed");
                return _coordinator.MarkFailedInTurnAsync(async () =>
                {
                   Step.Began("marking it failed");
                   var markedFailedUtc = await _tessageStorage.MarkAsFailedAsync(TransportTessage, _stopping).caf();
-                  this.Log().Error(lastFailure, $"Marked tessage {TessageId}, sent by endpoint {Sender}, failed: {_failuresSoFar.FailedTries} tries of it failed, for {_failuresSoFar.FailingTime}, and the endpoint's retry policy is {_retryPolicy}. It isn't handled again until it is retried, and the endpoint goes on with the tessages behind it.");
+                  this.Log().Error(lastFailure, $"Marked tessage {TessageId}, sent by endpoint {Sender}, failed: {why}. It isn't handled again until it is retried, and the endpoint goes on with the tessages behind it.");
                   _coordinator.Failed(this, lastFailure);
                   _administrationTevents.PublishTessageMarkedFailed(AsFailingTessage(), markedFailedUtc, lastFailure);
                });

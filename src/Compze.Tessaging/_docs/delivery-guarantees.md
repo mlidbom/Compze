@@ -55,6 +55,9 @@ handles it in a transaction that also records that it was handled, so its handle
 - **When to give up, declared on the endpoint:** its `RetryPolicy`, in an exactly-once declaration, or on its builder.
   `RetryPolicy.GiveUpAfter(...)` gives up after another time, and `RetryPolicy.RetryForever` never gives up on a tessage:
   the order is kept, whatever that costs the tessages behind it.
+- **A tessage the endpoint can't deserialize is marked failed at its first try,** since no try can mend that, and the
+  endpoint goes on with the next. Under `RetryPolicy.RetryForever` it keeps its place, for a deployment of the endpoint
+  that can read it to handle it in its turn.
 - **A handler can give up its place in the order:** with `HandlingOrder.None`, an argument of each handler verb, the
   endpoint handles its tessages as soon as it can, up to 20 at once, at the same time as anything else, whatever arrived
   before them, and one that keeps failing holds up nothing. Its handler then runs at the same time as the endpoint's
