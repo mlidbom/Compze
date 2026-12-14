@@ -205,10 +205,17 @@ numbered, and the unique index on each pair's numbers stays. Were a delivered nu
 before its round commits, the next round could give it to another tessage, and the receiver would take that one for a
 duplicate and drop it.
 
-- **The rounds themselves:** only rounds advance the counters, and each locks the outbox's numbering row first, so two
-  rounds run one after the other, as when two processes of an endpoint overlap during a hand-over. Each reads after it
-  has the lock, so it numbers only what the other left unnumbered. A round locks the pairs' counters in the order of the
-  receivers' ids, after the numbering row, so rounds never deadlock.
+- **The numberings themselves:** only numberings advance the counters, and each locks the outbox's numbering row first, so
+  two run one after the other, as when two processes of an endpoint overlap during a hand-over. Each reads after it has
+  the lock, so it numbers only what the other left unnumbered. A numbering locks the pairs' counters only once it holds the
+  numbering row, so numberings never deadlock.
+- **"Reads after it has the lock" is a rule each engine's statements must keep:** a read from a snapshot taken before the
+  lock was held may not see the numbers its last holder gave, and number those rows again, so that one tessage is
+  delivered at two numbers. A smoke run of the third prototype caught exactly that on PostgreSQL, where its unit of work
+  tried the lock (`SKIP LOCKED`) inside the statement that numbered, whose snapshot was taken as it started: a holder that
+  committed in between left it the lock and numbers it didn't see. The receiver's unique index on tessage ids refused the
+  second copy, which stopped the receiver, loudly. The try is now a statement of its own. MySQL and SQL Server take the lock
+  in a statement of its own, and read committed afresh in each statement after it.
 - **Stranding:** a row whose type the receiver's advertisement renounced is stranded whether it has a number or not.
   A round skips stranded rows, so a row stranded before its round never gets a number, and leaves no hole. One stranded
   after its round is a hole that the declared predecessor crosses, as today. A round and a stranding of the same row lock
