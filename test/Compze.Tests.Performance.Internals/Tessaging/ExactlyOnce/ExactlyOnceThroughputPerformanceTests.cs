@@ -17,7 +17,7 @@ namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 /// its own. Each run writes the rate it measured to the test's output.</summary>
 ///<remarks>
 /// The limits are about two thirds of what this machine got through when the facts were written, with the database servers<br/>
-/// waiting for the disk at each commit, as production does. They are asserted only when<br/>
+/// set to commit durably, as production is (the "disk" columns below). They are asserted only when<br/>
 /// <c>COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY</c> is false.<br/>
 /// Measured 2026-12-14 on Magnus's workstation: AMD Ryzen 9 9950X3D, 32 logical processors, Samsung 990 PRO NVMe; Debug build,<br/>
 /// Microsoft DI, named pipes, against the machine's own servers through its DbPool service. Medians of 4 or 5 runs, each run<br/>
@@ -31,8 +31,11 @@ namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 /// One after another, tommands             84      361       844      726       508      636
 /// Four pairs at once, tevents, in all    265     1299      2059     2033      1864     2134
 /// </code>
-/// disk: each commit waits for the disk. MySQL with innodb_flush_log_at_trx_commit 1 and sync_binlog 1, PostgreSQL with<br/>
-/// synchronous_commit on, SQL Server with delayed durability disabled.<br/>
+/// disk: each server set to commit durably. MySQL with innodb_flush_log_at_trx_commit 1 and sync_binlog 1, PostgreSQL with<br/>
+/// synchronous_commit on, SQL Server with delayed durability disabled. Only MySQL's commit waited for the drive, though, with<br/>
+/// two flushes of its cache: on Windows, PostgreSQL's default wal_sync_method and SQL Server write their logs through to the<br/>
+/// drive, which this consumer drive answers from its cache. PostgreSQL with wal_sync_method fdatasync, which flushes, got<br/>
+/// about 184 one after another. Why, and Linux's numbers: src/Compze.Tessaging/dev_docs/exactly-once-throughput-by-engine.md.<br/>
 /// no disk: as the suite ran the servers on this machine that day. MySQL with innodb_flush_log_at_trx_commit 2 and<br/>
 /// sync_binlog 0, as on threadripper, PostgreSQL with synchronous_commit off, SQL Server's pool databases with delayed<br/>
 /// durability forced. On PostgreSQL and SQL Server the two columns differ by less than the runs' spread.<br/>
