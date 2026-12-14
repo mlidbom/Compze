@@ -249,6 +249,20 @@ each build and pass the suite:
 5. **Documents:** the ordering section of `tevent-delivery-model.md`, which says pipelining was left out, and the
    changelog.
 
+**What the prototype needs on today's main,** found by taking-the-sequence-from-committed-rows, which built on it merged
+with main ee35675c6 (2026-12-14):
+
+- **The batch's refusal names the receiver's last admitted tessage.** Since 0.54.0,
+  `TessageRefusedAwaitingItsPredecessorException` takes the last admitted sequence number, so the batch registration in
+  `Inbox.RegistrationOfArrivingTessages` doesn't compile. Its fix: commit d8a5e2679, branch
+  taking-the-sequence-baseline-batching.
+- **The specifications' `FramedDeliveryRelay` must read a batch.** It reads a single exactly-once delivery from the
+  request's frame, so with batches 0.54.0's specifications
+  `When_a_receiver_that_admitted_a_tevent_whose_answer_was_lost_returns_no_longer_subscribing_to_it` and
+  `When_a_baseline_read_overlaps_exactly_once_delivery` fail on every combination (CI run 49291320552). Its fix, reading
+  each tessage of a batch: commit 2fdad594a, branch taking-the-sequence-prototype,
+  `test/Compze.Tessaging.Specifications/BestEffort/FramedDeliveryRelay.cs`.
+
 ## The public API
 
 None. The cap is internal.
