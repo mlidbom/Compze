@@ -5,10 +5,15 @@
 >
 > - `3654ee6bfc8c4aa38dca97431ec958ca`, "Tommand validation today: the inventory", which it follows from.
 > - `83b320946654409c9bee6ecc196b1bf0`, "Designing tommand validation at the serving endpoint", where it is discussed.
-> - `82fbb5c005774bf08c71bba225737777`, "Should the serving endpoint check a tommand's declared rules again?", which is
->   open decisions 5 and 6 below.
+> - `82fbb5c005774bf08c71bba225737777`, "Should the serving endpoint check a tommand's declared rules again?".
 > - `d12da3782cbb45c0ae38ac2fd55bbb37`, "Which validation library declares a tommand's rules, and are the guards pluggable?",
 >   which is open decisions 2 and 3 below.
+> - `767ba5fd94e8418fa6767f6ca43caf91`, "A type that checks itself in its constructor can be read around the check", a
+>   finding about the serializer.
+> - `b6591e436dfa4c7bb9f733808ec6a4e3`, "The inbox retries a tessage it can't deserialize, for five minutes", a finding
+>   about the inbox.
+>
+> Magnus reads the topics, not this document: whatever he must know or answer is said there. This is the working record.
 
 **A tommand's serving endpoint gets rules of its own, registered beside the tommand's handler. Compze runs them in two
 places: when a caller asks whether the endpoint would accept a tommand, executing nothing, and at every post, before the
@@ -158,7 +163,7 @@ registered: a serving endpoint's rule, written as an attribute. On a tommand it 
   - A validator is domain code beside the handler, with its dependencies as parameters, as a handler has.
 
 So a tommand type with an asynchronous rule is a mistake that Compze should name when the type is registered, not at its
-first post: open decision 7.
+first post: open decision 5.
 
 ### 3. The serving endpoint's rules: a validator beside the handler
 
@@ -210,7 +215,7 @@ mapping, and it can't be routed anywhere but where the tommand is served.
 
 The serving endpoint, on every post:
 
-1. Checks the declared rules, which is open decision 5.
+1. Checks the declared rules.
 2. Runs the validator: for an at-most-once tommand inside its unit of work, so that the validator and the handler read in
    one transaction.
 3. Runs the handler, only if the tommand broke no rule.
@@ -253,8 +258,8 @@ the same exception.
 
 ## What this leaves out
 
-- **Validators and refusals for exactly-once tommands.** Nobody waits for their answer, so there is nobody to tell. Their
-  sender's guard stays. Whether their handlers get the declared rules checked is open decision 6.
+- **Exactly-once tommands.** Nobody waits for their answer, so there is nobody to tell, and they are valid by
+  construction: see "Decided". Their sender's guard stays as it is, and the inbox gets no check of declared rules.
 - **Whether a tommand can be posted at all, before it is filled in:** Cloyt's `TommandOffered`. It asks about the state of
   what the tommand acts on, and the resource that hands the tommand out answers it. A validator can't: it gets only
   tommands that pass their declared rules, and a tommand nobody has filled in doesn't. A resource member type for it could
@@ -286,8 +291,18 @@ On topic `83b320946654409c9bee6ecc196b1bf0`, "Designing tommand validation at th
 
 On topic `82fbb5c005774bf08c71bba225737777`, "Should the serving endpoint check a tommand's declared rules again?":
 
+- **The serving endpoint checks a typermedia tommand's declared rules before the handler.** Magnus: "Your other points
+  hold". compze-owner-rep recommended it too. I said on the topic that I take it as decided.
 - **No client that isn't .NET is planned:** "I currently have no plans to support such. Webassembly has obsoleted the
   need IMO."
+- **A domain tommand is valid by construction,** so it declares no rules for anyone to check: "It should be impossible
+  to construct one invalid. And then validation of non-null instances become pointless." Exactly-once tommands are a
+  domain thing, never a UI's. So the inbox gets no check of declared rules, which compze-owner-rep had proposed.
+- **Round trip serialization of its tommands is the application developer's to keep whole:** "it is up to the
+  developers of the specific applications to ensure that round trip serialization of their tommands is not broken".
+- **What no retry can mend is marked failed at its first try:** agreed for a broken declared rule at the inbox, which
+  is no longer built. The same case is on topic `b6591e436dfa4c7bb9f733808ec6a4e3`, for a tessage the inbox can't
+  deserialize.
 
 ## Open decisions, and what I recommend
 
@@ -299,20 +314,16 @@ On topic `82fbb5c005774bf08c71bba225737777`, "Should the serving endpoint check 
 4. **The tommand's type says that its serving endpoint has rules,** with a marker interface. Recommended: the tapi tells
    it, validating compiles only where there is something to ask, and a forgotten validator stops the endpoint from
    starting. The alternative has no marker, and every validation makes the round trip.
-5. **The serving endpoint checks the declared rules again.** Recommended, and compze-owner-rep recommends it too. What
-   was decided about validators depends on it.
-6. **Exactly-once tommand handlers get the same guarantee:** their endpoint's inbox checks the declared rules before the
-   handler. compze-owner-rep proposed it, so that "a handler can rely on its tommand's rules" holds for every kind of
-   handler. Recommended, as an increment of its own, since it changes the inbox:
-   - No retry can mend a broken declared rule, so the inbox would mark the tommand failed at its first try. Retrying
-     holds every tessage behind it, for five minutes with the default retry policy.
-   - Its design is walked through the exactly-once, in-order guarantee before anything is built.
-7. **A tommand type with an asynchronous rule is refused when it is registered,** by the tessage type design rules, with
+5. **A tommand type with an asynchronous rule is refused when it is registered,** by the tessage type design rules, with
    a message that says to register a validator at its serving endpoint. Recommended, for what "An asynchronous rule is
-   not a declared rule" says.
-8. **A refused post throws.** Recommended: `Post` returns the tommand's result, so a refusal has no other way back that
-   leaves every signature as it is.
-9. **No pipeline for consumers.** Recommended, as "What this leaves out" says.
+   not a declared rule" says. Said on the library's topic, as a finding.
+6. **A refused post throws.** Recommended: `Post` returns the tommand's result, so a refusal has no other way back that
+   leaves every signature as it is. Not yet put to Magnus as a question.
+7. **No pipeline for consumers.** Recommended, as "What this leaves out" says. Not yet put to Magnus as a question: he
+   said of the todo in `RemotableTypermediaNavigator` that it "is talking about this very feature".
+
+Open decision 4, the marker interface, is not yet put to him as a question either. One question at a time, each on a
+topic.
 
 ## What it costs
 
@@ -334,5 +345,4 @@ Each builds, has its specifications, and passes the suite by itself.
 3. `Validate` on the navigators, with the new kind of request.
 4. The sample and the published pages.
 
-By themselves, if decided: the tessage type design rules refuse a tommand type with an asynchronous rule, and the inbox
-checks the declared rules of exactly-once tommands.
+By itself, if decided: the tessage type design rules refuse a tommand type with an asynchronous rule.
