@@ -17,6 +17,9 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Tessaging.ExactlyOnce.ThroughputTevent>("57d43b78-5fd4-4d72-90f9-b89abf4ab4db")
          .Map<Tessaging.ExactlyOnce.IKeyedThroughputTevent>("0d6f7a51-2f0c-4a5e-9a0b-6f1f6b3c8e01")
          .Map<Tessaging.ExactlyOnce.IKeyedThroughputTevent.Published>("4b9d1c73-8e2a-4f6d-b1c5-2a7e9d0f3b02")
-         .Map<Tessaging.ExactlyOnce.KeyedThroughputTevent>("9c3e5f17-6a4b-4d8c-a2e1-7b0c4d5e6f03");
+         .Map<Tessaging.ExactlyOnce.KeyedThroughputTevent>("9c3e5f17-6a4b-4d8c-a2e1-7b0c4d5e6f03")
+         .Map<Tessaging.ExactlyOnce.IDownstreamThroughputTevent>("2e7a9b40-1c5d-4e8f-9a3b-5c6d7e8f9a04")
+         .Map<Tessaging.ExactlyOnce.IDownstreamThroughputTevent.Published>("6f1b3d52-4e7a-4c9b-8d2e-0a1b2c3d4e05")
+         .Map<Tessaging.ExactlyOnce.DownstreamThroughputTevent>("a84c6e19-3b2d-4f7a-b5c8-9e0f1a2b3c06");
    }
 }

@@ -11,10 +11,11 @@ using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 
-///<summary>Two exactly-once endpoints in a host of their own, with databases of their own: a Sender, with no handlers, and a<br/>
+///<summary>Three exactly-once endpoints in a host of their own, with databases of their own: a Sender, with no handlers; a<br/>
 /// Receiver, which handles the <see cref="IKeyedThroughputTevent.Published"/>s the Sender publishes, in the order of handling it<br/>
-/// was built with. Its handler waits for as long as each tevent says, and notes whether the tevents of each key reach it in the<br/>
-/// order they were published, and how many of its handlings run at the same time.</summary>
+/// was built with; and an endpoint downstream of the Receiver, which handles what the Receiver's handler publishes when a tevent<br/>
+/// tells it to. The Receiver's handler waits for as long as each tevent says, and notes whether the tevents of each key reach it<br/>
+/// in the order they were published, and how many of its handlings run at the same time.</summary>
 //wip: Measures the prototype of the design study src/Compze.Tessaging/dev_docs/WIP/handling-in-order-per-key.md.
 class KeyedSenderAndReceiver : IAsyncDisposable
 {
@@ -25,6 +26,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
    readonly IIndependentTeventPublisher _sendersTeventPublisher;
    readonly ConcurrentDictionary<Guid, int> _lastHandledNumberOfEachKey = new();
    int _handled;
+   int _handledDownstream;
    int _handledOutOfTheirKeysOrder;
    int _handlingNow;
    int _handlingNowOfThoseThePartitionerDeclines;
@@ -40,6 +42,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
       _host = CurrentTestsEndpointHost.Create();
       var sender = _host.RegisterEndpoint(new SenderDeclaration());
       _host.RegisterEndpoint(new ReceiverDeclaration(this, order));
+      _host.RegisterEndpoint(new DownstreamDeclaration(this));
       _sendersTeventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
    }
 
@@ -53,7 +56,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
    /// handler waits for <paramref name="handlerWork"/>, and completes once the Receiver has handled them all. Of each key's tevents,<br/>
    /// every one whose number divides evenly by <paramref name="oneInThisManyIsDeclinedByThePartitioner"/> is one the Receiver's<br/>
    /// ordering partitioner declines: none when that is 0.</summary>
-   internal async Task<Round> PublishAndAwaitTheirHandlingAsync(int tevents, int keys, TimeSpan handlerWork, int oneInThisManyIsDeclinedByThePartitioner = 0)
+   internal async Task<Round> PublishAndAwaitTheirHandlingAsync(int tevents, int keys, TimeSpan handlerWork, int oneInThisManyIsDeclinedByThePartitioner = 0, HandlerPublishes handlerPublishes = HandlerPublishes.Nothing)
    {
       var teventsOfEachKey = Math.Max(1, tevents / keys);
       var keysOfEachPublisher = 1.Through(keys).Select(_ => Guid.NewGuid()).Chunk(Math.Max(1, (int)Math.Ceiling((double)keys / PublishersAtOnce))).ToArray();
@@ -71,6 +74,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
       var published = Stopwatch.GetElapsedTime(started);
       await _allHandled.Task.WaitAsync(TimeSpan.FromSeconds(60));
       var handled = Stopwatch.GetElapsedTime(started);
+      if(handlerPublishes != HandlerPublishes.Nothing) await AwaitHandledDownstreamAsync(total);
 
       return new Round(total, keys, handlerWork, published, handled, _mostHandledAtOnce, _handledOutOfTheirKeysOrder, _handledBesideOneThePartitionerDeclined,
                        meanHandlerTime: Stopwatch.GetElapsedTime(0, Volatile.Read(ref _handlerTicks) / total));
@@ -80,11 +84,24 @@ class KeyedSenderAndReceiver : IAsyncDisposable
          for(var number = 1; number <= teventsOfEachKey; number++)
             foreach(var key in itsKeys)
                await _sendersTeventPublisher.PublishAsync(new KeyedThroughputTevent(key, number, (int)handlerWork.TotalMilliseconds,
-                                                                                    isDeclinedByThePartitioner: oneInThisManyIsDeclinedByThePartitioner != 0 && number % oneInThisManyIsDeclinedByThePartitioner == 0));
+                                                                                    isDeclinedByThePartitioner: oneInThisManyIsDeclinedByThePartitioner != 0 && number % oneInThisManyIsDeclinedByThePartitioner == 0,
+                                                                                    handlerPublishes));
+      }
+
+      //Outside what the round times: only so that the next round, and the host's disposal, find nothing under way.
+      async Task AwaitHandledDownstreamAsync(int count)
+      {
+         var deadline = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 60;
+         while(Volatile.Read(ref _handledDownstream) < count)
+         {
+            if(Stopwatch.GetTimestamp() > deadline) throw new TimeoutException($"The endpoint downstream handled {_handledDownstream} of {count} tevents within a minute.");
+            await Task.Delay(10);
+         }
+         Volatile.Write(ref _handledDownstream, 0);
       }
    }
 
-   async Task HandleAsync(IKeyedThroughputTevent tevent, CancellationToken cancellationToken)
+   async Task HandleAsync(IKeyedThroughputTevent tevent, IUnitOfWorkResolver unitOfWork, CancellationToken cancellationToken)
    {
       var began = Stopwatch.GetTimestamp();
       var handlingNow = Interlocked.Increment(ref _handlingNow);
@@ -98,7 +115,9 @@ class KeyedSenderAndReceiver : IAsyncDisposable
 
       try
       {
+         if(tevent.HandlerPublishes == HandlerPublishes.BeforeItWaits) await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new DownstreamThroughputTevent(), cancellationToken);
          if(tevent.HandlerWorkMilliseconds > 0) await Task.Delay(tevent.HandlerWorkMilliseconds, cancellationToken);
+         if(tevent.HandlerPublishes == HandlerPublishes.AfterItHasWaited) await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new DownstreamThroughputTevent(), cancellationToken);
          var last = _lastHandledNumberOfEachKey.GetValueOrDefault(tevent.Key);
          if(tevent.NumberWithinItsKey != last + 1) Interlocked.Increment(ref _handledOutOfTheirKeysOrder);
          _lastHandledNumberOfEachKey[tevent.Key] = Math.Max(last, tevent.NumberWithinItsKey);
@@ -173,6 +192,20 @@ class KeyedSenderAndReceiver : IAsyncDisposable
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceTestTypeMappings();
    }
 
+   class DownstreamDeclaration : ExactlyOnceEndpointDeclaration<DownstreamDeclaration>, IEndpointIdentity
+   {
+      public static string Name => "KeyedDownstream";
+      public static EndpointId Id => new(Guid.Parse("7D3F1B86-2A4C-4E5D-B6F7-8091A2B3C433"));
+
+      readonly KeyedSenderAndReceiver _pair;
+      internal DownstreamDeclaration(KeyedSenderAndReceiver pair) => _pair = pair;
+
+      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceTestTypeMappings();
+
+      protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
+         .ForTevent((IDownstreamThroughputTevent.Published _, IUnitOfWorkResolver _) => { Interlocked.Increment(ref _pair._handledDownstream); }, HandlingOrder.None);
+   }
+
    class ReceiverDeclaration : ExactlyOnceEndpointDeclaration<ReceiverDeclaration>, IEndpointIdentity
    {
       public static string Name => "KeyedReceiver";
@@ -190,7 +223,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceTestTypeMappings();
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((IKeyedThroughputTevent.Published tevent, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _pair.HandleAsync(tevent, cancellationToken),
+         .ForTevent((IKeyedThroughputTevent.Published tevent, IUnitOfWorkResolver unitOfWork, CancellationToken cancellationToken) => _pair.HandleAsync(tevent, unitOfWork, cancellationToken),
                     _order == OrderOfHandling.None ? HandlingOrder.None : HandlingOrder.AsAdmitted);
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
