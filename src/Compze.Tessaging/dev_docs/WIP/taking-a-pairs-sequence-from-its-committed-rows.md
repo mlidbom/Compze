@@ -423,7 +423,24 @@ The promise is worded as above wherever in-order delivery is described, and what
 Unchanged: `_docs/observing-tevents.md`, whose local observers see tevents in the order their units of work committed,
 and arrivals in the order they arrived.
 
+## Recommendation
+
+**Not as prototyped: one more iteration first.** The gain is real where the study expected it, three times batching's on
+MySQL with durable commits when many units of work publish to one receiver, and the guarantee holds by construction, as
+the delivery specifications confirm. But elsewhere the gain is 1.2 to 1.3 times, and either variant pays about as much in
+round trips: a lone tevent's latency, or a single publisher's throughput.
+
+- **The iteration:** each engine's numbering in one command, one round trip: a round's, and a unit of work's own. Measured
+  again with the same rounds, SQL Server's with the predecessor read fixed.
+- **Build it if** a tevent alone and a single publisher then stay within about 10% of batching's on every engine, with the
+  fan-in gain kept.
+- **Building it then:** after delivery in batches, as one release of Compze.Tessaging: the outbox's numbering, the units of
+  work that number themselves, the stream to itself lifted the same way, the documents listed above, and specifications of
+  the order kept and of a row committed late. The outbox's and the inbox's schemas change; there is no data to migrate.
+
 ## Decisions for Magnus
 
-1. **Delivery in an order that is causal but not exactly the database's commit order,** as above: the same guarantee in
-   substance? On topic, with the study's recommendation once measured.
+1. **Delivery in an order that is causal but not exactly the database's commit order:** the same guarantee in substance?
+   Answered yes, on topic `cd8b924d57224c3692e905235eb0d17a`, with compze-owner-rep's two conditions, both met.
+2. **One more iteration, the numbering in one command per engine, before deciding whether to build?** On topic
+   `4c26e7b0e1f74102949fe29bd9273adc`. Recommended: yes.
