@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.57.0-alpha
+## 0.57.1-alpha
 
 - **An exactly-once tessage the endpoint can't deserialize is marked failed at its first try.** Its body was deserialized
   inside the try that runs its handlers, so the endpoint's retry policy tried it again, by default for five minutes, while
@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   tessages behind it at once, and the tessage is listed failed, to be retried once a deployment can read it. Under
   `RetryPolicy.RetryForever` it keeps its place, as that policy keeps the order whatever it costs. A tevent an observer
   takes is read as it arrives, as before, where a body the endpoint can't read stops it.
+
+## 0.57.0-alpha
+
 - **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,
   simplifying extensions for another library. They are Compze.Internals.SystemBX 0.37.0-internal, which was
   Compze.Internals.SystemCE, and Compze.SystemBX 0.5.0-beta, which was Compze.SystemCE, with Compze.Unit 0.8.0 and the
