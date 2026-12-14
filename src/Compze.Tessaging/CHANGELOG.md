@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.56.1-alpha
+## 0.56.2-alpha
 
 - **A dynamic observer created while a unit of work commits observes it.** Since 0.52.4-alpha a unit of work takes its
   places in the observers' queues as it prepares to commit. A dynamic observer created between then and the end of its
@@ -13,6 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   place for each unit of work whose commit is under way, in the order they took theirs, and a unit of work that rolls back
   withdraws it. `IDynamicTeventObservers.ObserveTevents` promises the tevents of every unit of work that commits after it
   returns.
+
+## 0.56.1-alpha
+
 - **An exactly-once endpoint that owes a receiver a tessage it can no longer deserialize starts, and delivers it.** As it
   started, an endpoint deserialized every tessage its outbox still owed a receiver, though it sends the stored body as it
   is. A body the endpoint could no longer read, as after a deployment that changed a tevent's class, stopped the endpoint
