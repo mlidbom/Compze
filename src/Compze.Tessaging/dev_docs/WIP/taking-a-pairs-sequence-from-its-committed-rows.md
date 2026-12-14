@@ -88,6 +88,24 @@ A commit hook sets a flag that the next round clears *before* it reads the bound
 round began gets another round. There is no timer and no polling: every committed row is numbered at the latest by the
 round its own commit hook causes, or at the next start.
 
+### A unit of work that finds no one numbering numbers itself
+
+A round costs a tessage that finds everything idle one more commit, and the round trips of its statements: on
+threadripper, 5 to 8 ms more for a tessage alone (Measured, below). So an asynchronous unit of work that has written its
+rows tries to number them itself, in its own transaction, just before it commits:
+
+1. it takes the outbox's numbering row's lock **only if no other transaction holds it** (`FOR UPDATE SKIP LOCKED` on MySQL
+   and PostgreSQL, `READPAST` on SQL Server): it never waits for it;
+2. if it got the lock, it numbers as a round does, steps 2 to 4, its own rows among the committed ones, and holds the lock
+   through its commit. Once committed, its commit hook hands the streams what it numbered;
+3. if it didn't, it leaves its rows to the next round, which its commit hook wakes.
+
+When units of work publish one at a time, each numbers itself, and a tessage costs no commit more than today. When many
+publish at once, one at a time holds the numbering's lock through its commit, the others leave their rows to the rounds,
+and no unit of work waits for another. The guarantee holds as for a round: the unit of work numbers under the same lock,
+reads its bound after it wrote its rows, and numbers nothing until it commits, since a rollback takes its numbers with it.
+A synchronous unit of work, which commits as it prepares, leaves its rows to the rounds in the prototype.
+
 **Why the outbox numbers, not each stream:** a stream that numbered its own rows when it got to them could number one of
 two units of work that commit side by side before the other had committed, while another receiver's stream, numbering
 later, found both committed and numbered them the other way. The two receivers would then get the two units of work in
@@ -272,12 +290,20 @@ bound first, and doesn't number past it.
 
 ## The stream to itself, in outline
 
-The endpoint's sends to itself line up the same way, on its inbox's admission row, whose lock the sender holds through its
-commit while its tommand takes its place in the handling order. The same lift would take the place in the handling order
-in the order the rows are written, under the coordinator's monitor, and let the handling order wait, as it does today, for
-each place's sender to commit or roll back before what keeps its place behind it is dispatched. The admission row would
-then only number the rows, or the rows would need no number. Not part of this study's prototype: a study of its own if
-the outbox's lift is built.
+The endpoint's sends to itself, deferred tommands and `PublishAt`'s tevents, line up the same way, on its inbox's admission
+row, whose lock the sender holds through its commit while its tommand takes its place in the handling order. They don't use
+the outbox, so lifting the outbox's lock leaves them as they are.
+
+**The same lift for them,** not prototyped: a tommand takes its place in the handling order as its row is written, under
+the coordinator's monitor, as now, but with no lock in the database; the handling order already waits for each place's
+sender to commit or roll back before it dispatches what keeps its place behind it. The rows need no number from the
+admission row, which no longer stands in for the order: the recovery scan already orders by the rows' generated ids. The
+order kept is the outbox's: after every tommand whose sender committed before this one's wrote it.
+
+**What it would cost:** the inbox's `AdmissionsOfAUnitOfWork` and the coordinator's `AdmissionOfATessageSentToItself`, the three
+engines' `SaveTessageSentToItself` and the inbox schema's numbers for the endpoint's own rows, and specifications of the order
+of tommands sent to the endpoint itself by units of work side by side. An increment of its own, smaller than the outbox's,
+in the same release.
 
 ## How it fits delivery in batches and order per key
 
