@@ -23,15 +23,11 @@ namespace Compze.Tessaging.TessageBus;
 ///<remarks>Both forms publish every tevent kind, the same way: <see cref="Publish"/> on the calling thread, for a caller that is<br/>
 /// synchronous, such as a taggregate, and <see cref="PublishAsync"/> holding no thread while it awaits. They differ in the<br/>
 /// participation handlers they run: <see cref="Publish"/> runs only handlers registered in their synchronous form, since waiting<br/>
-/// for an asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. An<br/>
-/// <see cref="IExactlyOnceTevent"/>'s outbox rows are written within the caller's transaction by either: by synchronous commands<br/>
-/// from <see cref="Publish"/>.</remarks>
+/// for an asynchronous one needs a free thread-pool thread, and stalls while the pool is busy. Either leaves an<br/>
+/// <see cref="IExactlyOnceTevent"/>'s outbox rows to be written just before the caller's unit of work commits.</remarks>
 ///<remarks>Neither publishes a taggregate's tevent, wrapped in its wrapper tevent or not: each throws an <see cref="ArgumentException"/>.<br/>
 /// Only the taggregate publishes its tevents. Published from anywhere else, a taggregate's tevent changes no taggregate, and tells<br/>
 /// subscribers of a change that never happened.</remarks>
-//todo: The second remarks' last sentence lost its end when 0.53.0 moved the outbox's writes to the commit: "An IExactlyOnceTevent's
-//   outbox rows are written within the caller's transaction by either: by synchronous commands from Publish." It should say that
-//   either form leaves them to be written just before the caller's unit of work commits. Left for the package's next release.
 public interface IUnitOfWorkTeventPublisher
 {
    ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, on the calling thread: its participation<br/>
