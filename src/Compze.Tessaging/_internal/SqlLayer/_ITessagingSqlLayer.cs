@@ -69,6 +69,25 @@ interface ITessagingSqlLayer
       /// (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>). Runs in the caller's ambient transaction.</summary>
       Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
+      //wip: the numbering of the counter-lock study, src/Compze.Tessaging/dev_docs/WIP/taking-a-pairs-sequence-from-its-committed-rows.md
+      //   on its branch. A prototype, not for main.
+
+      ///<summary>Locks the counter row of the stream to <paramref name="receiverId"/>, creating it if it has none, to the end of the<br/>
+      /// caller's transaction, and answers the last sequence number it assigned.</summary>
+      Task<long> LockTheCounterOfAsync(EndpointId receiverId, CancellationToken cancellationToken);
+
+      ///<summary>The highest write order, the tessage row's generated id, among the committed, unstranded dispatching rows that have no<br/>
+      /// sequence number, whatever their receiver: 0 when there are none.</summary>
+      Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken);
+
+      ///<summary>The committed, unstranded dispatching rows that have no sequence number, and whose write order is at most<br/>
+      /// <paramref name="bound"/>, in write order, and a tessage's rows in the order of their receivers' ids, at most <paramref name="most"/>.</summary>
+      Task<IReadOnlyList<(EndpointId ReceiverId, UndeliveredTessage Tessage)>> GetTheUnnumberedUpToAsync(long bound, int most, CancellationToken cancellationToken);
+
+      ///<summary>Gives each of <paramref name="numbers"/>' tessages its sequence number in the stream to <paramref name="receiverId"/>, and<br/>
+      /// sets the counter row's last assigned sequence number to <paramref name="lastAssigned"/>.</summary>
+      Task NumberAsync(EndpointId receiverId, IReadOnlyList<(TessageId TessageId, long SequenceNumber)> numbers, long lastAssigned, CancellationToken cancellationToken);
+
       Task InitAsync();
    }
 
@@ -213,10 +232,11 @@ interface ITessagingSqlLayer
    ///<summary>One tessage the outbox still owes delivery of, as loaded into a connection's recovery backlog: exactly what<br/>
    /// re-enqueueing needs — identity for dedup, the tessage's sequence number in the pair's delivery stream, type for<br/>
    /// deserialization, and the serialized body.</summary>
-   public class UndeliveredTessage(TessageId tessageId, long deliveryStreamSequenceNumber, TypeId typeId, string serializedTessage)
+   public class UndeliveredTessage(TessageId tessageId, long? deliveryStreamSequenceNumber, TypeId typeId, string serializedTessage)
    {
       internal TessageId TessageId { get; } = tessageId;
-      internal long DeliveryStreamSequenceNumber { get; } = deliveryStreamSequenceNumber;
+      ///<summary>Null for a row the delivery stream has not numbered yet.</summary>
+      internal long? DeliveryStreamSequenceNumber { get; } = deliveryStreamSequenceNumber;
       internal TypeId TypeId { get; } = typeId;
       internal string SerializedTessage { get; } = serializedTessage;
    }

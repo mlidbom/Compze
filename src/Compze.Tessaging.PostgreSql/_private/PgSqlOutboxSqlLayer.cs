@@ -7,7 +7,6 @@ using NpgsqlTypes;
 using Compze.Threading.Tasks;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.TypeIdentifiers.Interning;
-using CounterTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxDeliveryStreamCountersSchemaStrings;
 using DispatchingTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessageDispatchingTableSchemaStrings;
 using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.OutboxTessagesDatabaseSchemaStrings;
 
@@ -28,13 +27,10 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      var assignedSequenceNumbers = new Dictionary<EndpointId, long>();
-      foreach(var endpointId in tessageWithReceivers.ReceiverEndpointIds)
-         assignedSequenceNumbers[endpointId] = _connectionFactory.UseCommand(command => (long)TheAdvanceOfTheCounterOf(command, endpointId).PrepareStatement().ExecuteScalar()!);
       _connectionFactory.UseCommand(command => TheInsertOfTheTessage(command, tessageWithReceivers, internedTypeId).PrepareStatement().ExecuteNonQuery());
       if(tessageWithReceivers.ReceiverEndpointIds.Count > 0)
-         _connectionFactory.UseCommand(command => TheInsertOfTheDispatchingRows(command, tessageWithReceivers, assignedSequenceNumbers).PrepareStatement().ExecuteNonQuery());
-      return assignedSequenceNumbers;
+         _connectionFactory.UseCommand(command => TheInsertOfTheDispatchingRows(command, tessageWithReceivers).PrepareStatement().ExecuteNonQuery());
+      return new Dictionary<EndpointId, long>();
    }
 
    public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
@@ -43,33 +39,11 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
       // inside a held one deadlocks the pool.
       cancellationToken.ThrowIfCancellationRequested();
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      var assignedSequenceNumbers = new Dictionary<EndpointId, long>();
-      foreach(var endpointId in tessageWithReceivers.ReceiverEndpointIds)
-         assignedSequenceNumbers[endpointId] = await _connectionFactory.UseCommandAsync(async command => (long)(await TheAdvanceOfTheCounterOf(command, endpointId).ExecutePreparedScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
       await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessage(command, tessageWithReceivers, internedTypeId).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
       if(tessageWithReceivers.ReceiverEndpointIds.Count > 0)
-         await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheDispatchingRows(command, tessageWithReceivers, assignedSequenceNumbers).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
-      return assignedSequenceNumbers;
+         await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheDispatchingRows(command, tessageWithReceivers).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+      return new Dictionary<EndpointId, long>();
    }
-
-   ///<summary>The upsert that advances the counter row of the stream to <paramref name="receiverId"/> by one, answering the sequence<br/>
-   /// number it assigned.</summary>
-   ///<remarks>The counter row's lock, taken by this upsert inside the caller's save transaction and held to its commit, serializes the<br/>
-   /// pair's commits: sequence order is commit order. Run for one receiver at a time, in <see cref="ITessagingSqlLayer.OutboxTessageWithReceivers"/>'<br/>
-   /// deterministic order: the lock order that keeps concurrent saves to overlapping receiver sets deadlock-free.</remarks>
-   NpgsqlCommand TheAdvanceOfTheCounterOf(NpgsqlCommand command, EndpointId receiverId) =>
-      command.SetCommandText(
-                 $"""
-
-                  INSERT INTO {_tables.OutboxDeliveryStreamCounters}
-                              ({CounterTable.EndpointId}, {CounterTable.LastAssignedSequenceNumber})
-                      VALUES (@{CounterTable.EndpointId}, 1)
-                  ON CONFLICT ({CounterTable.EndpointId})
-                     DO UPDATE SET {CounterTable.LastAssignedSequenceNumber} = {_tables.OutboxDeliveryStreamCounters}.{CounterTable.LastAssignedSequenceNumber} + 1
-                  RETURNING {CounterTable.LastAssignedSequenceNumber};
-
-                  """)
-             .AddParameter(CounterTable.EndpointId, receiverId.Value);
 
    NpgsqlCommand TheInsertOfTheTessage(NpgsqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId) =>
       command.SetCommandText(
@@ -85,23 +59,22 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
               //performance: Like with the tevent store, keep all framework properties out of the JSON and put it into separate columns instead. For tevents. Reuse a pre-serialized instance from the persisting to the tevent store.
              .AddMediumTextParameter(TessageTable.SerializedTessage, tessageWithReceivers.SerializedTessage);
 
-   ///<summary>One insert of a dispatching row for each receiver, at the sequence number <paramref name="assignedSequenceNumbers"/> holds<br/>
-   /// for it. The number of rows varies with the receivers, but seldom enough for preparing the statement to pay.</summary>
-   NpgsqlCommand TheInsertOfTheDispatchingRows(NpgsqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, IReadOnlyDictionary<EndpointId, long> assignedSequenceNumbers)
+   ///<summary>One insert of a dispatching row for each receiver, with no sequence number: the receiver's delivery stream numbers it<br/>
+   /// once it is committed. The number of rows varies with the receivers, but seldom enough for preparing the statement to pay.</summary>
+   NpgsqlCommand TheInsertOfTheDispatchingRows(NpgsqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
    {
-      var rows = tessageWithReceivers.ReceiverEndpointIds.Select((_, index) => $"(@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.DeliveryStreamSequenceNumber}_{index}, @{DispatchingTable.IsReceived})");
+      var rows = tessageWithReceivers.ReceiverEndpointIds.Select((_, index) => $"(@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.IsReceived})");
       command.SetCommandText(
                  $"""
 
                   INSERT INTO {_tables.OutboxTessageDispatching}
-                              ({DispatchingTable.TessageId}, {DispatchingTable.EndpointId}, {DispatchingTable.DeliveryStreamSequenceNumber}, {DispatchingTable.IsReceived})
+                              ({DispatchingTable.TessageId}, {DispatchingTable.EndpointId}, {DispatchingTable.IsReceived})
                       VALUES {string.Join(", ", rows)};
 
                   """)
              .AddParameter(DispatchingTable.TessageId, tessageWithReceivers.TessageId.Value)
              .AddParameter(DispatchingTable.IsReceived, NpgsqlDbType.Boolean, false);
-      tessageWithReceivers.ReceiverEndpointIds.ForEach((endpointId, index) => command.AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value)
-                                                                                    .AddParameter($"{DispatchingTable.DeliveryStreamSequenceNumber}_{index}", assignedSequenceNumbers[endpointId]));
+      tessageWithReceivers.ReceiverEndpointIds.ForEach((endpointId, index) => command.AddParameter($"{DispatchingTable.EndpointId}_{index}", endpointId.Value));
       return command;
    }
 
@@ -232,7 +205,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                .AddParameter("endpointId", endpointId.Value)
                .PrepareStatementAsync(cancellationToken).caf();
          },
-         reader => (TessageId: new TessageId(reader.GetGuid(0)), SequenceNumber: reader.GetInt64(1), TypeId: reader.GetInt32(2), Body: reader.GetString(3)),
+         reader => (TessageId: new TessageId(reader.GetGuid(0)), SequenceNumber: reader.IsDBNull(1) ? (long?)null : reader.GetInt64(1), TypeId: reader.GetInt32(2), Body: reader.GetString(3)),
          cancellationToken).caf();
 
       return [..raw.Select(row => new ITessagingSqlLayer.UndeliveredTessage(

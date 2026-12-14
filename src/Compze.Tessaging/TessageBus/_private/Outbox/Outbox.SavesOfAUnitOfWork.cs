@@ -91,7 +91,8 @@ partial class Outbox
       {
          try
          {
-            foreach(var save in _saves) save.EnqueueForDelivery(_outbox._tessagingRouter);
+            //wip: the counter-lock study's prototype: the rows have no sequence numbers, which the outbox's numbering gives them.
+            if(_saves.Any(it => it.HasReceivers)) _outbox._numbering.NoteACommit();
          }
          finally { Leave(); }
       }
@@ -104,6 +105,8 @@ partial class Outbox
    {
       internal TransportTessage.OutGoing Tessage { get; } = tessage;
       protected IReadOnlyList<EndpointId> Receivers { get; } = receivers;
+
+      internal bool HasReceivers => Receivers.Count > 0;
 
       ///<summary>The sequence number each receiver's delivery stream assigned the tessage: known once its rows are written.</summary>
       protected IReadOnlyDictionary<EndpointId, long> SequenceNumbers { get; private set; } = new Dictionary<EndpointId, long>();
@@ -126,7 +129,8 @@ partial class Outbox
       {
          var receiver = connection.EndpointInformation.Id;
          this.Log().Debug($"Delivering tessage {Tessage.TessageId} to endpoint {receiver}, its unit of work having committed");
-         connection.EnqueueForExactlyOnceDelivery(Tessage.AtSequence(SequenceNumbers[receiver]));
+         //wip: the counter-lock study's prototype: the tessage goes with no sequence number, which the receiver's stream gives it.
+         connection.EnqueueForExactlyOnceDelivery(Tessage);
       }
    }
 
