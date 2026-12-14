@@ -1,0 +1,88 @@
+using Compze.Contracts;
+using Compze.DependencyInjection;
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging.Endpoints.Discovery;
+using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
+using Compze.Tessaging.TessageBus._private.Outbox;
+using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging._internal.SqlLayer;
+using Compze.Tessaging._internal.TessagesInFlight;
+using Compze.Tessaging._private.Routing;
+using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.TessagesInFlight;
+using Compze.Tessaging._private.Transport;
+using Compze.Tessaging._private.Transport.Advertisement;
+
+namespace Compze.Tessaging.InternalSpecifications;
+
+///<summary>A sender's connection to a receiver, with its delivery streams, built as the router builds one, from what the<br/>
+/// specification gives it in place of the sender's own: how it posts, and the outbox storage its exactly-once stream uses.</summary>
+static class DeliveryStreamConnection
+{
+   internal static TessagingConnection New(ExactlyOnceEndpoint sender, EndpointAddress address, ITransportMessagePoster poster,
+                                           IEndpointInformationQueryTransport discovery, BestEffortTeventQueues queues,
+                                           Outbox.ITessageStorage? storage = null, ITessagesInFlightTracker? tracker = null) =>
+      new(tracker ?? new NullOpTessagesInFlightTracker(), address, sender.ServiceLocator.Resolve<ITessagingSerializer>(), poster, discovery,
+          new TessagingConnection.BestEffortDeliveryStream.Factory(queues, sender.ServiceLocator.Resolve<BestEffortAttachments>()),
+          storage == null ? null : new TessagingConnection.ExactlyOnceDeliveryStream.Factory(storage), sender.ServiceLocator.Resolve<ITaskRunner>());
+}
+
+///<summary>Posts what the delivery streams post as the specification has it: the best-effort tevents one at a time, or the<br/>
+/// exactly-once tessages a batch at a time.</summary>
+sealed class Posting : ITransportMessagePoster
+{
+   readonly Func<TransportTessage.OutGoing, EndpointAddress, CancellationToken, Task>? _postABestEffortTevent;
+   readonly Func<IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task>? _postExactlyOnceTessages;
+
+   Posting(Func<TransportTessage.OutGoing, EndpointAddress, CancellationToken, Task>? postABestEffortTevent,
+           Func<IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task>? postExactlyOnceTessages)
+   {
+      _postABestEffortTevent = postABestEffortTevent;
+      _postExactlyOnceTessages = postExactlyOnceTessages;
+   }
+
+   internal static Posting OfBestEffortTevents(Func<TransportTessage.OutGoing, EndpointAddress, CancellationToken, Task> post) => new(post, null);
+
+   internal static Posting OfExactlyOnceTessages(Func<IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task> post) => new(null, post);
+
+   public Task PostAsync(TransportTessage.OutGoing bestEffortTevent, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
+      _postABestEffortTevent._assert().NotNull()(bestEffortTevent, endPointAddress, cancellationToken);
+
+   public Task PostAsync(IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)> exactlyOnceTessages, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
+      _postExactlyOnceTessages._assert().NotNull()(exactlyOnceTessages, endPointAddress, cancellationToken);
+}
+
+///<summary>The outbox's storage, as the specification has it: what it is given for marking tessages received and for the backlog<br/>
+/// a delivery stream loads as it starts, and the outbox's own storage for the rest.</summary>
+sealed class OutboxStorage : Outbox.ITessageStorage
+{
+   readonly Outbox.ITessageStorage _inner;
+
+   ///<param name="inner">The outbox's own storage.</param>
+   internal OutboxStorage(Outbox.ITessageStorage inner) => _inner = inner;
+
+   ///<summary>Marks tessages received in place of the outbox's own storage.</summary>
+   internal Func<IReadOnlyList<TessageId>, EndpointId, Task>? MarkingAsReceived { get; init; }
+
+   ///<summary>What of the outbox's own backlog a delivery stream loads as it starts.</summary>
+   internal Func<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>, IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>>? Backlog { get; init; }
+
+   public Task MarkAsReceivedAsync(IReadOnlyList<TessageId> ids, EndpointId peer) => MarkingAsReceived?.Invoke(ids, peer) ?? _inner.MarkAsReceivedAsync(ids, peer);
+
+   public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId peer, CancellationToken cancellationToken)
+   {
+      var backlog = await _inner.GetUndeliveredTessagesForEndpointAsync(peer, cancellationToken);
+      return Backlog?.Invoke(backlog) ?? backlog;
+   }
+
+   public Task RecordTheStrandedTessageAtAsReceivedAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.RecordTheStrandedTessageAtAsReceivedAsync(peer, sequence, cancellationToken);
+   public Task StartAsync() => _inner.StartAsync();
+   public TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId id) => _inner.TheWireRepresentationOf(tessage, id);
+   public IReadOnlyDictionary<EndpointId, long> SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> peers) => _inner.SaveTessage(tessage, peers);
+   public Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> peers) => _inner.SaveTessageAsync(tessage, peers);
+   public Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.GetDeliveryStreamPredecessorSequenceNumberAsync(peer, sequence, cancellationToken);
+   public Task RecordDeliveryFailureAsync(TessageId id, EndpointId peer, Exception? failure, CancellationToken cancellationToken) => _inner.RecordDeliveryFailureAsync(id, peer, failure, cancellationToken);
+   public Task StrandUndeliveredTessagesAsync(EndpointId peer, IReadOnlyList<TessageId> ids, CancellationToken cancellationToken) => _inner.StrandUndeliveredTessagesAsync(peer, ids, cancellationToken);
+}

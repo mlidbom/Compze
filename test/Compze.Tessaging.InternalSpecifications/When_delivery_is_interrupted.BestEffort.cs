@@ -37,7 +37,7 @@ public partial class When_delivery_is_interrupted
       var sending = Signal();
       var finish = Signal();
       var posts = Posting.OfBestEffortTevents((_, _, _) => { sending.SetResult(); return finish.Task; });
-      await using var connection = NewConnection(sender, target.Address!, posts, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
+      await using var connection = DeliveryStreamConnection.New(sender, target.Address!, posts, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
       await connection.InitAsync(CancellationToken.None);
       connection.StartDelivery();
       var queue = queues.For(Receiver.Id);
@@ -97,7 +97,7 @@ public partial class When_delivery_is_interrupted
          await transport.PostAsync(outgoing, address, token);
       });
       var probes = new DiscoveryDuringOutage(sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>());
-      await using var connection = NewConnection(sender, target.Address!, posts, probes, queues, tracker: tracker);
+      await using var connection = DeliveryStreamConnection.New(sender, target.Address!, posts, probes, queues, tracker: tracker);
       await connection.InitAsync(CancellationToken.None);
       connection.StartDelivery();
       try
