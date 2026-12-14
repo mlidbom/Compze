@@ -10,6 +10,8 @@
   href: endpoints.md
 - name: Delivery guarantees
   href: delivery-guarantees.md
+- name: Exactly-once throughput
+  href: exactly-once-throughput.md
 - name: Scheduled tevents
   href: scheduled-tevents.md
 - name: Nontransactional tommand handlers
