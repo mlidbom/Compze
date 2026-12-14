@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.SystemCE;
@@ -26,9 +27,10 @@ class SenderAndReceiver : IAsyncDisposable
    readonly IThreadGate _handled = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "Handled by the Receiver");
 
    ///<param name="receiversHandlingOrder">The <see cref="HandlingOrder"/> the Receiver's handlers are registered with.</param>
-   internal SenderAndReceiver(HandlingOrder receiversHandlingOrder)
+   ///<param name="durability">How the endpoints' databases commit: <see cref="PerformanceTestDatabases.CommitDurability"/> unless given.</param>
+   internal SenderAndReceiver(HandlingOrder receiversHandlingOrder, CommitDurability? durability = null)
    {
-      _host = CurrentTestsEndpointHost.Create(durability: PerformanceTestDatabases.CommitDurability);
+      _host = CurrentTestsEndpointHost.Create(durability: durability ?? PerformanceTestDatabases.CommitDurability);
       var sender = _host.RegisterEndpoint(new SenderDeclaration());
       _host.RegisterEndpoint(new ReceiverDeclaration(_handled, receiversHandlingOrder));
       _sendersTeventPublisher = sender.ServiceLocator.Resolve<IIndependentTeventPublisher>();
