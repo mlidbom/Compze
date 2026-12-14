@@ -35,8 +35,8 @@ class TessagingRouter : ITessagingRouter, IDisposable
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<ITessagingRouter>().CreatedBy(
-            (ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IComponentSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance, ITaskRunner taskRunner, FatalFailures fatalFailures)
-               => new TessagingRouter(tessagesInFlightTracker, typeMap, serializer, transportMessagePoster, endpointDiscoveryQueryTransport, bestEffortStreamFactory, exactlyOnceStreamFactory, peerRegistry, configuration, instance, taskRunner, fatalFailures)));
+            (ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IComponentSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance, ITaskRunner taskRunner, FatalFailures fatalFailures)
+               => new TessagingRouter(tessagesInFlightTracker, typeMap, transportMessagePoster, endpointDiscoveryQueryTransport, bestEffortStreamFactory, exactlyOnceStreamFactory, peerRegistry, configuration, instance, taskRunner, fatalFailures)));
 
    ///<summary>How long a reconciliation pass waits for a registry change signal before running anyway. The signal makes announced<br/>
    /// and retracted endpoints propagate at signal latency; this periodic pass exists for what no signal can carry — a crashed<br/>
@@ -48,7 +48,6 @@ class TessagingRouter : ITessagingRouter, IDisposable
    readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly ITypeMap _typeMap;
-   readonly ITessagingSerializer _serializer;
    readonly ITransportMessagePoster _transportMessagePoster;
    readonly IEndpointInformationQueryTransport _endpointDiscoveryQueryTransport;
    readonly TessagingConnection.BestEffortDeliveryStream.Factory _bestEffortStreamFactory;
@@ -85,11 +84,10 @@ class TessagingRouter : ITessagingRouter, IDisposable
    readonly List<(Type TeventType, TessagingConnection Connection)> _teventSubscriberRoutes = [];
    readonly Dictionary<Type, IReadOnlyList<TessagingConnection>> _teventSubscriberRouteCache = new();
 
-   TessagingRouter(ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance, ITaskRunner taskRunner, FatalFailures fatalFailures)
+   TessagingRouter(ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance, ITaskRunner taskRunner, FatalFailures fatalFailures)
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _typeMap = typeMap;
-      _serializer = serializer;
       _transportMessagePoster = transportMessagePoster;
       _endpointDiscoveryQueryTransport = endpointDiscoveryQueryTransport;
       _bestEffortStreamFactory = bestEffortStreamFactory;
@@ -246,7 +244,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
    async Task ConnectAsync(EndpointAddress remoteEndpointAddress, TessagingConnection? previouslyInstalledAtAddress, CancellationToken cancellationToken)
    {
 #pragma warning disable CA2000//We are passing this disposable into a collection that we track disposal for
-      var connection = new TessagingConnection(_tessagesInFlightTracker, remoteEndpointAddress, _serializer, _transportMessagePoster, _endpointDiscoveryQueryTransport, _bestEffortStreamFactory, _exactlyOnceStreamFactory, _taskRunner);
+      var connection = new TessagingConnection(_tessagesInFlightTracker, remoteEndpointAddress, _transportMessagePoster, _endpointDiscoveryQueryTransport, _bestEffortStreamFactory, _exactlyOnceStreamFactory, _taskRunner);
 #pragma warning restore CA2000
 
       //Peer memory is recorded on every advertisement fetch: first contact creates the peer, a re-fetch replaces its stored

@@ -20,7 +20,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    internal bool TakeRediscoveryRequest() => _bestEffortStream.TakeRediscoveryRequest();
 
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
-   readonly ITessagingSerializer _serializer;
    readonly ITransportMessagePoster _transportMessagePoster;
    readonly IEndpointInformationQueryTransport _endpointDiscoveryQueryTransport;
    readonly ITaskRunner _taskRunner;
@@ -32,7 +31,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
 
    internal TessagingConnection(ITessagesInFlightTracker tessagesInFlightTracker,
                                 EndpointAddress remoteAddress,
-                                ITessagingSerializer serializer,
                                 ITransportMessagePoster transportMessagePoster,
                                 IEndpointInformationQueryTransport endpointDiscoveryQueryTransport,
                                 BestEffortDeliveryStream.Factory bestEffortStreamFactory,
@@ -41,7 +39,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;
       RemoteAddress = remoteAddress;
-      _serializer = serializer;
       _transportMessagePoster = transportMessagePoster;
       _endpointDiscoveryQueryTransport = endpointDiscoveryQueryTransport;
       _taskRunner = taskRunner;
