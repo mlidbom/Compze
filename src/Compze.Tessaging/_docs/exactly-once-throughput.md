@@ -24,9 +24,10 @@ drive.
   tessage, since its sender has recorded it as delivered. MySQL's `innodb_flush_log_at_trx_commit = 2`, `sync_binlog = 0`
   with the binary log on, PostgreSQL's `synchronous_commit = off` and SQL Server's delayed durability each let a crash
   lose commits the server confirmed.
-- **A drive with power-loss protection,** as server drives and most cloud block storage have, has a commit on stable
-  media in a fraction of a millisecond. A consumer drive without it flushes its cache: about 1.5 ms on the desktop we
-  measured.
+- **What that wait costs depends on the storage.** A drive with power-loss protection, as server drives have, answers
+  it from its protected cache, in microseconds. Cloud storage confirms a write once it has replicated it: about half a
+  millisecond to a few. A consumer drive without power-loss protection flushes its cache: about 1.5 ms on the desktop
+  we measured.
 - **MySQL waits for the drive twice at each commit while its binary log is on,** as it is by default: for its redo log,
   and for its binary log. Without replication or recovery to a point in time, `disable_log_bin` leaves one wait, with
   no durability given up.
