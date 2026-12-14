@@ -312,12 +312,14 @@ What the prototype does simply, and a build would do properly:
 
 One thing found on the way, which partitions make matter more:
 
-- **A tessage waiting to be tried again holds one of the inbox's 20 places.** Twenty failing tessages of different
-  partitions, or twenty that gave up their place, stop the endpoint from handling anything else for as long as they are
-  retried, 5 minutes by default. A build should count the tries that run, not the tessages that wait between tries: the
-  waiting tessage still holds its partition, and nothing else. It is in today's code for `HandlingOrder.None`: marked
-  `bug:` at `Coordinator.HasCapacityFor`, and put to Magnus on topic `2d610459e2034c58a8c22291c1b58858` ("A tessage
-  waiting to be tried again holds one of the inbox's 20 places").
+- **A tessage waiting to be tried again holds one of the 20 that the inbox handles at once.** A tessage takes one of the
+  20 when the inbox starts handling it, and keeps it until it is handled or marked failed, also while it waits between
+  two tries, when none of its code runs. So twenty failing tessages of different partitions, or twenty whose handlers
+  chose `HandlingOrder.None`, stop the endpoint from handling anything else for as long as they are retried, 5 minutes
+  by default. A build should have a tessage take one of the 20 only while a try of it runs: while it waits, it still
+  holds its partition, and nothing else. It is in today's code for `HandlingOrder.None`: marked `bug:` at
+  `Coordinator.HasCapacityFor`, and put to Magnus on topic `2d610459e2034c58a8c22291c1b58858` ("A tessage waiting to be
+  tried again holds one of the inbox's 20 places").
 
 ## What it asks of the consumer
 
@@ -392,6 +394,32 @@ How it meets the rules on Compze's public API:
   and nothing about how the consumer's types are shaped.
 - **The framework's surface stays minimal:** one function. The convenience of a partitioner for each tessage type is the
   consumer's to build.
+
+## Building it, if Magnus says go
+
+A release of Compze.Tessaging, through compze-owner-rep's freeze, in two increments that each build clean and pass
+the suite:
+
+1. **The inbox's line keeps a queue for each place in the order,** with no change in what it does, and a tessage takes
+   one of the 20 only while a try of it runs.
+2. **The ordering partitioner:** the public API above, the dispatch rule, and what the documents say of the handling
+   order: `HandlingOrder`'s own documentation, [the tevent delivery model](../tevent-delivery-model.md) under
+   "Ordering", and the public page on delivery guarantees.
+
+What the specifications would hold, through the public API alone, beside
+`Given_an_exactly_once_endpoint_whose_handlers_give_up_their_place_in_the_handling_order`:
+
+- **Within a partition:** a tessage is handled once the one before it has been, while that one's handler waits, and
+  while its tries fail.
+- **Between partitions:** a tessage is handled while a tessage of another partition waits or fails.
+- **A declined tessage:** waits for a partitioned one ahead of it, and a partitioned one behind it waits for it.
+- **Marked failed:** the tessages of its partition behind it are then handled.
+- **The handlers' choices:** a tessage whose handlers all chose `HandlingOrder.None` isn't asked about, and a tevent
+  one of whose handlers keeps its place is partitioned.
+- **A partitioner that throws:** the tessage's tries fail with what it threw, and it is marked failed.
+- **A tessage the endpoint sends itself:** partitioned as any other, and held up by one of its partition whose sender
+  hasn't committed.
+- **A restart with partitions under way:** each partition's tessages are handled in the order they were admitted.
 
 ## What fits the model later
 
