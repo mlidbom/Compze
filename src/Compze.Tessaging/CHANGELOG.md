@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.54.0-alpha
+## 0.54.1-alpha
 
 - **An exactly-once publish or send in an asynchronous unit of work holds no thread through its database writes again.**
   Since 0.53.0-alpha the outbox wrote the rows with synchronous commands as the unit of work prepared to commit. So the unit
@@ -20,6 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     commit.
   - **A failure to write them** still fails the unit of work's commit, with a `TransactionAbortedException`.
   - **The order is unchanged:** the receiver's stream is still locked only for the commit, which still decides the order.
+
+## 0.54.0-alpha
+
 - **A receiver redeployed without a tessage's type no longer stops its sender's exactly-once stream to it for good.** When
   a receiver had admitted a tessage whose answer was lost, to a crash or a broken connection, and came back with an
   advertisement that no longer takes the tessage's type, the sender stranded the tessage, never having recorded its
