@@ -134,8 +134,9 @@ creates them, and returns an <code>IDynamicTeventObservation</code>, which ends 
    public void Dispose() =&gt; _observation.Dispose();
 }
 </code></pre>
-<p>A dynamic observer observes the tevents committed after <code>ObserveTevents</code> returns. Either way of ending it drops what is
-queued for it and not yet started:</p>
+<p>A dynamic observer observes the tevents of every unit of work that commits after <code>ObserveTevents</code> returns. So a view that
+creates its observer, then reads what it shows, misses no change: what the read doesn't see, the observer observes.</p>
+<p>Either way of ending it drops what is queued for it and not yet started:</p>
 <ul>
 <li><strong>Disposing doesn't wait</strong> for a call that is already running, so a view disposed on its UI thread can't deadlock
 with an observer that waits for that thread. Waiting for the observers, below, and stopping the engine or the
