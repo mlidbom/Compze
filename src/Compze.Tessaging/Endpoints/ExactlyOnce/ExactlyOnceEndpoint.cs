@@ -86,10 +86,11 @@ public class ExactlyOnceEndpoint : Endpoint
       _cancelTheWorkWhenAskedToHandOver = new CancellationTokenSource();
       var stopWatching = _stopWatchingForAnAsk.Token;
       //Never cancelled before it runs, which would fault the stop's join of it: it ends by its own token.
-      //review: The stop that HandOverOnceAskedAsync starts, and leaves running, keeps this TransactionScope as its current one, and
-      //   outlives it: once the scope has completed, reading Transaction.Current anywhere in the stop's own flow, outside the scopes its
-      //   phases and its hand-over begin, throws InvalidOperationException ("The current TransactionScope is already complete").
-      //   Nothing reads it there now. Starting the stop outside this scope would end the hazard.
+      //bug: The stop that HandOverOnceAskedAsync starts, and leaves running, keeps this TransactionScope as its current one, and
+      //   outlives it: the stop runs with a completed scope as its ambient one. Reading Transaction.Current anywhere in the stop's own
+      //   flow, outside the scopes its phases and its hand-over begin, throws InvalidOperationException ("The current TransactionScope
+      //   is already complete"); nothing reads it there now. Start the stop outside this scope: in the release that makes the
+      //   taggregate stores' writes asynchronous (compze-owner-rep, 2026-12-14).
       _watchingForAnAsk = Task.Run(() => TransactionScopeCe.SuppressAmbientAsync(() => HandOverOnceAskedAsync(stopWatching)), CancellationToken.None);
    }
 
