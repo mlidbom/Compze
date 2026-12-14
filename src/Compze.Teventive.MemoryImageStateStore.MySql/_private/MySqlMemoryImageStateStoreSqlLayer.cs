@@ -142,44 +142,76 @@ partial class MySqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    public void Write(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted) =>
       _connectionPool.UseConnection(connection =>
       {
-         var needsAdmission = true;
-         foreach(var row in saved)
-            connection.UseCommand(command =>
-            {
-               command.SetCommandText($"""
-                  INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.ClassName}, {Schema.Snapshot})
-                  SELECT @{Schema.Id}, @{Schema.ClassName}, @{Schema.Snapshot} {(needsAdmission ? FromOwnedTables : "")}
-                  ON DUPLICATE KEY UPDATE {Schema.ClassName} = @{Schema.ClassName}, {Schema.Snapshot} = @{Schema.Snapshot};
-                  """).AddParameter(Schema.Id, row.Id.Value)
-                      .AddVarcharParameter(Schema.ClassName, Schema.ClassNameLength, row.ClassName)
-                      .AddParameter(Schema.Snapshot, MySqlDbType.LongText, row.Snapshot);
-               ExecuteWrite(command);
-            });
+         long? generationToAdmit = ownershipGeneration;
+         foreach(var row in saved) ExecuteWrite(command => TheUpsertOf(command, row, generationToAdmit));
+         foreach(var id in deleted) ExecuteWrite(command => TheDeleteOf(command, id, generationToAdmit));
+         if(generationToAdmit.HasValue) AssertOwnership();
 
-         foreach(var id in deleted)
-            connection.UseCommand(command =>
-            {
-               var admission = needsAdmission ? $"AND EXISTS (SELECT 1 {FromOwnedTables})" : "";
-               command.SetCommandText($"DELETE FROM {Schema.TaggregateTable} WHERE {Schema.Id} = @{Schema.Id} {admission};")
-                      .AddParameter(Schema.Id, id.Value);
-               ExecuteWrite(command);
-            });
-
-         if(needsAdmission) AssertOwnership();
-
-         void ExecuteWrite(MySqlCommand command)
+         void ExecuteWrite(Func<MySqlCommand, MySqlCommand> write)
          {
-            if(needsAdmission) command.AddParameter("expectedGeneration", ownershipGeneration);
-            var affected = command.ExecuteNonQuery();
-            //Zero can mean either a stale generation or an admitted write that changed nothing.
-            if(needsAdmission && affected == 0) AssertOwnership();
-            needsAdmission = false;
+            var affected = connection.UseCommand(command => write(command).ExecuteNonQuery());
+            if(MayHaveBeenRefused(generationToAdmit, affected)) AssertOwnership();
+            generationToAdmit = null;
          }
 
-         void AssertOwnership() => connection.UseCommand(command =>
+         void AssertOwnership()
          {
-            command.SetCommandText($"SELECT 1 {FromOwnedTables}").AddParameter("expectedGeneration", ownershipGeneration);
-            if(command.ExecuteScalar() is null) throw new InvalidOperationException(Schema.OwnershipLost);
-         });
+            if(connection.UseCommand(command => TheCheckOfOwnership(command, ownershipGeneration).ExecuteScalar()) is null) throw new InvalidOperationException(Schema.OwnershipLost);
+         }
       });
+
+   public async Task WriteAsync(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted)
+   {
+      long? generationToAdmit = ownershipGeneration;
+      foreach(var row in saved) await ExecuteWriteAsync(command => TheUpsertOf(command, row, generationToAdmit)).caf();
+      foreach(var id in deleted) await ExecuteWriteAsync(command => TheDeleteOf(command, id, generationToAdmit)).caf();
+      if(generationToAdmit.HasValue) await AssertOwnershipAsync().caf();
+
+      async Task ExecuteWriteAsync(Func<MySqlCommand, MySqlCommand> write)
+      {
+         var affected = await _connectionPool.UseCommandAsync(async command => await write(command).ExecuteNonQueryAsync().caf()).caf();
+         if(MayHaveBeenRefused(generationToAdmit, affected)) await AssertOwnershipAsync().caf();
+         generationToAdmit = null;
+      }
+
+      async Task AssertOwnershipAsync()
+      {
+         if(await _connectionPool.UseCommandAsync(async command => await TheCheckOfOwnership(command, ownershipGeneration).ExecuteScalarAsync().caf()).caf() is null)
+            throw new InvalidOperationException(Schema.OwnershipLost);
+      }
+   }
+
+   ///<summary>Whether a write that admits itself for <paramref name="generationToAdmit"/>, if given, and changed <paramref name="affected"/><br/>
+   /// rows may have been refused: zero can mean either a stale generation or an admitted write that changed nothing.</summary>
+   static bool MayHaveBeenRefused(long? generationToAdmit, int affected) => generationToAdmit.HasValue && affected == 0;
+
+   ///<summary>The upsert of <paramref name="row"/>, admitted only for <paramref name="generationToAdmit"/>, if given, as the first write of a<br/>
+   /// unit of work's is: holding admission until the transaction ends.</summary>
+   static MySqlCommand TheUpsertOf(MySqlCommand command, TaggregateRowToSave row, long? generationToAdmit) =>
+      Admitting(command.SetCommandText($"""
+                          INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.ClassName}, {Schema.Snapshot})
+                          SELECT @{Schema.Id}, @{Schema.ClassName}, @{Schema.Snapshot} {(generationToAdmit.HasValue ? FromOwnedTables : "")}
+                          ON DUPLICATE KEY UPDATE {Schema.ClassName} = @{Schema.ClassName}, {Schema.Snapshot} = @{Schema.Snapshot};
+                          """)
+                       .AddParameter(Schema.Id, row.Id.Value)
+                       .AddVarcharParameter(Schema.ClassName, Schema.ClassNameLength, row.ClassName)
+                       .AddParameter(Schema.Snapshot, MySqlDbType.LongText, row.Snapshot),
+                generationToAdmit);
+
+   ///<summary>The delete of the row of <paramref name="id"/>, admitted as <see cref="TheUpsertOf"/>'s upsert is.</summary>
+   static MySqlCommand TheDeleteOf(MySqlCommand command, EntityId id, long? generationToAdmit)
+   {
+      var admission = generationToAdmit.HasValue ? $"AND EXISTS (SELECT 1 {FromOwnedTables})" : "";
+      return Admitting(command.SetCommandText($"DELETE FROM {Schema.TaggregateTable} WHERE {Schema.Id} = @{Schema.Id} {admission};")
+                              .AddParameter(Schema.Id, id.Value),
+                       generationToAdmit);
+   }
+
+   static MySqlCommand Admitting(MySqlCommand write, long? generationToAdmit) =>
+      generationToAdmit is {} generation ? write.AddParameter("expectedGeneration", generation) : write;
+
+   ///<summary>The query that finds a row only while this memory image owns the tables, as of <paramref name="ownershipGeneration"/>, and holds<br/>
+   /// admission until the transaction ends.</summary>
+   static MySqlCommand TheCheckOfOwnership(MySqlCommand command, long ownershipGeneration) =>
+      command.SetCommandText($"SELECT 1 {FromOwnedTables}").AddParameter("expectedGeneration", ownershipGeneration);
 }

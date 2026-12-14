@@ -126,6 +126,14 @@ storage holds it until disposed.** The lock is the one an exactly-once endpoint 
 are dispatched: an update or an insert of each changed or added taggregate's row, and a delete of each deleted one's.
 They commit, or roll back, with the transaction, whose decision the database's commit is.
 
+**An asynchronous unit of work writes them asynchronously instead, just before it commits** (`AsyncWorkBeforeCommit`), so
+that its caller's thread isn't held through the writes, and callers awaiting several units of work together have them run
+together. The unit of work's other participants that write there, such as Tessaging's outbox, write in the order they
+enlisted in, as they would at phase 0, and every lock a write takes is held through the commit. The transaction can roll
+back meanwhile, as at its timeout: the database rolls the rows back, and the store rolls its part back only once the
+asynchronous write has ended. A store kept in files still writes at phase 0, under the transaction's lock, which nothing
+interrupts: its prepared write, temporary files and a durable participant, isn't one a rollback undoes by itself.
+
 - **No lock in the database for a taggregate:** the unit of work holds each taggregate's lock in memory, and the memory
   image holding the tables' lock is the only one that writes them, so no other transaction writes the same row meanwhile.
   At read committed, which Compze's transactions use, two units of work writing different rows wait for nothing of each

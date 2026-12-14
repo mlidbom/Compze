@@ -158,34 +158,56 @@ partial class MsSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
    public void Write(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted) =>
       _connectionPool.UseConnection(connection =>
       {
-         var needsAdmission = true;
-         foreach(var row in saved)
-            connection.UseCommand(command => Execute(command.SetCommandText($"""
-                                                                     UPDATE {Schema.TaggregateTable} SET {Schema.ClassName} = @{Schema.ClassName}, {Schema.Snapshot} = @{Schema.Snapshot}
-                                                                     WHERE {Schema.Id} = @{Schema.Id};
-                                                                     IF @@ROWCOUNT = 0
-                                                                        INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.ClassName}, {Schema.Snapshot})
-                                                                        VALUES (@{Schema.Id}, @{Schema.ClassName}, @{Schema.Snapshot});
-                                                                     """)
-                                                    .AddParameter(Schema.Id, row.Id.Value)
-                                                    .AddNVarcharParameter(Schema.ClassName, Schema.ClassNameLength, row.ClassName)
-                                                    .AddNVarcharMaxParameter(Schema.Snapshot, row.Snapshot)));
-         foreach(var id in deleted)
-            connection.UseCommand(command => Execute(command.SetCommandText($"DELETE FROM {Schema.TaggregateTable} WHERE {Schema.Id} = @{Schema.Id};")
-                                                    .AddParameter(Schema.Id, id.Value)));
-         if(needsAdmission) connection.UseCommand(command => Execute(command));
+         long? generationToAdmit = ownershipGeneration;
+         foreach(var row in saved) ExecuteWrite(command => TheUpsertOf(command, row));
+         foreach(var id in deleted) ExecuteWrite(command => TheDeleteOf(command, id));
+         if(generationToAdmit.HasValue) ExecuteWrite(command => command);
 
-         void Execute(SqlCommand command)
+         void ExecuteWrite(Func<SqlCommand, SqlCommand> write)
          {
-            if(needsAdmission)
-            {
-#pragma warning disable CA2100 //review: Puts the ownership check, built from constants, before the SQL the command already has, which this sql layer wrote: every value is a parameter.
-               command.CommandText = CheckOwnership + command.CommandText;
-#pragma warning restore CA2100
-               command.AddParameter("expectedGeneration", ownershipGeneration);
-               needsAdmission = false;
-            }
-            command.ExecuteNonQuery();
+            connection.UseCommand(command => Admitting(write(command), generationToAdmit).ExecuteNonQuery());
+            generationToAdmit = null;
          }
       });
+
+   public async Task WriteAsync(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted)
+   {
+      long? generationToAdmit = ownershipGeneration;
+      foreach(var row in saved) await ExecuteWriteAsync(command => TheUpsertOf(command, row)).caf();
+      foreach(var id in deleted) await ExecuteWriteAsync(command => TheDeleteOf(command, id)).caf();
+      if(generationToAdmit.HasValue) await ExecuteWriteAsync(command => command).caf();
+
+      async Task ExecuteWriteAsync(Func<SqlCommand, SqlCommand> write)
+      {
+         await _connectionPool.UseCommandAsync(async command => await Admitting(write(command), generationToAdmit).ExecuteNonQueryAsync().caf()).caf();
+         generationToAdmit = null;
+      }
+   }
+
+   static SqlCommand TheUpsertOf(SqlCommand command, TaggregateRowToSave row) =>
+      command.SetCommandText($"""
+                              UPDATE {Schema.TaggregateTable} SET {Schema.ClassName} = @{Schema.ClassName}, {Schema.Snapshot} = @{Schema.Snapshot}
+                              WHERE {Schema.Id} = @{Schema.Id};
+                              IF @@ROWCOUNT = 0
+                                 INSERT INTO {Schema.TaggregateTable} ({Schema.Id}, {Schema.ClassName}, {Schema.Snapshot})
+                                 VALUES (@{Schema.Id}, @{Schema.ClassName}, @{Schema.Snapshot});
+                              """)
+             .AddParameter(Schema.Id, row.Id.Value)
+             .AddNVarcharParameter(Schema.ClassName, Schema.ClassNameLength, row.ClassName)
+             .AddNVarcharMaxParameter(Schema.Snapshot, row.Snapshot);
+
+   static SqlCommand TheDeleteOf(SqlCommand command, EntityId id) =>
+      command.SetCommandText($"DELETE FROM {Schema.TaggregateTable} WHERE {Schema.Id} = @{Schema.Id};")
+             .AddParameter(Schema.Id, id.Value);
+
+   ///<summary><paramref name="write"/>, admitted only for <paramref name="generationToAdmit"/>, if given, as the first write of a unit of<br/>
+   /// work's is: the ownership check it then begins with holds admission until the transaction ends.</summary>
+   static SqlCommand Admitting(SqlCommand write, long? generationToAdmit)
+   {
+      if(generationToAdmit is not {} generation) return write;
+#pragma warning disable CA2100 //review: Puts the ownership check, built from constants, before the SQL the command already has, which this sql layer wrote: every value is a parameter.
+      write.CommandText = CheckOwnership + write.CommandText;
+#pragma warning restore CA2100
+      return write.AddParameter("expectedGeneration", generation);
+   }
 }

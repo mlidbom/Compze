@@ -27,7 +27,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 /// persistence layer, with an index of the vocabs by question. Each memory image is a container of its own on the database, as each<br/>
 /// start of an application is, one after the other. The snapshots are written with Compze's serializer of snapshots, which the<br/>
 /// testing container registers.</summary>
-public class Given_a_memory_image_state_store_kept_in_the_domain_database : UniversalTestBase
+public partial class Given_a_memory_image_state_store_kept_in_the_domain_database : UniversalTestBase
 {
    const string DomainDatabase = "memory-image-state-store-in-tables";
 
