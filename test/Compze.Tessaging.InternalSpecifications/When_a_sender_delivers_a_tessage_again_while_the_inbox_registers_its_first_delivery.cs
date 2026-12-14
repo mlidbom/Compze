@@ -70,7 +70,9 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       (FirstId, SuccessorId) = (firstId, successorId);
       await OpenTheReceiversInboxAsync();
 
-      var firstDelivery = DeliverAsync(first, firstId, sequenceNumber: 1);
+      //Off this thread: the first delivery may run synchronously all the way into its commit, where the hold of an observed
+      //tevent blocks the thread it runs on, and this thread must go on to wait for it there.
+      var firstDelivery = Task.Run(() => DeliverAsync(first, firstId, sequenceNumber: 1));
       await _whereTheFirstDeliverysAdmissionHasCommitted.AwaitQueueLengthEqualToAsync(1);
       //Told the inbox has the tessage already, the sender goes on to the next.
       var redeliveryThenTheSuccessor = Task.Run(async () =>
