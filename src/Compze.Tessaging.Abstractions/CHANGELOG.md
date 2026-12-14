@@ -4,11 +4,13 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.26.0-alpha
+## 0.26.1-alpha
 
 - **The documentation of the tevent publishers and the tommand senders says when the durable rows are written:** as the
   caller's unit of work commits, not as the tessage is published or sent, and that the cancellation token covers the
   participating handlers and the wait for a receiver, not the write. Compze.Tessaging made that change.
+
+## 0.26.0-alpha
 
 - Compze.Threading now releases independently of Compze.Threading.Interprocess. If you also use Interprocess, pair its 0.28.0-alpha release with Threading 0.28.0.
 - **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.17.0-alpha (was 0.16.0-alpha), Compze.Internals.SystemCE 0.36.0-internal (was 0.35.0-internal), Compze.Threading 0.28.0 (was 0.27.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
