@@ -59,8 +59,10 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
    [PCT] public async Task OneAfterAnother_sends_exactly_once_tommands_through_to_the_remote_handler_at_60_a_second_on_MySql_480_on_PgSql_and_350_on_MsSql() =>
       await RunScenarioAsync(TessageKind.Tommand, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 60, pgSql: 480, msSql: 350));
 
-   [PCT] public async Task FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_180_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all() =>
-      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 180, pgSql: 1400, msSql: 1300), pairs: 4);
+   //MySQL's limit is 150, not two thirds of the 265 first measured: on MySQL97Durable four pairs measured 185 to 263 a second, 233 at the
+   //median (2026-12-14), and 180 left a slow round no margin.
+   [PCT] public async Task FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_150_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all() =>
+      await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 150, pgSql: 1400, msSql: 1300), pairs: 4);
 
    ///<summary>How long the timed tessages take at exactly the fact's limit.</summary>
    const double SecondsTheLimitAllows = 0.5;
