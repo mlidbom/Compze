@@ -28,8 +28,8 @@ tessage belongs to, or declines the tessage.
   as they are. That is what lets the guarantee hold by the constructions it holds by today.
 - **`HandlingOrder` stays as it is,** with its two members. A handler still chooses only whether its tessages keep
   their place. The partitioner says what the place is in: the tessage's partition, or else the endpoint's whole order.
-- **The public API it adds is one method on the endpoint's builder, one override on its declaration, and one value
-  type.** The consumer's tessage types carry nothing.
+- **The public API it adds is one method on the endpoint's builder and one value type.** The consumer's tessage types
+  carry nothing.
 
 ## The question
 
@@ -125,12 +125,12 @@ The endpoint declares one function. It is asked about every tessage that keeps i
 null for "not mine".
 
 ```csharp
-protected override OrderingPartitionId? OrderingPartitionOf(IExactlyOnceTessage tessage) => tessage switch
+endpoint.PartitionTheHandlingOrderBy(tessage => tessage switch
 {
    IOrderTevent tevent => tevent.TaggregateId,
    ShipOrder tommand   => tommand.OrderId,
    _                   => null
-};
+});
 ```
 
 - **For it: which rule wins is the consumer's code, in plain sight.** The arms of a `switch` are tried in the order
@@ -252,8 +252,16 @@ coordinator's lock, over the line and the set of executing tessages, which chang
   is ahead of it in the line or executes, and no unpartitioned tessage that keeps its place is ahead of it or executes.
   A partition's tessages enter the line in admission order, as every tessage does today, so they are handled in that
   order, one at a time.
-- **How the line gets its order: unchanged.** Part 1 relies on the line's order exactly as `AsAdmitted` does today, and
-  adds nothing that could disturb it.
+- **How the line gets its order: unchanged, and with it a gap that today's code has.** Part 1 relies on the line's order
+  exactly as `AsAdmitted` does today, and adds nothing that could disturb it. Walking it showed that the line's order
+  holds by timing, not by construction: an arriving tessage is saved in a transaction that commits, and only then takes
+  its place in the line (`Inbox.RegistrationOfArrivingTessages.RegisterAsync`). If the sender's connection breaks in
+  between, the sender delivers the tessage again, is told the inbox has it, and delivers the next, which can take its
+  place first. It is rare, and not reproduced. A tessage the endpoint sends itself has no such gap: it reserves its place
+  inside the transaction that admits it. Put to Magnus on topic `09d3cbd7b33c43d99310123b5a80273a` ("An arriving tessage
+  can be handled before its predecessor: a gap between admission and the line"), and taken by compze-owner-rep, whose
+  haigent arriving-tessage-keeps-its-place fixes it. Order per key needs that fix as much as `AsAdmitted` does, and no
+  more.
 - **Failure and retry.** A tessage executes from its dispatch until it is handled or marked failed, its waits between
   tries included. So a failing tessage holds its partition for as long as it is retried, and no other.
 - **Marked failed.** Marking a tessage failed releases its place, as today: its partition goes on with the tessages
@@ -307,7 +315,9 @@ One thing found on the way, which partitions make matter more:
 - **A tessage waiting to be tried again holds one of the inbox's 20 places.** Twenty failing tessages of different
   partitions, or twenty that gave up their place, stop the endpoint from handling anything else for as long as they are
   retried, 5 minutes by default. A build should count the tries that run, not the tessages that wait between tries: the
-  waiting tessage still holds its partition, and nothing else.
+  waiting tessage still holds its partition, and nothing else. It is in today's code for `HandlingOrder.None`: marked
+  `bug:` at `Coordinator.HasCapacityFor`, and put to Magnus on topic `2d610459e2034c58a8c22291c1b58858` ("A tessage
+  waiting to be tried again holds one of the inbox's 20 places").
 
 ## What it asks of the consumer
 
@@ -346,9 +356,11 @@ namespace Compze.Tessaging.TessageBus;
 ///in the order the endpoint's inbox admitted them.
 public readonly struct OrderingPartitionId : IEquatable<OrderingPartitionId>
 {
+   public static OrderingPartitionId FromGuid(Guid id);
+   public static OrderingPartitionId FromEntityId(EntityId id);
+   public static OrderingPartitionId Named(string name);
    public static implicit operator OrderingPartitionId(Guid id);
    public static implicit operator OrderingPartitionId(EntityId id);
-   public static OrderingPartitionId Named(string name);
 }
 ```
 
@@ -358,17 +370,15 @@ public sealed class ExactlyOnceEndpointBuilder
    ///Declares the endpoint's ordering partitioner. Declared at most once.
    public ExactlyOnceEndpointBuilder PartitionTheHandlingOrderBy(Func<IExactlyOnceTessage, OrderingPartitionId?> orderingPartitionOf);
 }
-
-public abstract class ExactlyOnceEndpointDeclaration<TIdentity>
-{
-   ///Override to declare the endpoint's ordering partitioner: the ordering partition of a tessage, or null.
-   protected virtual OrderingPartitionId? OrderingPartitionOf(IExactlyOnceTessage tessage) => null;
-}
 ```
 
+- **Declared on the builder,** which an endpoint's declaration reaches in its `Declare` override. An override of its own on
+  the declaration, beside `RetryPolicy`, can come when someone misses it.
 - **A value type of its own for the partition's id,** rather than any object with equality: an object without value
   equality would put every tessage in a partition of its own, and give up the order silently.
 - **The conversions from `Guid` and `EntityId`** let the arms of the `switch` above return a taggregate's id as it is.
+  `FromGuid` and `FromEntityId` are the same by sname, as .NET's design rules ask of a conversion. `Named` is for a thing
+  with no `Guid` for an id, and for a partition that is no one thing's.
 - **`HandlingOrder`'s documentation changes,** not its members: `AsAdmitted` is in order within the tessage's ordering
   partition, which is the endpoint's whole order unless a partitioner names another.
 - **Nothing is spent where no partitioner is declared:** no tessage is read early, and the dispatch decision is
@@ -398,7 +408,16 @@ Not designed here, and nothing above stands in their way.
 
 Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
 
-1. **Where the key comes from:** one partitioner that may decline, form 2. Recommended.
+1. **Where the key comes from:** one partitioner that may decline, form 2. Recommended. Topic
+   `239b86b159494c34bbd2c119f2d32b62` ("Order per key: one partitioner that may decline, your alternative?").
 2. **How partitioned and unpartitioned tessages interleave:** an unpartitioned tessage keeps its place among them all,
-   B. Recommended.
+   B. Recommended. Topic `5fd508ab534a43e88388f7257605075c` ("Order per key: does a tessage with no key wait for the
+   keyed ones?").
 3. **Whether to build it,** with the public API above: after the measurements.
+
+Found on the way, in today's code, each on a topic of its own:
+
+- **An arriving tessage can be handled before its predecessor:** topic `09d3cbd7b33c43d99310123b5a80273a`, taken by
+  compze-owner-rep. See "How the line gets its order" above.
+- **A tessage waiting to be tried again holds one of the inbox's 20 places:** topic `2d610459e2034c58a8c22291c1b58858`.
+  See "The mechanism" above.
