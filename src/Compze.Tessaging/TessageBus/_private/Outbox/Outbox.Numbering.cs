@@ -22,7 +22,6 @@ partial class Outbox
 
       readonly ITessageStorage _storage;
       readonly ITessagesInFlightTracker _tessagesInFlightTracker;
-      readonly ITessagingSerializer _serializer;
       readonly IThreadShared<Rounds> _rounds = IThreadShared.New(new Rounds());
       readonly AutoResetEvent _wake = new(false);
       readonly CancellationTokenSource _stopping = new();
@@ -37,11 +36,10 @@ partial class Outbox
          internal readonly Dictionary<EndpointId, TessagingConnection.ExactlyOnceDeliveryStream> Streams = [];
       }
 
-      internal Numbering(ITessageStorage storage, ITessagesInFlightTracker tessagesInFlightTracker, ITessagingSerializer serializer)
+      internal Numbering(ITessageStorage storage, ITessagesInFlightTracker tessagesInFlightTracker)
       {
          _storage = storage;
          _tessagesInFlightTracker = tessagesInFlightTracker;
-         _serializer = serializer;
       }
 
       ///<summary>A unit of work committed rows with no sequence number: a round is due. Once the numbering has stopped, the rows wait for<br/>
@@ -119,7 +117,8 @@ partial class Outbox
 #pragma warning restore VSTHRD002
             var tessages = numbered.Select(it => (it.ReceiverId, Tessage: new TransportTessage.OutGoing(it.Tessage.TypeId,
                                                                                                          it.Tessage.SerializedTessage,
-                                                                                                         _serializer.DeserializeTessage(it.Tessage.TypeId.Type, it.Tessage.SerializedTessage),
+                                                                                                         //Nothing on the exactly-once path reads the deserialized tessage: the wire carries the body.
+                                                                                                         null!,
                                                                                                          it.Tessage.TessageId,
                                                                                                          it.Tessage.DeliveryStreamSequenceNumber))).ToList();
             _rounds.Locked(it =>

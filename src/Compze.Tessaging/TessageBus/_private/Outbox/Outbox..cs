@@ -33,7 +33,7 @@ partial class Outbox : IOutbox
                                   .CreatedBy((ITessagingRouter tessagingRouter, ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering)
                                                 => new Outbox(tessagingRouter, tessageStorage, peerRegistry, handlerAvailability, numbering)));
       //wip: the counter-lock study's prototype: the outbox's numbering, which the outbox wakes and the delivery streams take their tessages from.
-      registrar.Register(Singleton.For<Numbering>().CreatedBy((ITessageStorage tessageStorage, ITessagesInFlightTracker tessagesInFlightTracker, ITessagingSerializer serializer) => new Numbering(tessageStorage, tessagesInFlightTracker, serializer)));
+      registrar.Register(Singleton.For<Numbering>().CreatedBy((ITessageStorage tessageStorage, ITessagesInFlightTracker tessagesInFlightTracker) => new Numbering(tessageStorage, tessagesInFlightTracker)));
       //Wiring the outbox is what wires the endpoint's exactly-once tevent delivery: the outbox joins the delivery-leg set the IUnitOfWorkTeventPublisher routes through...
       registrar.Register(Singleton.ForSet<IExactlyOnceTeventDeliveryLeg>().CreatedBy((IOutbox outbox) => outbox));
       //...and what grants the router's connections their exactly-once delivery streams, backed by the outbox's storage: on an endpoint without the outbox this set is empty and connections carry no such stream (see TessagingConnection).

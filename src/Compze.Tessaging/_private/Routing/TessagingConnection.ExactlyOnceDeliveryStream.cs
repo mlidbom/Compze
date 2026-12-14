@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.Tessaging.Endpoints;
 using Compze.Internals.Logging;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Threading.ResourceAccess;
@@ -100,7 +101,8 @@ partial class TessagingConnection
          _connection._tessagesInFlightTracker.BeganLoadingExactlyOnceBacklog();
          //wip: the counter-lock study's prototype: registered before the backlog loads, so that what the numbering numbers from now on reaches
          //   the queue, and what it numbered before is in the backlog.
-         _numbering.Register(_connection.EndpointInformation.Id, this);
+         _registeredFor = _connection.EndpointInformation.Id;
+         _numbering.Register(_registeredFor, this);
          try { _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"ExactlyOnceDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop, ThreadPriority.BelowNormal); }
          catch
          {
@@ -286,9 +288,13 @@ partial class TessagingConnection
       static IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)> WithTheirPredecessors(IReadOnlyList<TransportTessage.OutGoing> batch, long predecessorOfTheFirst) =>
          [..batch.Select((tessage, index) => (tessage, index == 0 ? predecessorOfTheFirst : batch[index - 1].DeliveryStreamSequenceNumber._assert().NotNull().Value))];
 
+      ///<summary>The receiver the stream registered with the outbox's numbering for, as it started: none for a stream that never started,<br/>
+      /// such as one whose connection never learned who its endpoint is.</summary>
+      EndpointId? _registeredFor;
+
       public void Dispose()
       {
-         _numbering.Unregister(_connection.EndpointInformation.Id, this);
+         if(_registeredFor != null) _numbering.Unregister(_registeredFor, this);
          _signal.Dispose();
       }
    }
