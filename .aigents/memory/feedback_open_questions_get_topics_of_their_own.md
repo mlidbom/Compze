@@ -1,11 +1,11 @@
 ---
 name: feedback-open-questions-get-topics-of-their-own
-description: "Each significant open question, and each defect or regression found, goes to Magnus as a topic of its own, not only into a document, a report's list or a comment on another topic (Magnus 2026-12-02, 2026-12-14)."
+description: "Each significant open question, and each defect or regression found, goes to Magnus as a topic of its own, not only into a document, a report's list or a comment on another topic; a post never points him to a document for what he must know or answer (Magnus 2026-12-02, 2026-12-14)."
 metadata:
   node_type: memory
   type: feedback
   originSessionId: ec8451f0-ae6d-4751-9d66-499eb7898788
-  modified: 2026-12-02T21:39:40.325Z
+  modified: 2026-12-14T18:19:25.140Z
 ---
 
 When work turns up significant questions that need addressing, such as a design caveat or a limit that someone must
@@ -20,7 +20,13 @@ The same holds for a defect or regression found: Magnus, 2026-12-14, after compz
 0.53's lost asynchrony as a comment on the release's report topic: "When something like this is found, please make sure
 to create a topic for it, I don't want it just as a comment on something else."
 
-**Why:** he works through his topics, and does not come back to documents.
+Nor does a post point him to a document for what he must know or answer: Magnus, 2026-12-14, in the
+typermedia-tommand-validation hsession, after I had ended a post with "It is in the proposal as an open decision of
+its own": "Odds are close to 100% that I will never read that document. Keep things I need to know and respond to in
+the topics. On executive summary level."
+
+**Why:** he works through his topics, and does not come back to documents. A design document is the aigent's own
+working record.
 
 **How to apply:** the document may still describe the question, for whoever reads the code later. The topic is what
 puts it to him. Link each to the topic of the work it came from ([[feedback_link_related_topics]]). My own reading of
