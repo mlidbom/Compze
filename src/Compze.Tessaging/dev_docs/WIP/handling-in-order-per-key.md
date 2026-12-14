@@ -9,7 +9,7 @@ Nothing of it is built on main, and nothing is built beyond a prototype without 
 - **Scope:** part 1 of the answer on that topic, handling per key at the receiver. Part 2, delivery per key, is judged
   only as far as the measurements show what limits a sender and receiver pair once part 1 is in place.
 - **The prototype,** enough to measure, is on the branch `in-order-per-key-prototype`.
-- **The measurements** are still to be made: the two sections that hold them say so.
+- **The measurements** are under "What it gains, measured", and what they say of part 2 under "Part 2".
 - **The decisions are Magnus's,** each on a topic of its own, listed at the end.
 
 ## The headline
@@ -30,6 +30,14 @@ tessage belongs to, or declines the tessage.
   their place. The partitioner says what the place is in: the tessage's partition, or else the endpoint's whole order.
 - **The public API it adds is one method on the endpoint's builder and one value type.** The consumer's tessage types
   carry nothing.
+- **What it gains, measured:** with a handler that takes 20 ms, `AsAdmitted` handles 48 tevents a second, and order per
+  key over many keys about 900, on PostgreSQL and on SQL Server: as many as `HandlingOrder.None`, with each key's order
+  kept. With a handler that does nothing it gains nothing: the pair's delivery is the limit then, at about 900 a second.
+- **Part 2 isn't what the numbers ask for.** After part 1 a pair is limited by its delivery stream, which delivers one
+  tessage at a time, not by its sequence counter: ten units of work publish to one pair two to three times as fast as
+  the stream delivers. Where the counter does limit, it limits `HandlingOrder.None` today as well: a handler that
+  publishes before it does its work holds the counter until it commits, so such handlers are handled one at a time,
+  whatever the order of handling.
 
 ## The question
 
@@ -260,8 +268,10 @@ coordinator's lock, over the line and the set of executing tessages, which chang
   place first. It is rare, and not reproduced. A tessage the endpoint sends itself has no such gap: it reserves its place
   inside the transaction that admits it. Put to Magnus on topic `09d3cbd7b33c43d99310123b5a80273a` ("An arriving tessage
   can be handled before its predecessor: a gap between admission and the line"), and taken by compze-owner-rep, whose
-  haigent arriving-tessage-keeps-its-place fixes it. Order per key needs that fix as much as `AsAdmitted` does, and no
-  more.
+  haigent arriving-tessage-keeps-its-place fixed it the same day: the inbox registers one tessage of a sender at a time,
+  from before its save until it is in the handling order and the observers' queues, so a redelivery is answered only
+  once the tessage has its place. Order per key needs that fix as much as `AsAdmitted` does, and no more: a tessage's
+  partition is found within that turn.
 - **Failure and retry.** A tessage executes from its dispatch until it is handled or marked failed, its waits between
   tries included. So a failing tessage holds its partition for as long as it is retried, and no other.
 - **Marked failed.** Marking a tessage failed releases its place, as today: its partition goes on with the tessages
@@ -319,7 +329,8 @@ One thing found on the way, which partitions make matter more:
   by default. A build should have a tessage take one of the 20 only while a try of it runs: while it waits, it still
   holds its partition, and nothing else. It is in today's code for `HandlingOrder.None`: marked `bug:` at
   `Coordinator.HasCapacityFor`, and put to Magnus on topic `2d610459e2034c58a8c22291c1b58858` ("A tessage waiting to be
-  tried again holds one of the inbox's 20 places").
+  tried again holds one of the inbox's 20 places"). On his go there, it is fixed as a Tessaging patch of its own, on the
+  branch `waiting-to-be-tried-again-frees-its-place-among-the-running-tries`.
 
 ## What it asks of the consumer
 
@@ -330,21 +341,128 @@ One thing found on the way, which partitions make matter more:
   one summary row. A deadlock's victim fails its try and is tried again.
 - **Every handler of a partitioned endpoint is in this,** not only the new ones: declaring a partitioner changes how
   the existing handlers of the tessages it names are run.
+- **A handler that publishes or sends exactly-once does so last.** Its unit of work holds its place in the delivery
+  stream to each receiver from the publish to its commit, so handlers that publish to one receiver line up from there.
+  One that publishes and then works is handled no faster in order per key than with `AsAdmitted`: see the measurements,
+  and part 2. `HandlingOrder.None` has the same limit today.
 
 ## What it gains, measured
 
-Still to be measured, with the exactly-once throughput performance test
-(`test/Compze.Tests.Performance.Internals/Tessaging/ExactlyOnce/`), on this machine's own database servers.
+### How
 
-What that test's first numbers say, from its own haigent, with a handler that does nothing: one pair gets about 35 to
-45 tessages a second through on MySQL, about 700 on PostgreSQL, and about 550 to 650 on SQL Server. Ten units of work
-publishing at once gain nothing over one, `HandlingOrder.None` gains little, and four pairs get 3 to 4 times one pair.
-So with a handler that does nothing, the pair's delivery is the limit, not the handling. The order of handling can only
-matter when handlers take time, which is what the measurements here vary.
+- **The prototype,** on the branch `in-order-per-key-prototype`, measured by `OrderOfHandlingThroughputMeasurements`, a
+  test class beside the exactly-once throughput performance test
+  (`test/Compze.Tests.Performance.Internals/Tessaging/ExactlyOnce/`). That test's own handler does nothing, and the
+  order of handling can only matter when handlers take time, so these rounds vary the handler's time.
+- **A round:** a Sender publishes exactly-once tevents to a Receiver, each in a unit of work of its own, ten units of
+  work at once, each key's tevents from one of them. The Receiver's handler waits a set time, as a handler that waits
+  for something outside its process does, and nothing else. A round is sized to take two to three seconds, and is timed
+  from the first publish to the Receiver's handling of the last tevent.
+- **Where:** both endpoints in one process, over named pipes, each with a database of its own, on this machine's own
+  database servers, through the local DbPool service, 2026-12-14.
+- **No engine waited for the disk at a commit:** PostgreSQL ran without synchronous commit, SQL Server with delayed
+  durability, and MySQL with `innodb_flush_log_at_trx_commit` 2 since 06:04 that morning. With the wait, the haigent
+  exactly-once-throughput-test measured a pair with a handler that does nothing at 35 to 45 a second on MySQL, and
+  PostgreSQL and SQL Server 15 to 25% slower than without.
+- **How sure:** one or two rounds for each figure. Two rounds of the same kind differ by up to about 15%, and a range
+  below is two rounds. MySQL's rounds were sized for 40 a second, and so lasted a fifth of a second: they are to be run
+  again, and its column is rough.
+- **Every round held the order:** the handler counted the tevents that reached it before the tevent of the same key
+  published before them, and the tevents handled at the same time as one the partitioner declined. Both counts were zero
+  in every round where the order of handling promises it.
+
+### Tevents handled a second, by the handler's time and the order of handling
+
+| The handler waits | Order of handling | PostgreSQL | SQL Server | MySQL |
+|---|---|---|---|---|
+| 0 ms | `AsAdmitted` | 850 to 1,060 | 900 | 560 |
+| | `None` | 810 to 910 | 950 | 440 |
+| | per key, 100 keys | 910 to 1,000 | 810 | 550 |
+| | `AsAdmitted`, with a partitioner that declines all | 730 to 810 | 1,030 | 700 |
+| 5 ms | `AsAdmitted` | 190 | 190 | 165 |
+| | per key, 100 keys | 710 to 830 | 1,030 | 530 |
+| 20 ms | `AsAdmitted` | 48 | 49 | 47 |
+| | `None` | 880 to 920 | 940 | 400 |
+| | per key, 100 keys | 880 to 910 | 960 | 490 |
+| | per key, 20 keys | 690 to 730 | 950 | 540 |
+| | per key, 4 keys | 193 | 196 | 189 |
+| | per key, 1 key | 48 | 48 | 46 |
+| 100 ms | `None` | 176 to 195 | 196 | 181 |
+| | per key, 100 keys | 171 to 197 | 197 | 171 |
+
+In the same rounds, the ten units of work published 1,700 to 2,900 tevents a second on PostgreSQL, 2,400 to 3,800 on
+SQL Server and 1,200 to 2,000 on MySQL: two to three times what was handled.
+
+### With tevents the partitioner declines
+
+Order per key over 100 keys, the handler waiting 20 ms, and some of the tevents declined by the partitioner, so that
+each keeps its place among all the others:
+
+| Declined | PostgreSQL | SQL Server | MySQL |
+|---|---|---|---|
+| none | 880 to 910 | 960 | 490 |
+| 1 in 100 | 700 | 680 | 460 |
+| 1 in 10 | 234 | 248 | 290 |
+
+### With a handler that publishes
+
+Order per key over 100 keys, the handler waiting 20 ms, and publishing an exactly-once tevent of its own to a third
+endpoint:
+
+| The handler publishes | PostgreSQL | SQL Server | MySQL |
+|---|---|---|---|
+| nothing | 880 to 910 | 960 | 490 |
+| once it has waited | 720 | 860 | 460 |
+| before it waits | 49 | 48 | 48 |
+| before it waits, with `AsAdmitted` | 47 | 48 | 44 |
+
+### What the numbers say
+
+- **With a handler that does nothing, the order of handling makes no difference.** All of them get what the pair
+  delivers through: about 900 tevents a second on PostgreSQL and SQL Server.
+- **With a handler that takes time, `AsAdmitted` handles one at a time:** 190 a second at 5 ms and 48 at 20 ms, on
+  every engine.
+- **Order per key over many keys handles as many as `HandlingOrder.None`,** which is what the pair delivers: 4 to 5
+  times `AsAdmitted` at 5 ms, and 18 to 20 times at 20 ms.
+- **With few keys it handles one at a time for each key:** as `AsAdmitted` with 1 key, 4 times that with 4.
+- **With slower handlers the inbox's 20 at once is the limit:** 171 to 197 a second at 100 ms, of the 200 that 20 at
+  once would give.
+- **Asking the partitioner costs nothing that shows:** the rounds with a partitioner that declines everything are within
+  the rounds' own spread of those without one.
+- **A declined tessage costs what it should:** each one waits for what is ahead of it and holds up what is behind. One
+  in 100 took about a quarter off, and one in 10 left 5 times `AsAdmitted`.
+- **A handler that publishes before it works gains nothing,** from order per key or from `HandlingOrder.None`: 48 a
+  second, as with `AsAdmitted`. One that publishes last loses a tenth to a fifth.
 
 ## Part 2, delivery per key, as far as the measurements judge it
 
-Still to be judged, from those measurements.
+Part 2 would give each key a delivery sequence of its own, so that publishing to different keys stops lining up on the
+pair's sequence counter. The measurements say where a pair is limited once part 1 is in place:
+
+- **The pair's delivery stream is the limit, once handling keeps up:** about 900 tevents a second on PostgreSQL and SQL
+  Server, whatever the order of handling.
+- **Its sequence counter is not:** ten units of work publish to one pair two to three times as fast as the stream
+  delivers.
+- **The stream delivers one tessage at a time,** and for each one the sender reads its predecessor, posts it and waits
+  for the answer, the receiver admits it in a transaction of its own, and the sender marks it received in another. On a
+  database that waits for the disk at each commit, that is two waits for the disk for each tessage, one after the
+  other.
+- **The counter limits in one case: a unit of work that publishes and then goes on working.** The outbox takes the
+  counter where the unit of work publishes, and holds it until the unit of work commits, which is what makes the
+  sequence order the commit order. Handlers that publish to one receiver so line up from their publish to their commit:
+  the 48 a second above. That is today's code, and limits `HandlingOrder.None` as much as order per key.
+
+So part 2 isn't what the numbers ask for. Two smaller changes would lift the two limits, each keeping the one stream
+for each pair, and the construction the guarantee holds by. Neither is designed or measured here:
+
+- **Delivering the stream's waiting tessages several at a time:** one exchange, one admitting transaction and one mark
+  for the lot, admitted in stream order as one. For the first limit.
+- **Taking the sequence at the end of the unit of work,** just before it commits, as the document database already
+  writes at the transaction's prepare: the counter is then held for the commit alone, and sequence order is still commit
+  order. For the second.
+
+Part 2 itself stands as compze-owner-rep judged it, large, and with one thing more: the key would have to be known to
+the sender, so it would be the publisher's, where part 1's is the receiver's.
 
 ## The public API it would add
 
@@ -441,7 +559,8 @@ Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
 2. **How partitioned and unpartitioned tessages interleave:** an unpartitioned tessage keeps its place among them all,
    B. Recommended. Topic `5fd508ab534a43e88388f7257605075c` ("Order per key: does a tessage with no key wait for the
    keyed ones?").
-3. **Whether to build it,** with the public API above: after the measurements.
+3. **Whether to build it,** with the public API above: on a topic of its own, with the measurements.
+4. **Whether the two limits found under part 2 are worth a study of their own:** on a topic of its own.
 
 Found on the way, in today's code, each on a topic of its own:
 
