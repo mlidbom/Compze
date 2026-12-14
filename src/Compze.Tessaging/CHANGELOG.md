@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.52.4-alpha
+
+- **A best-effort subscriber receives the tevents of a publisher's units of work in the order they committed, also when one is slow to complete after its commit.** A unit of work's best-effort tevents went into each subscriber's queue by its commit hooks, which run after its database has committed, so a unit of work that had waited for its lock could have its tevents delivered first. A unit of work now takes its place in each subscriber's queue as it prepares to commit, and its tevents are delivered once it has committed. A queue full at publish still fails the publish.
+- **Observers observe a unit of work's tevents in the order the units of work committed, also when one is slow to complete after its commit.** A unit of work's tevents were queued for its observers by its commit hooks, which run after its database has committed. A unit of work that had waited for its lock, such as one on the same taggregate, could commit and run its hooks first, and its tevents were then observed first. A unit of work now takes its place in each observer's queue as it prepares to commit, and its tevents are observed once it has committed.
+
 ## 0.52.3-alpha
 
 - **Tessages that keep failing no longer keep an exactly-once endpoint from handling others.** An endpoint's inbox runs at

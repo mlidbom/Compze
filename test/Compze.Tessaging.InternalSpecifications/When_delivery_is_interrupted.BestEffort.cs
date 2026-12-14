@@ -42,7 +42,9 @@ public partial class When_delivery_is_interrupted
       connection.StartDelivery();
       var queue = queues.For(Receiver.Id);
       queue.TryReserveSlot().Must().BeTrue();
-      queue.Enqueue(TransportTessage.OutGoing.Create(PublisherTevent.WrapTevent(new SequencedBestEffortTevent()), TessageId.New(), map, serializer)).Must().BeTrue();
+      var place = queue.TakeAPlace(TransportTessage.OutGoing.Create(PublisherTevent.WrapTevent(new SequencedBestEffortTevent()), TessageId.New(), map, serializer));
+      place.Must().NotBeNull();
+      queue.Commit(place!).Must().BeTrue();
       //The router's fatal-failure reporter is independent of the test hosts that provide the real transport.
       var fatal = new FatalFailures();
       Task? retiring = null;
@@ -139,7 +141,9 @@ public partial class When_delivery_is_interrupted
          var outgoing = TransportTessage.OutGoing.Create(tevent, TessageId.New(), map, serializer);
          queue.TryReserveSlot().Must().BeTrue();
          tracker.QueuedForBestEffortDelivery(outgoing, Receiver.Id);
-         queue.Enqueue(outgoing).Must().BeTrue();
+         var place = queue.TakeAPlace(outgoing);
+         place.Must().NotBeNull();
+         queue.Commit(place!).Must().BeTrue();
       }
    }
 

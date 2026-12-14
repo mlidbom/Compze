@@ -1,20 +1,20 @@
 ---
 name: reference-starting-a-fable-haigent
-description: "start_aigent takes no model; to start a Compze haigent on Fable (or another model), prepare its worktree with .claude/settings.local.json first and pass worktree"
+description: "Never pin a haigent's model in its worktree's .claude/settings.local.json; use start_aigent's model option once it has one, else ask cloyt-owner-rep how"
 metadata:
   node_type: memory
   type: reference
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-14T04:31:44.192Z
+  modified: 2026-12-14T06:38:45.623Z
 ---
 
-Peers' `start_aigent` has no model parameter (as of 2026-12-14). When Magnus asks for a Fable haigent, as on
-2026-12-14 for the in-order-per-key design study:
+Peers' `start_aigent` had no model parameter on 2026-12-14. For the Fable haigent Magnus asked for
+(in-order-per-key-design-study), I pinned Fable by writing `{"model": "claude-fable-5-2"}` to its worktree's
+`.claude/settings.local.json`, following cloyt-architect's memory `a-fable-haigent-for-judging-what-should-exist`.
 
-1. `git -C C:/Dev/Compze worktree add -b <name> C:/Dev/Compze.worktrees/<name> origin/main`
-2. in it: `sh .claude/attach-shared-claude-config.sessionstart-hook.sh`
-3. write `{"model": "claude-fable-5-2"}` to its `.claude/settings.local.json` (git ignores it)
-4. `start_aigent` with `worktree` set to that folder
-5. check: `grep -ho '"model":"[^"]*"'` over the transcript in `~/.claude/projects/C--Dev-Compze-worktrees-<name>/`
+The same day cloyt-owner-rep deleted that pin on Magnus's go (Cloyt topic 1d8e1552c7ad428db377cb45b8ec5ea0, "Settings pin
+fable?"). The haigent had stopped at the account's Fable limit, and the pin would put it back on Fable at every start,
+whatever model Magnus chose for it.
 
-The recipe is cloyt-architect's memory `a-fable-haigent-for-judging-what-should-exist` in the Cloyt repository.
+**How to apply:** don't pin a model by that file. Use `start_aigent`'s model option, which cloyt-owner-rep said is
+coming. Until it exists, ask cloyt-owner-rep how to start a haigent on a chosen model.

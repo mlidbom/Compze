@@ -13,6 +13,7 @@ using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging._private.Transport;
+using Compze.Threading.ResourceAccess;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
@@ -33,11 +34,12 @@ static class BestEffortTeventDeliveryRegistrar
 }
 
 ///<summary>The <see cref="IBestEffortTeventDeliveryLeg"/>: fans a published best-effort tevent out to the peer registry's<br/>
-/// remembered subscribers — never to whoever happens to be connected — by enqueueing it, on commit, into each subscriber's<br/>
-/// in-memory queue (<see cref="BestEffortTeventQueues"/>). A live subscriber's connection drains its queue immediately; a<br/>
+/// remembered subscribers — never to whoever happens to be connected — by taking its place, as its unit of work prepares to<br/>
+/// commit, in each subscriber's in-memory queue (<see cref="BestEffortTeventQueues"/>), where it is delivered once the unit of<br/>
+/// work has committed, in the order the units of work committed (<see cref="PublicationsOfAUnitOfWork"/>). A live subscriber's connection drains its queue immediately; a<br/>
 /// subscriber that is down accumulates its tessages in order and receives them on its return<br/>
 /// (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c> and <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
-class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
+partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
 {
    internal static void RegisterWith(IComponentRegistrar registrar)
       //Wiring the leg into the delivery-leg set is what makes the endpoint's IUnitOfWorkTeventPublisher route best-effort tevents across the wire.
@@ -51,6 +53,9 @@ class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly ITypeMap _typeMap;
    readonly ITessagingSerializer _serializer;
+
+   ///<summary>What each unit of work that has yet to complete publishes, by its transaction's local identifier.</summary>
+   readonly IThreadShared<Dictionary<string, PublicationsOfAUnitOfWork>> _uncommittedUnitsOfWork = IThreadShared.New(new Dictionary<string, PublicationsOfAUnitOfWork>());
 
    BestEffortTeventDeliveryLeg(IPeerRegistry peerRegistry, BestEffortTeventQueues queues, ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, BestEffortAttachments attachments)
    {
@@ -94,16 +99,7 @@ class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
 
          var envelope = SerializeForDelivery(wrappedTevent);
          this.Log().Debug($"Publishing best-effort tevent {envelope.TessageId} ({wrappedTevent.GetType().Name}) to {reservations.Count} subscriber peer(s)");
-         transaction.TransactionCompleted += (_, completion) =>
-         {
-            if(completion.Transaction._assert().NotNull().TransactionInformation.Status == TransactionStatus.Committed)
-            {
-               EnqueueOnCommit(envelope, reservations);
-               _attachments.CheckNewSubscribersOnCommit(attachmentNumber, wrapperType);
-            }
-            else
-               ReleaseReservations();
-         };
+         AddToTheUnitOfWork(transaction, new Publication(envelope, reservations, attachmentNumber, wrapperType));
       }
       catch
       {
@@ -121,13 +117,23 @@ class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
    TransportTessage.OutGoing SerializeForDelivery(IPublisherTevent<IRemotableTevent> wrappedTevent) =>
       TransportTessage.OutGoing.Create(wrappedTevent, TessageId.New(), _typeMap, _serializer);
 
-   void EnqueueOnCommit(TransportTessage.OutGoing envelope, List<BestEffortTeventQueues.PeerQueue> reservations)
+   ///<summary>Adds <paramref name="publication"/> to what the unit of work of <paramref name="transaction"/> publishes, after what it<br/>
+   /// published before.</summary>
+   void AddToTheUnitOfWork(Transaction transaction, Publication publication)
    {
-      foreach(var queue in reservations)
+      var aNewUnitOfWork = _uncommittedUnitsOfWork.Locked(PublicationsOfAUnitOfWork? (uncommittedUnitsOfWork) =>
       {
-         _tessagesInFlightTracker.QueuedForBestEffortDelivery(envelope, queue.PeerId);
-         if(!queue.Enqueue(envelope))
-            _tessagesInFlightTracker.DroppedBeforeDelivery(envelope, queue.PeerId);
-      }
+         var unitOfWork = transaction.TransactionInformation.LocalIdentifier;
+         if(uncommittedUnitsOfWork.TryGetValue(unitOfWork, out var publications))
+         {
+            publications.Add(publication);
+            return null;
+         }
+
+         uncommittedUnitsOfWork.Add(unitOfWork, publications = new PublicationsOfAUnitOfWork(this, unitOfWork, publication));
+         return publications;
+      });
+
+      aNewUnitOfWork?.EnlistInTheUnitOfWork();
    }
 }
