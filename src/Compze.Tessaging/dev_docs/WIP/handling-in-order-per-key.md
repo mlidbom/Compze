@@ -31,8 +31,9 @@ tessage belongs to, or declines the tessage.
 - **The public API it adds is one method on the endpoint's builder and one value type.** The consumer's tessage types
   carry nothing.
 - **What it gains, measured:** with a handler that takes 20 ms, `AsAdmitted` handles 48 tevents a second, and order per
-  key over many keys about 900, on PostgreSQL and on SQL Server: as many as `HandlingOrder.None`, with each key's order
-  kept. With a handler that does nothing it gains nothing: the pair's delivery is the limit then, at about 900 a second.
+  key over many keys about 900, on PostgreSQL and on SQL Server, and about 450 on MySQL: as many as
+  `HandlingOrder.None`, with each key's order kept. With a handler that does nothing it gains nothing: the pair's
+  delivery is the limit then.
 - **Part 2 isn't what the numbers ask for.** After part 1 a pair is limited by its delivery stream, which delivers one
   tessage at a time, not by its sequence counter: ten units of work publish to one pair two to three times as fast as
   the stream delivers. Where the counter does limit, it limits `HandlingOrder.None` today as well: a handler that
@@ -362,12 +363,11 @@ One thing found on the way, which partitions make matter more:
   database servers, through the local DbPool service, 2026-12-14.
 - **No engine waited for the disk at a commit:** PostgreSQL ran without synchronous commit, SQL Server with delayed
   durability, and MySQL with `innodb_flush_log_at_trx_commit` 2 since 06:04 that morning. With the wait, the haigent
-  exactly-once-throughput-test measured a pair with a handler that does nothing at 35 to 45 a second on MySQL, and
+  exactly-once-throughput-test measured a pair with a handler that does nothing at 75 to 85 a second on MySQL, and
   PostgreSQL and SQL Server 15 to 25% slower than without.
-- **How sure:** two rounds for each figure on PostgreSQL and SQL Server, and a range below is those two. Two rounds of
-  the same kind mostly differ by up to about 15%, and now and then by a third: the machine did other work meanwhile.
-  MySQL's rounds, one for each figure, were sized for 40 a second, and so lasted a fifth of a second: they are to be run
-  again, and its column is rough.
+- **How sure:** two rounds for each figure on PostgreSQL and SQL Server, and a range below is those two. MySQL has one
+  round for each. Two rounds of the same kind mostly differ by up to about 15%, and now and then by a third: the machine
+  did other work meanwhile.
 - **Every round held the order:** the handler counted the tevents that reached it before the tevent of the same key
   published before them, and the tevents handled at the same time as one the partitioner declined. Both counts were zero
   in every round where the order of handling promises it.
@@ -376,23 +376,23 @@ One thing found on the way, which partitions make matter more:
 
 | The handler waits | Order of handling | PostgreSQL | SQL Server | MySQL |
 |---|---|---|---|---|
-| 0 ms | `AsAdmitted` | 850 to 1,060 | 900 to 950 | 560 |
-| | `None` | 810 to 910 | 820 to 950 | 440 |
-| | per key, 100 keys | 910 to 1,000 | 810 to 930 | 550 |
-| | `AsAdmitted`, with a partitioner that declines all | 730 to 810 | 900 to 1,030 | 700 |
-| 5 ms | `AsAdmitted` | 190 | 165 to 190 | 165 |
-| | per key, 100 keys | 710 to 830 | 1,030 to 1,040 | 530 |
-| 20 ms | `AsAdmitted` | 48 | 48 to 49 | 47 |
-| | `None` | 880 to 920 | 630 to 940 | 400 |
-| | per key, 100 keys | 880 to 910 | 940 to 960 | 490 |
-| | per key, 20 keys | 690 to 730 | 900 to 950 | 540 |
+| 0 ms | `AsAdmitted` | 850 to 1,060 | 900 to 950 | 480 |
+| | `None` | 810 to 910 | 820 to 950 | 490 |
+| | per key, 100 keys | 910 to 1,000 | 810 to 930 | 490 |
+| | `AsAdmitted`, with a partitioner that declines all | 730 to 810 | 900 to 1,030 | 470 |
+| 5 ms | `AsAdmitted` | 190 | 165 to 190 | 180 |
+| | per key, 100 keys | 710 to 830 | 1,030 to 1,040 | 520 |
+| 20 ms | `AsAdmitted` | 48 | 48 to 49 | 46 |
+| | `None` | 880 to 920 | 630 to 940 | 470 |
+| | per key, 100 keys | 880 to 910 | 940 to 960 | 415 |
+| | per key, 20 keys | 690 to 730 | 900 to 950 | 520 |
 | | per key, 4 keys | 193 | 195 | 189 |
-| | per key, 1 key | 48 | 48 | 46 |
-| 100 ms | `None` | 176 to 195 | 196 | 181 |
-| | per key, 100 keys | 171 to 197 | 197 | 171 |
+| | per key, 1 key | 48 | 48 | 45 |
+| 100 ms | `None` | 176 to 195 | 196 | 195 |
+| | per key, 100 keys | 171 to 197 | 197 | 191 |
 
 In the same rounds, the ten units of work published 1,700 to 2,900 tevents a second on PostgreSQL, 2,300 to 3,900 on
-SQL Server and 1,200 to 2,000 on MySQL: two to three times what was handled.
+SQL Server and 1,300 to 1,800 on MySQL: two to three times what was handled.
 
 ### With tevents the partitioner declines
 
@@ -401,9 +401,9 @@ each keeps its place among all the others:
 
 | Declined | PostgreSQL | SQL Server | MySQL |
 |---|---|---|---|
-| none | 880 to 910 | 940 to 960 | 490 |
-| 1 in 100 | 700 | 680 to 770 | 460 |
-| 1 in 10 | 234 | 222 to 248 | 290 |
+| none | 880 to 910 | 940 to 960 | 415 |
+| 1 in 100 | 700 | 680 to 770 | 480 |
+| 1 in 10 | 234 | 222 to 248 | 277 |
 
 ### With a handler that publishes
 
@@ -411,29 +411,31 @@ The handler waiting 20 ms, and publishing an exactly-once tevent of its own to a
 
 | Order of handling | The handler publishes | PostgreSQL | SQL Server | MySQL |
 |---|---|---|---|---|
-| per key, 100 keys | nothing | 880 to 910 | 940 to 960 | 490 |
-| | once it has waited | 720 | 850 to 860 | 460 |
+| per key, 100 keys | nothing | 880 to 910 | 940 to 960 | 415 |
+| | once it has waited | 720 | 850 to 860 | 450 |
 | | before it waits | 49 | 48 to 49 | 48 |
-| `None` | nothing | 880 to 920 | 630 to 940 | 400 |
-| | once it has waited | 380 to 570 | 870 | |
-| | before it waits | 47 to 49 | 49 | |
-| `AsAdmitted` | before it waits | 47 | 47 to 48 | 44 |
+| `None` | nothing | 880 to 920 | 630 to 940 | 470 |
+| | once it has waited | 380 to 570 | 870 | 500 |
+| | before it waits | 47 to 49 | 49 | 44 |
+| `AsAdmitted` | before it waits | 47 | 47 to 48 | 38 |
 
 ### What the numbers say
 
 - **With a handler that does nothing, the order of handling makes no difference.** All of them get what the pair
-  delivers through: about 900 tevents a second on PostgreSQL and SQL Server.
+  delivers through: about 900 tevents a second on PostgreSQL and SQL Server, and about 480 on MySQL.
 - **With a handler that takes time, `AsAdmitted` handles one at a time:** 190 a second at 5 ms and 48 at 20 ms, on
   every engine.
 - **Order per key over many keys handles as many as `HandlingOrder.None`,** which is what the pair delivers: 4 to 5
-  times `AsAdmitted` at 5 ms, and 18 to 20 times at 20 ms.
+  times `AsAdmitted` at 5 ms, and 18 to 20 times at 20 ms. On MySQL, where the pair delivers half as much, 3 times and
+  9 to 11 times.
 - **With few keys it handles one at a time for each key:** as `AsAdmitted` with 1 key, 4 times that with 4.
 - **With slower handlers the inbox's 20 at once is the limit:** 171 to 197 a second at 100 ms, of the 200 that 20 at
   once would give.
 - **Asking the partitioner costs nothing that shows:** the rounds with a partitioner that declines everything are within
   the rounds' own spread of those without one.
 - **A declined tessage costs what it should:** each one waits for what is ahead of it and holds up what is behind. One
-  in 100 took about a quarter off, and one in 10 left 5 times `AsAdmitted`.
+  in 100 took about a quarter off where the pair delivers 900 a second, and nothing that shows on MySQL. One in 10 left
+  5 to 6 times `AsAdmitted`.
 - **A handler that publishes before it works gains nothing,** from order per key or from `HandlingOrder.None`: 47 to 49
   a second, as with `AsAdmitted`. One that publishes last loses a tenth on SQL Server, and on PostgreSQL a fifth to a
   half, in rounds that differed more than the others.
@@ -444,7 +446,8 @@ Part 2 would give each key a delivery sequence of its own, so that publishing to
 pair's sequence counter. The measurements say where a pair is limited once part 1 is in place:
 
 - **The pair's delivery stream is the limit, once handling keeps up:** about 900 tevents a second on PostgreSQL and SQL
-  Server, whatever the order of handling.
+  Server and about 480 on MySQL, whatever the order of handling. With a wait for the disk at each commit, 75 to 85 on
+  MySQL, by exactly-once-throughput-test's rounds.
 - **Its sequence counter is not:** ten units of work publish to one pair two to three times as fast as the stream
   delivers.
 - **The stream delivers one tessage at a time,** and for each one the sender reads its predecessor, posts it and waits
