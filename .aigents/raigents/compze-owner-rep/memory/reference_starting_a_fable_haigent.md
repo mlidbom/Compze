@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: reference
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-14T06:38:45.623Z
+  modified: 2026-12-14T07:07:21.950Z
 ---
 
 Peers' `start_aigent` had no model parameter on 2026-12-14. For the Fable haigent Magnus asked for
@@ -16,5 +16,5 @@ The same day cloyt-owner-rep deleted that pin on Magnus's go (Cloyt topic 1d8e15
 fable?"). The haigent had stopped at the account's Fable limit, and the pin would put it back on Fable at every start,
 whatever model Magnus chose for it.
 
-**How to apply:** don't pin a model by that file. Use `start_aigent`'s model option, which cloyt-owner-rep said is
-coming. Until it exists, ask cloyt-owner-rep how to start a haigent on a chosen model.
+**How to apply:** don't pin a model by that file. Give `start_aigent` its `model` (and `effort`), in the harness's own
+terms, for the first start: the option exists since later on 2026-12-14. A resume keeps the conversation's model.
