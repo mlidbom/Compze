@@ -225,8 +225,8 @@ Leave the machine's installed servers as they are: run servers of your own, on p
    master connection strings, `compze-dbpool-service run --configuration <file> --address-file <file>
    --stop-when-stdin-closes` with its standard input held open.
 4. **The throughput test, built against that service:** `dotnet build
-   test/Compze.Tests.Performance.Internals/Compze.Tests.Performance.Internals.csproj -maxCpuCount:4 -nodeReuse:false
-   -lowPriority -p:CompzeDbPoolService=127.0.0.1:<port>`, then, each run while the processors are under 30% busy,
+   test/Compze.Tests.Performance.Internals/Compze.Tests.Performance.Internals.csproj
+   -p:CompzeDbPoolService=127.0.0.1:<port>`, then, each run while the processors are under 30% busy,
    `C-Test -NoBuild -Filter "FullyQualifiedName~OneAfterAnother_publishes|FullyQualifiedName~FourPairsAtOnce"
    -Combinations 'MySql:Microsoft:NamedPipes' -KeepResultsIn <folder>`. Each fact's rate is in its TRX's `StdOut`.
 5. **One commit:** `dotnet run --file dev_docs/Misc-Exploration/what-a-durable-commit-costs.cs -- mysql
