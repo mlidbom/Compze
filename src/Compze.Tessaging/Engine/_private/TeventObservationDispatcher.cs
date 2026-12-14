@@ -126,8 +126,8 @@ sealed partial class TeventObservationDispatcher : IDisposable
    /// way, in the order they took their places in the queues there were, before it observes anything else: so it observes every unit of<br/>
    /// work that commits after this returns, and a unit of work that rolls back withdraws its place here too.</summary>
    ///<remarks>A unit of work's commit is under way from when it takes its places in the queues, as it prepares to commit, until its<br/>
-   /// transaction has completed. Its changes are made by then, such as a memory image's, which installs them as the transaction<br/>
-   /// commits: a read after this returns sees what it misses of a unit of work whose commit ended before.</remarks>
+   /// transaction has completed. One whose commit ended before has made its changes, in its database and in a memory image alike,<br/>
+   /// which installs them as the transaction commits: a read made after this returns sees them.</remarks>
    public IDynamicTeventObservation ObserveTevents(Action<ITeventObservationRegistrar> observe)
    {
       State.Assert(!_hasStopped, $"{_whatStopped} has stopped, so it publishes no more tevents: an observer created now would observe nothing. Create observers before stopping it.");
