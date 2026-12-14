@@ -3,10 +3,9 @@ using ScriptScenarios;
 namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>
-/// A git repository a scenario builds that releases packages, standing in for one of Compze's release repositories: Compze's own,<br/>
-/// <see cref="ScenarioRepository"/>, or another, <see cref="OtherReleaseRepository"/>. Its packages are laid out as Compze's are, each<br/>
-/// under <c>src</c> with its project file, which states its version, its changelog and its code. What the scenario publishes of it goes<br/>
-/// to the scenario's <see cref="PublicFeedsStandIn"/>, packed as the repository at <see cref="Url"/> packs its packages.
+/// A git repository a scenario builds that releases packages, standing in for Compze's: <see cref="ScenarioRepository"/>. Its packages<br/>
+/// are laid out as Compze's are, each under <c>src</c> with its project file, which states its version, its changelog and its code.<br/>
+/// What the scenario publishes of it goes to the scenario's <see cref="PublicFeedsStandIn"/>, packed as Compze packs its packages.
 /// </summary>
 public abstract class ReleaseRepository : ScenarioGitRepository
 {
@@ -18,15 +17,11 @@ public abstract class ReleaseRepository : ScenarioGitRepository
    /// <summary>Where it packs what it publishes, before publishing it: a folder of the scenario's, outside every repository.</summary>
    readonly string _packingFolder;
 
-   private protected ReleaseRepository(string root, Uri url, PublicFeedsStandIn publicFeeds, string packingFolder, params string[] excluded) : base(root, excluded)
+   private protected ReleaseRepository(string root, PublicFeedsStandIn publicFeeds, string packingFolder, params string[] excluded) : base(root, excluded)
    {
-      Url = url;
       PublicFeeds = publicFeeds;
       _packingFolder = packingFolder;
    }
-
-   /// <summary>The repository on GitHub, as the manifests of its packages name it.</summary>
-   public Uri Url { get; }
 
    private protected PublicFeedsStandIn PublicFeeds { get; }
 
@@ -53,7 +48,7 @@ public abstract class ReleaseRepository : ScenarioGitRepository
    {
       foreach(var package in packages) AssertIsCommitted(package);
       var packed = Path.Combine(_packingFolder, $"packed-{Guid.NewGuid():N}");
-      ProgramRun.Of("pwsh", ["-NoProfile", "-NonInteractive", "-File", PackScript, "-RepositoryRoot", Root, "-OutputDirectory", packed, "-PackageId", string.Join(',', packages.Select(package => package.Id)), "-RepositoryUrl", Url.AbsoluteUri],
+      ProgramRun.Of("pwsh", ["-NoProfile", "-NonInteractive", "-File", PackScript, "-RepositoryRoot", Root, "-OutputDirectory", packed, "-PackageId", string.Join(',', packages.Select(package => package.Id))],
                     Root, PackTimeout)
                 .Succeeded($"Packing {string.Join(", ", packages.Select(package => package.Id))}");
       foreach(var package in packages) PublicFeeds.Publish(package.Id, package.Version, File.ReadAllBytes(Path.Combine(packed, $"{package.Id}.{package.Version}.nupkg")));

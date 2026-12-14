@@ -7,15 +7,12 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// The small throwaway git repository a scenario builds, laid out as Compze's: packages under <c>src</c>, each with its project file,<br/>
 /// its version and its changelog, release tags, and a copy of Compze's release scripts and DevScripts, which work on the repository<br/>
 /// they are in. What the scenario publishes goes to its own <see cref="PublicFeedsStandIn"/>, which the scripts read as the public<br/>
-/// feeds, and what they would read of GitHub, CI runs and this repository's files included, its own <see cref="GitHubStandIn"/>. A scenario may add Compze's other release<br/>
-/// repositories (<see cref="AddOtherReleaseRepository"/>), and a repository that uses Compze's packages<br/>
-/// (<see cref="AddConsumerRepository"/>). All of it lives in a folder under the temporary folder, which <see cref="Dispose"/> deletes.
+/// feeds, and what they would read of GitHub's API, its own <see cref="GitHubStandIn"/>. A scenario may add a repository that uses<br/>
+/// Compze's packages (<see cref="AddConsumerRepository"/>). All of it lives in a folder under the temporary folder, which<br/>
+/// <see cref="Dispose"/> deletes.
 /// </summary>
 public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 {
-   /// <summary>The repository Compze's packages name in their manifests.</summary>
-   static readonly Uri CompzeUrl = new("https://github.com/mlidbom/Compze.git");
-
    /// <summary>The repository, as Compze's workflows give it to the scripts, <c>${{ github.repository }}</c>: <c>&lt;owner&gt;/&lt;name&gt;</c>.</summary>
    const string CompzeOnGitHub = "mlidbom/Compze";
 
@@ -48,7 +45,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    public ScenarioRepository() : this(Path.Combine(Path.GetTempPath(), $"release-scripts-scenario-{Guid.NewGuid():N}"), PublicFeedsStandIn.Start()) {}
 
    ScenarioRepository(string scenarioFolder, PublicFeedsStandIn publicFeeds)
-      : base(Path.Combine(scenarioFolder, "Compze"), CompzeUrl, publicFeeds, Path.Combine(scenarioFolder, "Temp"),
+      : base(Path.Combine(scenarioFolder, "Compze"), publicFeeds, Path.Combine(scenarioFolder, "Temp"),
              "/.github/scripts/*", $"!/{AcknowledgedUnreleasedChangesFile}", "/DevScripts/", "/nupkgs/", "/release/", $"/{HarnessFolder}/")
    {
       _scenarioFolder = scenarioFolder;
@@ -56,7 +53,6 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       Directory.CreateDirectory(_temporaryFolder);
       // A Unix domain socket's path may hold 107 characters at most: so the socket is in the scenario's folder itself.
       _gitHub = GitHubStandIn.Start(Path.Combine(scenarioFolder, "GitHub"), apiSocket: Path.Combine(scenarioFolder, "gh.sock"));
-      _gitHub.ServeTheFilesOf(CompzeUrl, Root);
       CopyIn(FilesFromCompze, "");
       CopyIn(Path.Combine(AppContext.BaseDirectory, "ScenarioHarness"), HarnessFolder);
 
@@ -65,8 +61,6 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       WriteFile("Directory.Build.targets", "<Project>", $"""  <Import Project="{BuildWidePropertiesFile}" />""", "</Project>");
       WriteBuildWideProperties();
       WriteFile(AcknowledgedUnreleasedChangesFile, "# Acknowledged unreleased changes: one line per package, <PackageId> <full commit id> <reason>.");
-      // As Compze's, which records the packages it retired: none, to begin with.
-      WriteFile("RetiredNuGetPackageIds.txt", "# Package identities Compze no longer publishes under, one line per retired id: <retired package id> -> <what replaced it>");
       Commit("The repository");
    }
 
@@ -93,16 +87,6 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       foreach(var package in packages) TagTheRelease(package);
    }
 
-   /// <summary>
-   /// Records in RetiredNuGetPackageIds.txt, and commits, that Compze no longer publishes <paramref name="package"/>, and what replaced it,<br/>
-   /// <paramref name="replacedBy"/>: a package's id, or a text such as <c>none: …</c> when no one package did.
-   /// </summary>
-   public void RecordTheRetirementOf(ScenarioPackage package, string replacedBy)
-   {
-      File.AppendAllLines(Path.Combine(Root, "RetiredNuGetPackageIds.txt"), [$"{package.Id} -> {replacedBy}"]);
-      Commit($"{package.Id} is retired");
-   }
-
    /// <summary>Tags the package's version, <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>, at the commit checked out, and publishes nothing.</summary>
    public void TagTheRelease(ScenarioPackage package)
    {
@@ -110,17 +94,11 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       Git("tag", package.ReleaseTag);
    }
 
-   /// <summary>
-   /// Adds the repository of another of Compze's release repositories, <c>https://github.com/mlidbom/&lt;<paramref name="name"/>&gt;</c>,<br/>
-   /// such as Compze.Utilities, as the scenario's <see cref="GitHubStandIn"/> serves it.
-   /// </summary>
-   public OtherReleaseRepository AddOtherReleaseRepository(string name) => new(name, PublicFeeds, _gitHub, _temporaryFolder);
-
-   /// <summary>Adds a repository that uses Compze's packages, as Deskmancer does, which restores them from the scenario's public feeds.</summary>
-   public ConsumerRepository AddConsumerRepository() => new(Path.Combine(_scenarioFolder, "Consumer"), PublicFeeds.NuGetOrgServiceIndex, Path.Combine(Root, "global.json"));
+   /// <summary>Adds a repository that uses Compze's packages, as Deskmancer does.</summary>
+   public ConsumerRepository AddConsumerRepository() => new(Path.Combine(_scenarioFolder, "Consumer"));
 
    /// <summary>Adds a run of Compze's CI workflow of the commit checked out, still running, as GitHub lists it: started after every CI run added before it.</summary>
-   public ScenarioCiRun AddCiRun() => _gitHub.AddCiRun(CompzeUrl, HeadCommit());
+   public ScenarioCiRun AddCiRun() => _gitHub.AddCiRun(CompzeOnGitHub, HeadCommit());
 
    /// <summary>
    /// Starts a CI run of the commit checked out, after every CI run added before it, and runs its first jobs as <c>ci.yml</c> runs them for<br/>
@@ -162,23 +140,8 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// PowerShell, but with the stand-ins of <c>DevScriptsStandIns.ps1</c>: it neither asks GitHub whether a release is still<br/>
    /// publishing nor builds, as <c>C-Pack</c> packs as <c>Pack-ScenarioPackages.ps1</c> does.
    /// </summary>
-   public ScriptRun RunDevScriptsCommand(string commandLine) => new(RunDevScriptsCommandLine(commandLine));
-
-   /// <summary>
-   /// Runs <c>C-Upgrade-CompzePackages</c> in <paramref name="consumer"/>, as a person runs it there with this repository's DevScripts,<br/>
-   /// as <see cref="RunDevScriptsCommand"/> runs a command. What its restore downloads goes to a NuGet global packages folder of the<br/>
-   /// scenario's own, so that the scenario's packages never reach this machine's.
-   /// </summary>
-   public UpgradeOfCompzePackagesRun RunUpgradeOfCompzePackages(ConsumerRepository consumer, string? solution = null)
-   {
-      var command = $"Set-Location -LiteralPath '{consumer.Root}'; C-Upgrade-CompzePackages";
-      if(solution != null) command += $" -Solution '{solution.Replace("'", "''", StringComparison.Ordinal)}'";
-      var run = RunDevScriptsCommandLine(command, new Dictionary<string, string> { ["NUGET_PACKAGES"] = Path.Combine(_scenarioFolder, "NuGetPackages") });
-      return new(new ScriptRun(run), consumer);
-   }
-
-   ProgramRun RunDevScriptsCommandLine(string commandLine, IReadOnlyDictionary<string, string>? environment = null) =>
-      RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine, "-StandIns", Path.Combine(HarnessFolder, "DevScriptsStandIns.ps1")], environment);
+   public ScriptRun RunDevScriptsCommand(string commandLine) =>
+      new(RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine, "-StandIns", Path.Combine(HarnessFolder, "DevScriptsStandIns.ps1")]));
 
    /// <summary>Acknowledges the package's changes since its release up to the commit checked out, with <c>C-Acknowledge-UnreleasedChanges</c>.</summary>
    public void AcknowledgeUnreleasedChanges(ScenarioPackage package, string reason) =>
