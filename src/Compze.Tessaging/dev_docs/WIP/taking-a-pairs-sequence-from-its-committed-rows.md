@@ -113,6 +113,24 @@ and no unit of work waits for another. The guarantee holds as for a round: the u
 reads its bound after it wrote its rows, and numbers nothing until it commits, since a rollback takes its numbers with it.
 A synchronous unit of work, which commits as it prepares, leaves its rows to the rounds in the prototype.
 
+### All of it in one command
+
+Measured, the numbering's statements cost more than its commit wherever commits don't wait for a disk: five to nine round
+trips to the database. So the third prototype does each numbering in one command:
+
+- **A unit of work's:** the one command that writes its rows also tries the lock, and numbers, with the numbers worked out
+  in the database: `ROW_NUMBER()` over each receiver's rows in write order, from its counter. A unit of work that finds no
+  one numbering costs no round trip more than writing its rows did. A MySQL command passes values between its statements in
+  user variables, which its connections then allow, and the rows it numbers in a temporary table.
+- **A round's:** one command after the transaction's start. On PostgreSQL the wait for the lock is a statement of its own
+  before the numbering's, since a statement reads from a snapshot taken as it starts, and the numbering's must start once the
+  lock is held.
+- **SQL Server:** a unit of work's reads skip the rows others hold locked (`READPAST`), so that it waits for no other unit of
+  work, and a round's lock (`READCOMMITTEDLOCK`), so that it waits for a row in doubt. Skipping is right for uncommitted rows,
+  not for a committed row that a stranding holds locked, which a unit of work would number after its own. Built for main, a
+  unit of work that meets a locked row would leave its numbering to the round (a lock timeout of zero, caught), rather than
+  skip the row.
+
 **Why the outbox numbers, not each stream:** a stream that numbered its own rows when it got to them could number one of
 two units of work that commit side by side before the other had committed, while another receiver's stream, numbering
 later, found both committed and numbered them the other way. The two receivers would then get the two units of work in
