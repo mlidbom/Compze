@@ -48,8 +48,9 @@ public interface IUnitOfWorkTeventPublisher
    /// work publishes it to the subscribers then known. A stopped publisher publishes after it restarts.</summary>
    void PublishAt(IExactlyOnceTevent tevent, DateTimeOffset earliestHandlingTime);
 
-   ///<summary>Awaits the scheduling write described by <see cref="PublishAt"/>. The caller's commit makes the schedule durable.
-   /// <paramref name="cancellationToken"/> applies to the scheduling write.</summary>
+   ///<summary>Schedules as <see cref="PublishAt"/> does. The schedule's row is written as the caller's unit of work commits, which makes<br/>
+   /// the schedule durable. Cancelled before it returns, <paramref name="cancellationToken"/> makes it throw an<br/>
+   /// <see cref="OperationCanceledException"/>, and the caller's unit of work rolls back.</summary>
    Task PublishAtAsync(IExactlyOnceTevent tevent, DateTimeOffset earliestHandlingTime, CancellationToken cancellationToken = default);
 
    ///<summary>Publishes <paramref name="tevent"/> per the delivery contract its type declares, awaiting participation. It runs<br/>

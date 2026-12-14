@@ -110,16 +110,13 @@ interface ITessagingSqlLayer
       /// the endpoint's process lock is held, so that no two sends to the endpoint itself race to create the row.</summary>
       Task OpenTheStreamToItselfAsync(EndpointId endpointId);
 
-      ///<summary>Admits a tessage the endpoint <paramref name="endpointId"/> sends itself, in the sender's ambient transaction:<br/>
-      /// advances the endpoint's stream to itself (<see cref="OpenTheStreamToItselfAsync"/>) by one and registers the tessage at<br/>
-      /// that sequence number, awaiting handling, in the same act. The advance takes the row lock of the stream's admission<br/>
-      /// row, held to the end of the sender's transaction, so the transactions that send to the endpoint itself commit one<br/>
-      /// after another: sequence order, and the order of the inbox table's <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/><br/>
-      /// that the recovery scan reads, are commit order.</summary>
-      Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken);
-
-      ///<summary>The synchronous form of <see cref="SaveTessageSentToItselfAsync"/>, for a synchronous send: the same advance and the<br/>
-      /// same row, in the sender's transaction, written by synchronous commands on the calling thread, each one statement.</summary>
+      ///<summary>Admits a tessage the endpoint <paramref name="endpointId"/> sends itself, in the sender's ambient transaction, by<br/>
+      /// synchronous commands on the calling thread, each one statement: advances the endpoint's stream to itself<br/>
+      /// (<see cref="OpenTheStreamToItselfAsync"/>) by one and registers the tessage at that sequence number, awaiting handling, in the<br/>
+      /// same act. The advance takes the row lock of the stream's admission row, held to the end of the sender's transaction, so the<br/>
+      /// transactions that send to the endpoint itself commit one after another: sequence order, and the order of the inbox table's<br/>
+      /// <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/> that the recovery scan reads, are commit order. Called as the sender's<br/>
+      /// transaction prepares to commit, so that the lock is held for its commit alone.</summary>
       void SaveTessageSentToItself(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId);
 
       ///<summary>Claims the tessage's row for the caller's handling execution, exclusively: rides the caller's ambient<br/>

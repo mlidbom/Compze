@@ -29,14 +29,15 @@ public interface IUnitOfWorkTommandSender
 
    ///<summary>Sends <paramref name="tommand"/> within the caller's unit of work under its declared handling contract. A tommand whose handler is in<br/>
    /// this endpoint's own roster executes inline in the caller's execution (the consistency law), unless the handler is<br/>
-   /// deferred: then the endpoint's own inbox stores it inside the caller's transaction, and handles it in a unit of work of<br/>
+   /// deferred: then the endpoint's own inbox stores it inside the caller's transaction, as it commits, and handles it in a unit of work of<br/>
    /// its own once the caller has committed. Any other joins the ambient transaction through the endpoint's outbox — a durable<br/>
    /// row written inside the caller's transaction, as it commits — and its receiver executes its handler in a unit of work of its own.</summary>
-   ///<remarks>The outbox row is written as the caller's unit of work commits, rather than as the tommand is sent, so that a unit of<br/>
-   /// work that sends and then goes on working doesn't hold up the other units of work that send to the same receiver: the receiver<br/>
-   /// gets the tommands in the order their units of work committed. A database failure to write it fails the unit of work's commit.</remarks>
+   ///<remarks>The outbox or inbox row is written as the caller's unit of work commits, rather than as the tommand is sent, so that a<br/>
+   /// unit of work that sends and then goes on working doesn't hold up the other units of work that send to the same receiver: the<br/>
+   /// receiver gets the tommands in the order their units of work committed. A database failure to write it fails the unit of work's<br/>
+   /// commit.</remarks>
    ///<param name="tommand">The tommand to send.</param>
-   ///<param name="cancellationToken">The inline handler, the wait for a receiver, and deferred inbox admission honour this token.<br/>
+   ///<param name="cancellationToken">The inline handler and the wait for a receiver honour this token.<br/>
    /// Cancelled before the send returns, it throws an <see cref="OperationCanceledException"/>, and the sender's unit of work rolls<br/>
    /// back. Once the send returns, delivery follows the outcome of that unit of work independently of this token.</param>
    Task SendAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken = default);

@@ -189,7 +189,6 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       }
 
       public Task StartAsync() => _inner.StartAsync();
-      public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.SaveTessageSentToItselfAsync(tessage, cancellationToken);
       public void SaveTessageSentToItself(TransportTessage.InComing tessage) => _inner.SaveTessageSentToItself(tessage);
       public Task<bool> TryClaimForHandlingAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.TryClaimForHandlingAsync(tessage, cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken) => _inner.GetUnHandledTessagesAsync(cancellationToken);
