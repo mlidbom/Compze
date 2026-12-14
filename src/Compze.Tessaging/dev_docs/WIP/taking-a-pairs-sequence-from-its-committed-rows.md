@@ -33,11 +33,13 @@ side by side, and the database can group their waits for the disk.
 - **What it gives up:** delivery in exactly the order the sender's database committed. Two units of work whose commits
   overlap, so that neither could see the other's work, may be delivered in either order. Today the counter's lock makes
   their commits not overlap.
-- **What it costs:** one commit on the sender for each round of the outbox's numbering, shared by all its streams and
-  run beside their deliveries. A tessage that finds everything idle waits for that one commit more before it is posted.
+- **What it costs:** the numbering's statements, five to nine round trips to the database. In rounds they cost a tevent
+  alone 5 to 8 ms on threadripper, with a commit more; done by a unit of work that finds no one else numbering, they cost no
+  commit, but lengthen each unit of work, and halve a single publisher's throughput where commits are cheap.
 - **What it gives, measured:** three times batching's tevents a second on MySQL with durable commits when ten units of work
   publish to one receiver that doesn't handle them one at a time; 1.2 to 1.3 times on PostgreSQL and on MySQL's fastest
-  commits. As prototyped it costs about as much in round trips.
+  commits.
+- **The recommendation:** one more iteration, the numbering in one command, one round trip, before deciding.
 
 ## What limits it today
 
