@@ -334,6 +334,9 @@ Per rung:
   it keeps nothing for is delivered to only while connected — ephemerality is a property of the
   relationship, and every peer not declared gets queue-while-down. On the receive side, the acknowledgement
   is written after the handlers execute, so single-in-flight keeps *handling* in send order too.
+  A publish takes its place in each subscriber's queue as its unit of work prepares to commit, after every
+  lock it takes, and is delivered once it has committed: the queue holds tevents in the order their units of
+  work committed, whichever ran its commit hooks first.
 - **Best-effort: in order across the publisher's instances too.** The queue is the publisher instance's, so a new
   instance (a restart, a handover to another process) has a new queue and a new connection. Each best-effort tevent
   names its publisher instance on the wire, and the subscriber handles one instance of a publisher at a time: a newer

@@ -104,7 +104,7 @@ partial class TessagingConnection
 
                if(pending == null)
                {
-                  WaitHandle.WaitAny([_peerQueue.EnqueuedSignal, _connection._cancellationSource.Token.WaitHandle]);
+                  WaitHandle.WaitAny([_peerQueue.ReadyToTakeSignal, _connection._cancellationSource.Token.WaitHandle]);
                   continue;
                }
 

@@ -6,6 +6,7 @@ using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
+using Compze.Tessaging._private.CommitOrder;
 using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
@@ -13,18 +14,20 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 partial class BestEffortTeventQueues
 {
    ///<summary>One peer's ordered, in-memory queue of outgoing best-effort tessages. Publishes reserve a slot inside their<br/>
-   /// transaction (<see cref="TryReserveSlot"/>) and append on commit (<see cref="Enqueue"/>); the peer's live connection's<br/>
-   /// best-effort delivery stream dequeues one tessage at a time, keeping delivery in publish order. The queue outlives every<br/>
+   /// transaction (<see cref="TryReserveSlot"/>), turn it into a place at the end of the queue as the transaction prepares to<br/>
+   /// commit (<see cref="TakeAPlace"/>), and commit the place as it commits (<see cref="Commit"/>); the peer's live connection's<br/>
+   /// best-effort delivery stream dequeues one tessage at a time, keeping delivery in the order the publishes committed<br/>
+   /// (<see cref="QueueInCommitOrder{TItem}"/>). The queue outlives every<br/>
    /// connection to the peer, which is what lets tessages accumulate while the peer is down and drain when its next connection's<br/>
    /// delivery starts.</summary>
    internal class PeerQueue : IDisposable
    {
       readonly IMonitor _monitor = IMonitor.New();
-      readonly Queue<TransportTessage.OutGoing> _queue = new();
+      readonly QueueInCommitOrder<TransportTessage.OutGoing> _queue = new();
       int _reservedSlots;
       bool _awaitingFirstContact;
       bool _drainingStreamAttached;
-      readonly AutoResetEvent _enqueued = new(false);
+      readonly AutoResetEvent _readyToTake = new(false);
 
       internal PeerQueue(EndpointId peerId, bool awaitingFirstContact, bool queueingDeclined = false)
       {
@@ -68,45 +71,40 @@ partial class BestEffortTeventQueues
       /// (<see cref="FlushHeldTeventsOnFirstContact"/>).</summary>
       internal bool IsAwaitingFirstContact => _monitor.Locked(() => _awaitingFirstContact);
 
-      ///<summary>Signaled on every <see cref="Enqueue"/> — what the draining stream waits on when the queue is empty.</summary>
-      internal WaitHandle EnqueuedSignal => _enqueued;
+      ///<summary>Signaled as a tessage may have become ready to take, its place committed or one before it withdrawn — what the<br/>
+      /// draining stream waits on when it has nothing to take.</summary>
+      internal WaitHandle ReadyToTakeSignal => _readyToTake;
 
       ///<summary>First contact with this required peer: its advertisement is finally known, so the tevents held for it resolve —<br/>
       /// the subset its subscriptions match stays queued in publish order for the starting stream to deliver, and the rest,<br/>
-      /// held only because the subscriptions were unknown, is discarded. (A tevent whose publish reserved a slot while first<br/>
-      /// contact was still awaited may enqueue after this and travel unfiltered; the receiving endpoint dispatches it to its<br/>
-      /// zero matching handlers — wasted wire traffic in a tiny window, never wrong behavior.)</summary>
+      /// held only because the subscriptions were unknown, is discarded. (A tevent whose transaction had yet to commit when first<br/>
+      /// contact came may travel unfiltered; the receiving endpoint dispatches it to its zero matching handlers — wasted wire<br/>
+      /// traffic in a tiny window, never wrong behavior.)</summary>
       internal void FlushHeldTeventsOnFirstContact(RememberedPeer peer, ITessagesInFlightTracker tessagesInFlightTracker)
       {
-         List<TransportTessage.OutGoing> discarded = [];
+         IReadOnlyList<TransportTessage.OutGoing> discarded = [];
          var delivered = 0;
          _monitor.Locked(() =>
          {
             if(!_awaitingFirstContact) return;
             _awaitingFirstContact = false;
-
-            var held = _queue.ToArray();
-            _queue.Clear();
-            foreach(var heldTessage in held)
+            discarded = _queue.RemoveTheCommittedItemsThat(held =>
             {
-               if(peer.SubscribesTo((IPublisherTevent<IRemotableTevent>)heldTessage.Tessage))
-               {
-                  _queue.Enqueue(heldTessage);
-                  delivered++;
-               } else
-                  discarded.Add(heldTessage);
-            }
+               if(!peer.SubscribesTo((IPublisherTevent<IRemotableTevent>)held.Tessage)) return true;
+               delivered++;
+               return false;
+            });
          });
 
          if(delivered > 0 || discarded.Count > 0)
             this.Log().Info($"First contact with required peer {PeerId}: {delivered} held tevent(s) match its subscriptions and will deliver in publish order; {discarded.Count} held tevent(s) of types it does not subscribe to are discarded.");
-         discarded.ForEach(it => tessagesInFlightTracker.DroppedBeforeDelivery(it, PeerId));
+         foreach(var it in discarded) tessagesInFlightTracker.DroppedBeforeDelivery(it, PeerId);
       }
 
       ///<summary>Reserves the slot the tevent will occupy if its transaction commits — taken at publish, inside the caller's<br/>
       /// transaction, so a full queue fails the publish loud (<see cref="BestEffortTeventQueueOverflowException"/>): backpressure,<br/>
-      /// never post-commit shedding. <see cref="Enqueue"/> converts the reservation on commit; a transaction that completes<br/>
-      /// without committing releases it (<see cref="ReleaseReservation"/>).</summary>
+      /// never post-commit shedding. <see cref="TakeAPlace"/> converts the reservation as the transaction prepares to commit; a<br/>
+      /// transaction that completes without having prepared releases it (<see cref="ReleaseReservation"/>).</summary>
       ///<returns>False for a detached peer declared not-queued-for. A successful reservation must be enqueued or released.</returns>
       internal bool TryReserveSlot() => _monitor.Locked(() =>
       {
@@ -126,41 +124,49 @@ partial class BestEffortTeventQueues
          _reservedSlots--;
       });
 
-      ///<summary>Appends <paramref name="transportTessage"/>, converting the reservation its publish took inside the<br/>
-      /// now-committed transaction — unless the tessage is declined (the reservation still converts, and the caller reports the<br/>
-      /// drop): a not-queued-for peer's queue declines whenever no stream is draining it — such a peer's tevents exist only<br/>
-      /// while it is there to receive them.</summary>
-      internal bool Enqueue(TransportTessage.OutGoing transportTessage)
+      ///<summary>Converts the reservation the publish of <paramref name="transportTessage"/> took into its place at the end of the<br/>
+      /// queue, as its transaction prepares to commit: it is delivered once the transaction has committed (<see cref="Commit"/>), and<br/>
+      /// nothing behind it before. Null if the queue declines it, releasing the reservation: a not-queued-for peer's queue declines<br/>
+      /// whenever no stream is draining it — such a peer's tevents exist only while it is there to receive them.</summary>
+      internal QueueInCommitOrder<TransportTessage.OutGoing>.Place? TakeAPlace(TransportTessage.OutGoing transportTessage) => _monitor.Locked(() =>
       {
-         var enqueued = _monitor.Locked(() =>
-         {
-            State.Assert(_reservedSlots > 0, () => "Every enqueue converts a reservation its publish took; enqueueing with none reserved is a bookkeeping bug.");
-            _reservedSlots--;
-            if(DeclinesTeventsWhileDetached) return false;
-            _queue.Enqueue(transportTessage);
-            return true;
-         });
-         if(enqueued) _enqueued.Set();
-         return enqueued;
-      }
-
-      ///<summary>Empties the queue, returning what was queued — the drop-stream-whole failure policy of a not-queued-for peer:<br/>
-      /// its failed tessage and everything queued behind it are dropped together, so the subscriber's gap is one clean boundary.</summary>
-      internal IReadOnlyList<TransportTessage.OutGoing> DequeueAll() => _monitor.Locked(() =>
-      {
-         IReadOnlyList<TransportTessage.OutGoing> queued = [.._queue];
-         _queue.Clear();
-         return queued;
+         State.Assert(_reservedSlots > 0, () => "Every place converts a reservation its publish took; taking one with none reserved is a bookkeeping bug.");
+         _reservedSlots--;
+         return DeclinesTeventsWhileDetached ? null : _queue.TakeAPlace([transportTessage]);
       });
 
-      ///<summary>Removes the oldest tessage for the attached draining stream. Returns null when the queue is empty or the stream has detached.</summary>
+      ///<summary>The transaction of <paramref name="place"/> committed: its tessage is delivered in its turn. False if the queue had<br/>
+      /// dropped it (<see cref="DequeueAll"/>), which reported it dropped.</summary>
+      internal bool Commit(QueueInCommitOrder<TransportTessage.OutGoing>.Place place)
+      {
+         var committed = _monitor.Locked(() => _queue.Commit(place));
+         _readyToTake.Set();
+         return committed;
+      }
+
+      ///<summary>The transaction of <paramref name="place"/> didn't commit: its tessage leaves the queue, and those behind it are<br/>
+      /// delivered in their turn. Answers the tessages that left, none if the queue had dropped it (<see cref="DequeueAll"/>).</summary>
+      internal IReadOnlyList<TransportTessage.OutGoing> Withdraw(QueueInCommitOrder<TransportTessage.OutGoing>.Place place)
+      {
+         var withdrawn = _monitor.Locked(() => _queue.Withdraw(place));
+         _readyToTake.Set();
+         return withdrawn;
+      }
+
+      ///<summary>Empties the queue, returning what was queued, places whose transactions have yet to commit included — the<br/>
+      /// drop-stream-whole failure policy of a not-queued-for peer: its failed tessage and everything queued behind it are dropped<br/>
+      /// together, so the subscriber's gap is one clean boundary.</summary>
+      internal IReadOnlyList<TransportTessage.OutGoing> DequeueAll() => _monitor.Locked(() => _queue.Clear());
+
+      ///<summary>Removes the oldest tessage for the attached draining stream. Returns null when the queue is empty, when the<br/>
+      /// transaction of its oldest tessage has yet to commit, or when the stream has detached.</summary>
       ///<remarks>A send loop can pass its cancellation check before <see cref="DetachDrainingStream"/> and reach this method after
       /// a new tevent has been queued. Checking attachment under the same monitor as removal leaves that tevent for the next stream.
       /// The router joins the retiring stream before attaching its successor. Removal precedes the send because retrying a failed
       /// best-effort tessage could deliver it twice.</remarks>
       internal TransportTessage.OutGoing? TryDequeue() =>
-         _monitor.Locked(() => _drainingStreamAttached && _queue.TryDequeue(out var pending) ? pending : null);
+         _monitor.Locked(() => _drainingStreamAttached && _queue.TryTake(out var pending) ? pending : null);
 
-      public void Dispose() => _enqueued.Dispose();
+      public void Dispose() => _readyToTake.Dispose();
    }
 }

@@ -87,6 +87,23 @@ sealed class QueueInCommitOrder<TItem>
       return items;
    }
 
+   ///<summary>Removes the items, of the places whose units of work have committed, that <paramref name="leaves"/> selects, keeping the<br/>
+   /// order of the rest. Answers those it removed.</summary>
+   internal IReadOnlyList<TItem> RemoveTheCommittedItemsThat(Func<TItem, bool> leaves)
+   {
+      List<TItem> removed = [];
+      foreach(var place in _places.Where(it => it.HasCommitted).ToList())
+      {
+         List<TItem> staying = [];
+         foreach(var item in place.Items) (leaves(item) ? removed : staying).Add(item);
+         Count -= place.Items.Count - staying.Count;
+         place.Items.Clear();
+         staying.ForEach(place.Items.Enqueue);
+         if(place.Items.Count == 0) Remove(place);
+      }
+      return removed;
+   }
+
    void Remove(Place place)
    {
       Count -= place.Items.Count;
