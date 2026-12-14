@@ -56,10 +56,10 @@ public class When_a_pure_client_connects_to_an_endpoint_that_speaks_a_later_vers
       _failureOfTheConnect.Message.Must().Contain("Upgrade the Compze packages of this process, which speaks the older version.");
 
    [PCT] public void the_failures_inner_exception_is_an_EndpointSpeaksAnotherProtocolVersionException_that_says_the_clients_process_speaks_the_current_version() =>
-      TheInnerException.ThisProcessSpeaks.Must().Be(TheTransportProtocol.Version);
+      TheInnerException.ThisProcessSpeaks.Must().Be((int)TheTransportProtocol.Version);
 
    [PCT] public void the_failures_inner_exception_is_an_EndpointSpeaksAnotherProtocolVersionException_that_says_the_endpoint_speaks_the_later_version() =>
-      TheInnerException.TheEndpointSpeaks.Must().Be(SimulatedEndpointOfALaterProtocolVersion.VersionItSpeaks);
+      TheInnerException.TheEndpointSpeaks.Must().Be((int)SimulatedEndpointOfALaterProtocolVersion.VersionItSpeaks);
 
    [PCT] public void the_client_connected_to_the_endpoint_no_more_than_once() => _endpoint.TimesAClientConnected.Must().BeLessThanOrEqualTo(1);
 
