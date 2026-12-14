@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.57.1-alpha
+## 0.57.2-alpha
 
 - **An at-least-once tommand the endpoint can't deserialize is marked failed at its first try.** A nontransactional
   tommand was deserialized as its handling began, and nothing caught what that threw: one tommand the endpoint couldn't
@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   marked failed with an empty result, since neither its `RetryPolicy` nor its `OnGivingUp` can be asked without the
   tommand. Under `RetryPolicy.RetryForever` it is tried again, for a deployment that can read it, as an exactly-once
   tessage is.
+
+## 0.57.1-alpha
+
 - **An exactly-once tessage the endpoint can't deserialize is marked failed at its first try.** Its body was deserialized
   inside the try that runs its handlers, so the endpoint's retry policy tried it again, by default for five minutes, while
   every tessage behind it waited, though no try can mend a body the endpoint can't read. Now the endpoint goes on with the
