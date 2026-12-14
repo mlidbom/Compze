@@ -142,22 +142,38 @@ static partial class ExchangeFraming
       {
          writer.Write((ushort)(request.Deadline.HasValue ? sizeof(long) : 0));
          if(request.Deadline.HasValue) writer.Write(0L);
-         WriteString(writer, request.TessageId.ToString());
-         WriteString(writer, request.PayloadTypeIdString);
-         WriteString(writer, request.PayloadTypeName);
-         WriteString(writer, request.Body);
-         if(request.DeliveryStreamPosition is {} position)
+         if(request.ExactlyOnceTessages is {} tessages)
          {
-            WriteString(writer, position.SenderEndpointId.Value.ToString());
-            writer.Write(position.SequenceNumber);
-            writer.Write(position.PredecessorSequenceNumber);
-         }
-         if(request.Publisher is {} publisher)
+            writer.Write(tessages.Count);
+            foreach(var tessage in tessages)
+            {
+               writer.Write((byte)tessage.Kind);
+               WriteThePayloadOf(tessage, writer);
+            }
+         } else
          {
-            WriteString(writer, publisher.Endpoint.Value.ToString());
-            WriteString(writer, publisher.Id.ToString());
+            WriteThePayloadOf(request, writer);
          }
       });
+
+   static void WriteThePayloadOf(TransportRequest request, BinaryWriter writer)
+   {
+      WriteString(writer, request.TessageId.ToString());
+      WriteString(writer, request.PayloadTypeIdString);
+      WriteString(writer, request.PayloadTypeName);
+      WriteString(writer, request.Body);
+      if(request.DeliveryStreamPosition is {} position)
+      {
+         WriteString(writer, position.SenderEndpointId.Value.ToString());
+         writer.Write(position.SequenceNumber);
+         writer.Write(position.PredecessorSequenceNumber);
+      }
+      if(request.Publisher is {} publisher)
+      {
+         WriteString(writer, publisher.Endpoint.Value.ToString());
+         WriteString(writer, publisher.Id.ToString());
+      }
+   }
 
    internal static void WriteCancellation(Stream stream, ulong id) =>
       EncodeFrame(CancellationFrame, 0, deadline: null, writer => writer.Write((ushort)0)).Write(stream, id);
@@ -181,6 +197,34 @@ static partial class ExchangeFraming
       var hasDeadline = TransportRequest.IsTypermedia(kind);
       if(frame.ReadUInt16() != (hasDeadline ? sizeof(long) : 0)) throw new InvalidDataException("Invalid request extensions.");
       RemoteCallDeadline? deadline = hasDeadline ? RemoteCallDeadline.OfACallArrivingWith(millisecondsRemaining: frame.ReadInt64()) : null;
+      if(kind == TransportRequestKind.ExactlyOnceTessages)
+      {
+         var tessages = ReadTheExactlyOnceTessages(frame);
+         RequireEndOfFrame(frame);
+         return (id, new TransportRequest(tessages, sender));
+      }
+      var (tessageId, typeId, typeName, body, position, publisher) = ReadThePayloadOf(kind, frame);
+      RequireEndOfFrame(frame);
+      return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, position, deadline, publisher, sender));
+   }
+
+   static IReadOnlyList<TransportRequest> ReadTheExactlyOnceTessages(BinaryReader frame)
+   {
+      var count = frame.ReadInt32();
+      if(count < 1 || count > frame.BaseStream.Length - frame.BaseStream.Position) throw new InvalidDataException($"Invalid count {count} of exactly-once tessages.");
+      var tessages = new List<TransportRequest>(count);
+      for(var index = 0; index < count; index++)
+      {
+         var kind = (TransportRequestKind)frame.ReadByte();
+         if(kind is not (TransportRequestKind.ExactlyOnceTevent or TransportRequestKind.ExactlyOnceTommand)) throw new InvalidDataException($"{TransportRequestKind.ExactlyOnceTessages} carries no {kind}.");
+         var (tessageId, typeId, typeName, body, position, _) = ReadThePayloadOf(kind, frame);
+         tessages.Add(new TransportRequest(kind, tessageId, typeId, typeName, body, position));
+      }
+      return tessages;
+   }
+
+   static (TessageId TessageId, string TypeId, string TypeName, string Body, DeliveryStreamPosition? Position, EndpointInstance? Publisher) ReadThePayloadOf(TransportRequestKind kind, BinaryReader frame)
+   {
       var tessageId = new TessageId(Guid.Parse(ReadString(frame)));
       var typeId = ReadString(frame);
       var typeName = ReadString(frame);
@@ -189,8 +233,7 @@ static partial class ExchangeFraming
                         ? new DeliveryStreamPosition(new EndpointId(Guid.Parse(ReadString(frame))), frame.ReadInt64(), frame.ReadInt64())
                         : null;
       var publisher = kind == TransportRequestKind.BestEffortTevent ? ReadPublisher(frame) : null;
-      RequireEndOfFrame(frame);
-      return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, position, deadline, publisher, sender));
+      return (tessageId, typeId, typeName, body, position, publisher);
    }
 
    ///<summary>Reads which instance of which endpoint published a best-effort tevent.</summary>

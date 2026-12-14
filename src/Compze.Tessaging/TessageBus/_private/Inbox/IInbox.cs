@@ -29,6 +29,12 @@ interface IInbox : IInboxAdministration
    /// <see cref="TessageRegistrationFailedException"/>.</summary>
    Task ReceiveAsync(TransportTessage.InComing tessage);
 
+   ///<summary>Registers <paramref name="tessages"/>, consecutive members of one sender's delivery stream that arrived for the endpoint<br/>
+   /// together, as one: in one transaction, and takes those it doesn't have already into the handling order, in their order. It<br/>
+   /// registers them all, apart from those it has already, or refuses them all, as <see cref="ReceiveAsync(TransportTessage.InComing)"/><br/>
+   /// refuses one.</summary>
+   Task ReceiveAsync(IReadOnlyList<TransportTessage.InComing> tessages);
+
    ///<summary>Admits <paramref name="tommand"/>, which the endpoint sends itself, in its sender's unit of work: its row is written<br/>
    /// as the sender prepares to commit, and commits with it (<see cref="Inbox.AdmissionsOfAUnitOfWork"/>). Once the sender has<br/>
    /// committed, the inbox handles it in a unit of work of its own, as it handles a tommand another endpoint sent. The endpoint's<br/>

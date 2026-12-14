@@ -124,17 +124,27 @@ public partial class When_delivery_is_interrupted
                                              Outbox.ITessageStorage? storage = null, ITessagesInFlightTracker? tracker = null) =>
       new(tracker ?? new NullOpTessagesInFlightTracker(), address, sender.ServiceLocator.Resolve<ITessagingSerializer>(), poster, discovery,
           new TessagingConnection.BestEffortDeliveryStream.Factory(queues, sender.ServiceLocator.Resolve<BestEffortAttachments>()),
-          storage == null ? null : new TessagingConnection.ExactlyOnceDeliveryStream.Factory(storage), sender.ServiceLocator.Resolve<ITaskRunner>());
+          storage == null ? null : new TessagingConnection.ExactlyOnceDeliveryStream.Factory(storage, mostTessagesInABatch: 1), sender.ServiceLocator.Resolve<ITaskRunner>());
 
    sealed class Posting(Func<TransportTessage.OutGoing, EndpointAddress, long?, CancellationToken, Task> post) : ITransportMessagePoster
    {
       public Task PostAsync(TransportTessage.OutGoing tessage, EndpointAddress endPointAddress, long? deliveryStreamPredecessorSequenceNumber = null, CancellationToken cancellationToken = default) =>
          post(tessage, endPointAddress, deliveryStreamPredecessorSequenceNumber, cancellationToken);
+
+      public async Task PostAsync(IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)> tessages, EndpointAddress endPointAddress, CancellationToken cancellationToken)
+      {
+         foreach(var (tessage, predecessor) in tessages) await post(tessage, endPointAddress, predecessor, cancellationToken);
+      }
    }
 
    sealed class MarkingReceipt(Outbox.ITessageStorage inner, Func<TessageId, EndpointId, Task> mark) : Outbox.ITessageStorage
    {
       public Task MarkAsReceivedAsync(TessageId id, EndpointId peer) => mark(id, peer);
+
+      public async Task MarkAsReceivedAsync(IReadOnlyList<TessageId> ids, EndpointId peer)
+      {
+         foreach(var id in ids) await mark(id, peer);
+      }
       public Task StartAsync() => inner.StartAsync();
       public TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId id) => inner.TheWireRepresentationOf(tessage, id);
       public IReadOnlyDictionary<EndpointId, long> SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> peers) => inner.SaveTessage(tessage, peers);

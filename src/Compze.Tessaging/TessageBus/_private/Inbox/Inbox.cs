@@ -134,6 +134,8 @@ static class InboxRegistrar
 
    public Task ReceiveAsync(TransportTessage.InComing tessage) => _registrationOfArrivingTessages.RegisterAsync(tessage);
 
+   public Task ReceiveAsync(IReadOnlyList<TransportTessage.InComing> tessages) => _registrationOfArrivingTessages.RegisterAsync(tessages);
+
    public void AdmitTommandSentToItself(IAtLeastOnceTommand tommand)
    {
       var (admission, tessage) = BeginAdmitting(tommand);

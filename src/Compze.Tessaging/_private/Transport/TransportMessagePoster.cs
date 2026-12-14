@@ -37,8 +37,13 @@ class TransportMessagePoster : ITransportMessagePoster
    }
 
    public async Task PostAsync(TransportTessage.OutGoing tessage, EndpointAddress endPointAddress, long? deliveryStreamPredecessorSequenceNumber = null, CancellationToken cancellationToken = default) =>
-      await _transportClient.SendAsync(new TransportRequest(RequestKindFor(tessage), tessage.TessageId, tessage.Type, tessage.Body, DeliveryStreamPositionFor(tessage, deliveryStreamPredecessorSequenceNumber), publisher: PublisherOf(tessage)),
-                                       endPointAddress, cancellationToken).caf();
+      await _transportClient.SendAsync(RequestFor(tessage, deliveryStreamPredecessorSequenceNumber), endPointAddress, cancellationToken).caf();
+
+   public async Task PostAsync(IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)> tessages, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
+      await _transportClient.SendAsync(new TransportRequest([..tessages.Select(it => RequestFor(it.Tessage, it.PredecessorSequenceNumber))]), endPointAddress, cancellationToken).caf();
+
+   TransportRequest RequestFor(TransportTessage.OutGoing tessage, long? deliveryStreamPredecessorSequenceNumber) =>
+      new(RequestKindFor(tessage), tessage.TessageId, tessage.Type, tessage.Body, DeliveryStreamPositionFor(tessage, deliveryStreamPredecessorSequenceNumber), publisher: PublisherOf(tessage));
 
    ///<summary>The exactly-once kinds carry the tessage's <see cref="DeliveryStreamPosition"/> on the wire — this endpoint is<br/>
    /// the stream's sender, the outbox save assigned the sequence number, the delivery stream computed the attempt's<br/>
