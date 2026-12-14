@@ -6,20 +6,22 @@
 > - `3654ee6bfc8c4aa38dca97431ec958ca`, "Tommand validation today: the inventory", which it follows from.
 > - `83b320946654409c9bee6ecc196b1bf0`, "Designing tommand validation at the serving endpoint", where it is discussed.
 > - `82fbb5c005774bf08c71bba225737777`, "Should the serving endpoint check a tommand's declared rules again?", which is
->   decision 5 below.
+>   open decisions 5 and 6 below.
+> - `d12da3782cbb45c0ae38ac2fd55bbb37`, "Which validation library declares a tommand's rules, and are the guards pluggable?",
+>   which is open decisions 2 and 3 below.
 
 **A tommand's serving endpoint gets rules of its own, registered beside the tommand's handler. Compze runs them in two
 places: when a caller asks whether the endpoint would accept a tommand, executing nothing, and at every post, before the
-handler. Both answer the same way: a list of failures, each a message and the members it concerns.** The rules a tommand
-declares itself, with DataAnnotations, stay the standard library's: a UI checks them before it posts, and Compze only
-guards against a caller that didn't.
+handler. Both answer the same way: the rules the tommand breaks, each with a message and the members it concerns.** The
+rules a tommand declares itself, with DataAnnotations, stay the standard library's: a UI checks them before it posts, and
+Compze only guards against a caller that didn't.
 
 ## What a caller can find out today
 
 | Question | Answer today |
 |---|---|
 | Does this tommand break a rule it declares itself? | Whoever holds it runs DataAnnotations' `Validator`, or their UI framework does. |
-| I posted one that does. | The navigator throws an internal exception with the failures as text, before sending. |
+| I posted one that does. | The navigator throws an internal exception with the broken rules as text, before sending. |
 | Would the serving endpoint accept this tommand? | Nobody can ask. |
 | I posted one it doesn't accept. | The handler throws, and the caller gets `TessageHandlerFailedException`, whose message holds the exception's type and stack trace as text. Or the handler returns a result type the tapi invented for the purpose. |
 
@@ -55,20 +57,37 @@ This proposal standardizes the second and the third. The first is in "What this 
 - **The serving endpoint's rule:** a rule only the endpoint that serves the tommand can check, because it needs the
   endpoint's state: "the email is not registered yet".
 - **Validator:** the function a serving endpoint registers for a tommand type, which checks that endpoint's rules.
-- **Failure:** one reason a tommand is invalid: a message for a human, and the snames of the members it concerns.
-- **Validating:** asking the serving endpoint for a tommand's failures, without executing it.
-- **Refusing:** the serving endpoint not running a posted tommand's handler, because its validator found failures.
+- **Broken rule:** a rule that a tommand breaks, told as a message for a human and the snames of the members it concerns.
+  Not "failure", which in Tessaging is a handler's: here no handler ran.
+- **Validating:** asking the serving endpoint which of its rules a tommand breaks, without executing it.
+- **Refusing:** the serving endpoint not running a posted tommand's handler, because the tommand breaks one of its rules.
 
 ## The design
 
-### 1. A failure is DataAnnotations' `ValidationResult`
+### 1. A broken rule is a type of Compze's own
 
-A message and member snames is what `System.ComponentModel.DataAnnotations.ValidationResult` already is, what the
-declared rules already produce, and what MVC, Blazor and the MVVM toolkits already turn into a message beside a field.
-So Compze adds no type of its own: validators return `ValidationResult`s, validating answers them, and a refusal carries
-them. A UI then shows the serving endpoint's failures as it shows those of the declared rules.
+```csharp
+public sealed class BrokenRule
+{
+   public string Message { get; }
+   public IReadOnlyList<string> Members { get; } //None when the rule concerns the tommand as a whole.
+}
+```
 
-A failure with no member snames concerns the tommand as a whole.
+Validators return them, validating answers them, and a refused post carries them. The alternative is DataAnnotations'
+`ValidationResult`, which has the same two members:
+
+| | `ValidationResult` | Compze's own type |
+|---|---|---|
+| Compze's public API | Tied to DataAnnotations for good, by the validators' return type and the refusal's property. | Names no validation library. Which one checks the declared rules can change, or become pluggable, and no consumer breaks. |
+| A UI showing it | Converts it. MVC's `ModelState.AddModelError` and Blazor's `ValidationMessageStore.Add` take a member and a message, not a `ValidationResult`. | Converts it, the same way. |
+| Made to travel | No. `ValidationResult.Success` is null, and its message is nullable and settable. | Yes. Immutable, and never without a message. |
+| Room to grow | None, such as for the word a program tells apart, which Cloyt's `RefusalAnswer` has. | Compze adds a member. |
+| Code that already produces `ValidationResult`s | Used in a validator as it is. | Converted in one line. |
+| Types to learn | None new. | One, of two members. |
+
+I first recommended `ValidationResult`, on the assumption that UI frameworks take them in. They don't: each makes them
+itself from the declared rules, and takes what comes from elsewhere as a member and a message.
 
 ### 2. The declared rules stay the standard library's
 
@@ -77,13 +96,69 @@ framework does: MVC's model binding and Blazor's `DataAnnotationsValidator` both
 makes no check of its own public. The navigator's guard runs the standard call, and nothing else:
 
 ```csharp
-Validator.TryValidateObject(tommand, new ValidationContext(tommand), failures, validateAllProperties: true);
+Validator.TryValidateObject(tommand, new ValidationContext(tommand), brokenRules, validateAllProperties: true);
 ```
 
 - **The guard stays what it is:** it throws at a caller that posts a tommand that breaks a declared rule. That is a bug
   in the caller, so its exception stays internal: nobody catches it.
 - **A UI that checks less than the guard hears it at the first such post.** The usual slip is to leave out
   `validateAllProperties: true`: of the attributes on properties, only `[Required]` is then checked.
+- **It doesn't look inside a tommand's nested objects.** A rule on a member of a value the tommand holds is checked only
+  when the tommand's `IValidatableObject` does it.
+
+#### Why DataAnnotations, compared afresh on 2026-12-14
+
+- **Microsoft builds on it again.**
+  - .NET 11 added asynchronous rules to it, in the base class library: `AsyncValidationAttribute`,
+    `IAsyncValidatableObject` and `Validator.TryValidateObjectAsync`.
+    [What's new in .NET libraries for .NET 11](https://learn.microsoft.com/dotnet/core/whats-new/dotnet-11/libraries)
+  - Microsoft.Extensions.Validation, new in .NET 10, validates nested objects and collections and localizes messages,
+    from the same attributes. Blazor forms and Minimal APIs use it, and .NET 11 no longer marks it experimental.
+    [Validation in ASP.NET Core](https://learn.microsoft.com/aspnet/core/fundamentals/validation?view=aspnetcore-11.0)
+- **It is the only format any .NET UI framework reads by itself:** MVC, Razor Pages and Blazor do.
+- **It is in the base class library,** so a tapi needs no package for it.
+- **FluentValidation is the one widely used alternative,** at 12.2.0 since October 2026. Its own documentation says:
+  - It has no integration with Blazor: third parties offer some.
+    [Blazor](https://docs.fluentvalidation.net/en/latest/blazor.html)
+  - Its automatic validation in MVC is "no longer recommended", and its ASP.NET package "no longer supported".
+  - It is "a server-side library and does not provide any client-side validation directly".
+    [ASP.NET Core](https://docs.fluentvalidation.net/en/latest/aspnet.html)
+  
+  Its strength is rules that are conditional, composed or need services. In this design, those that need services are
+  the serving endpoint's, and a validator may run FluentValidation inside itself.
+- **Avalonia 12, which Cloyt, JAStudio and Deskmancer use, reads neither by itself.** Its DataAnnotations plugin is off
+  unless the application turns it on, and it prefers that a view model tells its errors through `INotifyDataErrorInfo`.
+  CommunityToolkit.Mvvm, which all three have, does that from DataAnnotations, with `ObservableValidator`.
+  [Data validation](https://github.com/avaloniaui/avalonia-docs/blob/main/docs/app-development/data-validation.md)
+  None of the three uses DataAnnotations or `INotifyDataErrorInfo` today.
+- **Any library can still do a tommand's checking:** the tommand implements `IValidatableObject`, and calls it there.
+
+#### The guards are not pluggable
+
+A plug would be an interface that each endpoint and client registers implementations of, for the guards to ask.
+
+- **Which rules a tommand has would then depend on what each process registered,** not on the tommand's type alone. A
+  client and its serving endpoint could disagree, and a process that registered nothing would guard nothing.
+- **`IValidatableObject` is already the plug,** at the tommand, where both sides get the same rules by construction.
+- **It can be added later, and nothing breaks,** as long as no DataAnnotations type is in Compze's public API. With a
+  broken rule as Compze's own type, none is: the guard's exception is internal.
+
+#### An asynchronous rule is not a declared rule
+
+Microsoft's own example of .NET 11's asynchronous rules is `[UniqueEmail]`, which asks a service whether an email is
+registered: a serving endpoint's rule, written as an attribute. On a tommand it meets the guards, which are synchronous:
+
+- **Today's guard throws on such a tommand, at every post.** An asynchronous-only attribute throws from its synchronous
+  `IsValid`, as Microsoft's guidance says to, and `Validator.TryValidateObject` calls it. Verified on .NET 11.0.1.
+- **The serving endpoint's rules are validators, not asynchronous attributes,** because:
+  - The attribute sits on the tommand, in the tapi. The service it asks must then be an interface of the tapi,
+    implemented at the serving endpoint, and once more in every process that should run the rule.
+  - Where the service is missing, Microsoft's example of `IAsyncValidatableObject` skips the rule, silently.
+  - Microsoft.Extensions.Validation runs asynchronous rules in parallel, which a unit of work's transaction isn't for.
+  - A validator is domain code beside the handler, with its dependencies as parameters, as a handler has.
+
+So a tommand type with an asynchronous rule is a mistake that Compze should name when the type is registered, not at its
+first post: open decision 7.
 
 ### 3. The serving endpoint's rules: a validator beside the handler
 
@@ -108,22 +183,23 @@ protected override void RegisterTommandValidators(ITommandValidatorRegistrar val
 ```
 
 - **A validator is a read, as a tuery's handler is:** it takes the tommand and its dependencies, resolved from an
-  `IScopeResolver`, and returns failures. It changes nothing. It has a synchronous and an asynchronous form.
+  `IScopeResolver`, and returns the rules the tommand breaks. It changes nothing. It has a synchronous and an
+  asynchronous form.
 - **It gets only tommands that pass their declared rules.** Compze checks those first, at the serving endpoint too, so a
-  validator can call `Email.Parse(tommand.Email)` without a thought. This is decision 2 below.
+  validator can call `Email.Parse(tommand.Email)` without a thought.
 - **The endpoint refuses to start** when it handles a tommand type that says `IValidatedByItsServingEndpoint` and has no
   validator for it, or has a validator for a type that doesn't say so.
 
 ### 4. Validating: a third verb, beside getting and posting
 
 ```csharp
-IReadOnlyCollection<ValidationResult> failures = await navigator.ValidateAsync(tommand, cancellationToken);
+IReadOnlyCollection<BrokenRule> brokenRules = await navigator.ValidateAsync(tommand, cancellationToken);
 ```
 
 - **It asks only what the standard library can't answer:** whether the serving endpoint's rules accept the tommand. It
   takes only a tommand whose type says `IValidatedByItsServingEndpoint`, so asking about any other doesn't compile.
 - **The tommand goes to the endpoint that serves it,** routed as a post of it would be. The endpoint runs the validator in
-  a scope of its own with no transaction, as a tuery, and answers the failures. No handler runs.
+  a scope of its own with no transaction, as a tuery, and answers the broken rules. No handler runs.
 - **The guard applies as at a post:** a tommand that breaks a declared rule throws at the caller, before anything is sent.
   So a UI asks once its own check of the declared rules passes.
 
@@ -134,21 +210,21 @@ mapping, and it can't be routed anywhere but where the tommand is served.
 
 The serving endpoint, on every post:
 
-1. Checks the declared rules, which is decision 5 below.
+1. Checks the declared rules, which is open decision 5.
 2. Runs the validator: for an at-most-once tommand inside its unit of work, so that the validator and the handler read in
    one transaction.
-3. Runs the handler, only if there were no failures.
+3. Runs the handler, only if the tommand broke no rule.
 
 The two steps find different things, which reach the caller differently:
 
 - **A broken declared rule is a bug in the caller,** which got past its guard: a client built against an older tapi
   assembly, or a property that didn't survive serialization. The endpoint refuses the tommand as it refuses one it can't
-  deserialize today: the caller gets `TessageNotExecutedException`, with the failures as text.
-- **The validator's failures are a refusal,** which a correct caller can meet, and shows its user:
+  deserialize today: the caller gets `TessageNotExecutedException`, with the broken rules as text.
+- **A broken rule of the serving endpoint's is a refusal,** which a correct caller can meet, and shows its user:
 
 ```csharp
 try { account = await navigator.PostAsync(tommand, cancellationToken); }
-catch(TommandRefusedException refused) { Show(refused.Failures); }
+catch(TommandRefusedException refused) { Show(refused.BrokenRules); }
 ```
 
 `TommandRefusedException` is a `TessageNotExecutedException`: its handler never ran, which is what that type says. It is
@@ -170,19 +246,21 @@ the same exception.
   where it returns a status today.
 - `ChangePassword`'s validator answers "Wrong password" for `OldPassword`, where the handler throws
   `WrongPasswordException` today.
-- `RegisterController` adds the serving endpoint's failures to `ModelState` with one loop, beside those MVC found itself.
+- `RegisterController` adds the serving endpoint's broken rules to `ModelState` with one loop, beside those MVC found
+  itself.
 - `LogIn` keeps its result. A failed login is no refusal: it happened, and the account records it, as
   `IAccountTevent.LoginFailed`. That is the line between the two: a refusal does nothing.
 
 ## What this leaves out
 
-- **Exactly-once tommands.** Nobody waits for their answer, so there is nobody to tell. Their sender's guard stays.
+- **Validators and refusals for exactly-once tommands.** Nobody waits for their answer, so there is nobody to tell. Their
+  sender's guard stays. Whether their handlers get the declared rules checked is open decision 6.
 - **Whether a tommand can be posted at all, before it is filled in:** Cloyt's `TommandOffered`. It asks about the state of
   what the tommand acts on, and the resource that hands the tommand out answers it. A validator can't: it gets only
   tommands that pass their declared rules, and a tommand nobody has filled in doesn't. A resource member type for it could
   come later, and its handler could then share the domain's method with the validator.
-- **A failure a program can tell apart,** as the `Reason` of Cloyt's `RefusalAnswer`. A `ValidationResult` has only its
-  message and its members.
+- **A broken rule a program can tell apart,** as the `Reason` of Cloyt's `RefusalAnswer`. A type of Compze's own can get
+  it when a consumer needs it.
 - **Messages in the caller's language.** A validator's messages are made at the serving endpoint, in its culture.
 - **A step that validates, in a `NavigationSpecification`.**
 - **A pipeline that consumers add steps to.** The todo in `RemotableTypermediaNavigator` asks for one, for "tommand
@@ -191,38 +269,58 @@ the same exception.
 
 ## Decided
 
-By Magnus, 2026-12-14, on topic `3654ee6bfc8c4aa38dca97431ec958ca`, "Tommand validation today: the inventory":
+By Magnus, 2026-12-14.
+
+On topic `3654ee6bfc8c4aa38dca97431ec958ca`, "Tommand validation today: the inventory":
 
 - **Compze is no middleman to the standard validation library.** It makes no check of the declared rules public: "I
   don't see why compze should be acting middle man to the standard validation library".
 - **The navigator's check is a guard,** not something a UI uses: "The UI should check for that type of validation error
   before sending. The navigator just guards against a UI that messed up and throws if it did."
 
+On topic `83b320946654409c9bee6ecc196b1bf0`, "Designing tommand validation at the serving endpoint":
+
+- **A validator gets only tommands that pass their declared rules.** So nobody can write a validator that breaks on
+  malformed input. The price: a UI asks the serving endpoint only once the whole form passes its declared rules, so
+  "Email is already registered" shows only once the password is valid too.
+
+On topic `82fbb5c005774bf08c71bba225737777`, "Should the serving endpoint check a tommand's declared rules again?":
+
+- **No client that isn't .NET is planned:** "I currently have no plans to support such. Webassembly has obsoleted the
+  need IMO."
+
 ## Open decisions, and what I recommend
 
-1. **Failures are `ValidationResult`s,** not a type of Compze's. Recommended: every UI framework already understands
-   them, and Compze's own type would add only the word a program tells apart.
-2. **A validator gets only tommands that pass their declared rules.** Recommended: nobody can write a validator that
-   breaks on malformed input, and it is what the guard already means. The price: a UI asks the serving endpoint only
-   once the whole form passes its declared rules, so "Email is already registered" shows only once the password is valid
-   too. The alternative lets a tommand that breaks a declared rule through to the validator, and every validator must
-   then tolerate whatever a half-filled form holds.
-3. **The tommand's type says that its serving endpoint has rules,** with a marker interface. Recommended: the tapi tells
-   it, the navigator makes the round trip only where there is something to ask, and a forgotten validator stops the
-   endpoint from starting. The alternative has no marker, and every validation makes the round trip.
-4. **A refused post throws.** Recommended: `Post` returns the tommand's result, so a refusal has no other way back that
+1. **A broken rule is a type of Compze's own,** not `ValidationResult`. Recommended, for what the table in "1. A broken
+   rule is a type of Compze's own" says.
+2. **DataAnnotations stays the library that declares a tommand's rules.** Recommended, for what "Why DataAnnotations,
+   compared afresh on 2026-12-14" says.
+3. **The guards are not pluggable.** Recommended: `IValidatableObject` is the plug already, and one can be added later.
+4. **The tommand's type says that its serving endpoint has rules,** with a marker interface. Recommended: the tapi tells
+   it, validating compiles only where there is something to ask, and a forgotten validator stops the endpoint from
+   starting. The alternative has no marker, and every validation makes the round trip.
+5. **The serving endpoint checks the declared rules again.** Recommended, and compze-owner-rep recommends it too. What
+   was decided about validators depends on it.
+6. **Exactly-once tommand handlers get the same guarantee:** their endpoint's inbox checks the declared rules before the
+   handler. compze-owner-rep proposed it, so that "a handler can rely on its tommand's rules" holds for every kind of
+   handler. Recommended, as an increment of its own, since it changes the inbox:
+   - No retry can mend a broken declared rule, so the inbox would mark the tommand failed at its first try. Retrying
+     holds every tessage behind it, for five minutes with the default retry policy.
+   - Its design is walked through the exactly-once, in-order guarantee before anything is built.
+7. **A tommand type with an asynchronous rule is refused when it is registered,** by the tessage type design rules, with
+   a message that says to register a validator at its serving endpoint. Recommended, for what "An asynchronous rule is
+   not a declared rule" says.
+8. **A refused post throws.** Recommended: `Post` returns the tommand's result, so a refusal has no other way back that
    leaves every signature as it is.
-5. **The serving endpoint checks the declared rules again.** Recommended, and decision 2 depends on it. It has a topic of
-   its own.
-6. **No pipeline for consumers.** Recommended, as "What this leaves out" says.
+9. **No pipeline for consumers.** Recommended, as "What this leaves out" says.
 
 ## What it costs
 
 - **Compze's transport protocol goes from version 6 to 7:** a new kind of request, and a new outcome for a refusal.
   Processes that speak different versions can't converse, so every process of an application takes the release together.
-- **Checking the declared rules costs about 0.7 µs and 1.9 kB for a tommand of three properties,** a bit more than twice a
-  System.Text.Json round trip of the same tommand. Measured with a stopwatch loop on a machine doing other work, so the
-  size is rough. A post pays it at the navigator today, and would pay it once more at the serving endpoint.
+- **Checking the declared rules costs about 0.7 µs and 1.9 kB for a tommand of three properties,** which doesn't show
+  beside a network round trip and a transaction's commit. Measured with a stopwatch loop on a machine doing other work,
+  so the size is rough. A post pays it at the navigator today, and would pay it once more at the serving endpoint.
 - **A validator's reads happen at every post,** and once more for each time a caller validates first.
 
 ## Increments
@@ -232,6 +330,9 @@ Each builds, has its specifications, and passes the suite by itself.
 1. The serving endpoint checks the declared rules before the handler, and refuses a tommand that breaks one as it refuses
    one it can't deserialize.
 2. Validators, `IValidatedByItsServingEndpoint`, the endpoint's check that each has the other, and a refused post that
-   carries its failures to the caller.
+   carries its broken rules to the caller.
 3. `Validate` on the navigators, with the new kind of request.
 4. The sample and the published pages.
+
+By themselves, if decided: the tessage type design rules refuse a tommand type with an asynchronous rule, and the inbox
+checks the declared rules of exactly-once tommands.
