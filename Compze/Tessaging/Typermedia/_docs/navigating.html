@@ -151,7 +151,7 @@ or, the same, <code>tuery.Get()</code> and <code>tommand.Post()</code>.</li>
 <p>A specification navigates on any remotable navigator, with <code>navigator.NavigateAsync(specification)</code>,
 <code>navigator.Navigate(specification)</code> or <code>specification.NavigateOn(navigator)</code>, and can be navigated as often as needed. So
 an API can publish its common navigations as specifications, for its clients to navigate as they are or to extend with
-more steps.</p>
+more steps, from its <a href="../../../../docs/concepts.html#tapi">tapi</a>, which needs only Compze.Tessaging.Abstractions.</p>
 <h2 id="what-a-navigation-guarantees">What a navigation guarantees</h2>
 <ul>
 <li><strong>One deadline covers the call.</strong> Pass the cancellation token first, then a deadline. For example,
@@ -182,15 +182,20 @@ refused before execution, for example when the receiver cannot resolve the paylo
 Its subtype <code>EndpointStoppingBeforeExecutionException</code> lets the caller recognize
 handover and post to the successor.</li>
 <li><strong>A handler's failure reaches the caller.</strong> <code>TessageHandlerFailedException</code> includes the handler's exception
-type and diagnostic detail. A tommand's unit of work rolls back if the handler throws or if its result cannot
-be serialized and encoded in UTF-8. A result failure ends the attempt without repeating the handler.
+type and diagnostic detail. An at-most-once tommand's unit of work rolls back if the handler throws or if its result
+cannot be serialized and encoded in UTF-8. A non-transactional tommand's handler leaves done what it did before it
+threw. A result failure ends the attempt without repeating the handler.
 <code>TessageOutcomeUnknownException</code> means execution may have taken effect, for example when a commit acknowledgement
 or a reply is lost. Consult application state before repeating an uncertain post.</li>
-<li><strong>A tommand's transactional effects commit at most once for each post.</strong> A tommand handler that throws is not run
-again, unless the endpoint's domain database chose its unit of work as a deadlock's victim, which the database's own
+<li><strong>An at-most-once tommand's transactional effects commit at most once for each post.</strong> A handler that throws is not
+run again, unless the endpoint's domain database chose its unit of work as a deadlock's victim, which the database's own
 error code tells. Then it is run again at once, in a new unit of work, up to five times in all, and its effects outside
 the transaction, such as an email sent, happen again with each run. A failure during commit ends the attempt. The
 caller cannot tell whether the commit took effect. A tuery handler that throws is not run again.</li>
+<li><strong>A non-transactional tommand's handler runs at most once for each post,</strong> and is never run again, not even after a
+deadlock, so what it does outside the database happens at most once for each post. Nothing but the call's deadline
+limits how long it runs: at the deadline its token is cancelled, and the caller gets <code>TessageOutcomeUnknownException</code>
+at once, while the handler runs on until it returns.</li>
 <li><strong>Nothing deduplicates posts.</strong> Posting the same tommand twice executes it twice. The navigator never posts again by
 itself. Each attempt has its own outcome.</li>
 </ul>

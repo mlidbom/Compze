@@ -139,6 +139,9 @@ public class AccountResource(Guid accountId, string email)
 
    //A form the account hands out already filled in with its own id: the caller supplies only the new email.
    public ChangeEmail ChangeEmail(string newEmail) =&gt; new(AccountId, newEmail);
+
+   //A form whose handler acts outside the database: it sends an email.
+   public SendPasswordResetEmail SendPasswordResetEmail() =&gt; new(AccountId);
 }
 </code></pre>
 <p>A client navigates from the API's start, opening an account and then changing its email, each step taking its tommand
@@ -165,7 +168,8 @@ guarantees.</li>
 <li><a href="in-one-process.html">Typermedia in one process</a>: strictly-local tueries and tommands, and the navigators that execute
 them.</li>
 </ol>
-<p>Typermedia is part of the Compze.Tessaging package; its tessage types are in Compze.Tessaging.Abstractions.</p>
+<p>Typermedia is part of the Compze.Tessaging package; its tessage types and navigation specifications are in
+Compze.Tessaging.Abstractions.</p>
 
 </article>
 

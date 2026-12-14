@@ -105,6 +105,9 @@ public class AccountResource(Guid accountId, string email)
 
    //A form the account hands out already filled in with its own id: the caller supplies only the new email.
    public ChangeEmail ChangeEmail(string newEmail) =&gt; new(AccountId, newEmail);
+
+   //A form whose handler acts outside the database: it sends an email.
+   public SendPasswordResetEmail SendPasswordResetEmail() =&gt; new(AccountId);
 }
 </code></pre><pre><code class="lang-csharp">public class OpenAccount(string email) : Remotable.AtMostOnce.AtMostOnceTypermediaTommand&lt;AccountResource&gt;
 {
@@ -116,10 +119,18 @@ public class ChangeEmail(Guid accountId, string newEmail) : Remotable.AtMostOnce
    public Guid AccountId { get; private set; } = accountId;
    public string NewEmail { get; private set; } = newEmail;
 }
+
+//Sending an email is no database work: its handler runs outside any transaction.
+public class SendPasswordResetEmail(Guid accountId) : Remotable.NonTransactional.Tommands.TypermediaTommand
+{
+   public Guid AccountId { get; private set; } = accountId;
+}
 </code></pre>
 <p><code>AccountResource.ChangeEmail</code> is a form handed out already filled in with what the resource knows, the account's id: the
-caller supplies only what is its to supply. A tommand that declares a result, as both of these do, answers its caller
-with it; one that declares none returns nothing.</p>
+caller supplies only what is its to supply. A tommand that declares a result, as <code>OpenAccount</code> and <code>ChangeEmail</code> do,
+answers its caller with it; one that declares none, as <code>SendPasswordResetEmail</code>, returns nothing. <code>SendPasswordResetEmail</code>
+is a non-transactional tommand: its handler sends an email, which no transaction could roll back, so it runs outside any:
+see <a href="#serving-the-api">Serving the API</a>.</p>
 <p>A resource crosses between endpoints serialized, so its state is properties the serializer can set, as in the
 tessages above. Its links and forms can be methods, which create them from that state.</p>
 <h2 id="the-kinds-of-typermedia-tessage">The kinds of typermedia tessage</h2>
@@ -142,7 +153,12 @@ inheriting a base class, from <code>Compze.Tessaging.TessageTypes</code>:</p>
 <tr>
 <td>At-most-once typermedia tommand</td>
 <td><code>Remotable.AtMostOnce.AtMostOnceTypermediaTommand</code>, or <code>...AtMostOnceTypermediaTommand&lt;TResult&gt;</code></td>
-<td>By the endpoint that serves it, for code in that endpoint and in others.</td>
+<td>By the endpoint that serves it, for code in that endpoint and in others, in a unit of work.</td>
+</tr>
+<tr>
+<td>Non-transactional typermedia tommand</td>
+<td><code>Remotable.NonTransactional.Tommands.TypermediaTommand</code>, or <code>...TypermediaTommand&lt;TResult&gt;</code></td>
+<td>By the endpoint that serves it, for code in that endpoint and in others, outside any transaction.</td>
 </tr>
 <tr>
 <td>Strictly-local tuery</td>
@@ -187,7 +203,8 @@ all of it.</p>
 
    protected override void RegisterComponents(IComponentRegistrar registrar) =&gt; registrar
       .RequireMappedTypesFromAssemblyContaining&lt;AccountLink&gt;()
-      .Register(Singleton.For&lt;Accounts&gt;().CreatedBy(() =&gt; new Accounts()));
+      .Register(Singleton.For&lt;Accounts&gt;().CreatedBy(() =&gt; new Accounts()),
+                Singleton.For&lt;Mailer&gt;().CreatedBy(() =&gt; new Mailer()));
 
    protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =&gt; handle
       .ForTuery((AccountLink link, Accounts accounts) =&gt; accounts.Get(link.AccountId));
@@ -195,15 +212,28 @@ all of it.</p>
    protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) =&gt; handle
       .ForTommand((OpenAccount tommand, Accounts accounts) =&gt; accounts.Open(tommand.Email))
       .ForTommand((ChangeEmail tommand, Accounts accounts) =&gt; accounts.ChangeEmail(tommand.AccountId, tommand.NewEmail));
+
+   //The handler takes the call's token last: the call's deadline cancels it.
+   protected override void RegisterNonTransactionalTypermediaTommandHandlers(INonTransactionalTypermediaTommandHandlerRegistrar handle) =&gt; handle
+      .ForTommand((SendPasswordResetEmail tommand, Accounts accounts, Mailer mailer, CancellationToken cancellationToken) =&gt;
+                     mailer.SendPasswordResetAsync(accounts.Get(tommand.AccountId).Email, cancellationToken));
 }
 </code></pre>
 <ul>
 <li><strong>A tuery handler gets a scope, and no transaction:</strong> a tuery changes nothing.</li>
-<li><strong>A tommand handler runs in a unit of work of its own:</strong> its transactional effects commit when it returns, and roll
-back if it throws.</li>
-<li><strong>Dependencies are parameters,</strong> resolved from the handler's scope: up to two for a tuery handler and one for a tommand
-handler. A handler that needs more takes the scope itself, an <code>IScopeResolver</code> or an <code>IUnitOfWorkResolver</code>, and resolves
-them from it.</li>
+<li><strong>An at-most-once tommand's handler runs in a unit of work of its own:</strong> its transactional effects commit when it
+returns, and roll back if it throws.</li>
+<li><strong>A non-transactional tommand's handler runs outside any unit of work,</strong> in a scope with no transaction, as a tuery's
+does: for a tommand that acts outside the database, such as sending an email, starting a process or running Git, which a
+unit of work would hold a transaction open around and roll back after 45 seconds. It is registered in its own override,
+<code>RegisterNonTransactionalTypermediaTommandHandlers</code>. It runs once for each post and is never run again, so a failure
+leaves done what it did before it threw. The call's deadline is its time limit: see
+<a href="navigating.html#what-a-navigation-guarantees">What a navigation guarantees</a>. To record something before it acts, it
+executes a strictly-local tommand through <code>IIndependentLocalTypermediaNavigator</code>, which commits in a unit of work of its
+own: see <a href="in-one-process.html">Typermedia in one process</a>.</li>
+<li><strong>Dependencies are parameters,</strong> up to fifteen, each resolved from the handler's scope. A non-transactional tommand's
+handler may also take the call's <code>CancellationToken</code> as its last parameter. A handler that needs more takes the scope
+itself, an <code>IScopeResolver</code> or an <code>IUnitOfWorkResolver</code>, and resolves them from it.</li>
 <li><strong>Exactly one handler for each type.</strong> Declaring a second one fails when it is declared. Across endpoints, when two
 connected endpoints serve the same type, navigating to it waits for that to resolve, and fails, naming both, when it
 doesn't within the navigating endpoint's patience.</li>
@@ -212,6 +242,9 @@ doesn't within the navigating endpoint's patience.</li>
 tessage, so the API's tueries and tommands are mapped to type identities, and both the serving endpoint and the endpoints
 that navigate it require those mappings: see <a href="../../_docs/endpoints.html#type-identities">type identities</a>.
 The resources need no mapping.</p>
+<p>The resources, tueries and tommands belong in the <a href="../../../../docs/concepts.html#tapi">tapi</a> of the subsystem that serves them: an
+assembly that needs only Compze.Tessaging.Abstractions, which the serving endpoint and the code that navigates it both
+reference.</p>
 <p><a href="navigating.html">Navigating a typermedia API</a> shows how code navigates it.</p>
 
 </article>

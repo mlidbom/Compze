@@ -121,10 +121,11 @@ nothing, is noticed within a second.</p>
 <h2 id="an-application-of-two-processes">An application of two processes</h2>
 <p>This application's indexer process reports its progress to its desktop process, with best-effort tevents: neither
 process stores anything, so neither needs a database.</p>
-<p>The tevents, and the identities of the two endpoints, are in an assembly both processes reference. An endpoint's
-identity is a type of its own here, rather than its declaration, because the indexer refers to the desktop's endpoint,
-which only the desktop process declares:</p>
-<pre><code class="lang-csharp">//In an assembly both processes reference.
+<p>The tevents, and the identities of the two endpoints, are in a <a href="../../../docs/concepts.html#tapi">tapi</a> both processes
+reference, an assembly that needs only Compze.Tessaging.Abstractions. An endpoint's identity is a type of its own here,
+rather than its declaration, because the indexer refers to the desktop's endpoint, which only the desktop process
+declares:</p>
+<pre><code class="lang-csharp">//In the tapi, an assembly both processes reference.
 public sealed class DesktopEndpoint : IEndpointIdentity
 {
    public static string Name =&gt; &quot;Desktop&quot;;

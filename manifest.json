@@ -381,6 +381,29 @@
       "version": ""
     },
     {
+      "type": "Toc",
+      "source_relative_path": "Compze/TypeIdentifiers/_docs/toc.yml",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/TypeIdentifiers/_docs/toc.html"
+        },
+        ".json": {
+          "relative_path": "Compze/TypeIdentifiers/_docs/toc.json"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "Compze/TypeIdentifiers/_docs/type-ids.md",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/TypeIdentifiers/_docs/type-ids.html"
+        }
+      },
+      "version": ""
+    },
+    {
       "type": "Conceptual",
       "source_relative_path": "docs/concepts.md",
       "output": {

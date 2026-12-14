@@ -98,6 +98,8 @@ where the taggregate's tevents are declared. So a taggregate's tevents keep to a
 it is nested in.</li>
 <li><strong>Each of its tevent classes declares exactly one tevent interface,</strong> which extends the one the class it derives from
 declares.</li>
+<li><strong>A class implements each of its tevent interfaces,</strong> or the taggregate can never publish it.</li>
+<li><strong>Each property of a tevent class is read back</strong> when a stored or sent tevent is read.</li>
 </ul>
 <p>Compze.Teventive's package gives your compiler analyzers that warn of each deviation from this structure, in every project that
 references the package, itself or through another package. Each warning says what is wrong and what to do instead, and links to
@@ -148,6 +150,14 @@ extends the other's root, such as <code>ICatTevent : IAnimalTevent</code>, and i
 warnings about those, CA1715 and CA1034, for them, and CA1812 for the wrapper tevent classes, whose instances Compze makes.
 Every other warning of those kinds stands.</p>
 <h2 id="the-warnings-of-the-tevent-interfaces">The warnings of the tevent interfaces</h2>
+<p><a id="CompzeTeventive0017"></a></p>
+<h3 id="compzeteventive0017-a-nested-tevent-interface-is-referred-to-without-its-whole-nesting">CompzeTeventive0017: A nested tevent interface is referred to without its whole nesting</h3>
+<p>Outside the declaration of the outermost interface, write each level of the tevent interface from that interface down.
+For example, a subscriber to <code>IUserTevent.IProfile.IRenamed</code> can see from its parameter which profile was renamed.
+This applies to plain tevents as well as a taggregate's tevents.</p>
+<p>The warning points to the shortened reference, whether it comes from a static import, a type alias or a type visible
+through inheritance. Apply <strong>Write the tevent interface's whole nesting</strong> to one reference, or use <strong>Fix all</strong>. From
+the command line, run <code>dotnet format analyzers --diagnostics CompzeTeventive0017 --severity warn</code>.</p>
 <p><a id="CompzeTeventive0009"></a></p>
 <h3 id="compzeteventive0009-a-taggregates-tevents-dont-have-exactly-one-root">CompzeTeventive0009: A taggregate's tevents don't have exactly one root</h3>
 <pre><code class="lang-csharp">interface IAccountTevent : ITaggregateTevent
@@ -220,7 +230,8 @@ interface IAccountClosed : IAccountTevent;
 <p>A root holds its taggregate's tevents, each nested in it, so that it shows in one place everything the taggregate publishes. A
 hierarchy declared flat warns at each of its interfaces: nest <code>IAccountClosed</code> in <code>IAccountTevent</code>, as
 <code>IAccountTevent.IClosed</code>. The root of the own tevents of a taggregate that inherits another has its levels nested in it too; a
-taggregate that publishes no tevents of its own needs no root of its own.</p>
+taggregate that publishes no tevents of its own needs no root of its own. For a base taggregate, pull up into its root the
+tevents that the taggregates inheriting it share. Suppress the warning only if that base taggregate truly publishes nothing.</p>
 <p><a id="CompzeTeventive0003"></a></p>
 <h3 id="compzeteventive0003-a-taggregates-tevent-interface-extends-a-tevent-interface-of-a-taggregate-its-taggregate-neither-is-nor-inherits">CompzeTeventive0003: A taggregate's tevent interface extends a tevent interface of a taggregate its taggregate neither is nor inherits</h3>
 <pre><code class="lang-csharp">interface IAccountTevent : ITaggregateTevent
@@ -275,6 +286,76 @@ that extends both, and have the class implement it.</p>
 <p><code>Registered</code> is a profile tevent by its class, but not by its interface, so a subscriber to <code>IUserTevent.IProfile</code> never gets
 it. Have its tevent interface extend the one of the class it derives from, or derive it from the class that implements the
 tevent interface its own extends.</p>
+<p><a id="CompzeTeventive0015"></a></p>
+<h3 id="compzeteventive0015-a-taggregates-tevent-interface-has-no-tevent-class">CompzeTeventive0015: A taggregate's tevent interface has no tevent class</h3>
+<pre><code class="lang-csharp">interface IOrderTevent : ITaggregateTevent
+{
+   interface IPlaced : IOrderTevent, ITaggregateCreatedTevent;
+
+   interface IShipped : IOrderTevent
+   {
+      string Carrier { get; }
+   }
+}
+
+abstract class OrderTevent : TaggregateTevent, IOrderTevent
+{
+   protected OrderTevent() {}
+   protected OrderTevent(EntityId orderId) : base(orderId) {}
+
+   internal class Placed(EntityId orderId) : OrderTevent(orderId), IOrderTevent.IPlaced;
+}
+</code></pre>
+<p>The taggregate publishes only instances of its tevent classes, and no class implements <code>IOrderTevent.IShipped</code>, so it can never
+publish one, and a subscriber to it never gets one. The warning is at each tevent interface with no tevent interface nested in
+it that no class implements; one with tevent interfaces nested in it is implemented by their classes.</p>
+<p>Apply the code fix, which adds the class. It declares the interface and derives from the class of the interface it is nested
+in, nested in that class, with a constructor parameter kept in a get-only property for each property of the interface, which
+Compze's serializer reads back:</p>
+<pre><code class="lang-csharp">abstract class OrderTevent : TaggregateTevent, IOrderTevent
+{
+   protected OrderTevent() {}
+   protected OrderTevent(EntityId orderId) : base(orderId) {}
+
+   internal class Placed(EntityId orderId) : OrderTevent(orderId), IOrderTevent.IPlaced;
+
+   internal class Shipped(string carrier) : OrderTevent, IOrderTevent.IShipped
+   {
+      public string Carrier { get; } = carrier;
+   }
+}
+</code></pre>
+<p>Where the interfaces it is nested in have no class either, it adds theirs too, abstract, and where the root has none, the root's,
+in a new file beside the root's. The class of a created tevent takes the taggregate's id, for the constructor of the class it
+derives from that takes it. The code fix only adds: it changes no existing code, and writes no type id. In Rider or Visual Studio
+it is on the warning, for one interface or every one in the file, the project or the solution; from the command line, in the
+folder of the project or the solution: <code>dotnet format analyzers --diagnostics CompzeTeventive0015 --severity warn</code>.</p>
+<p><a id="CompzeTeventive0016"></a></p>
+<h3 id="compzeteventive0016-a-tevent-classs-property-is-not-read-back-when-a-stored-or-sent-tevent-is-read">CompzeTeventive0016: A tevent class's property is not read back when a stored or sent tevent is read</h3>
+<pre><code class="lang-csharp">class RenamedOnce(string newName) : UserTevent.Profile, IUserTevent.IProfile.IRenamed
+{
+   readonly string _name = newName;
+   public string Name =&gt; _name;
+}
+
+class Name(string newName) : UserTevent.Profile, IUserTevent.IProfile.IRenamed
+{
+   public string StoredName { get; } = newName;
+   string IUserTevent.IProfile.IRenamed.Name =&gt; StoredName;
+}
+</code></pre>
+<p>In <code>RenamedOnce</code>, the constructor parameter <code>newName</code> sets the field that <code>Name</code> returns. Compze's serializer writes
+<code>Name</code>, but when it reads the tevent back from the store or at another endpoint, it has no value for <code>newName</code>.
+The original name is lost. A public get-only auto-property, <code>public string Name { get; } = newName;</code>, keeps it.</p>
+<p>Compze restores public properties with a setter (including a private setter or an init accessor), get-only auto-properties,
+and properties bound by name to a parameter of the constructor it uses. A getter that reads only those properties and
+constants can reproduce its value on read-back. For example, <code>BegunAt =&gt; At</code> needs only the stored <code>At</code>.
+For <code>BegunAt =&gt; Task.GivenAt</code>, the serializer must restore both <code>Task</code> on the tevent and <code>GivenAt</code> on that task.
+A method call or a computed member such as <code>At.Date</code> still warns. A getter that returns a literal, <code>null</code>, <code>default</code>,
+an enum member or an empty collection (<code>[]</code>) also needs no stored value.</p>
+<p>Compze skips explicit interface implementations when it writes a tevent. The same getter rule applies to them.
+In the second example, the class itself is called <code>Name</code>, so C# requires the interface property <code>Name</code> to be explicit.
+The serializer restores <code>StoredName</code>, and the explicit getter returns it.</p>
 <h2 id="the-warning-of-publishing">The warning of publishing</h2>
 <p><a id="CompzeTeventive0007"></a></p>
 <h3 id="compzeteventive0007-a-taggregates-tevent-is-published-from-outside-the-taggregate">CompzeTeventive0007: A taggregate's tevent is published from outside the taggregate</h3>
@@ -282,7 +363,8 @@ tevent interface its own extends.</p>
 </code></pre>
 <p>Only the taggregate publishes its tevents, with its own <code>Publish</code>: that sets the taggregate's id, its version and the time
 on the tevent, applies the tevent to the taggregate, and has the <a href="taggregate-stores.html">taggregate store</a> keep it. Published
-through <code>IUnitOfWorkTeventPublisher</code> or <code>IIndependentTeventPublisher</code>, it would change no taggregate, and tell every
+through <code>IUnitOfWorkTeventPublisher</code>, <code>IIndependentTeventPublisher</code>, or a tommand handler returning a <code>TommandHandlerResult</code>,
+it would change no taggregate, and tell every
 subscriber of something that never happened to one, so they refuse it, wrapped in its wrapper tevent or not, with an
 <code>ArgumentException</code>. The refusal also catches what this warning can't see, such as a tevent held as an <code>ITevent</code>.</p>
 <ul>

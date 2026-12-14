@@ -204,7 +204,7 @@ under. The <code>Name</code> is for humans. The <code>EndpointId</code> is the e
 fixed <code>Guid</code>, written once and never changed. Code that refers to another endpoint refers to its identity type, such as
 <code>AccountsEndpoint.Id</code>, and the compiler checks the reference.</p>
 <p>When several processes must refer to an endpoint that only one of them declares, its identity can be a type of its own,
-in an assembly they share: see <a href="on-one-machine.html">Processes on one machine</a>.</p>
+in a <a href="../../../docs/concepts.html#tapi">tapi</a> they share: see <a href="on-one-machine.html">Processes on one machine</a>.</p>
 <p>An exactly-once endpoint's name prefixes its tables in the domain database, so it is a letter followed by letters,
 digits and underscores, at most 28 characters long.</p>
 <h3 id="what-a-declaration-overrides">What a declaration overrides</h3>
@@ -279,7 +279,8 @@ such as the email above, happens again if the handler fails after it and is retr
 </div>
 <h2 id="type-identities">Type identities</h2>
 <p>A tessage that crosses between endpoints carries the identity of its type, and that identity must survive renaming and
-moving the type. So every type that crosses is mapped to a <code>Guid</code>, in a class its assembly declares:</p>
+moving the type. So every type that crosses is mapped to a <code>Guid</code>, its <a href="../../TypeIdentifiers/_docs/type-ids.html">type id</a>,
+in a class its assembly declares:</p>
 <pre><code class="lang-csharp">using Compze.TypeIdentifiers;
 using Compze.Tessaging.Documentation.DeclaringEndpoints;
 using Compze.Tessaging.Documentation.DeliveryGuarantees;
@@ -317,9 +318,9 @@ handle or subscribe to, it needn't map: none of them can match what it sends or 
 a subscription could then replace the type argument with any type derived from it, in any assembly.</p>
 <div class="WARNING">
 <h5>Warning</h5>
-<p>Only the endpoint that owns a contract assembly, the one that publishes its tevents, may run a newer version of it
-than the endpoints it converses with, and a newer version only adds types and supertypes. Upgrade the endpoints that
-subscribe to its tevents through a supertype before the owner publishes a new tevent type. An endpoint that receives a
+<p>Only the endpoint that serves a <a href="../../../docs/concepts.html#tapi">tapi</a>, the one that publishes its tevents, may run a newer
+version of it than the endpoints it converses with, and a newer version only adds types and supertypes. Upgrade the
+endpoints that subscribe to its tevents through a supertype before that endpoint publishes a new tevent type. An endpoint that receives a
 tevent of a type it doesn't map stops, and <code>IEndpoint.Stopped</code> faults with the reason. An exactly-once tevent waits in
 its publisher's outbox until the endpoint runs a version that has the type.</p>
 </div>
@@ -392,6 +393,10 @@ a stop with a cancelled token does: its address is retracted, and it stops liste
 <code>OperationCanceledException</code>. An exactly-once endpoint keeps its process lock until it is disposed, as after any
 stop. A host's <code>StartAsync</code> takes a token
 too, and cancelling it stops every endpoint of the host, those that had already started too.</li>
+<li><strong>A start that fails.</strong> A start that fails once it has claimed the endpoint stops the endpoint, then throws the
+failure. When one of a host's endpoints fails to start, the host's <code>StartAsync</code> stops the endpoints of the
+host that started, then throws an <code>AggregateException</code> of the failures to start, followed by any failures to stop. A
+host's start either completes with every endpoint started, or leaves none running.</li>
 <li><strong>Stopping.</strong> Disposing an endpoint stops it first. A stopped endpoint never starts again. The endpoint closes remote admission, retracts its address and drains the work it accepted.
 Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
 grace period. Cancelling the token passed to <code>IEndpoint.StopAsync</code> ends that grace period early and signals
@@ -406,7 +411,8 @@ see <a href="observing-tevents.html#dynamic-observers">dynamic observers</a>.</l
 work the endpoint runs: its handlers' in its inbox, and those of the calls it admitted. A unit of work the application
 runs itself, such as through <code>IIndependentLocalTypermediaNavigator</code> or <code>IIndependentTommandSender</code>, is neither
 cancelled nor joined, except that a stop waits for each that sent the endpoint a tessage to end, so that none commits
-once the endpoint's next process may own its inbox. Stop that work, or wait for it to end, before stopping the endpoint.</li>
+once the endpoint's next process may own its inbox. Stop that work, or wait for it to end, before stopping the endpoint:
+at a hand-over to another process, in the endpoint's work when asked to hand over (below).</li>
 <li><strong>A handler can outlive the stop attempt.</strong> Five seconds after forced stop, <code>StopAsync</code> throws a
 <code>TimeoutException</code> if work still holds endpoint resources. The exception names the outstanding phase, and when each
 phase began; when the stop waits for units of work the application runs itself, it names what each sent the endpoint.
@@ -428,14 +434,15 @@ endpoint anew in the same process, dispose the old instance first.</li>
 <li><strong>Handing over to a new process.</strong> An exactly-once endpoint declared with <code>HandsOverBetweenProcesses(waitingAtMost)</code>
 hands itself over when a new process of it starts, as when a new version of an application replaces the running one.
 The new process's start asks the running one, through the endpoint's database, so the two may run on different
-machines, and waits at most <code>waitingAtMost</code>. Asked, the running endpoint stops as <code>StopAsync</code> does, disposes its
-container, then releases its process lock, and its <code>Stopped</code> task completes: the application ends its process on it.
+machines, and waits at most <code>waitingAtMost</code>. Asked, the running endpoint runs its work when asked to hand over (below),
+stops as <code>StopAsync</code> does, disposes its container, then releases its process lock, and its <code>Stopped</code> task completes:
+the application ends its process on it.
 The new process's start then claims the endpoint, and finds free whatever the old one's container held, such as a
 <a href="../../Teventive/Taggregates/_docs/the-memory-image-state-store.html">memory image state store</a>. Tessages the old
 process hadn't handled are handled by the new one, in their order. Each process that should take the endpoint over,
 or give it up, declares it: one that doesn't is refused at once, as above, and isn't asked. <code>waitingAtMost</code> is finite,
-and must cover the running process's whole stop: its 30 seconds of grace, and its container's disposal, which has up
-to two minutes of its own. A start refused once it asked says the running process didn't answer; one that waited
+and must cover the running process's whole hand-over: its work when asked, its stop's 30 seconds of grace, and its
+container's disposal, which has up to two minutes of its own. A start refused once it asked says the running process didn't answer; one that waited
 behind another process's ask all the time says it never asked. A process asked while its own start still runs, such
 as during its <code>WhenClaimed</code> work (below), hands the endpoint over at once: its start throws an exception that says so.</li>
 <li><strong>Work when claimed.</strong> <code>WhenClaimed(work)</code> runs <code>work</code> as the endpoint starts, once its process holds the endpoint
@@ -444,6 +451,16 @@ the endpoint, and before any handler, such as a memory image state store's first
 sends in a unit of work is delivered as from any other, the tommands the endpoint sends itself behind what its
 previous process left unhandled. It reaches the peers the endpoint has met before: it meets them anew only once it has
 started. Work that throws fails the start, which stops the endpoint.</li>
+<li><strong>Work when asked to hand over.</strong> An endpoint that hands over stops itself when asked, so the application can't stop
+its own work first, as it does before <code>StopAsync</code>. <code>WhenAskedToHandOver(work)</code> runs <code>work</code> when another process asks,
+before the endpoint stops: work that stops what the application runs through the endpoint outside its handlers, such
+as loops, timers or hosted services that publish or send through it. It runs while the endpoint still runs fully, so it
+can still publish and send, and the endpoint waits for it to end, however long it takes. Its time counts against the
+asking process's <code>waitingAtMost</code>. Its cancellation token is cancelled once no process asks any more, as when the
+asking process gave up waiting, and once a stop of the endpoint that began meanwhile is forced. Once it has ended,
+the endpoint stops and hands itself over all the same. What it throws, <code>Stopped</code> reports. Several run in the order
+declared. An ask during the endpoint's start interrupts the start without running it, and only an endpoint that
+declares <code>HandsOverBetweenProcesses</code> may declare it.</li>
 <li><strong>A best-effort endpoint started again while it runs.</strong> A best-effort endpoint has no such lock, so a new instance of
 it can start while the old one still runs, as in a handover to a new process. When the two meet through the registry
 they share, the instance that started last runs on, and the registry lists it alone. The other one stops: its

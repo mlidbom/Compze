@@ -290,7 +290,8 @@ The <code>Remotable.ExactlyOnce.Tommand</code> base class supplies the identity 
 The same senders admit it durably. Its outside method can run again and its result commits once.
 <a href="nontransactional-tommand-handlers.html">Nontransactional tommand handlers</a></p>
 <p>Typermedia has tommands of its own, whose callers wait for them to be handled, and may get a result: strictly-local
-tommands, executed in-process, and at-most-once typermedia tommands, executed by another endpoint: see
+tommands, executed in-process, and two kinds of remotable typermedia tommand, executed by the endpoint that serves them:
+at-most-once typermedia tommands, in a unit of work, and non-transactional typermedia tommands, outside any: see
 <a href="../Typermedia/_docs/introduction.html">Typermedia</a>.</p>
 <h2 id="tueries-a-question-with-one-answer">Tueries: a question with one answer</h2>
 <p>A tuery asks its one handler for an answer, and changes nothing. Its type declares the type of its result:</p>

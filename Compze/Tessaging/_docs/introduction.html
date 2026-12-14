@@ -142,6 +142,9 @@ handlers in other endpoints to run. These pages cover the TessageBus, and what t
 <li><strong>Typermedia:</strong> ask, and get the answer now. Tueries and typermedia tommands are executed like requests to a browsable
 API: see <a href="../Typermedia/_docs/introduction.html">Typermedia</a>.</li>
 </ul>
+<p>A subsystem's tommands and tueries, the tevents it publishes, and the values they carry make up its <em>tapi</em>: its
+tessaging and typermedia API, as types. A tapi is declared in an assembly of its own, which the code that talks to the
+subsystem compiles against.</p>
 <h2 id="a-first-taste">A first taste</h2>
 <p>A container composes the LocalTessagingEngine with a handler for each tevent type it cares about:</p>
 <pre><code class="lang-csharp">IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
@@ -179,7 +182,7 @@ var accountId = registration.Register(&quot;ada@example.com&quot;); //Prints &qu
 <tbody>
 <tr>
 <td>Compze.Tessaging.Abstractions</td>
-<td>The tessage types and the publishing and sending interfaces: all a contracts assembly needs.</td>
+<td>The tessage types, the publishing and sending interfaces, endpoint identities and navigation specifications: all a tapi needs.</td>
 </tr>
 <tr>
 <td>Compze.Tessaging</td>

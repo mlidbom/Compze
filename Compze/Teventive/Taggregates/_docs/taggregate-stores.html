@@ -221,13 +221,18 @@ gives it its id, and the user goes into the store when the unit of work commits.
 nowhere.</li>
 <li><strong><code>GetForUpdate&lt;User&gt;(userId)</code></strong> gives the unit of work its own instance of the user, which it may change. No other
 unit of work sees the changes before this one commits, and another that gets the same user for update waits until this
-one completes. It throws an <code>ArgumentOutOfRangeException</code> if no store holds the user.</li>
+one completes. It throws an <code>ArgumentOutOfRangeException</code> if no store holds a user with that id.</li>
 <li><strong><code>TryGetForUpdate</code></strong> returns false instead. The unit of work holds the taggregate's lock either way, so that no other
 unit of work can add it before this one completes.</li>
+<li><strong>Each get for update takes an optional <code>CancellationToken</code>.</strong> Cancelling it ends a wait for a taggregate another unit
+of work holds, with an <code>OperationCanceledException</code>, and rolls the unit of work back, even when the code that called
+catches the exception. Pass the token of the work the unit of work does, such as a handler's, so that stopping the
+work doesn't wait for the taggregate.</li>
 <li><strong>Each store keeps the unit of work's instance apart in its own way.</strong> The memory image state store copies the
 taggregate through its snapshot, and locks it until the unit of work completes: another unit of work waits for the
-lock at most 30 seconds, then throws a <code>TimeoutException</code>. Two units of work that each wait for a lock the other holds
-wait until one of them gives up. When the unit of work commits, its copy is what readers get. The tevent store
+lock until it is free, or until its own transaction ends, which throws a <code>TransactionException</code>. Two units of work
+that each wait for a lock the other holds wait until one of their transactions times out. When the unit of work
+commits, its copy is what readers get. The tevent store
 builds the instance from the history, under the database's update lock, and writes each tevent to the database as it
 is published, inside the transaction.</li>
 <li><strong>A unit of work that throws rolls back,</strong> and the taggregates are as they were.</li>
@@ -277,9 +282,14 @@ keeps that class.</li>
 store builds a new instance at each read.</li>
 <li><strong>Inside a unit of work, it gives the unit of work's own instance</strong> of a taggregate the unit of work has got for update
 or created. So a unit of work reads its own changes, and doesn't find a taggregate it has deleted.</li>
-<li><strong><code>Get</code> throws an <code>ArgumentOutOfRangeException</code></strong> for an id that no store holds; <code>TryGet</code> returns false.</li>
+<li><strong><code>Get</code> throws an <code>ArgumentOutOfRangeException</code></strong> if no store holds a user with that id; <code>TryGet</code> returns false.</li>
+<li><strong>The class and the id together are the key.</strong> Asked for as a user, the id of a taggregate of another class finds
+nothing, as an id that no store holds does. So it does for every lookup by id: <code>GetForUpdate</code>, <code>TryGetForUpdate</code> and
+a reference's <code>Current</code> too.</li>
 <li><strong><code>ITaggregateStoreBulkReader.ReferencesToAll&lt;User&gt;()</code></strong> gives a reference, as below, to every user, in no particular
-order. It is a scan of every user the store holds.</li>
+order. It is a scan of every user the store holds. Given an interface or a base class, it reads every class kept that
+is one: an <code>INote</code> that a vocab and a sentence class implement reads both. The tevent store reads through one only
+when one class alone of those declared for it is one.</li>
 </ul>
 <p>An instance is one version of a taggregate's state, and a commit that changes the taggregate replaces it: an instance
 held across units of work goes stale. What code holds across units of work is an <code>ITaggregateReference&lt;User&gt;</code>, which
@@ -295,7 +305,7 @@ container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =&gt;
 <li><strong><code>Current</code> reads the taggregate as <code>Get</code> does:</strong> inside a unit of work that holds it, the unit of work's own instance;
 otherwise the taggregate as last committed. Each read of it is a read of the store.</li>
 <li><strong><code>Reference</code> reads nothing,</strong> so it makes a reference for any id. <code>Current</code> throws an <code>ArgumentOutOfRangeException</code>
-while no store holds the taggregate.</li>
+while no store holds a user with that id.</li>
 <li><strong>Two references are equal</strong> when they stand for the same taggregate of the same store, so they can be kept in sets
 and used as keys.</li>
 </ul>
