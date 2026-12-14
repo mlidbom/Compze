@@ -318,11 +318,93 @@ in the same release.
 
 ## Measured
 
-Not yet. The plan: a prototype on a branch that won't go to main, built on the batching prototype merged with main. The
-throughput test's rounds of ten units of work at once, `AsAdmitted` and `HandlingOrder.None`, and of four pairs, each with
-`Task.WhenAll(Select(...))` as the test has them, on MySQL, PostgreSQL and SQL Server, with `CommitDurability.Full` and
-`Fastest`, against main and against the batching prototype at the same commit, in the same machine conditions. Also a tessage
-alone, for the numbering's latency.
+### How
+
+- **Four builds,** all on main at `ee35675c6`: main itself; the batching prototype merged with main (branch
+  `taking-the-sequence-baseline-batching`); the prototype, which adds the outbox's rounds to that (branch
+  `taking-the-sequence-prototype` at `2fdad594a`); and *prototype 2*, which adds the unit of work that numbers itself when no
+  one else is (`ca8abb2c5`). Main has no batches, so a fan-in gain could not show on it: the batching prototype is the
+  baseline that matters.
+- **The rounds:** `CounterLockStudyMeasurements`, on each branch: the throughput test's facts, each a round, with its units of
+  work started together and awaited together, `Task.WhenAll(Select(...))`: ten units of work at once, `AsAdmitted` and
+  `HandlingOrder.None`; one at a time; four pairs, each one at a time; and a tevent alone, published once the one before it
+  was handled, 50 of them, for the latency. Each with `CommitDurability.Full`, as production's, and `Fastest`.
+- **Where and when:** on threadripper, with nothing else running there, against its own database servers through its DbPool
+  service, 2026-12-14 13:54 to 14:26: main, batching and the prototype in a first set, batching, the prototype and prototype
+  2 in a second, each build twice an engine, alternating. Debug builds, Microsoft DI, named pipes. Threadripper's cores are
+  about half as fast as Magnus's workstation's: compare its numbers with each other only.
+- **What each cell is:** tevents handled a second, and in brackets what the Sender published a second, for each round, so two
+  to four values a cell. Batching and the prototype were measured in both sets.
+
+### MySQL, commits that wait for the disk
+
+| | main | batching | prototype | prototype 2 |
+|---|---|---|---|---|
+| A tevent alone, ms | 13.6–13.8 | 13.5–13.8 | 21.6–22.4 | 14.2–14.4 |
+| One at a time | 89–90 | 131–136 | 136–147 | 117–120 |
+| Ten at once, `AsAdmitted` | 89–90 | 146–160 | 193–206 | 183–187 |
+| Ten at once, `None` | 88–90 (162–169) | 180–188 (181–189) | 524–592 (803–979) | 566–593 (876–915) |
+| Four pairs, in all | 224–232 | 358–391 | 332–358 | 333–349 |
+
+### MySQL, the fastest commits
+
+| | main | batching | prototype | prototype 2 |
+|---|---|---|---|---|
+| A tevent alone, ms | 6.8–7.0 | 6.8–8.0 | 11.8–13.7 | 9.4–9.7 |
+| One at a time | 185–186 | 357–394 | 383–431 | 202–207 |
+| Ten at once, `AsAdmitted` | 163–167 | 459–487 | 457–474 | 451–464 |
+| Ten at once, `None` | 180–181 (626–628) | 532–564 (537–567) | 650–707 (2035–2537) | 660–674 (1733–1965) |
+| Four pairs, in all | 521–534 | 758–802 | 970–1037 | 571–575 |
+
+### PostgreSQL, commits that wait for the disk
+
+| | main | batching | prototype | prototype 2 |
+|---|---|---|---|---|
+| A tevent alone, ms | 4.2–4.5 | 4.3–4.7 | 9.0–10.9 | 6.6–7.1 |
+| One at a time | 374–376 | 463–554 | 640–691 | 214–237 |
+| Ten at once, `AsAdmitted` | 327–353 | 685–746 | 704–797 | 533–540 |
+| Ten at once, `None` | 352–359 (795–803) | 753–777 (755–783) | 926–1044 (2734–3428) | 1019–1024 (2529–3152) |
+| Four pairs, in all | 874–894 | 1003–1137 | 943–1040 | 616–689 |
+
+### PostgreSQL, the fastest commits
+
+| | main | batching | prototype | prototype 2 |
+|---|---|---|---|---|
+| A tevent alone, ms | 3.6–3.8 | 3.9–5.0 | 7.0–9.3 | 5.6–5.8 |
+| One at a time | 420–425 | 666–696 | 510–786 | 242–287 |
+| Ten at once, `AsAdmitted` | 284–313 | 656–835 | 773–896 | 703–862 |
+| Ten at once, `None` | 420–425 (986–996) | 784–820 (793–825) | 932–1040 (3474–3788) | 989–1021 (3133–3322) |
+| Four pairs, in all | 765–856 | 1216–1259 | 1282–1501 | 651–723 |
+
+### SQL Server
+
+Both prototypes were slower than batching on SQL Server in every round but the publishing: ten at once with `None`
+368–459 tevents a second against 694–724, one at a time 246–355 against 437–587, a tevent alone 9.5–12.5 ms against
+5.0–6.5. The prototype's stream delivered in batches of about 60, each exchange taking about 190 ms, where batching's took
+about 12 ms: something on SQL Server holds the exchange up, most likely a read that waits for a lock. A likely cause is
+fixed on the branch, the predecessor read's use of the filtered index of positions; measuring it again waits for a place on
+threadripper.
+
+### What the numbers say
+
+- **The gain is where the study expected it, and only there:** many units of work publishing to one receiver at once, and a
+  receiver that doesn't handle them one at a time. On MySQL with commits that wait for the disk, ten at once with
+  `HandlingOrder.None` get 3.1 times as many tevents through as batching alone, and 6.5 times as many as main: units of work
+  that commit side by side share the waits for the disk. On PostgreSQL, whose commits here don't wait for the drive, and on
+  MySQL's fastest commits, 1.2 to 1.3 times. The Sender publishes 3.5 to 5 times as fast everywhere.
+- **With `AsAdmitted`, the receiver's one at a time handling is the limit,** so the gain is small: about 1.3 times on MySQL
+  with durable commits, none elsewhere.
+- **The prototype's cost is the latency of a tevent alone:** 5 to 8 ms more on threadripper, 1.6 times on MySQL with durable
+  commits, twice on PostgreSQL: its round's commit, its seven to nine round trips to the database, and two hand-offs between
+  threads. Throughput one at a time, and four pairs, stay within about 10% of batching's either way, and are better in some
+  rounds.
+- **Prototype 2 brings the latency back on MySQL with durable commits, 14.2 against 13.6 ms, but costs throughput where commits
+  are cheap.** Each unit of work that numbers itself runs five to seven more statements before it commits, so a Sender
+  publishing one at a time gets about half as many through on PostgreSQL and on MySQL's fastest commits, and four pairs lose
+  a third to nearly half. With durable commits on MySQL it loses about 10%.
+- **Round trips, not commits, are most of the cost** wherever commits don't wait for a disk. The numbering is five to eight
+  statements, each a round trip: in one command each, a round, or a unit of work's numbering, would cost one round trip and the
+  work of the statements. Not prototyped.
 
 ## What changes in the documents
 
