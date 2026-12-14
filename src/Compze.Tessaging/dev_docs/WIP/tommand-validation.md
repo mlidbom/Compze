@@ -7,7 +7,7 @@
 > - `83b320946654409c9bee6ecc196b1bf0`, "Designing tommand validation at the serving endpoint", where it is discussed.
 > - `82fbb5c005774bf08c71bba225737777`, "Should the serving endpoint check a tommand's declared rules again?".
 > - `d12da3782cbb45c0ae38ac2fd55bbb37`, "Which validation library declares a tommand's rules, and are the guards pluggable?",
->   which is open decisions 2 and 3 below.
+>   decided.
 > - `767ba5fd94e8418fa6767f6ca43caf91`, "A type that checks itself in its constructor can be read around the check", a
 >   finding about the serializer, withdrawn: it happens only on version skew, which is the application's to handle.
 > - `b6591e436dfa4c7bb9f733808ec6a4e3`, "The inbox retries a tessage it can't deserialize, for five minutes", a finding
@@ -163,7 +163,7 @@ registered: a serving endpoint's rule, written as an attribute. On a tommand it 
   - A validator is domain code beside the handler, with its dependencies as parameters, as a handler has.
 
 So a tommand type with an asynchronous rule is a mistake that Compze should name when the type is registered, not at its
-first post: open decision 6.
+first post, which is decided.
 
 ### 3. The serving endpoint's rules: a validator beside the handler
 
@@ -215,7 +215,7 @@ mapping, and it can't be routed anywhere but where the tommand is served.
 
 The serving endpoint, on every post:
 
-1. Checks the declared rules, unless open decision 5 drops it.
+1. Checks the declared rules, unless open decision 3 drops it.
 2. Runs the validator: for an at-most-once tommand inside its unit of work, so that the validator and the handler read in
    one transaction.
 3. Runs the handler, only if the tommand broke no rule.
@@ -305,31 +305,36 @@ On topic `82fbb5c005774bf08c71bba225737777`, "Should the serving endpoint check 
   is no longer built. The same case is on topic `b6591e436dfa4c7bb9f733808ec6a4e3`, for a tessage the inbox can't
   deserialize.
 
+On topic `d12da3782cbb45c0ae38ac2fd55bbb37`, "Which validation library declares a tommand's rules, and are the guards
+pluggable?":
+
+- **DataAnnotations and `IValidatableObject` declare a tommand's rules:** "Let's call that a decision then.
+  DataAnnotations and IValidatableObject it is". FluentValidation is the only other library with significant use: 1.17
+  billion downloads on NuGet on 2026-12-14, against 4 million for MiniValidation, which runs DataAnnotations itself.
+- **The guards get no plug, and a tommand type with an asynchronous rule is refused when it is registered.** The two
+  other points of the post he decided on. I wrote on the topic that I read his decision as covering them.
+
+compze-owner-rep, on the recheck's topic, now also recommends dropping the serving endpoint's check of declared rules.
+
 ## Open decisions, and what I recommend
 
 1. **A broken rule is a type of Compze's own,** not `ValidationResult`. Recommended, for what the table in "1. A broken
    rule is a type of Compze's own" says.
-2. **DataAnnotations stays the library that declares a tommand's rules.** Recommended, for what "Why DataAnnotations,
-   compared afresh on 2026-12-14" says.
-3. **The guards are not pluggable.** Recommended: `IValidatableObject` is the plug already, and one can be added later.
-4. **The tommand's type says that its serving endpoint has rules,** with a marker interface. Recommended: the tapi tells
+2. **The tommand's type says that its serving endpoint has rules,** with a marker interface. Recommended: the tapi tells
    it, validating compiles only where there is something to ask, and a forgotten validator stops the endpoint from
    starting. The alternative has no marker, and every validation makes the round trip.
-5. **The serving endpoint does not check a typermedia tommand's declared rules.** Recommended since 2026-12-14, and put
+3. **The serving endpoint does not check a typermedia tommand's declared rules.** Recommended since 2026-12-14, and put
    to Magnus on the recheck's topic: I had recommended the check, and compze-owner-rep too. What was left to justify it
    was a client on an older tapi assembly and a property lost in serialization, which Magnus has since said are the
    application's. Without skew it finds nothing, since the navigator's guard has checked the same tommand by the same
    rules. If it is dropped, "5. Posting" and increment 1 lose their first step, and a validator still gets only
    tommands that pass their declared rules, by the navigator's guard.
-6. **A tommand type with an asynchronous rule is refused when it is registered,** by the tessage type design rules, with
-   a message that says to register a validator at its serving endpoint. Recommended, for what "An asynchronous rule is
-   not a declared rule" says. Said on the library's topic, as a finding.
-7. **A refused post throws.** Recommended: `Post` returns the tommand's result, so a refusal has no other way back that
+4. **A refused post throws.** Recommended: `Post` returns the tommand's result, so a refusal has no other way back that
    leaves every signature as it is. Not yet put to Magnus as a question.
-8. **No pipeline for consumers.** Recommended, as "What this leaves out" says. Not yet put to Magnus as a question: he
+5. **No pipeline for consumers.** Recommended, as "What this leaves out" says. Not yet put to Magnus as a question: he
    said of the todo in `RemotableTypermediaNavigator` that it "is talking about this very feature".
 
-Open decision 4, the marker interface, is not yet put to him as a question either. One question at a time, each on a
+Open decision 2, the marker interface, is not yet put to him as a question either. One question at a time, each on a
 topic.
 
 ## What it costs
