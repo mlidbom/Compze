@@ -10,7 +10,7 @@ Native AOT. Not tried, and nothing decided.
 - No Compze project declares `IsAotCompatible`, so the build reports no AOT or trimming warnings.
 - Code that Native AOT can't run, or can't run without help:
   - `MakeGenericType` in `PublisherTevent`, `SharedTomponentSlot` and the generics of Compze.TypeIdentifiers.
-  - Expression `Compile` of constructors, and `Emit`, in Compze.Internals.SystemCE.
+  - Expression `Compile` of constructors, and `Emit`, in Compze.Internals.SystemBX.
   - Newtonsoft.Json, which serializes the tessages: it builds its contracts by reflection, and with
     `TypeNameHandling.Auto` (`RenamingAndNonPublicMembersSupportingJsonSettings`) it finds types by name at run time.
 

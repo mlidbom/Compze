@@ -9,9 +9,9 @@ A public member is hard to take back once consumers use it. Had thousands of con
 reader once gave, before we found that sorting at every call could cost more than what they did with the result,
 removing it would have broken them all. So a convenience that consumers can build themselves stays out of a framework.
 
-Compze.SystemCE and Compze.Internals.SystemCE are on purpose the opposite: small conveniences, such as the `*Ordinal`
+Compze.SystemBX and Compze.Internals.SystemBX are on purpose the opposite: small conveniences, such as the `*Ordinal`
 string methods, with almost no dependencies between them, which cost next to nothing to maintain and are unlikely to
-surprise anyone. There a convenience that reads better than the BCL's is welcome. Compze.SystemCE, in Compze.Utilities,
-holds those designed for every consumer, with an API kept stable; Compze.Internals.SystemCE, Compze's kitchen sink, the
+surprise anyone. There a convenience that reads better than the BCL's is welcome. Compze.SystemBX, in Compze.Utilities,
+holds those designed for every consumer, with an API kept stable; Compze.Internals.SystemBX, Compze's kitchen sink, the
 rest, free to change at any release (Magnus, 2026-12-10). See
 [Compze has only what improves on the BCL](001-compze-has-only-what-improves-on-the-bcl.md).

@@ -103,7 +103,7 @@ still waiting on the counter's `UPDATE` with `LCK_M_X` on both SQL Server combin
 immediately after the async call returns can also be too early. In a separate held-row experiment, the driver
 traced sending attention and the update still waited until SQL Server's lock timeout.
 
-Only the outbox delivery stream counter uses `SqlCommandCE.ExecuteCancellableScalarAsync`. For a cancellable
+Only the outbox delivery stream counter uses `SqlCommandBX.ExecuteCancellableScalarAsync`. For a cancellable
 advance, it prefixes the counter batch with `SELECT 0; RAISERROR(N'', 0, 1) WITH NOWAIT;`. The severity-zero
 message flushes a result before the counter tries to take the row lock. After receiving it, the helper registers
 `SqlCommand.Cancel`. This also interrupts the batch when cancellation was requested during startup. The

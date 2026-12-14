@@ -24,7 +24,7 @@ of 2026-11-24, and the starvation of 2026-11-12.
 - **Every synchronous wait VSTHRD002 flags gets a same-line suppression with its reason, and a `todo:urgent` unless
   it is surely safe** (Magnus: "Suppress with reason AND urgent todo comments unless you are sure this is truly safe
   code.").
-- **The synchronous waits through `TaskCE.WaitUnwrappingException` and `ResultUnwrappingException`, which VSTHRD002
+- **The synchronous waits through `TaskBX.WaitUnwrappingException` and `ResultUnwrappingException`, which VSTHRD002
   can't see, get a `todo:urgent` at each call** (Magnus: "Add urgent todos at the call site"). The two methods stay:
   they are not `GetAwaiter().GetResult()`, which throws only the first exception of a task that failed with several,
   where they rethrow the `AggregateException` with all of them.
@@ -35,7 +35,7 @@ of 2026-11-24, and the starvation of 2026-11-12.
   awaited, which is gone (b1e7f0120). `TestingTaskRunner.Run` is `Start`, returning nothing, and `RunAsync` returns the
   task for a test that awaits one actor (ba7cb7891). Two `ContinueWithAsync` bookkeeping tasks are discarded with `_ =`.
 - **VSTHRD200, the Async suffix in library code:** none left (7f7bda5a5). Public renames, in their changelogs:
-  Compze.Internals.SystemCE's `TaskCE.RunAsync`, `RunOnDedicatedThreadAsync`, `ContinueWithAsync`,
+  Compze.Internals.SystemBX's `TaskBX.RunAsync`, `RunOnDedicatedThreadAsync`, `ContinueWithAsync`,
   `WithAggregateExceptionsAsync` and `ToCompletedTaskFunc`; Compze.Tessaging.Hosting.Testing's `ConnectToAsync`,
   `AlsoConnectToAsync` and `DisposeWithoutWaitingForEndpointsToBeAtRestAsync`. Compze.Must's `InvokingAsync` keeps its
   name, with its suppression.
@@ -44,7 +44,7 @@ of 2026-11-24, and the starvation of 2026-11-12.
 
 - **Every synchronous wait marked, as decided:** VSTHRD002 at none.
   - **Suppressed only, as surely safe, 21:** the six delivery-stream waits in the send loops, on each stream's named
-    thread; `SqliteEndpointProcessLockHold`'s own thread; `ThreadPoolCE`, which holds pool threads on purpose; the two
+    thread; `SqliteEndpointProcessLockHold`'s own thread; `ThreadPoolBX`, which holds pool threads on purpose; the two
     bridge methods themselves, whose callers have the todos; and the 11 specifications whose subject is a synchronous
     wait, where nothing needs the waiting thread. `LockHeldByAnotherThreadWhileWeTimeOutTryingToTakeIt`'s holder now
     runs on a thread of its own, not a pool thread it blocked for the whole scenario.

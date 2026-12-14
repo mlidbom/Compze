@@ -122,7 +122,7 @@ Because a unit of work is transactional *by definition*, `Transaction.Current` (
 unit-of-work tracker — inside a unit of work ⟺ inside its transaction. No hand-rolled ambient-scope
 tracking exists or is planned; a considered AsyncLocal design was dropped in its favor. Likewise:
 
-- **Completion callbacks** are `TransactionCompleted`-based (`TransactionCE.OnCommittedSuccessfully` /
+- **Completion callbacks** are `TransactionCompleted`-based (`TransactionBX.OnCommittedSuccessfully` /
   `OnCompleted`) — the outbox's send-on-commit and the transaction-affinity connection cleanup already work
   this way, and `IUnitOfWorkResolver`'s hooks surface the same callbacks on the unit of work's own handle.
 - **Enlistment notifications stay where they are needed.** Some participants genuinely need full

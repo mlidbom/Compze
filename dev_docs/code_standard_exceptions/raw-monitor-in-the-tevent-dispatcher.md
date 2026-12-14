@@ -33,7 +33,7 @@ dispatcher also allocated an `IMonitor`, ten allocations of its own.
 - `CA2002`, "Do not lock on objects with weak identity", is suppressed where the lock is taken: `Subscriptions` is private
   to the dispatcher, so no code outside it can reach an instance to lock on it.
 
-The same raw-`Monitor`-with-timeout pattern is in Compze.Threading's `LazyCE`, in mlidbom/Compze.Utilities (see its
+The same raw-`Monitor`-with-timeout pattern is in Compze.Threading's `LazyBX`, in mlidbom/Compze.Utilities (see its
 `dev_docs/code_standard_exceptions/raw-monitor-in-lazy-initialization.md`). If a third place needs it, it becomes a public primitive of
 Compze.Threading: a lock on an object the caller already has, allocating nothing.
 
