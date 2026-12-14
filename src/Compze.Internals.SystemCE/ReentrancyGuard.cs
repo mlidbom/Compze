@@ -1,5 +1,3 @@
-using Compze.SystemCE;
-
 namespace Compze.Internals.SystemCE;
 
 public class ReentrancyGuard

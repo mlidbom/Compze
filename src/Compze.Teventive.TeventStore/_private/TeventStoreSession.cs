@@ -1,6 +1,6 @@
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.SystemCE.ReactiveCE;
+using Compze.SystemBX.ReactiveBX;
 using Compze.Threading.Tasks;
 using Compze.Teventive._internal;
 using Compze.Teventive.TaggregateStores._internal;

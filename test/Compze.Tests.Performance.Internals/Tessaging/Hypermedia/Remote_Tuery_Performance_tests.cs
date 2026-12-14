@@ -1,6 +1,6 @@
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.Infrastructure.XUnit;
 using CreatesItsOwnResultTuery = Compze.Tessaging.TessageTypes.Remotable.NonTransactional.Tueries.NewableResultLink<Compze.Tests.Performance.Internals.Tessaging.Hypermedia.PerformanceTestBase.MyTueryResult>;

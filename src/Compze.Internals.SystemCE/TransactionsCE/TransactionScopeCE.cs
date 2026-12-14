@@ -2,7 +2,6 @@ using System.Transactions;
 using Compze.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Internals.SystemCE.TransactionsCE._private;
-using Compze.SystemCE;
 using JetBrains.Annotations;
 
 namespace Compze.Internals.SystemCE.TransactionsCE;

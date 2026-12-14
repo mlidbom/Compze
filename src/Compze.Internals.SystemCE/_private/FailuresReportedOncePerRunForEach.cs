@@ -1,4 +1,4 @@
-using Compze.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Threading.ResourceAccess;
 
 namespace Compze.Internals.SystemCE._private;

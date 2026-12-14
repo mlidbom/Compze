@@ -1,5 +1,5 @@
 using System.Transactions;
-using Compze.SystemCE;
+using Compze.SystemBX;
 
 namespace Compze.DependencyInjection.Abstractions;
 

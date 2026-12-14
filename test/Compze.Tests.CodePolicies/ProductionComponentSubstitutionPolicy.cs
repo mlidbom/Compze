@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Compze.Must;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tests.CodePolicies.Infrastructure;
 using Compze.xUnitBDD;
 

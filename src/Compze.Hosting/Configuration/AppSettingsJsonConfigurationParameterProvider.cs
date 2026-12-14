@@ -23,7 +23,7 @@ public class AppSettingsJsonConfigurationParameterProvider : IConfigurationParam
 
    public static IConfigurationParameterProvider Instance { get; } = new AppSettingsJsonConfigurationParameterProvider();
 
-   static readonly LazyCE<IConfigurationSection> AppSettingsSectionInitializer = new(() => new ConfigurationBuilder()
+   static readonly LazyBX<IConfigurationSection> AppSettingsSectionInitializer = new(() => new ConfigurationBuilder()
                                                                                           .SetBasePath(Directory.GetCurrentDirectory())
                                                                                           .AddJsonFile("appsettings.json", false, true)
                                                                                           .AddJsonFile("appsettings-testing.json", true, true)

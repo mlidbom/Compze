@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using Compze.SystemCE;
+using Compze.SystemBX;
 
 namespace Compze.Serialization.SystemTextJson._private;
 

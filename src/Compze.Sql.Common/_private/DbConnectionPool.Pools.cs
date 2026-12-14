@@ -1,6 +1,6 @@
 using Compze.Sql.Common._internal;
 using System.Transactions;
-using Compze.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Threading.Tasks;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;

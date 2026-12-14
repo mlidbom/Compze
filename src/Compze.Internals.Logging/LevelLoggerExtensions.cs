@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using Compze.Threading.Tasks;
-using Compze.SystemCE;
 using Compze.Internals.Logging._private;
 
 // ReSharper disable UnusedMember.Global Diagnostics API — used occasionally while researching performance, and by sibling apps built on our logging.

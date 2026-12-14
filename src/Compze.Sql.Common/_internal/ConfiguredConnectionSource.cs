@@ -1,4 +1,4 @@
-using Compze.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Threading.Tasks;
 using Compze.Threading.ResourceAccess;
 

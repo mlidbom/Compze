@@ -1,6 +1,6 @@
 using Autofac;
 using Autofac.Core;
-using Compze.SystemCE;
+using Compze.SystemBX;
 
 namespace Compze.DependencyInjection.Autofac._private;
 

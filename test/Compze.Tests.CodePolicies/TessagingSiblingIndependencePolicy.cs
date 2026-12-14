@@ -1,4 +1,4 @@
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tests.CodePolicies.Infrastructure;
 using Compze.Must;
 using Compze.xUnitBDD;

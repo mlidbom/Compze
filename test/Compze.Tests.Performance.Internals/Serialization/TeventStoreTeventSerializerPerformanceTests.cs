@@ -1,5 +1,5 @@
 using Compze.DependencyInjection;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;

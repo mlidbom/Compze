@@ -1,7 +1,7 @@
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;
 using Compze.Internals.SystemCE;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;

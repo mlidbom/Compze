@@ -6,7 +6,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using static Compze.Contracts.Contract;
-using static Compze.SystemCE.UnitStatics;
+using static Compze.UnitStatics;
 
 namespace Compze.Tests.Infrastructure.Threading;
 

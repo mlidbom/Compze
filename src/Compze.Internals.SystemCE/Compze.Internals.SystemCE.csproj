@@ -15,6 +15,6 @@
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
-      <PackageReference Include="Compze.SystemCE" Version="$(CompzeSystemCEVersion)" />
+      <PackageReference Include="Compze.SystemBX" Version="$(CompzeSystemBXVersion)" />
    </ItemGroup>
 </Project>

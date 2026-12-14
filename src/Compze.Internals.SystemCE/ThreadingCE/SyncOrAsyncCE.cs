@@ -1,5 +1,3 @@
-using Compze.SystemCE;
-
 namespace Compze.Internals.SystemCE.ThreadingCE;
 
 public static class SyncOrAsyncCE

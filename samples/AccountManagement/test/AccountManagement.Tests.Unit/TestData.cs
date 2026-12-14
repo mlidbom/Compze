@@ -1,5 +1,5 @@
 using Xunit;
-using Compze.SystemCE;
+using Compze.SystemBX;
 
 
 // ReSharper disable once CheckNamespace

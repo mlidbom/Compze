@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations._internal;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;

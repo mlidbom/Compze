@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using Compze.Contracts;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Teventive.MemoryImageStateStore.Testing;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;

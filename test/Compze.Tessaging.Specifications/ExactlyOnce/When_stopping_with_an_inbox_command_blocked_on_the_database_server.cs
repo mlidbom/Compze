@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using Compze.Contracts;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Sql;

@@ -1,5 +1,4 @@
 using System.Transactions;
-using Compze.SystemCE;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 

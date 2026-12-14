@@ -1,4 +1,4 @@
-using Compze.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Teventive.TaggregateStores;
 using Compze.Abstractions;
 using Compze.Teventive;

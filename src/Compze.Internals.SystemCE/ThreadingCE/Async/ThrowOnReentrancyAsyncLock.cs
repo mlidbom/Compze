@@ -1,7 +1,6 @@
 using Compze.Contracts;
 using Compze.Internals.SystemCE.ThreadingCE.Async._private;
 using Compze.Threading.Tasks;
-using Compze.SystemCE;
 using Compze.Threading;
 
 namespace Compze.Internals.SystemCE.ThreadingCE.Async;

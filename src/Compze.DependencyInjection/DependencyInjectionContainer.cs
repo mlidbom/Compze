@@ -4,7 +4,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemCE.LinqCE;
 using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Threading.Tasks;
 
 namespace Compze.DependencyInjection;

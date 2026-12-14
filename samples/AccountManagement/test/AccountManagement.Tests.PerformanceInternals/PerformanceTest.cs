@@ -1,4 +1,4 @@
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tessaging.Typermedia.Client;
 using AccountManagement.Tapi;
 using AccountManagement.Domain.Registration;

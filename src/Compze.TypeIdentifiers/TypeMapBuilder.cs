@@ -1,5 +1,5 @@
 using System.Reflection;
-using Compze.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.TypeIdentifiers._private;
 
 namespace Compze.TypeIdentifiers;
@@ -38,7 +38,7 @@ public sealed class TypeMapBuilder
    // trusted tokens here — no scan of the currently-loaded assemblies, which would miss any framework assembly loaded later.
    readonly HashSet<string> _stablePublicKeyTokens = [..MicrosoftPublicKeyTokens];
 
-   ///<summary>A builder that has declared nothing yet but what every map has: the mappings of the types of Compze.SystemCE that a<br/>
+   ///<summary>A builder that has declared nothing yet but what every map has: the mappings of the types of Compze.SystemBX that a<br/>
    /// consumer may store or send, such as an <see cref="ImmutableValueEqualityList{T}"/>. That assembly can't declare its own, as<br/>
    /// it depends on nothing of Compze's.</summary>
    public TypeMapBuilder()

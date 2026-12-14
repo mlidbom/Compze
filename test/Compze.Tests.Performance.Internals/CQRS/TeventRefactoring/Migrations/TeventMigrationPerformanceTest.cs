@@ -1,4 +1,4 @@
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tests.Infrastructure.Teventive;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Abstractions;

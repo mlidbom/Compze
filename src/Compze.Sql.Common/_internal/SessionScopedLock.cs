@@ -1,6 +1,5 @@
 using System.Transactions;
 using Compze.Internals.SystemCE.TransactionsCE;
-using Compze.SystemCE;
 using Compze.Threading;
 
 namespace Compze.Sql.Common._internal;

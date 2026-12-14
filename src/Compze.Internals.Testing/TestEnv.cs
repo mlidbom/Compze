@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using Compze.Internals.Testing.Performance;
 using Compze.Internals.SystemCE;
-using Compze.SystemCE;
+using Compze.SystemBX;
 
 namespace Compze.Internals.Testing;
 
