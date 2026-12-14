@@ -122,7 +122,7 @@ public partial class When_delivery_is_interrupted
    static TessagingConnection NewConnection(ExactlyOnceEndpoint sender, EndpointAddress address, ITransportMessagePoster poster,
                                              IEndpointInformationQueryTransport discovery, BestEffortTeventQueues queues,
                                              Outbox.ITessageStorage? storage = null, ITessagesInFlightTracker? tracker = null) =>
-      new(tracker ?? new NullOpTessagesInFlightTracker(), address, sender.ServiceLocator.Resolve<ITessagingSerializer>(), poster, discovery,
+      new(tracker ?? new NullOpTessagesInFlightTracker(), address, poster, discovery,
           new TessagingConnection.BestEffortDeliveryStream.Factory(queues, sender.ServiceLocator.Resolve<BestEffortAttachments>()),
           storage == null ? null : new TessagingConnection.ExactlyOnceDeliveryStream.Factory(storage), sender.ServiceLocator.Resolve<ITaskRunner>());
 

@@ -96,7 +96,8 @@ partial class TessagingConnection
 
       //In-order delivery survives recovery: each backlog tessage re-enters the queue at its delivery stream sequence number,
       //so the send loop leads with the oldest undelivered tessage again - the sequence-keyed queue makes the enqueue order,
-      //including a commit hook racing this load, irrelevant.
+      //including a commit hook racing this load, irrelevant. The stored body goes out as it is, never deserialized here: this
+      //process may no longer read a body that its receiver reads.
       void LoadUndeliveredTessages()
       {
          _step.Began("loading the tessages to the receiver that the endpoint's earlier processes left undelivered");
@@ -111,9 +112,7 @@ partial class TessagingConnection
          foreach(var undeliveredTessage in undelivered)
          {
             _connection._cancellationSource.Token.ThrowIfCancellationRequested();
-            var tessageType = undeliveredTessage.TypeId.Type;
-            var tessage = _connection._serializer.DeserializeTessage(tessageType, undeliveredTessage.SerializedTessage);
-            _connection.EnqueueForExactlyOnceDelivery(new TransportTessage.OutGoing(undeliveredTessage.TypeId, undeliveredTessage.SerializedTessage, tessage, undeliveredTessage.TessageId, undeliveredTessage.DeliveryStreamSequenceNumber));
+            _connection.EnqueueForExactlyOnceDelivery(new TransportTessage.OutGoing(undeliveredTessage.TypeId, undeliveredTessage.SerializedTessage, undeliveredTessage.TessageId, undeliveredTessage.DeliveryStreamSequenceNumber));
          }
       }
 

@@ -83,10 +83,11 @@ public partial class When_delivery_is_interrupted
       var firstInFlight = Signal();
       var failFirst = Signal();
       var posted = new ConcurrentQueue<int>();
+      var numbers = new ConcurrentDictionary<TessageId, int>();
       var transport = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
       var posts = new Posting(async (outgoing, address, predecessor, token) =>
       {
-         var number = ((IPublisherTevent<INumberTevent.Published>)outgoing.Tessage).Tevent.SequenceNumber;
+         var number = numbers[outgoing.TessageId];
          posted.Enqueue(number);
          if(number == 1)
          {
@@ -139,6 +140,7 @@ public partial class When_delivery_is_interrupted
       {
          var tevent = PublisherTevent.WrapTevent(new SequencedBestEffortTevent { SequenceNumber = number });
          var outgoing = TransportTessage.OutGoing.Create(tevent, TessageId.New(), map, serializer);
+         numbers[outgoing.TessageId] = number;
          queue.TryReserveSlot().Must().BeTrue();
          tracker.QueuedForBestEffortDelivery(outgoing, Receiver.Id);
          var place = queue.TakeAPlace(outgoing);

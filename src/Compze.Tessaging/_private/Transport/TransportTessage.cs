@@ -68,9 +68,9 @@ static class TransportTessage
       }
    }
 
+   ///<summary>A tessage as the wire carries it: its id, its type and its serialized body.</summary>
    public class OutGoing
    {
-      internal ITessage Tessage { get; }
       internal readonly TessageId TessageId;
 
       internal readonly TypeId Type;
@@ -85,14 +85,13 @@ static class TransportTessage
       internal static OutGoing Create(ITessage tessage, TessageId dedupId, ITypeMap typeMap, ITessagingSerializer serializer)
       {
          var body = serializer.SerializeTessage(tessage);
-         return new OutGoing(typeMap.GetId(tessage.GetType()), body, tessage, dedupId);
+         return new OutGoing(typeMap.GetId(tessage.GetType()), body, dedupId);
       }
 
-      internal OutGoing AtSequence(long sequence) => new(Type, Body, Tessage, TessageId, sequence);
+      internal OutGoing AtSequence(long sequence) => new(Type, Body, TessageId, sequence);
 
-      internal OutGoing(TypeId typeId, string body, ITessage tessage, TessageId tessageId, long? deliveryStreamSequenceNumber = null)
+      internal OutGoing(TypeId typeId, string body, TessageId tessageId, long? deliveryStreamSequenceNumber = null)
       {
-         Tessage = tessage;
          Type = typeId;
          TessageId = tessageId;
          Body = body;
