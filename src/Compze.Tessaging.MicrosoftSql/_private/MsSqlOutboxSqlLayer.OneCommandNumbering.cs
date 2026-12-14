@@ -79,12 +79,12 @@ partial class MsSqlOutboxSqlLayer
                               WHERE NOT EXISTS (SELECT 1 FROM {_tables.OutboxDeliveryStreamCounters} c WITH (UPDLOCK, HOLDLOCK) WHERE c.{CounterTable.EndpointId} = p.EndpointId);
                            UPDATE c SET c.{CounterTable.LastAssignedSequenceNumber} = c.{CounterTable.LastAssignedSequenceNumber} + x.N
                               OUTPUT inserted.{CounterTable.EndpointId}, deleted.{CounterTable.LastAssignedSequenceNumber} INTO @bases (EndpointId, Base)
-                              FROM {_tables.OutboxDeliveryStreamCounters} c
-                              INNER JOIN (SELECT EndpointId, COUNT(*) AS N FROM @pending GROUP BY EndpointId) x ON x.EndpointId = c.{CounterTable.EndpointId};
+                              FROM (SELECT EndpointId, COUNT(*) AS N FROM @pending GROUP BY EndpointId) x
+                              INNER JOIN {_tables.OutboxDeliveryStreamCounters} c WITH (FORCESEEK) ON c.{CounterTable.EndpointId} = x.EndpointId;
                            UPDATE d SET d.{DispatchingTable.DeliveryStreamSequenceNumber} = b.Base + p.Rn
-                              FROM {_tables.OutboxTessageDispatching} d
-                              INNER JOIN @pending p ON p.TessageId = d.{DispatchingTable.TessageId} AND p.EndpointId = d.{DispatchingTable.EndpointId}
-                              INNER JOIN @bases b ON b.EndpointId = p.EndpointId;
+                              FROM @pending p
+                              INNER JOIN @bases b ON b.EndpointId = p.EndpointId
+                              INNER JOIN {_tables.OutboxTessageDispatching} d WITH (FORCESEEK) ON d.{DispatchingTable.TessageId} = p.TessageId AND d.{DispatchingTable.EndpointId} = p.EndpointId;
                         END
                         SELECT @got;
                         SELECT p.TessageId, p.EndpointId, b.Base + p.Rn, m.{TessageTable.TypeId}, m.{TessageTable.SerializedTessage}
