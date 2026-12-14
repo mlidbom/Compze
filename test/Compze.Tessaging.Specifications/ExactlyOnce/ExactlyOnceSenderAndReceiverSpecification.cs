@@ -175,10 +175,11 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       Sender.ServiceLocator.Resolve<IIndependentTommandSender>().Send(tommand);
    }
 
-   protected async Task SendAsync(int tommandNumber)
+   protected async Task SendAsync(int tommandNumber) => await SendAsync(new NumberedExactlyOnceTommand(tommandNumber));
+
+   protected async Task SendAsync(NumberedExactlyOnceTommand tommand)
    {
-      var tommand = new NumberedExactlyOnceTommand(tommandNumber);
-      _sentTommandIds[tommandNumber] = tommand.Id;
+      _sentTommandIds[tommand.Number] = tommand.Id;
       await Sender.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(tommand);
    }
 
