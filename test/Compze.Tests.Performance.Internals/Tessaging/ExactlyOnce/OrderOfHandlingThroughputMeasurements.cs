@@ -22,7 +22,7 @@ public class OrderOfHandlingThroughputMeasurements : UniversalTestBase
    KeyedSenderAndReceiver? _pair;
 
    ///<summary>More keys than the inbox handles tessages at once, and few enough for each to get several tevents in a round.</summary>
-   static int ManyKeys => TestEnv.SqlLayer.ValueFor(mySql: 25, pgSql: 100, msSql: 100);
+   const int ManyKeys = 100;
 
    [PCT] public Task Handler_waiting_0_ms__AsAdmitted() => MeasureAsync(OrderOfHandling.AsAdmitted, ManyKeys, handlerWorkMilliseconds: 0);
    [PCT] public Task Handler_waiting_0_ms__with_a_partitioner_that_declines() => MeasureAsync(OrderOfHandling.PartitionerThatDeclines, ManyKeys, handlerWorkMilliseconds: 0);
@@ -71,7 +71,8 @@ public class OrderOfHandlingThroughputMeasurements : UniversalTestBase
       //Sized from roughly what the round is expected to get through a second, so that it takes two to three seconds.
       int TeventsForARoundOfAFewSeconds()
       {
-         var aPairDeliversASecond = TestEnv.SqlLayer.ValueFor(mySql: 40, pgSql: 700, msSql: 600);
+         //Without a wait for the disk at each commit, as this machine's servers have run since 2026-12-14 06:04: MySQL with one, about 40.
+         var aPairDeliversASecond = TestEnv.SqlLayer.ValueFor(mySql: 450, pgSql: 700, msSql: 600);
          var handledASecond = handlerWorkMilliseconds == 0
                                  ? aPairDeliversASecond
                                  : Math.Min(aPairDeliversASecond, MostHandlingsAtOnceIn(order, keys) * 1000 / (handlerWorkMilliseconds + 2));
