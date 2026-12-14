@@ -142,8 +142,8 @@ The serving endpoint, on every post:
 The two steps find different things, which reach the caller differently:
 
 - **A broken declared rule is a bug in the caller,** which got past its guard: a client built against an older tapi
-  assembly, or one that isn't Compze's navigator. The endpoint refuses the tommand as it refuses one it can't deserialize
-  today: the caller gets `TessageNotExecutedException`, with the failures as text.
+  assembly, or a property that didn't survive serialization. The endpoint refuses the tommand as it refuses one it can't
+  deserialize today: the caller gets `TessageNotExecutedException`, with the failures as text.
 - **The validator's failures are a refusal,** which a correct caller can meet, and shows its user:
 
 ```csharp
