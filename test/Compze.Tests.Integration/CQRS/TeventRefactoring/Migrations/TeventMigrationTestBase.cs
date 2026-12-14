@@ -176,7 +176,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
    /// Its database's commits wait for the disk as <paramref name="durability"/> says: a performance test asks for<br/>
    /// <see cref="PerformanceTestDatabases.CommitDurability"/>.</summary>
    protected static IDependencyInjectionContainer CreateContainerForTeventStoreType(Func<IReadOnlyList<ITeventMigration>> migrationsFactory, TimeProvider clock,
-                                                                                    CommitDurability durability = CommitDurability.AsTheServerIs)
+                                                                                    CommitDurability durability = CommitDurability.Fastest)
    {
       var container = TestEnv.DIContainer.CreateContainerForTesting(registrar => registrar.RequireIntegrationTestTypeMappings()
                                                                                           .Register(Singleton.For<TimeProvider>().Instance(clock)),

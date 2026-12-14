@@ -43,8 +43,12 @@ COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Host=localhost
 COMPOSABLE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Server=localhost;Database=mysql;Uid=root;Pwd=Development!1;
 ```
 
-The service's package instructions describe the test server settings, including commits that can finish before disk writes,
-room for 2,000 connections and PostgreSQL's `lc_messages = 'C'` on Windows. CI's servers keep production settings.
+The service's package instructions describe the test server settings: room for 2,000 connections and PostgreSQL's
+`lc_messages = 'C'` on Windows. Each server keeps the commit settings it is installed with, whose commits wait for the disk,
+as production's do: it may hold more than test databases. The tests still commit without waiting: a pool asks for
+`CommitDurability.Fastest` unless told otherwise, which the service gives on PostgreSQL and SQL Server for each session or
+database, and on MySQL from a second MySQL server set up for speed, which the package instructions tell how to install.
+A performance test that asserts its timings asks for `Full`. CI's servers keep production settings.
 
 #### Using a service on another machine
 
