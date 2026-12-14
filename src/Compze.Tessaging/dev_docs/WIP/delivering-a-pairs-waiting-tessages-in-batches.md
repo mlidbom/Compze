@@ -152,9 +152,11 @@ Exactly-once in order for each sender and receiver pair, by construction.
 - **One build, the cap set for each round.** A cap of 1 is today's delivery, one tessage at a time. A cap of 100 delivers
   in batches. Caps of 10 and 1000, tried in one round, measured as 100 did, since batches stayed below 10 there.
 - **The durability is set for each round.** Full means each commit waits for the disk, as production's does. Delayed
-  means a commit returns before it is on disk. On this machine only MySQL's durable commit waits for the drive:
-  PostgreSQL's and SQL Server's write through at once.
-- **Where and when:** Magnus's workstation, 2026-12-14 between 10:12 and 10:42, Debug build, Microsoft DI, named pipes.
+  means a commit returns before it is on disk.
+- **Where and when:** the endpoints ran on Magnus's workstation, and their databases on threadripper's servers, over the
+  network: the DbPool service that `Directory.Build.targets` names for test projects. How each of threadripper's servers
+  waits for its drive at a durable commit is not measured. 2026-12-14 between 10:12 and 10:42, Debug build, Microsoft DI,
+  named pipes.
   One run of each engine, two of PostgreSQL, and one more of each for the backlog. Each run started while the
   processors were less than 30% busy, with other aigents' work going on. Single rounds, so read differences under about
   20% as noise.
@@ -169,6 +171,12 @@ round.
 | One unit of work at a time, handled `AsAdmitted` | 81 → 144 (145) | 202 → 421 (423) | 412–443 → 649–668 (651) | 218–416 → 749–762 (751) | 207 → 554 (557) | 258 → 515 (528) |
 | Ten at once, `AsAdmitted` | 91 → 149 (151) | | 431–468 → 561–576 (578) | | 315 → 377 (382) | |
 | Ten at once, `HandlingOrder.None` | 94 → 159–162 (160–163) | 207 → 427 (429) | 318–368 → 445–692 (446–617) | 506–507 → 263–733 | 161 → 354–392 (355–393) | 358 → 536 (538) |
+
+**The rounds of ten at once ran one unit of work after another.** Since 0.53.0-alpha, an exactly-once publish in a unit of
+work of its own does its database work synchronously as it commits, and its `PublishAsync` returns a completed task. So
+the ten loops the harness started and awaited together ran one after the other: mysql-commit-cost found it, 2026-12-14.
+Those rows measure one unit of work at a time, as the first row does, and their gains stand as such. What publishers that
+really run at once would get is not measured here.
 
 ### A backlog
 
@@ -209,19 +217,17 @@ A tessage alone is a batch of one whatever the cap, so the two rows run the same
 - **A backlog is where batches gain most:** 1.9 to 7 times, with batches near the cap.
 - **A tessage alone takes as long as before.**
 
-## The next limit: publishing to one receiver, one commit at a time
+## The next limit: probably publishing to one receiver, one commit at a time
 
-With batches, the pair is limited by how fast its Sender publishes, and ten units of work publishing at once get no more
-through than one:
+With batches, the pair is limited by how fast its Sender publishes. In these rounds the Sender published one unit of work
+at a time, so that was one commit's time each: on MySQL with commits that wait for the disk, 145 to 171 a second. The
+rounds meant to publish ten at once ran one after another too (above), so what concurrent publishers get is not measured.
 
-- **MySQL, Full:** 145 to 154 published a second by one unit of work at a time, and 151 to 171 by ten at once.
-- **PostgreSQL, Full:** about 650 by one, and 446 to 675 by ten.
-- **SQL Server, Full:** 557 by one, and 382 to 393 by ten.
-
-That is the stream's counter: each unit of work that publishes to a receiver locks that receiver's counter row as it
-prepares to commit, and holds the lock through its commit (`Outbox.SavesOfAUnitOfWork`), disk wait included. The lock is
-what makes the stream's order the order its units of work committed in. So the units of work that publish to one receiver
-commit one at a time, and a database can't group their commits into one wait for the disk.
+By construction they would commit one at a time: each unit of work that publishes to a receiver locks that receiver's
+counter row as it prepares to commit, and holds the lock through its commit (`Outbox.SavesOfAUnitOfWork`), disk wait
+included. The lock is what makes the stream's order the order its units of work committed in. So the units of work that
+publish to one receiver commit one at a time, and a database can't group their commits into one wait for the disk. How
+much that limits is for a measurement with publishers that really run at once, once 0.53's lost asynchrony is fixed.
 
 Lifting that limit means taking the sequence number some other way: a counter for each key, as part 2 of
 [handling in order per key](handling-in-order-per-key.md) would have it, or a sequence assigned after the commit. Neither
@@ -242,6 +248,20 @@ each build and pass the suite:
    refused batch, a gap that ends a batch, and the cap. A performance fact that a pair handles what its sender publishes.
 5. **Documents:** the ordering section of `tevent-delivery-model.md`, which says pipelining was left out, and the
    changelog.
+
+**What the prototype needs on today's main,** found by taking-the-sequence-from-committed-rows, which built on it merged
+with main ee35675c6 (2026-12-14):
+
+- **The batch's refusal names the receiver's last admitted tessage.** Since 0.54.0,
+  `TessageRefusedAwaitingItsPredecessorException` takes the last admitted sequence number, so the batch registration in
+  `Inbox.RegistrationOfArrivingTessages` doesn't compile. Its fix: commit d8a5e2679, branch
+  taking-the-sequence-baseline-batching.
+- **The specifications' `FramedDeliveryRelay` must read a batch.** It reads a single exactly-once delivery from the
+  request's frame, so with batches 0.54.0's specifications
+  `When_a_receiver_that_admitted_a_tevent_whose_answer_was_lost_returns_no_longer_subscribing_to_it` and
+  `When_a_baseline_read_overlaps_exactly_once_delivery` fail on every combination (CI run 49291320552). Its fix, reading
+  each tessage of a batch: commit 2fdad594a, branch taking-the-sequence-prototype,
+  `test/Compze.Tessaging.Specifications/BestEffort/FramedDeliveryRelay.cs`.
 
 ## The public API
 
