@@ -6,7 +6,7 @@ namespace Compze.Tests.Infrastructure.Matrix;
 public static class TheTransportProtocol
 {
    ///<summary>The version that the Compze under test speaks.</summary>
-   public const byte Version = 5;
+   public const byte Version = 6;
 
    ///<summary>A pipe name of its own, as an endpoint of <see cref="Version"/> names its pipes: <c>Compze.v&lt;version&gt;.</c>, and<br/>
    /// what makes the name unique.</summary>

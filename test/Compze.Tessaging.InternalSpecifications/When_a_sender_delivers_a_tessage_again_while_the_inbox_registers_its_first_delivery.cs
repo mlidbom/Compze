@@ -120,8 +120,8 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
    Task DeliverAsync(ITessage tessage, TessageId id, long sequenceNumber)
    {
       var travelling = TransportTessage.OutGoing.Create(tessage, id, _typeMap, _serializer);
-      return _inbox!.ReceiveAsync(new TransportTessage.InComing(travelling.Body, travelling.Type.CanonicalString, id, _typeMap, _serializer,
-                                                                new DeliveryStreamPosition(_sender, sequenceNumber, predecessorSequenceNumber: sequenceNumber - 1)));
+      return _inbox!.ReceiveAsync([new TransportTessage.InComing(travelling.Body, travelling.Type.CanonicalString, id, _typeMap, _serializer,
+                                                                 new DeliveryStreamPosition(_sender, sequenceNumber, predecessorSequenceNumber: sequenceNumber - 1))]);
    }
 
    public class of_an_exactly_once_tommand : When_a_sender_delivers_a_tessage_again_while_the_inbox_registers_its_first_delivery

@@ -132,7 +132,7 @@ static class InboxRegistrar
    TransportTessage.InComing AsTransportTessage(ITessagingSqlLayer.UnHandledTessage tessage) =>
       new(tessage.SerializedTessage, tessage.TypeId.CanonicalString, tessage.TessageId, _typeMap, _serializer);
 
-   public Task ReceiveAsync(TransportTessage.InComing tessage) => _registrationOfArrivingTessages.RegisterAsync(tessage);
+   public Task ReceiveAsync(IReadOnlyList<TransportTessage.InComing> tessages) => _registrationOfArrivingTessages.RegisterAsync(tessages);
 
    public void AdmitTommandSentToItself(IAtLeastOnceTommand tommand)
    {

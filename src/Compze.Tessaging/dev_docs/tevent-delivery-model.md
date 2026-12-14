@@ -302,10 +302,18 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
   goes on working holds up no other unit of work that publishes or sends to the same receiver
   (`Outbox.SavesOfAUnitOfWork`). An asynchronous unit of work takes it in the asynchronous writes it awaits just
   before it commits (`AsyncWorkBeforeCommit`), and any other as it prepares to commit. The connection's send queue is keyed by that
-  sequence number: the loop always leads with the lowest-sequenced undelivered tessage, one in flight per
-  destination, never looking past it until it is delivered and acknowledged. Pipelining (multiple in flight)
-  is deliberately not implemented: it is only worth its complexity for high-latency links, and same-machine
-  delivery is fast sequentially.
+  sequence number: the loop always leads with the lowest-sequenced undelivered tessage, one exchange in flight
+  per destination, never looking past it until it is delivered and acknowledged.
+- **The sender delivers what waits in one exchange.** An exchange carries the run of consecutive sequence
+  numbers at the head of the queue, up to 100 tessages or a million characters of their bodies, and always at
+  least the head: a batch. A sequence number not yet queued ends the run, as when a unit of work committed before
+  another but runs its commit hooks after it. There is no timer: a tessage that finds the stream free goes
+  alone, at once, and under load a batch holds what arrived while the previous exchange was in flight. The head
+  declares the predecessor its rows name, below; each tessage after it declares the one before it, since no row
+  lies between consecutive sequence numbers. Once the receiver acknowledges the batch, the sender marks it
+  received in one transaction. Pipelining, several exchanges in flight, is deliberately not implemented: a batch
+  gets a stream's waiting tessages through in one round trip without it
+  ([the design study](WIP/delivering-a-pairs-waiting-tessages-in-batches.md)).
 - **The receiver's inbox admits only in stream order.** Each delivery attempt declares its predecessor —
   the pair's previous still-deliverable-or-received stream member, freshly computed from the sender's durable
   dispatching rows, so a hole punched by sender-side stranding (an undelivered tessage whose type the
@@ -314,17 +322,21 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
   mark equals that declared predecessor; a tessage at or below the mark is acknowledged as a redelivered
   duplicate, and anything else is refused back into the sender's retry, which heals the stream by leading
   with the missing predecessor. No sender-side path — a commit hook racing the recovery backlog load, a
-  restarted process, anything — can make the receiver register out of order.
+  restarted process, anything — can make the receiver register out of order. The inbox applies the rule to each
+  tessage of a batch in order, in one transaction, so by construction it admits a batch whole, apart from a run of
+  duplicates at its start, or refuses it whole: once one tessage is admitted, the next declares it.
   A refusal tells the sender the mark it was refused against. A mark above the predecessor the sender declared
   names a tessage the receiver admitted that the sender stranded before it recorded the delivery: its answer was
   lost to a crash or a broken connection, and the receiver came back with an advertisement that no longer takes its
   type. The sender records that tessage as received, which it was, and its next attempt declares it. Without that,
-  the sender would declare the same predecessor at every attempt, and the stream would stop for good.
+  the sender would declare the same predecessor at every attempt, and the stream would stop for good. Of a
+  stranded batch the receiver admitted, only that last tessage is recorded so: the sender can't tell the others
+  from stranded rows it never delivered, and they stay recorded as stranded.
 - **The inbox takes a pair's tessages into its handling order, and its observers' queues, in the order it
-  admitted them.** It registers one tessage of a sender at a time, in the sender's turn: from before the
-  tessage is saved until it has taken its place. A redelivery that arrives meanwhile, such as on a new
+  admitted them.** It registers one exchange of a sender at a time, in the sender's turn: from before its
+  tessages are saved until they have taken their places. A redelivery that arrives meanwhile, such as on a new
   connection after the first one broke, waits for its turn, so it is acknowledged as a duplicate only once the
-  tessage it repeats has its place, and the successor the sender then delivers takes its place behind it.
+  tessages it repeats have their places, and the successors the sender then delivers take their places behind them.
 
 Per rung:
 

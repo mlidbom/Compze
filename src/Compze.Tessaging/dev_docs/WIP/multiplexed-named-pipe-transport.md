@@ -177,6 +177,19 @@ the published 0.23.0-alpha Tessaging library and a notification-capable build ex
 both directions on all three transports using version 3. Only a pair that both advertised the capability received
 a delivery-start notification.
 
+## Version 6: one request carries a run of a delivery stream's exactly-once tessages
+
+Built 2026-12-14 on the branch delivering-a-pairs-waiting-tessages-in-batches, on Magnus's go on the topic
+`872c58eabf324e46ab959e76e564a287`: [delivering a pair's waiting tessages in batches](delivering-a-pairs-waiting-tessages-in-batches.md).
+
+- **A request of kind 1, exactly-once tessages,** replaces the kinds 1 and 2, an exactly-once tevent and an exactly-once
+  tommand, which carried one tessage each. After its empty extension block come the sender's endpoint id, a
+  length-prefixed UTF-8 string, and the tessages' count, an int32 of at least 1. Then, for each tessage: its id, its type's
+  id and name and its body, each a length-prefixed UTF-8 string, and its sequence number and its declared predecessor,
+  each an int64. The tessages are consecutive members of the sender's delivery stream to the receiver, in its order, and
+  the inbox admits them as one. The response is as for the kinds it replaces. Kind 2 is no longer used.
+- **A pipe's name** is `Compze.v6.<guid>`. Prefaces, introductions and every other frame are as in version 5.
+
 ## Version 5: a refusal for a mismatched predecessor says what the receiver last admitted
 
 Built 2026-12-14 on the branch a-refusal-tells-the-sender-what-the-receiver-admitted, decided by compze-owner-rep on

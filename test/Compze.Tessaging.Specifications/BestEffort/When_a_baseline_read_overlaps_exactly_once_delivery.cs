@@ -37,7 +37,7 @@ public class When_a_baseline_read_overlaps_exactly_once_delivery
          await sending.StartAsync();
          await discovery.DiscoverAsync(sending, new ControlledEndpointDiscovery.Peer(receiving, typeof(AddTuery), relay.Address));
          await original.BaselineStarted.Task.WaitAsync(BaselineTopology.Patience);
-         var lostReply = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTommand, DeliveryRelay.At.Reply);
+         var lostReply = relay.Interrupt(DeliveryRelay.Exchange.ExactlyOnceTessages, DeliveryRelay.At.Reply);
          await sending.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new NumberedExactlyOnceTommand(1));
          await lostReply.Arrived;
          (await original.NextCommitAsync()).Must().Be(1);
