@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.23.6-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.21.6-alpha (was 0.21.5-alpha), Compze.Tessaging 0.54.0-alpha (was 0.53.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.23.5-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.21.5-alpha (was 0.21.4-alpha), Compze.Tessaging 0.53.0-alpha (was 0.52.4-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
