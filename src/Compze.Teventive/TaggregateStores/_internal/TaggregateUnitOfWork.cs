@@ -79,6 +79,10 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
 
    protected override void OnPrepare()
    {
+      //todo: The sessions write as the unit of work prepares: synchronously, on the thread that commits. So an asynchronous unit of
+      //   work that saves taggregates holds its caller's thread through those writes, and callers that await several such units of
+      //   work together get them one after another. Registering the writes as AsyncWorkBeforeCommit, as Compze.Tessaging's outbox
+      //   registers its own, and writing here only what is left, would make them asynchronous (queued by compze-owner-rep, 2026-12-14).
       using var preparing = Calls.BeginPrepare();
       AssertNoPublishHasFailed();
       foreach(var session in _sessions.Values)

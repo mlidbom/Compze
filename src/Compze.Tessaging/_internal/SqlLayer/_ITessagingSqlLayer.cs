@@ -129,6 +129,10 @@ interface ITessagingSqlLayer
       /// transaction prepares to commit, so that the lock is held for its commit alone.</summary>
       void SaveTessageSentToItself(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId);
 
+      ///<summary>The asynchronous form of <see cref="SaveTessageSentToItself"/>: the same advance and the same row, in the sender's<br/>
+      /// transaction, called just before an asynchronous sender commits, so that the lock is held for its commit alone.</summary>
+      Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken);
+
       ///<summary>Claims the tessage's row for the caller's handling execution, exclusively: rides the caller's ambient<br/>
       /// handling transaction, taking a row-level claim held to its end, so the claim and the handler's work commit or roll<br/>
       /// back as one. Waits for any writer before checking <see cref="InboxTessageDatabaseSchemaStrings.Status"/>.
