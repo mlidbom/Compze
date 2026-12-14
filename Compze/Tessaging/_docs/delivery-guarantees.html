@@ -160,6 +160,9 @@ endpoint can't reach its database, it is the endpoint that is failing, not the t
 <li><strong>When to give up, declared on the endpoint:</strong> its <code>RetryPolicy</code>, in an exactly-once declaration, or on its builder.
 <code>RetryPolicy.GiveUpAfter(...)</code> gives up after another time, and <code>RetryPolicy.RetryForever</code> never gives up on a tessage:
 the order is kept, whatever that costs the tessages behind it.</li>
+<li><strong>A tessage the endpoint can't deserialize is marked failed at its first try,</strong> since no try can mend that, and the
+endpoint goes on with the next. Under <code>RetryPolicy.RetryForever</code> it keeps its place, for a deployment of the endpoint
+that can read it to handle it in its turn.</li>
 <li><strong>A handler can give up its place in the order:</strong> with <code>HandlingOrder.None</code>, an argument of each handler verb, the
 endpoint handles its tessages as soon as it can, up to 20 at once, at the same time as anything else, whatever arrived
 before them, and one that keeps failing holds up nothing. Its handler then runs at the same time as the endpoint's
