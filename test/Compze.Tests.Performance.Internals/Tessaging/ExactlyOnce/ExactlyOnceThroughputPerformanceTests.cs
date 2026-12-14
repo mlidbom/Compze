@@ -12,7 +12,7 @@ using static Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.SenderAndR
 namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 
 ///<summary>How many exactly-once tessages a Sender gets through to a Receiver's handler a second. Each fact times the<br/>
-/// tessages its limit allows half a second for, and at least 20 a pair, from the first transmission through the Receiver's<br/>
+/// tessages its limit allows half a second for, and at least 100 a pair, from the first transmission through the Receiver's<br/>
 /// handling of the last, with the endpoints' start and stop outside the clock. Each tessage is transmitted in a unit of work of<br/>
 /// its own. Each run writes the rate it measured to the test's output.</summary>
 ///<remarks>
@@ -63,8 +63,9 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
    ///<summary>How long the timed tessages take at exactly the fact's limit.</summary>
    const double SecondsTheLimitAllows = 0.5;
 
-   ///<summary>The fewest tessages a pair transmits while timed, so that a slow engine's rate rests on more than a handful.</summary>
-   const int FewestTimedTessagesAPair = 20;
+   ///<summary>The fewest tessages a pair transmits while timed, so that a slow engine's rate rests on more than a handful: on<br/>
+   /// MySQL waiting for the disk, 30 tessages, as its limit gave, measured anything from 47 to 144 a second in the same setting.</summary>
+   const int FewestTimedTessagesAPair = 100;
 
    ///<summary>Times the tessages that the limit, <paramref name="atLeastASecond"/>, allows <see cref="SecondsTheLimitAllows"/><br/>
    /// for, and at least <see cref="FewestTimedTessagesAPair"/> a pair, through to their handling, after a warmup of one tessage in<br/>
