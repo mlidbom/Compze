@@ -37,9 +37,10 @@ tessage belongs to, or declines the tessage.
   delivery is the limit then.
 - **Part 2 isn't what the numbers ask for.** After part 1 a pair is limited by its delivery stream, which delivers one
   tessage at a time, not by its sequence counter: ten units of work publish to one pair two to three times as fast as
-  the stream delivers. Where the counter does limit, it limits `HandlingOrder.None` today as well: a handler that
-  publishes before it does its work holds the counter until it commits, so such handlers are handled one at a time,
-  whatever the order of handling.
+  the stream delivers. Where the counter did limit, it limited `HandlingOrder.None` as well: a handler that published
+  before it did its work held the counter until it committed, so such handlers were handled one at a time, whatever the
+  order of handling. Lifted in Compze.Tessaging 0.53.0-alpha: the counter is now taken as the unit of work prepares to
+  commit.
 
 ## The question
 
@@ -344,10 +345,9 @@ One thing found on the way, which partitions would have made matter more, and wh
   one summary row. A deadlock's victim fails its try and is tried again.
 - **Every handler of a partitioned endpoint is in this,** not only the new ones: declaring a partitioner changes how
   the existing handlers of the tessages it names are run.
-- **A handler that publishes or sends exactly-once does so last.** Its unit of work holds its place in the delivery
-  stream to each receiver from the publish to its commit, so handlers that publish to one receiver line up from there.
-  One that publishes and then works is handled no faster in order per key than with `AsAdmitted`: see the measurements,
-  and part 2. `HandlingOrder.None` has the same limit today.
+- **Nothing about where a handler publishes,** since Compze.Tessaging 0.53.0-alpha. Before it, a unit of work held its
+  place in the delivery stream to each receiver from its publish to its commit, so a handler that published and then
+  worked was handled no faster in order per key than with `AsAdmitted`: see the measurements, and part 2.
 
 ## What it gains, measured
 
@@ -438,9 +438,11 @@ The handler waiting 20 ms, and publishing an exactly-once tevent of its own to a
 - **A declined tessage costs what it should:** each one waits for what is ahead of it and holds up what is behind. One
   in 100 took about a quarter off where the pair delivers 900 a second, and nothing that shows on MySQL. One in 10 left
   5 to 6 times `AsAdmitted`.
-- **A handler that publishes before it works gains nothing,** from order per key or from `HandlingOrder.None`: 47 to 49
-  a second, as with `AsAdmitted`. One that publishes last loses a tenth on SQL Server, and on PostgreSQL a fifth to a
-  half, in rounds that differed more than the others.
+- **A handler that published before it worked gained nothing,** from order per key or from `HandlingOrder.None`: 47 to
+  49 a second, as with `AsAdmitted`. One that publishes last loses a tenth on SQL Server, and on PostgreSQL a fifth to a
+  half, in rounds that differed more than the others. Since Compze.Tessaging 0.53.0-alpha, a handler that publishes
+  before 20 ms of work, with `HandlingOrder.None`, is handled 714 times a second on PostgreSQL and 514 on MySQL, and one
+  that publishes after it, 938 and 471 (branch `measure-the-outbox-written-at-prepare`).
 
 ## Part 2, delivery per key, as far as the measurements judge it
 
@@ -456,19 +458,20 @@ pair's sequence counter. The measurements say where a pair is limited once part 
   for the answer, the receiver admits it in a transaction of its own, and the sender marks it received in another. On a
   database that waits for the disk at each commit, that is two waits for the disk for each tessage, one after the
   other.
-- **The counter limits in one case: a unit of work that publishes and then goes on working.** The outbox takes the
-  counter where the unit of work publishes, and holds it until the unit of work commits, which is what makes the
-  sequence order the commit order. Handlers that publish to one receiver so line up from their publish to their commit:
-  the 48 a second above. That is today's code, and limits `HandlingOrder.None` as much as order per key.
+- **The counter limited in one case: a unit of work that published and then went on working.** The outbox took the
+  counter where the unit of work published, and held it until the unit of work committed, which is what makes the
+  sequence order the commit order. Handlers that published to one receiver so lined up from their publish to their
+  commit: the 48 a second above, with `HandlingOrder.None` as much as with order per key.
 
 So part 2 isn't what the numbers ask for. Two smaller changes would lift the two limits, each keeping the one stream
-for each pair, and the construction the guarantee holds by. Neither is designed or measured here:
+for each pair, and the construction the guarantee holds by:
 
 - **Delivering the stream's waiting tessages several at a time:** one exchange, one admitting transaction and one mark
-  for the lot, admitted in stream order as one. For the first limit.
-- **Taking the sequence at the end of the unit of work,** just before it commits, as the document database already
-  writes at the transaction's prepare: the counter is then held for the commit alone, and sequence order is still commit
-  order. For the second.
+  for the lot, admitted in stream order as one. For the first limit. Not designed or measured.
+- **Taking the sequence at the end of the unit of work,** as it prepares to commit: the counter is then held for the
+  commit alone, and sequence order is still commit order. For the second. Built, on Magnus's go on topic
+  `ed4c248cd39c495080acfe5cb2438a3c`, and released in Compze.Tessaging 0.53.0-alpha, for the outbox and for the
+  endpoint's stream to itself (`Outbox.SavesOfAUnitOfWork`, `Inbox.AdmissionsOfAUnitOfWork`).
 
 Part 2 itself stands as compze-owner-rep judged it, large, and with one thing more: the key would have to be known to
 the sender, so it would be the publisher's, where part 1's is the receiver's.
@@ -570,10 +573,11 @@ Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
    keyed ones?").
 3. **Whether to build it,** with the public API above: topic `228a46cef40249238acffe692cbc67fd` ("Order per key:
    measured, and whether to build it"). Recommended.
-4. **Whether the two limits found under part 2 are worth a study each,** by haigents of compze-owner-rep's: topic
-   `04775377e88f47859ef8f19263734936` ("What limits a sender and receiver pair: its delivery stream delivers one tessage
-   at a time"), and topic `ed4c248cd39c495080acfe5cb2438a3c` ("A handler that publishes before it works is handled one at
-   a time, whatever its handling order"). Recommended.
+4. **Whether delivering a pair's waiting tessages several at a time is worth a study,** by a haigent of
+   compze-owner-rep's: topic `04775377e88f47859ef8f19263734936` ("What limits a sender and receiver pair: its delivery
+   stream delivers one tessage at a time"). Recommended. The other limit found under part 2 is lifted: topic
+   `ed4c248cd39c495080acfe5cb2438a3c` ("A handler that publishes before it works is handled one at a time, whatever its
+   handling order"), released in Compze.Tessaging 0.53.0-alpha.
 
 Found on the way, in today's code, each on a topic of its own:
 
