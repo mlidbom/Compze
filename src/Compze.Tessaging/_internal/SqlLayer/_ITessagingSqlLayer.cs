@@ -80,6 +80,18 @@ interface ITessagingSqlLayer
       /// holds its lock, and answers whether it did: it never waits. The row must exist.</summary>
       Task<bool> TryLockTheCounterOfAsync(EndpointId receiverId, CancellationToken cancellationToken);
 
+      ///<summary>In one command, in the caller's transaction, a unit of work's: persists <paramref name="tessages"/>, each with one<br/>
+      /// dispatching row per receiver and no sequence number, and then, unless another transaction holds the lock of the counter row<br/>
+      /// <paramref name="numberingsLock"/>, which it never waits for, takes it and numbers the committed and the transaction's own rows<br/>
+      /// that have no number, as <see cref="NumberInOneCommandAsync"/> does. Null when another transaction held the lock.</summary>
+      Task<IReadOnlyList<(EndpointId ReceiverId, UndeliveredTessage Tessage)>?> SaveAndTryToNumberInOneCommandAsync(IReadOnlyList<OutboxTessageWithReceivers> tessages, EndpointId numberingsLock, int most, CancellationToken cancellationToken);
+
+      ///<summary>In one command, in the caller's transaction: locks the counter row <paramref name="numberingsLock"/>, waiting for it, reads<br/>
+      /// the bound, the highest write order among the committed, unstranded rows that have no sequence number, in a statement of its<br/>
+      /// own, and then gives those whose write order is at most the bound the next numbers of their receivers' streams, in write order,<br/>
+      /// at most <paramref name="most"/>, advancing the receivers' counters. Answers the rows it numbered, in write order.</summary>
+      Task<IReadOnlyList<(EndpointId ReceiverId, UndeliveredTessage Tessage)>> NumberInOneCommandAsync(EndpointId numberingsLock, int most, CancellationToken cancellationToken);
+
       ///<summary>The highest write order, the tessage row's generated id, among the committed, unstranded dispatching rows that have no<br/>
       /// sequence number, whatever their receiver: 0 when there are none.</summary>
       Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken);

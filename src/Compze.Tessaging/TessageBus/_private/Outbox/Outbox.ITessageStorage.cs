@@ -55,6 +55,11 @@ partial class Outbox
       /// holds the numbering's lock, which it then holds through its commit, and null otherwise. It never waits for the lock.</summary>
       Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>?> TryNumberInTheUnitOfWorkAsync(int most, CancellationToken cancellationToken);
 
+      ///<summary>In one command, in the ambient transaction, an asynchronous unit of work's, just before it commits: persists <paramref name="tessages"/><br/>
+      /// with no sequence numbers, and numbers them, and the committed rows before them, if no other transaction is numbering. Null if<br/>
+      /// one was: the next round numbers them.</summary>
+      Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>?> SaveAndTryToNumberAsync(IReadOnlyList<(TransportTessage.OutGoing Tessage, IReadOnlyList<EndpointId> Receivers)> tessages, int most);
+
       Task StartAsync();
    }
 }

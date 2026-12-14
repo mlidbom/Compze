@@ -65,11 +65,12 @@ partial class Outbox
       async Task WriteThemAsync()
       {
          var saves = TheSavesToWrite();
-         foreach(var save in saves) await save.WriteAsync(_outbox._storage).caf();
+         if(saves.Count == 0) return;
          //wip: the counter-lock study's prototype: a unit of work numbers its rows itself when no one else is numbering, so that a tessage
          //   alone waits for no round of the outbox's numbering. It takes the numbering's lock only if it is free, and holds it through
-         //   its commit: no unit of work waits for it, as one that finds it taken leaves its rows to the next round.
-         if(saves.Any(it => it.HasReceivers)) _numberedInIt = await _outbox._storage.TryNumberInTheUnitOfWorkAsync(Numbering.MostInARound, CancellationToken.None).caf();
+         //   its commit: no unit of work waits for it, as one that finds it taken leaves its rows to the next round. The third prototype
+         //   writes the rows and numbers them in one command, so that it costs no round trip more.
+         _numberedInIt = await _outbox._storage.SaveAndTryToNumberAsync([..saves.Select(it => (it.Tessage, it.TheReceivers))], Numbering.MostInARound).caf();
       }
 
       ///<summary>Writes the rows as the unit of work prepares to commit, unless they were written before.</summary>
@@ -115,6 +116,7 @@ partial class Outbox
       protected IReadOnlyList<EndpointId> Receivers { get; } = receivers;
 
       internal bool HasReceivers => Receivers.Count > 0;
+      internal IReadOnlyList<EndpointId> TheReceivers => Receivers;
 
       ///<summary>The sequence number each receiver's delivery stream assigned the tessage: known once its rows are written.</summary>
       protected IReadOnlyDictionary<EndpointId, long> SequenceNumbers { get; private set; } = new Dictionary<EndpointId, long>();

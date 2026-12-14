@@ -156,6 +156,7 @@ public partial class When_delivery_is_interrupted
       public Task StrandUndeliveredTessagesAsync(EndpointId peer, IReadOnlyList<TessageId> ids, CancellationToken cancellationToken) => inner.StrandUndeliveredTessagesAsync(peer, ids, cancellationToken);
       public Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken) => inner.NumberTheCommittedAsync(most, cancellationToken);
       public Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>?> TryNumberInTheUnitOfWorkAsync(int most, CancellationToken cancellationToken) => inner.TryNumberInTheUnitOfWorkAsync(most, cancellationToken);
+      public Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>?> SaveAndTryToNumberAsync(IReadOnlyList<(TransportTessage.OutGoing Tessage, IReadOnlyList<EndpointId> Receivers)> tessages, int most) => inner.SaveAndTryToNumberAsync(tessages, most);
    }
 
    sealed class Sender : ExactlyOnceEndpointDeclaration<Sender>, IEndpointIdentity

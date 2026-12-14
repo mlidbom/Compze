@@ -103,12 +103,13 @@ partial class Outbox
       /// another, in this process and any other of the endpoint's.</summary>
       static readonly EndpointId TheNumberingsLock = new(new Guid("5e9a7c1e-0b4f-4d55-9a37-1c0f6a2b8d01"));
 
+      //wip: the counter-lock study's third prototype: a round's numbering in one command.
       public async Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken) =>
-         await TransactionScopeCe.ExecuteAsync(async () =>
-         {
-            await _sqlLayer.LockTheCounterOfAsync(TheNumberingsLock, cancellationToken).caf();
-            return await NumberHoldingTheNumberingsLockAsync(most, cancellationToken).caf();
-         }).caf();
+         await TransactionScopeCe.ExecuteAsync(async () => await _sqlLayer.NumberInOneCommandAsync(TheNumberingsLock, most, cancellationToken).caf()).caf();
+
+      //wip: the counter-lock study's third prototype: a unit of work's rows, and their numbering when no one else is numbering, in one command.
+      public async Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>?> SaveAndTryToNumberAsync(IReadOnlyList<(TransportTessage.OutGoing Tessage, IReadOnlyList<EndpointId> Receivers)> tessages, int most) =>
+         await TransactionScopeCe.ExecuteAsync(async () => await _sqlLayer.SaveAndTryToNumberInOneCommandAsync([..tessages.Select(it => new ITessagingSqlLayer.OutboxTessageWithReceivers(it.Tessage.Body, it.Tessage.Type, it.Tessage.TessageId, it.Receivers))], TheNumberingsLock, most, CancellationToken.None).caf()).caf();
 
       public async Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>?> TryNumberInTheUnitOfWorkAsync(int most, CancellationToken cancellationToken) =>
          await _sqlLayer.TryLockTheCounterOfAsync(TheNumberingsLock, cancellationToken).caf()
