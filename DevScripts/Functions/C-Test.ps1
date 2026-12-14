@@ -98,6 +98,11 @@ function C-Test {
     under this folder. By default they are deleted once counted, unless a test process crashed: then they are left under
     the temporary folder, and it says where. A relative path is relative to the current folder.
 
+    .PARAMETER ShowOutput
+    Shows, after each test run, what each test that passed wrote to its test output, xUnit's ITestOutputHelper, such as
+    a performance test's measurements: dotnet test's console shows only a failed test's. Meant for a run with -Filter:
+    what Compze logs during a test goes to its test output too, so a run of the whole suite would show a great deal.
+
     .PARAMETER Iterations
     Run the test suite multiple times and display a summary of results across all iterations
 
@@ -180,6 +185,10 @@ function C-Test {
     Builds, then runs the taggregate store tests on PostgreSQL only
 
     .EXAMPLE
+    C-Test -NoBuild -Filter "FullyQualifiedName~ExactlyOnceThroughputPerformanceTests" -ShowOutput
+    Runs the exactly-once throughput tests, without building, and shows the rate each measured
+
+    .EXAMPLE
     C-Test -NoBuild -Combinations 'MsSql:Microsoft:NamedPipes', 'MySql:Microsoft:NamedPipes'
     Runs the tests, without building, on SQL Server and on MySQL
     #>
@@ -197,6 +206,7 @@ function C-Test {
         [int]$MaxParallelThreads = $script:DefaultMaxParallelTestThreads,
         [switch]$ServerGc,
         [string]$KeepResultsIn,
+        [switch]$ShowOutput,
         [int]$Iterations = 1,
         [string[]]$Combinations,
         [string]$Filter
@@ -286,6 +296,10 @@ function C-Test {
             # Add iteration number to result
             $result = $testRunResult | Add-Member -NotePropertyName Iteration -NotePropertyValue $i -PassThru
             
+            if ($ShowOutput) {
+                Show-OutputOfPassedTests -OutputOfPassedTests $result.OutputOfPassedTests
+            }
+
             # Display iteration summary
             $cumulativeFailures = ($iterationResults + $result | Measure-Object -Property Failed -Sum).Sum
             Show-TestIterationSummary -IterationNumber $i -TotalIterations $Iterations -Failed $result.Failed -Passed $result.Succeeded -Skipped $result.Skipped -Total $result.Executed -CumulativeFailures $cumulativeFailures -ElapsedSeconds $result.ElapsedSeconds
