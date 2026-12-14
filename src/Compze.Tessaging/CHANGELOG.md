@@ -4,12 +4,15 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.56.0-alpha
+## 0.56.1-alpha
 
 - **An exactly-once endpoint that owes a receiver a tessage it can no longer deserialize starts, and delivers it.** As it
   started, an endpoint deserialized every tessage its outbox still owed a receiver, though it sends the stored body as it
   is. A body the endpoint could no longer read, as after a deployment that changed a tevent's class, stopped the endpoint
   on a fatal failure, and nothing more went out from it. It now sends the body as it stored it, for the receiver to read.
+
+## 0.56.0-alpha
+
 - **A sender delivers the exactly-once tessages waiting for a receiver in batches.** The delivery stream to each receiver
   sent one tessage at a time: it waited for the receiver to admit it, and marked it received, before it sent the next. Now
   one exchange carries the run of consecutive tessages waiting at the head of the stream, up to 100 tessages or a million
