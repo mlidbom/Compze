@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.55.1-alpha
 
+- **A sender delivers the exactly-once tessages waiting for a receiver in batches.** The delivery stream to each receiver
+  sent one tessage at a time: it waited for the receiver to admit it, and marked it received, before it sent the next. Now
+  one exchange carries the run of consecutive tessages waiting at the head of the stream, up to 100 tessages or a million
+  characters of their bodies. The receiver admits them in one transaction, and the sender marks them received in one.
+  - **A tessage that finds the stream free goes alone, at once,** as before: there is no timer, and no batch size to fill.
+  - **What it gains, measured on the prototype:** a pair handles 1.2 to 2.7 times as many tevents a second, as many as its
+    sender publishes, and a backlog, such as what waits for a receiver that comes back, goes through 2 to 7 times as fast.
+  - **Exactly-once delivery in order holds as before:** the receiver admits each tessage of a batch by the rule it admitted
+    one by, so it admits a batch whole, apart from tessages it already had, or refuses it whole.
+- **Every endpoint of a system takes this version together.** Batches travel in version 6 of the transport protocol, so
+  peers of 0.55.1-alpha and earlier refuse peers of this version, and a call between them fails with
+  `EndpointSpeaksAnotherProtocolVersionException`. A pipe's name now begins `Compze.v6.`. Upgrade all of a system's
+  endpoints at once.
 - **An endpoint's stop runs in no transaction, whoever starts it.** The stop of an endpoint asked to hand over to another
   process ran with the completed transaction scope of the watch that started it as its ambient one, where reading
   `Transaction.Current` would have thrown. Nothing read it there, so nothing a consumer sees changes.
