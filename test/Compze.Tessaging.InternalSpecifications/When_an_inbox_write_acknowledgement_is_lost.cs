@@ -113,8 +113,8 @@ public class When_an_inbox_write_acknowledgement_is_lost
       }
 
       Task ReceiveAsync(MyExactlyOnceTommandWhoseHandlerKeepsFailing tommand, long sequence) =>
-         inbox.ReceiveAsync(new TransportTessage.InComing(serializer.SerializeTessage(tommand), map.GetId(tommand.GetType()).CanonicalString,
-            tommand.Id, map, serializer, new DeliveryStreamPosition(sender, sequence, sequence - 1)));
+         inbox.ReceiveAsync([new TransportTessage.InComing(serializer.SerializeTessage(tommand), map.GetId(tommand.GetType()).CanonicalString,
+            tommand.Id, map, serializer, new DeliveryStreamPosition(sender, sequence, sequence - 1))]);
    }
 
    sealed class Receiver(TessageId head, bool loseHandlingAcknowledgement) : ExactlyOnceEndpointDeclaration<Receiver>, IEndpointIdentity

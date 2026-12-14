@@ -36,7 +36,7 @@ public partial class When_delivery_is_interrupted
       using var queues = new BestEffortTeventQueues([], [], map, new NullOpTessagesInFlightTracker());
       var sending = Signal();
       var finish = Signal();
-      var posts = Posting.OfBestEffortTevents((_, _, _, _) => { sending.SetResult(); return finish.Task; });
+      var posts = Posting.OfBestEffortTevents((_, _, _) => { sending.SetResult(); return finish.Task; });
       await using var connection = NewConnection(sender, target.Address!, posts, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
       await connection.InitAsync(CancellationToken.None);
       connection.StartDelivery();
@@ -84,7 +84,7 @@ public partial class When_delivery_is_interrupted
       var failFirst = Signal();
       var posted = new ConcurrentQueue<int>();
       var transport = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
-      var posts = Posting.OfBestEffortTevents(async (outgoing, address, predecessor, token) =>
+      var posts = Posting.OfBestEffortTevents(async (outgoing, address, token) =>
       {
          var number = ((IPublisherTevent<INumberTevent.Published>)outgoing.Tessage).Tevent.SequenceNumber;
          posted.Enqueue(number);
@@ -94,7 +94,7 @@ public partial class When_delivery_is_interrupted
             await failFirst.Task.WaitAsync(Patience, token);
             throw PeerExchangeFailedException.Unanswered(address, new IOException("The in-flight tevent lost its reply."));
          }
-         await transport.PostAsync(outgoing, address, predecessor, token);
+         await transport.PostAsync(outgoing, address, token);
       });
       var probes = new DiscoveryDuringOutage(sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>());
       await using var connection = NewConnection(sender, target.Address!, posts, probes, queues, tracker: tracker);

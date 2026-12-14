@@ -14,9 +14,10 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 
 partial class Inbox
 {
-   ///<summary>Registers the exactly-once tessages that arrive for the endpoint: saves each, deduplicated and in its pair's<br/>
-   /// delivery stream order, then queues a new one for the endpoint's observers and takes it into the handling order. It<br/>
-   /// registers one tessage of a sender at a time, in the sender's turn (<see cref="TurnsOfTheSenders"/>).</summary>
+   ///<summary>Registers the exactly-once tessages that arrive for the endpoint, one or more consecutive members of a sender's<br/>
+   /// delivery stream at a time: saves them in one transaction, each deduplicated and in its pair's delivery stream order, then<br/>
+   /// queues the new ones for the endpoint's observers and takes them into the handling order. It registers what one request of a<br/>
+   /// sender carries at a time, in the sender's turn (<see cref="TurnsOfTheSenders"/>).</summary>
    ///<remarks>The sender's turn is what keeps a sender's tessages in the handling order, and in each observer's queue, in the<br/>
    /// order they were admitted. Without it, a tessage saved and not yet taken into the handling order could be overtaken by its<br/>
    /// successor: the sender's connection breaks, the sender delivers the tessage again on a new connection, is told the inbox<br/>
@@ -47,61 +48,8 @@ partial class Inbox
          _endpoint = endpoint;
       }
 
-      internal Task RegisterAsync(TransportTessage.InComing tessage) =>
-         _turnsOfTheSenders.RunInTheTurnOfAsync(tessage.DeliveryStreamPosition._assert().NotNull().SenderEndpointId, () => RegisterInItsSendersTurnAsync(tessage));
-
-      async Task RegisterInItsSendersTurnAsync(TransportTessage.InComing tessage)
-      {
-         if(Volatile.Read(ref _failedRegistration) is {} failedRegistration) throw new TessageRefusedAfterAFailedRegistrationException(tessage, failedRegistration);
-
-         State.Assert(tessage.TessageTypeId.Type != typeof(ScheduledTeventPublication),
-                      () => "Only the publishing endpoint can schedule a tevent in its own inbox.");
-         this.Log().Debug($"Receiving {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
-         var (result, forObservers) = await RegisterInStorageAsync(tessage).caf();
-         switch(result)
-         {
-            case ITessagingSqlLayer.SaveTessageResult.Duplicate:
-               //The dedup shields observers too: observation is dispatched only on a tessage's first registration, never for a redelivery.
-               this.Log().Debug($"Skipping duplicate tessage {tessage.TessageId}");
-               return;
-            case ITessagingSqlLayer.SaveTessageResult.RefusedAwaitingItsPredecessor:
-               //The refusal travels back over the transport as this delivery's failure, with the mark it was refused against: the
-               //sender's sequence-ordered retry redelivers the stream in order, predecessor first. Read in the sender's turn, so no
-               //admission from this sender has moved the mark since the refusal.
-               throw new TessageRefusedAwaitingItsPredecessorException(tessage, await _storage.GetLastAdmittedSequenceNumberAsync(tessage.DeliveryStreamPosition._assert().NotNull().SenderEndpointId).caf());
-         }
-
-         QueueForObserversAndTakeIntoTheHandlingOrder(tessage, forObservers);
-      }
-
-      async Task<(ITessagingSqlLayer.SaveTessageResult, IPublisherTevent<ITevent>?)> RegisterInStorageAsync(TransportTessage.InComing tessage)
-      {
-         try
-         {
-            if(tessage.TessageTypeEnum != TransportTessageType.ExactlyOnceTevent || !_observationDispatcher.AnyTeventObserversFor(tessage.TessageTypeId.Type))
-               return (await _storage.SaveIncomingTessageAsync(tessage).caf(), null);
-
-            //Only a new admission needs its body. If decoding fails, both the row and its admission high-water mark
-            //roll back. The sender can deliver it for observation and handling after the receiver restarts.
-            return await TransactionScopeCe.ExecuteAsync(async () =>
-            {
-               var result = await _storage.SaveIncomingTessageAsync(tessage).caf();
-               var forObservers = result == ITessagingSqlLayer.SaveTessageResult.NewTessage
-                                     ? PublisherTevent.Wrapped((ITevent)tessage.DeserializeTessageAndCacheForNextCall())
-                                     : null;
-               return (result, forObservers);
-            }).caf();
-         }
-#pragma warning disable CA1031 //The boundary where a failure to register an arriving tessage is surfaced: as a fatal failure, which stops the endpoint.
-         catch(Exception failure)
-#pragma warning restore CA1031
-         {
-            throw StopRegistering(TessageRegistrationFailedException.WhileSaving(_endpoint, tessage, failure));
-         }
-      }
-
-      ///<summary>Registers <paramref name="tessages"/>, consecutive members of one sender's delivery stream, as one, in the sender's<br/>
-      /// turn: saves them in one transaction, each by the rule a single tessage is saved by, then queues the new ones for the<br/>
+      ///<summary>Registers <paramref name="tessages"/>, one or more consecutive members of one sender's delivery stream, as one, in the<br/>
+      /// sender's turn: saves them in one transaction, each by the rule of its pair's delivery stream, then queues the new ones for the<br/>
       /// endpoint's observers and takes them into the handling order, in their order.</summary>
       internal Task RegisterAsync(IReadOnlyList<TransportTessage.InComing> tessages) =>
          _turnsOfTheSenders.RunInTheTurnOfAsync(TheSenderOf(tessages), () => RegisterInItsSendersTurnAsync(tessages));
@@ -121,12 +69,14 @@ partial class Inbox
 
          State.Assert(tessages.All(it => it.TessageTypeId.Type != typeof(ScheduledTeventPublication)),
                       () => "Only the publishing endpoint can schedule a tevent in its own inbox.");
-         this.Log().Debug($"Receiving {tessages.Count} tessages together, the first {tessages[0].TessageId}");
+         this.Log().Debug($"Receiving {tessages.Count} tessage(s), the first {tessages[0].TessageId}");
          var registration = await RegisterInStorageAsync(tessages).caf();
-         //The refusal travels back over the transport as this delivery's failure; the sender's sequence-ordered retry
-         //redelivers the stream in order, predecessor first.
+         //The refusal travels back over the transport as this delivery's failure, with the mark it was refused against: the
+         //sender's sequence-ordered retry redelivers the stream in order, predecessor first. Read in the sender's turn, so no
+         //admission from this sender has moved the mark since the refusal.
          if(registration.Refused is {} refused) throw new TessageRefusedAwaitingItsPredecessorException(refused, await _storage.GetLastAdmittedSequenceNumberAsync(refused.DeliveryStreamPosition._assert().NotNull().SenderEndpointId).caf());
 
+         //The dedup shields observers too: observation is dispatched only on a tessage's first registration, never for a redelivery.
          foreach(var (tessage, forObservers) in registration.New) QueueForObserversAndTakeIntoTheHandlingOrder(tessage, forObservers);
       }
 
@@ -135,7 +85,8 @@ partial class Inbox
          var saving = tessages[0];
          try
          {
-            //One transaction: the high-water mark's advances and the tessages' rows commit together, or none of them do.
+            //One transaction: the high-water mark's advances and the tessages' rows commit together, or none of them do. A body
+            //read for the observers that fails rolls them all back, and the sender can deliver them again after the receiver restarts.
             return await TransactionScopeCe.ExecuteAsync(async () =>
             {
                var registration = new RegistrationTogether();

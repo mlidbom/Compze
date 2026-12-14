@@ -36,33 +36,23 @@ class TransportMessagePoster : ITransportMessagePoster
       _instance = instance;
    }
 
-   public async Task PostAsync(TransportTessage.OutGoing tessage, EndpointAddress endPointAddress, long? deliveryStreamPredecessorSequenceNumber = null, CancellationToken cancellationToken = default) =>
-      await _transportClient.SendAsync(RequestFor(tessage, deliveryStreamPredecessorSequenceNumber), endPointAddress, cancellationToken).caf();
+   public async Task PostAsync(TransportTessage.OutGoing bestEffortTevent, EndpointAddress endPointAddress, CancellationToken cancellationToken)
+   {
+      Argument.Assert(bestEffortTevent.TessageTypeEnum == TransportTessageType.BestEffortTevent);
+      await _transportClient.SendAsync(new TransportRequest(TransportRequestKind.BestEffortTevent, bestEffortTevent.TessageId, bestEffortTevent.Type, bestEffortTevent.Body, publisher: _instance),
+                                       endPointAddress, cancellationToken).caf();
+   }
 
-   public async Task PostAsync(IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)> tessages, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
-      await _transportClient.SendAsync(new TransportRequest([..tessages.Select(it => RequestFor(it.Tessage, it.PredecessorSequenceNumber))]), endPointAddress, cancellationToken).caf();
+   public async Task PostAsync(IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)> exactlyOnceTessages, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
+      await _transportClient.SendAsync(new TransportRequest([..exactlyOnceTessages.Select(it => AsTheRequestCarriesIt(it.Tessage, it.PredecessorSequenceNumber))]), endPointAddress, cancellationToken).caf();
 
-   TransportRequest RequestFor(TransportTessage.OutGoing tessage, long? deliveryStreamPredecessorSequenceNumber) =>
-      new(RequestKindFor(tessage), tessage.TessageId, tessage.Type, tessage.Body, DeliveryStreamPositionFor(tessage, deliveryStreamPredecessorSequenceNumber), publisher: PublisherOf(tessage));
-
-   ///<summary>The exactly-once kinds carry the tessage's <see cref="DeliveryStreamPosition"/> on the wire — this endpoint is<br/>
-   /// the stream's sender, the outbox save assigned the sequence number, the delivery stream computed the attempt's<br/>
-   /// predecessor — so the receiver's inbox can admit in stream order.</summary>
-   DeliveryStreamPosition? DeliveryStreamPositionFor(TransportTessage.OutGoing tessage, long? predecessorSequenceNumber) =>
-      tessage.DeliveryStreamSequenceNumber is { } sequenceNumber
-         ? new DeliveryStreamPosition(_instance.Endpoint, sequenceNumber, predecessorSequenceNumber._assert().NotNull().Value)
-         : null;
-
-   ///<summary>A best-effort tevent carries this endpoint instance, its publisher, on the wire, so the subscriber can tell this<br/>
-   /// instance's tevents from those of the endpoint's other instances.</summary>
-   EndpointInstance? PublisherOf(TransportTessage.OutGoing tessage) => tessage.TessageTypeEnum == TransportTessageType.BestEffortTevent ? _instance : null;
-
-   static TransportRequestKind RequestKindFor(TransportTessage.OutGoing tessage) =>
-      tessage.TessageTypeEnum switch
-      {
-         TransportTessageType.ExactlyOnceTevent => TransportRequestKind.ExactlyOnceTevent,
-         TransportTessageType.ExactlyOnceTommand => TransportRequestKind.ExactlyOnceTommand,
-         TransportTessageType.BestEffortTevent => TransportRequestKind.BestEffortTevent,
-         _ => throw new ArgumentOutOfRangeException(nameof(tessage), tessage.TessageTypeEnum, "Not a TransportTessageType member.")
-      };
+   ///<summary>The exactly-once tessage <paramref name="tessage"/> with its <see cref="DeliveryStreamPosition"/>: this endpoint is the<br/>
+   /// stream's sender, the outbox save assigned the sequence number, and the delivery stream the predecessor it declares,<br/>
+   /// <paramref name="predecessorSequenceNumber"/>.</summary>
+   TransportRequest.ExactlyOnceTessage AsTheRequestCarriesIt(TransportTessage.OutGoing tessage, long predecessorSequenceNumber)
+   {
+      Argument.Assert(tessage.TessageTypeEnum != TransportTessageType.BestEffortTevent);
+      return new TransportRequest.ExactlyOnceTessage(tessage.TessageId, tessage.Type.CanonicalString, TransportRequest.NameOf(tessage.Type.Type), tessage.Body,
+                                                     new DeliveryStreamPosition(_instance.Endpoint, tessage.DeliveryStreamSequenceNumber._assert().NotNull().Value, predecessorSequenceNumber));
+   }
 }

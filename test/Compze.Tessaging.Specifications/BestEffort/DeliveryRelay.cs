@@ -8,7 +8,7 @@ namespace Compze.Tessaging.Specifications.BestEffort;
 /// specification drops a particular request or reply, keeping the advertised address for the next exchange.</summary>
 abstract class DeliveryRelay(EndpointAddress destination) : IAsyncDisposable
 {
-   internal enum Exchange { Other, Advertisement, BestEffortTevent, DeliveryStartedOrResumedNotice, SubscriberConfirmation, ExactlyOnceTevent, ExactlyOnceTommand }
+   internal enum Exchange { Other, Advertisement, BestEffortTevent, DeliveryStartedOrResumedNotice, SubscriberConfirmation, ExactlyOnceTessages }
    internal enum At { Request, Reply }
    readonly CancellationTokenSource _stopping = new();
    protected CancellationToken Stopping => _stopping.Token;

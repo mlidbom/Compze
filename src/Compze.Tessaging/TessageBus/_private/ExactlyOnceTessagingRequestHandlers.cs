@@ -35,21 +35,12 @@ class ExactlyOnceTessagingRequestHandlers : ITransportRequestHandlerContribution
    {
       RequestHandlers = new Dictionary<TransportRequestKind, TransportRequestHandler>
       {
-         [TransportRequestKind.ExactlyOnceTevent] = ReceiveIntoInboxAsync,
-         [TransportRequestKind.ExactlyOnceTommand] = ReceiveIntoInboxAsync,
-         [TransportRequestKind.ExactlyOnceTessages] = ReceiveTogetherIntoInboxAsync
+         [TransportRequestKind.ExactlyOnceTessages] = ReceiveIntoInboxAsync
       };
 
       return;
 
       async Task<string> ReceiveIntoInboxAsync(TransportRequest request, RemoteCallLifetime? call, CancellationToken endpointForcedStop)
-      {
-         receivedTessageTypes.AssertThisEndpointMapsTheTypeOf(request);
-         await inbox.ReceiveAsync(InComing(request)).caf();
-         return "";
-      }
-
-      async Task<string> ReceiveTogetherIntoInboxAsync(TransportRequest request, RemoteCallLifetime? call, CancellationToken endpointForcedStop)
       {
          var tessages = request.ExactlyOnceTessages._assert().NotNull();
          foreach(var tessage in tessages) receivedTessageTypes.AssertThisEndpointMapsTheTypeOf(tessage);
@@ -57,7 +48,7 @@ class ExactlyOnceTessagingRequestHandlers : ITransportRequestHandlerContribution
          return "";
       }
 
-      TransportTessage.InComing InComing(TransportRequest request) =>
-         new(request.Body, request.PayloadTypeIdString, request.TessageId, typeMap, serializer, request.DeliveryStreamPosition._assert().NotNull());
+      TransportTessage.InComing InComing(TransportRequest.ExactlyOnceTessage tessage) =>
+         new(tessage.Body, tessage.TypeIdString, tessage.TessageId, typeMap, serializer, tessage.DeliveryStreamPosition);
    }
 }
