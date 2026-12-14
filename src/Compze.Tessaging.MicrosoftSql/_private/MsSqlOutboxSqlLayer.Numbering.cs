@@ -36,6 +36,17 @@ partial class MsSqlOutboxSqlLayer
                                               .AddParameter(CounterTable.EndpointId, receiverId.Value)
                                               .ExecuteCancellableScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
 
+   public async Task<bool> TryLockTheCounterOfAsync(EndpointId receiverId, CancellationToken cancellationToken) =>
+      null != await _connectionFactory.UseCommandAsync(
+         async command => await command.SetCommandText(
+                                          $"""
+
+                                           SELECT 1 FROM {_tables.OutboxDeliveryStreamCounters} WITH (UPDLOCK, ROWLOCK, READPAST) WHERE {CounterTable.EndpointId} = @{CounterTable.EndpointId};
+
+                                           """)
+                                       .AddParameter(CounterTable.EndpointId, receiverId.Value)
+                                       .ExecuteCancellableScalarAsync(cancellationToken).caf(), cancellationToken).caf();
+
    ///<remarks>A locking read, whether the database reads committed from snapshots or not: it waits for a row whose commit is in doubt.</remarks>
    public async Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken) =>
       Convert.ToInt64(await _connectionFactory.UseCommandAsync(

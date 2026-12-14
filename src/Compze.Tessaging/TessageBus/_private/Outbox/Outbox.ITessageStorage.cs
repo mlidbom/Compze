@@ -51,6 +51,10 @@ partial class Outbox
       //   on its branch. A prototype, not for main.
       Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken);
 
+      ///<summary>The numbering, in the ambient transaction, a unit of work's, which has written its rows: done only if no other transaction<br/>
+      /// holds the numbering's lock, which it then holds through its commit, and null otherwise. It never waits for the lock.</summary>
+      Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>?> TryNumberInTheUnitOfWorkAsync(int most, CancellationToken cancellationToken);
+
       Task StartAsync();
    }
 }

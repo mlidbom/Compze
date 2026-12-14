@@ -41,6 +41,17 @@ partial class MySqlOutboxSqlLayer
                                               .ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
    }
 
+   public async Task<bool> TryLockTheCounterOfAsync(EndpointId receiverId, CancellationToken cancellationToken) =>
+      null != await _connectionFactory.UseCommandAsync(
+         async command => await command.SetCommandText(
+                                          $"""
+
+                                           SELECT 1 FROM {_tables.OutboxDeliveryStreamCounters} WHERE {CounterTable.EndpointId} = @{CounterTable.EndpointId} FOR UPDATE SKIP LOCKED;
+
+                                           """)
+                                       .AddParameter(CounterTable.EndpointId, receiverId.Value)
+                                       .ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf();
+
    public async Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken) =>
       Convert.ToInt64(await _connectionFactory.UseCommandAsync(
                          async command => await command.SetCommandText(

@@ -1,5 +1,6 @@
 using Compze.Internals.Logging;
 using Compze.Tessaging.Endpoints;
+using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.Routing;
@@ -18,7 +19,7 @@ partial class Outbox
    internal sealed class Numbering : IDisposable
    {
       ///<summary>The most dispatching rows one round numbers.</summary>
-      const int MostInARound = 500;
+      internal const int MostInARound = 500;
 
       readonly ITessageStorage _storage;
       readonly ITessagesInFlightTracker _tessagesInFlightTracker;
@@ -115,16 +116,9 @@ partial class Outbox
 #pragma warning disable VSTHRD002 // On the numbering's own thread.
             var numbered = _storage.NumberTheCommittedAsync(MostInARound, _stopping.Token).GetAwaiter().GetResult();
 #pragma warning restore VSTHRD002
-            var tessages = numbered.Select(it => (it.ReceiverId, Tessage: new TransportTessage.OutGoing(it.Tessage.TypeId,
-                                                                                                         it.Tessage.SerializedTessage,
-                                                                                                         //Nothing on the exactly-once path reads the deserialized tessage: the wire carries the body.
-                                                                                                         null!,
-                                                                                                         it.Tessage.TessageId,
-                                                                                                         it.Tessage.DeliveryStreamSequenceNumber))).ToList();
             _rounds.Locked(it =>
             {
-               foreach(var (receiverId, tessage) in tessages)
-                  if(it.Streams.TryGetValue(receiverId, out var stream)) stream.Enqueue(tessage);
+               HandOverUnder(it, numbered);
                if(numbered.Count == MostInARound)
                {
                   DueOneUnder(it);
@@ -145,6 +139,21 @@ partial class Outbox
          {
             if(itWasDue) _tessagesInFlightTracker.FinishedLoadingExactlyOnceBacklog();
          }
+      }
+
+      ///<summary>Hands each live stream what a unit of work numbered for its receiver, once that unit of work has committed.</summary>
+      internal void HandOver(IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)> numbered) => _rounds.Locked(it => HandOverUnder(it, numbered));
+
+      static void HandOverUnder(Rounds rounds, IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)> numbered)
+      {
+         foreach(var (receiverId, tessage) in numbered)
+            if(rounds.Streams.TryGetValue(receiverId, out var stream))
+               stream.Enqueue(new TransportTessage.OutGoing(tessage.TypeId,
+                                                            tessage.SerializedTessage,
+                                                            //Nothing on the exactly-once path reads the deserialized tessage: the wire carries the body.
+                                                            null!,
+                                                            tessage.TessageId,
+                                                            tessage.DeliveryStreamSequenceNumber));
       }
 
       internal void Stop()

@@ -76,6 +76,10 @@ interface ITessagingSqlLayer
       /// caller's transaction, and answers the last sequence number it assigned.</summary>
       Task<long> LockTheCounterOfAsync(EndpointId receiverId, CancellationToken cancellationToken);
 
+      ///<summary>Locks the counter row of <paramref name="receiverId"/> to the end of the caller's transaction if no other transaction<br/>
+      /// holds its lock, and answers whether it did: it never waits. The row must exist.</summary>
+      Task<bool> TryLockTheCounterOfAsync(EndpointId receiverId, CancellationToken cancellationToken);
+
       ///<summary>The highest write order, the tessage row's generated id, among the committed, unstranded dispatching rows that have no<br/>
       /// sequence number, whatever their receiver: 0 when there are none.</summary>
       Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken);

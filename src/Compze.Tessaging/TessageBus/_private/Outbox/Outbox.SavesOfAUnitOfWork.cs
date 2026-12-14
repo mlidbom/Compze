@@ -31,6 +31,8 @@ partial class Outbox
       readonly string _unitOfWork;
       readonly List<Save> _saves = [];
       bool _hasWrittenThem;
+      ///<summary>What the unit of work numbered itself, when it found no one else numbering: null when it didn't.</summary>
+      IReadOnlyList<(EndpointId ReceiverId, Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.UndeliveredTessage Tessage)>? _numberedInIt;
 
       internal SavesOfAUnitOfWork(Outbox outbox, string unitOfWork) : base(EnlistmentOptions.EnlistDuringPrepareRequired)
       {
@@ -62,7 +64,12 @@ partial class Outbox
       ///<summary>Writes the rows asynchronously, just before an asynchronous unit of work commits.</summary>
       async Task WriteThemAsync()
       {
-         foreach(var save in TheSavesToWrite()) await save.WriteAsync(_outbox._storage).caf();
+         var saves = TheSavesToWrite();
+         foreach(var save in saves) await save.WriteAsync(_outbox._storage).caf();
+         //wip: the counter-lock study's prototype: a unit of work numbers its rows itself when no one else is numbering, so that a tessage
+         //   alone waits for no round of the outbox's numbering. It takes the numbering's lock only if it is free, and holds it through
+         //   its commit: no unit of work waits for it, as one that finds it taken leaves its rows to the next round.
+         if(saves.Any(it => it.HasReceivers)) _numberedInIt = await _outbox._storage.TryNumberInTheUnitOfWorkAsync(Numbering.MostInARound, CancellationToken.None).caf();
       }
 
       ///<summary>Writes the rows as the unit of work prepares to commit, unless they were written before.</summary>
@@ -92,7 +99,8 @@ partial class Outbox
          try
          {
             //wip: the counter-lock study's prototype: the rows have no sequence numbers, which the outbox's numbering gives them.
-            if(_saves.Any(it => it.HasReceivers)) _outbox._numbering.NoteACommit();
+            if(_numberedInIt != null) _outbox._numbering.HandOver(_numberedInIt);
+            if(_saves.Any(it => it.HasReceivers) && (_numberedInIt == null || _numberedInIt.Count >= Numbering.MostInARound)) _outbox._numbering.NoteACommit();
          }
          finally { Leave(); }
       }

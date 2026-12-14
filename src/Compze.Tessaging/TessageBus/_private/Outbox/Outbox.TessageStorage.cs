@@ -107,23 +107,38 @@ partial class Outbox
          await TransactionScopeCe.ExecuteAsync(async () =>
          {
             await _sqlLayer.LockTheCounterOfAsync(TheNumberingsLock, cancellationToken).caf();
-            //The bound in a statement of its own, before the rows: every row written before the bound's was committed when the bound was
-            //read, so a unit of work that committed before another wrote its rows is numbered no later than that one.
-            var bound = await _sqlLayer.GetTheBoundOfTheUnnumberedAsync(cancellationToken).caf();
-            if(bound == 0) return (IReadOnlyList<(EndpointId, ITessagingSqlLayer.UndeliveredTessage)>)[];
-            var unnumbered = await _sqlLayer.GetTheUnnumberedUpToAsync(bound, most, cancellationToken).caf();
-            var numbered = new List<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>();
-            //Each receiver's counter in the order of the receivers' ids: the one order in which every numbering locks them.
-            foreach(var ofAReceiver in unnumbered.GroupBy(it => it.ReceiverId).OrderBy(it => it.Key.Value))
-            {
-               var lastAssigned = await _sqlLayer.LockTheCounterOfAsync(ofAReceiver.Key, cancellationToken).caf();
-               var itsNumbered = ofAReceiver.Select((it, index) => new ITessagingSqlLayer.UndeliveredTessage(it.Tessage.TessageId, lastAssigned + 1 + index, it.Tessage.TypeId, it.Tessage.SerializedTessage)).ToList();
-               await _sqlLayer.NumberAsync(ofAReceiver.Key, [..itsNumbered.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber!.Value))], lastAssigned + itsNumbered.Count, cancellationToken).caf();
-               numbered.AddRange(itsNumbered.Select(it => (ofAReceiver.Key, it)));
-            }
-            return numbered;
+            return await NumberHoldingTheNumberingsLockAsync(most, cancellationToken).caf();
          }).caf();
 
-      public async Task StartAsync() => await _sqlLayer.InitAsync().caf();
+      public async Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>?> TryNumberInTheUnitOfWorkAsync(int most, CancellationToken cancellationToken) =>
+         await _sqlLayer.TryLockTheCounterOfAsync(TheNumberingsLock, cancellationToken).caf()
+            ? await NumberHoldingTheNumberingsLockAsync(most, cancellationToken).caf()
+            : null;
+
+      async Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> NumberHoldingTheNumberingsLockAsync(int most, CancellationToken cancellationToken)
+      {
+         //The bound in a statement of its own, before the rows: every row written before the bound's was committed when the bound was
+         //read, so a unit of work that committed before another wrote its rows is numbered no later than that one.
+         var bound = await _sqlLayer.GetTheBoundOfTheUnnumberedAsync(cancellationToken).caf();
+         if(bound == 0) return [];
+         var unnumbered = await _sqlLayer.GetTheUnnumberedUpToAsync(bound, most, cancellationToken).caf();
+         var numbered = new List<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>();
+         //Each receiver's counter in the order of the receivers' ids: the one order in which every numbering locks them.
+         foreach(var ofAReceiver in unnumbered.GroupBy(it => it.ReceiverId).OrderBy(it => it.Key.Value))
+         {
+            var lastAssigned = await _sqlLayer.LockTheCounterOfAsync(ofAReceiver.Key, cancellationToken).caf();
+            var itsNumbered = ofAReceiver.Select((it, index) => new ITessagingSqlLayer.UndeliveredTessage(it.Tessage.TessageId, lastAssigned + 1 + index, it.Tessage.TypeId, it.Tessage.SerializedTessage)).ToList();
+            await _sqlLayer.NumberAsync(ofAReceiver.Key, [..itsNumbered.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber!.Value))], lastAssigned + itsNumbered.Count, cancellationToken).caf();
+            numbered.AddRange(itsNumbered.Select(it => (ofAReceiver.Key, it)));
+         }
+         return numbered;
+      }
+
+      ///<remarks>Creates the numbering's lock row, which a unit of work's try to number needs, since a try never waits.</remarks>
+      public async Task StartAsync()
+      {
+         await _sqlLayer.InitAsync().caf();
+         await TransactionScopeCe.ExecuteAsync(async () => await _sqlLayer.LockTheCounterOfAsync(TheNumberingsLock, CancellationToken.None).caf()).caf();
+      }
    }
 }
