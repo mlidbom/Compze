@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.DbPool;
 using Compze.Sql.MicrosoftSql.Testing;
 using Compze.Sql.MySql.Testing;
 using Compze.Sql.PostgreSql.Testing;
@@ -18,13 +19,16 @@ public static class MatrixDbPoolRegistrations
       ///<summary>Installs the active row's serializers and database pool the first time a root needs pooled storage. Clones reuse that selection.</summary>
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does: the<br/>
       /// specifications of production's schema creation do the latter.</param>
-      public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool) =>
-         @this.CurrentTestsDbPoolIfNotCloneContainer(reservationLength: null, schemas);
+      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk: as the server is set up<br/>
+      /// unless given. A performance test asks for <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
+      public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, CommitDurability durability = CommitDurability.AsTheServerIs) =>
+         @this.CurrentTestsDbPoolIfNotCloneContainer(reservationLength: null, schemas, durability);
 
-      ///<summary><see cref="CurrentTestsDbPoolIfNotCloneContainer(IComponentRegistrar, TestDatabaseSchemas)"/>, with reservations that each last<br/>
-      /// <paramref name="reservationLength"/> rather than the pool's default.</summary>
-      public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool) =>
-         @this.CurrentTestsDbPoolIfNotCloneContainer((TimeSpan?)reservationLength, schemas);
+      ///<summary><see cref="CurrentTestsDbPoolIfNotCloneContainer(IComponentRegistrar, TestDatabaseSchemas, CommitDurability)"/>, with reservations<br/>
+      /// that each last <paramref name="reservationLength"/> rather than the pool's default.</summary>
+      public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool,
+                                                                       CommitDurability durability = CommitDurability.AsTheServerIs) =>
+         @this.CurrentTestsDbPoolIfNotCloneContainer((TimeSpan?)reservationLength, schemas, durability);
 
       ///<summary>Registers the current test's database pool on this root, whose databases each have one pooled connection, and whose endpoints<br/>
       /// create their tables, as production does: a second writer can complete only after the first released it. Hosts that reuse the root,<br/>
@@ -32,17 +36,17 @@ public static class MatrixDbPoolRegistrations
       /// databases each time.</summary>
       public IComponentRegistrar CurrentTestsDbPoolWithOneConnectionPerDatabase()
       {
-         Contract.State.Assert(!@this.IsClone && !@this.IsRegistered<global::Compze.DbPool.IDbPool>(), () => "Select the pool on the root, once.");
+         Contract.State.Assert(!@this.IsClone && !@this.IsRegistered<IDbPool>(), () => "Select the pool on the root, once.");
          @this.CurrentTestsSerializersIfNotClonedContainer();
          return TestEnv.SqlLayer.RegisterDbPoolWithOneConnectionPerDatabase(@this, TestDatabaseSchemas.CreatedByTheirUsers);
       }
 
-      IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TimeSpan? reservationLength, TestDatabaseSchemas schemas)
+      IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TimeSpan? reservationLength, TestDatabaseSchemas schemas, CommitDurability durability)
       {
-         if(@this.IsRegistered<global::Compze.DbPool.IDbPool>()) return @this;
+         if(@this.IsRegistered<IDbPool>()) return @this;
          Contract.State.Assert(!@this.IsClone, () => "Select the pool on the root before cloning.");
          @this.CurrentTestsSerializersIfNotClonedContainer();
-         return TestEnv.SqlLayer.RegisterDbPool(@this, schemas, reservationLength);
+         return TestEnv.SqlLayer.RegisterDbPool(@this, schemas, reservationLength, durability);
       }
    }
 
@@ -53,11 +57,13 @@ public static class MatrixDbPoolRegistrations
       ///<param name="registrar">The root's registrar.</param>
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users.</param>
       ///<param name="reservationLength">How long each reservation lasts: the pool's default when null.</param>
-      public IComponentRegistrar RegisterDbPool(IComponentRegistrar registrar, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, TimeSpan? reservationLength = null) => @this switch
+      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk.</param>
+      public IComponentRegistrar RegisterDbPool(IComponentRegistrar registrar, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, TimeSpan? reservationLength = null,
+                                                CommitDurability durability = CommitDurability.AsTheServerIs) => @this switch
       {
-         SqlLayer.MsSql => reservationLength is {} length ? registrar.MsSqlTestDatabases(length, schemas) : registrar.MsSqlTestDatabases(schemas),
-         SqlLayer.MySql => reservationLength is {} length ? registrar.MySqlTestDatabases(length, schemas) : registrar.MySqlTestDatabases(schemas),
-         SqlLayer.PgSql => reservationLength is {} length ? registrar.PgSqlTestDatabases(length, schemas) : registrar.PgSqlTestDatabases(schemas),
+         SqlLayer.MsSql => reservationLength is {} length ? registrar.MsSqlTestDatabases(length, schemas, durability: durability) : registrar.MsSqlTestDatabases(schemas, durability: durability),
+         SqlLayer.MySql => reservationLength is {} length ? registrar.MySqlTestDatabases(length, schemas, durability: durability) : registrar.MySqlTestDatabases(schemas, durability: durability),
+         SqlLayer.PgSql => reservationLength is {} length ? registrar.PgSqlTestDatabases(length, schemas, durability: durability) : registrar.PgSqlTestDatabases(schemas, durability: durability),
          _ => throw new UnreachableException($"{@this} is not a {nameof(SqlLayer)}.")
       };
 

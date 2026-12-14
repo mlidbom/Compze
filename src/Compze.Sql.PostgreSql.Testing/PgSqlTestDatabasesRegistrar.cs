@@ -21,8 +21,11 @@ public static class PgSqlTestDatabasesRegistrar
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does.</param>
       ///<param name="connectionSettings">Settings of the driver's for the connections to the databases, such as a <c>Max Pool Size</c>, set on its<br/>
       /// empty connection string builder. The pool decides the server, the database and the login.</param>
-      public IComponentRegistrar PgSqlTestDatabases(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, Action<NpgsqlConnectionStringBuilder>? connectionSettings = null) =>
-         TestDatabases.RegisterReservingEachDatabase(@this, reservationLength: null, schemas, connectionSettings);
+      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk: as the server is set up<br/>
+      /// unless given. A performance test that measures what production would see asks for <see cref="CommitDurability.Full"/>.</param>
+      public IComponentRegistrar PgSqlTestDatabases(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, Action<NpgsqlConnectionStringBuilder>? connectionSettings = null,
+                                                   CommitDurability durability = CommitDurability.AsTheServerIs) =>
+         TestDatabases.RegisterReservingEachDatabase(@this, reservationLength: null, schemas, connectionSettings, durability);
 
       ///<summary>Reserves databases for <paramref name="reservationLength"/> from their first use.</summary>
       ///<remarks>Call on the root before any named domain database declaration, such as <see cref="Compze.Sql.PostgreSql.Wiring.PgSqlDomainDatabaseRegistrar.PgSqlDomainDatabase(IComponentRegistrar, string)"/>.
@@ -31,8 +34,11 @@ public static class PgSqlTestDatabasesRegistrar
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does.</param>
       ///<param name="connectionSettings">Settings of the driver's for the connections to the databases, such as a <c>Max Pool Size</c>, set on its<br/>
       /// empty connection string builder. The pool decides the server, the database and the login.</param>
-      public IComponentRegistrar PgSqlTestDatabases(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, Action<NpgsqlConnectionStringBuilder>? connectionSettings = null) =>
-         TestDatabases.RegisterReservingEachDatabase(@this, reservationLength, schemas, connectionSettings);
+      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk: as the server is set up<br/>
+      /// unless given. A performance test that measures what production would see asks for <see cref="CommitDurability.Full"/>.</param>
+      public IComponentRegistrar PgSqlTestDatabases(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, Action<NpgsqlConnectionStringBuilder>? connectionSettings = null,
+                                                   CommitDurability durability = CommitDurability.AsTheServerIs) =>
+         TestDatabases.RegisterReservingEachDatabase(@this, reservationLength, schemas, connectionSettings, durability);
 
       ///<summary>Has the named PostgreSQL domain database <paramref name="databaseName"/> of this root and its clones use the database another<br/>
       /// process's DbPool shares through <paramref name="sharedReservation"/>, which this root's own pool joins: a test that runs code in another<br/>
@@ -43,9 +49,12 @@ public static class PgSqlTestDatabasesRegistrar
       ///<param name="sharedReservation">The reservation the other process's database shares, as its <c>SharedWithAnotherProcess()</c> gives it.</param>
       ///<param name="connectionSettings">Settings of the driver's for the connections to the database, such as a <c>Max Pool Size</c>, set on its<br/>
       /// empty connection string builder. The pool decides the server, the database and the login.</param>
-      public IComponentRegistrar PgSqlTestDatabaseSharedByAnotherProcess(string databaseName, SharedReservation sharedReservation, Action<NpgsqlConnectionStringBuilder>? connectionSettings = null) =>
-         TestDatabases.RegisterJoiningTheDatabaseOfAnotherProcess(@this, databaseName, sharedReservation, connectionSettings);
+      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk: the durability the<br/>
+      /// other process's pool asked for, as the server is set up unless given.</param>
+      public IComponentRegistrar PgSqlTestDatabaseSharedByAnotherProcess(string databaseName, SharedReservation sharedReservation, Action<NpgsqlConnectionStringBuilder>? connectionSettings = null,
+                                                                   CommitDurability durability = CommitDurability.AsTheServerIs) =>
+         TestDatabases.RegisterJoiningTheDatabaseOfAnotherProcess(@this, databaseName, sharedReservation, connectionSettings, durability);
    }
 
-   static readonly TestDatabasesOfASqlLayer<NpgsqlConnection, NpgsqlConnectionStringBuilder> TestDatabases = new(reservationLength => IDbPool.PgSql(reservationLength), (database, settings) => database.WithConnectionSettings(settings), NpgsqlConnection.ClearPool);
+   static readonly TestDatabasesOfASqlLayer<NpgsqlConnection, NpgsqlConnectionStringBuilder> TestDatabases = new(IDbPool.PgSql, (database, settings) => database.WithConnectionSettings(settings), NpgsqlConnection.ClearPool);
 }

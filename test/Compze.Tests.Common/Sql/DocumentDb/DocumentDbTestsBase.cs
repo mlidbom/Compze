@@ -1,3 +1,4 @@
+using Compze.DbPool;
 using Compze.DocumentDb;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
@@ -11,7 +12,15 @@ namespace Compze.Tests.Common.Sql.DocumentDb;
 
 public abstract class DocumentDbTestsBase : UniversalTestBase
 {
-   protected IDependencyInjectionContainer Container { get; } = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireCommonTestTypeMappings());
+   protected DocumentDbTestsBase() : this(CommitDurability.AsTheServerIs) {}
+
+   ///<param name="durability">Whether a commit to the document db's database returns before or after the server has it on disk: a performance<br/>
+   /// test asks for <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
+   protected DocumentDbTestsBase(CommitDurability durability) =>
+      Container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireCommonTestTypeMappings(),
+                                                            selectTheDbPool: registrar => registrar.CurrentTestsDbPoolIfNotCloneContainer(durability: durability));
+
+   protected IDependencyInjectionContainer Container { get; }
 
    protected override async Task DisposeAsyncInternal() => await Container.DisposeAsync();
 

@@ -13,6 +13,8 @@ namespace Compze.Tests.Performance.Internals.Sql.DocumentDb;
 [LongRunning]
 public class DocumentDbPerformanceTests : DocumentDbTestsBase
 {
+   public DocumentDbPerformanceTests() : base(PerformanceTestDatabases.CommitDurability) {}
+
    [PCT] public void Saves_XX_documents_in_100_milliseconds()
    {
       Container.ExecuteInIsolatedScope(scope =>

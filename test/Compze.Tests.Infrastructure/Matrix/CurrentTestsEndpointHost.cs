@@ -1,3 +1,4 @@
+using Compze.DbPool;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
@@ -13,12 +14,14 @@ public static class CurrentTestsEndpointHost
    ///<summary>Builds and owns a root configured for every endpoint of this matrix case.</summary>
    ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does: the<br/>
    /// specifications of production's schema creation do the latter.</param>
-   public static TestingEndpointHost Create(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool)
+   ///<param name="durability">Whether a commit to the endpoints' databases returns before or after the server has it on disk: as the server<br/>
+   /// is set up unless given. A performance test asks for <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
+   public static TestingEndpointHost Create(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, CommitDurability durability = CommitDurability.AsTheServerIs)
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
       var builder = components.DiContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsSerializersIfNotClonedContainer();
-      components.SqlLayer.RegisterDbPool(builder.Registrar, schemas);
+      components.SqlLayer.RegisterDbPool(builder.Registrar, schemas, durability: durability);
       return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }
 
