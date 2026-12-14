@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-14T16:05:11.782Z
+  modified: 2026-12-14T16:09:56.902Z
 ---
 
 A breaking release of Compze.Utilities or Compze.DbPool, such as a namespace or type rename, publishes only when Compze
@@ -21,3 +21,7 @@ added a hold to the skill until Compze and DbPool release.
 **How to apply:** for a breaking Utilities or DbPool release, prepare Compze's and DbPool's moves first. Then tag
 Utilities, and release DbPool and Compze right after. Or, if a window can't be avoided, tell the owners to hold before
 the tags, and put the hold in the upgrade skill.
+
+**Also learned that day:** I committed this memory on the main checkout's main during another haigent's freeze, meaning
+to push it later. The haigent fast-forwards main in that same checkout: its fast-forward was refused, and its chained
+push sent my commit instead. During a freeze, commit memory on a branch of its own, or not at all, until the push.

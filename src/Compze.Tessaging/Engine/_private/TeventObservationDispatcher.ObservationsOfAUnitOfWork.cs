@@ -8,21 +8,23 @@ namespace Compze.Tessaging.Engine._private;
 sealed partial class TeventObservationDispatcher
 {
    ///<summary>What one unit of work publishes for the observers: its tevents, in the order published, which take their places in<br/>
-   /// the queues of their observers as it prepares to commit.</summary>
+   /// the queues of their observers as it prepares to commit, and in the queue of each dynamic observer created while its commit is<br/>
+   /// under way, until its transaction has completed.</summary>
    sealed class ObservationsOfAUnitOfWork : PublicationsInCommitOrder
    {
       readonly TeventObservationDispatcher _dispatcher;
-      readonly UnitOfWorkId _unitOfWork;
       readonly List<IPublisherTevent<ITevent>> _tevents;
-      readonly List<(ObserverDispatchQueue Queue, QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place Place)> _places = [];
+      readonly List<ObserverDispatchQueue.PlaceOfAUnitOfWork> _places = [];
       bool _hasTakenItsPlaces;
 
       internal ObservationsOfAUnitOfWork(TeventObservationDispatcher dispatcher, UnitOfWorkId unitOfWork, IPublisherTevent<ITevent> firstTevent)
       {
          _dispatcher = dispatcher;
-         _unitOfWork = unitOfWork;
+         UnitOfWork = unitOfWork;
          _tevents = [firstTevent];
       }
+
+      internal UnitOfWorkId UnitOfWork { get; }
 
       ///<summary>Adds <paramref name="tevent"/>, published in the unit of work after those before it. Called within the dispatcher's<br/>
       /// lock of its uncommitted units of work, as <see cref="TakeThePlaces"/> reads them.</summary>
@@ -32,37 +34,52 @@ sealed partial class TeventObservationDispatcher
          _tevents.Add(tevent);
       }
 
-      protected override void TakeThePlaces()
+      protected override void TakeThePlaces() => _dispatcher._uncommittedUnitsOfWork.Update(it =>
       {
-         var tevents = _dispatcher._uncommittedUnitsOfWork.Update(_ =>
-         {
-            _hasTakenItsPlaces = true;
-            return _tevents.ToList();
-         });
-         foreach(var queue in _dispatcher.AllQueues())
-            if(queue.TakeAPlaceForTheObservationsOf(tevents) is {} place)
-               _places.Add((queue, place));
+         _hasTakenItsPlaces = true;
+         TakeThePlacesIn(_dispatcher.AllQueues());
+         it.CommitBegan(this);
+      });
+
+      ///<summary>Takes the places of its tevents in <paramref name="queues"/>, in the order published: in every queue there is as it<br/>
+      /// prepares to commit, and in each queue created while its commit is under way. Called within the dispatcher's lock of its<br/>
+      /// uncommitted units of work, as is all else that reads or changes its places until its commit has ended.</summary>
+      internal void TakeThePlacesIn(IEnumerable<ObserverDispatchQueue> queues)
+      {
+         foreach(var queue in queues)
+            if(queue.TakeAPlaceForTheObservationsOf(_tevents) is {} place)
+               _places.Add(place);
       }
 
       protected override void Committed()
       {
+         var places = ThePlacesAsItsCommitEnds();
          try
          {
             _dispatcher.AssertTheObserversCanStillObserve(_tevents[0]);
-            foreach(var (queue, place) in _places) queue.Committed(place);
+            foreach(var place in places) place.Committed();
          }
          finally { Leave(); }
       }
 
       protected override void DidNotCommit()
       {
+         var places = ThePlacesAsItsCommitEnds();
          try
          {
-            foreach(var (queue, place) in _places) queue.Withdrawn(place);
+            foreach(var place in places) place.Withdrawn();
          }
          finally { Leave(); }
       }
 
-      void Leave() => _dispatcher._uncommittedUnitsOfWork.Update(it => it.Remove(_unitOfWork));
+      ///<summary>Ends its commit, so that no queue created from now on takes a place for it, and answers the places it has taken.</summary>
+      IReadOnlyList<ObserverDispatchQueue.PlaceOfAUnitOfWork> ThePlacesAsItsCommitEnds() =>
+         _dispatcher._uncommittedUnitsOfWork.Update(it =>
+         {
+            it.CommitEnded(this);
+            return _places.ToList();
+         });
+
+      void Leave() => _dispatcher._uncommittedUnitsOfWork.Update(it => it.Remove(UnitOfWork));
    }
 }

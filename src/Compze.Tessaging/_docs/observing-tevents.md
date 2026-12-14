@@ -42,8 +42,10 @@ creates them, and returns an `IDynamicTeventObservation`, which ends them:
 
 [!code-csharp[](observing-tevents.cs#dynamic_observer)]
 
-A dynamic observer observes the tevents committed after `ObserveTevents` returns. Either way of ending it drops what is
-queued for it and not yet started:
+A dynamic observer observes the tevents of every unit of work that commits after `ObserveTevents` returns. So a view that
+creates its observer, then reads what it shows, misses no change: what the read doesn't see, the observer observes.
+
+Either way of ending it drops what is queued for it and not yet started:
 
 - **Disposing doesn't wait** for a call that is already running, so a view disposed on its UI thread can't deadlock
   with an observer that waits for that thread. Waiting for the observers, below, and stopping the engine or the

@@ -1,4 +1,4 @@
-using System.Transactions;
+using Compze.Tests.Integration.Transactions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
@@ -19,13 +19,13 @@ public class When_an_async_unit_of_work_publishes_while_another_that_published_t
    [PCT] public async Task its_caller_gets_back_a_task_still_waiting_for_the_first_and_both_reach_the_remote_handler()
    {
       var scopes = BackendEndPoint.ServiceLocator.Resolve<IScopeFactory>();
-      using var theFirstsCommit = new HeldCommit();
+      var theFirstsCommit = new ParticipantThatHoldsTheCommitAsItPrepares();
       var first = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
       {
          await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyExactlyOnceTevent());
-         Transaction.Current!.EnlistVolatile(theFirstsCommit, EnlistmentOptions.None);
+         theFirstsCommit.EnlistInTheAmbientTransaction();
       }));
-      await theFirstsCommit.Held.Task.WaitAsync(Patience);
+      await theFirstsCommit.HoldsTheCommitAsync();
 
       Task? second = null;
       var calling = Task.Factory.StartNew(() => second = scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
@@ -36,7 +36,7 @@ public class When_an_async_unit_of_work_publishes_while_another_that_published_t
       //of work that hadn't finished its round trips yet looked as if it waited, whether it did or not.
       var theSecondWaitedForTheFirst = second is {} theSecond && !await ReturnsWithinAsync(theSecond, TimeSpan.FromSeconds(2));
 
-      theFirstsCommit.Release();
+      theFirstsCommit.LetItCommit();
       await first.WaitAsync(Patience);
       await calling.WaitAsync(Patience);
       await second!.WaitAsync(Patience);
@@ -57,25 +57,5 @@ public class When_an_async_unit_of_work_publishes_while_another_that_published_t
       {
          return false;
       }
-   }
-
-   ///<summary>A participant that holds its transaction's commit as it prepares, until it is released.</summary>
-   sealed class HeldCommit : IEnlistmentNotification, IDisposable
-   {
-      readonly ManualResetEventSlim _released = new();
-      internal TaskCompletionSource Held { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-      internal void Release() => _released.Set();
-
-      public void Prepare(PreparingEnlistment preparingEnlistment)
-      {
-         Held.TrySetResult();
-         _released.Wait(Patience);
-         preparingEnlistment.Prepared();
-      }
-
-      public void Commit(Enlistment enlistment) => enlistment.Done();
-      public void Rollback(Enlistment enlistment) => enlistment.Done();
-      public void InDoubt(Enlistment enlistment) => enlistment.Done();
-      public void Dispose() => _released.Dispose();
    }
 }

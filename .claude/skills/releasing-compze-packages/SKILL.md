@@ -80,7 +80,9 @@ the freeze to one CI run, so the next release waits as little as possible.
    on this machine that spells it: what compze-owner-rep tells each consumer is then checked against what the consumer
    uses, not read from the changelogs alone.
 5. Send `compze-owner-rep` the SHA, packages, verification results and that report. On its go, fast-forward main in
-   `C:\Dev\Compze` to that SHA and push main from there. Record the UTC time of the successful push, and tell
+   `C:\Dev\Compze` to that SHA and push main from there. First check that the checkout's main is origin/main, and push
+   only if `git merge --ff-only` succeeded, never chained behind it: a refused fast-forward pushes whatever main held.
+   Record the UTC time of the successful push, and tell
    `compze-owner-rep` at once: the freeze passes on at the push (Magnus, 2026-12-14). If main has advanced
    away from the branch, integrate it, review the preparation against the new release tags, verify and get the go for
    the new commit.

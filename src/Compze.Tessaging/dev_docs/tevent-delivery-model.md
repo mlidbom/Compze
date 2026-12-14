@@ -248,6 +248,11 @@ The observation contract — the fine print a subscriber accepts by dropping to 
   withdrawn. Its commit hooks would be too late: a unit of work that waited for its lock may have committed,
   and run its hooks, first. Tevents a participation handler publishes in response to another are observed
   after their cause.
+- **A dynamic observer gets every commit under way.** A unit of work's commit is under way from when it takes
+  its places until its transaction has completed. A dynamic observer created meanwhile takes a place for each
+  such unit of work, in the order they took theirs, under the lock they take them under, so it observes every
+  unit of work that commits after `ObserveTevents` returns. What it misses committed before, with its changes
+  made, so a read made after `ObserveTevents` returns sees them: "observe, then read" loses nothing.
 - **At most once, never duplicates.** The exactly-once path queues observers only on first registration, so
   the inbox's dedup shields observers too; the best-effort path delivers at most once by nature.
 - **Ordering relative to transactional handlers is unspecified.** Observation is queued at commit/arrival and

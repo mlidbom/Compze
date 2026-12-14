@@ -80,28 +80,49 @@ sealed partial class TeventObservationDispatcher
       }
 
       ///<summary>Takes a place at the end of the queue for the observations <paramref name="tevents"/> give this queue's observer, the<br/>
-      /// tevents of a unit of work that prepares to commit. They are dispatched once it has committed (<see cref="Committed"/>), and<br/>
-      /// leave the queue if it doesn't (<see cref="Withdrawn"/>). Null if the observer observes none of them, or has ended.</summary>
-      internal QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place? TakeAPlaceForTheObservationsOf(IReadOnlyList<IPublisherTevent<ITevent>> tevents)
+      /// tevents of a unit of work whose commit is under way. They are dispatched once it has committed<br/>
+      /// (<see cref="PlaceOfAUnitOfWork.Committed"/>), and leave the queue if it doesn't (<see cref="PlaceOfAUnitOfWork.Withdrawn"/>).<br/>
+      /// Null if the observer observes none of them, or has ended.</summary>
+      internal PlaceOfAUnitOfWork? TakeAPlaceForTheObservationsOf(IReadOnlyList<IPublisherTevent<ITevent>> tevents)
       {
          if(ObservationsOf(tevents) is not {} observations) return null;
          foreach(var observation in observations) ReportQueued(observation);
          var place = _state.Update(it => it.HasEnded ? null : it.PendingObservations.TakeAPlace(observations));
          if(place == null)
+         {
             foreach(var observation in observations) ReportDispatched(observation);
-         return place;
+            return null;
+         }
+         return new PlaceOfAUnitOfWork(this, place);
       }
 
-      ///<summary>The unit of work of <paramref name="place"/> committed: its observations are dispatched in their turn.</summary>
-      internal void Committed(QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place place)
+      ///<summary>The place of one unit of work's observations in an observer's queue: the handle the unit of work commits or<br/>
+      /// withdraws them by.</summary>
+      internal sealed class PlaceOfAUnitOfWork
+      {
+         readonly ObserverDispatchQueue _queue;
+         readonly QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place _place;
+
+         internal PlaceOfAUnitOfWork(ObserverDispatchQueue queue, QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place place)
+         {
+            _queue = queue;
+            _place = place;
+         }
+
+         ///<summary>The unit of work committed: its observations are dispatched in their turn.</summary>
+         internal void Committed() => _queue.Committed(_place);
+
+         ///<summary>The unit of work didn't commit: its observations leave the queue, and those behind it are dispatched in their turn.</summary>
+         internal void Withdrawn() => _queue.Withdrawn(_place);
+      }
+
+      void Committed(QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place place)
       {
          //A place the queue dropped as it ended was reported dispatched then.
          if(_state.Update(it => it.PendingObservations.Commit(place) && it.StartsPumping())) StartPumpWithNoFlowingExecutionContext();
       }
 
-      ///<summary>The unit of work of <paramref name="place"/> didn't commit: its observations leave the queue, and those behind it are<br/>
-      /// dispatched in their turn.</summary>
-      internal void Withdrawn(QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place place)
+      void Withdrawn(QueueInCommitOrder<IReadOnlyList<IPublisherTevent<ITevent>>>.Place place)
       {
          var (withdrawn, thePumpMustStart) = _state.Update(it => (it.PendingObservations.Withdraw(place), it.StartsPumping()));
          foreach(var observation in withdrawn) ReportDispatched(observation);
