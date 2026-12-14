@@ -364,8 +364,9 @@ One thing found on the way, which partitions make matter more:
   durability, and MySQL with `innodb_flush_log_at_trx_commit` 2 since 06:04 that morning. With the wait, the haigent
   exactly-once-throughput-test measured a pair with a handler that does nothing at 35 to 45 a second on MySQL, and
   PostgreSQL and SQL Server 15 to 25% slower than without.
-- **How sure:** one or two rounds for each figure. Two rounds of the same kind differ by up to about 15%, and a range
-  below is two rounds. MySQL's rounds were sized for 40 a second, and so lasted a fifth of a second: they are to be run
+- **How sure:** two rounds for each figure on PostgreSQL and SQL Server, and a range below is those two. Two rounds of
+  the same kind mostly differ by up to about 15%, and now and then by a third: the machine did other work meanwhile.
+  MySQL's rounds, one for each figure, were sized for 40 a second, and so lasted a fifth of a second: they are to be run
   again, and its column is rough.
 - **Every round held the order:** the handler counted the tevents that reached it before the tevent of the same key
   published before them, and the tevents handled at the same time as one the partitioner declined. Both counts were zero
@@ -375,22 +376,22 @@ One thing found on the way, which partitions make matter more:
 
 | The handler waits | Order of handling | PostgreSQL | SQL Server | MySQL |
 |---|---|---|---|---|
-| 0 ms | `AsAdmitted` | 850 to 1,060 | 900 | 560 |
-| | `None` | 810 to 910 | 950 | 440 |
-| | per key, 100 keys | 910 to 1,000 | 810 | 550 |
-| | `AsAdmitted`, with a partitioner that declines all | 730 to 810 | 1,030 | 700 |
-| 5 ms | `AsAdmitted` | 190 | 190 | 165 |
-| | per key, 100 keys | 710 to 830 | 1,030 | 530 |
-| 20 ms | `AsAdmitted` | 48 | 49 | 47 |
-| | `None` | 880 to 920 | 940 | 400 |
-| | per key, 100 keys | 880 to 910 | 960 | 490 |
-| | per key, 20 keys | 690 to 730 | 950 | 540 |
-| | per key, 4 keys | 193 | 196 | 189 |
+| 0 ms | `AsAdmitted` | 850 to 1,060 | 900 to 950 | 560 |
+| | `None` | 810 to 910 | 820 to 950 | 440 |
+| | per key, 100 keys | 910 to 1,000 | 810 to 930 | 550 |
+| | `AsAdmitted`, with a partitioner that declines all | 730 to 810 | 900 to 1,030 | 700 |
+| 5 ms | `AsAdmitted` | 190 | 165 to 190 | 165 |
+| | per key, 100 keys | 710 to 830 | 1,030 to 1,040 | 530 |
+| 20 ms | `AsAdmitted` | 48 | 48 to 49 | 47 |
+| | `None` | 880 to 920 | 630 to 940 | 400 |
+| | per key, 100 keys | 880 to 910 | 940 to 960 | 490 |
+| | per key, 20 keys | 690 to 730 | 900 to 950 | 540 |
+| | per key, 4 keys | 193 | 195 | 189 |
 | | per key, 1 key | 48 | 48 | 46 |
 | 100 ms | `None` | 176 to 195 | 196 | 181 |
 | | per key, 100 keys | 171 to 197 | 197 | 171 |
 
-In the same rounds, the ten units of work published 1,700 to 2,900 tevents a second on PostgreSQL, 2,400 to 3,800 on
+In the same rounds, the ten units of work published 1,700 to 2,900 tevents a second on PostgreSQL, 2,300 to 3,900 on
 SQL Server and 1,200 to 2,000 on MySQL: two to three times what was handled.
 
 ### With tevents the partitioner declines
@@ -400,21 +401,22 @@ each keeps its place among all the others:
 
 | Declined | PostgreSQL | SQL Server | MySQL |
 |---|---|---|---|
-| none | 880 to 910 | 960 | 490 |
-| 1 in 100 | 700 | 680 | 460 |
-| 1 in 10 | 234 | 248 | 290 |
+| none | 880 to 910 | 940 to 960 | 490 |
+| 1 in 100 | 700 | 680 to 770 | 460 |
+| 1 in 10 | 234 | 222 to 248 | 290 |
 
 ### With a handler that publishes
 
-Order per key over 100 keys, the handler waiting 20 ms, and publishing an exactly-once tevent of its own to a third
-endpoint:
+The handler waiting 20 ms, and publishing an exactly-once tevent of its own to a third endpoint:
 
-| The handler publishes | PostgreSQL | SQL Server | MySQL |
-|---|---|---|---|
-| nothing | 880 to 910 | 960 | 490 |
-| once it has waited | 720 | 860 | 460 |
-| before it waits | 49 | 48 | 48 |
-| before it waits, with `AsAdmitted` | 47 | 48 | 44 |
+| Order of handling | The handler publishes | PostgreSQL | SQL Server | MySQL |
+|---|---|---|---|---|
+| per key, 100 keys | nothing | 880 to 910 | 940 to 960 | 490 |
+| | once it has waited | 720 | 850 to 860 | 460 |
+| | before it waits | 49 | 48 to 49 | 48 |
+| `None` | once it has waited | | 870 | |
+| | before it waits | 47 | 49 | |
+| `AsAdmitted` | before it waits | 47 | 47 to 48 | 44 |
 
 ### What the numbers say
 
@@ -431,8 +433,8 @@ endpoint:
   the rounds' own spread of those without one.
 - **A declined tessage costs what it should:** each one waits for what is ahead of it and holds up what is behind. One
   in 100 took about a quarter off, and one in 10 left 5 times `AsAdmitted`.
-- **A handler that publishes before it works gains nothing,** from order per key or from `HandlingOrder.None`: 48 a
-  second, as with `AsAdmitted`. One that publishes last loses a tenth to a fifth.
+- **A handler that publishes before it works gains nothing,** from order per key or from `HandlingOrder.None`: 47 to 49
+  a second, as with `AsAdmitted`. One that publishes last loses a tenth to a fifth.
 
 ## Part 2, delivery per key, as far as the measurements judge it
 
@@ -559,8 +561,12 @@ Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
 2. **How partitioned and unpartitioned tessages interleave:** an unpartitioned tessage keeps its place among them all,
    B. Recommended. Topic `5fd508ab534a43e88388f7257605075c` ("Order per key: does a tessage with no key wait for the
    keyed ones?").
-3. **Whether to build it,** with the public API above: on a topic of its own, with the measurements.
-4. **Whether the two limits found under part 2 are worth a study of their own:** on a topic of its own.
+3. **Whether to build it,** with the public API above: topic `228a46cef40249238acffe692cbc67fd` ("Order per key:
+   measured, and whether to build it"). Recommended.
+4. **Whether the two limits found under part 2 are worth a study each,** by haigents of compze-owner-rep's: topic
+   `04775377e88f47859ef8f19263734936` ("What limits a sender and receiver pair: its delivery stream delivers one tessage
+   at a time"), and topic `ed4c248cd39c495080acfe5cb2438a3c` ("A handler that publishes before it works is handled one at
+   a time, whatever its handling order"). Recommended.
 
 Found on the way, in today's code, each on a topic of its own:
 
