@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.52.2-alpha
 
+- **Observers observe a unit of work's tevents in the order the units of work committed, also when one is slow to complete after its commit.** A unit of work's tevents were queued for its observers by its commit hooks, which run after its database has committed. A unit of work that had waited for its lock, such as one on the same taggregate, could commit and run its hooks first, and its tevents were then observed first. A unit of work now takes its place in each observer's queue as it prepares to commit, and its tevents are observed once it has committed.
 - **An exactly-once tessage is handled, and observed, before the tessages its sender sent after it, also when the sender's connection breaks while the receiver registers it.** The receiver saved an arriving tessage, and only then took it into its handling order and its observers' queues. A sender whose connection broke between the two delivered the tessage again on a new connection, was told the receiver had it already, and delivered the next one, which could be handled, and observed, before it. The receiver now registers one tessage of a sender at a time, so it answers such a redelivery only once the tessage has its place.
 
 ## 0.52.1-alpha
