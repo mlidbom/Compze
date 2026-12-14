@@ -466,8 +466,9 @@ The whole suite ran in CI on each prototype, every combination, Linux and Window
 ## Recommendation
 
 **Build the rounds, prototype 1's design, after delivery in batches, once SQL Server's slowdown is understood and fixed.**
-Measured against the gate Magnus set on topic `4c26e7b0e1f74102949fe29bd9273adc`, no throughput lost and a lone tevent's
-latency counted in milliseconds, it passes on MySQL and PostgreSQL, and fails on SQL Server.
+Measured against the gate compze-owner-rep proposed on topic `4c26e7b0e1f74102949fe29bd9273adc` after Magnus's remark there,
+no throughput lost and a lone tevent's latency counted in milliseconds, it passes on MySQL and PostgreSQL, and fails on SQL
+Server.
 
 - **What it gives:** many units of work publishing to one receiver commit side by side: 3.2 times batching's tevents a second
   on MySQL with durable commits, 1.3 times on PostgreSQL's, with the receiver not handling them one at a time. A sender's
@@ -488,7 +489,8 @@ latency counted in milliseconds, it passes on MySQL and PostgreSQL, and fails on
 
 1. **Delivery in an order that is causal but not exactly the database's commit order:** the same guarantee in substance?
    Answered yes, on topic `cd8b924d57224c3692e905235eb0d17a`, with compze-owner-rep's two conditions, both met.
-2. **One more iteration, the numbering in one command:** answered yes, on topic `4c26e7b0e1f74102949fe29bd9273adc`, with the gate
-   that no throughput may be lost and a lone tevent's latency counts in milliseconds.
+2. **One more iteration, the numbering in one command:** compze-owner-rep said yes, on topic `4c26e7b0e1f74102949fe29bd9273adc`.
+   Magnus questioned a gate of 10% on a lone tevent's latency there, and compze-owner-rep proposed instead: no throughput lost,
+   and the latency counted in milliseconds.
 3. **Build the rounds after delivery in batches, SQL Server's slowdown found and fixed first?** On topic
    `4c26e7b0e1f74102949fe29bd9273adc`. Recommended: yes.
