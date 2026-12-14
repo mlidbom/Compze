@@ -105,7 +105,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
             var request = await ReadFrameAsync(client, stopping);
             var kind = KindOf(request);
             if(kind is Exchange.ExactlyOnceTevent or Exchange.ExactlyOnceTommand && request[sizeof(int)] == FramedConnectionWire.RequestFrame)
-               Forwarding(ExactlyOnceDeliveryIn(request));
+               foreach(var delivery in ExactlyOnceDeliveriesIn(request)) Forwarding(delivery);
             if(await DropAsync(kind, At.Request, stopping)) return;
             await server.WriteAsync(request, stopping);
             if(request[sizeof(int)] != FramedConnectionWire.RequestFrame) continue;
@@ -118,15 +118,27 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       }
    }
 
-   ///<summary>The exactly-once tessage's delivery that <paramref name="request"/> asks for: after the frame's header and its empty<br/>
-   /// extension block come the tessage's id, its type's id and name, its body and its sender, each a length and UTF-8, then its<br/>
-   /// sequence number and its declared predecessor.</summary>
-   static ExactlyOnceDelivery ExactlyOnceDeliveryIn(byte[] request)
+   ///<summary>The exactly-once tessages' deliveries that <paramref name="request"/> asks for: after the frame's header and its empty<br/>
+   /// extension block come, for each, the tessage's id, its type's id and name, its body and its sender, each a length and UTF-8,<br/>
+   /// then its sequence number and its declared predecessor. A request of several has their count first, and each its kind.</summary>
+   static IReadOnlyList<ExactlyOnceDelivery> ExactlyOnceDeliveriesIn(byte[] request)
    {
       using var reader = new BinaryReader(new MemoryStream(request, sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort), request.Length - (sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort))), Encoding.UTF8);
-      var tessageId = Guid.Parse(ReadString());
-      for(var field = 0; field < 4; field++) ReadString(); //Its type's id and name, its body, and its sender.
-      return new ExactlyOnceDelivery(tessageId, sequenceNumber: reader.ReadInt64(), declaredPredecessor: reader.ReadInt64());
+      //wip: the prototype of src/Compze.Tessaging/dev_docs/WIP/delivering-a-pairs-waiting-tessages-in-batches.md: kind 8 carries several.
+      if(request[sizeof(int) + 1] != 8) return [ReadOne()];
+      var count = reader.ReadInt32();
+      return [..Enumerable.Range(0, count).Select(_ =>
+      {
+         reader.ReadByte(); //Its kind.
+         return ReadOne();
+      })];
+
+      ExactlyOnceDelivery ReadOne()
+      {
+         var tessageId = Guid.Parse(ReadString());
+         for(var field = 0; field < 4; field++) ReadString(); //Its type's id and name, its body, and its sender.
+         return new ExactlyOnceDelivery(tessageId, sequenceNumber: reader.ReadInt64(), declaredPredecessor: reader.ReadInt64());
+      }
 
       string ReadString() => Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32()));
    }

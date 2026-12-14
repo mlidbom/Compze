@@ -34,7 +34,7 @@ partial class MsSqlOutboxSqlLayer
 
                                                   """)
                                               .AddParameter(CounterTable.EndpointId, receiverId.Value)
-                                              .ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
+                                              .ExecuteCancellableScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
 
    ///<remarks>A locking read, whether the database reads committed from snapshots or not: it waits for a row whose commit is in doubt.</remarks>
    public async Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken) =>
