@@ -12,8 +12,11 @@ main, and nothing is built beyond a prototype without Magnus's go on the design.
 - **Done so far:** the design, and the guarantee walked through it. Magnus answered on topic
   `cd8b924d57224c3692e905235eb0d17a` that the order it keeps is the same guarantee in substance, with compze-owner-rep's
   two conditions, both met below: every receiver sees the tessages it shares with another in the same relative order,
-  and the documents state the promise precisely. Build it only if the prototype's numbers are good. Measuring the
-  prototype comes next.
+  and the documents state the promise precisely. Build it only if the prototype's numbers are good.
+- **The prototypes,** on branches that won't go to main: `taking-the-sequence-prototype`, numbering in rounds and then units of
+  work that number themselves, and the baselines `taking-the-sequence-baseline-main` and `taking-the-sequence-baseline-batching`,
+  each with the measurements' class. Measured on threadripper, below; SQL Server's numbers are to be measured again.
+- **The recommendation:** one more iteration before deciding, below, put to Magnus on topic `4c26e7b0e1f74102949fe29bd9273adc`.
 
 ## The headline
 
@@ -32,7 +35,9 @@ side by side, and the database can group their waits for the disk.
   their commits not overlap.
 - **What it costs:** one commit on the sender for each round of the outbox's numbering, shared by all its streams and
   run beside their deliveries. A tessage that finds everything idle waits for that one commit more before it is posted.
-- **What it gives:** not yet measured.
+- **What it gives, measured:** three times batching's tevents a second on MySQL with durable commits when ten units of work
+  publish to one receiver that doesn't handle them one at a time; 1.2 to 1.3 times on PostgreSQL and on MySQL's fastest
+  commits. As prototyped it costs about as much in round trips.
 
 ## What limits it today
 
