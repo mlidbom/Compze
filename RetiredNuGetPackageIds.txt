@@ -10,13 +10,8 @@
 #
 # The successor text is mandatory. A retired id whose successor nobody can state is a rename nobody
 # finished thinking through, and it is the one thing a reader who meets the dead id actually needs.
-# Write "dissolved: ..." when the functionality went several places rather than to one successor.
-#
-# When one package replaced it, start the text with that package's id, as "Compze.Tessaging" and
-# "Compze.Serialization.Newtonsoft, itself retired since: ..." do. C-Upgrade-CompzePackages then replaces
-# the retired package with that one in a consumer that uses it, following a successor that is retired
-# too to its own record. A text that starts "none:" or "dissolved:" names no one successor: the command
-# leaves such a package as it is, and prints the text.
+# Write "none: ..." when nothing replaced it, and "dissolved: ..." when the functionality went several
+# places rather than to one successor.
 #
 # ADDING an entry: C-Get-RetiredNuGetPackageStatus reports every id that is listed on nuget.org with
 # no project left in the solution. Confirm each is really ours and really retired before recording it

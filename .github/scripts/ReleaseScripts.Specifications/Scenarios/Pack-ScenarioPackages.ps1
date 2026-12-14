@@ -14,9 +14,6 @@
 param(
     [Parameter(Mandatory)][string]$RepositoryRoot,
     [Parameter(Mandatory)][string]$OutputDirectory,
-    # The repository the manifests name, as the .NET SDK writes it: Compze's, unless the scenario's repository stands in
-    # for another of Compze's release repositories, such as Compze.Utilities.
-    [string]$RepositoryUrl = 'https://github.com/mlidbom/Compze.git',
     # Pack only these packages, separated by commas. All of them when left out.
     [string]$PackageId
 )
@@ -68,7 +65,7 @@ function ManifestOf([string]$Package, [string]$Version, [string]$Commit) {
         "    <version>$Version</version>"
         '    <authors>A release scripts scenario</authors>'
         "    <description>$Package, packed by a release scripts scenario.</description>"
-        "    <repository type=`"git`" url=`"$RepositoryUrl`" commit=`"$Commit`" />"
+        "    <repository type=`"git`" url=`"https://github.com/mlidbom/Compze.git`" commit=`"$Commit`" />"
         '    <dependencies>'
         "      <group targetFramework=`"$targetFramework`">"
         $dependencies

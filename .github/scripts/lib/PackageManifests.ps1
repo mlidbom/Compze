@@ -11,10 +11,6 @@ function ConvertFromPackageManifestXml([string]$ManifestXml) {
     # into every package it packs, here and in the release workflow alike. It is what tells two builds of one version
     # apart. Older Compze releases predate the stamp, so RepositoryCommit may be $null.
     #
-    # RepositoryUrl is the repository element's url attribute: the repository that built the version, such as
-    # https://github.com/mlidbom/Compze.git, which tells Compze's packages from those released from their own repositories:
-    # C-Upgrade-CompzePackages in DevScripts reads a version's changelog there. $null for a package whose manifest names none.
-    #
     # A dependency floor is the lowest version of a dependency that a package accepts. CompzeDependencyFloors maps the id
     # of each Compze package this one depends on to its floor.
     #
@@ -27,7 +23,6 @@ function ConvertFromPackageManifestXml([string]$ManifestXml) {
     # Selected rather than read as properties: under Set-StrictMode a missing element or attribute read as a property throws.
     $repository = $metadata.SelectSingleNode("*[local-name()='repository']")
     $repositoryCommit = if ($repository -and $repository.HasAttribute('commit')) { $repository.GetAttribute('commit') } else { $null }
-    $repositoryUrl = if ($repository -and $repository.HasAttribute('url')) { $repository.GetAttribute('url') } else { $null }
     $compzeDependencies = @(ReadCompzeDependencies $manifest)
     $floors = [ordered]@{}
     $exactVersions = [ordered]@{}
@@ -39,7 +34,6 @@ function ConvertFromPackageManifestXml([string]$ManifestXml) {
         PackageId                      = $metadata.id
         Version                        = $metadata.version
         RepositoryCommit               = $repositoryCommit
-        RepositoryUrl                  = $repositoryUrl
         CompzeDependencyFloors         = $floors
         CompzeExactVersionDependencies = $exactVersions
     }

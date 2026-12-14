@@ -27,9 +27,6 @@ public sealed class ConsumerProject
    /// <summary>References the package <paramref name="id"/> at <paramref name="version"/>.</summary>
    public void ReferencePackage(string id, string version) => AddItem(new XElement("PackageReference", new XAttribute("Include", id), new XAttribute("Version", version)));
 
-   /// <summary>References the package <paramref name="id"/> at the version a <c>Directory.Packages.props</c> names, under central package management.</summary>
-   public void ReferencePackage(string id) => AddItem(new XElement("PackageReference", new XAttribute("Include", id)));
-
    void AddItem(XElement item)
    {
       var project = XDocument.Parse(_repository.ReadFile(Path));

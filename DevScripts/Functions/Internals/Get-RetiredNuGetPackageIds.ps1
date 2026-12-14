@@ -11,10 +11,7 @@ function Get-RetiredNuGetPackageIds {
     read rather than being skipped: silently dropping it would silently drop a package from unlisting.
 
     .OUTPUTS
-    Array of objects with PackageId, ReplacedBy and SuccessorPackageId, in file order. SuccessorPackageId is the package
-    that replaced it, when one did: the package id its ReplacedBy text starts with, such as Compze.Serialization.SystemTextJson
-    in "Compze.Serialization.SystemTextJson" and Compze.Serialization.Newtonsoft in "Compze.Serialization.Newtonsoft, itself
-    retired since: Compze.Serialization.SystemTextJson". $null for a text that starts "none:" or "dissolved:".
+    Array of objects with PackageId and ReplacedBy, in file order.
     #>
     [CmdletBinding()]
     param()
@@ -40,9 +37,8 @@ function Get-RetiredNuGetPackageIds {
         $packageId = $Matches.packageId
         $replacedBy = $Matches.replacedBy.Trim()
         $retired += [PSCustomObject]@{
-            PackageId          = $packageId
-            ReplacedBy         = $replacedBy
-            SuccessorPackageId = if ($replacedBy -match '^(?<successor>[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+)(,|$)') { $Matches.successor } else { $null }
+            PackageId  = $packageId
+            ReplacedBy = $replacedBy
         }
     }
 

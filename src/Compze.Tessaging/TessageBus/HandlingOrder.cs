@@ -19,8 +19,8 @@ public enum HandlingOrder
    AsAdmitted,
 
    ///<summary>Handled as soon as the inbox has capacity, up to 20 tessages at once, at the same time as any other tessage,<br/>
-   /// whatever was admitted before it. One that keeps failing holds up nothing. The handler then runs at the same time as the<br/>
-   /// endpoint's other handlers, so what it shares with them in memory needs locking. A tevent gives up its place only when<br/>
-   /// every handler it runs gives it up.</summary>
+   /// whatever was admitted before it. One that keeps failing holds up nothing: while it waits to be tried again, it is none of<br/>
+   /// the 20. The handler then runs at the same time as the endpoint's other handlers, so what it shares with them in memory<br/>
+   /// needs locking. A tevent gives up its place only when every handler it runs gives it up.</summary>
    None
 }
