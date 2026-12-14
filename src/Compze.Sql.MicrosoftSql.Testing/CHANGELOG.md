@@ -4,10 +4,15 @@ All notable changes to Compze.Sql.MicrosoftSql.Testing will be documented in thi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.16.0-alpha
+## 0.17.0-alpha
 
 - **`MsSqlTestDatabases` and `MsSqlTestDatabaseSharedByAnotherProcess` take a `durability`,** Compze.DbPool's new `CommitDurability`: whether a commit to the test databases returns before or after the server has it on disk, as the server is set up unless given. A performance test that measures what production would see asks for `Full`. A root that joins another process's shared reservation asks for the durability of the pool that shares it.
 - The SQL testing packages now use Compze.DbPool 0.35.0-alpha, whose pools choose a commit durability, and whose service refuses a pool one it can't give.
+- **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.35.0-alpha (was 0.34.0-alpha), Compze.DbPool.MicrosoftSql 0.35.0-alpha (was 0.34.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Testing 0.16.0-alpha (was 0.15.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.16.0-alpha
+
 - The SQL testing packages now use Compze.DbPool 0.34.0-alpha, which brings in Compze.Threading 0.28.0.
 - **Requires newer minor versions of other Compze packages:** Compze.DbPool 0.34.0-alpha (was 0.33.0-alpha), Compze.DbPool.MicrosoftSql 0.34.0-alpha (was 0.33.0-alpha), Compze.DependencyInjection 0.24.0-alpha (was 0.23.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.MicrosoftSql 0.13.14-alpha (was 0.13.13-alpha), Compze.Sql.Testing 0.15.0-alpha (was 0.14.3-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

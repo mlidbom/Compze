@@ -4,9 +4,12 @@ All notable changes to Compze.Internals.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.11.0-alpha
+## 0.12.0-alpha
 
 - **`TestEnv.PerformanceTestsAssertTheirTimings`:** whether performance tests assert their timings, rather than run as stress tests only, as the environment variable `COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY` says.
+
+## 0.11.0-alpha
+
 - Compze.Threading.Interprocess now releases independently. Its 0.28.0-alpha release requires exactly Compze.Threading 0.28.0.
 - **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.13.0-alpha (was 0.12.0-alpha), Compze.Internals.SystemCE 0.36.0-internal (was 0.35.0-internal), Compze.Threading 0.28.0 (was 0.27.0-alpha), Compze.Threading.Interprocess 0.28.0-alpha (was 0.27.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
 
