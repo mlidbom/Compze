@@ -18,7 +18,7 @@ namespace Compze.Internals.SystemBX.TransactionsBX._private;
 /// rollback runs, don't find the aborted transaction ambient.</remarks>
 sealed class TransactionTimeoutTimer : IDisposable
 {
-   //todo: delete this type, and its use in TransactionScopeCe.ExecuteAsync, once Compze targets a .NET release with the fix of
+   //todo: delete this type, and its use in TransactionScopeBX.ExecuteAsync, once Compze targets a .NET release with the fix of
    //   dotnet/runtime#136986, "Transaction timeout is lost when many threads start transactions at the same time": the pull request
    //   dotnet/runtime#136370, open on 2026-11-27. .NET's own timeout then holds.
    readonly IMonitor _monitor = IMonitor.New(LockTimeout.Seconds(30));
