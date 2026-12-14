@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Compze.DbPool;
+using Compze.Internals.SystemCE;
 using Compze.Internals.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging._private.Routing;
@@ -87,6 +88,7 @@ public class DeliveryInBatchesThroughputMeasurements : UniversalTestBase
 
    async Task StartAsync(int mostInABatch, CommitDurability durability, HandlingOrder receiversHandlingOrder, int pairs)
    {
+      if(CompzeEnvironment.IsGithubAction) Assert.Skip("A measurement on this machine's servers: CI's DbPool service lends no databases of a chosen durability.");
       WipDeliveryInBatches.MostTessagesInABatch = mostInABatch;
       for(var index = 0; index < pairs; index++) _pairs.Add(new SenderAndReceiver(receiversHandlingOrder, durability));
       await Task.WhenAll(_pairs.Select(it => it.StartAsync()));

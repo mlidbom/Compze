@@ -121,6 +121,17 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       2 => Exchange.ExactlyOnceTommand,
       7 => Exchange.BestEffortTevent,
       6 => DiscoveryQuery(Encoding.UTF8.GetString(frame)),
+      8 => KindOfTheFirstOfExactlyOnceTessages(frame),
+      _ => Exchange.Other
+   };
+
+   ///<summary>A request carrying exactly-once tessages together is told by the kind of its first: the byte after the frame's<br/>
+   /// header, its empty extension block and the tessages' count.</summary>
+   //wip: the prototype of src/Compze.Tessaging/dev_docs/WIP/delivering-a-pairs-waiting-tessages-in-batches.md.
+   static Exchange KindOfTheFirstOfExactlyOnceTessages(byte[] frame) => frame[sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort) + sizeof(int)] switch
+   {
+      1 => Exchange.ExactlyOnceTevent,
+      2 => Exchange.ExactlyOnceTommand,
       _ => Exchange.Other
    };
 
