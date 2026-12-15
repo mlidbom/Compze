@@ -188,7 +188,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                     WHERE d.{DispatchingTable.IsReceived} = 0
                       AND d.{DispatchingTable.IsStranded} = 0 -- A stranded tessage awaits explicit resolution (dev_docs/WIP/peer-administration.md), never delivery.
                       AND d.{DispatchingTable.EndpointId} = @endpointId
-                    ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber} -- The pair's stream order, which is commit order: recovery re-establishes in-order delivery.
+                    ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber} -- The pair's stream order: recovery re-establishes in-order delivery. A row yet to be numbered has no place in it yet.
 
                     """)
                .AddParameter("endpointId", endpointId.Value);

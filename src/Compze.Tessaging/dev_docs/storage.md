@@ -32,8 +32,8 @@ prefixed with the endpoint's name:
 | `«Name»_InboxTessages` | Admitted tessages: dedup identity, delivery stream position, body, handling status |
 | `«Name»_InboxDeliveryStreamAdmissions` | Per-sender admission high-water marks: the inbox admits a tessage exactly when the pair's mark equals its declared predecessor |
 | `«Name»_OutboxTessages` | Sent tessages: durable rows awaiting delivery |
-| `«Name»_OutboxTessageDispatching` | Per-receiver delivery bookkeeping: each row's assigned `DeliveryStreamSequenceNumber`, receipt, and `IsStranded` |
-| `«Name»_OutboxDeliveryStreamCounters` | Per-receiver delivery stream counters: the save transaction's increment assigns each dispatching row its sequence number, and the counter row's lock serializes the pair's commits |
+| `«Name»_OutboxTessageDispatching` | Per-receiver delivery bookkeeping: each row's `DeliveryStreamSequenceNumber`, null until the outbox's numbering assigns it, receipt, and `IsStranded` |
+| `«Name»_OutboxDeliveryStreamCounters` | Per-receiver delivery stream counters: a round of the outbox's numbering advances one as it gives the pair's committed dispatching rows their sequence numbers. One row, under an id no receiver has, is the lock that runs the rounds one at a time |
 | `«Name»_Peers` | Durable peer memory: each remembered peer's identity |
 | `«Name»_PeerHandledTessageTypes` | Each remembered peer's advertisement, one row per type |
 

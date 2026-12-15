@@ -43,17 +43,17 @@ partial class MySqlOutboxSqlLayer
 
             FOREIGN KEY ({D.TessageId}) REFERENCES {tables.OutboxTessages} ({M.TessageId}),
 
-            -- One position in a pair's delivery stream is one tessage: the loud backstop for the counter-assigned sequence.
+            -- One position in a pair's delivery stream is one tessage: the loud backstop for the outbox's numbering.
             UNIQUE INDEX IX_{tables.Prefix}_OutboxStreamPosition ( {D.EndpointId}, {D.DeliveryStreamSequenceNumber} ),
 
-            -- The rows the outbox has yet to number. wip: the counter-lock study's prototype.
-            INDEX IX_{tables.Prefix}_OutboxNumbering ( {D.DeliveryStreamSequenceNumber} )
+            -- The rows the outbox's numbering has yet to number, which a round reads.
+            INDEX IX_{tables.Prefix}_OutboxUnnumbered ( {D.DeliveryStreamSequenceNumber} )
         )
         ENGINE = InnoDB
         DEFAULT CHARACTER SET = utf8mb4;
 
-        -- One row per receiver peer: the last sequence number assigned in that pair's delivery stream. The row's lock,
-        -- taken by the save transaction's increment, serializes the pair's commits - sequence order is commit order.
+        -- One row per receiver peer: the last sequence number assigned in that pair's delivery stream, which a round of the
+        -- outbox's numbering advances as it numbers the pair's committed rows.
         CREATE TABLE IF NOT EXISTS {tables.OutboxDeliveryStreamCounters}
         (
             {C.EndpointId}                 {MySqlGuidType} NOT NULL,

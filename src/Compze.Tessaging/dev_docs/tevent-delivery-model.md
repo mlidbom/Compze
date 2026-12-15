@@ -300,14 +300,17 @@ only through `ObserveAdministrationTevents`, never through `ObserveTevents`. See
 
 On the exactly-once rung the order is enforced by construction, at both ends of the pair's delivery stream:
 
-- **The sender assigns each tessage its delivery stream sequence number** inside the transaction that saves
-  it, just before that transaction commits — from a per-receiver counter row whose lock serializes the pair's
-  commits, so sequence order is commit order whatever interleaving the sending transactions had. Taken just
-  before the commit, the lock is held for the commit alone: a unit of work that publishes or sends and then
-  goes on working holds up no other unit of work that publishes or sends to the same receiver
-  (`Outbox.SavesOfAUnitOfWork`). An asynchronous unit of work takes it in the asynchronous writes it awaits just
-  before it commits (`AsyncWorkBeforeCommit`), and any other as it prepares to commit. The connection's send queue is keyed by that
-  sequence number: the loop always leads with the lowest-sequenced undelivered tessage, one exchange in flight
+- **The sender assigns each tessage its delivery stream sequence number once the transaction that saved it
+  has committed.** A unit of work writes its rows with no number, just before it commits: an asynchronous one in
+  the asynchronous writes it awaits just before it commits (`AsyncWorkBeforeCommit`), any other as it prepares to
+  commit (`Outbox.SavesOfAUnitOfWork`). It takes no lock another unit of work waits for, so units of work that
+  publish or send to the same receiver commit side by side. The outbox's numbering (`Outbox.Numbering`) then gives
+  the committed rows their numbers, round by round, one round at a time across the endpoint's processes, in the
+  order the rows were written, from a per-receiver counter row. So a unit of work that committed before another
+  wrote its rows comes before it in every stream, two whose commits overlapped come in either order, the same in
+  every stream they share, and a row that commits late is never skipped: it has no number until a round finds it.
+  The design and its proof: `dev_docs/WIP/taking-a-pairs-sequence-from-its-committed-rows.md`. The connection's
+  send queue is keyed by that sequence number: the loop always leads with the lowest-sequenced undelivered tessage, one exchange in flight
   per destination, never looking past it until it is delivered and acknowledged.
 - **The sender delivers what waits in one exchange.** An exchange carries the run of consecutive sequence
   numbers at the head of the queue, up to 100 tessages or a million characters of their bodies, and always at

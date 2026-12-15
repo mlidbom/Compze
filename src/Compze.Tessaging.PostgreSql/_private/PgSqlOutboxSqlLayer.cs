@@ -197,7 +197,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                     WHERE d.{DispatchingTable.IsReceived} = false
                       AND d.{DispatchingTable.IsStranded} = false -- A stranded tessage awaits explicit resolution (dev_docs/WIP/peer-administration.md), never delivery.
                       AND d.{DispatchingTable.EndpointId} = @endpointId
-                    ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber}; -- The pair's stream order, which is commit order: recovery re-establishes in-order delivery.
+                    ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber}; -- The pair's stream order: recovery re-establishes in-order delivery. A row yet to be numbered has no place in it yet.
 
                     """)
                .AddParameter("endpointId", endpointId.Value)

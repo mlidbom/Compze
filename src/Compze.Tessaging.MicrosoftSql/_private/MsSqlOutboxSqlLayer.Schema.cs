@@ -41,18 +41,18 @@ partial class MsSqlOutboxSqlLayer
                CONSTRAINT FK_{tables.OutboxTessageDispatching}_{Dispatching.TessageId} FOREIGN KEY ( {Dispatching.TessageId} )  REFERENCES {tables.OutboxTessages} ({Outbox.TessageId})
            )
 
-           -- One position in a pair's delivery stream is one tessage: the loud backstop for the stream's numbering. Filtered, since a
+           -- One position in a pair's delivery stream is one tessage: the loud backstop for the outbox's numbering. Filtered, since a
            -- unique index holds one null at most, and each row waits for its number with a null.
            CREATE UNIQUE INDEX IX_{tables.Prefix}_OutboxStreamPosition ON {tables.OutboxTessageDispatching} ( {Dispatching.EndpointId}, {Dispatching.DeliveryStreamSequenceNumber} )
                WHERE {Dispatching.DeliveryStreamSequenceNumber} IS NOT NULL
 
-           -- The rows the outbox has yet to number. wip: the counter-lock study's prototype.
+           -- The rows the outbox's numbering has yet to number, which a round reads.
            CREATE INDEX IX_{tables.Prefix}_OutboxUnnumbered ON {tables.OutboxTessageDispatching} ( {Dispatching.TessageId}, {Dispatching.EndpointId} )
                INCLUDE ( {Dispatching.IsStranded} )
                WHERE {Dispatching.DeliveryStreamSequenceNumber} IS NULL
 
-           -- One row per receiver peer: the last sequence number assigned in that pair's delivery stream. The row's lock,
-           -- taken by the save transaction's increment, serializes the pair's commits - sequence order is commit order.
+           -- One row per receiver peer: the last sequence number assigned in that pair's delivery stream, which a round of the
+           -- outbox's numbering advances as it numbers the pair's committed rows.
            CREATE TABLE {tables.OutboxDeliveryStreamCounters}
            (
                {Counter.EndpointId}                 uniqueidentifier NOT NULL,

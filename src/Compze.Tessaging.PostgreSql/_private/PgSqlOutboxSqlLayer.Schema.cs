@@ -40,17 +40,17 @@ partial class PgSqlOutboxSqlLayer
         PRIMARY KEY ( {Dispatch.TessageId}, {Dispatch.EndpointId}),
          FOREIGN KEY ({Dispatch.TessageId}) REFERENCES {tables.OutboxTessages} ({Tessage.TessageId}),
 
-         -- One position in a pair's delivery stream is one tessage: the loud backstop for the counter-assigned sequence.
+         -- One position in a pair's delivery stream is one tessage: the loud backstop for the outbox's numbering.
          CONSTRAINT IX_{tables.Prefix}_OutboxStreamPosition UNIQUE ( {Dispatch.EndpointId}, {Dispatch.DeliveryStreamSequenceNumber} )
        )
        """,
-      //The rows the outbox has yet to number. wip: the counter-lock study's prototype.
+      //The rows the outbox's numbering has yet to number, which a round reads.
       $"""
-       CREATE INDEX IF NOT EXISTS IX_{tables.Prefix}_OutboxNumbering ON {tables.OutboxTessageDispatching} ( {Dispatch.TessageId} )
+       CREATE INDEX IF NOT EXISTS IX_{tables.Prefix}_OutboxUnnumbered ON {tables.OutboxTessageDispatching} ( {Dispatch.TessageId} )
            WHERE {Dispatch.DeliveryStreamSequenceNumber} IS NULL
        """,
-      //One row per receiver peer: the last sequence number assigned in that pair's delivery stream. The row's lock, taken by the save
-      //transaction's increment, serializes the pair's commits - sequence order is commit order.
+      //One row per receiver peer: the last sequence number assigned in that pair's delivery stream, which a round of the outbox's
+      //numbering advances as it numbers the pair's committed rows.
       $"""
        CREATE TABLE IF NOT EXISTS {tables.OutboxDeliveryStreamCounters}
        (

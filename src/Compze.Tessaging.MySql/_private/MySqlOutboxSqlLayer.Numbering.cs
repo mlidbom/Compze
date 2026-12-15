@@ -9,8 +9,8 @@ using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.Outb
 
 namespace Compze.Tessaging.MySql._private;
 
-//wip: the numbering of the counter-lock study, src/Compze.Tessaging/dev_docs/WIP/taking-a-pairs-sequence-from-its-committed-rows.md
-//   on its branch. A prototype, not for main.
+///<summary>The outbox's numbering, on MySQL: the statements of a round, which gives the committed dispatching rows that have no<br/>
+/// sequence number theirs, in the order they were written.</summary>
 partial class MySqlOutboxSqlLayer
 {
    public async Task<long> LockTheCounterOfAsync(EndpointId receiverId, CancellationToken cancellationToken)

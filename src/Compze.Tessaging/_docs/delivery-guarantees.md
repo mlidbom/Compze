@@ -43,9 +43,13 @@ handles it in a transaction that also records that it was handled, so its handle
   other endpoint it has met, with what that endpoint handles and subscribes to.
 - **A tommand is bound to one receiver when it is sent:** the endpoint that handles its type and is connected, or else
   the one remembered endpoint that handles it. When that endpoint is down, the tommand waits for it.
-- **In order.** What one endpoint sends another, tevents and tommands alike, the other receives in the order the sending
-  transactions committed, across restarts on either side. An endpoint handles its exactly-once tessages one at a time,
-  in the order they arrived, unless their handlers give up their place in that order (below).
+- **In order.** What one endpoint sends another, tevents and tommands alike, the other receives in order, across restarts
+  on either side. What one transaction sends comes in the order it sent it. When a transaction begins to commit after
+  another has committed, what it sends comes after what the other sent. Two transactions that commit at the same time, so
+  that neither could see the other's work, may come in either order, but in the same order to every endpoint they both
+  send to. Transactions that send to the same endpoint don't wait for each other to commit. An endpoint handles its
+  exactly-once tessages one at a time, in the order they arrived, unless their handlers give up their place in that order
+  (below).
 - **A failing handler is retried, for 5 minutes unless the endpoint declares otherwise.** When a handler throws, its
   transaction rolls back and the tessage is tried again: a few times at once, then with a delay that grows from a second
   up to a minute. The tessages behind it that keep their place in the order wait. When its handling has failed

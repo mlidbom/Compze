@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.57.2-alpha
 
+- **Units of work that publish or send exactly-once tessages to the same receiver commit side by side, and no longer
+  arrive in exactly the order the database committed them.** Each unit of work held its receivers' delivery streams from
+  the moment it wrote its tessages to the end of its commit, the commit's wait for the disk included, so units of work
+  that published to one receiver committed one at a time. Now a unit of work writes its tessages with no place in the
+  stream, and the sending endpoint gives committed tessages their places afterwards, in the order they were written.
+  - **The order a receiver gets:** what one unit of work sends comes in the order it sent it, and what a unit of work sends
+    after another has committed comes after what that one sent, as before. Two units of work that commit at the same time,
+    so that neither could see the other's work, may come in either order, but in the same order to every receiver they
+    both send to. Before, they came in the order the database committed them.
+  - **What it gains, measured on a workstation with half-speed cores, tevents handled a second with ten units of work at
+    once:** with commits that wait for the disk, 3.2 times as many on MySQL and 1.3 times on PostgreSQL. Nothing is lost
+    with one unit of work at a time.
+  - **What it costs:** a tevent published alone reaches its receiver a few milliseconds later, the time the sender takes to
+    give it its place.
+  - **Breaking: the outbox's dispatching table changes.** Its `DeliveryStreamSequenceNumber` column allows null, which a
+    row holds until it has its place, and a new index, `IX_«Prefix»_OutboxUnnumbered`, finds such rows. Recreate the
+    outbox's tables, or alter them before running this version:
+    - SQL Server: drop the constraint `IX_«Prefix»_OutboxStreamPosition`, make the column `bigint NULL`, create it again as
+      a unique index on `(EndpointId, DeliveryStreamSequenceNumber) WHERE DeliveryStreamSequenceNumber IS NOT NULL`, and
+      create the index on `(TessageId, EndpointId) INCLUDE (IsStranded) WHERE DeliveryStreamSequenceNumber IS NULL`.
+    - PostgreSQL: drop the column's `NOT NULL`, and create the index on `(TessageId) WHERE DeliveryStreamSequenceNumber IS
+      NULL`.
+    - MySQL: make the column `bigint NULL`, and add the index on `(DeliveryStreamSequenceNumber)`.
 - **An at-least-once tommand the endpoint can't deserialize is marked failed at its first try.** A nontransactional
   tommand was deserialized as its handling began, and nothing caught what that threw: one tommand the endpoint couldn't
   read stopped the endpoint, and the other endpoints of its host, at every start. Now its failed try is recorded, and it is

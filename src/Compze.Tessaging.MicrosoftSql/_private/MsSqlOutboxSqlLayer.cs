@@ -77,7 +77,7 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                         FROM {_tables.OutboxTessageDispatching}
                         WHERE {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
                           AND {DispatchingTable.DeliveryStreamSequenceNumber} < @{DispatchingTable.DeliveryStreamSequenceNumber}
-                          AND {DispatchingTable.DeliveryStreamSequenceNumber} IS NOT NULL -- wip: the counter-lock study's prototype: so that the filtered index of the streams' positions serves the read.
+                          AND {DispatchingTable.DeliveryStreamSequenceNumber} IS NOT NULL -- So that the filtered index of the streams' positions serves the read.
                           AND NOT ({DispatchingTable.IsStranded} = 1 AND {DispatchingTable.IsReceived} = 0) -- An unreceived stranded row awaits explicit resolution and will never reach the receiver.
 
                         """)
@@ -189,7 +189,7 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                     WHERE d.{DispatchingTable.IsReceived} = 0
                       AND d.{DispatchingTable.IsStranded} = 0 -- A stranded tessage awaits explicit resolution (dev_docs/WIP/peer-administration.md), never delivery.
                       AND d.{DispatchingTable.EndpointId} = @endpointId
-                    ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber} -- The pair's stream order, which is commit order: recovery re-establishes in-order delivery.
+                    ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber} -- The pair's stream order: recovery re-establishes in-order delivery. A row yet to be numbered has no place in it yet.
 
                     """)
                .AddParameter("endpointId", endpointId.Value);
