@@ -74,32 +74,31 @@ partial class MsSqlOutboxSqlLayer
       return [..raw.Select(row => (row.ReceiverId, new ITessagingSqlLayer.UndeliveredTessage(row.TessageId, null, _typeIdInterner.GetTypeId(row.TypeId), row.Body)))];
    }
 
+   ///<remarks>One statement whatever the count, with the numbers as a JSON array: SQL Server compiles a command's text before it runs it, and a<br/>
+   /// statement for each row made a text for each count, each compiled anew, a tenth of a second for a round of a hundred.</remarks>
    public async Task NumberAsync(EndpointId receiverId, IReadOnlyList<(TessageId TessageId, long SequenceNumber)> numbers, long lastAssigned, CancellationToken cancellationToken) =>
       await _connectionFactory.UseCommandAsync(
-         async command =>
-         {
-            command.SetCommandText(
-                       $"""
+         async command => await command.SetCommandText(
+                                          $"""
 
-                        UPDATE {_tables.OutboxDeliveryStreamCounters}
-                            SET {CounterTable.LastAssignedSequenceNumber} = @LastAssigned
-                        WHERE {CounterTable.EndpointId} = @{CounterTable.EndpointId};
+                                           UPDATE {_tables.OutboxDeliveryStreamCounters}
+                                               SET {CounterTable.LastAssignedSequenceNumber} = @LastAssigned
+                                           WHERE {CounterTable.EndpointId} = @{CounterTable.EndpointId};
 
-                        """)
-                   .AddParameter(CounterTable.EndpointId, receiverId.Value)
-                   .AddParameter("LastAssigned", lastAssigned);
-            for(var index = 0; index < numbers.Count; index++)
-               command.AppendCommandText($"""
+                                           UPDATE d
+                                               SET d.{DispatchingTable.DeliveryStreamSequenceNumber} = numbers.SequenceNumber
+                                           FROM {_tables.OutboxTessageDispatching} d
+                                           INNER JOIN OPENJSON(@Numbers) WITH (TessageId uniqueidentifier '$[0]', SequenceNumber bigint '$[1]') numbers
+                                                   ON d.{DispatchingTable.TessageId} = numbers.TessageId
+                                           WHERE d.{DispatchingTable.EndpointId} = @{CounterTable.EndpointId}
+                                             AND d.{DispatchingTable.DeliveryStreamSequenceNumber} IS NULL;
 
-                                          UPDATE {_tables.OutboxTessageDispatching}
-                                              SET {DispatchingTable.DeliveryStreamSequenceNumber} = @Sequence_{index}
-                                          WHERE {DispatchingTable.TessageId} = @Tessage_{index}
-                                            AND {DispatchingTable.EndpointId} = @{CounterTable.EndpointId}
-                                            AND {DispatchingTable.DeliveryStreamSequenceNumber} IS NULL;
+                                           """)
+                                       .AddParameter(CounterTable.EndpointId, receiverId.Value)
+                                       .AddParameter("LastAssigned", lastAssigned)
+                                       .AddNVarcharMaxParameter("Numbers", AsAJsonArray(numbers))
+                                       .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
 
-                                          """)
-                      .AddParameter($"Sequence_{index}", numbers[index].SequenceNumber)
-                      .AddParameter($"Tessage_{index}", numbers[index].TessageId.Value);
-            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
-         }, cancellationToken).caf();
+   static string AsAJsonArray(IReadOnlyList<(TessageId TessageId, long SequenceNumber)> numbers) =>
+      $"[{string.Join(",", numbers.Select(it => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"[\"{it.TessageId.Value:D}\",{it.SequenceNumber}]")))}]";
 }
