@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net.Sockets;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -28,29 +29,35 @@ sealed class GitHubStandIn : IDisposable
 
    readonly string _folder;
    readonly string _ghConfigurationFolder;
+   readonly string _apiSocketPath;
    readonly WebApplication _server;
 
    /// <summary>The CI runs the scenario added, by their ids, which number them from 1 in the order the scenario added them.</summary>
    readonly ConcurrentDictionary<long, ScenarioCiRun> _ciRuns = new();
 
-   GitHubStandIn(string folder, string apiSocket)
+   GitHubStandIn(string folder, UnixDomainSocketEndPoint apiSocket)
    {
       _folder = folder;
+      _apiSocketPath = apiSocket.ToString();
       Directory.CreateDirectory(folder);
       _ghConfigurationFolder = Path.Combine(folder, "gh-configuration");
       Directory.CreateDirectory(_ghConfigurationFolder);
-      File.WriteAllText(Path.Combine(_ghConfigurationFolder, "config.yml"), $"http_unix_socket: {apiSocket.Replace('\\', '/')}\n");
+      File.WriteAllText(Path.Combine(_ghConfigurationFolder, "config.yml"), $"http_unix_socket: {_apiSocketPath.Replace('\\', '/')}\n");
 
       var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
       builder.Logging.ClearProviders();
-      builder.WebHost.ConfigureKestrel(kestrel => kestrel.ListenUnixSocket(apiSocket));
+      builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(apiSocket));
       _server = builder.Build();
       MapTheCiRunsOfGitHubsApi();
       _server.Start();
    }
 
    /// <summary>Starts the stand-in, which keeps gh's configuration in <paramref name="folder"/>, and answers gh on <paramref name="apiSocket"/>.</summary>
-   public static GitHubStandIn Start(string folder, string apiSocket) => new(folder, apiSocket);
+   public static GitHubStandIn Start(string folder, UnixDomainSocketEndPoint apiSocket) => new(folder, apiSocket);
+
+   /// <summary>Places the socket directly in the temporary folder. <see cref="UnixDomainSocketEndPoint"/> checks the platform's<br/>
+   /// socket path limit before the scenario starts its servers.</summary>
+   internal static UnixDomainSocketEndPoint NewApiSocketAddress() => new(Path.Combine(Path.GetTempPath(), $"gh-{Path.GetRandomFileName()}.sock"));
 
    /// <summary>
    /// What the scripts' environment needs for them to read this stand-in where they would read GitHub: git configuration, as environment<br/>
@@ -80,7 +87,11 @@ sealed class GitHubStandIn : IDisposable
       return run;
    }
 
-   public void Dispose() => ((IDisposable)_server).Dispose();
+   public void Dispose()
+   {
+      ((IDisposable)_server).Dispose();
+      File.Delete(_apiSocketPath);
+   }
 
    /// <summary>What the scripts read of the CI runs in GitHub's API: the runs of a commit, a run, and a run's jobs.</summary>
    void MapTheCiRunsOfGitHubsApi()
