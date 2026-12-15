@@ -1,3 +1,6 @@
+#:property PublishAot=false
+// Not published, so it needs no NativeAOT, whose packs a file-based program restores by default: two runs restoring them at once, on an
+// empty package cache, fail on each other's files.
 // Who uses each public type and member of Compze's libraries: the other Compze libraries, Compze's own tests, and the
 // repositories that use Compze's packages. C-Get-PublicApiUsage runs it and says what it reports.
 // Arguments: --compze <root> [--repository <path>]... [--max-users <n>] [--project <wildcard>]... [--tsv <file>]

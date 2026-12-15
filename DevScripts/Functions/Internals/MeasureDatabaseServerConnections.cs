@@ -2,6 +2,9 @@
 #:package Npgsql@9.0.4
 #:package MySqlConnector@2.6.1
 #:property NuGetAuditMode=direct
+#:property PublishAot=false
+// Not published, so it needs no NativeAOT, whose packs a file-based program restores by default: two runs restoring them at once, on an
+// empty package cache, fail on each other's files.
 
 // Arguments: <log.csv> <interval ms> <workload> <the DbPool service's address> [--count-server-work]
 // Samples into the CSV, while the workload runs, the clients on each SQL server that the DbPool service at the address owns, as its

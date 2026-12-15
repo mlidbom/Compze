@@ -1,5 +1,8 @@
 #:property UseAppHost=false
-// dotnet starts this DLL through its installed host. A scenario's temporary folder can put a generated executable past Windows' path limit.
+#:property PublishAot=false
+// UseAppHost: dotnet starts this DLL through its installed host. A scenario's temporary folder can put a generated executable past Windows' path limit.
+// PublishAot: not published, so it needs no NativeAOT, whose packs a file-based program restores by default: two runs restoring them at
+// once, on an empty package cache, fail on each other's files.
 // The public members of the C# 14 extension blocks of compiled libraries, which DocFX's metadata step skips: C-Compare-PublicApi
 // compares them as it compares the declarations DocFX gives the rest of the public API.
 // Arguments: <assembly path>...
