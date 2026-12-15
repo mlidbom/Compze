@@ -151,7 +151,9 @@ partial class TessagingConnection
                if(batch.Count == 0)
                {
                   _step.Began("waiting to be woken for a tessage to deliver");
+                  var wipWaiting = Diagnostics.WipStepTimings.Start();
                   WaitHandle.WaitAny([_signal, _connection._cancellationSource.Token.WaitHandle]);
+                  Diagnostics.WipStepTimings.Stop("stream waits for a tessage", wipWaiting);
                   continue;
                }
 
@@ -231,7 +233,10 @@ partial class TessagingConnection
          //Freshly computed per attempt: sender-side stranding can punch a hole below the pending tessage
          //between attempts, and a refused attempt heals exactly by redeclaring the predecessor the durable rows now name.
          _step.Began("reading the delivery stream sequence number of its predecessor", pending.TessageId);
+         var wipStep = Diagnostics.WipStepTimings.Start();
          var predecessorSequenceNumber = _tessageStorage.GetDeliveryStreamPredecessorSequenceNumberAsync(_connection.EndpointInformation.Id, pending.DeliveryStreamSequenceNumber._assert().NotNull().Value, _connection._cancellationSource.Token).GetAwaiter().GetResult();
+         Diagnostics.WipStepTimings.Stop("stream reads the predecessor", wipStep);
+         wipStep = Diagnostics.WipStepTimings.Start();
          _step.Began(batch.Count == 1 ? "posting it to the receiver" : $"posting it to the receiver, with the {batch.Count - 1} tessages after it", pending.TessageId);
          try
          {
@@ -255,11 +260,14 @@ partial class TessagingConnection
             return DeliveryAttempt.FailedToBeTriedAgainAtOnce;
          }
 
+         Diagnostics.WipStepTimings.Stop("stream posts a batch", wipStep, batch.Count);
          this.Log().Debug($"Delivered {batch.Count} tessage(s), the first {pending.TessageId}, to endpoint {_connection.EndpointInformation.Id}");
          _failuresToDeliver.ARoundSucceeded(pending.TessageId);
          //The peer confirmed durable admission. Settle these exact receiver rows before retiring the stream.
          _step.Began(batch.Count == 1 ? "marking it as received" : $"marking it as received, with the {batch.Count - 1} tessages after it", pending.TessageId);
+         wipStep = Diagnostics.WipStepTimings.Start();
          _tessageStorage.MarkAsReceivedAsync([..batch.Select(it => it.TessageId)], _connection.EndpointInformation.Id).GetAwaiter().GetResult();
+         Diagnostics.WipStepTimings.Stop("stream marks received", wipStep, batch.Count);
 #pragma warning restore VSTHRD002
          return DeliveryAttempt.Delivered;
       }
@@ -295,6 +303,7 @@ partial class TessagingConnection
       public void Dispose()
       {
          if(_registeredFor != null) _numbering.Unregister(_registeredFor, this);
+         Diagnostics.WipStepTimings.Write();
          _signal.Dispose();
       }
    }

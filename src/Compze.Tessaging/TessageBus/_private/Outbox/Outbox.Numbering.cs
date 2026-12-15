@@ -113,7 +113,9 @@ partial class Outbox
          try
          {
 #pragma warning disable VSTHRD002 // On the numbering's own thread.
+            var wipStarted = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
             var numbered = _storage.NumberTheCommittedAsync(MostInARound, _stopping.Token).GetAwaiter().GetResult();
+            Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("numbering round", wipStarted, numbered.Count);
 #pragma warning restore VSTHRD002
             var tessages = numbered.Select(it => (it.ReceiverId, Tessage: new TransportTessage.OutGoing(it.Tessage.TypeId,
                                                                                                          it.Tessage.SerializedTessage,
