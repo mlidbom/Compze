@@ -386,6 +386,19 @@ public abstract partial class Endpoint : IEndpoint
       await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.ACallOfStopAsync, cancellationToken).caf();
    }
 
+   public async Task HandOverToASuccessorAsync(TimeSpan successorAnnouncesWithin, CancellationToken cancellationToken = default)
+   {
+      //review-naming: HandOverToASuccessorAsync, and its parameter successorAnnouncesWithin.
+      Argument.Assert(successorAnnouncesWithin > TimeSpan.Zero, $"A successor announces the endpoint some time after the retraction, so the time it has is positive: {successorAnnouncesWithin}.");
+      _engine.AssertCanBeStoppedFrom(UnitOfWorkId.OfTheAmbientTransaction(), $"{nameof(IEndpoint)}.{nameof(IEndpoint.HandOverToASuccessorAsync)}", $"endpoint '{_configuration.Name}' ({Id})");
+      ExpectASuccessorWithin(successorAnnouncesWithin);
+      await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.ACallOfStopAsync, cancellationToken).caf();
+   }
+
+   ///<summary>Has the stop's retraction of the endpoint's address tell the registries that can tell of it that a successor announces the<br/>
+   /// endpoint within <paramref name="successorAnnouncesWithin"/>, unless the address is already retracted.</summary>
+   private protected void ExpectASuccessorWithin(TimeSpan successorAnnouncesWithin) => _addressAnnouncement.ExpectASuccessorWithin(successorAnnouncesWithin);
+
    ///<summary>Stops the endpoint as disposal does, the endpoint's own or its host's: a stop this starts is disposal's, so<br/>
    /// disposal throws what that stop fails on (<see cref="ThrowWhatDisposalFailedOn"/>). In a unit of work that has published or sent<br/>
    /// through the endpoint, which the stop would wait for, it throws at once, so the disposal disposes nothing: the endpoint owns its<br/>

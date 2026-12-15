@@ -325,6 +325,24 @@ sealed class EndpointHostProcessHandle : IAsyncDisposable
       return await WaitForExitAsync(patience);
    }
 
+   ///<summary>Has a process hosting a <see cref="EndpointHostProcessProgram.StoppedWhenToldComposition"/> hand its endpoint over to a successor<br/>
+   /// that announces it within <paramref name="successorAnnouncesWithin"/>, and returns once the process has exited, as it does once it has<br/>
+   /// handed over.</summary>
+   internal Task HandItsEndpointOverToASuccessorAsync(TimeSpan successorAnnouncesWithin, CancellationToken patience) =>
+      StopItsEndpointAsTheLineSaysAsync(EndpointHostProcessProgram.HandOverToASuccessorWithin + ((int)successorAnnouncesWithin.TotalMilliseconds).ToString(CultureInfo.InvariantCulture), patience);
+
+   ///<summary>Has a process hosting a <see cref="EndpointHostProcessProgram.StoppedWhenToldComposition"/> stop its endpoint with no successor,<br/>
+   /// and returns once the process has exited, as it does once its endpoint has stopped.</summary>
+   internal Task StopItsEndpointWithoutASuccessorAsync(CancellationToken patience) =>
+      StopItsEndpointAsTheLineSaysAsync(EndpointHostProcessProgram.StopWithoutASuccessor, patience);
+
+   async Task StopItsEndpointAsTheLineSaysAsync(string line, CancellationToken patience)
+   {
+      await _process.StandardInput.WriteLineAsync(line);
+      var exitCode = await WaitForExitAsync(patience);
+      if(exitCode != 0) throw new InvalidOperationException($"The endpoint host process failed to stop its endpoint as told by '{line}': it exited with exit code {exitCode}.{Environment.NewLine}{ConsoleOutput}");
+   }
+
    ///<summary>What the process has written to its standard error.</summary>
    internal string StandardError => _standardError.ToString();
 

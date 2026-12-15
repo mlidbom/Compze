@@ -4,6 +4,17 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.24.0-alpha
+
+- **`InterprocessEndpointRegistry.AddressOfAsync(endpointId)` looks an endpoint up by its id,** for a process that hosts
+  no endpoint, such as one that connects a `TypermediaClient` to it. While the endpoint is handed over to a successor
+  (`IEndpoint.HandOverToASuccessorAsync`, or an exactly-once endpoint asked to hand over between processes), it waits
+  for the successor to announce the endpoint, for at most the time the successor has. Otherwise it answers at once: with
+  the endpoint's address, or with none.
+- **Breaking: the registry's file format is v3,** which holds the hand-overs. Processes on this version and processes on
+  an earlier one use separate registries, so they don't discover each other's endpoints until they run the same version.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.58.0-alpha (was 0.57.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.23.0-alpha
 
 - Removed `AppSettingsJsonConfigurationParameterProvider` and its registrar extension

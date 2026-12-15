@@ -79,6 +79,10 @@ class EndpointProcessLock
    /// lock, it hands itself over when another process asks.</summary>
    internal bool HandsOverBetweenProcesses => _handOverWaitingAtMost != null;
 
+   ///<summary>How long a process that asks for the endpoint waits for its holder to hand it over, as this process declares it for an<br/>
+   /// endpoint that hands over between processes.</summary>
+   internal TimeSpan HowLongTheSuccessorWaits => _handOverWaitingAtMost._assert().NotNull().Value;
+
    ///<summary>The name of the process lock in the domain database of the endpoint named <paramref name="endpointName"/>.</summary>
    internal static string LockNameOf(string endpointName) => $"Compze.Tessaging.Endpoint:{endpointName}";
 

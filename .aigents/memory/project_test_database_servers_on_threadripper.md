@@ -1,6 +1,6 @@
 ---
 name: project_test_database_servers_on_threadripper
-description: "Since 2026-11-17 this machine's tests use threadripper's SQL Server, PostgreSQL and MySQL through three user environment variables; C-Set-TestDatabaseServers switches; the measured cost; the DbPool collision hazard"
+description: "Since 2026-11-17 this machine's tests use threadripper's SQL Server, PostgreSQL and MySQL; the DbPool service a test reserves from is baked in at build time (threadripper's by default), so a local run needs CompzeDbPoolService set before the build; the measured cost; the DbPool collision hazard"
 metadata:
   node_type: memory
   type: project
@@ -42,3 +42,11 @@ release ignores. Once released: reinstall it there from nuget.org.
 code; `C-Set-TestDatabaseServers` without switches shows the current choice. After the release, a reservation that waits
 30 s and throws means threadripper's service isn't running: `Get-Service Compze.DbPool.Service` there. Related:
 [[project_mysql_test_disk_load]].
+
+**Which service a test reserves from is decided at build time (found 2026-12-15).** `Directory.Build.targets` sets the
+build property `CompzeDbPoolService` to threadripper's, `192.168.0.11:7531`, for every test project, and the build writes it
+into each test project's `*.runtimeconfig.json`. An environment variable `CompzeDbPoolService` set only for `C-Test -NoBuild`
+changes nothing: the run still loads threadripper's servers. For a run on this machine's servers, set
+`$env:CompzeDbPoolService='127.0.0.1:7531'` before `C-Build` (MSBuild takes environment variables as properties), and check
+with `grep DbPool.Service test/*/bin/Debug/net11.0/*.runtimeconfig.json`. A run against threadripper's servers needs
+machine-manager's slot like any load there.

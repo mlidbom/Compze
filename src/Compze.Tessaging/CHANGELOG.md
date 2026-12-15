@@ -4,6 +4,17 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.58.0-alpha
+
+- **An endpoint can stop for a successor:** `IEndpoint.HandOverToASuccessorAsync(successorAnnouncesWithin)` stops it
+  as `StopAsync` does, for a new instance of it that announces it within that time, as when an application restarts to
+  update itself. A registry that can tell of it, Compze.Hosting's `InterprocessEndpointRegistry`, marks the hand-over in
+  place of the endpoint's address, so that a process that looks the endpoint up there meanwhile waits for the
+  successor rather than find the endpoint gone. A class of your own that implements `IEndpoint` implements the new
+  member too.
+- **An exactly-once endpoint that hands over between processes marks the hand-over by itself:** asked by its successor,
+  it gives the successor its `waitingAtMost` to announce the endpoint.
+
 ## 0.57.2-alpha
 
 - **Units of work that publish or send exactly-once tessages to the same receiver commit side by side, and no longer

@@ -75,6 +75,19 @@ public static class Program
    /// Typermedia — the best-effort tevent conversation and the tuery conversation, with nothing persisted anywhere.</summary>
    public const string DatabaselessComposition = "Databaseless";
 
+   ///<summary>The composition argument selecting the database-less endpoint of <see cref="DatabaselessComposition"/>, stopped when the<br/>
+   /// specification says so on the process's standard input: <see cref="HandOverToASuccessorWithin"/> and a number of milliseconds hands it<br/>
+   /// over to a successor that announces it within that time; <see cref="StopWithoutASuccessor"/> stops it. Either way, the process then<br/>
+   /// exits, with exit code 0 when the stop succeeded.</summary>
+   public const string StoppedWhenToldComposition = "StoppedWhenTold";
+
+   ///<summary>The start of the line that has a <see cref="StoppedWhenToldComposition"/> hand its endpoint over to a successor, followed by the<br/>
+   /// number of milliseconds the successor has to announce it.</summary>
+   public const string HandOverToASuccessorWithin = "hand-over-to-a-successor-within ";
+
+   ///<summary>The line that has a <see cref="StoppedWhenToldComposition"/> stop its endpoint with no successor.</summary>
+   public const string StopWithoutASuccessor = "stop-without-a-successor";
+
    ///<summary>The composition argument selecting a best-effort endpoint that publishes a<br/>
    /// <see cref="NumberedTeventPublishedByTheEndpointHostProcess"/> each time the specification writes <see cref="Publish"/> and the<br/>
    /// tevent's number to its standard input, and then writes <see cref="Published"/> and the number. It only discovers endpoints<br/>
@@ -201,9 +214,9 @@ public static class Program
          {
             ExactlyOnceTessagingComposition or ExactlyOnceWithDelayedAnnouncement => host.RegisterEndpoint(new ExactlyOnceTessagingEndpointDeclaration(), exactlyOnceEnvironment),
             OutsideWorkComposition => host.RegisterEndpoint(new OutsideWorkEndpoint(workDirectory), exactlyOnceEnvironment),
-            DatabaselessComposition => host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheTransport)),
+            DatabaselessComposition or StoppedWhenToldComposition => host.RegisterEndpoint(new DatabaselessEndpointDeclaration(), new DatabaselessEnvironment(registry, declareTheTransport)),
             BestEffortPublisherComposition => host.RegisterEndpoint(new BestEffortPublisherDeclaration(), new DiscoveringEnvironment(registry, declareTheTransport)),
-            _ => throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition}, {ExactlyOnceWithDelayedAnnouncement}, {OutsideWorkComposition}, {DatabaselessComposition} or {BestEffortPublisherComposition}.")
+            _ => throw new ArgumentOutOfRangeException(nameof(args), composition, $"Unknown composition argument. Pass {ExactlyOnceTessagingComposition}, {ExactlyOnceWithDelayedAnnouncement}, {OutsideWorkComposition}, {DatabaselessComposition}, {StoppedWhenToldComposition} or {BestEffortPublisherComposition}.")
          };
 
          await host.StartAsync();
@@ -216,6 +229,7 @@ public static class Program
          //and we follow — so a crashed test run leaves no orphaned endpoint host processes behind.
          using var specificationProcess = Process.GetProcessById(specificationProcessId);
          if(composition == BestEffortPublisherComposition) await PublishWhenToldAsync(endpoint);
+         else if(composition == StoppedWhenToldComposition) await StopWhenToldAsync(endpoint);
          else if(composition != OutsideWorkComposition) await RunUntilTheSpecificationProcessEndsAsync(endpoint, specificationProcess);
          else
          {
@@ -251,6 +265,19 @@ public static class Program
       while(await Console.In.ReadLineAsync() != null) {}
       if(leavingItUndisposed) Environment.Exit(0);
       return 0;
+   }
+
+   ///<summary>What a <see cref="StoppedWhenToldComposition"/> does once its endpoint has started: stops it as the first line of its standard<br/>
+   /// input says, <see cref="HandOverToASuccessorWithin"/> or <see cref="StopWithoutASuccessor"/>.</summary>
+   static async Task StopWhenToldAsync(Endpoint endpoint)
+   {
+      var line = await Console.In.ReadLineAsync() ?? throw new InvalidOperationException("The specification ended this process's standard input without saying how to stop its endpoint.");
+      if(line.StartsWith(HandOverToASuccessorWithin, StringComparison.Ordinal))
+         await endpoint.HandOverToASuccessorAsync(TimeSpan.FromMilliseconds(int.Parse(line[HandOverToASuccessorWithin.Length..], CultureInfo.InvariantCulture)));
+      else if(line == StopWithoutASuccessor)
+         await endpoint.StopAsync();
+      else
+         throw new InvalidOperationException($"Expected {HandOverToASuccessorWithin}<milliseconds> or {StopWithoutASuccessor}, not {line}.");
    }
 
    ///<summary>Waits until <paramref name="specificationProcess"/> ends. When <paramref name="endpoint"/> stops on a failure before<br/>

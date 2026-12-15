@@ -106,6 +106,9 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// minutes of its own. A start whose wait runs out first fails, with <see cref="Exceptions.EndpointAlreadyRunningInAnotherProcessException"/>,<br/>
    /// naming the process that still runs the endpoint. While another process asks for the endpoint, a start waits for that ask to end before<br/>
    /// it asks, within the same wait. Cancelling the start's token ends the wait.</remarks>
+   ///<remarks>Asked, the endpoint tells of its successor as it retracts its address, as <see cref="IEndpoint.HandOverToASuccessorAsync"/><br/>
+   /// does, giving it <paramref name="waitingAtMost"/> to announce the endpoint: as long as the successor waits for the endpoint. A client<br/>
+   /// that looks the endpoint up meanwhile waits for the successor rather than find the endpoint gone.</remarks>
    ///<remarks>The endpoint disposes its container on a thread-pool thread. An application whose components are bound to one thread, such as<br/>
    /// a UI thread, can't have its endpoint hand over.</remarks>
    public ExactlyOnceEndpointBuilder HandsOverBetweenProcesses(WaitTimeout waitingAtMost)

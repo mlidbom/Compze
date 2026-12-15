@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.Tessaging.Endpoints.Discovery._internal;
 using Compze.Threading;
 
 namespace Compze.Tessaging.Endpoints.Discovery._private;
@@ -15,6 +16,7 @@ sealed class EndpointAddressAnnouncement
    readonly EndpointId _endpoint;
    readonly IReadOnlyList<IEndpointAddressAnnouncer> _announcers;
    EndpointAddress? _announcedAddress;
+   TimeSpan? _successorAnnouncesWithin;
 
    internal EndpointAddressAnnouncement(EndpointId endpoint, IReadOnlyList<IEndpointAddressAnnouncer> announcers)
    {
@@ -39,8 +41,13 @@ sealed class EndpointAddressAnnouncement
       if(_announcedAddress is {} address) AnnounceTheAddress(address);
    });
 
-   ///<summary>Retracts the endpoint's address, if it was announced. <paramref name="reportStopPhase"/> is told of each<br/>
-   /// announcer before it is asked to retract.</summary>
+   ///<summary>Has the retraction, when it comes, tell each announcer that can (<see cref="IEndpointAddressAnnouncerTellingOfASuccessor"/>)<br/>
+   /// that a successor of the endpoint announces it within <paramref name="successorAnnouncesWithin"/>. Once the address is retracted, it<br/>
+   /// tells of nothing.</summary>
+   internal void ExpectASuccessorWithin(TimeSpan successorAnnouncesWithin) => _monitor.Locked(() => _successorAnnouncesWithin = successorAnnouncesWithin);
+
+   ///<summary>Retracts the endpoint's address, if it was announced, telling of a successor if one is expected<br/>
+   /// (<see cref="ExpectASuccessorWithin"/>). <paramref name="reportStopPhase"/> is told of each announcer before it is asked to retract.</summary>
    internal void Retract(Action<string> reportStopPhase) => _monitor.Locked(() =>
    {
       if(_announcedAddress is not {} address) return;
@@ -48,9 +55,17 @@ sealed class EndpointAddressAnnouncement
       foreach(var announcer in _announcers)
       {
          reportStopPhase($"retracting its address in {announcer.GetType().Name}.{nameof(IEndpointAddressAnnouncer.RetractEndpointAddress)} on managed thread {Environment.CurrentManagedThreadId}");
-         announcer.RetractEndpointAddress(_endpoint, address);
+         RetractTheAddress(announcer, address);
       }
    });
+
+   void RetractTheAddress(IEndpointAddressAnnouncer announcer, EndpointAddress address)
+   {
+      if(_successorAnnouncesWithin is {} successorAnnouncesWithin && announcer is IEndpointAddressAnnouncerTellingOfASuccessor tellingOfASuccessor)
+         tellingOfASuccessor.RetractEndpointAddressForASuccessor(_endpoint, address, successorAnnouncesWithin);
+      else
+         announcer.RetractEndpointAddress(_endpoint, address);
+   }
 
    void AnnounceTheAddress(EndpointAddress address)
    {
