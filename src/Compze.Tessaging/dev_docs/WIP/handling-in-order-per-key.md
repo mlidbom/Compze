@@ -741,6 +741,13 @@ Not designed before agentharness-facades asked for it (entry 10): a handler whos
 committed claim, holding no transaction while it runs, that keeps its place at the head of its partition. So a harness
 call that stalls holds no transaction, and still holds up the tommands behind it.
 
+**What Cloyt has meanwhile,** on its waiting-messages branch at c91d0458b1: the fact
+`When_ordinary_messages_are_offered_to_an_aigent.two_offers_wait_while_paused_and_reach_the_resumed_conversation_once_in_order_after_handover`
+offers two messages to a paused aigent through Cloyt's tapi, hands the endpoint over, resumes the aigent, and reads from
+the Codex double's transcript that both reached it once, in order. Its builder confirms that an at-least-once tommand
+keeping its place at its partition's head would replace its own choice of the next row to deliver and its deferral
+timer. What stays Cloyt's: the offer's immediate outcome, the domain reason a message waits, and the harness's receipt.
+
 **What it is today.** A tommand of a non-transactional at-least-once handler (`RegisterNonTransactionalAtLeastOnceTommandHandlers`)
 never keeps a place in the order. Its try claims it in a unit of work that commits, runs the outside work with no
 transaction held, and records the outcome in another, as its registration's `TommandExecutionPolicy` says. Between two
