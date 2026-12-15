@@ -386,6 +386,13 @@ public abstract partial class Endpoint : IEndpoint
       await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.ACallOfStopAsync, cancellationToken).caf();
    }
 
+   public Task HandOverToASuccessorAsync(TimeSpan successorAnnouncesWithin, CancellationToken cancellationToken = default)
+   {
+      //review-naming: HandOverToASuccessorAsync, and its parameter successorAnnouncesWithin.
+      //wip: the design of the hand-over to a successor, posted for review on topic a784795d1bae4497b6a425c75bfd774a: built on Magnus's go.
+      throw new NotImplementedException();
+   }
+
    ///<summary>Stops the endpoint as disposal does, the endpoint's own or its host's: a stop this starts is disposal's, so<br/>
    /// disposal throws what that stop fails on (<see cref="ThrowWhatDisposalFailedOn"/>). In a unit of work that has published or sent<br/>
    /// through the endpoint, which the stop would wait for, it throws at once, so the disposal disposes nothing: the endpoint owns its<br/>

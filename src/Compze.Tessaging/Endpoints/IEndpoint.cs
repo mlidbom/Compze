@@ -121,6 +121,23 @@ public interface IEndpoint : IAsyncDisposable
    /// running. Disposing the endpoint in such a unit of work throws the same way, and disposes nothing.</exception>
    Task StopAsync(CancellationToken cancellationToken = default);
 
+   ///<summary>Stops the endpoint for good, as <see cref="StopAsync"/> does, for a successor: a new instance of the endpoint, in this<br/>
+   /// process or another, that announces it within <paramref name="successorAnnouncesWithin"/>, as when an application restarts to<br/>
+   /// update itself. The stop retracts the address telling each registry the endpoint announced to that the successor is coming<br/>
+   /// (<see cref="Discovery.IEndpointAddressAnnouncer.RetractEndpointAddressForASuccessor"/>), so a client that looks the endpoint up<br/>
+   /// meanwhile waits for the successor rather than find the endpoint gone, such as a client that connects a<br/>
+   /// <see cref="Typermedia.Client.TypermediaClient"/> through <c>InterprocessEndpointRegistry.AddressOfAsync</c>.</summary>
+   ///<remarks>The hand-over ends when the successor announces the endpoint, or once <paramref name="successorAnnouncesWithin"/> has<br/>
+   /// passed since the retraction: a successor that never comes, as when its process fails to start, keeps clients waiting that long<br/>
+   /// and no longer. Called once a stop has retracted the address, it joins that stop and tells of no successor.</remarks>
+   ///<remarks>A successor that starts before this instance stops needs none of it: its announcement replaces this instance's address,<br/>
+   /// and the stop leaves the successor listed. An exactly-once endpoint that hands over between processes<br/>
+   /// (<see cref="ExactlyOnce.ExactlyOnceEndpointBuilder.HandsOverBetweenProcesses"/>) tells of its successor by itself when asked.</remarks>
+   ///<param name="successorAnnouncesWithin">How long after the retraction the successor announces the endpoint at the latest. Positive and finite.</param>
+   ///<param name="cancellationToken">Ends the graceful drain, as for <see cref="StopAsync"/>.</param>
+   ///<exception cref="InvalidOperationException">As for <see cref="StopAsync"/>.</exception>
+   Task HandOverToASuccessorAsync(TimeSpan successorAnnouncesWithin, CancellationToken cancellationToken = default);
+
    ///<summary>Readiness: completes when this endpoint can reach a handler for every type in<br/>
    /// <paramref name="readinessTypes"/> — the framework-native replacement for the startup readiness probes applications<br/>
    /// used to hand-roll. Awaited on a started endpoint, at a moment of the application's own choosing — typically at<br/>

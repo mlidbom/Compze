@@ -110,6 +110,37 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    public void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address, ProcessIdentity announcingProcess) =>
       _sharedState.Update(state => state.Entries.RemoveAll(entry => entry.EndpointId == endpointId.Value && entry.Address == address && entry.AnnouncingProcess == announcingProcess));
 
+   ///<summary>Retracts <paramref name="address"/>, which this process announced for the endpoint, as<br/>
+   /// <see cref="RetractEndpointAddress(EndpointId,EndpointAddress)"/> does, and marks the endpoint as handed over to a successor that<br/>
+   /// announces it within <paramref name="successorAnnouncesWithin"/>: until then, <see cref="AddressOfAsync"/> waits for the successor.<br/>
+   /// The successor's announcement ends the mark. An address announced for the endpoint since stays, and no mark is made: the successor<br/>
+   /// is already listed.</summary>
+   ///<remarks>The mark outlives the process that made it, which usually exits once it has handed over: it ends when the successor<br/>
+   /// announces, or at its time, whichever comes first.</remarks>
+   public void RetractEndpointAddressForASuccessor(EndpointId endpointId, EndpointAddress address, TimeSpan successorAnnouncesWithin)
+   {
+      //wip: the design of the hand-over to a successor, posted for review on topic a784795d1bae4497b6a425c75bfd774a: built on Magnus's go.
+      throw new NotImplementedException();
+   }
+
+   ///<summary>The address <paramref name="endpoint"/> is announced at, for a client that connects to one endpoint by its<br/>
+   /// <see cref="EndpointId"/>, such as one that navigates it with a <see cref="Compze.Tessaging.Typermedia.Client.TypermediaClient"/>.<br/>
+   /// While the endpoint is handed over to a successor (<see cref="IEndpoint.HandOverToASuccessorAsync"/>), it waits for the successor<br/>
+   /// to announce it, and returns the successor's address. Null when the endpoint isn't announced and isn't handed over, at once, or<br/>
+   /// when the successor hasn't announced it by the time the hand-over was to end by.</summary>
+   ///<remarks>An endpoint that stops refuses calls only once it has retracted its address. So a client whose call it refused, such as<br/>
+   /// with an <see cref="Compze.Tessaging.Typermedia.EndpointStoppingBeforeExecutionException"/>, looks it up again, and that waits for the<br/>
+   /// successor, if the endpoint stopped for one.</remarks>
+   ///<param name="endpoint">The endpoint to look up.</param>
+   ///<param name="cancellationToken">Ends the wait for a successor.</param>
+   ///<exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled while it waited for a successor.</exception>
+   public Task<EndpointAddress?> AddressOfAsync(EndpointId endpoint, CancellationToken cancellationToken = default)
+   {
+      //review-naming: AddressOfAsync, which waits through a hand-over to a successor.
+      //wip: the design of the hand-over to a successor, posted for review on topic a784795d1bae4497b6a425c75bfd774a: built on Magnus's go.
+      throw new NotImplementedException();
+   }
+
    ///<summary>Deletes the backing file from disk, destroying the registry for every process sharing it.</summary>
    public void Delete() => _sharedState.Delete();
 

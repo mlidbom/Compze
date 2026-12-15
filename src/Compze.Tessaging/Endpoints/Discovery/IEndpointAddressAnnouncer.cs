@@ -17,4 +17,15 @@ public interface IEndpointAddressAnnouncer
    /// An address announced for the endpoint since stays, such as that of a newer instance of the endpoint, started before this<br/>
    /// one stopped.</summary>
    void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address);
+
+   ///<summary>Retracts <paramref name="address"/> as <see cref="RetractEndpointAddress"/> does, telling those who look the endpoint up<br/>
+   /// that a successor, a new instance of the endpoint, announces it within <paramref name="successorAnnouncesWithin"/>: until it does,<br/>
+   /// or that time has passed, they wait for the successor rather than find the endpoint gone. What an endpoint does when it stops<br/>
+   /// for a successor (<see cref="IEndpoint.HandOverToASuccessorAsync"/>).</summary>
+   ///<remarks>An announcer that can't tell of a successor retracts the address, which is what this does unless an announcer does more.</remarks>
+   void RetractEndpointAddressForASuccessor(EndpointId endpointId, EndpointAddress address, TimeSpan successorAnnouncesWithin)
+   {
+      //review-naming: RetractEndpointAddressForASuccessor, and its parameter successorAnnouncesWithin.
+      RetractEndpointAddress(endpointId, address);
+   }
 }
