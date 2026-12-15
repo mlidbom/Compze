@@ -488,6 +488,51 @@ function Get-PublicApiComparison {
         $text -creplace $pattern, { $names[$_.Value] }
     }
 
+    # A type's declaration with the types it derives from and implements, after its ' : ', in ordinal order. They are a set:
+    # DocFX lists them in an order that follows the internal interfaces the type implements too, so a type that implements
+    # one more internal interface can list the same public ones in another order, which changes nothing a consumer compiles
+    # against. A generic type's constraints, from its ' where ', keep their place.
+    function WithItsBaseTypesInOrder([string]$declaration) {
+        $depth = 0
+        $baseTypesStart = -1
+        $baseTypesEnd = $declaration.Length
+        for ($index = 0; $index -lt $declaration.Length; $index++) {
+            $character = $declaration[$index]
+            if ($character -in '<', '(', '[') { $depth++ }
+            elseif ($character -in '>', ')', ']') { $depth-- }
+            elseif ($depth -eq 0 -and $character -eq ' ') {
+                $rest = $declaration.Substring($index)
+                if ($rest.StartsWith(' where ', [System.StringComparison]::Ordinal)) {
+                    if ($baseTypesStart -lt 0) { return $declaration }
+                    $baseTypesEnd = $index
+                    break
+                }
+                if ($baseTypesStart -lt 0 -and $rest.StartsWith(' : ', [System.StringComparison]::Ordinal)) { $baseTypesStart = $index + 3 }
+            }
+        }
+        if ($baseTypesStart -lt 0) { return $declaration }
+
+        [string[]]$baseTypes = @(SplitAtTopLevelCommas $declaration.Substring($baseTypesStart, $baseTypesEnd - $baseTypesStart))
+        [Array]::Sort($baseTypes, [System.StringComparer]::Ordinal)
+        $declaration.Substring(0, $baseTypesStart) + ($baseTypes -join ', ') + $declaration.Substring($baseTypesEnd)
+    }
+
+    # The parts of a list of types separated by its commas that aren't within a type's type arguments, trimmed.
+    function SplitAtTopLevelCommas([string]$list) {
+        $depth = 0
+        $partStart = 0
+        for ($index = 0; $index -lt $list.Length; $index++) {
+            $character = $list[$index]
+            if ($character -in '<', '(', '[') { $depth++ }
+            elseif ($character -in '>', ')', ']') { $depth-- }
+            elseif ($character -eq ',' -and $depth -eq 0) {
+                $list.Substring($partStart, $index - $partStart).Trim()
+                $partStart = $index + 1
+            }
+        }
+        $list.Substring($partStart).Trim()
+    }
+
     # A member's uid without its type's, so that a member of a paired type is found under its counterpart's.
     function MemberKey($member, $type) {
         if ($member.Uid.StartsWith($type.Uid, [System.StringComparison]::Ordinal)) { return $member.Uid.Substring($type.Uid.Length) }
@@ -507,11 +552,13 @@ function Get-PublicApiComparison {
     # What changed in a type that is on both sides: its declaration, and its members added, removed and changed. The base
     # side is read with the paired types' names on the head side.
     function TypeChanges($baseType, $headType, [hashtable]$baseMembers, [hashtable]$headMembers, $headSideNames) {
-        function Differs([string]$declarationBefore, [string]$declarationNow) {
-            $declarationBefore -cne $declarationNow -and (WithNamesOnTheHeadSide $declarationBefore $headSideNames.SimpleNamePattern $headSideNames.SimpleNames) -cne $declarationNow
+        # Whether the declarations differ, as read by $readAs, the base side's also with the paired types' names on the head side.
+        function Differs([string]$declarationBefore, [string]$declarationNow, [scriptblock]$readAs = { param($declaration) $declaration }) {
+            $now = & $readAs $declarationNow
+            (& $readAs $declarationBefore) -cne $now -and (& $readAs (WithNamesOnTheHeadSide $declarationBefore $headSideNames.SimpleNamePattern $headSideNames.SimpleNames)) -cne $now
         }
 
-        $declaration = if (Differs $baseType.Declaration $headType.Declaration) { [pscustomobject]@{ Before = $baseType; Now = $headType } } else { $null }
+        $declaration = if (Differs $baseType.Declaration $headType.Declaration ${function:WithItsBaseTypesInOrder}) { [pscustomobject]@{ Before = $baseType; Now = $headType } } else { $null }
         $members = [System.Collections.Generic.List[object]]::new()
         $before = @{}; foreach ($member in $baseMembers[$baseType.Uid]) { $before[(KeyOnTheHeadSide $member $baseType $headSideNames)] = $member }
         $now = @{}; foreach ($member in $headMembers[$headType.Uid]) { $now[(MemberKey $member $headType)] = $member }
