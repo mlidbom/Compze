@@ -6,17 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.58.0-alpha
 
-- **An endpoint can stop for a successor:** `IEndpoint.HandOverToASuccessorAsync(successorAnnouncesWithin)` stops it
-  as `StopAsync` does, for a new instance of it that announces it within that time, as when an application restarts to
-  update itself. A registry that can tell of it, Compze.Hosting's `InterprocessEndpointRegistry`, marks the hand-over in
-  place of the endpoint's address, so that a process that looks the endpoint up there meanwhile waits for the
-  successor rather than find the endpoint gone. A class of your own that implements `IEndpoint` implements the new
-  member too.
-- **An exactly-once endpoint that hands over between processes marks the hand-over by itself:** asked by its successor,
-  it gives the successor its `waitingAtMost` to announce the endpoint.
-
-## 0.57.2-alpha
-
 - **Units of work that publish or send exactly-once tessages to the same receiver commit side by side, and no longer
   arrive in exactly the order the database committed them.** Each unit of work held its receivers' delivery streams from
   the moment it wrote its tessages to the end of its commit, the commit's wait for the disk included, so units of work
@@ -40,6 +29,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     - PostgreSQL: drop the column's `NOT NULL`, and create the index on `(TessageId) WHERE DeliveryStreamSequenceNumber IS
       NULL`.
     - MySQL: make the column `bigint NULL`, and add the index on `(DeliveryStreamSequenceNumber)`.
+- **An endpoint can stop for a successor:** `IEndpoint.HandOverToASuccessorAsync(successorAnnouncesWithin)` stops it
+  as `StopAsync` does, for a new instance of it that announces it within that time, as when an application restarts to
+  update itself. A registry that can tell of it, Compze.Hosting's `InterprocessEndpointRegistry`, marks the hand-over in
+  place of the endpoint's address, so that a process that looks the endpoint up there meanwhile waits for the
+  successor rather than find the endpoint gone. A class of your own that implements `IEndpoint` implements the new
+  member too.
+- **An exactly-once endpoint that hands over between processes marks the hand-over by itself:** asked by its successor,
+  it gives the successor its `waitingAtMost` to announce the endpoint.
+
+## 0.57.2-alpha
+
 - **An at-least-once tommand the endpoint can't deserialize is marked failed at its first try.** A nontransactional
   tommand was deserialized as its handling began, and nothing caught what that threw: one tommand the endpoint couldn't
   read stopped the endpoint, and the other endpoints of its host, at every start. Now its failed try is recorded, and it is
