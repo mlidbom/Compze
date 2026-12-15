@@ -695,6 +695,42 @@ partition offline for days with many tessages would hold them all in memory for 
 - **Its handlers to cope with a partition taken offline during a try.**
 - **To take a partition offline only for what retrying soon won't mend:** nothing brings it back but the application.
 
+### Cloyt's two cases
+
+agentharness-facades named the two cases it judges the design by, on topic `22e016eb8fc74777a2a08731cc9d460d`, entry 6.
+Both hold with the design as it stands.
+
+**An aigent paused on Friday and resumed on Monday.**
+
+- **The partition is the delivery to the aigent's harness, not everything about the aigent.** The partitioner puts the
+  tommands that give an aigent a message in its delivery partition. Resume, End and the like are declined, or given
+  `HandlingOrder.None`, or a partition of their own.
+- **Friday's sender learns at once that Cloyt kept the message:** its send commits with its unit of work, whatever the
+  partition's state. Taking a partition offline changes nothing in delivery and admission.
+- **Monday's Resume runs while Friday's message is kept,** since it isn't in the delivery partition. Declined, it doesn't
+  wait for the kept tessages if Magnus answers decision 5 as recommended. Otherwise it must be `HandlingOrder.None` or in
+  a partition of its own, which never wait for another partition. Resume brings the delivery partition back online once
+  its unit of work has committed, and Friday's message is the first handled.
+- **End, with messages still kept:** the application brings the partition back online, and the handlers, finding the
+  aigent ended, record each message as lost to whoever sent it. Compze never handles a kept tessage in any other way.
+
+**The harness takes A, and its answer is lost.**
+
+- **A's try fails, as a try whose outcome is unknown:** its handler's unit of work rolls back, A stays unhandled at the
+  head of its partition with its failed try recorded, and B waits behind it. Other partitions go on.
+- **Its next try asks the harness whether it took A** before giving it again: Cloyt's receipt check, which makes the
+  handoff idempotent, as with any outside work in a transactional handler.
+- **Nothing is held open between two tries:** no transaction, no handler, and, since Compze.Tessaging 0.52.3-alpha, none
+  of the 20 tries the inbox runs at once. Across a restart, the recovery scan enqueues A ahead of B, as their rows were
+  admitted.
+- **When the receipt can't be checked until the run comes back,** Cloyt takes the partition offline, in A's try or
+  elsewhere: A is kept at its partition's head, untried, with B behind it, until the partition is back.
+- **What keeps A ahead of B is A staying unhandled:** if the endpoint's retry policy gives up on A, A is marked failed
+  and B goes on. An endpoint for which that must never happen declares `RetryPolicy.RetryForever`, or takes the partition
+  offline before the policy gives up.
+- **A try holds a transaction while it runs,** the handoff included. Compze's handlers for outside work that run after a
+  short committed claim, the non-transactional at-least-once ones, keep no place in any order, so they can't serve here.
+
 ### The public API it would add
 
 ```csharp
