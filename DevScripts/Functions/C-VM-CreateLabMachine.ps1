@@ -51,6 +51,10 @@ function C-VM-CreateLabMachine {
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
     param(
+        #refactor: the lab machine is cloned from Deskmancer's virtual machine and credential, another fproj's lab, which
+        #   Deskmancer may change or delete: since 2026-12-15 it keeps none on the development machine, so -OnThisMachine
+        #   can create no lab machine there. Compze should keep a source of its own, such as an export of its lab
+        #   machine's 'baseline' checkpoint, and create from that.
         [string]$SourceMachine = 'Deskmancer-Win11-24H2',
         [string]$SourceCheckpoint = '24H2-baseline',
         [string]$SourceGuestCredentialPath = 'C:\DeskmancerVMLab\guest-credential.json',
