@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.24.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.32.1-alpha (was 0.32.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.24.0-alpha
 
 - **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,

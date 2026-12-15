@@ -4,11 +4,14 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.32.0-alpha
+## 0.32.1-alpha
 
 - The compiler analyzer that warns when a nested tevent interface is written without its whole nesting used about 99% less
   analyzer time in Compze's specification builds. Median time fell from 1.778 s to 0.020 s for Tessaging and from 0.331 s
   to 0.004 s for Teventive. The warning still points to the same references and the IDE offers the same fix.
+
+## 0.32.0-alpha
+
 - **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,
   simplifying extensions for another library. They are Compze.Internals.SystemBX 0.37.0-internal, which was
   Compze.Internals.SystemCE, and Compze.SystemBX 0.5.0-beta, which was Compze.SystemCE, with Compze.Unit 0.8.0 and the
