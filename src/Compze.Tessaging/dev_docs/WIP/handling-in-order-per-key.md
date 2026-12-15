@@ -712,7 +712,10 @@ Both hold with the design as it stands.
   a partition of its own, which never wait for another partition. Resume brings the delivery partition back online once
   its unit of work has committed, and Friday's message is the first handled.
 - **End, with messages still kept:** the application brings the partition back online, and the handlers, finding the
-  aigent ended, record each message as lost to whoever sent it. Compze never handles a kept tessage in any other way.
+  aigent ended, settle each message by what Cloyt knows of it (agentharness-facades, entry 10): one never given to the
+  harness is refused; one whose receipt proves it was taken is settled without a notice; one given and whose receipt
+  stays inconclusive is told to its sender as one that may not have reached the aigent. Each is then handled, so none is
+  given again. Compze never settles a kept tessage any other way.
 
 **The harness takes A, and its answer is lost.**
 
@@ -728,8 +731,50 @@ Both hold with the design as it stands.
 - **What keeps A ahead of B is A staying unhandled:** if the endpoint's retry policy gives up on A, A is marked failed
   and B goes on. An endpoint for which that must never happen declares `RetryPolicy.RetryForever`, or takes the partition
   offline before the policy gives up.
-- **A try holds a transaction while it runs,** the handoff included. Compze's handlers for outside work that run after a
-  short committed claim, the non-transactional at-least-once ones, keep no place in any order, so they can't serve here.
+- **A try holds a transaction while it runs,** the handoff included, until the handler's transaction times out. Compze's
+  handlers for outside work that run after a short committed claim, the non-transactional at-least-once ones, keep no
+  place in any order today, so they can't serve here. Cloyt's delivery step is such a handler today: the next section.
+
+### An at-least-once tommand keeping its place in its partition
+
+Not designed before agentharness-facades asked for it (entry 10): a handler whose outside work runs after a short
+committed claim, holding no transaction while it runs, that keeps its place at the head of its partition. So a harness
+call that stalls holds no transaction, and still holds up the tommands behind it.
+
+**What it is today.** A tommand of a non-transactional at-least-once handler (`RegisterNonTransactionalAtLeastOnceTommandHandlers`)
+never keeps a place in the order. Its try claims it in a unit of work that commits, runs the outside work with no
+transaction held, and records the outcome in another, as its registration's `TommandExecutionPolicy` says. Between two
+tries it leaves the line, as a scheduled tevent publication does, and takes a new place when it is due.
+
+**What keeping its place would take:**
+
+- **Its registration chooses whether it keeps its place,** with a `HandlingOrder` on its `TommandExecutionPolicy`, as a
+  transactional handler's registration does. `None` by default, as today: declaring a partitioner then changes no
+  existing at-least-once handler.
+- **The partitioner is asked about it,** so it takes every tessage that keeps its place: an `IAtLeastOnceTessage`, of
+  which `IExactlyOnceTessage` and `IAtLeastOnceTommand` are both kinds, in place of `IExactlyOnceTessage`.
+- **It holds its partition's place from its dispatch until it is handled or marked failed,** its waits between tries
+  included, as a transactional tessage does since Compze.Tessaging 0.52.3-alpha: it no longer leaves the line between
+  tries. A declined one holds the endpoint's order as a declined transactional one does.
+- **Its tries count against its registration's `MaximumConcurrentTries`,** and its waits against nothing, as today.
+
+**The guarantee, walked through:**
+
+- **In order within the partition: by the same rule of the line.** What changes is which tessages keep a place, not how
+  the line decides: a partition's tessage is dispatched only when none of its partition is ahead of it or executes.
+- **A harness call that stalls:** its registration's `CancelTryAfter` cancels the try, its failure is recorded, and its
+  retry policy decides. Meanwhile no transaction is held, and the tommands behind it in its partition wait.
+- **A restart during a try:** the tommand's inbox row is unhandled, so the recovery scan enqueues it in admission order,
+  ahead of the tommands behind it. The journal's claim left by the earlier process is superseded by the next try's
+  claim, as today, and the next try's `ITommandAttempt.PreviousAttemptWithoutOutcome` names the interrupted one: Cloyt's
+  handler checks its receipt first.
+- **Its partition goes offline during a try:** the outside work runs to its end; failed, the tommand is kept at its
+  partition's head, as a transactional one.
+- **What it can't give:** at-least-once outside work can run more than once, as today. The receipt check is what makes
+  Cloyt's handoff once.
+
+**The public API it would add:** a `HandlingOrder` on `TommandExecutionPolicy`, and the partitioner's parameter widened to
+`IAtLeastOnceTessage`. Decision 8.
 
 ### The public API it would add
 
@@ -808,6 +853,8 @@ Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
 6. **Offline partitions: the public API,** `IOrderingPartitions`, the application telling Compze. Recommended. On the
    same topic.
 7. **Offline partitions: whether to build them,** as the increment after order per key.
+8. **Whether an at-least-once tommand may keep its place in its partition,** as Cloyt's delivery step needs, with the
+   public API under "An at-least-once tommand keeping its place in its partition". Recommended.
 
 Found on the way, in today's code, each on a topic of its own:
 
