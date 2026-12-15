@@ -32,9 +32,9 @@ function C-VM-CreateLabMachine {
     The checkpoint of it to clone: one of a guest that was shut down, so the clone boots instead of resuming.
 
     .PARAMETER SourceGuestCredentialPath
-    The credential of the source guest's account, as Deskmancer's D-VM-SaveGuestCredential saves it on the machine that
-    runs this: JSON whose password is encrypted with that machine's DPAPI key (Import-LabGuestCredential says why). The
-    clone's guest has the same account, so the file is copied into the lab's folder.
+    The credential of the source guest's account, saved on the Hyper-V host with that host's DPAPI machine key.
+    See "Saving the source guest credential" in DevScripts/README.md. The clone has the same account, so creation
+    copies this file to guest-credential.json in the lab folder.
 
     .PARAMETER DotNetChannel
     The channel of the .NET runtime the guest gets, such as 11.0: the newest runtime of that channel installed on the
@@ -46,18 +46,15 @@ function C-VM-CreateLabMachine {
 
     .EXAMPLE
     C-VM-CreateLabMachine
-    Clones the baseline of Deskmancer's Windows 11 24H2 machine
+    Clones the 24H2-baseline checkpoint of Compze-LabSource-Win11-24H2 on the configured Hyper-V host.
     #>
     [CmdletBinding()]
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
     param(
-        #refactor: the lab machine is cloned from Deskmancer's virtual machine and credential, another fproj's lab, which
-        #   Deskmancer may change or delete: since 2026-12-15 it keeps none on the development machine, so -OnThisMachine
-        #   can create no lab machine there. Compze should keep a source of its own, such as an export of its lab
-        #   machine's 'baseline' checkpoint, and create from that.
-        [string]$SourceMachine = 'Deskmancer-Win11-24H2',
+        #refactor: the development machine has no source VM. Creating a lab machine there with -OnThisMachine needs one.
+        [string]$SourceMachine = 'Compze-LabSource-Win11-24H2',
         [string]$SourceCheckpoint = '24H2-baseline',
-        [string]$SourceGuestCredentialPath = 'C:\DeskmancerVMLab\guest-credential.json',
+        [string]$SourceGuestCredentialPath = 'C:\CompzeVMLab\source-guest-credential.json',
         [string]$DotNetChannel = (Get-TargetedDotNetChannel),
         [switch]$OnThisMachine
     )

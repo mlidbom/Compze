@@ -4,9 +4,9 @@ function Import-LabGuestCredential {
     The credential of the lab machine's guest account, which PowerShell Direct reaches the guest with
 
     .DESCRIPTION
-    Reads it from the lab's folder on this machine (Get-LabMachine), where C-VM-CreateLabMachine copied it from the
-    machine it cloned: Deskmancer's D-VM-SaveGuestCredential saves that one, as JSON whose password is encrypted with
-    this machine's DPAPI key, so it decrypts on this machine only.
+    C-VM-CreateLabMachine copies the source guest credential to the lab guest's credential path (Get-LabMachine).
+    Its JSON holds the account and a password encrypted with the Hyper-V host's DPAPI machine key.
+    See "Saving the source guest credential" in DevScripts/README.md.
 
     The machine's key, not a user's, as Export-Clixml would use: the C-VM-* commands run over WinRM on the Hyper-V host
     the lab's folder names (Get-ConfiguredHyperVHost, Invoke-LabCommandOnHyperVHost), and a WinRM session there can't
@@ -16,7 +16,7 @@ function Import-LabGuestCredential {
     #>
     $credentialPath = (Get-LabMachine).GuestCredentialPath
     if (-not (Test-Path -LiteralPath $credentialPath)) {
-        throw "The lab guest's credential is not at $credentialPath. C-VM-CreateLabMachine copies it there from Deskmancer's C:\DeskmancerVMLab\guest-credential.json, which Deskmancer's D-VM-SaveGuestCredential saves; copy that file there."
+        throw "The lab guest's credential is missing. Copy the source guest credential used by C-VM-CreateLabMachine (by default C:\CompzeVMLab\source-guest-credential.json on this Hyper-V host) to $credentialPath."
     }
     $saved = Get-Content -Raw -LiteralPath $credentialPath | ConvertFrom-Json
     $passwordBytes = [Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($saved.PasswordEncryptedForThisMachine), $null, [Security.Cryptography.DataProtectionScope]::LocalMachine)
