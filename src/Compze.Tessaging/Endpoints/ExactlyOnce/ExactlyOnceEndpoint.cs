@@ -102,6 +102,7 @@ public class ExactlyOnceEndpoint : Endpoint
       }
 
       this.Log().Info($"Endpoint '{Name}' ({Id}) handing itself over to the process that asks for it: {asker}");
+      ExpectASuccessorWithin(_processLock.HowLongTheSuccessorWaits);
       if(HandOverAtOnceIfStillStarting()) return;
       try
       {
