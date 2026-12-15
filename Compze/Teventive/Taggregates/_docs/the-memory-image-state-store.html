@@ -153,8 +153,7 @@ and on which thread: otherwise the store loads at its first use, on that use's t
 <p>In the domain database's tables, a row for each taggregate holds its class, by the name declared for it,
 and its snapshot:</p>
 <pre><code class="lang-csharp">containerBuilder.Registrar
-                .JSonAppConfigFileConfigurationParameterProvider()
-                .PgSqlDomainDatabase(&quot;Users&quot;)
+                .PgSqlDomainDatabase(&quot;Users&quot;, connectionString)
                 .PgSqlMemoryImageStateStoreSqlLayer()
                 .SystemTextJsonTaggregateSnapshotSerializer()
                 .MemoryImageStateStore(store =&gt; store
@@ -173,8 +172,7 @@ takes, and runs the batch on the database session that holds the lock. The conta
 the store's SQL layer, which registers <code>ITaggregateTables</code>: no store, and none of the application's taggregates.</p>
 <pre><code class="lang-csharp">IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
 containerBuilder.Registrar
-                .JSonAppConfigFileConfigurationParameterProvider()
-                .PgSqlDomainDatabase(&quot;Users&quot;)
+                .PgSqlDomainDatabase(&quot;Users&quot;, connectionString)
                 .PgSqlMemoryImageStateStoreSqlLayer();
 await using var container = containerBuilder.Build();
 

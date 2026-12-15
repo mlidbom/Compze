@@ -123,10 +123,11 @@ list interface it is declared as. It is written as it is, and its item types nee
 keeps its type, an array included.</li>
 </ul>
 <h2 id="composing-it">Composing it</h2>
-<pre><code class="lang-csharp">IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
+<pre><code class="lang-csharp">var connectionString = Environment.GetEnvironmentVariable(&quot;USERS_CONNECTION_STRING&quot;)
+                    ?? throw new InvalidOperationException(&quot;Set USERS_CONNECTION_STRING.&quot;);
+IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
 containerBuilder.Registrar
-                .JSonAppConfigFileConfigurationParameterProvider()
-                .PgSqlDomainDatabase(&quot;Users&quot;)
+                .PgSqlDomainDatabase(&quot;Users&quot;, connectionString)
                 .PgSqlTeventStoreSqlLayer()
                 .SystemTextJsonTeventStoreSerializer()
                 .RequireMappedTypesFromAssemblyContaining&lt;User&gt;()
@@ -136,9 +137,9 @@ containerBuilder.Registrar
 var container = containerBuilder.Build();
 </code></pre>
 <ul>
-<li><strong>The domain database</strong> holds the histories: here a PostgreSQL database, declared by the name of its connection
-string, <code>Users</code>, which <code>JSonAppConfigFileConfigurationParameterProvider()</code> reads from the <code>appSettings</code> section of
-<code>appsettings.json</code>, beside the tevent store's SQL layer for PostgreSQL, <code>PgSqlTeventStoreSqlLayer()</code>.
+<li><strong>The domain database</strong> holds the histories. Here the application reads the connection string from
+<code>USERS_CONNECTION_STRING</code> and passes it to <code>PgSqlDomainDatabase(&quot;Users&quot;, connectionString)</code>.
+<code>PgSqlTeventStoreSqlLayer()</code> registers the tevent store's SQL layer for PostgreSQL.
 Compze.Teventive.TeventStore.MicrosoftSql and .MySql have the layers for SQL Server and MySQL.
 <a href="../../../Tessaging/_docs/endpoints.html#the-environment">Endpoints</a> says more of the domain database.</li>
 <li><strong>The type-id interner</strong> stores each type identity once, in the domain database's tables, and the rows refer to it by a
