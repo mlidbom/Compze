@@ -73,14 +73,23 @@ static class ConsumerBuild
    /// that references the assembly compiled from <paramref name="code"/>; or, without <paramref name="inAnotherAssembly"/>, that<br/>
    /// compiling <paramref name="code"/> gives. Each as its id, and the code it is reported at: <c>CompzeTeventive0001 at IUserTevent.IRegistered</c>.
    /// </summary>
-   public static async Task<IReadOnlyList<string>> TeventStructureWarningsCompiling(string code, string? inAnotherAssembly)
+   public static async Task<IReadOnlyList<string>> TeventStructureWarningsCompiling(string code, string? inAnotherAssembly, bool referenceBuiltAssembly = false)
    {
       var (source, compilation) = inAnotherAssembly is null
                                      ? Compiled("Consumer", code)
-                                     : Compiled("ConsumersOtherAssembly", inAnotherAssembly, Compiled("Consumer", code).Compilation.ToMetadataReference());
+                                     : Compiled("ConsumersOtherAssembly", inAnotherAssembly, ReferenceTo(Compiled("Consumer", code).Compilation, referenceBuiltAssembly));
       return [..(await WarningsOf(compilation, reportSuppressed: false))
                 .Where(it => it.Id.StartsWith(WarningsOfTheTeventStructure, StringComparison.Ordinal))
                 .Select(it => $"{it.Id} at {TheCodeAt(it, source)}")];
+   }
+
+   static MetadataReference ReferenceTo(CSharpCompilation compilation, bool builtAssembly)
+   {
+      if(!builtAssembly) return compilation.ToMetadataReference();
+      using var image = new MemoryStream();
+      compilation.Emit(image, cancellationToken: TestContext.Current.CancellationToken).Success.Must().BeTrue();
+      image.Position = 0;
+      return MetadataReference.CreateFromStream(image);
    }
 
    /// <summary>
