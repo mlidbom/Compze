@@ -73,9 +73,9 @@ interface ITessagingSqlLayer
       Task<long> LockTheCounterOfAsync(EndpointId receiverId, CancellationToken cancellationToken);
 
       ///<summary>The highest write order, the tessage row's generated id, among the committed, unstranded dispatching rows that have no<br/>
-      /// sequence number, whatever their receiver: 0 when there are none. A locking read, so that a row whose transaction has yet<br/>
-      /// to end is waited for, not skipped: a round reads it first, in a statement of its own, so that every row written before the<br/>
-      /// bound was committed by the time the round reads the rows up to it.</summary>
+      /// sequence number, whatever their receiver: 0 when there are none. A round reads it in a statement of its own, before it reads<br/>
+      /// the rows up to it, so that a unit of work that committed before another wrote its rows is numbered no later than that one:<br/>
+      /// it had committed before the bound's row was written, so the read of the rows sees it.</summary>
       Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken);
 
       ///<summary>The committed, unstranded dispatching rows that have no sequence number, and whose write order is at most<br/>
