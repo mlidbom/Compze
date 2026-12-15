@@ -58,7 +58,23 @@ partial class Outbox
 
       ///<summary>A unit of work committed rows with no sequence number: a round is due. Once the numbering has stopped, the rows wait<br/>
       /// for the endpoint's next start.</summary>
-      internal void NoteACommit()
+      internal void NoteACommit() => HaveARoundRun();
+
+      ///<summary>Hands <paramref name="stream"/> what each round numbers for <paramref name="receiverId"/> from now on, and has a round run,<br/>
+      /// for what the endpoint's earlier processes left unnumbered.</summary>
+      internal void Register(EndpointId receiverId, TessagingConnection.ExactlyOnceDeliveryStream stream)
+      {
+         _rounds.Locked(it => it.Streams[receiverId] = stream);
+         HaveARoundRun();
+      }
+
+      internal void Unregister(EndpointId receiverId, TessagingConnection.ExactlyOnceDeliveryStream stream) =>
+         _rounds.Locked(it =>
+         {
+            if(it.Streams.TryGetValue(receiverId, out var registered) && registered == stream) it.Streams.Remove(receiverId);
+         });
+
+      void HaveARoundRun()
       {
          if(_rounds.Locked(it =>
          {
@@ -67,20 +83,6 @@ partial class Outbox
             return true;
          })) _wake.Set();
       }
-
-      ///<summary>Hands <paramref name="stream"/> what each round numbers for <paramref name="receiverId"/> from now on, and has a round run,<br/>
-      /// for what the endpoint's earlier processes left unnumbered.</summary>
-      internal void Register(EndpointId receiverId, TessagingConnection.ExactlyOnceDeliveryStream stream)
-      {
-         _rounds.Locked(it => it.Streams[receiverId] = stream);
-         NoteACommit();
-      }
-
-      internal void Unregister(EndpointId receiverId, TessagingConnection.ExactlyOnceDeliveryStream stream) =>
-         _rounds.Locked(it =>
-         {
-            if(it.Streams.TryGetValue(receiverId, out var registered) && registered == stream) it.Streams.Remove(receiverId);
-         });
 
       void DueOneUnder(Rounds rounds)
       {
