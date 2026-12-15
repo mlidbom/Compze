@@ -733,6 +733,9 @@ Both hold with the design as it stands.
 
 ### The public API it would add
 
+As compiling code, with its full doc comments, on the branch `in-order-per-key-prototype`:
+`src/Compze.Tessaging/TessageBus/IOrderingPartitions.cs` (commit 20d343255). Not implemented there. In short:
+
 ```csharp
 namespace Compze.Tessaging.TessageBus;
 
@@ -759,6 +762,8 @@ public interface IOrderingPartitions
 - **It takes effect at once, also in a unit of work.** An application that changes its offline state in a unit of work
   tells Compze once it has committed, with `IUnitOfWorkResolver.OnCommittedSuccessfully`. A try dispatched between the
   commit and the call is a try under way as the partition goes offline.
+- **Telling it what it already holds changes nothing:** an application can tell Compze its state, as at a start, without
+  tracking what it told before.
 - **Nothing else changes:** `PartitionTheHandlingOrderBy` and `OrderingPartitionId` are as above.
 
 ### Building it
@@ -800,7 +805,8 @@ Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
    handling order"), released in Compze.Tessaging 0.53.0-alpha.
 5. **Offline partitions: does a declined tessage wait for an offline partition's tessages?** Settled: no, they're out
    of the line while offline. Magnus, on topic `22e016eb8fc74777a2a08731cc9d460d`, 2026-12-15: "agreed".
-6. **Offline partitions: the public API,** the application telling Compze. On the same topic, once 5 is answered.
+6. **Offline partitions: the public API,** `IOrderingPartitions`, the application telling Compze. Recommended. On the
+   same topic.
 7. **Offline partitions: whether to build them,** as the increment after order per key.
 
 Found on the way, in today's code, each on a topic of its own:
