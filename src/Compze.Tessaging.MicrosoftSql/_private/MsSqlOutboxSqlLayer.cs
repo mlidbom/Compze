@@ -18,27 +18,25 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
 
-   public IReadOnlyDictionary<EndpointId, long> SaveTessage(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
+   public void SaveTessage(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
       _connectionFactory.UseCommand(command => TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId).ExecuteNonQuery());
-      return new Dictionary<EndpointId, long>();
    }
 
-   public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
+   public async Task SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
       cancellationToken.ThrowIfCancellationRequested();
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
       await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessageAndItsDispatchingRows(command, tessageWithReceivers, internedTypeId).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
-      return new Dictionary<EndpointId, long>();
    }
 
-   ///<summary>The insert of the tessage row, and of one dispatching row for each receiver, with no sequence number: the receiver's<br/>
-   /// delivery stream numbers it once it is committed.</summary>
+   ///<summary>The insert of the tessage row, and of one dispatching row for each receiver, with no sequence number: the outbox's<br/>
+   /// numbering numbers it once it is committed.</summary>
    SqlCommand TheInsertOfTheTessageAndItsDispatchingRows(SqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId)
    {
       command

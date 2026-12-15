@@ -81,8 +81,6 @@ class TessagingRouter : ITessagingRouter, IDisposable
    //Multi-entry, deliberately: several live endpoints advertising one typermedia type is a diagnosable send-time condition
    //(MultipleHandlersForTypermediaTypeException), never a rebuild failure and never a silent pick.
    readonly Dictionary<Type, List<TessagingConnection>> _typermediaHandlerRoutes = new();
-   readonly List<(Type TeventType, TessagingConnection Connection)> _teventSubscriberRoutes = [];
-   readonly Dictionary<Type, IReadOnlyList<TessagingConnection>> _teventSubscriberRouteCache = new();
 
    TessagingRouter(ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance, ITaskRunner taskRunner, FatalFailures fatalFailures)
    {
@@ -379,8 +377,6 @@ class TessagingRouter : ITessagingRouter, IDisposable
    {
       _tommandHandlerRoutes.Clear();
       _typermediaHandlerRoutes.Clear();
-      _teventSubscriberRoutes.Clear();
-      _teventSubscriberRouteCache.Clear();
       foreach(var connection in _connections.Values)
          RegisterRoutes(connection);
    }
@@ -393,11 +389,8 @@ class TessagingRouter : ITessagingRouter, IDisposable
    void RegisterRoutes(TessagingConnection connection)
    {
       var advertisement = new ResolvedAdvertisement(connection.EndpointInformation, _typeMap);
-      advertisement.TeventSubscriptions.ForEach(subscription => _teventSubscriberRoutes.Add((subscription, connection)));
       advertisement.TypermediaTommands.Concat(advertisement.Tueries).ForEach(typermediaType => _typermediaHandlerRoutes.GetOrAdd(typermediaType, () => []).Add(connection));
       advertisement.DurableTommands.ForEach(tommandType => _tommandHandlerRoutes.Add(tommandType, connection));
-
-      _teventSubscriberRouteCache.Clear();
    }
 
    //Update, not Read, deliberately: waiters must wake to observe the stop - their conditions' lookups assert against it, which
@@ -421,26 +414,6 @@ class TessagingRouter : ITessagingRouter, IDisposable
          return _typermediaHandlerRoutes.TryGetValue(tessageType, out var connections)
                    ? (IReadOnlyList<TypermediaRoute>)[..connections.Select(connection => new TypermediaRoute(connection.EndpointInformation.Id, connection.RemoteAddress))]
                    : [];
-      });
-
-   public ITessagingInboxConnection? LiveConnectionToHandlerForACommittedTommand(Type tommandType) =>
-      _monitor.Read(() => _stopped ? null : _tommandHandlerRoutes.GetValueOrDefault(tommandType));
-
-   //Read despite the cache fill below: this monitor's read lock is exclusive, so the fill is safe, and a cache fill changes no
-   //state a condition wait watches, so it must not wake the waiters the way an update-lock release would.
-   public IReadOnlyList<ITessagingInboxConnection> SubscriberConnectionsForACommittedTevent(IPublisherTevent<IRemotableTevent> wrappedTevent) =>
-      _monitor.Read(() =>
-      {
-         if(_stopped) return [];
-         var wrapperTeventType = wrappedTevent.GetType();
-         if(_teventSubscriberRouteCache.TryGetValue(wrapperTeventType, out var cached)) return cached;
-
-         cached = [.._teventSubscriberRoutes
-                    .Where(route => route.TeventType.IsInstanceOfType(wrappedTevent))
-                    .Select(route => route.Connection)
-                    .Distinct()]; //An endpoint is one subscriber however many of its advertised subscriptions match: it receives the tevent once and its own registry fans out to every matching handler.
-         _teventSubscriberRouteCache[wrapperTeventType] = cached;
-         return cached;
       });
 
    //The condition may call this router's own lookups: the monitor is reentrant, and the condition always runs on the thread

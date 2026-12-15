@@ -12,6 +12,7 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageBus._internal;
+using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
@@ -59,8 +60,9 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
 
       var sendersOutbox = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IOutboxSqlLayer>();
       await sendersOutbox.InitAsync();
-      var sequenceNumbersTheOutboxAssigned = await TransactionScopeBX.ExecuteAsync(() => sendersOutbox.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(serializedTommand, tommandTypeId, tommand.Id, [ReceiverDeclaration.Id]), CancellationToken.None));
-      sequenceNumbersTheOutboxAssigned[ReceiverDeclaration.Id].Must().Be(1L);
+      await TransactionScopeBX.ExecuteAsync(() => sendersOutbox.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(serializedTommand, tommandTypeId, tommand.Id, [ReceiverDeclaration.Id]), CancellationToken.None));
+      var whatTheOutboxNumbered = await _sender.ServiceLocator.Resolve<Outbox.ITessageStorage>().NumberTheCommittedAsync(most: 10, CancellationToken.None);
+      whatTheOutboxNumbered.Single().Tessage.DeliveryStreamSequenceNumber.Must().Be(1L);
 
       var receiversInbox = _receiver.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
       await receiversInbox.InitAsync();

@@ -39,15 +39,14 @@ partial class Outbox
       public TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId dedupId) =>
          TransportTessage.OutGoing.Create(tessage, dedupId, _typeMap, _serializer);
 
-      public IReadOnlyDictionary<EndpointId, long> SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds)
+      public void SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds)
       {
          using var save = new TransactionScope();
-         var sequences = _sqlLayer.SaveTessage(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds));
+         _sqlLayer.SaveTessage(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds));
          save.Complete();
-         return sequences;
       }
 
-      public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds) =>
+      public async Task SaveTessageAsync(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds) =>
          await TransactionScopeBX.ExecuteAsync(async () => await _sqlLayer.SaveTessageAsync(new ITessagingSqlLayer.OutboxTessageWithReceivers(tessage.Body, tessage.Type, tessage.TessageId, receiverEndpointIds), CancellationToken.None).caf()).caf();
 
       public async Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken) =>
@@ -102,26 +101,24 @@ partial class Outbox
       public async Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken) =>
          await _sqlLayer.StrandUndeliveredTessagesAsync(endpointId, tessageIds, cancellationToken).caf();
 
-      ///<summary>The row of the counters' table whose lock a numbering takes first, so that the outbox's numberings run one after<br/>
-      /// another, in this process and any other of the endpoint's.</summary>
-      static readonly EndpointId TheNumberingsLock = new(new Guid("5e9a7c1e-0b4f-4d55-9a37-1c0f6a2b8d01"));
+      ///<summary>The row of the counters' table whose lock a round of the numbering takes first, so that the rounds run one at a<br/>
+      /// time, in this process and any other of the endpoint's. No receiver has its id.</summary>
+      static readonly EndpointId TheLockOfTheRounds = new(new Guid("5e9a7c1e-0b4f-4d55-9a37-1c0f6a2b8d01"));
 
-      public async Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken) =>
+      public async Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken) =>
          await TransactionScopeBX.ExecuteAsync(async () =>
          {
-            await _sqlLayer.LockTheCounterOfAsync(TheNumberingsLock, cancellationToken).caf();
-            //The bound in a statement of its own, before the rows: every row written before the bound's was committed when the bound was
-            //read, so a unit of work that committed before another wrote its rows is numbered no later than that one.
+            await _sqlLayer.LockTheCounterOfAsync(TheLockOfTheRounds, cancellationToken).caf();
             var bound = await _sqlLayer.GetTheBoundOfTheUnnumberedAsync(cancellationToken).caf();
-            if(bound == 0) return (IReadOnlyList<(EndpointId, ITessagingSqlLayer.UndeliveredTessage)>)[];
+            if(bound == 0) return (IReadOnlyList<(EndpointId, TransportTessage.OutGoing)>)[];
             var unnumbered = await _sqlLayer.GetTheUnnumberedUpToAsync(bound, most, cancellationToken).caf();
-            var numbered = new List<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>();
-            //Each receiver's counter in the order of the receivers' ids: the one order in which every numbering locks them.
+            var numbered = new List<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>();
+            //Each receiver's counter in the order of the receivers' ids: the one order every round locks them in.
             foreach(var ofAReceiver in unnumbered.GroupBy(it => it.ReceiverId).OrderBy(it => it.Key.Value))
             {
                var lastAssigned = await _sqlLayer.LockTheCounterOfAsync(ofAReceiver.Key, cancellationToken).caf();
-               var itsNumbered = ofAReceiver.Select((it, index) => new ITessagingSqlLayer.UndeliveredTessage(it.Tessage.TessageId, lastAssigned + 1 + index, it.Tessage.TypeId, it.Tessage.SerializedTessage)).ToList();
-               await _sqlLayer.NumberAsync(ofAReceiver.Key, [..itsNumbered.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber!.Value))], lastAssigned + itsNumbered.Count, cancellationToken).caf();
+               var itsNumbered = ofAReceiver.Select((it, index) => new TransportTessage.OutGoing(it.TypeId, it.SerializedTessage, it.TessageId, lastAssigned + 1 + index)).ToList();
+               await _sqlLayer.NumberAsync(ofAReceiver.Key, [..itsNumbered.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber._assert().NotNull().Value))], lastAssigned + itsNumbered.Count, cancellationToken).caf();
                numbered.AddRange(itsNumbered.Select(it => (ofAReceiver.Key, it)));
             }
             return numbered;

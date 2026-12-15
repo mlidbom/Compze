@@ -13,9 +13,9 @@ partial class TessagingConnection
 {
    ///<summary>The connection's exactly-once delivery stream: the durable, head-of-line send queue backed by the outbox's storage.<br/>
    /// The queue is keyed and ordered by each tessage's delivery stream sequence number (see <see cref="Compze.Tessaging._internal.Transport.DeliveryStreamPosition"/>),<br/>
-   /// so the send order is the pair's stream order by construction — whatever order commit hooks and the recovery backlog load<br/>
-   /// happened to enqueue in, and with the one legitimate double-enqueue (a commit hook racing the backlog load) collapsing to a<br/>
-   /// single entry. The loop delivers the run of consecutive tessages at the head of the line in one exchange, and looks past it<br/>
+   /// so the send order is the pair's stream order by construction — whatever order the outbox's numbering and the recovery<br/>
+   /// backlog load happened to enqueue in, and with the one legitimate double-enqueue (a round of the numbering racing the backlog<br/>
+   /// load) collapsing to a single entry. The loop delivers the run of consecutive tessages at the head of the line in one exchange, and looks past it<br/>
    /// only once it is delivered and acknowledged, retrying a failed delivery with backoff; the storage bookkeeping (delivered / failed) and the recovery at start — reloading the<br/>
    /// endpoint's undelivered backlog — are what make the guarantee and the ordering survive restarts<br/>
    /// (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>). A connection carries this stream exactly when the endpoint<br/>
@@ -84,8 +84,8 @@ partial class TessagingConnection
          {
             if(queue.TryGetValue(sequenceNumber, out var alreadyQueued))
             {
-               //One sequence number is one tessage - the outbox save assigned it exactly once - so a second offer can only be
-               //the same tessage arriving through the other enqueue path (commit hook vs recovery backlog load).
+               //One sequence number is one tessage - the outbox's numbering assigned it exactly once - so a second offer can only be
+               //the same tessage arriving through the other enqueue path (a round of the numbering vs the recovery backlog load).
                State.Assert(alreadyQueued.TessageId == transportTessage.TessageId);
                return;
             }
@@ -99,8 +99,8 @@ partial class TessagingConnection
       {
          //The router still holds its monitor. A visible route has already registered its backlog as work in flight.
          _connection._tessagesInFlightTracker.BeganLoadingExactlyOnceBacklog();
-         //wip: the counter-lock study's prototype: registered before the backlog loads, so that what the numbering numbers from now on reaches
-         //   the queue, and what it numbered before is in the backlog.
+         //Registered before the backlog loads, so that what the outbox's numbering numbers from now on reaches the queue, and what it
+         //numbered before is in the backlog.
          _registeredFor = _connection.EndpointInformation.Id;
          _numbering.Register(_registeredFor, this);
          try { _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"ExactlyOnceDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop, ThreadPriority.BelowNormal); }
@@ -116,7 +116,8 @@ partial class TessagingConnection
 
       //In-order delivery survives recovery: each backlog tessage re-enters the queue at its delivery stream sequence number,
       //so the send loop leads with the oldest undelivered tessage again - the sequence-keyed queue makes the enqueue order,
-      //including a commit hook racing this load, irrelevant. The stored body goes out as it is, never deserialized here: this
+      //including a round of the outbox's numbering racing this load, irrelevant. A row the numbering has yet to number is not in
+      //the backlog: the round the registration has run hands it over. The stored body goes out as it is, never deserialized here: this
       //process may no longer read a body that its receiver reads.
       void LoadUndeliveredTessages()
       {
@@ -132,7 +133,7 @@ partial class TessagingConnection
          foreach(var undeliveredTessage in undelivered.Where(it => it.DeliveryStreamSequenceNumber != null))
          {
             _connection._cancellationSource.Token.ThrowIfCancellationRequested();
-            _connection.EnqueueForExactlyOnceDelivery(new TransportTessage.OutGoing(undeliveredTessage.TypeId, undeliveredTessage.SerializedTessage, undeliveredTessage.TessageId, undeliveredTessage.DeliveryStreamSequenceNumber));
+            Enqueue(new TransportTessage.OutGoing(undeliveredTessage.TypeId, undeliveredTessage.SerializedTessage, undeliveredTessage.TessageId, undeliveredTessage.DeliveryStreamSequenceNumber));
          }
       }
 

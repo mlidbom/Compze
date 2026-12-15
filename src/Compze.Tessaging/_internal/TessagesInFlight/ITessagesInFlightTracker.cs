@@ -27,6 +27,14 @@ interface ITessagesInFlightTracker
     ///<summary>Ends the count for a backlog whose rows were queued, or whose load stopped early.</summary>
     void FinishedLoadingExactlyOnceBacklog();
 
+    ///<summary>A unit of work committed exactly-once tessages, or a delivery stream started: a round of the outbox's numbering is due,<br/>
+    /// to give committed rows their sequence numbers and hand them to the streams. In flight until it has run<br/>
+    /// (<see cref="OutboxNumberingRan"/>), or the numbering stopped first.</summary>
+    void OutboxNumberingDue();
+
+    ///<summary>The round that <see cref="OutboxNumberingDue"/> counted has run, or the numbering stopped before it did.</summary>
+    void OutboxNumberingRan();
+
     ///<summary>The best-effort tier queued <paramref name="transportTessage"/> for <paramref name="remoteEndpointId"/>: in flight<br/>
     /// until that endpoint has handled it (<see cref="DoneWith"/>), or the tier dropped it (<see cref="DroppedBeforeDelivery"/>).</summary>
     void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId);

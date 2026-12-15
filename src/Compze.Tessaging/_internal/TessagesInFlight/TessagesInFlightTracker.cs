@@ -50,12 +50,14 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       }
       catch(AwaitingConditionTimeoutException e)
       {
-         throw _implementation.Read(it => new AwaitNoTessagesInFlightTimeoutException(innerException: e, tessagesInFlight: it.GetTessagesInFlight(), pendingObservations: it.GetPendingObservations(), backlogsBeingLoaded: it.BacklogsBeingLoaded));
+         throw _implementation.Read(it => new AwaitNoTessagesInFlightTimeoutException(innerException: e, tessagesInFlight: it.GetTessagesInFlight(), pendingObservations: it.GetPendingObservations(), backlogsBeingLoaded: it.BacklogsBeingLoaded, outboxNumberingsDue: it.OutboxNumberingsDue));
       }
    }
 
    public void BeganLoadingExactlyOnceBacklog() => _implementation.Update(it => it.BacklogsBeingLoaded++);
    public void FinishedLoadingExactlyOnceBacklog() => _implementation.Update(it => it.BacklogsBeingLoaded--);
+   public void OutboxNumberingDue() => _implementation.Update(it => it.OutboxNumberingsDue++);
+   public void OutboxNumberingRan() => _implementation.Update(it => it.OutboxNumberingsDue--);
 
    public void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) =>
       _implementation.Update(it => it.QueuedForBestEffortDelivery(transportTessage, remoteEndpointId));
@@ -166,6 +168,7 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       readonly Dictionary<TessageId, InFlightTessage> _trackedTessages = [];
 
       internal int BacklogsBeingLoaded;
+      internal int OutboxNumberingsDue;
       readonly Dictionary<Type, int> _pendingObservationsByWrapperTeventType = [];
 
       readonly List<HandlingFailure> _handlingFailuresNotAwaited = [];
@@ -227,6 +230,7 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       }
 
       internal bool NoTessagesInFlight() => BacklogsBeingLoaded == 0
+                                         && OutboxNumberingsDue == 0
                                          && _pendingObservationsByWrapperTeventType.Count == 0
                                          && !_trackedTessages.Values.Any(it => it.IsInFlight);
 

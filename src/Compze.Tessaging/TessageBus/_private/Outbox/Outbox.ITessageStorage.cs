@@ -14,12 +14,12 @@ partial class Outbox
       TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId dedupId);
 
       ///<summary>Persists <paramref name="tessage"/> with one dispatching row per receiver, in the ambient transaction, on the calling<br/>
-      /// thread — see <see cref="ITessagingSqlLayer.IOutboxSqlLayer.SaveTessage"/>. Returns each receiver's assigned sequence number, at<br/>
-      /// which the tessage is delivered on that receiver's exactly-once stream.</summary>
-      IReadOnlyDictionary<EndpointId, long> SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds);
+      /// thread, with no sequence number: <see cref="NumberTheCommittedAsync"/> gives the rows theirs once they are committed — see<br/>
+      /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.SaveTessage"/>.</summary>
+      void SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds);
 
       ///<summary>The asynchronous form of <see cref="SaveTessage"/>, for the writes an asynchronous unit of work makes just before it commits.</summary>
-      Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds);
+      Task SaveTessageAsync(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> receiverEndpointIds);
 
       ///<summary>The delivery attempt's declared predecessor — see<br/>
       /// <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeliveryStreamPredecessorSequenceNumberAsync"/>.</summary>
@@ -33,9 +33,9 @@ partial class Outbox
       Task RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
       Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId receiverId, Exception? exception, CancellationToken cancellationToken);
 
-      ///<summary>The endpoint's recovery backlog: every tessage bound to it and not yet received, in send order. Stranded<br/>
-      /// tessages are excluded — a stranded tessage awaits explicit resolution<br/>
-      /// (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>), never delivery.</summary>
+      ///<summary>Every tessage bound to <paramref name="endpointId"/> and not yet received: the numbered ones, its recovery backlog, in<br/>
+      /// the order of their sequence numbers, and those the numbering has yet to number. Stranded tessages are excluded — a stranded<br/>
+      /// tessage awaits explicit resolution (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>), never delivery.</summary>
       Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken);
 
       ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded: kept and visible, but<br/>
@@ -43,12 +43,12 @@ partial class Outbox
       /// receiver's shrunk advertisement no longer serves its type.</summary>
       Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
-      ///<summary>The outbox's numbering, in one transaction: gives the committed rows that have no sequence number theirs in their<br/>
-      /// receivers' streams, in the order they were written, up to a bound read first, at most <paramref name="most"/>. Answers the<br/>
-      /// rows it numbered, in that order.</summary>
-      //wip: the numbering of the counter-lock study, src/Compze.Tessaging/dev_docs/WIP/taking-a-pairs-sequence-from-its-committed-rows.md
-      //   on its branch. A prototype, not for main.
-      Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken);
+      ///<summary>One round of the outbox's numbering, in a transaction of its own: gives at most <paramref name="most"/> of the committed<br/>
+      /// dispatching rows that have no sequence number theirs in their receivers' delivery streams, in the order the rows were<br/>
+      /// written. Answers each tessage it numbered as the wire carries it, at its sequence number, with its receiver.</summary>
+      ///<remarks>The rounds of all the endpoint's processes run one at a time, and each takes the rows written up to a bound it reads<br/>
+      /// first: a unit of work that committed before another wrote its rows is numbered before it, in every receiver's stream.</remarks>
+      Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken);
 
       Task StartAsync();
    }

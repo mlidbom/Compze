@@ -52,7 +52,7 @@ partial class MsSqlOutboxSqlLayer
                                                        .ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf(),
                       System.Globalization.CultureInfo.InvariantCulture);
 
-   public async Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> GetTheUnnumberedUpToAsync(long bound, int most, CancellationToken cancellationToken)
+   public async Task<IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage>> GetTheUnnumberedUpToAsync(long bound, int most, CancellationToken cancellationToken)
    {
       var raw = await _connectionFactory.ReadRowsAsync(
          command => _ = command.SetCommandText(
@@ -71,7 +71,7 @@ partial class MsSqlOutboxSqlLayer
                                .AddParameter("Most", most),
          reader => (TessageId: new TessageId(reader.GetGuid(0)), TypeId: reader.GetInt32(1), Body: reader.GetString(2), ReceiverId: new EndpointId(reader.GetGuid(3))),
          cancellationToken).caf();
-      return [..raw.Select(row => (row.ReceiverId, new ITessagingSqlLayer.UndeliveredTessage(row.TessageId, null, _typeIdInterner.GetTypeId(row.TypeId), row.Body)))];
+      return [..raw.Select(row => new ITessagingSqlLayer.UnnumberedTessage(row.ReceiverId, row.TessageId, _typeIdInterner.GetTypeId(row.TypeId), row.Body))];
    }
 
    ///<remarks>One statement whatever the count, with the numbers as a JSON array: SQL Server compiles a command's text before it runs it, and a<br/>

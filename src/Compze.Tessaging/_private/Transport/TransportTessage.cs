@@ -77,8 +77,8 @@ static class TransportTessage
       internal readonly string Body;
       internal readonly TransportTessageType TessageTypeEnum;
 
-      ///<summary>The tessage's sequence number in the sender-receiver pair's delivery stream, assigned by the outbox save<br/>
-      /// (see <see cref="DeliveryStreamPosition"/>): the exactly-once send queue's ordering key, and what the wire envelope<br/>
+      ///<summary>The tessage's sequence number in the sender-receiver pair's delivery stream, assigned by the outbox's numbering<br/>
+      /// once the unit of work that saved it has committed (see <see cref="DeliveryStreamPosition"/>): the exactly-once send queue's ordering key, and what the wire envelope<br/>
       /// carries to the receiver's inbox. Null on the best-effort tier, which has no delivery stream sequence.</summary>
       internal readonly long? DeliveryStreamSequenceNumber;
 
@@ -87,8 +87,6 @@ static class TransportTessage
          var body = serializer.SerializeTessage(tessage);
          return new OutGoing(typeMap.GetId(tessage.GetType()), body, dedupId);
       }
-
-      internal OutGoing AtSequence(long sequence) => new(Type, Body, TessageId, sequence);
 
       internal OutGoing(TypeId typeId, string body, TessageId tessageId, long? deliveryStreamSequenceNumber = null)
       {

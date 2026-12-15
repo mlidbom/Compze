@@ -28,15 +28,13 @@ interface ITessagingSqlLayer
       ///<summary>Persists the tessage with one dispatching row per receiver, bound at save: a tevent's remembered subscribers,<br/>
       /// a tommand's one resolved receiver. Every tessage between a sender and a receiver thereby rides that pair's single<br/>
       /// ordered, receiver-deduped delivery stream — what makes exactly-once in-order hold by construction.<br/>
-      /// Each dispatching row is assigned its <see cref="DeliveryStreamPosition"/> sequence number here, in the caller's save<br/>
-      /// transaction, from the pair's counter row (<see cref="OutboxDeliveryStreamCountersSchemaStrings"/>) — whose lock<br/>
-      /// serializes the pair's commits, so sequence order is commit order. Returns each receiver's assigned sequence number,<br/>
-      /// which the commit hook hands the connection's delivery stream and the wire envelope carries to the receiver's inbox.</summary>
-      Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken);
+      /// The rows have no <see cref="DeliveryStreamPosition"/> sequence number: the outbox's numbering gives them theirs once the<br/>
+      /// caller's transaction has committed (<see cref="NumberAsync"/>). So the save takes no lock that another save waits for.</summary>
+      Task SaveTessageAsync(OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken);
 
       ///<summary>The synchronous form of <see cref="SaveTessageAsync"/>, for a synchronous publish or send: the same rows, in the caller's<br/>
       /// save transaction, written by synchronous commands on the calling thread, each one statement.</summary>
-      IReadOnlyDictionary<EndpointId, long> SaveTessage(OutboxTessageWithReceivers tessageWithReceivers);
+      void SaveTessage(OutboxTessageWithReceivers tessageWithReceivers);
 
       ///<summary>The declared predecessor for a delivery attempt of the dispatching row at <paramref name="sequenceNumber"/><br/>
       /// bound to <paramref name="receiverId"/>: the pair's largest lower sequence number that is still deliverable or already<br/>
@@ -57,10 +55,10 @@ interface ITessagingSqlLayer
 
       Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, CancellationToken cancellationToken);
 
-      ///<summary>The endpoint's recovery backlog: every tessage bound to <paramref name="endpointId"/> and not yet received,<br/>
-      /// in the pair's delivery stream sequence order — which is commit order, so recovery re-establishes in-order delivery.<br/>
-      /// Stranded tessages are excluded — a stranded tommand waits for explicit resolution<br/>
-      /// (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>), never for delivery.</summary>
+      ///<summary>Every tessage bound to <paramref name="endpointId"/> and not yet received: those the outbox's numbering has numbered,<br/>
+      /// the endpoint's recovery backlog, in the pair's delivery stream sequence order, so that recovery re-establishes in-order<br/>
+      /// delivery; and those it has yet to number, with no sequence number. Stranded tessages are excluded — a stranded tommand<br/>
+      /// waits for explicit resolution (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>), never for delivery.</summary>
       Task<IReadOnlyList<UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken);
 
       ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded: kept and visible, but<br/>
@@ -69,20 +67,20 @@ interface ITessagingSqlLayer
       /// (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>). Runs in the caller's ambient transaction.</summary>
       Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
-      //wip: the numbering of the counter-lock study, src/Compze.Tessaging/dev_docs/WIP/taking-a-pairs-sequence-from-its-committed-rows.md
-      //   on its branch. A prototype, not for main.
-
       ///<summary>Locks the counter row of the stream to <paramref name="receiverId"/>, creating it if it has none, to the end of the<br/>
-      /// caller's transaction, and answers the last sequence number it assigned.</summary>
+      /// caller's transaction, and answers the last sequence number it assigned. A round of the outbox's numbering locks the counters<br/>
+      /// it advances; saves never do.</summary>
       Task<long> LockTheCounterOfAsync(EndpointId receiverId, CancellationToken cancellationToken);
 
       ///<summary>The highest write order, the tessage row's generated id, among the committed, unstranded dispatching rows that have no<br/>
-      /// sequence number, whatever their receiver: 0 when there are none.</summary>
+      /// sequence number, whatever their receiver: 0 when there are none. A locking read, so that a row whose transaction has yet<br/>
+      /// to end is waited for, not skipped: a round reads it first, in a statement of its own, so that every row written before the<br/>
+      /// bound was committed by the time the round reads the rows up to it.</summary>
       Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken);
 
       ///<summary>The committed, unstranded dispatching rows that have no sequence number, and whose write order is at most<br/>
       /// <paramref name="bound"/>, in write order, and a tessage's rows in the order of their receivers' ids, at most <paramref name="most"/>.</summary>
-      Task<IReadOnlyList<(EndpointId ReceiverId, UndeliveredTessage Tessage)>> GetTheUnnumberedUpToAsync(long bound, int most, CancellationToken cancellationToken);
+      Task<IReadOnlyList<UnnumberedTessage>> GetTheUnnumberedUpToAsync(long bound, int most, CancellationToken cancellationToken);
 
       ///<summary>Gives each of <paramref name="numbers"/>' tessages its sequence number in the stream to <paramref name="receiverId"/>, and<br/>
       /// sets the counter row's last assigned sequence number to <paramref name="lastAssigned"/>.</summary>
@@ -223,10 +221,8 @@ interface ITessagingSqlLayer
       internal TypeId TypeId { get; } = typeId;
       internal TessageId TessageId { get; } = tessageId;
 
-      ///<summary>The bound receivers, in one deterministic order (by <see cref="EndpointId"/>): every save locks its receivers'<br/>
-      /// delivery stream counter rows in this order, so two concurrent saves to overlapping receiver sets can never deadlock<br/>
-      /// on each other's counter rows.</summary>
-      internal IReadOnlyList<EndpointId> ReceiverEndpointIds { get; } = [.. receiverEndpointIds.OrderBy(endpointId => endpointId.Value)];
+      ///<summary>The bound receivers.</summary>
+      internal IReadOnlyList<EndpointId> ReceiverEndpointIds { get; } = [.. receiverEndpointIds];
    }
 
    ///<summary>One tessage the outbox still owes delivery of, as loaded into a connection's recovery backlog: exactly what<br/>
@@ -235,8 +231,17 @@ interface ITessagingSqlLayer
    public class UndeliveredTessage(TessageId tessageId, long? deliveryStreamSequenceNumber, TypeId typeId, string serializedTessage)
    {
       internal TessageId TessageId { get; } = tessageId;
-      ///<summary>Null for a row the delivery stream has not numbered yet.</summary>
+      ///<summary>Null for a row the outbox's numbering has yet to number.</summary>
       internal long? DeliveryStreamSequenceNumber { get; } = deliveryStreamSequenceNumber;
+      internal TypeId TypeId { get; } = typeId;
+      internal string SerializedTessage { get; } = serializedTessage;
+   }
+
+   ///<summary>One committed dispatching row the outbox's numbering has yet to number: the tessage, and the receiver it is bound to.</summary>
+   public class UnnumberedTessage(EndpointId receiverId, TessageId tessageId, TypeId typeId, string serializedTessage)
+   {
+      internal EndpointId ReceiverId { get; } = receiverId;
+      internal TessageId TessageId { get; } = tessageId;
       internal TypeId TypeId { get; } = typeId;
       internal string SerializedTessage { get; } = serializedTessage;
    }
@@ -447,9 +452,8 @@ interface ITessagingSqlLayer
    }
 
    ///<summary>The outbox's per-receiver delivery stream counters: one row per receiver peer, holding the last sequence number<br/>
-   /// assigned in that pair's delivery stream. <see cref="IOutboxSqlLayer.SaveTessageAsync"/> increments it inside the save<br/>
-   /// transaction to assign each dispatching row its <see cref="OutboxTessageDispatchingTableSchemaStrings.DeliveryStreamSequenceNumber"/>;<br/>
-   /// the counter row's lock is what serializes the pair's commits, making sequence order commit order.</summary>
+   /// assigned in that pair's delivery stream. A round of the outbox's numbering advances it as it gives committed dispatching rows<br/>
+   /// their <see cref="OutboxTessageDispatchingTableSchemaStrings.DeliveryStreamSequenceNumber"/> (<see cref="IOutboxSqlLayer.NumberAsync"/>).</summary>
    public static class OutboxDeliveryStreamCountersSchemaStrings
    {
       public const string EndpointId = nameof(EndpointId);

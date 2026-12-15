@@ -46,7 +46,7 @@ class TransportMessagePoster : ITransportMessagePoster
       await _transportClient.SendAsync(new TransportRequest([..exactlyOnceTessages.Select(it => AsTheRequestCarriesIt(it.Tessage, it.PredecessorSequenceNumber))]), endPointAddress, cancellationToken).caf();
 
    ///<summary>The exactly-once tessage <paramref name="tessage"/> with its <see cref="DeliveryStreamPosition"/>: this endpoint is the<br/>
-   /// stream's sender, the outbox save assigned the sequence number, and the delivery stream the predecessor it declares,<br/>
+   /// stream's sender, the outbox's numbering assigned the sequence number, and the delivery stream the predecessor it declares,<br/>
    /// <paramref name="predecessorSequenceNumber"/>.</summary>
    TransportRequest.ExactlyOnceTessage AsTheRequestCarriesIt(TransportTessage.OutGoing tessage, long predecessorSequenceNumber)
    {

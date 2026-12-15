@@ -53,7 +53,7 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    public async Task InitAsync(CancellationToken cancellationToken) =>
       EndpointInformation = await _endpointDiscoveryQueryTransport.GetAsync(new EndpointInformationQuery(), RemoteAddress, cancellationToken).caf();
 
-   public void EnqueueForExactlyOnceDelivery(TransportTessage.OutGoing tessage)
+   internal void EnqueueForExactlyOnceDelivery(TransportTessage.OutGoing tessage)
    {
       State.Assert(_exactlyOnceStream is not null, () => "An exactly-once delivery reached a connection that carries no exactly-once stream. Only the outbox sends exactly-once, and the wiring that registers the outbox is the wiring that grants every connection its exactly-once stream — this endpoint wires neither.");
 

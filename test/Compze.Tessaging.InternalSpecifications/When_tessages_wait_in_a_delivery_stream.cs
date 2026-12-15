@@ -60,9 +60,10 @@ public class When_tessages_wait_in_a_delivery_stream
       public override string ToString() => string.Join(" ", Positions) + (_refused ? " refused" : "");
    }
 
-   ///<summary>Saves <paramref name="tommands"/> for the receiver, and delivers them through a delivery stream that loads them all as it<br/>
-   /// starts, but the one at the position <paramref name="heldBackUntilARefusal"/>, if given: that one is queued once the receiver<br/>
-   /// has refused an exchange, as a commit hook that runs late queues its tessage, before the stream learns of the refusal. Asserts that the receiver handles each once, in the<br/>
+   ///<summary>Saves <paramref name="tommands"/> for the receiver, has the outbox's numbering number them, and delivers them through a<br/>
+   /// delivery stream that loads them all as it starts, but the one at the position <paramref name="heldBackUntilARefusal"/>, if given:<br/>
+   /// that one is queued once the receiver has refused an exchange, as a round of the numbering that runs late queues its tessage,<br/>
+   /// before the stream learns of the refusal. Asserts that the receiver handles each once, in the<br/>
    /// order they were saved, and that the sender records them all received. Answers the stream's exchanges.</summary>
    static async Task<IReadOnlyList<Exchange>> DeliverAsync(IReadOnlyList<Remotable.ExactlyOnce.Tommand> tommands, int? heldBackUntilARefusal = null)
    {
@@ -75,7 +76,8 @@ public class When_tessages_wait_in_a_delivery_stream
       await receiversHost.StartAsync();
 
       var storage = sender.ServiceLocator.Resolve<Outbox.ITessageStorage>();
-      var sequenceNumbers = tommands.Select(tommand => TransactionScopeBX.Execute(() => storage.SaveTessage(storage.TheWireRepresentationOf(tommand, tommand.Id), [Receiver.Id]))[Receiver.Id]).ToList();
+      foreach(var tommand in tommands) TransactionScopeBX.Execute(() => storage.SaveTessage(storage.TheWireRepresentationOf(tommand, tommand.Id), [Receiver.Id]));
+      var numbered = (await storage.NumberTheCommittedAsync(most: tommands.Count, CancellationToken.None)).ToDictionary(it => it.Tessage.TessageId, it => it.Tessage);
       var positions = tommands.Select((tommand, index) => (tommand.Id, Position: index + 1)).ToDictionary(it => it.Id, it => it.Position);
       var heldBack = heldBackUntilARefusal is {} position ? tommands[position - 1] : null;
 
@@ -118,7 +120,7 @@ public class When_tessages_wait_in_a_delivery_stream
          if(heldBack != null)
          {
             await refused.Task.WaitAsync(Patience);
-            connection.EnqueueForExactlyOnceDelivery(storage.TheWireRepresentationOf(heldBack, heldBack.Id).AtSequence(sequenceNumbers[heldBackUntilARefusal!.Value - 1]));
+            connection.EnqueueForExactlyOnceDelivery(numbered[heldBack.Id]);
             heldBackQueued.SetResult();
          }
          await allRecorded.Task.WaitAsync(Patience);

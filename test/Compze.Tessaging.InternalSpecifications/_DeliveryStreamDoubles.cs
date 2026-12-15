@@ -80,10 +80,10 @@ sealed class OutboxStorage : Outbox.ITessageStorage
    public Task RecordTheStrandedTessageAtAsReceivedAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.RecordTheStrandedTessageAtAsReceivedAsync(peer, sequence, cancellationToken);
    public Task StartAsync() => _inner.StartAsync();
    public TransportTessage.OutGoing TheWireRepresentationOf(ITessage tessage, TessageId id) => _inner.TheWireRepresentationOf(tessage, id);
-   public IReadOnlyDictionary<EndpointId, long> SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> peers) => _inner.SaveTessage(tessage, peers);
-   public Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> peers) => _inner.SaveTessageAsync(tessage, peers);
+   public void SaveTessage(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> peers) => _inner.SaveTessage(tessage, peers);
+   public Task SaveTessageAsync(TransportTessage.OutGoing tessage, IReadOnlyList<EndpointId> peers) => _inner.SaveTessageAsync(tessage, peers);
    public Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId peer, long sequence, CancellationToken cancellationToken) => _inner.GetDeliveryStreamPredecessorSequenceNumberAsync(peer, sequence, cancellationToken);
    public Task RecordDeliveryFailureAsync(TessageId id, EndpointId peer, Exception? failure, CancellationToken cancellationToken) => _inner.RecordDeliveryFailureAsync(id, peer, failure, cancellationToken);
    public Task StrandUndeliveredTessagesAsync(EndpointId peer, IReadOnlyList<TessageId> ids, CancellationToken cancellationToken) => _inner.StrandUndeliveredTessagesAsync(peer, ids, cancellationToken);
-   public Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken) => _inner.NumberTheCommittedAsync(most, cancellationToken);
+   public Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken) => _inner.NumberTheCommittedAsync(most, cancellationToken);
 }

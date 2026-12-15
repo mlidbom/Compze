@@ -7,9 +7,10 @@ namespace Compze.Tessaging._internal.Transport;
 /// <see cref="SenderEndpointId"/>, since the receiving endpoint completes the pair — the tessage's own<br/>
 /// <see cref="SequenceNumber"/>, and its <see cref="PredecessorSequenceNumber"/>: the stream member the receiving inbox must<br/>
 /// have admitted before this one.</summary>
-///<remarks>The sequence number is assigned inside the transaction that saves the tessage to the sender's outbox, from a<br/>
-/// per-receiver counter row whose lock serializes the pair's commits — so sequence order is commit order, whatever<br/>
-/// interleaving the sending transactions had. The stream can acquire holes after assignment: sender-side stranding parks an<br/>
+///<remarks>The sequence number is assigned by the sender's outbox once the transaction that saved the tessage has committed, by<br/>
+/// rounds that number the committed rows in the order they were written, from a per-receiver counter row — so a tessage whose<br/>
+/// unit of work committed before another wrote its rows comes first, whatever interleaving the sending transactions had. The<br/>
+/// stream can acquire holes after assignment: sender-side stranding parks an<br/>
 /// undelivered tessage whose type the receiver's shrunk advertisement renounced, and its sequence number then never<br/>
 /// arrives. So each delivery attempt declares its predecessor — the largest lower sequence number still deliverable or<br/>
 /// already received, freshly computed from the sender's durable dispatching rows — and the receiving inbox admits a tessage<br/>

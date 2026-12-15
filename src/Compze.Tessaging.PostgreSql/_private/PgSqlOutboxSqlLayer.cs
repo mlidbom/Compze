@@ -22,7 +22,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
    //Each statement is a command of its own, on both paths: Npgsql sends a command's statements after the first from the thread pool,
    //so a synchronous command of several statements would wait for a free pool thread. The rows are the same, written in the same
    //transaction, in the same order.
-   public IReadOnlyDictionary<EndpointId, long> SaveTessage(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
+   public void SaveTessage(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
@@ -30,10 +30,9 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
       _connectionFactory.UseCommand(command => TheInsertOfTheTessage(command, tessageWithReceivers, internedTypeId).PrepareStatement().ExecuteNonQuery());
       if(tessageWithReceivers.ReceiverEndpointIds.Count > 0)
          _connectionFactory.UseCommand(command => TheInsertOfTheDispatchingRows(command, tessageWithReceivers).PrepareStatement().ExecuteNonQuery());
-      return new Dictionary<EndpointId, long>();
    }
 
-   public async Task<IReadOnlyDictionary<EndpointId, long>> SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
+   public async Task SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
@@ -42,7 +41,6 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
       await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessage(command, tessageWithReceivers, internedTypeId).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
       if(tessageWithReceivers.ReceiverEndpointIds.Count > 0)
          await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheDispatchingRows(command, tessageWithReceivers).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
-      return new Dictionary<EndpointId, long>();
    }
 
    NpgsqlCommand TheInsertOfTheTessage(NpgsqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId) =>

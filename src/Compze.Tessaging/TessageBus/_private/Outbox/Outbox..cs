@@ -13,6 +13,7 @@ using Compze.Tessaging.Peers._private;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.TessagesInFlight;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Threading.ResourceAccess;
 
@@ -30,10 +31,10 @@ partial class Outbox : IOutbox
    internal static void RegisterWith(IComponentRegistrar registrar)
    {
       registrar.Register(Singleton.For<IOutbox>()
-                                  .CreatedBy((ITessagingRouter tessagingRouter, ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering)
-                                                => new Outbox(tessagingRouter, tessageStorage, peerRegistry, handlerAvailability, numbering)));
-      //wip: the counter-lock study's prototype: the outbox's numbering, which the outbox wakes and the delivery streams take their tessages from.
-      registrar.Register(Singleton.For<Numbering>().CreatedBy((ITessageStorage tessageStorage, ITessagesInFlightTracker tessagesInFlightTracker) => new Numbering(tessageStorage, tessagesInFlightTracker)));
+                                  .CreatedBy((ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering)
+                                                => new Outbox(tessageStorage, peerRegistry, handlerAvailability, numbering)));
+      //The outbox's numbering, which each committed unit of work wakes, and which hands each delivery stream the tessages it numbers for the stream's receiver.
+      registrar.Register(Singleton.For<Numbering>().CreatedBy((ITessageStorage tessageStorage, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner) => new Numbering(tessageStorage, tessagesInFlightTracker, taskRunner)));
       //Wiring the outbox is what wires the endpoint's exactly-once tevent delivery: the outbox joins the delivery-leg set the IUnitOfWorkTeventPublisher routes through...
       registrar.Register(Singleton.ForSet<IExactlyOnceTeventDeliveryLeg>().CreatedBy((IOutbox outbox) => outbox));
       //...and what grants the router's connections their exactly-once delivery streams, backed by the outbox's storage: on an endpoint without the outbox this set is empty and connections carry no such stream (see TessagingConnection).
@@ -45,26 +46,24 @@ partial class Outbox : IOutbox
 
    readonly ITessageStorage _storage;
    readonly IPeerRegistry _peerRegistry;
-   readonly ITessagingRouter _tessagingRouter;
    readonly IHandlerAvailability _handlerAvailability;
    readonly Numbering _numbering;
 
    ///<summary>What each unit of work that has yet to complete publishes or sends through the outbox, by its transaction's local identifier.</summary>
    readonly IThreadShared<Dictionary<string, SavesOfAUnitOfWork>> _uncommittedUnitsOfWork = IThreadShared.New(new Dictionary<string, SavesOfAUnitOfWork>());
 
-   Outbox(ITessagingRouter tessagingRouter, ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering)
+   Outbox(ITessageStorage tessageStorage, IPeerRegistry peerRegistry, IHandlerAvailability handlerAvailability, Numbering numbering)
    {
       _numbering = numbering;
       _storage = tessageStorage;
       _peerRegistry = peerRegistry;
-      _tessagingRouter = tessagingRouter;
       _handlerAvailability = handlerAvailability;
    }
 
    public void PublishTransactionally(IPublisherTevent<IExactlyOnceTevent> wrappedTevent)
    {
       var savesOfItsUnitOfWork = SavesOfTheUnitOfWorkThatPublishes(wrappedTevent);
-      savesOfItsUnitOfWork.Add(new SaveOfATevent(wrappedTevent, _storage.TheWireRepresentationOf(wrappedTevent, wrappedTevent.Tevent.Id), _peerRegistry.SubscriberIdsFor(wrappedTevent)));
+      savesOfItsUnitOfWork.Add(new Save(_storage.TheWireRepresentationOf(wrappedTevent, wrappedTevent.Tevent.Id), _peerRegistry.SubscriberIdsFor(wrappedTevent)));
    }
 
    public Task PublishTransactionallyAsync(IPublisherTevent<IExactlyOnceTevent> wrappedTevent, CancellationToken cancellationToken)
@@ -85,7 +84,7 @@ partial class Outbox : IOutbox
       var savesOfItsUnitOfWork = SavesOfTheUnitOfWorkThatSends(tommand);
       var receiverId = _handlerAvailability.AwaitBindableReceiverOf(tommand.GetType(), cancellationToken);
       cancellationToken.ThrowIfCancellationRequested();
-      savesOfItsUnitOfWork.Add(new SaveOfATommand(tommand, _storage.TheWireRepresentationOf(tommand, tommand.Id), receiverId));
+      savesOfItsUnitOfWork.Add(new Save(_storage.TheWireRepresentationOf(tommand, tommand.Id), [receiverId]));
    }
 
    public async Task SendTransactionallyAsync(IAtLeastOnceTommand tommand, CancellationToken cancellationToken)
@@ -94,7 +93,7 @@ partial class Outbox : IOutbox
       var savesOfItsUnitOfWork = SavesOfTheUnitOfWorkThatSends(tommand);
       var receiverId = await _handlerAvailability.AwaitBindableReceiverOfAsync(tommand.GetType(), cancellationToken).caf();
       cancellationToken.ThrowIfCancellationRequested();
-      savesOfItsUnitOfWork.Add(new SaveOfATommand(tommand, _storage.TheWireRepresentationOf(tommand, tommand.Id), receiverId));
+      savesOfItsUnitOfWork.Add(new Save(_storage.TheWireRepresentationOf(tommand, tommand.Id), [receiverId]));
    }
 
    SavesOfAUnitOfWork SavesOfTheUnitOfWorkThatSends(IAtLeastOnceTommand tommand)
@@ -130,6 +129,7 @@ partial class Outbox : IOutbox
       this.Log().Info("Starting");
 
       await _storage.StartAsync().caf();
+      _numbering.Start();
 
       _running = true;
       this.Log().Info("Started");
@@ -142,8 +142,7 @@ partial class Outbox : IOutbox
       //work, which refuses every send or publish that would begin, and joins those admitted, before it gives up its process
       //lock. So every row is written before the endpoint's next process loads its backlog.
       _running = false;
-      _numbering.Stop();
+      await _numbering.StopAsync().caf();
       this.Log().Info("Stopped");
-      await Task.CompletedTask.caf();
    }
 }

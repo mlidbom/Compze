@@ -45,7 +45,7 @@ partial class PgSqlOutboxSqlLayer
                                                        .ExecutePreparedScalarAsync(cancellationToken).caf(), cancellationToken).caf(),
                       System.Globalization.CultureInfo.InvariantCulture);
 
-   public async Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> GetTheUnnumberedUpToAsync(long bound, int most, CancellationToken cancellationToken)
+   public async Task<IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage>> GetTheUnnumberedUpToAsync(long bound, int most, CancellationToken cancellationToken)
    {
       var raw = await _connectionFactory.ReadRowsAsync(
          async command => await command.SetCommandText(
@@ -66,7 +66,7 @@ partial class PgSqlOutboxSqlLayer
                                        .PrepareStatementAsync(cancellationToken).caf(),
          reader => (TessageId: new TessageId(reader.GetGuid(0)), TypeId: reader.GetInt32(1), Body: reader.GetString(2), ReceiverId: new EndpointId(reader.GetGuid(3))),
          cancellationToken).caf();
-      return [..raw.Select(row => (row.ReceiverId, new ITessagingSqlLayer.UndeliveredTessage(row.TessageId, null, _typeIdInterner.GetTypeId(row.TypeId), row.Body)))];
+      return [..raw.Select(row => new ITessagingSqlLayer.UnnumberedTessage(row.ReceiverId, row.TessageId, _typeIdInterner.GetTypeId(row.TypeId), row.Body))];
    }
 
    public async Task NumberAsync(EndpointId receiverId, IReadOnlyList<(TessageId TessageId, long SequenceNumber)> numbers, long lastAssigned, CancellationToken cancellationToken)

@@ -32,10 +32,8 @@ interface IPeerRegistry
    /// <paramref name="wrappedTevent"/> — remote tevent fan-out's membership: decided by remembered advertisement, never<br/>
    /// by liveness, so a subscribing peer that is down at publish time is still fanned out to and receives the tevent on its<br/>
    /// return.</summary>
-   ///<remarks>Subscriptions match by the same advertised-wrapper-type assignability the router's routes apply<br/>
-   /// (<see cref="ITessagingRouter.SubscriberConnectionsForACommittedTevent"/>), and the router records every<br/>
-   /// advertisement before it builds routes from it — so a live subscriber's connection always belongs to a listed peer,<br/>
-   /// never the reverse.</remarks>
+   ///<remarks>Subscriptions match by advertised-wrapper-type assignability: an advertised subscription is a wrapper type, so a<br/>
+   /// peer subscribes to <paramref name="wrappedTevent"/> when <paramref name="wrappedTevent"/> is an instance of one of them.</remarks>
    IReadOnlyList<EndpointId> SubscriberIdsFor(IPublisherTevent<IRemotableTevent> wrappedTevent);
 
    ///<summary>The <see cref="EndpointId"/> of every remembered peer whose last-known advertisement handles the remotable<br/>
