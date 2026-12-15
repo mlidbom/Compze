@@ -613,7 +613,7 @@ offline partition's tessages would hold up every declined tessage behind them, a
 for as long as the partition is offline. For Cloyt, where some aigent is nearly always paused, that is the endpoint's
 whole order, nearly always.
 
-- **Out of the line while offline (recommended).** A declined tessage doesn't wait for an offline partition's tessages:
+- **Out of the line while offline (chosen: Magnus "agreed", 2026-12-15).** A declined tessage doesn't wait for an offline partition's tessages:
   they aren't in the line. Brought back online, they take their places behind it. What it gives up: the order between an
   offline partition's tessages and the declined tessages admitted while they were kept. Within the partition, the order
   is kept.
@@ -798,8 +798,8 @@ Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
    stream delivers one tessage at a time"). Recommended. The other limit found under part 2 is lifted: topic
    `ed4c248cd39c495080acfe5cb2438a3c` ("A handler that publishes before it works is handled one at a time, whatever its
    handling order"), released in Compze.Tessaging 0.53.0-alpha.
-5. **Offline partitions: does a declined tessage wait for an offline partition's tessages?** Recommended: no, they're
-   out of the line while offline. On topic `22e016eb8fc74777a2a08731cc9d460d`.
+5. **Offline partitions: does a declined tessage wait for an offline partition's tessages?** Settled: no, they're out
+   of the line while offline. Magnus, on topic `22e016eb8fc74777a2a08731cc9d460d`, 2026-12-15: "agreed".
 6. **Offline partitions: the public API,** the application telling Compze. On the same topic, once 5 is answered.
 7. **Offline partitions: whether to build them,** as the increment after order per key.
 
