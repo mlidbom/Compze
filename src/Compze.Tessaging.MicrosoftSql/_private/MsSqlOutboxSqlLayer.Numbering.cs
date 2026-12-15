@@ -36,7 +36,8 @@ partial class MsSqlOutboxSqlLayer
                                               .AddParameter(CounterTable.EndpointId, receiverId.Value)
                                               .ExecuteCancellableScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
 
-   ///<remarks>A locking read, whether the database reads committed from snapshots or not: it waits for a row whose commit is in doubt.</remarks>
+   ///<remarks>A locking read, whether the database reads committed from snapshots or not: it waits for a row whose commit is in doubt,<br/>
+   /// such as one a stranding is changing. Cancellable while it waits, as the counter's lock is, so that a stop isn't held up by it.</remarks>
    public async Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken) =>
       Convert.ToInt64(await _connectionFactory.UseCommandAsync(
                          async command => await command.SetCommandText(
@@ -49,7 +50,7 @@ partial class MsSqlOutboxSqlLayer
                                                              AND d.{DispatchingTable.IsStranded} = 0;
 
                                                            """)
-                                                       .ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf(),
+                                                       .ExecuteCancellableScalarAsync(cancellationToken).caf(), cancellationToken).caf(),
                       System.Globalization.CultureInfo.InvariantCulture);
 
    public async Task<IReadOnlyList<ITessagingSqlLayer.UnnumberedTessage>> GetTheUnnumberedUpToAsync(long bound, int most, CancellationToken cancellationToken)
