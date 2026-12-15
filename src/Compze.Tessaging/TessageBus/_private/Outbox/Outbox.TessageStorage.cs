@@ -107,7 +107,7 @@ partial class Outbox
       static readonly EndpointId TheNumberingsLock = new(new Guid("5e9a7c1e-0b4f-4d55-9a37-1c0f6a2b8d01"));
 
       public async Task<IReadOnlyList<(EndpointId ReceiverId, ITessagingSqlLayer.UndeliveredTessage Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken) =>
-         await TransactionScopeCe.ExecuteAsync(async () =>
+         await TransactionScopeBX.ExecuteAsync(async () =>
          {
             await _sqlLayer.LockTheCounterOfAsync(TheNumberingsLock, cancellationToken).caf();
             //The bound in a statement of its own, before the rows: every row written before the bound's was committed when the bound was

@@ -117,8 +117,6 @@ partial class Outbox
 #pragma warning restore VSTHRD002
             var tessages = numbered.Select(it => (it.ReceiverId, Tessage: new TransportTessage.OutGoing(it.Tessage.TypeId,
                                                                                                          it.Tessage.SerializedTessage,
-                                                                                                         //Nothing on the exactly-once path reads the deserialized tessage: the wire carries the body.
-                                                                                                         null!,
                                                                                                          it.Tessage.TessageId,
                                                                                                          it.Tessage.DeliveryStreamSequenceNumber))).ToList();
             _rounds.Locked(it =>

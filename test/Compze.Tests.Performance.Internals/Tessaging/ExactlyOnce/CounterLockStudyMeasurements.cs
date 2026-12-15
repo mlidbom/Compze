@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using Compze.DbPool;
-using Compze.Internals.SystemCE;
+using Compze.Internals.SystemBX;
 using Compze.Internals.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure;
