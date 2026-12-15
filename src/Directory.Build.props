@@ -28,7 +28,6 @@
     <PackageReference Include="Microsoft.VisualStudio.Threading.Analyzers" Version="18.12.1" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers; buildtransitive" />
   </ItemGroup>
   <Import Project="msbuild\IncludeTestConfigurationFiles.props" Condition="'$(IsTestProject)' == 'true'" />
-  <Import Project="msbuild\IncludeTestAppSettings.props" Condition="'$(IsTestProject)' == 'true'" />
   <!-- Local builds don't write the source-root maps that Microsoft.CodeCoverage puts beside each test assembly,
        .msCoverageSourceRootsMapping_<assembly>. Only a coverage report reads them, to map its source paths, and writing them
        made a no-op build 1.6 s slower, 7% (threadripper, 2026-11-29). CI builds still write them. To have them in a local

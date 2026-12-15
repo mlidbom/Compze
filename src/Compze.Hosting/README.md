@@ -9,7 +9,6 @@ endpoints, and disposes them.
 - **`EndpointHost`** — a convenience owning several endpoints' lifecycles in one process: starting the host
   starts every endpoint, each driving its own phase ordering (listen → announce → send), and disposing it
   disposes them. Endpoints are first-class; the host adds nothing an endpoint cannot do alone
-- **`AppSettingsJsonConfigurationParameterProvider`** — Configuration parameters from `appsettings.json`
 
 ## Related packages
 

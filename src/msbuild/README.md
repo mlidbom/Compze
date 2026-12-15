@@ -13,9 +13,6 @@ Copies the `TestUsingPluggableComponentCombinations` configuration file from the
 ### IncludeTestConfigurationFiles.props
 Includes the `TestUsingPluggableComponentCombinations` file in the project output.
 
-### IncludeTestAppSettings.props
-Includes `test-common-appsettings.json` as `appsettings.json` in the project output.
-
 ## Structure Philosophy
 
 - **Modular files** contain only the actual functionality (no conditionals)

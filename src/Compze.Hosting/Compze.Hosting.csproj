@@ -8,7 +8,6 @@
    </PropertyGroup>
    <ItemGroup>
       <InternalsVisibleTo Include="Compze.Tessaging.Hosting.Testing" />
-      <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="9.0.9" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
