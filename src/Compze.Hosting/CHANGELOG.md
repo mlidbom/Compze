@@ -4,13 +4,15 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.22.2-alpha
+## 0.23.0-alpha
 
 - Removed `AppSettingsJsonConfigurationParameterProvider` and its registrar extension
   `JSonAppConfigFileConfigurationParameterProvider()`. Compze.Hosting no longer depends on
   `Microsoft.Extensions.Configuration.Json`. Read the connection string in your application and pass it to the
   SQL declaration, for example `PgSqlDomainDatabase("Accounts", connectionString)`. To keep declaring a database
   by its connection string's name, register your own `IConfigurationParameterProvider`.
+
+## 0.22.2-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.57.2-alpha (was 0.57.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
