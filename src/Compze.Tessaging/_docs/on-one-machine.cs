@@ -13,6 +13,7 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Transport.NamedPipes;
+using Compze.Tessaging.Typermedia.Client;
 using Compze.TypeIdentifiers.DependencyInjection;
 #endregion
 //todo:compze: Compze.Tessaging.Endpoints.EndpointBuilder collides with ASP.NET Core's Microsoft.AspNetCore.Builder.EndpointBuilder, which the Website project's
@@ -86,6 +87,44 @@ static class DesktopProcess
       await host.StartAsync();
 
       await applicationExit;
+   }
+}
+#endregion
+
+static class DesktopProcessUpdatingItself
+{
+   internal static async Task RunAsync(DirectoryInfo suiteDirectory, Task updateDownloaded)
+   {
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate("DesktopSuite.EndpointRegistry", suiteDirectory);
+      await using var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new DesktopSuiteEnvironment(registry));
+      var desktop = host.RegisterEndpoint(new DesktopEndpointDeclaration());
+      await host.StartAsync();
+
+      await updateDownloaded;
+      #region handing_over
+      //The updated desktop process starts once this one has exited, and announces the desktop's endpoint within 30 seconds.
+      await desktop.HandOverToASuccessorAsync(TimeSpan.FromSeconds(30));
+      #endregion
+   }
+}
+
+#region looking_up
+static class ToolThatTalksToTheDesktop
+{
+   internal static async Task<TypermediaClient?> ConnectedToTheDesktopAsync(DirectoryInfo suiteDirectory, CancellationToken cancellationToken)
+   {
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate("DesktopSuite.EndpointRegistry", suiteDirectory);
+      //While the desktop hands over to its successor, this waits for the successor. With no desktop running, it answers null at once.
+      if(await registry.AddressOfAsync(DesktopEndpoint.Id, cancellationToken) is not {} address) return null;
+
+      var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), it =>
+      {
+         it.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient());
+         it.SystemTextJsonSerializer();
+         it.DeclareRequiredTypeMappings(registrar => registrar.RequireMappedTypesFromAssemblyContaining<IIndexingProgressed>());
+      });
+      await client.ConnectAsync(address, cancellationToken);
+      return client;
    }
 }
 #endregion

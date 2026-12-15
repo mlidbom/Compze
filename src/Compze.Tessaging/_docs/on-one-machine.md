@@ -63,6 +63,35 @@ The two processes start in either order. The indexer requires the desktop's endp
 before the two have found each other are held for the desktop, and delivered once they have. For tommands and tueries
 sent before their handlers are found, see [Readiness and waiting sends](readiness-and-waiting-sends.md).
 
+## Handing an endpoint over to its successor
+
+An endpoint's process restarts, as when the application updates itself: the old process stops the endpoint, and a new
+process starts it again. Between the two, the registry lists no address for the endpoint. Other endpoints ride that
+out, as their sends wait for it and their tevents are held for it. A process that hosts no endpoint, such as a
+short-lived tool that makes one call, would find none in those seconds.
+
+- **The stopping process says that a successor is coming:** `HandOverToASuccessorAsync` stops the endpoint as
+  `StopAsync` does, and leaves a mark of the hand-over in the registry in place of its address. The mark ends when the
+  successor announces the endpoint, or once the time it has passed, also when the process that left it has exited.
+- **An exactly-once endpoint that hands over between processes leaves the mark by itself** when its successor asks for
+  it, giving the successor the time its start waits for the endpoint: see
+  [Endpoints](endpoints.md#the-lifecycle).
+
+[!code-csharp[](on-one-machine.cs#handing_over)]
+
+A process that hosts no endpoint looks an endpoint up by its `EndpointId`, with the registry's `AddressOfAsync`, and
+connects to the address it gets, such as with a `TypermediaClient`, Compze.Tessaging's client for a process that
+navigates endpoints' typermedia and hosts none:
+
+[!code-csharp[](on-one-machine.cs#looking_up)]
+
+- **During a hand-over, the look-up waits for the successor,** and answers with its address, or with none once the
+  successor's time has passed.
+- **With no hand-over, it answers at once:** with the endpoint's address, or with none.
+- **A call the stopping endpoint refused is made again after a new look-up.** An endpoint retracts its address before it
+  refuses anything, so when it refuses a call with `EndpointStoppingBeforeExecutionException`, the next look-up waits
+  for its successor.
+
 ## Exactly-once across processes
 
 Exactly-once endpoints need a domain database: the [environment on the Endpoints page](endpoints.md#the-environment)

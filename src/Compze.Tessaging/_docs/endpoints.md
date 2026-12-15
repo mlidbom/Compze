@@ -164,6 +164,11 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
   grace period. Cancelling the token passed to `IEndpoint.StopAsync` ends that grace period early and signals
   active calls and inbox tries.
+- **Stopping for a successor.** `IEndpoint.HandOverToASuccessorAsync(successorAnnouncesWithin)` stops the endpoint as
+  `StopAsync` does, for a new instance of it that announces it within that time, as when the application restarts to
+  update itself. A process that hosts no endpoint and looks the endpoint up in the interprocess registry meanwhile waits
+  for the successor rather than find the endpoint gone: see
+  [Processes on one machine](on-one-machine.md#handing-an-endpoint-over-to-its-successor).
 - **Not within a unit of work that has published or sent through the endpoint.** Calling `StopAsync`, or disposing the
   endpoint, in such a unit of work throws at once and leaves the endpoint running: the stop would wait for that unit of
   work, which can't end before the stop does.
@@ -199,7 +204,8 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   The new process's start asks the running one, through the endpoint's database, so the two may run on different
   machines, and waits at most `waitingAtMost`. Asked, the running endpoint runs its work when asked to hand over (below),
   stops as `StopAsync` does, disposes its container, then releases its process lock, and its `Stopped` task completes:
-  the application ends its process on it.
+  the application ends its process on it. As it stops, it marks the hand-over in the interprocess registry, so that a
+  process that looks the endpoint up there meanwhile waits for the new process, for at most `waitingAtMost`.
   The new process's start then claims the endpoint, and finds free whatever the old one's container held, such as a
   [memory image state store](~/Compze/Teventive/Taggregates/_docs/the-memory-image-state-store.md). Tessages the old
   process hadn't handled are handled by the new one, in their order. Each process that should take the endpoint over,

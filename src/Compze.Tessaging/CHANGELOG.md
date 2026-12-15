@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.57.2-alpha
 
+- **An endpoint can stop for a successor:** `IEndpoint.HandOverToASuccessorAsync(successorAnnouncesWithin)` stops it
+  as `StopAsync` does, for a new instance of it that announces it within that time, as when an application restarts to
+  update itself. A registry that can tell of it, Compze.Hosting's `InterprocessEndpointRegistry`, marks the hand-over in
+  place of the endpoint's address, so that a process that looks the endpoint up there meanwhile waits for the
+  successor rather than find the endpoint gone. A class of your own that implements `IEndpoint` implements the new
+  member too.
+- **An exactly-once endpoint that hands over between processes marks the hand-over by itself:** asked by its successor,
+  it gives the successor its `waitingAtMost` to announce the endpoint.
 - **An at-least-once tommand the endpoint can't deserialize is marked failed at its first try.** A nontransactional
   tommand was deserialized as its handling began, and nothing caught what that threw: one tommand the endpoint couldn't
   read stopped the endpoint, and the other endpoints of its host, at every start. Now its failed try is recorded, and it is

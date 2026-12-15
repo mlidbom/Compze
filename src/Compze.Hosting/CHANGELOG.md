@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.23.0-alpha
 
+- **`InterprocessEndpointRegistry.AddressOfAsync(endpointId)` looks an endpoint up by its id,** for a process that hosts
+  no endpoint, such as one that connects a `TypermediaClient` to it. While the endpoint is handed over to a successor
+  (`IEndpoint.HandOverToASuccessorAsync`, or an exactly-once endpoint asked to hand over between processes), it waits
+  for the successor to announce the endpoint, for at most the time the successor has. Otherwise it answers at once: with
+  the endpoint's address, or with none.
+- **Breaking: the registry's file format is v3,** which holds the hand-overs. Processes on this version and processes on
+  an earlier one use separate registries, so they don't discover each other's endpoints until they run the same version.
 - Removed `AppSettingsJsonConfigurationParameterProvider` and its registrar extension
   `JSonAppConfigFileConfigurationParameterProvider()`. Compze.Hosting no longer depends on
   `Microsoft.Extensions.Configuration.Json`. Read the connection string in your application and pass it to the
