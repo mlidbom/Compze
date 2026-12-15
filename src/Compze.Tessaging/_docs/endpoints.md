@@ -122,11 +122,10 @@ environments.
 
 The domain database is the domain's, not the endpoint's: any number of exactly-once endpoints join one, each with tables
 of its own, and the database holds the domain's own data too, so that an endpoint's handlers change the domain and
-record their tessages in one transaction. The environment above declares a PostgreSQL database by the name of its
-connection string, `Accounts`, which the container's `IConfigurationParameterProvider` gives:
-`JSonAppConfigFileConfigurationParameterProvider()` reads it from the `appSettings` section of `appsettings.json`.
-A program that knows its connection string gives it along with the name, as in
-`PgSqlDomainDatabase("Accounts", connectionString)`, and needs no configuration for it.
+record their tessages in one transaction. The environment above declares the PostgreSQL database `Accounts` with
+the connection string the application reads at startup. An application that registers its own
+`IConfigurationParameterProvider` can also declare the database by its connection string's name with
+`PgSqlDomainDatabase("Accounts")`.
 `PgSqlTessagingSqlLayer()` adds the endpoint's tables to it. Compze.Tessaging.MicrosoftSql and .MySql have the same for
 SQL Server and MySQL.
 

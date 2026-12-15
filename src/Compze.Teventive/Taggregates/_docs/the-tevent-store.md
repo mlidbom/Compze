@@ -41,9 +41,9 @@ as after a restart.
 
 [!code-csharp[](taggregate-stores.cs#composing-the-tevent-store)]
 
-- **The domain database** holds the histories: here a PostgreSQL database, declared by the name of its connection
-  string, `Users`, which `JSonAppConfigFileConfigurationParameterProvider()` reads from the `appSettings` section of
-  `appsettings.json`, beside the tevent store's SQL layer for PostgreSQL, `PgSqlTeventStoreSqlLayer()`.
+- **The domain database** holds the histories. Here the application reads the connection string from
+  `USERS_CONNECTION_STRING` and passes it to `PgSqlDomainDatabase("Users", connectionString)`.
+  `PgSqlTeventStoreSqlLayer()` registers the tevent store's SQL layer for PostgreSQL.
   Compze.Teventive.TeventStore.MicrosoftSql and .MySql have the layers for SQL Server and MySQL.
   [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment) says more of the domain database.
 - **The type-id interner** stores each type identity once, in the domain database's tables, and the rows refer to it by a

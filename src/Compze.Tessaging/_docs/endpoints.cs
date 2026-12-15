@@ -5,7 +5,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Hosting;
-using Compze.Hosting.Configuration;
 using Compze.Hosting.SameMachine;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
@@ -103,21 +102,22 @@ class AccountViewsEndpoint : ExactlyOnceEndpointDeclaration<AccountViewsEndpoint
 #endregion
 
 #region environment
-class SameMachineEnvironment : IEndpointEnvironment
+class SameMachineEnvironment(InterprocessEndpointRegistry registry) : IEndpointEnvironment
 {
-   readonly InterprocessEndpointRegistry _registry;
-
-   public SameMachineEnvironment(InterprocessEndpointRegistry registry) => _registry = registry;
+   readonly InterprocessEndpointRegistry _registry = registry;
 
    public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
       .NamedPipeEndpointTransport()
       .SystemTextJsonSerializer()
       .ParticipateIn(_registry);
 
-   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) => endpointBuilder
-      .ConfigurePersistence(registrar => registrar.JSonAppConfigFileConfigurationParameterProvider()
-                                                  .PgSqlDomainDatabase("Accounts")
-                                                  .PgSqlTessagingSqlLayer());
+   public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
+   {
+      var connectionString = Environment.GetEnvironmentVariable("ACCOUNTS_CONNECTION_STRING")
+                          ?? throw new InvalidOperationException("Set ACCOUNTS_CONNECTION_STRING.");
+      endpointBuilder.ConfigurePersistence(registrar => registrar.PgSqlDomainDatabase("Accounts", connectionString)
+                                                                 .PgSqlTessagingSqlLayer());
+   }
 }
 #endregion
 

@@ -1,7 +1,6 @@
 using Compze.DependencyInjection.Microsoft;
 using Compze.DocumentDb.MicrosoftSql.Wiring;
 using Compze.Hosting;
-using Compze.Hosting.Configuration;
 using Compze.Hosting.SameMachine;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Sql.MicrosoftSql.Wiring;
@@ -21,12 +20,11 @@ namespace AccountManagement.UI.MVC;
 //todo:urgent: Creating endpoints, starting them up, and connecting a client to them.... We need a fundamental restructuring to make this sane.
 ///<summary>The production composition of the AccountManagement system, all in this one process: the domain's two endpoints on<br/>
 /// an <see cref="EndpointHost"/> — each on its own Microsoft DI container, speaking the named-pipe transport,<br/>
-/// serializing with Compze's serializer, joining the one MsSql domain database (connection string in appsettings.json) — and the MVC<br/>
+/// serializing with Compze's serializer, joining the one MsSql domain database — and the MVC<br/>
 /// frontend navigating them as a pure <see cref="TypermediaClient"/>, exactly as it would from a separate process.</summary>
 public class Startup
 {
-   ///<summary>The one domain database both endpoints join — its connection string lives in appsettings.json under this name.</summary>
-   const string DomainDatabaseConnectionStringName = "AccountManagementDomain";
+   const string DomainDatabaseName = "AccountManagementDomain";
 
    readonly InterprocessEndpointRegistry _endpointRegistry;
    readonly IEndpointHost _host;
@@ -36,6 +34,8 @@ public class Startup
    public Startup(IConfiguration configuration)
    {
       Configuration = configuration;
+      var connectionString = Configuration.GetConnectionString(DomainDatabaseName)
+                          ?? throw new InvalidOperationException($"Connection string '{DomainDatabaseName}' is missing.");
 
       //The same-machine endpoint registry through which the endpoints of this process discover each other - exactly as
       //endpoints in separate processes on this machine would.
@@ -43,7 +43,7 @@ public class Startup
          "AccountManagement",
          new DirectoryInfo(Path.Combine(Path.GetTempPath(), "AccountManagement", "EndpointRegistry"))._mutate(it => it.Create()));
 
-      _host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new ProductionEnvironment(_endpointRegistry));
+      _host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder(), new ProductionEnvironment(_endpointRegistry, connectionString));
 
       _domainEndpoint = _host.RegisterEndpoint(new AccountManagementDomainEndpointDeclaration());
       _host.RegisterEndpoint(new AccountManagementStatisticsEndpointDeclaration());
@@ -60,13 +60,12 @@ public class Startup
    }
 
    ///<summary>The environment every endpoint of this composition runs in: the named-pipe transport, Compze's serializer as<br/>
-   /// the endpoint's one serializer and as the stores' persisted format, the MsSql domain database with its sql layers, the<br/>
-   /// same-machine registry, and the configuration file the connection string is read from.</summary>
-   class ProductionEnvironment : IEndpointEnvironment
+   /// the endpoint's one serializer and as the stores' persisted format, the MsSql domain database with its sql layers, and the<br/>
+   /// same-machine registry.</summary>
+   class ProductionEnvironment(InterprocessEndpointRegistry endpointRegistry, string connectionString) : IEndpointEnvironment
    {
-      readonly InterprocessEndpointRegistry _endpointRegistry;
-
-      internal ProductionEnvironment(InterprocessEndpointRegistry endpointRegistry) => _endpointRegistry = endpointRegistry;
+      readonly InterprocessEndpointRegistry _endpointRegistry = endpointRegistry;
+      readonly string _connectionString = connectionString;
 
       public void Configure(EndpointBuilder endpointBuilder) =>
          endpointBuilder
@@ -74,11 +73,10 @@ public class Startup
             .SystemTextJsonSerializer()
             .ParticipateIn(_endpointRegistry)
             .RegisterComponents(registrar => registrar.SystemTextJsonDocumentDbSerializer()
-                                                      .SystemTextJsonTeventStoreSerializer()
-                                                      .JSonAppConfigFileConfigurationParameterProvider());
+                                                      .SystemTextJsonTeventStoreSerializer());
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
-         endpointBuilder.ConfigurePersistence(registrar => registrar.MsSqlDomainDatabase(DomainDatabaseConnectionStringName)
+         endpointBuilder.ConfigurePersistence(registrar => registrar.MsSqlDomainDatabase(DomainDatabaseName, _connectionString)
                                                                     .MsSqlTessagingSqlLayer()
                                                                     .MsSqlDocumentDbSqlLayer()
                                                                     .MsSqlTeventStoreSqlLayer());
