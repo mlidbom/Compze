@@ -218,6 +218,52 @@ static class IndexerProcess
 <p>The two processes start in either order. The indexer requires the desktop's endpoint, so the tevents it publishes
 before the two have found each other are held for the desktop, and delivered once they have. For tommands and tueries
 sent before their handlers are found, see <a href="readiness-and-waiting-sends.html">Readiness and waiting sends</a>.</p>
+<h2 id="handing-an-endpoint-over-to-its-successor">Handing an endpoint over to its successor</h2>
+<p>An endpoint's process restarts, as when the application updates itself: the old process stops the endpoint, and a new
+process starts it again. Between the two, the registry lists no address for the endpoint. Other endpoints ride that
+out, as their sends wait for it and their tevents are held for it. A process that hosts no endpoint, such as a
+short-lived tool that makes one call, would find none in those seconds.</p>
+<ul>
+<li><strong>The stopping process says that a successor is coming:</strong> <code>HandOverToASuccessorAsync</code> stops the endpoint as
+<code>StopAsync</code> does, and leaves a mark of the hand-over in the registry in place of its address. The mark ends when the
+successor announces the endpoint, or once the time it has passed, also when the process that left it has exited.</li>
+<li><strong>An exactly-once endpoint that hands over between processes leaves the mark by itself</strong> when its successor asks for
+it, giving the successor the time its start waits for the endpoint: see
+<a href="endpoints.html#the-lifecycle">Endpoints</a>.</li>
+</ul>
+<pre><code class="lang-csharp">//The updated desktop process starts once this one has exited, and announces the desktop's endpoint within 30 seconds.
+await desktop.HandOverToASuccessorAsync(TimeSpan.FromSeconds(30));
+</code></pre>
+<p>A process that hosts no endpoint looks an endpoint up by its <code>EndpointId</code>, with the registry's <code>AddressOfAsync</code>, and
+connects to the address it gets, such as with a <code>TypermediaClient</code>, Compze.Tessaging's client for a process that
+navigates endpoints' typermedia and hosts none:</p>
+<pre><code class="lang-csharp">static class ToolThatTalksToTheDesktop
+{
+   internal static async Task&lt;TypermediaClient?&gt; ConnectedToTheDesktopAsync(DirectoryInfo suiteDirectory, CancellationToken cancellationToken)
+   {
+      using var registry = InterprocessEndpointRegistry.OpenOrCreate(&quot;DesktopSuite.EndpointRegistry&quot;, suiteDirectory);
+      //While the desktop hands over to its successor, this waits for the successor. With no desktop running, it answers null at once.
+      if(await registry.AddressOfAsync(DesktopEndpoint.Id, cancellationToken) is not {} address) return null;
+
+      var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), it =&gt;
+      {
+         it.ConfigureTransport(registrar =&gt; registrar.NamedPipeEndpointTransportClient());
+         it.SystemTextJsonSerializer();
+         it.DeclareRequiredTypeMappings(registrar =&gt; registrar.RequireMappedTypesFromAssemblyContaining&lt;IIndexingProgressed&gt;());
+      });
+      await client.ConnectAsync(address, cancellationToken);
+      return client;
+   }
+}
+</code></pre>
+<ul>
+<li><strong>During a hand-over, the look-up waits for the successor,</strong> and answers with its address, or with none once the
+successor's time has passed.</li>
+<li><strong>With no hand-over, it answers at once:</strong> with the endpoint's address, or with none.</li>
+<li><strong>A call the stopping endpoint refused is made again after a new look-up.</strong> An endpoint retracts its address before it
+refuses anything, so when it refuses a call with <code>EndpointStoppingBeforeExecutionException</code>, the next look-up waits
+for its successor.</li>
+</ul>
 <h2 id="exactly-once-across-processes">Exactly-once across processes</h2>
 <p>Exactly-once endpoints need a domain database: the <a href="endpoints.html#the-environment">environment on the Endpoints page</a>
 declares one. An exactly-once endpoint runs in one process at a time, so two processes that share a domain database host

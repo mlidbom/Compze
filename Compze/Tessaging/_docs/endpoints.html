@@ -401,6 +401,11 @@ host's start either completes with every endpoint started, or leaves none runnin
 Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
 grace period. Cancelling the token passed to <code>IEndpoint.StopAsync</code> ends that grace period early and signals
 active calls and inbox tries.</li>
+<li><strong>Stopping for a successor.</strong> <code>IEndpoint.HandOverToASuccessorAsync(successorAnnouncesWithin)</code> stops the endpoint as
+<code>StopAsync</code> does, for a new instance of it that announces it within that time, as when the application restarts to
+update itself. A process that hosts no endpoint and looks the endpoint up in the interprocess registry meanwhile waits
+for the successor rather than find the endpoint gone: see
+<a href="on-one-machine.html#handing-an-endpoint-over-to-its-successor">Processes on one machine</a>.</li>
 <li><strong>Not within a unit of work that has published or sent through the endpoint.</strong> Calling <code>StopAsync</code>, or disposing the
 endpoint, in such a unit of work throws at once and leaves the endpoint running: the stop would wait for that unit of
 work, which can't end before the stop does.</li>
@@ -436,7 +441,8 @@ hands itself over when a new process of it starts, as when a new version of an a
 The new process's start asks the running one, through the endpoint's database, so the two may run on different
 machines, and waits at most <code>waitingAtMost</code>. Asked, the running endpoint runs its work when asked to hand over (below),
 stops as <code>StopAsync</code> does, disposes its container, then releases its process lock, and its <code>Stopped</code> task completes:
-the application ends its process on it.
+the application ends its process on it. As it stops, it marks the hand-over in the interprocess registry, so that a
+process that looks the endpoint up there meanwhile waits for the new process, for at most <code>waitingAtMost</code>.
 The new process's start then claims the endpoint, and finds free whatever the old one's container held, such as a
 <a href="../../Teventive/Taggregates/_docs/the-memory-image-state-store.html">memory image state store</a>. Tessages the old
 process hadn't handled are handled by the new one, in their order. Each process that should take the endpoint over,
