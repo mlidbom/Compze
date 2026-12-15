@@ -16,6 +16,7 @@ function C-Compare-PublicApi {
     that is a commit rather than the working tree is checked out in a temporary worktree, which is removed afterwards.
 
     A type or member whose declaration changed, such as a constraint, a base type or a modifier, is listed as changed. A
+    type's base types and interfaces are a set: the same ones in another order are no change. A
     method whose parameter types changed is a different method, so it's listed as one removed and one added, unless the
     only change is a paired type's new name (below). Doc comments are not compared.
 
