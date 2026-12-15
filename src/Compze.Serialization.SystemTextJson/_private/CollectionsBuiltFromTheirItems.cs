@@ -5,7 +5,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Compze.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemBX.CollectionsBX.GenericBX;
 
 namespace Compze.Serialization.SystemTextJson._private;
 

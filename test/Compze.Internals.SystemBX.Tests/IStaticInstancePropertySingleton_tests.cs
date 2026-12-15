@@ -1,0 +1,42 @@
+using Compze.Internals.SystemBX.ReflectionBX;
+using Compze.Tests.Infrastructure;
+using JetBrains.Annotations;
+
+namespace Compze.Internals.SystemBX.Tests;
+
+public class IStaticInstancePropertySingleton_tests : UniversalTestBase
+{
+   [UsedImplicitly] class ImplicitImplementation : IStaticInstancePropertySingleton<ImplicitImplementation>
+   {
+      public static ImplicitImplementation Instance { get; } = new();
+      ImplicitImplementation() {}
+   }
+
+   [UsedImplicitly] class ExplicitImplementation : IStaticInstancePropertySingleton<ExplicitImplementation>
+   {
+      static ExplicitImplementation IStaticInstancePropertySingleton<ExplicitImplementation>.Instance { get; } = new();
+      ExplicitImplementation() {}
+   }
+
+   [XF]
+   public void Constructor_should_work_with_implicit_interface_implementation()
+   {
+      var instance1 = Constructor.For<ImplicitImplementation>.DefaultConstructor.Instance();
+      var instance2 = Constructor.For<ImplicitImplementation>.DefaultConstructor.Instance();
+
+      instance1.Must().NotBeNull()
+               .ReferenceEqual(instance2)
+               .ReferenceEqual(ImplicitImplementation.Instance);
+   }
+
+   [XF]
+   public void Constructor_should_work_with_explicit_interface_implementation()
+   {
+      var instance1 = Constructor.For<ExplicitImplementation>.DefaultConstructor.Instance();
+      var instance2 = Constructor.For<ExplicitImplementation>.DefaultConstructor.Instance();
+
+      instance1.Must()
+               .NotBeNull()
+               .ReferenceEqual(instance2);
+   }
+}

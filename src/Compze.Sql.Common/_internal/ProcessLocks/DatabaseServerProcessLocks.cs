@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Transactions;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Threading.Tasks;
 using Compze.Sql.Common._private.ProcessLocks;
 using Compze.Threading;
@@ -166,7 +166,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       var askingLockName = AskingLockNameOf(lockName);
       DatabaseProcessLockHolder.AssertIsALockName(askingLockName);
       EnsureTheHolderTableExists();
-      return await TransactionScopeCe.SuppressAmbientAsync(async () =>
+      return await TransactionScopeBX.SuppressAmbientAsync(async () =>
       {
          var session = await _sessionsThatHoldLocks.OpenAsync(cancellationToken).caf();
          await using(session.caf())
@@ -297,7 +297,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    public string? HolderOf(string lockName)
    {
       EnsureTheHolderTableExists();
-      return TransactionScopeCe.Execute(() =>
+      return TransactionScopeBX.Execute(() =>
       {
          using var session = _sessionsThatHoldLocks.Open();
          using var read = session.CreateCommand();
@@ -312,7 +312,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    public async Task<string?> HolderOfAsync(string lockName)
    {
       EnsureTheHolderTableExists();
-      return await TransactionScopeCe.SuppressAmbientAsync(async () =>
+      return await TransactionScopeBX.SuppressAmbientAsync(async () =>
       {
          var session = await _sessionsThatHoldLocks.OpenAsync(CancellationToken.None).caf();
          await using(session.caf()) return await HolderOfAsync(session, lockName, CancellationToken.None).caf();
@@ -322,7 +322,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    ///<remarks>On a session of the locks' own pool, outside any ambient transaction, as <see cref="HolderOf"/> reads: a take can be refused<br/>
    /// inside a unit of work.</remarks>
    public string TheirDatabase() =>
-      TransactionScopeCe.Execute(() =>
+      TransactionScopeBX.Execute(() =>
       {
          using var session = _sessionsThatHoldLocks.Open();
          return DatabaseOf(session);
@@ -330,7 +330,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
 
    ///<remarks>On a session of the locks' own pool, outside any ambient transaction, as <see cref="HolderOfAsync(string)"/> reads.</remarks>
    public async Task<string> TheirDatabaseAsync() =>
-      await TransactionScopeCe.SuppressAmbientAsync(async () =>
+      await TransactionScopeBX.SuppressAmbientAsync(async () =>
       {
          var session = await _sessionsThatHoldLocks.OpenAsync(CancellationToken.None).caf();
          await using(session.caf()) return DatabaseOf(session);

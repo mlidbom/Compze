@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE;
+using Compze.Internals.SystemBX;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
 

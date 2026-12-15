@@ -8,7 +8,7 @@ using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.Transport;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.TessagesInFlight;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tests.Infrastructure.Matrix;
@@ -36,8 +36,8 @@ public partial class When_delivery_is_interrupted
       using var queues = new BestEffortTeventQueues([], [], map, new NullOpTessagesInFlightTracker());
       var sending = Signal();
       var finish = Signal();
-      var posts = new Posting((_, _, _, _) => { sending.SetResult(); return finish.Task; });
-      await using var connection = NewConnection(sender, target.Address!, posts, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
+      var posts = Posting.OfBestEffortTevents((_, _, _) => { sending.SetResult(); return finish.Task; });
+      await using var connection = DeliveryStreamConnection.New(sender, target.Address!, posts, sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>(), queues);
       await connection.InitAsync(CancellationToken.None);
       connection.StartDelivery();
       var queue = queues.For(Receiver.Id);
@@ -83,10 +83,11 @@ public partial class When_delivery_is_interrupted
       var firstInFlight = Signal();
       var failFirst = Signal();
       var posted = new ConcurrentQueue<int>();
+      var numbers = new ConcurrentDictionary<TessageId, int>();
       var transport = sender.ServiceLocator.Resolve<ITransportMessagePoster>();
-      var posts = new Posting(async (outgoing, address, predecessor, token) =>
+      var posts = Posting.OfBestEffortTevents(async (outgoing, address, token) =>
       {
-         var number = ((IPublisherTevent<INumberTevent.Published>)outgoing.Tessage).Tevent.SequenceNumber;
+         var number = numbers[outgoing.TessageId];
          posted.Enqueue(number);
          if(number == 1)
          {
@@ -94,10 +95,10 @@ public partial class When_delivery_is_interrupted
             await failFirst.Task.WaitAsync(Patience, token);
             throw PeerExchangeFailedException.Unanswered(address, new IOException("The in-flight tevent lost its reply."));
          }
-         await transport.PostAsync(outgoing, address, predecessor, token);
+         await transport.PostAsync(outgoing, address, token);
       });
       var probes = new DiscoveryDuringOutage(sender.ServiceLocator.Resolve<IEndpointInformationQueryTransport>());
-      await using var connection = NewConnection(sender, target.Address!, posts, probes, queues, tracker: tracker);
+      await using var connection = DeliveryStreamConnection.New(sender, target.Address!, posts, probes, queues, tracker: tracker);
       await connection.InitAsync(CancellationToken.None);
       connection.StartDelivery();
       try
@@ -139,6 +140,7 @@ public partial class When_delivery_is_interrupted
       {
          var tevent = PublisherTevent.WrapTevent(new SequencedBestEffortTevent { SequenceNumber = number });
          var outgoing = TransportTessage.OutGoing.Create(tevent, TessageId.New(), map, serializer);
+         numbers[outgoing.TessageId] = number;
          queue.TryReserveSlot().Must().BeTrue();
          tracker.QueuedForBestEffortDelivery(outgoing, Receiver.Id);
          var place = queue.TakeAPlace(outgoing);
@@ -147,9 +149,13 @@ public partial class When_delivery_is_interrupted
       }
    }
 
-   sealed class DiscoveryDuringOutage(IEndpointInformationQueryTransport inner) : IEndpointInformationQueryTransport
+   sealed class DiscoveryDuringOutage : IEndpointInformationQueryTransport
    {
+      readonly IEndpointInformationQueryTransport _inner;
       int _queries;
+
+      internal DiscoveryDuringOutage(IEndpointInformationQueryTransport inner) => _inner = inner;
+
       internal int Probes => Volatile.Read(ref _queries) - 1; //The first query establishes the connection.
       internal TaskCompletionSource AwaitingRecovery { get; } = Signal();
       internal TaskCompletionSource Recover { get; } = Signal();
@@ -162,7 +168,7 @@ public partial class When_delivery_is_interrupted
             AwaitingRecovery.SetResult();
             await Recover.Task.WaitAsync(Patience, cancellationToken);
          }
-         return await inner.GetAsync(query, address, cancellationToken);
+         return await _inner.GetAsync(query, address, cancellationToken);
       }
 
       public TResult Get<TResult>(ITuery<TResult> query, EndpointAddress address, CancellationToken cancellationToken = default) where TResult : class =>

@@ -1,7 +1,8 @@
 # Administering endpoints
 
 An exactly-once endpoint tries a tessage whose handling fails again, for as long as its `RetryPolicy` allows. Then it
-marks the tessage failed, and goes on with the tessages behind it. Administration is how you see such tessages, retry
+marks the tessage failed, and goes on with the tessages behind it. A tessage it can't deserialize it marks failed at its
+first try. Administration is how you see such tessages, retry
 them once their cause is fixed, and hear of failures as they happen.
 
 Every endpoint serves its own administration. For now it is reached in the endpoint's own process: every endpoint's

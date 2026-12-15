@@ -83,10 +83,10 @@ These are the best starting points. Each is a small, self-contained file with st
 
 | # | File | Tests | Notes |
 |---|------|-------|-------|
-| 31 | [Activator_default_constructor_Generic_argument_performance_tests.cs](../test/Compze.Tests.Performance.Internals/SystemCE/ReflectionCE/Activator_default_constructor_Generic_argument_performance_tests.cs) | 4 | Could nest: `can_construct` / `vs_default_constructor` / `vs_new_constraint` / `vs_activator_createinstance` |
-| 32 | [Activator_one_argument_constructor_performance_tests.cs](../test/Compze.Tests.Performance.Internals/SystemCE/ReflectionCE/Activator_one_argument_constructor_performance_tests.cs) | 3 | Similar structure |
+| 31 | [Activator_default_constructor_Generic_argument_performance_tests.cs](../test/Compze.Tests.Performance.Internals/SystemBX/ReflectionBX/Activator_default_constructor_Generic_argument_performance_tests.cs) | 4 | Could nest: `can_construct` / `vs_default_constructor` / `vs_new_constraint` / `vs_activator_createinstance` |
+| 32 | [Activator_one_argument_constructor_performance_tests.cs](../test/Compze.Tests.Performance.Internals/SystemBX/ReflectionBX/Activator_one_argument_constructor_performance_tests.cs) | 3 | Similar structure |
 | 33 | [MachineWideSharedObjectPerformanceTests.cs](../test/Compze.Tests.Performance.Internals/SystemCE/ThreadingCE/MachineWideSharedObjectPerformanceTests.cs) | 4 | `get_copy` → `single_threaded` / `multi_threaded`, `update` → `single_threaded` / `multi_threaded` |
-| 34 | [MonitorCEPerformanceTests.cs](../test/Compze.Tests.Performance.Internals/SystemCE/ThreadingCE/ResourceAccess/MonitorCEPerformanceTests.cs) | 8 | Could group: `read_operations` vs `increment_operations`, each with different locking strategies |
+| 34 | [MonitorPerformanceTests.cs](../test/Compze.Tests.Performance.Internals/SystemBX/ThreadingBX/ResourceAccess/MonitorPerformanceTests.cs) | 8 | Could group: `read_operations` vs `increment_operations`, each with different locking strategies |
 | 35 | [StrictlyManagedResourcePerformanceTests.cs](../test/Compze.Tests.Performance.Internals/StrictlyManagedResource/StrictlyManagedResourcePerformanceTests.cs) | 2 | `with_stack_traces` / `without_stack_traces` |
 | 36 | [TimeAsserterTests.cs](../test/Compze.Tests.Performance.Internals/Testing/Performance/TimeAsserterTests.cs) | 2 | `Execute` / `ExecuteThreaded` |
 | 37 | [ObjectNotDefaultPerformanceTests.cs](../test/Compze.Tests.Performance.Internals/Contracts/ObjectNotDefaultPerformanceTests.cs) | 1 | Single test |
@@ -137,7 +137,7 @@ These use `[PCT]`/`[PCTSerializer]`/`[PCTDIContainer]` and inherit from `Univers
 | [Compze.Tests.ScratchPad/](../test/Compze.Tests.ScratchPad/) (all files) | Experimental/design exploration — no real tests to migrate |
 | [Compze.Utilities.Testing.XUnit.Tests/Placeholder.cs](../test/Compze.Utilities.Testing.XUnit.Tests/Placeholder.cs) | Just a "project compiles" placeholder |
 | [Compze.Utilities.Tests/Testing/Xunit/ComponentCombinations/](../test/Compze.Utilities.Tests/Testing/Xunit/ComponentCombinations/) (~15 files) | Tests for the PCT framework itself — special-purpose |
-| Files already in BDD-style (e.g., composite taggregate specs, ThreadGate, AsyncLockCE, Must assertion tests) | Already migrated |
+| Files already in BDD-style (e.g., composite taggregate specs, ThreadGate, IAsyncLock, Must assertion tests) | Already migrated |
 
 ---
 

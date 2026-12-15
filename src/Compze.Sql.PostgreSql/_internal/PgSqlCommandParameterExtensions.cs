@@ -1,5 +1,5 @@
 using System.Data;
-using Compze.Internals.SystemCE;
+using Compze.Internals.SystemBX;
 using Npgsql;
 using NpgsqlTypes;
 

@@ -1,7 +1,7 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
+using Compze.Internals.SystemBX.CollectionsBX.GenericBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Validation._internal;
 using Compze.Threading;

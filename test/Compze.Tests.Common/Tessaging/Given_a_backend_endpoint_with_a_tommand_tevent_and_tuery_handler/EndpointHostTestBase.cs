@@ -6,7 +6,7 @@ using Compze.Internals.Testing;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure;

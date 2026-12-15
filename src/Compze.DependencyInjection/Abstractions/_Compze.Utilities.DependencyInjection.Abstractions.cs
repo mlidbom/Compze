@@ -1,5 +1,5 @@
 using Compze.Underscore;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 
 namespace Compze.DependencyInjection.Abstractions;
 

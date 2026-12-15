@@ -2,7 +2,7 @@ using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Extensions.Hosting._internal;
-using Compze.Internals.SystemCE;
+using Compze.Internals.SystemBX;
 using Compze.Underscore;
 using Microsoft.Extensions.DependencyInjection;
 

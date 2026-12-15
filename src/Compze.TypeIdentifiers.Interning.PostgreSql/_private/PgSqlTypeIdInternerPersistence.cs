@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Transactions;
 using Compze.Sql.Common._internal;
 using Compze.Sql.PostgreSql._internal;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Types = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Types;
 using Strings = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Strings;
 using Names = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Names;
@@ -38,7 +38,7 @@ partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConne
 
    public void EnsureInitialized() => _schemaManager.EnsureSchemaInitialized();
 
-   public InternerSnapshot LoadAll() => TransactionScopeCe.Execute(() => _connectionPool.UseConnection(LoadAll), TransactionScopeOption.Suppress);
+   public InternerSnapshot LoadAll() => TransactionScopeBX.Execute(() => _connectionPool.UseConnection(LoadAll), TransactionScopeOption.Suppress);
 
    static InternerSnapshot LoadAll(ICompzeNpgsqlConnection connection)
    {
@@ -53,7 +53,7 @@ partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConne
       return new InternerSnapshot(types, spellings);
    }
 
-   public int? FindIdBySpelling(string spelling) => TransactionScopeCe.Execute(() =>
+   public int? FindIdBySpelling(string spelling) => TransactionScopeBX.Execute(() =>
       _connectionPool.UseCommand(command =>
          NullableInt(command.SetCommandText($"SELECT {Strings.TypeId} FROM {Strings.TableName} WHERE {Strings.TypeString} = @{Strings.TypeString} LIMIT 1")
                             .AddMediumTextParameter(Strings.TypeString, spelling)

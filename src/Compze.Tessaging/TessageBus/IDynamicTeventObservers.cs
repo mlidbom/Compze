@@ -21,8 +21,10 @@ namespace Compze.Tessaging.TessageBus;
 /// that arrive from other endpoints, from the moment <see cref="ObserveTevents"/> returns, with no round trip.</remarks>
 public interface IDynamicTeventObservers
 {
-   ///<summary>Creates the dynamic observers <paramref name="observe"/> declares. They observe every tevent queued for observation<br/>
-   /// after this returns; a unit of work that commits while it runs may or may not be observed.<br/>
+   ///<summary>Creates the dynamic observers <paramref name="observe"/> declares. They observe the tevents of every unit of work that<br/>
+   /// commits after this returns, and every tevent that arrives from another endpoint after it returns; a unit of work that commits<br/>
+   /// while it runs may or may not be observed. So a read made after this returns, of what units of work change as they<br/>
+   /// commit, such as their database's rows or a memory image, sees every change whose tevents the observers miss.<br/>
    /// Throws once the engine has stopped, since nothing would be observed, and, in an endpoint, for an observer of a tevent type<br/>
    /// the endpoint didn't subscribe to with <see cref="Endpoints.EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>.</summary>
    ///<returns>What ends the observers: disposing it, which doesn't wait for a call already under way, or its<br/>

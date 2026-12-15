@@ -6,7 +6,7 @@ static class TaggregateTypeValidator<TDomainClass, TTeventImplementation, TTeven
 {
    public static void AssertStaticStructureIsValid()
    {
-      var typesToInspect = EnumerableCE.OfTypes<TDomainClass, TTeventImplementation, TTevent>().ToList();
+      var typesToInspect = EnumerableBX.OfTypes<TDomainClass, TTeventImplementation, TTevent>().ToList();
 
       typesToInspect.AddRange(GetAllInheritingClassesOrInterfaces(typeof(TDomainClass)));
       typesToInspect.AddRange(GetAllInheritingClassesOrInterfaces(typeof(TTeventImplementation)));

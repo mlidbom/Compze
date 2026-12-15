@@ -45,7 +45,7 @@ public static class Remotable
          /// <summary>Implements <see cref="IRemotableCreateMyOwnResultTuery{TResult}"/> by calling the default constructor on <typeparamref name="TResult"/></summary>
          public class NewableResultLink<TResult> : Tuery<TResult>, IRemotableCreateMyOwnResultTuery<TResult> where TResult : class
          {
-            static readonly Func<TResult> Constructor = Internals.SystemCE.ReflectionCE.Constructor.For<TResult>.DefaultConstructor.Instance;
+            static readonly Func<TResult> Constructor = Internals.SystemBX.ReflectionBX.Constructor.For<TResult>.DefaultConstructor.Instance;
             public TResult CreateResult() => Constructor();
          }
       }

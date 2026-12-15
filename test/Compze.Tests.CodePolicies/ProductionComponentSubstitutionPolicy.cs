@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Compze.Must;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tests.CodePolicies.Infrastructure;
 using Compze.xUnitBDD;
 
@@ -61,7 +61,7 @@ public static partial class ProductionComponentSubstitutionPolicy
       typeof(Abstractions.Configuration.IConfigurationParameterProvider), // where configuration parameters are read from
       typeof(DependencyInjection.Abstractions.IComponentSet<>),       // a set of components registered together
       typeof(Internals.Logging.ILogBackend),                          // the logging backend log statements are written to
-      typeof(Internals.SystemCE.IStaticInstancePropertySingleton<>),  // a type reached through a static Instance property
+      typeof(Internals.SystemBX.IStaticInstancePropertySingleton<>),  // a type reached through a static Instance property
       typeof(Threading.Interprocess.ResourceAccess.IInterprocessObjectSerializer<>) // how an interprocess object crosses the process boundary
    ];
 

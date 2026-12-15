@@ -13,6 +13,7 @@ function C-Rename-Project {
     - Updates InternalsVisibleTo elements naming the project's assembly
     - Renames the package half of every FlexRef pair referencing it: its comment, property and PackageReference
     - Runs C-FlexRef-Sync, so that the FlexRef properties, conditions and package references follow the new name
+    - Before it moves anything, runs C-Clean, a deep clean of the whole solution
 
     The script will search for and update ALL solution files found in the solution
     directory, not just a single file.
@@ -28,6 +29,10 @@ function C-Rename-Project {
 
     .PARAMETER SolutionPath
     Path to the solution file (defaults to Compze.AllProjects.slnx)
+
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes its C-Clean uses, which runs dotnet clean on the whole solution: C-Clean's -MaxCpuCount. By
+    default 8, or one for each logical processor on a machine with fewer.
 
     .EXAMPLE
     C-Rename-Project -Old Compze.Tessaging.Hosting.Configuration -New Compze.Common.Configuration
@@ -47,7 +52,9 @@ function C-Rename-Project {
         [Parameter(Mandatory = $true)]
         [string]$New,
 
-        [string]$SolutionPath
+        [string]$SolutionPath,
+
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
 
     # Set default solution path if not provided
@@ -91,7 +98,7 @@ function C-Rename-Project {
 
     # Step 3: Clean before moving anything. Build artifacts left under the old name would otherwise be dragged
     # along into the renamed directory, and open handles into obj/ can make renaming the directory fail.
-    C-Clean
+    C-Clean -MaxCpuCount $MaxCpuCount
 
     # Step 4: Rename the directory, the project file, and any associated .ncrunchproject files
     if ($projectDirectoryIsNamedAfterTheProject) {

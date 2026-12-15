@@ -2,8 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using Compze.Internals.Testing.Performance;
-using Compze.Internals.SystemCE;
-using Compze.SystemCE;
+using Compze.Internals.SystemBX;
+using Compze.SystemBX;
 
 namespace Compze.Internals.Testing;
 
@@ -49,7 +49,7 @@ public static class TestEnv
       public static readonly bool IsInstrumented = CheckIfInstrumented();
       static bool CheckIfInstrumented()
       {
-         var time = StopwatchCE.TimeExecution(action: () =>
+         var time = StopwatchBX.TimeExecution(action: () =>
                                               {
                                                  for(var i = 0; i < 100; i++)
                                                  {

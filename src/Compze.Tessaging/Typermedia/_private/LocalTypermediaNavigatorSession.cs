@@ -1,6 +1,6 @@
 using Compze.Tessaging.Validation._internal;
 using Compze.DependencyInjection;
-using Compze.Internals.SystemCE.UsageGuards;
+using Compze.Internals.SystemBX.UsageGuards;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Engine._private;

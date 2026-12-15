@@ -1,7 +1,7 @@
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -60,7 +60,7 @@ public class Given_an_open_transaction_that_wrote_the_domain_database : Universa
       var serializedTommand = _endpoint.ServiceLocator.Resolve<ITessagingSerializer>().SerializeTessage(tommand);
       var tommandTypeId = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
 
-      await TransactionScopeCe.ExecuteAsync(async () =>
+      await TransactionScopeBX.ExecuteAsync(async () =>
       {
          //The transaction's write: an inbox admission, the same kind of write a handling transaction's claim performs.
          (await inbox.SaveTessageAsync(tommand.Id, tommandTypeId, serializedTommand,

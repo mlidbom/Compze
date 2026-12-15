@@ -4,6 +4,115 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.57.2-alpha
+
+- **An at-least-once tommand the endpoint can't deserialize is marked failed at its first try.** A nontransactional
+  tommand was deserialized as its handling began, and nothing caught what that threw: one tommand the endpoint couldn't
+  read stopped the endpoint, and the other endpoints of its host, at every start. Now its failed try is recorded, and it is
+  marked failed with an empty result, since neither its `RetryPolicy` nor its `OnGivingUp` can be asked without the
+  tommand. Under `RetryPolicy.RetryForever` it is tried again, for a deployment that can read it, as an exactly-once
+  tessage is.
+
+## 0.57.1-alpha
+
+- **An exactly-once tessage the endpoint can't deserialize is marked failed at its first try.** Its body was deserialized
+  inside the try that runs its handlers, so the endpoint's retry policy tried it again, by default for five minutes, while
+  every tessage behind it waited, though no try can mend a body the endpoint can't read. Now the endpoint goes on with the
+  tessages behind it at once, and the tessage is listed failed, to be retried once a deployment can read it. Under
+  `RetryPolicy.RetryForever` it keeps its place, as that policy keeps the order whatever it costs. A tevent an observer
+  takes is read as it arrives, as before, where a body the endpoint can't read stops it.
+
+## 0.57.0-alpha
+
+- **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,
+  simplifying extensions for another library. They are Compze.Internals.SystemBX 0.37.0-internal, which was
+  Compze.Internals.SystemCE, and Compze.SystemBX 0.5.0-beta, which was Compze.SystemCE, with Compze.Unit 0.8.0 and the
+  Threading family 0.29.0, released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). What code
+  of yours that uses them renames:
+  - `using Compze.SystemCE;` for `Unit` becomes `using Compze;`, needed only outside a namespace under `Compze`, and
+    `using static Compze.SystemCE.UnitStatics;` becomes `using static Compze.UnitStatics;`.
+  - The namespaces `Compze.SystemCE` and `Compze.Internals.SystemCE` become `Compze.SystemBX` and
+    `Compze.Internals.SystemBX`, and each `CE` below them `BX`, such as `Compze.Internals.SystemBX.LinqBX`.
+  - Their classes' `CE` becomes `BX`: `LazyCE` is `LazyBX`, `StringCE` is `StringBX`, and so on; `IAsyncLockCE` is `IAsyncLock`.
+  Their changelogs list each.
+- **Requires newer minor versions of other Compze packages:** Compze.Internals.Logging 0.14.0-alpha (was 0.13.0-alpha), Compze.Threading 0.29.0 (was 0.28.0), Compze.Threading.Interprocess 0.29.0-alpha (was 0.28.0-alpha), Compze.TypeIdentifiers 0.14.0-alpha (was 0.13.0-alpha), Compze.Underscore 0.8.0 (was 0.7.0), Compze.Unit 0.8.0 (was 0.7.0). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.18.0-alpha (was 0.17.0-alpha), Compze.DependencyInjection 0.25.0-alpha (was 0.24.0-alpha), Compze.Tessaging.Abstractions 0.27.0-alpha (was 0.26.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.56.2-alpha
+
+- **A dynamic observer created while a unit of work commits observes it.** Since 0.52.4-alpha a unit of work takes its
+  places in the observers' queues as it prepares to commit. A dynamic observer created between then and the end of its
+  commit got no place in it, and a read made then didn't see its changes either, since they are made as it commits: code
+  that created an observer, then read what the tevents change, lost that change for good. Such an observer now takes a
+  place for each unit of work whose commit is under way, in the order they took theirs, and a unit of work that rolls back
+  withdraws it. `IDynamicTeventObservers.ObserveTevents` promises the tevents of every unit of work that commits after it
+  returns.
+
+## 0.56.1-alpha
+
+- **An exactly-once endpoint that owes a receiver a tessage it can no longer deserialize starts, and delivers it.** As it
+  started, an endpoint deserialized every tessage its outbox still owed a receiver, though it sends the stored body as it
+  is. A body the endpoint could no longer read, as after a deployment that changed a tevent's class, stopped the endpoint
+  on a fatal failure, and nothing more went out from it. It now sends the body as it stored it, for the receiver to read.
+
+## 0.56.0-alpha
+
+- **A sender delivers the exactly-once tessages waiting for a receiver in batches.** The delivery stream to each receiver
+  sent one tessage at a time: it waited for the receiver to admit it, and marked it received, before it sent the next. Now
+  one exchange carries the run of consecutive tessages waiting at the head of the stream, up to 100 tessages or a million
+  characters of their bodies. The receiver admits them in one transaction, and the sender marks them received in one.
+  - **A tessage that finds the stream free goes alone, at once,** as before: there is no timer, and no batch size to fill.
+  - **What it gains, measured on the prototype:** a pair handles 1.2 to 2.7 times as many tevents a second, as many as its
+    sender publishes, and a backlog, such as what waits for a receiver that comes back, goes through 2 to 7 times as fast.
+  - **Exactly-once delivery in order holds as before:** the receiver admits each tessage of a batch by the rule it admitted
+    one by, so it admits a batch whole, apart from tessages it already had, or refuses it whole.
+- **Every endpoint of a system takes this version together.** Batches travel in version 6 of the transport protocol, so
+  peers of 0.55.1-alpha and earlier refuse peers of this version, and a call between them fails with
+  `EndpointSpeaksAnotherProtocolVersionException`. A pipe's name now begins `Compze.v6.`. Upgrade all of a system's
+  endpoints at once.
+
+## 0.55.1-alpha
+
+- **An endpoint's stop runs in no transaction, whoever starts it.** The stop of an endpoint asked to hand over to another
+  process ran with the completed transaction scope of the watch that started it as its ambient one, where reading
+  `Transaction.Current` would have thrown. Nothing read it there, so nothing a consumer sees changes.
+
+## 0.55.0-alpha
+
+- **A caller can tell that a call failed because the endpoint speaks another version of Compze's transport protocol.**
+  `EndpointSpeaksAnotherProtocolVersionException` is public, with the version each of the two processes speaks:
+  `ThisProcessSpeaks` and `TheEndpointSpeaks`. As before, it is the `InnerException` of the `TessageNotExecutedException`
+  that such a call fails with. A process that launches the endpoint can catch it, replace the endpoint's process with one
+  that runs its own Compze packages, and call again.
+
+## 0.54.1-alpha
+
+- **An exactly-once publish or send in an asynchronous unit of work holds no thread through its database writes again.**
+  Since 0.53.0-alpha the outbox wrote the rows with synchronous commands as the unit of work prepared to commit. So the unit
+  of work held its caller's thread through the writes and the commit, and callers that awaited several such units of work
+  together had them run one after another: four sender and receiver pairs in one process got half as many tevents through.
+  What an asynchronous caller gets back now:
+  - **`PublishAsync`, `PublishAtAsync` and `SendAsync`** still return at once, once they have run the participation handlers
+    and recorded what to write.
+  - **A unit of work that `ExecuteUnitOfWorkAsync` runs,** as `IIndependentTeventPublisher` and `IIndependentTommandSender` and
+    the inbox's handling run theirs, awaits the writes asynchronously just before it commits. Its task completes once it has
+    committed, and holds no thread while the writes wait for the database.
+  - **A synchronous unit of work, or one that a caller's own `TransactionScope` commits,** still writes them as it prepares to
+    commit.
+  - **A failure to write them** still fails the unit of work's commit, with a `TransactionAbortedException`.
+  - **The order is unchanged:** the receiver's stream is still locked only for the commit, which still decides the order.
+
+## 0.54.0-alpha
+
+- **A receiver redeployed without a tessage's type no longer stops its sender's exactly-once stream to it for good.** When
+  a receiver had admitted a tessage whose answer was lost, to a crash or a broken connection, and came back with an
+  advertisement that no longer takes the tessage's type, the sender stranded the tessage, never having recorded its
+  delivery. From then on the receiver refused every tessage the sender delivered to it, each declaring the last tessage
+  before the stranded one as its predecessor. Now the receiver's refusal says which tessage it last admitted, and the
+  sender records the stranded one as received, which it was, and goes on.
+- **Peers of 0.53.0-alpha and earlier refuse peers of this version,** and so every process of a system takes it together.
+  The refusal travels in version 5 of the transport protocol, so a pipe's name now begins `Compze.v5.`.
+
 ## 0.53.0-alpha
 
 - **A unit of work that publishes or sends exactly-once and then goes on working no longer holds up the other units of work

@@ -2,7 +2,7 @@ using System.Text;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Teventive.Taggregates._internal;

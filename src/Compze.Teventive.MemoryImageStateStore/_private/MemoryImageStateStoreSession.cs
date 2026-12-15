@@ -1,9 +1,9 @@
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.SystemCE.ReactiveCE;
+using Compze.SystemBX.ReactiveBX;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Teventive._internal;
 using Compze.Teventive.MemoryImageStateStore._private.Indexes;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
@@ -168,17 +168,45 @@ sealed class MemoryImageStateStoreSession : ITaggregateStoreSession
       State.Assert(failed == null, $"A publish failed on {failed!.GetType().Name} {failed.Id} in this unit of work, so its state can't be trusted. The unit of work rolls back.");
    }
 
+   ///<summary>Prepares the storage's write and the indexes' changes, unless <see cref="PrepareAsync"/> did.</summary>
    public void Prepare()
    {
+      if(HasPrepared) return;
+      var changed = TheChangedTaggregates();
+      _preparedWrite = _store.Storage.Prepare(SnapshotsToSave(changed), IdsToDelete(changed));
+      PrepareTheIndexChanges(changed);
+   }
+
+   ///<summary>Prepares the storage's write and the indexes' changes, if the storage writes in the unit of work's transaction: see<br/>
+   /// <see cref="ITaggregateStorageWritingInTheTransaction"/>. Otherwise <see cref="Prepare"/> does, as the transaction prepares.</summary>
+   public async Task PrepareAsync()
+   {
+      if(_store.Storage is not ITaggregateStorageWritingInTheTransaction storage) return;
+      var changed = TheChangedTaggregates();
+      _preparedWrite = await storage.PrepareAsync(SnapshotsToSave(changed), IdsToDelete(changed)).caf();
+      PrepareTheIndexChanges(changed);
+   }
+
+   bool HasPrepared => _preparedWrite != null;
+
+   ///<summary>The taggregates whose changes the unit of work commits, once the store has asserted that no commit of it is in doubt.</summary>
+   IReadOnlyList<HeldTaggregate> TheChangedTaggregates()
+   {
       _store.AssertNoCommitInDoubt();
-      var changed = _heldTaggregates.Values.Where(it => it.IsChanged).ToList();
-      _preparedWrite = _store.Storage.Prepare([..changed.Where(it => !it.IsDeleted).Select(SnapshotOf)],
-                                              [..changed.Where(it => it is { IsDeleted: true, IsNew: false }).Select(it => it.Taggregate.Id)]);
+      return [.._heldTaggregates.Values.Where(it => it.IsChanged)];
+   }
+
+   IReadOnlyList<TaggregateSnapshot> SnapshotsToSave(IReadOnlyList<HeldTaggregate> changed) => [..changed.Where(it => !it.IsDeleted).Select(SnapshotOf)];
+
+   static IReadOnlyList<EntityId> IdsToDelete(IReadOnlyList<HeldTaggregate> changed) => [..changed.Where(it => it is { IsDeleted: true, IsNew: false }).Select(it => it.Taggregate.Id)];
+
+   TaggregateSnapshot SnapshotOf(HeldTaggregate held) =>
+      new(held.Taggregate.GetType(), held.Taggregate.Id, _store.DeclaredClassOf(held.Taggregate.GetType()).TakeSnapshot(held.Taggregate));
+
+   void PrepareTheIndexChanges(IReadOnlyList<HeldTaggregate> changed)
+   {
       var changedStates = changed.Select(it => (it.Taggregate.Id, NewState: it.IsDeleted ? null : it.Taggregate)).ToList();
       _preparedIndexChanges = [.._store.Indexes.Select(index => index.Prepare(changedStates))];
-
-      TaggregateSnapshot SnapshotOf(HeldTaggregate held) =>
-         new(held.Taggregate.GetType(), held.Taggregate.Id, _store.DeclaredClassOf(held.Taggregate.GetType()).TakeSnapshot(held.Taggregate));
    }
 
    ///<remarks>Called once the transaction has committed: every database in it has committed, as the transaction's decision, before<br/>

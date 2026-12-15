@@ -1,7 +1,7 @@
 using Compze.Contracts;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MySql._internal;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tessaging;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using MySqlConnector;

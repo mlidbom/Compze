@@ -25,9 +25,15 @@ interface ITaggregateStoreSession
    /// rolls back, even if the code that published caught the exception.</summary>
    void AssertNoPublishHasFailed();
 
-   ///<summary>Prepares this session's write, once every tevent of the unit of work is dispatched: everything that can fail is done<br/>
-   /// here, so that <see cref="Commit"/> can't.</summary>
+   ///<summary>Prepares this session's write as the transaction prepares, once every tevent of the unit of work is dispatched: what of it<br/>
+   /// <see cref="PrepareAsync"/> didn't. Everything that can fail is done in the two, so that <see cref="Commit"/> can't.</summary>
    void Prepare();
+
+   ///<summary>Prepares what of this session's write the store can prepare before the transaction prepares, holding no thread while it<br/>
+   /// writes: called just before an asynchronous unit of work commits, before <see cref="Prepare"/>. The transaction can roll back<br/>
+   /// meanwhile, as at its timeout, so only a write that the rollback undoes, such as one in a database the transaction holds, is<br/>
+   /// prepared here. By default nothing is.</summary>
+   Task PrepareAsync() => Task.CompletedTask;
 
    ///<summary>Makes the prepared write, and the unit of work's taggregates the committed ones. Must not fail.</summary>
    void Commit();

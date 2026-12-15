@@ -1,6 +1,6 @@
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations._internal;
@@ -77,7 +77,7 @@ class SingleTaggregateInstanceTeventStreamMutator : ISingleTaggregateInstanceTev
    public IEnumerable<ITaggregateTevent<ITaggregateTeventWithIdentity>> EndOfTaggregate()
    {
       ITaggregateTevent<ITaggregateTeventWithIdentity> endOfHistoryPlaceHolder = new TaggregateTevent<EndOfTaggregateHistoryTeventPlaceHolder>(new EndOfTaggregateHistoryTeventPlaceHolder(_taggregateId, _taggregateVersion));
-      return EnumerableCE.Create(endOfHistoryPlaceHolder)
+      return EnumerableBX.Create(endOfHistoryPlaceHolder)
                          .SelectMany(Mutate)
                          .Where(wrappedTevent => wrappedTevent.Tevent.GetType() != typeof(EndOfTaggregateHistoryTeventPlaceHolder));
    }

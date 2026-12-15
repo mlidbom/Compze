@@ -90,7 +90,7 @@ partial class BestEffortTeventQueues
             _awaitingFirstContact = false;
             discarded = _queue.RemoveTheCommittedItemsThat(held =>
             {
-               if(!peer.SubscribesTo((IPublisherTevent<IRemotableTevent>)held.Tessage)) return true;
+               if(!peer.SubscribesToTeventsOf(held.Type.Type)) return true;
                delivered++;
                return false;
             });

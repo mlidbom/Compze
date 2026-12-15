@@ -1,7 +1,7 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Sql.Common._internal;
 using Compze.Sql.PostgreSql._internal;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 using Compze.Threading.Tasks;
 using Compze.Tessaging._internal.SqlLayer;
 using PeersSchema = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.PeersDatabaseSchemaStrings;

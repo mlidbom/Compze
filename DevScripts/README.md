@@ -21,7 +21,7 @@ Then reload: `. $PROFILE`
 
 ### Build & Test Workflow
 
-C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor, and below normal priority (`-lowPriority`), so that the rest of the machine's work comes first. C-Test runs 8 test assemblies at once by default, which is no slower than more. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
+Every command that builds, packs or cleans the solution, such as C-Build, C-Pack, C-Clean, C-Test's build, C-Prepare-Release and C-Compare-PublicApi, builds with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor, and below normal priority (`-lowPriority`), so that the rest of the machine's work comes first. `-MaxCpuCount <n>` on each of them sets the node count. MSBuild keeps its nodes after a build, for the next to reuse, unless the environment variable `MSBUILDDISABLENODEREUSE` is `1`: `$env:MSBUILDDISABLENODEREUSE = '1'; C-Build -MaxCpuCount 4` builds with 4 nodes, which end with the build. C-Test runs 8 test assemblies at once by default, which is no slower than more. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
 
 - **C-Clean** - Performs a deep clean of the Compze solution
   - `-FullGitReset` - Performs full git reset, removes all untracked files (requires clean working tree, backs up TestUsingPluggableComponentCombinations)
@@ -43,6 +43,7 @@ C-Build, C-Pack, C-Clean and C-Compare-PublicApi build with 8 MSBuild nodes (`-m
   - `-MaxParallelAssemblies <n>` - Run at most this many test assemblies at once: by default 8, or one for each logical processor on a machine with fewer; 0 leaves it to MSBuild, which runs one for each logical processor
   - `-MaxParallelThreads <n>` - Run at most this many test classes at once within each test assembly: by default 8, or one for each logical processor, xUnit's own default, on a machine with fewer. With 8 test assemblies at once, it cut a run's processor time by 18% at the same wall time, and MySQL's DDL throughput stops rising at about 8 at once; 0 leaves it to xUnit
   - `-KeepResultsIn <folder>` - Keep each run's TRX files, with each failure's message and stack trace, under this folder. Without it, they are kept, under the temporary folder, only when a test process crashed
+  - `-ShowOutput` - Also show what each test that passed wrote to its test output, xUnit's `ITestOutputHelper`, such as a performance test's measurements: `dotnet test` shows only a failed test's. Meant for a run with `-Filter`
   - When a test process crashes, such as by `Environment.FailFast`, the console shows only `[FATAL ERROR] Xunit.Sdk.TestPipelineException`: C-Test then shows, after the failed tests, what that test assembly's run wrote to standard output, which says why, with its middle cut when it is long, and where its TRX file is
   - `-Iterations <n>` - Run suite multiple times and show summary
   - `-Combinations <combination>, ...` - Run on these combinations of pluggable components instead of those in `src/TestUsingPluggableComponentCombinations`, such as `'PgSql:Microsoft:NamedPipes'`. Writes them into each test project's copy of the file after the build, and restores every copy to exactly what it was once the run is over, also when it fails or is interrupted; the file itself is never changed. Works with `-NoBuild`. Also puts them on the `dotnet test` command line, as the MSBuild property `CompzeCombinations`, which nothing reads, so that a list of processes shows them
@@ -62,18 +63,37 @@ The switch, the translation and the firewall rule are set up once for each host,
 
 #### The lab machine on another machine's Hyper-V
 
-The host is this computer, unless `C:\CompzeVMLab\hyper-v-host.json` names another, such as a workstation nobody works at, so that the lab machine takes its memory from that machine: `{ "ComputerName": "192.168.0.11", "CredentialFile": "<a credential of an administrator there, saved here with Export-Clixml>" }`. Then every `C-VM-*` command runs there: what it reads from the repository is copied there, to `C:\CompzeVMLab\hyper-v-host-scripts\<worktree>`, the command runs there in PowerShell 7 over WinRM, what it writes is shown here, and what it returns is returned here. Both sides of a conversation run there, so an address a command returns is one only that host reaches. `-OnThisMachine`, on any `C-VM-*` command, uses a lab machine on this computer instead, which is left as it is. Deskmancer names its Hyper-V host for its build VMs in a file of the same name and fields.
+The development machine's `C:\CompzeVMLab\hyper-v-host.json` selects threadripper as the Hyper-V host. `ComputerName` holds its address and `CredentialFile` holds the absolute path to `%LOCALAPPDATA%\CompzeVMLab\threadripper-credential.xml`. Save that Hyper-V administrator credential with `Export-Clixml` on the development machine as the Windows user who runs the lab commands.
 
-What the other machine needs, as threadripper was set up on 2026-11-16 for Deskmancer's lab:
+Each `C-VM-*` command copies the files it reads to `C:\CompzeVMLab\hyper-v-host-scripts\<worktree>` on the configured host, then runs there in PowerShell 7 over WinRM. Both sides of a conversation run there, so only that host can reach the endpoint address the command returns. Without a host configuration, or with `-OnThisMachine`, commands use the local Hyper-V host. The development machine has an existing lab machine. Creating another there requires a local source VM.
+
+Host prerequisites
 
 - **WinRM** (`Enable-PSRemoting`, its network profile Private), its address in this computer's WinRM `TrustedHosts`, and its `C$` share reachable from here.
 - **PowerShell 7 and the .NET runtime the projects target.**
 - **This computer's Hyper-V guardian certificates**, imported into its `Shielded VM Local Certificates` store: the source machine's virtual TPM is sealed to them, and so is the lab machine's.
-- **Its own copy of the source machine and the guest credential** that `C-VM-CreateLabMachine` clones and copies, at the same paths, the credential saved there by Deskmancer's `D-VM-SaveGuestCredential`: its password is encrypted with each machine's own DPAPI key, so a copy decrypts only on the machine it was saved on, and there with no one signed in. Until 2026-12-11 it was encrypted for one user, with `Export-Clixml`, and every `C-VM-*` command failed after each restart of the host, such as Windows Update's, until that user signed in there. The cost: any program on the machine can read the lab guest's password.
+- **Compze's source VM and its guest credential.** On threadripper, Hyper-V stores `Compze-LabSource-Win11-24H2` under `C:\CompzeVMLab\source-machine`. Its `24H2-baseline` checkpoint contains a shut-down guest. `C:\CompzeVMLab\source-guest-credential.json` holds the credential for that guest.
 - **Its own lab machine,** made there by `C-VM-CreateLabMachine`, and its own `Lab NAT` network, set up as above.
 
-- **C-VM-CreateLabMachine** - Creates the lab machine as a clone of another virtual machine's checkpoint, prepares its Windows (computer name, no automatic updates, its address on the lab network, firewall, the host's .NET runtime and no ASP.NET Core runtime) and takes the `baseline` checkpoint. Run once; takes a few minutes
-  - `-SourceMachine`, `-SourceCheckpoint`, `-SourceGuestCredentialPath` - What to clone; by default the baseline of Deskmancer's Windows 11 24H2 machine
+#### Saving the source guest credential
+
+When provisioning a source VM, run this in PowerShell 7 on its Hyper-V host and enter the guest account at the prompt. The JSON stores the account in plain text and encrypts the UTF-8 password with the host's DPAPI machine key. WinRM can then use it after a host restart, before anyone signs in. Anyone who can read the file on that host can decrypt it.
+
+```powershell
+$guest = Get-Credential -Message 'Account in the source VM'
+$encrypted = [Security.Cryptography.ProtectedData]::Protect(
+    [Text.Encoding]::UTF8.GetBytes($guest.GetNetworkCredential().Password),
+    $null, [Security.Cryptography.DataProtectionScope]::LocalMachine)
+@{
+    UserName = $guest.UserName
+    PasswordEncryptedForThisMachine = [Convert]::ToBase64String($encrypted)
+} | ConvertTo-Json | Set-Content -LiteralPath 'C:\CompzeVMLab\source-guest-credential.json'
+```
+
+#### Lab commands
+
+- **C-VM-CreateLabMachine** - Clones the source checkpoint, copies its guest credential to `C:\CompzeVMLab\guest-credential.json` and prepares the clone's Windows (computer name, automatic updates disabled, lab network address, firewall and the host's .NET runtime without ASP.NET Core). It then takes the lab machine's own `baseline` checkpoint. Creation takes a few minutes.
+  - `-SourceMachine`, `-SourceCheckpoint`, `-SourceGuestCredentialPath` select a different source VM, checkpoint or credential on the Hyper-V host.
 
 - **C-VM-StartLabMachineFromBaseline** - Restores the `baseline` checkpoint, boots the lab machine and waits until its Windows is up. Whatever ran in it before is discarded
   - `-GuestClockAheadByMinutes <n>` - Sets the lab machine's clock that many minutes ahead of the host's, behind it when negative, and keeps it there, for trying Compze between machines whose clocks disagree

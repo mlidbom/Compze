@@ -1,5 +1,5 @@
 using Compze.Tessaging.Endpoints.Discovery;
-using Compze.Tessaging._private.Transport;
+using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tessaging._private.Routing;
 

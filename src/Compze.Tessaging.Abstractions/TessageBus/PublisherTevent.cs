@@ -1,5 +1,5 @@
 using Compze.Contracts;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus;

@@ -1,4 +1,4 @@
-using Compze.SystemCE;
+using Compze.SystemBX;
 
 namespace Compze.Sql.PostgreSql._private;
 

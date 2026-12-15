@@ -1,5 +1,5 @@
 using Compze.Contracts;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Routing;

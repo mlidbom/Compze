@@ -49,7 +49,7 @@ public static class ReadersExecuteOnlyInTheReadingOperationPolicy
          ]);
    }
 
-   ///<summary>The members a reader may execute in, as <see cref="MethodBaseCE"/> names the member a body was written in.</summary>
+   ///<summary>The members a reader may execute in, as <see cref="MethodBaseBX"/> names the member a body was written in.</summary>
    static readonly IReadOnlySet<string> WhereAReaderMayExecute = new HashSet<string>(StringComparer.Ordinal)
    {
       //The reading operation itself.
@@ -57,7 +57,7 @@ public static class ReadersExecuteOnlyInTheReadingOperationPolicy
       "Compze.Sql.Common._internal.Abstractions.ICompzeDbConnection`2.UseReaderAsync",
       //Reads a scalar through a reader, so that a cancellation can interrupt the batch once SQL Server has sent a first result: a statement,
       //which UseCommand times whole, as it does every scalar.
-      "Compze.Sql.MicrosoftSql._internal.SqlCommandCE.ExecuteCancellableScalarAsync",
+      "Compze.Sql.MicrosoftSql._internal.SqlCommandBX.ExecuteCancellableScalarAsync",
       //Compze.Sql.PostgreSql's command, whose override of how Npgsql executes a reader checks the command, then executes it as Npgsql does.
       "Compze.Sql.PostgreSql._private.CompzeNpgsqlCommand.ExecuteDbDataReader"
    };

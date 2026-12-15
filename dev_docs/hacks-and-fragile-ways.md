@@ -4,19 +4,6 @@ Where Compze's code depends on something that may change without notice, such as
 its documentation reserves for itself. Each entry's code carries a `hack:` comment naming it, so that one search finds
 every place: `grep -rn "hack:" src Directory.Build.targets`.
 
-### `windows-process-ids-using-a-file`: the processes using one file
-
-- **Does:** `NtQueryInformationFile` with `FileProcessIdsUsingFileInformation` (47), which Microsoft's documentation calls
-  "reserved for system use", through a handle opened only to read the file's attributes.
-  `src/Compze.Internals.SystemCE/IOCE/IdsOfTheProcessesUsingAFile.cs`.
-- **Depends on:** the information class's number and its layout: a count, then the process ids, each as long as a
-  pointer.
-- **Fails:** if Windows changes it, `IdsOfTheProcessesUsingAFile.Of` throws an `IOException` naming the NTSTATUS, and
-  `FileReplacement`'s failures say that Windows didn't tell who uses the file, instead of naming the processes.
-- **Could replace it:** Windows' Restart Manager, which is documented, at about 700 ms a file instead of about 80 ms,
-  and which refuses a folder (measured 2026-11-24).
-- **Also used by:** Cloyt (mlidbom/Cloyt).
-
 ### `msbuild-compile-inputs-hash`: compiling again when the compiler's features change
 
 - **Does:** adds `$(Features)` to the item `CoreCompileCache` before the SDK's target `_GenerateCompileDependencyCache`
@@ -103,7 +90,7 @@ still waiting on the counter's `UPDATE` with `LCK_M_X` on both SQL Server combin
 immediately after the async call returns can also be too early. In a separate held-row experiment, the driver
 traced sending attention and the update still waited until SQL Server's lock timeout.
 
-Only the outbox delivery stream counter uses `SqlCommandCE.ExecuteCancellableScalarAsync`. For a cancellable
+Only the outbox delivery stream counter uses `SqlCommandBX.ExecuteCancellableScalarAsync`. For a cancellable
 advance, it prefixes the counter batch with `SELECT 0; RAISERROR(N'', 0, 1) WITH NOWAIT;`. The severity-zero
 message flushes a result before the counter tries to take the row lock. After receiving it, the helper registers
 `SqlCommand.Cancel`. This also interrupts the batch when cancellation was requested during startup. The

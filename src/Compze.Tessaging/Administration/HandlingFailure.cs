@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 
 namespace Compze.Tessaging.Administration;
 

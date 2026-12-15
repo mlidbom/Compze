@@ -21,11 +21,14 @@ function Get-PublicApiComparison {
     The projects to compare, by name, wildcards allowed. Defaults to the Compze projects under src with changed files: since
     the merge-base, or, with SinceRelease, the packages changed since their last release, and those never released.
 
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes each project's build uses: C-Build's -MaxCpuCount.
+
     .OUTPUTS
     One object:
     - Description: what was compared with what, as a sentence.
     - Releases: with SinceRelease, each project's last release tag, $null for one never released, by project.
-    - Projects: one object for each project that changed: Project; AddedTypes, each a Type and its Members; RemovedTypes;
+    - Projects: one object for each project that changed: Project; AddedTypes and RemovedTypes, each a Type and its Members;
       Moves, the types moved or renamed into it, each with its Base and Head type, the Evidence that pairs them, its
       Changes, and its MembersNow, every member it has on the head side; ChangedTypes, each a Type, on the head side, its
       Changes, and its MembersNow; ProjectsMovedTo, the projects that its types
@@ -34,7 +37,7 @@ function Get-PublicApiComparison {
       Change, removed, changed or added, with its Before and Now.
     - Unchanged: the projects compared whose public API didn't change.
     Each type and member is an object of DocFX's: Uid, Kind, Parent, FullName, Assembly, Namespace, SourcePath, Declaration,
-    and IsExtensionBlockMember: a member of a C# 14 extension block, which DocFX skips, is read from the built assembly
+    IsExtensionMember and IsExtensionBlockMember. Members of C# 14 extension blocks, which DocFX skips, are read from the built assembly
     instead. None when no project is to be compared: then Projects and Unchanged are empty.
     #>
     [CmdletBinding(DefaultParameterSetName = 'AgainstBase')]
@@ -44,7 +47,8 @@ function Get-PublicApiComparison {
         [Parameter(ParameterSetName = 'SinceRelease', Mandatory = $true)]
         [switch]$SinceRelease,
         [string]$Head,
-        [string[]]$Projects
+        [string[]]$Projects,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
 
     $ErrorActionPreference = 'Stop'
@@ -156,7 +160,7 @@ function Get-PublicApiComparison {
         if ($existing.Count -eq 0) { return @{} }
 
         foreach ($project in $existing) {
-            $output = & dotnet build -c Debug -nologo -v q $script:ArgumentsThatKeepABuildToItsShareOfTheMachine (Join-Path $root "src/$project/$project.csproj") 2>&1
+            $output = & dotnet build -c Debug -nologo -v q (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) (Join-Path $root "src/$project/$project.csproj") 2>&1
             if ($LASTEXITCODE -ne 0) { throw "Building $project in $root failed:`n$($output -join "`n")" }
         }
 
@@ -213,7 +217,7 @@ function Get-PublicApiComparison {
     }
 
     function NewItem([string]$uid) {
-        [pscustomobject]@{ Uid = $uid; Kind = ''; Parent = ''; FullName = ''; Assembly = ''; Namespace = ''; SourcePath = ''; Declaration = ''; IsExtensionBlockMember = $false }
+        [pscustomobject]@{ Uid = $uid; Kind = ''; Parent = ''; FullName = ''; Assembly = ''; Namespace = ''; SourcePath = ''; Declaration = ''; IsExtensionMember = $false; IsExtensionBlockMember = $false }
     }
 
     # DocFX lists only the constructors a class declares, and only the public and protected ones unless asked for the
@@ -250,7 +254,7 @@ function Get-PublicApiComparison {
             }
             $member = NewItem "$classUid.$key"
             $member.Kind = $kind; $member.Parent = $classUid; $member.Assembly = $assembly; $member.Namespace = $api[$classUid].Namespace
-            $member.Declaration = $declaration; $member.IsExtensionBlockMember = $true
+            $member.Declaration = $declaration; $member.IsExtensionMember = $true; $member.IsExtensionBlockMember = $true
             $api[$member.Uid] = $member
         }
     }
@@ -291,6 +295,7 @@ function Get-PublicApiComparison {
             if ($line -match '^  \S') { $inSource = $line -eq '  source:' }
             elseif ($inSource -and $line -match '^    path: (.+)$') { $item.SourcePath = Unquote $Matches[1]; continue }
             if ($line -match '^  type: (.+)$') { $item.Kind = $Matches[1] }
+            elseif ($line -eq '  isExtensionMethod: true') { $item.IsExtensionMember = $true }
             elseif ($line -match '^  parent: (.+)$') { $item.Parent = Unquote $Matches[1] }
             elseif ($line -match '^  fullName: (.+)$') { $item.FullName = Unquote $Matches[1] }
             elseif ($line -match '^  namespace: (.+)$') { $item.Namespace = Unquote $Matches[1] }
@@ -539,7 +544,8 @@ function Get-PublicApiComparison {
         foreach ($project in $projectNames) {
             $addedTypes = @($headTypes.Values | Where-Object { $_.Assembly -eq $project -and -not $baseTypes.ContainsKey($_.Uid) -and -not $paired["head|$($_.Uid)"] } | Sort-Object FullName |
                 ForEach-Object { [pscustomobject]@{ Type = $_; Members = @(MembersOf $headMembers $_.Uid | Sort-Object Declaration) } })
-            $removedTypes = @($baseTypes.Values | Where-Object { $_.Assembly -eq $project -and -not $headTypes.ContainsKey($_.Uid) -and -not $paired["base|$($_.Uid)"] } | Sort-Object FullName)
+            $removedTypes = @($baseTypes.Values | Where-Object { $_.Assembly -eq $project -and -not $headTypes.ContainsKey($_.Uid) -and -not $paired["base|$($_.Uid)"] } | Sort-Object FullName |
+                ForEach-Object { [pscustomobject]@{ Type = $_; Members = @(MembersOf $baseMembers $_.Uid | Sort-Object Declaration) } })
             $keptTypeUids = @($headTypes.Values | Where-Object { $_.Assembly -eq $project -and $baseTypes.ContainsKey($_.Uid) -and $baseTypes[$_.Uid].Assembly -eq $project } | ForEach-Object Uid | Sort-Object)
             $projectsMovedTo = @($pairs | Where-Object { $_.Base.Assembly -eq $project -and $_.Head.Assembly -ne $project } | ForEach-Object { $_.Head.Assembly })
 

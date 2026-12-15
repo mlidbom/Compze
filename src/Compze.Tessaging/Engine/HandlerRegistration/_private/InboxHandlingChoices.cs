@@ -1,6 +1,6 @@
 using System.Transactions;
 using Compze.Contracts;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging.TessageBus;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
@@ -10,8 +10,8 @@ namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 sealed class InboxHandlingChoices
 {
    ///<summary>The choices of a registration that chose nothing: the tessages keep their place in the order, and the handling's<br/>
-   /// transaction times out after <see cref="TransactionScopeCe.DefaultTimeout"/>.</summary>
-   internal static readonly InboxHandlingChoices Default = new(HandlingOrder.AsAdmitted, TransactionScopeCe.DefaultTimeout);
+   /// transaction times out after <see cref="TransactionScopeBX.DefaultTimeout"/>.</summary>
+   internal static readonly InboxHandlingChoices Default = new(HandlingOrder.AsAdmitted, TransactionScopeBX.DefaultTimeout);
 
    InboxHandlingChoices(HandlingOrder order, TimeSpan transactionTimeout)
    {
@@ -25,11 +25,11 @@ sealed class InboxHandlingChoices
    internal TimeSpan TransactionTimeout { get; }
 
    ///<summary>The choices a registration made: <paramref name="transactionTimeout"/> null keeps<br/>
-   /// <see cref="TransactionScopeCe.DefaultTimeout"/>. A timeout that isn't positive, or that<br/>
+   /// <see cref="TransactionScopeBX.DefaultTimeout"/>. A timeout that isn't positive, or that<br/>
    /// <see cref="TransactionManager.MaximumTimeout"/> would silently shorten, explodes.</summary>
    internal static InboxHandlingChoices Chosen(HandlingOrder order, TimeSpan? transactionTimeout)
    {
-      if(transactionTimeout is not {} timeout) return new InboxHandlingChoices(order, TransactionScopeCe.DefaultTimeout);
+      if(transactionTimeout is not {} timeout) return new InboxHandlingChoices(order, TransactionScopeBX.DefaultTimeout);
 
       Argument.Assert(timeout > TimeSpan.Zero, $"A handler's transaction timeout must be longer than zero, and was {timeout}.");
       Argument.Assert(TheMaximumTimeoutAllows(timeout),

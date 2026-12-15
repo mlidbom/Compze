@@ -2,7 +2,7 @@
 // ReSharper disable MemberCanBeMadeStatic.Local
 
 using Compze.Abstractions;
-using Compze.Internals.SystemCE;
+using Compze.Internals.SystemBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia;
 

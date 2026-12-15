@@ -1,6 +1,6 @@
 using System.Xml.Linq;
 using Compze.Contracts;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Tests.CodePolicies.Infrastructure;

@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.Globalization;
 using Compze.Contracts;
-using Compze.SystemCE.CollectionsCE.GenericCE;
+using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;

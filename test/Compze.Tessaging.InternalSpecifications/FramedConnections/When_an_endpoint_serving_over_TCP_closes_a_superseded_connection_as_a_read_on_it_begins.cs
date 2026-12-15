@@ -5,7 +5,7 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Hosting.Testing;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Tessaging._private.Transport.FramedConnections;

@@ -3,7 +3,7 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;

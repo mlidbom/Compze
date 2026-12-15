@@ -207,7 +207,7 @@ ALTER EVENT SESSION compze_garbled_statements ON SERVER STATE = START;
 The 2026-11-26 case, CI run 45886748771: "Incorrect syntax near '쑀'" for a single-statement SELECT on a fresh connection
 of its own, seen once in a few hundred SQL Server jobs, came before that listener, and 320 runs of its project in a flake
 hunt didn't repeat it: its cause wasn't found. Hunting it and the 2026-12-03 case found and fixed two real defects:
-`AsyncLockCE` let work started under a hold enter after the hold had ended, and the sql layer's pool put a transaction's
+`IAsyncLock`, then `AsyncLockCE`, let work started under a hold enter after the hold had ended, and the sql layer's pool put a transaction's
 connection back in SqlClient's pool before SqlClient's own completion handler had run, which then doomed the connection
 in the next transaction that took it: "The requested operation cannot be completed because the connection has been
 broken".

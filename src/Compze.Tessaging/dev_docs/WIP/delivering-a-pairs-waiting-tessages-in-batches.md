@@ -4,7 +4,8 @@
 
 A design study, begun 2026-12-14 by the haigent in-order-per-key-design-study, on Magnus's go on topic
 `04775377e88f47859ef8f19263734936` ("What limits a sender and receiver pair: its delivery stream delivers one tessage at
-a time"). Nothing of it is built on main, and nothing is built beyond a prototype without Magnus's go on the design.
+a time"). Magnus said go on building it on topic `872c58eabf324e46ab959e76e564a287`, 2026-12-14, and it is built on the
+branch `delivering-a-pairs-waiting-tessages-in-batches`, for one Tessaging release: see "How it is built", below.
 
 - **Where it came from:** the study of [handling in order per key](handling-in-order-per-key.md) found that once
   handling is not one at a time, a sender and receiver pair is limited by its delivery stream, which delivers one
@@ -25,7 +26,8 @@ one transaction, and the sender marks them received in one.
 - **The guarantee holds by the constructions it holds by today.** A batch is a run of consecutive sequence numbers. The
   receiver admits each of its tessages by today's rule, in the sender's turn, in one transaction. By construction, a
   batch is admitted whole, apart from tessages it already had, or refused whole.
-- **No public API.** The wire carries a new request kind, so the transport's protocol version goes up.
+- **No public API.** One request kind carries a batch and replaces the two that carried one tessage each, so the
+  transport's protocol version goes from 5 to 6.
 
 ## What limits a pair today
 
@@ -67,8 +69,9 @@ don't wait for the drive. Ten units of work publishing at once get no more throu
 
 - **One request carries the batch,** with each tessage's kind, id, type, body and position, as a single delivery's
   request carries them today. A batch of one is today's delivery.
-- **A new request kind,** so the transport's protocol version goes from 4 to 5, and peers of the two versions refuse
-  each other, as the protocol has them do.
+- **One request kind carries one or more exactly-once tessages,** and replaces the two that carried an exactly-once
+  tevent or tommand alone. So the transport's protocol version goes from 5 to 6, and peers of the two versions refuse
+  each other, as the protocol has them do. The sender's endpoint id goes once, since a batch is one stream's.
 
 ### The receiver admits the batch as one
 
@@ -127,10 +130,8 @@ Exactly-once in order for each sender and receiver pair, by construction.
   that receiver, as today.
 - **The receiver stops.** A batch admitted for execution is registered whole before the drain ends. One that arrives
   later is answered as stopping, and delivered again later.
-- **A stream stuck after a redeploy** (topic `78de52a667cd4943b5f15a40e389341b`): a receiver that admitted what the
-  sender never recorded as received, and then dropped its type, refuses everything after it. With batches, what the
-  sender may fail to record is a whole batch, not one tessage. The fix decided there, in which the receiver's refusal
-  says what it last admitted and the sender records it as received, must then record that whole batch.
+- **A stream stuck after a redeploy** (topic `78de52a667cd4943b5f15a40e389341b`): walked through below, under "Through
+  the mark a refusal carries".
 - **One difference from today:** a tessage the receiver can't take, of a type it doesn't map or whose body it can't read
   for its observers, also holds back the tessages ahead of it in its batch. Today those would be admitted. The failure
   is fatal either way, and stops the receiver until it is upgraded, so they wait for that too.
@@ -229,44 +230,81 @@ included. The lock is what makes the stream's order the order its units of work 
 publish to one receiver commit one at a time, and a database can't group their commits into one wait for the disk. How
 much that limits is for a measurement with publishers that really run at once, once 0.53's lost asynchrony is fixed.
 
+**A batch's exchange still costs statements for each tessage.** The sender marks each tessage received with an update of
+its own, and the inbox admits each with statements of its own: in one transaction, but a round trip each.
+taking-the-sequence-from-committed-rows measured on threadripper that on SQL Server this cost, 2 to 3 ms a tessage,
+decides what a stream gets through, so large batches gain little there. One statement for a batch's marks, and one
+command for its admissions, would make a batch's exchange cost little more than one tessage's. `performance:` comments
+at `Outbox.TessageStorage.MarkAsReceivedAsync` and at the inbox's registration say so.
+
 Lifting that limit means taking the sequence number some other way: a counter for each key, as part 2 of
 [handling in order per key](handling-in-order-per-key.md) would have it, or a sequence assigned after the commit. Neither
 is designed. Both touch what the guarantee rests on, so each would be a study of its own.
 
-## Building it, if Magnus says go
+## Through the mark a refusal carries (0.54)
 
-One release of Compze.Tessaging, a minor version since peers of different versions refuse each other, in increments that
-each build and pass the suite:
+Since 0.54.0 the inbox's refusal says the sequence number it last admitted from the sender, its mark, and a sender that
+finds the mark above the predecessor it declared records the stranded tessage at the mark as received
+(`TheReceiverAdmittedAStrandedTessage`). The batch through it:
 
-1. **The wire:** one request kind carries one or more exactly-once tessages, and replaces the two single kinds. The
-   protocol's version goes to 5. A batch of one is all the sender sends yet.
-2. **The receiver** registers what a request carries as one, as the prototype does, with one path for one tessage or
-   many.
-3. **The sender** takes the run at the head of its queue, up to 100 tessages or a megabyte of bodies, and marks it
-   received in one transaction.
-4. **Specifications:** an interrupted batch at each of today's boundaries, a batch that repeats part of an earlier one, a
-   refused batch, a gap that ends a batch, and the cap. A performance fact that a pair handles what its sender publishes.
-5. **Documents:** the ordering section of `tevent-delivery-model.md`, which says pipelining was left out, and the
-   changelog.
+- **A refused batch is answered as a refused tessage is.** By construction nothing of it was admitted, so its
+  transaction wrote nothing. The inbox reads its mark in the sender's turn, so no admission from the sender has moved it
+  since, and the refusal names the head and that mark.
+- **A mark at or below the head's declared predecessor** is an ordinary refusal, such as a commit hook that runs late:
+  the sender backs off, and its next attempt takes the run at the head afresh.
+- **A mark above it** means the receiver admitted rows the sender stranded before recording them: a batch was admitted,
+  its answer was lost, and the receiver came back without some of its types. The sender records the row at the mark as
+  received, and its next attempt declares it, so the stream goes on, as with one tessage at a time.
+- **What batches change:** one tessage at a time, the only tessage admitted and not recorded was the one at the mark.
+  With batches it can be a whole batch, and only its last is recorded as received. The others stay recorded as stranded
+  and never delivered, though the receiver has them: the sender can't tell them from stranded rows it never delivered.
+  The guarantee holds, since stranded rows are never delivered again, but the sender's record of them is wrong. Only the
+  receiver knows which it admitted, so a fix needs it to say which of the sender's stranded sequence numbers it holds. A
+  `bug:` comment at `TheReceiverAdmittedAStrandedTessage` says so, and a topic of its own asks Magnus.
 
-**What the prototype needs on today's main,** found by taking-the-sequence-from-committed-rows, which built on it merged
-with main ee35675c6 (2026-12-14):
+## Through the writes before the commit (0.53 to 0.55.1)
 
-- **The batch's refusal names the receiver's last admitted tessage.** Since 0.54.0,
-  `TessageRefusedAwaitingItsPredecessorException` takes the last admitted sequence number, so the batch registration in
-  `Inbox.RegistrationOfArrivingTessages` doesn't compile. Its fix: commit d8a5e2679, branch
-  taking-the-sequence-baseline-batching.
-- **The specifications' `FramedDeliveryRelay` must read a batch.** It reads a single exactly-once delivery from the
-  request's frame, so with batches 0.54.0's specifications
-  `When_a_receiver_that_admitted_a_tevent_whose_answer_was_lost_returns_no_longer_subscribing_to_it` and
-  `When_a_baseline_read_overlaps_exactly_once_delivery` fail on every combination (CI run 49291320552). Its fix, reading
-  each tessage of a batch: commit 2fdad594a, branch taking-the-sequence-prototype,
-  `test/Compze.Tessaging.Specifications/BestEffort/FramedDeliveryRelay.cs`.
+A unit of work writes its outbox rows, and takes their sequence numbers, just before it commits, under each receiver's
+counter lock, which it holds through its commit. An asynchronous unit of work makes those writes asynchronously
+(`AsyncWorkBeforeCommit`), as since 0.55.1 a memory image state store's rows too. The batch through it:
+
+- **A batch holds only committed tessages.** A tessage enters the queue when its unit of work has committed, by the
+  commit hook, or by the backlog's load at start, which reads committed rows. Whether the writes before the commit ran
+  synchronously or not changes neither.
+- **A unit of work that rolls back after its asynchronous writes** rolls back its rows and its counter's advance with
+  them, and queues nothing: no row is left for a batch's head to declare, and the next commit takes the sequence number.
+- **Units of work commit in sequence order,** whatever ran their writes, since each holds the counter lock through its
+  commit. Their commit hooks may still run out of order, which leaves a gap at the head of the queue: the run ends there,
+  and the run after it is refused until the late tessage is queued, as one tessage would be today.
+- **The receiver's side is untouched by them:** the inbox's registration writes only inbox rows, in a transaction of its
+  own, and the handlers' units of work, which may write taggregates asynchronously, come after admission, as before.
+
+## How it is built
+
+On the branch `delivering-a-pairs-waiting-tessages-in-batches`, from main with the prototype, in increments:
+
+1. **The prototype's measuring scaffolding out.** The cap is an internal constant of the delivery stream.
+2. **The wire and the receiver:** version 6 of the protocol, in which request kind 1 carries a run of exactly-once
+   tessages and replaces the kinds 1 and 2; the inbox registers what a request carries through one path, whether one
+   tessage or many ([the protocol's versions](multiplexed-named-pipe-transport.md)).
+3. **Specifications,** in `Compze.Tessaging.InternalSpecifications`: `When_delivery_is_interrupted` interrupts a batch at
+   each boundary, and its replay repeats part of the batch before it; `When_tessages_wait_in_a_delivery_stream`
+   specifies the caps, a gap that ends a run, and a run refused whole until the late tessage is queued. With the cap at 1,
+   one tessage at a time as before, each of them fails. A performance fact in `ExactlyOnceThroughputPerformanceTests`
+   times a backlog of 500 tevents from its unit of work's commit through to the handling of the last: 721 a second on
+   MySQL, 893 on PostgreSQL and 514 on SQL Server, against 106, 381 and 270 one tessage at a time (medians, on Magnus's
+   workstation against threadripper's servers, durable as production's, 2026-12-14).
+4. **Documents:** the ordering section of [the tevent delivery model](../tevent-delivery-model.md), and the changelog.
+
+What the prototype needed on main went in with it, found by taking-the-sequence-from-committed-rows: the batch's refusal
+names the receiver's mark (commit d8a5e2679), and the specifications' relay reads a batch (commit 2fdad594a).
 
 ## The public API
 
 None. The cap is internal.
 
-## Decisions for Magnus
+## Decisions
 
-1. **Build delivery in batches, as above?** Recommended: yes. On its topic.
+1. **Build delivery in batches, as above?** Magnus: go, 2026-12-14, on topic `872c58eabf324e46ab959e76e564a287`, on
+   compze-owner-rep's yes, with its conditions: walk the batch through 0.54's mark and 0.55.1's writes (above), and
+   release it as one Tessaging minor, whose changelog says each consumer upgrades all its endpoints together.

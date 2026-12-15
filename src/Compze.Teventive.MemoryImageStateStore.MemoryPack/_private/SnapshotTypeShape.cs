@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using MemoryPack;
-using Compze.SystemCE;
+using Compze.SystemBX;
 
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 

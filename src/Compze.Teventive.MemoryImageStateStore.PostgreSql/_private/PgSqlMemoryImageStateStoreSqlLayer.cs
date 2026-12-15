@@ -120,13 +120,32 @@ partial class PgSqlMemoryImageStateStoreSqlLayer : IMemoryImageStateStoreSqlLaye
 
          void WriteRow(EntityId? id, TaggregateRowToSave? row)
          {
-            connection.UseCommand(command => command.SetCommandText("SELECT WriteMemoryImageRow(@generation, @id, @class, @snapshot)")
-                                                    .AddNullableParameter("generation", NpgsqlDbType.Bigint, generationToAdmit)
-                                                    .AddNullableParameter("id", NpgsqlDbType.Uuid, id?.Value)
-                                                    .AddNullableParameter("class", NpgsqlDbType.Text, row?.ClassName)
-                                                    .AddNullableParameter("snapshot", NpgsqlDbType.Text, row?.Snapshot)
-                                                    .ExecuteNonQuery());
+            connection.UseCommand(command => TheCallOfWriteMemoryImageRow(command, generationToAdmit, id, row).ExecuteNonQuery());
             generationToAdmit = null;
          }
       });
+
+   public async Task WriteAsync(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted)
+   {
+      long? generationToAdmit = ownershipGeneration;
+      foreach(var row in saved) await WriteRowAsync(row.Id, row).caf();
+      foreach(var id in deleted) await WriteRowAsync(id, null).caf();
+      if(generationToAdmit.HasValue) await WriteRowAsync(null, null).caf();
+
+      async Task WriteRowAsync(EntityId? id, TaggregateRowToSave? row)
+      {
+         await _connectionPool.UseCommandAsync(async command => await TheCallOfWriteMemoryImageRow(command, generationToAdmit, id, row).ExecuteNonQueryAsync().caf()).caf();
+         generationToAdmit = null;
+      }
+   }
+
+   ///<summary>The call of WriteMemoryImageRow that writes <paramref name="row"/> as the row of <paramref name="id"/>, or deletes that row when<br/>
+   /// <paramref name="row"/> is null, and admits the write first if given <paramref name="generationToAdmit"/>: the first call of a write is,<br/>
+   /// alone when it writes no row.</summary>
+   static NpgsqlCommand TheCallOfWriteMemoryImageRow(NpgsqlCommand command, long? generationToAdmit, EntityId? id, TaggregateRowToSave? row) =>
+      command.SetCommandText("SELECT WriteMemoryImageRow(@generation, @id, @class, @snapshot)")
+             .AddNullableParameter("generation", NpgsqlDbType.Bigint, generationToAdmit)
+             .AddNullableParameter("id", NpgsqlDbType.Uuid, id?.Value)
+             .AddNullableParameter("class", NpgsqlDbType.Text, row?.ClassName)
+             .AddNullableParameter("snapshot", NpgsqlDbType.Text, row?.Snapshot);
 }

@@ -4,6 +4,39 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.27.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.32.1-alpha (was 0.32.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.27.0-alpha
+
+- **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,
+  simplifying extensions for another library. They are Compze.Internals.SystemBX 0.37.0-internal, which was
+  Compze.Internals.SystemCE, and Compze.SystemBX 0.5.0-beta, which was Compze.SystemCE, with Compze.Unit 0.8.0 and the
+  Threading family 0.29.0, released from [mlidbom/Compze.Utilities](https://github.com/mlidbom/Compze.Utilities). What code
+  of yours that uses them renames:
+  - `using Compze.SystemCE;` for `Unit` becomes `using Compze;`, needed only outside a namespace under `Compze`, and
+    `using static Compze.SystemCE.UnitStatics;` becomes `using static Compze.UnitStatics;`.
+  - The namespaces `Compze.SystemCE` and `Compze.Internals.SystemCE` become `Compze.SystemBX` and
+    `Compze.Internals.SystemBX`, and each `CE` below them `BX`, such as `Compze.Internals.SystemBX.LinqBX`.
+  - Their classes' `CE` becomes `BX`: `LazyCE` is `LazyBX`, `StringCE` is `StringBX`, and so on; `IAsyncLockCE` is `IAsyncLock`.
+  Their changelogs list each.
+- **Requires newer minor versions of other Compze packages:** Compze.Abstractions 0.18.0-alpha (was 0.17.0-alpha), Compze.Tessaging.Abstractions 0.27.0-alpha (was 0.26.1-alpha), Compze.Threading 0.29.0 (was 0.28.0), Compze.Threading.Interprocess 0.29.0-alpha (was 0.28.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.25.0-alpha (was 0.24.0-alpha), Compze.Teventive 0.32.0-alpha (was 0.31.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.26.4-alpha
+
+- **A store kept in the domain database writes an asynchronous unit of work's rows asynchronously, just before it
+  commits.** It wrote them with synchronous commands as the unit of work's transaction prepared, holding the caller's
+  thread through the writes and the commit, so callers that awaited several such units of work together had them one
+  after another.
+  - **A unit of work that `ExecuteUnitOfWorkAsync` runs** awaits the writes just before it commits, holding no thread
+    while they wait for the database. The rows are written in its transaction, and commit or roll back with it, as before.
+  - **A synchronous unit of work, or one that a caller's own `TransactionScope` commits,** still writes them as its
+    transaction prepares.
+  - **A store kept in files** still writes as the unit of work's transaction prepares.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.31.2-alpha (was 0.31.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.26.3-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.31.1-alpha (was 0.31.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

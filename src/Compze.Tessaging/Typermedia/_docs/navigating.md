@@ -83,6 +83,12 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   refused before execution, for example when the receiver cannot resolve the payload type or deserialize its body.
   Its subtype `EndpointStoppingBeforeExecutionException` lets the caller recognize
   handover and post to the successor.
+- **A receiver of another Compze version may refuse before anything is sent.** Two processes whose Compze packages
+  speak different versions of the transport's protocol can't converse. A call to such a receiver fails with a
+  `TessageNotExecutedException` whose `InnerException` is an `EndpointSpeaksAnotherProtocolVersionException`, which
+  names the version each process speaks. A process that launches the receiver can replace it with one that runs its own
+  Compze packages, and call again. A type that only such a receiver could serve is one that no connected endpoint
+  serves: the navigation waits for a server, and its failure names that receiver.
 - **A handler's failure reaches the caller.** `TessageHandlerFailedException` includes the handler's exception
   type and diagnostic detail. An at-most-once tommand's unit of work rolls back if the handler throws or if its result
   cannot be serialized and encoded in UTF-8. A non-transactional tommand's handler leaves done what it did before it

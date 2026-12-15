@@ -12,7 +12,8 @@ namespace ReleaseScripts.Specifications.ConsumersTheReleaseMayBreak;
 /// <item>Compze.Tenancy 2.1.0, last released as 2.0.0, which makes Tenant internal, a type the consumer names.</item>
 /// <item>Compze.Library 1.1.0, last released as 1.0.0 at a later commit than Compze.Tenancy, which makes Registrar internal, a type a class<br/>
 /// of the consumer's derives from; adds Farewell to IGreeter, which a class of the consumer's implements; removes Shout, a member of<br/>
-/// an extension block that the consumer calls; and removes Greetings.Goodbye, which the consumer doesn't call.</item>
+/// an extension block that the consumer calls; removes GreeterFormatting and its two extensions; and removes Greetings.Goodbye,<br/>
+/// which the consumer doesn't call.</item>
 /// <item>Compze.Newcomer 0.1.0, never released before.</item>
 /// </list>
 /// </summary>
@@ -46,6 +47,13 @@ public class When_a_release_changes_what_a_consumer_uses : ScenarioSpecification
                               "   public static string Hello() => \"Hello\";",
                               "   public static string Goodbye() => \"Goodbye\";",
                               "}");
+      library.WriteSourceFile("GreeterFormatting.cs",
+                              "namespace Compze.Library;",
+                              "public static class GreeterFormatting",
+                              "{",
+                              "   public static string Whisper(this IGreeter greeter) => greeter.Greet().ToLowerInvariant();",
+                              "   extension(IGreeter greeter) { public int GreetingLength => greeter.Greet().Length; }",
+                              "}");
       repository.Commit("Add the library");
       repository.Release(library);
 
@@ -60,6 +68,8 @@ public class When_a_release_changes_what_a_consumer_uses : ScenarioSpecification
                           "{",
                           "   public string Greet() => Greetings.Hello();",
                           "   public string Loudly() => this.Shout();",
+                          "   public string Quietly() => this.Whisper();",
+                          "   public int Length() => this.GreetingLength;",
                           "}");
       _consumer.WriteFile("App/Tenants.cs", "using Compze.Tenancy;", "static class Tenants", "{", "   public static Tenant? Current { get; set; }", "}");
       _consumer.Commit("Use the library and tenancy");
@@ -69,6 +79,7 @@ public class When_a_release_changes_what_a_consumer_uses : ScenarioSpecification
       library.WriteSourceFile("Registrar.cs", "namespace Compze.Library;", "internal class Registrar;");
       library.WriteSourceFile("IGreeter.cs", "namespace Compze.Library;", "public interface IGreeter", "{", "   string Greet();", "   string Farewell();", "}");
       library.WriteSourceFile("GreeterCE.cs", "namespace Compze.Library;", "public static class GreeterCE", "{", "}");
+      library.WriteSourceFile("GreeterFormatting.cs", "namespace Compze.Library;", "internal static class GreeterFormatting;");
       library.WriteSourceFile("Greetings.cs", "namespace Compze.Library;", "public static class Greetings", "{", "   public static string Hello() => \"Hello\";", "}");
       library.SetVersion("1.1.0");
       repository.AddPackage("Compze.Newcomer", "0.1.0");
@@ -106,7 +117,15 @@ public class When_a_release_changes_what_a_consumer_uses : ScenarioSpecification
                                                          "    - Consumer `App/Greeter.cs:5`: `public string Loudly() => this.Shout();`"));
 
    [XF] public void it_lists_the_method_removed_that_no_consumer_calls_as_used_by_no_consumer() =>
-      Outcome.PrintedText.Must().Contain(ScriptRun.Lines("### Used by no consumer searched",
-                                                         "",
-                                                         "- **member removed** in `Compze.Library.Greetings`: `public static string Goodbye()`"));
+      Outcome.PrintedText.Split("### Used by no consumer searched")[1].Must().Contain("- **member removed** in `Compze.Library.Greetings`: `public static string Goodbye()`");
+
+   [XF] public void it_finds_the_call_to_an_extension_method_when_its_declaring_type_is_removed() =>
+      Outcome.PrintedText.Must().Contain(ScriptRun.Lines("- **member removed** in `Compze.Library.GreeterFormatting`: `public static string Whisper(this IGreeter greeter)`",
+                                                         "  - searched for `Whisper`; 1 line:",
+                                                         "    - Consumer `App/Greeter.cs:6`: `public string Quietly() => this.Whisper();`"));
+
+   [XF] public void it_finds_the_use_of_an_extension_block_property_when_its_declaring_type_is_removed() =>
+      Outcome.PrintedText.Must().Contain(ScriptRun.Lines("- **member removed** in `Compze.Library.GreeterFormatting`: `extension(IGreeter greeter) int GreetingLength { get; }`",
+                                                         "  - searched for `GreetingLength`; 1 line:",
+                                                         "    - Consumer `App/Greeter.cs:7`: `public int Length() => this.GreetingLength;`"));
 }

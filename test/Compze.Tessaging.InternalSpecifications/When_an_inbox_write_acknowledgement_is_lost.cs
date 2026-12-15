@@ -13,7 +13,7 @@ using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._internal.Transport;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.TessagesInFlight;
 using Compze.Tessaging._private.Transport;
 using Compze.Tests.Infrastructure.Matrix;
@@ -113,8 +113,8 @@ public class When_an_inbox_write_acknowledgement_is_lost
       }
 
       Task ReceiveAsync(MyExactlyOnceTommandWhoseHandlerKeepsFailing tommand, long sequence) =>
-         inbox.ReceiveAsync(new TransportTessage.InComing(serializer.SerializeTessage(tommand), map.GetId(tommand.GetType()).CanonicalString,
-            tommand.Id, map, serializer, new DeliveryStreamPosition(sender, sequence, sequence - 1)));
+         inbox.ReceiveAsync([new TransportTessage.InComing(serializer.SerializeTessage(tommand), map.GetId(tommand.GetType()).CanonicalString,
+            tommand.Id, map, serializer, new DeliveryStreamPosition(sender, sequence, sequence - 1))]);
    }
 
    sealed class Receiver(TessageId head, bool loseHandlingAcknowledgement) : ExactlyOnceEndpointDeclaration<Receiver>, IEndpointIdentity
@@ -179,7 +179,9 @@ public class When_an_inbox_write_acknowledgement_is_lost
       }
       public Task StartAsync() => inner.StartAsync();
       public Task<ITessagingSqlLayer.SaveTessageResult> SaveIncomingTessageAsync(TransportTessage.InComing tessage) => inner.SaveIncomingTessageAsync(tessage);
+      public Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId) => inner.GetLastAdmittedSequenceNumberAsync(senderEndpointId);
       public void SaveTessageSentToItself(TransportTessage.InComing tessage) => inner.SaveTessageSentToItself(tessage);
+      public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage) => inner.SaveTessageSentToItselfAsync(tessage);
       public Task MarkAsSucceededAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => inner.MarkAsSucceededAsync(tessage, cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken) => inner.GetUnHandledTessagesAsync(cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) => inner.GetFailedTessagesAsync(query, cancellationToken);

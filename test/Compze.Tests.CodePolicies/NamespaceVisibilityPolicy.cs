@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
-using Compze.Internals.SystemCE.ReflectionCE;
-using Compze.SystemCE;
+using Compze.Internals.SystemBX.ReflectionBX;
+using Compze.SystemBX;
 using Compze.Tests.CodePolicies.Infrastructure;
 using Compze.Must;
 using Compze.xUnitBDD;

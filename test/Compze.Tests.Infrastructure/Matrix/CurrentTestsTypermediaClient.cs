@@ -1,5 +1,4 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.Hosting.Configuration;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Serialization.SystemTextJson.Wiring;
@@ -32,7 +31,6 @@ public static class CurrentTestsTypermediaClient
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
       var builder = components.DiContainer.CreateTestingContainerBuilder();
-      builder.Registrar.JSonAppConfigFileConfigurationParameterProvider();
       return TypermediaClient.Build(builder, configure =>
       {
          configure.SystemTextJsonSerializer();

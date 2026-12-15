@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net.Sockets;
 using ScriptScenarios;
 
 namespace ReleaseScripts.Specifications.Scenarios;
@@ -8,8 +9,8 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// its version and its changelog, release tags, and a copy of Compze's release scripts and DevScripts, which work on the repository<br/>
 /// they are in. What the scenario publishes goes to its own <see cref="PublicFeedsStandIn"/>, which the scripts read as the public<br/>
 /// feeds, and what they would read of GitHub's API, its own <see cref="GitHubStandIn"/>. A scenario may add a repository that uses<br/>
-/// Compze's packages (<see cref="AddConsumerRepository"/>). All of it lives in a folder under the temporary folder, which<br/>
-/// <see cref="Dispose"/> deletes.
+/// Compze's packages (<see cref="AddConsumerRepository"/>). <see cref="Dispose"/> cleans up the scenario's folder and the<br/>
+/// socket through which gh reaches <see cref="GitHubStandIn"/>.
 /// </summary>
 public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 {
@@ -33,7 +34,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 
    static readonly string FilesFromCompze = Path.Combine(AppContext.BaseDirectory, "ScenarioRepositoryFiles");
 
-   /// <summary>The scenario's folder, which holds this repository, <see cref="ScenarioGitRepository.Root"/>, and everything else of the scenario's.</summary>
+   /// <summary>The folder holding this repository, <see cref="ScenarioGitRepository.Root"/>, and the scenario's other files.</summary>
    readonly string _scenarioFolder;
 
    /// <summary>The temporary folder of the scripts the scenario runs, which holds what they keep there, and what the scenario packs before publishing it.</summary>
@@ -42,17 +43,18 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    readonly GitHubStandIn _gitHub;
    readonly SortedDictionary<string, string> _buildWideProperties = new(StringComparer.Ordinal);
 
-   public ScenarioRepository() : this(Path.Combine(Path.GetTempPath(), $"release-scripts-scenario-{Guid.NewGuid():N}"), PublicFeedsStandIn.Start()) {}
+   public ScenarioRepository() : this(Path.Combine(Path.GetTempPath(), $"release-scripts-scenario-{Guid.NewGuid():N}"),
+                                      GitHubStandIn.NewApiSocketAddress(),
+                                      PublicFeedsStandIn.Start()) {}
 
-   ScenarioRepository(string scenarioFolder, PublicFeedsStandIn publicFeeds)
+   ScenarioRepository(string scenarioFolder, UnixDomainSocketEndPoint gitHubSocket, PublicFeedsStandIn publicFeeds)
       : base(Path.Combine(scenarioFolder, "Compze"), publicFeeds, Path.Combine(scenarioFolder, "Temp"),
              "/.github/scripts/*", $"!/{AcknowledgedUnreleasedChangesFile}", "/DevScripts/", "/nupkgs/", "/release/", $"/{HarnessFolder}/")
    {
       _scenarioFolder = scenarioFolder;
       _temporaryFolder = Path.Combine(scenarioFolder, "Temp");
       Directory.CreateDirectory(_temporaryFolder);
-      // A Unix domain socket's path may hold 107 characters at most: so the socket is in the scenario's folder itself.
-      _gitHub = GitHubStandIn.Start(Path.Combine(scenarioFolder, "GitHub"), apiSocket: Path.Combine(scenarioFolder, "gh.sock"));
+      _gitHub = GitHubStandIn.Start(Path.Combine(scenarioFolder, "GitHub"), gitHubSocket);
       CopyIn(FilesFromCompze, "");
       CopyIn(Path.Combine(AppContext.BaseDirectory, "ScenarioHarness"), HarnessFolder);
 

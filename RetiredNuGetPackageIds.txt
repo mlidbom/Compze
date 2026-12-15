@@ -86,3 +86,6 @@ Compze.Teventive.TeventStore.Sqlite                 -> none: Compze.Teventive.Te
 Compze.Teventive.MemoryImageStateStore.Sqlite       -> none: Compze.Teventive.MemoryImageStateStore.MicrosoftSql, .PostgreSql or .MySql
 Compze.DocumentDb.Sqlite                            -> none: Compze.DocumentDb.MicrosoftSql, Compze.DocumentDb.PostgreSql or Compze.DocumentDb.MySql
 Compze.TypeIdentifiers.Interning.Sqlite             -> none: Compze.TypeIdentifiers.Interning.MicrosoftSql, .PostgreSql or .MySql
+
+# ── A bux is marked BX: CE said whose a thing is, BX what it is (Magnus, 2026-12-14, topic e710644d9ded48548122754e796a3fb6) ──
+Compze.Internals.SystemCE                           -> Compze.Internals.SystemBX

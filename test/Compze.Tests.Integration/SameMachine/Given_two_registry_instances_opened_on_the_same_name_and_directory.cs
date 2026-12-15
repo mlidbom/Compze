@@ -1,7 +1,7 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Hosting.SameMachine;
-using Compze.Internals.SystemCE.DiagnosticsCE;
+using Compze.Internals.SystemBX.DiagnosticsBX;
 using Compze.Must;
 
 using Compze.Tests.Infrastructure;

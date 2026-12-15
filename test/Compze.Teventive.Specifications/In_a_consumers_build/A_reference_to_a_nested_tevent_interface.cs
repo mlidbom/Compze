@@ -41,6 +41,36 @@ public class A_reference_to_a_nested_tevent_interface
 
    static ConsumerProject Project(string code) => ConsumerProject.With(("IAccountTevent.cs", Hierarchy), ("Observer.cs", code));
 
+   [XF] public async Task a_generic_tevent_in_a_referenced_project_is_checked() =>
+      (await WarningsForAReferencedHierarchy(referenceBuiltAssembly: false)).Must().SequenceEqual(["CompzeTeventive0017 at @Changed<int>"]);
+
+   [XF] public async Task a_generic_tevent_in_a_referenced_dll_is_checked() =>
+      (await WarningsForAReferencedHierarchy(referenceBuiltAssembly: true)).Must().SequenceEqual(["CompzeTeventive0017 at @Changed<int>"]);
+
+   static Task<IReadOnlyList<string>> WarningsForAReferencedHierarchy(bool referenceBuiltAssembly) =>
+      ConsumerBuild.TeventStructureWarningsCompiling("""
+         namespace Accounts;
+         public interface IAccountTevent : ITevent { interface Changed<T> : IAccountTevent; }
+         """, inAnotherAssembly: """
+         using static Accounts.IAccountTevent;
+         interface IObserver { void Observe(@Changed<int> changed, Accounts.IAccountTevent.Changed<int> whole); }
+         """, referenceBuiltAssembly);
+
+   [XF] public async Task a_global_alias_in_another_file_and_a_namespace_local_alias_both_get_the_whole_nesting()
+   {
+      var project = ConsumerProject.With(("Accounts.cs", Hierarchy),
+                                         ("Aliases.g.cs", "global using @change = Accounts.IAccountTevent.Profile.Renamed;"),
+                                         ("Observer.cs", """
+                                            namespace Observers
+                                            {
+                                               using local = Accounts.IAccountTevent.Profile.Renamed;
+                                               interface IObserver { void Observe(@change first, local second); }
+                                            }
+                                            """));
+      (await project.Warnings()).Must().SequenceEqual(["CompzeTeventive0017 at @change", "CompzeTeventive0017 at local"]);
+      (await (await project.AfterFixingEveryWarning("CompzeTeventive0017")).Warnings()).Must().BeEmpty();
+   }
+
    [XF] public async Task warns_at_shortened_references_in_type_and_expression_syntax() =>
       (await Project(Observer).Warnings()).Must().SequenceEqual([
          "CompzeTeventive0017 at Renamed", "CompzeTeventive0017 at Account.Opened", "CompzeTeventive0017 at ProfileAlias.Renamed",

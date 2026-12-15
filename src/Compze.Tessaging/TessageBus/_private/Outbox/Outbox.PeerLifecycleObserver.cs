@@ -1,8 +1,8 @@
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging.Peers;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._internal.SqlLayer;
@@ -83,7 +83,7 @@ partial class Outbox
 
          //One transaction for both kinds: the stranding commits or rolls back whole. A row received between
          //the unenlisted read above and this transaction is left alone - the strand statements skip received rows.
-         await TransactionScopeCe.ExecuteAsync(async () =>
+         await TransactionScopeBX.ExecuteAsync(async () =>
          {
             await StrandTheRenouncedTeventsAsync().caf();
             await StrandTheNoLongerHandledTommandsAsync().caf();

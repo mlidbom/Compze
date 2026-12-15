@@ -1,9 +1,9 @@
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._internal.TessagesInFlight;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
@@ -20,7 +20,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    internal bool TakeRediscoveryRequest() => _bestEffortStream.TakeRediscoveryRequest();
 
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
-   readonly ITessagingSerializer _serializer;
    readonly ITransportMessagePoster _transportMessagePoster;
    readonly IEndpointInformationQueryTransport _endpointDiscoveryQueryTransport;
    readonly ITaskRunner _taskRunner;
@@ -32,7 +31,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
 
    internal TessagingConnection(ITessagesInFlightTracker tessagesInFlightTracker,
                                 EndpointAddress remoteAddress,
-                                ITessagingSerializer serializer,
                                 ITransportMessagePoster transportMessagePoster,
                                 IEndpointInformationQueryTransport endpointDiscoveryQueryTransport,
                                 BestEffortDeliveryStream.Factory bestEffortStreamFactory,
@@ -41,7 +39,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;
       RemoteAddress = remoteAddress;
-      _serializer = serializer;
       _transportMessagePoster = transportMessagePoster;
       _endpointDiscoveryQueryTransport = endpointDiscoveryQueryTransport;
       _taskRunner = taskRunner;

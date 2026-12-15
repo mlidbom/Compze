@@ -34,8 +34,8 @@
     <UsePackageReference_Compze_Internals_Logging Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.Logging.csproj|'))">true</UsePackageReference_Compze_Internals_Logging>
     <!-- Compze.Internals.Logging.Serilog -->
     <UsePackageReference_Compze_Internals_Logging_Serilog Condition="'$(UsePackageReference_Compze_Internals_Logging_Serilog)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.Logging.Serilog.csproj|'))">true</UsePackageReference_Compze_Internals_Logging_Serilog>
-    <!-- Compze.Internals.SystemCE -->
-    <UsePackageReference_Compze_Internals_SystemCE Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.SystemCE.csproj|'))">true</UsePackageReference_Compze_Internals_SystemCE>
+    <!-- Compze.Internals.SystemBX -->
+    <UsePackageReference_Compze_Internals_SystemBX Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.SystemBX.csproj|'))">true</UsePackageReference_Compze_Internals_SystemBX>
     <!-- Compze.Internals.Testing -->
     <UsePackageReference_Compze_Internals_Testing Condition="'$(UsePackageReference_Compze_Internals_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.Testing.csproj|'))">true</UsePackageReference_Compze_Internals_Testing>
     <!-- Compze.Serialization.SystemTextJson -->

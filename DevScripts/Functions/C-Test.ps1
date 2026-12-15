@@ -6,7 +6,8 @@ function C-Test {
     
     .DESCRIPTION
     Runs the full Compze test suite, or with -Filter the tests that match, on the combinations of pluggable components in
-    src/TestUsingPluggableComponentCombinations, or with -Combinations on those. By default, builds the solution before running tests.
+    src/TestUsingPluggableComponentCombinations, or with -Combinations on those. By default, builds the whole solution before
+    running tests, as C-Build does, with -MaxCpuCount MSBuild nodes.
     Tests run in parallel according to assembly-level attributes by default.
 
     Skips each test assembly that is unchanged since it passed in this checkout, and lists those it skipped. A test assembly
@@ -47,6 +48,11 @@ function C-Test {
 
     .PARAMETER NoBuild
     Skip building the solution before running tests (assumes already built)
+
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes the build before the tests uses, and the clean before it: C-Build's -MaxCpuCount. By default 8,
+    or one for each logical processor on a machine with fewer. MSBuild keeps them for later builds unless the environment
+    variable MSBUILDDISABLENODEREUSE is 1. How many test assemblies run at once is -MaxParallelAssemblies.
 
     .PARAMETER Clean
     Performs a deep clean and build before running tests
@@ -91,6 +97,11 @@ function C-Test {
     Keeps each test run's TRX files, the test results with each failure's message and stack trace, in a folder of its own
     under this folder. By default they are deleted once counted, unless a test process crashed: then they are left under
     the temporary folder, and it says where. A relative path is relative to the current folder.
+
+    .PARAMETER ShowOutput
+    Shows, after each test run, what each test that passed wrote to its test output, xUnit's ITestOutputHelper, such as
+    a performance test's measurements: dotnet test's console shows only a failed test's. Meant for a run with -Filter:
+    what Compze logs during a test goes to its test output too, so a run of the whole suite would show a great deal.
 
     .PARAMETER Iterations
     Run the test suite multiple times and display a summary of results across all iterations
@@ -174,6 +185,10 @@ function C-Test {
     Builds, then runs the taggregate store tests on PostgreSQL only
 
     .EXAMPLE
+    C-Test -NoBuild -Filter "FullyQualifiedName~ExactlyOnceThroughputPerformanceTests" -ShowOutput
+    Runs the exactly-once throughput tests, without building, and shows the rate each measured
+
+    .EXAMPLE
     C-Test -NoBuild -Combinations 'MsSql:Microsoft:NamedPipes', 'MySql:Microsoft:NamedPipes'
     Runs the tests, without building, on SQL Server and on MySQL
     #>
@@ -183,6 +198,7 @@ function C-Test {
     param(
         [switch]$All,
         [switch]$NoBuild,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount,
         [switch]$Clean,
         [switch]$FullGitReset,
         [switch]$SingleThreadedTesting,
@@ -190,6 +206,7 @@ function C-Test {
         [int]$MaxParallelThreads = $script:DefaultMaxParallelTestThreads,
         [switch]$ServerGc,
         [string]$KeepResultsIn,
+        [switch]$ShowOutput,
         [int]$Iterations = 1,
         [string[]]$Combinations,
         [string]$Filter
@@ -217,7 +234,7 @@ function C-Test {
         Restore-CombinationsFileCopies -WarnIfAnyAreRestored
 
         # Build and validate
-        if (-not (Invoke-BuildWithValidation -NoBuild:$NoBuild -Clean:$Clean -FullGitReset:$FullGitReset)) {
+        if (-not (Invoke-BuildWithValidation -NoBuild:$NoBuild -Clean:$Clean -FullGitReset:$FullGitReset -MaxCpuCount $MaxCpuCount)) {
             if ($LASTEXITCODE -ne 0) {
                 Write-CommandFailure -Command $PSCmdlet -Message "The build failed, so no tests ran."
             }
@@ -279,6 +296,10 @@ function C-Test {
             # Add iteration number to result
             $result = $testRunResult | Add-Member -NotePropertyName Iteration -NotePropertyValue $i -PassThru
             
+            if ($ShowOutput) {
+                Show-OutputOfPassedTests -OutputOfPassedTests $result.OutputOfPassedTests
+            }
+
             # Display iteration summary
             $cumulativeFailures = ($iterationResults + $result | Measure-Object -Property Failed -Sum).Sum
             Show-TestIterationSummary -IterationNumber $i -TotalIterations $Iterations -Failed $result.Failed -Passed $result.Succeeded -Skipped $result.Skipped -Total $result.Executed -CumulativeFailures $cumulativeFailures -ElapsedSeconds $result.ElapsedSeconds

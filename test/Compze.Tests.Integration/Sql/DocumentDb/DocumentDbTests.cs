@@ -4,9 +4,9 @@ using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;
 using Compze.DependencyInjection;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.Internals.SystemCE.UsageGuards;
+using Compze.Internals.SystemBX.UsageGuards;
 using Compze.DocumentDb.Exceptions;
 using Compze.Must;
 
@@ -576,8 +576,8 @@ public class DocumentDbTests : DocumentDbTestsBase
         Container.ExecuteInIsolatedScope(scope =>
         {
             var session = scope.DocumentDbSession();
-            TransactionScopeCe.Execute(() => session.TryGet(Guid.NewGuid(), out User? _));
-            TransactionScopeCe.Execute(() => Invoking(() => session.TryGet(Guid.NewGuid(), out User? _))
+            TransactionScopeBX.Execute(() => session.TryGet(Guid.NewGuid(), out User? _));
+            TransactionScopeBX.Execute(() => Invoking(() => session.TryGet(Guid.NewGuid(), out User? _))
                                                            .Must().Throw<ComponentUsedByMultipleTransactionsException>());
         });
     }

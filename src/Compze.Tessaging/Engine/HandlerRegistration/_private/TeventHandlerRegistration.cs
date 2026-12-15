@@ -1,5 +1,5 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Validation._internal;

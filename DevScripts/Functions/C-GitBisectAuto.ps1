@@ -13,6 +13,8 @@ function C-GitBisectAuto {
     2. Search backwards for a good commit (builds and tests pass)
     3. Automatically test each commit during bisect
     4. Mark commits as good/bad/skip based on build and test results
+
+    Each commit it tries is cleaned and built whole, as C-Build -Clean does, with -MaxCpuCount MSBuild nodes.
     
     .PARAMETER FailureText
     Text that indicates a test failure. If this text appears in test output, the commit is marked as bad.
@@ -28,6 +30,11 @@ function C-GitBisectAuto {
     
     .PARAMETER GoodSearchSteps
     Number of commits to go back when searching for a good commit (default: 10)
+
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes each commit's clean and build use: C-Build's -MaxCpuCount. By default 8, or one for each
+    logical processor on a machine with fewer. MSBuild keeps them for later builds unless the environment variable
+    MSBUILDDISABLENODEREUSE is 1.
     
     .EXAMPLE
     C-GitBisectAuto -FailureText "System.NullReferenceException" -Iterations 5 -GoodSearchSteps 20
@@ -56,7 +63,9 @@ function C-GitBisectAuto {
         
         [int]$Iterations = 1,
         
-        [int]$GoodSearchSteps = 10
+        [int]$GoodSearchSteps = 10,
+
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
     
     # Validate mutually exclusive parameters
@@ -91,13 +100,13 @@ function C-GitBisectAuto {
             git bisect bad
             
             # Find a good commit by searching backwards
-            if (-not (GitBisect-FindFirstGoodCommit -FailureText $FailureText -MaxFailures $MaxFailures -Iterations $Iterations -GoodSearchSteps $GoodSearchSteps)) {
+            if (-not (GitBisect-FindFirstGoodCommit -FailureText $FailureText -MaxFailures $MaxFailures -Iterations $Iterations -GoodSearchSteps $GoodSearchSteps -MaxCpuCount $MaxCpuCount)) {
                 return
             }
         }
         
         # Run the automated bisect process to find the first bad commit
-        GitBisect-FindFirstBadCommit -FailureText $FailureText -MaxFailures $MaxFailures -Iterations $Iterations
+        GitBisect-FindFirstBadCommit -FailureText $FailureText -MaxFailures $MaxFailures -Iterations $Iterations -MaxCpuCount $MaxCpuCount
         
         # Checkout the first bad commit for investigation
         GitBisect-CheckoutFirstBadCommit

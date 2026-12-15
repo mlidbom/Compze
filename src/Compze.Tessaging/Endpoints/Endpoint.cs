@@ -13,7 +13,7 @@ using Compze.Tessaging.Engine._private;
 using Compze.Tessaging._private.EndpointCatalog;
 using Compze.Tessaging._private.HandlerAvailability;
 using Compze.Tessaging.Peers._internal;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport;
 

@@ -9,7 +9,8 @@ function C-Compare-PublicApi {
     API, and for a release's changelog. With SinceRelease, what a release changes: each package compared with its last
     release.
 
-    It builds the changed projects on both sides, with the MSBuild nodes and priority C-Build builds with, has DocFX's metadata step
+    It builds the changed projects on both sides, each with the projects it references, in Debug, with the MSBuild nodes and
+    priority C-Build builds with, unless given -MaxCpuCount, has DocFX's metadata step
     (the one that generates the website's API pages) describe each one's public API as a declaration per type and member,
     and compares the declarations. A side
     that is a commit rather than the working tree is checked out in a temporary worktree, which is removed afterwards.
@@ -62,6 +63,12 @@ function C-Compare-PublicApi {
     .PARAMETER OutFile
     Where to write the report, as markdown. Defaults to writing it to the output.
 
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes each project's build uses: C-Build's -MaxCpuCount. By default 8, or one for each logical
+    processor on a machine with fewer. MSBuild keeps them for later builds unless the environment variable
+    MSBUILDDISABLENODEREUSE is 1. DocFX's metadata step compiles the projects again in a process of its own, which this
+    doesn't limit.
+
     .EXAMPLE
     C-Compare-PublicApi
 
@@ -81,7 +88,8 @@ function C-Compare-PublicApi {
         [switch]$SinceRelease,
         [string]$Head,
         [string[]]$Projects,
-        [string]$OutFile
+        [string]$OutFile,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
 
     $ErrorActionPreference = 'Stop'
@@ -136,7 +144,7 @@ function C-Compare-PublicApi {
             }
             if ($project.RemovedTypes.Count -gt 0) {
                 $report.Add(''); $report.Add('### Removed types'); $report.Add('')
-                foreach ($type in $project.RemovedTypes) { $report.Add("- ``$($type.FullName)``: ``$($type.Declaration)``") }
+                foreach ($removed in $project.RemovedTypes) { $report.Add("- ``$($removed.Type.FullName)``: ``$($removed.Type.Declaration)``") }
             }
             if ($project.Moves.Count -gt 0) {
                 $report.Add(''); $report.Add('### Moved and renamed types')
@@ -170,7 +178,7 @@ function C-Compare-PublicApi {
         $report
     }
 
-    $comparisonArguments = @{ Head = $Head; Projects = $Projects }
+    $comparisonArguments = @{ Head = $Head; Projects = $Projects; MaxCpuCount = $MaxCpuCount }
     if ($SinceRelease) { $comparisonArguments.SinceRelease = $true } else { $comparisonArguments.Base = $Base }
     $comparison = Get-PublicApiComparison @comparisonArguments
     if ($comparison.Projects.Count + $comparison.Unchanged.Count -eq 0) {

@@ -1,7 +1,7 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 using Compze.Must;
 using Compze.Tests.Common;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations;
@@ -29,7 +29,7 @@ public class The_tevent_store_with_a_migration_that_replaces_a_stored_tevent : T
    public The_tevent_store_with_a_migration_that_replaces_a_stored_tevent()
    {
       _container = CreateContainerForTeventStoreType(() => _migrations, TimeProvider.System);
-      _container.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), _taggregateId, EnumerableCE.OfTypes<Ec1, E1>()));
+      _container.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), _taggregateId, EnumerableBX.OfTypes<Ec1, E1>()));
       _migrations = [Replace<E1>.With<E5>()];
    }
 

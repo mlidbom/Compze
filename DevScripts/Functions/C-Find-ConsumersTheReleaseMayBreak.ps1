@@ -10,7 +10,8 @@ function C-Find-ConsumersTheReleaseMayBreak {
     internal, when the announcement had said that Deskmancer needed no change.
 
     The release is the packages whose version at the commit is not one released before it: each released package is
-    compared with its last release, as C-Compare-PublicApi -SinceRelease compares it, which builds them at both commits. A
+    compared with its last release, as C-Compare-PublicApi -SinceRelease compares it, which builds them, each with the
+    projects it references, at both commits, with -MaxCpuCount MSBuild nodes. A
     package never released before can break nothing, and is only named.
 
     What can break a consumer's build:
@@ -21,12 +22,12 @@ function C-Find-ConsumersTheReleaseMayBreak {
     - a member added to an interface, which breaks a consumer's class that implements the interface unless the member
       has a default implementation, which DocFX's declarations don't show; and an abstract member added to a class, which
       breaks a consumer's class that derives from it.
-    The members of a removed type are not listed: the type stands for them.
+    A removed type stands for its members, except for extensions: a consumer can use an extension without spelling its declaring type.
 
     Where a consumer uses each is found from the lines that spell its simple name, in the files git tracks in the
     consumer's main checkout, its working tree: .cs, .xaml, .axaml, .razor and .cshtml files, a whole word, as git grep -w
     finds it. Of them, the uses are:
-    - of a type, and of a member of an extension block: every line;
+    - of a type or an extension member: every line;
     - of a constructor: the lines that create an instance, new Thing(...), and those that declare a type deriving from
       it. When the type has a constructor without parameters on the head side, new Thing() still compiles, and is no use;
     - of a member added to an interface, or an abstract member added to a class: the lines that declare a type deriving
@@ -54,6 +55,11 @@ function C-Find-ConsumersTheReleaseMayBreak {
     .PARAMETER OutFile
     Where to write the report, as Markdown. Defaults to writing it to the output.
 
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes each package's build uses: C-Compare-PublicApi's -MaxCpuCount. By default 8, or one for each
+    logical processor on a machine with fewer. MSBuild keeps them for later builds unless the environment variable
+    MSBUILDDISABLENODEREUSE is 1.
+
     .EXAMPLE
     C-Find-ConsumersTheReleaseMayBreak -OutFile $env:TEMP\consumers-the-release-may-break.md
 
@@ -66,7 +72,8 @@ function C-Find-ConsumersTheReleaseMayBreak {
     param(
         [string]$Commit = 'HEAD',
         [string[]]$Repositories,
-        [string]$OutFile
+        [string]$OutFile,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
 
     $ErrorActionPreference = 'Stop'
@@ -143,7 +150,13 @@ function C-Find-ConsumersTheReleaseMayBreak {
 
     # What the project's changes can break of a consumer's build.
     function BreakingChangesOf($project) {
-        foreach ($type in $project.RemovedTypes) { BreakingChange 'type removed' $type $type $null (SimpleNameOf $type) 'the name' }
+        foreach ($removed in $project.RemovedTypes) {
+            $type = $removed.Type
+            BreakingChange 'type removed' $type $type $null (SimpleNameOf $type) 'the name'
+            foreach ($member in $removed.Members | Where-Object IsExtensionMember) {
+                BreakingChange 'member removed' $type $member $null (SpelledNameOf $member $type) 'the name'
+            }
+        }
         foreach ($move in $project.Moves) {
             BreakingChange 'type moved or renamed' $move.Base $move.Base $move.Head (SimpleNameOf $move.Base) 'the name'
             MemberChangesOf $move.Head $move.Changes $move.MembersNow
@@ -159,7 +172,7 @@ function C-Find-ConsumersTheReleaseMayBreak {
         foreach ($member in $changes.Members) {
             $change = switch ($member.Change) {
                 'removed' { BreakingChange 'member removed' $type $member.Before $null (SpelledNameOf $member.Before $type) (SearchOf $member.Before) }
-                'changed' { BreakingChange 'member changed' $type $member.Before $member.Now (SpelledNameOf $member.Now $type) (SearchOf $member.Now) }
+                'changed' { BreakingChange 'member changed' $type $member.Before $member.Now (SpelledNameOf $member.Now $type) (SearchOf $member.Before) }
                 'added' {
                     $addedToAnInterface = $type.Kind -eq 'Interface' -and -not $member.Now.IsExtensionBlockMember -and $member.Now.Declaration -notmatch '^(\[[^\]]*\]\s*)*static\b(?!\s+abstract)'
                     $abstractAddedToAClass = $type.Kind -eq 'Class' -and $member.Now.Declaration -match '\babstract\b'
@@ -172,10 +185,10 @@ function C-Find-ConsumersTheReleaseMayBreak {
     }
 
     # How a use of the member is searched for: a constructor's by the type's instances created and the types derived from it,
-    # an extension block member's by its name, and any other member's by its name, in the files that spell its type first.
+    # an extension member's by its name, and any other member's by its name, in the files that spell its type first.
     function SearchOf($member) {
         if ($member.Kind -eq 'Constructor') { 'a constructor' }
-        elseif ($member.IsExtensionBlockMember) { 'the name' }
+        elseif ($member.IsExtensionMember) { 'the name' }
         else { 'a member' }
     }
 
@@ -266,7 +279,7 @@ function C-Find-ConsumersTheReleaseMayBreak {
     })
     $releasedBefore = @($released | Where-Object LastRelease)
 
-    $comparison = if ($releasedBefore.Count -gt 0) { Get-PublicApiComparison -SinceRelease -Head $commitId -Projects @($releasedBefore.PackageId) } else { $null }
+    $comparison = if ($releasedBefore.Count -gt 0) { Get-PublicApiComparison -SinceRelease -Head $commitId -Projects @($releasedBefore.PackageId) -MaxCpuCount $MaxCpuCount } else { $null }
     $changesOfEachPackage = @{}
     foreach ($package in $released) { $changesOfEachPackage[$package.PackageId] = @() }
     foreach ($project in @(if ($comparison) { $comparison.Projects })) { $changesOfEachPackage[$project.Project] = @(BreakingChangesOf $project) }

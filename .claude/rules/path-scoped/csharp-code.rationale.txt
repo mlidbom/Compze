@@ -8,3 +8,14 @@ in doc comments in Compze then. Magnus: "We do NOT want our todo comments in pub
 The catalog's rules held this from 2026-11-25. Magnus decided on 2026-11-26 that it is Compze's rule, as Compze's doc
 comments are published, not one for every repository, and it moved here: the catalog still puts a comment about a whole
 member or type in its doc comment, where hovering any use of it shows it.
+
+# Why a bux's classes carry BX
+
+Magnus decided on 2026-12-14, on the topic e710644d9ded48548122754e796a3fb6 (anticorruption layers, abstraction layers and
+beautifying, simplifying extensions), that a bux, an sproj of beautifying, simplifying extensions for another library, is
+marked BX: "CE stands for Compze Extension and BX for Bux is more precize, and does not work only for compze." CE said whose
+a thing is; BX says what it is. The mark on a class whose sname mirrors a BCL type's, `StringBX` beside `String`, keeps the
+two apart in code and in speech. He also said CE was only ever meant for bux: on anything else it is a mistake. So
+IAsyncLock, our own interface over SemaphoreSlim, once IAsyncLockCE, lost its mark rather than taking BX (compze-owner-rep,
+2026-12-14). The mark of extension classes of our own types, such as IDependencyInjectionContainerCE, is still open: he has
+proposed MI, for mixin.

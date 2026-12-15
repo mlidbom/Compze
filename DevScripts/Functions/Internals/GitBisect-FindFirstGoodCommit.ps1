@@ -20,6 +20,9 @@ function GitBisect-FindFirstGoodCommit {
     
     .PARAMETER GoodSearchSteps
     Number of commits to go back when searching
+
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes each commit's clean and build use: C-Build's -MaxCpuCount
     
     .OUTPUTS
     Boolean - $true if good commit found, $false if reached beginning of history
@@ -33,7 +36,8 @@ function GitBisect-FindFirstGoodCommit {
         [string]$FailureText,
         [int]$MaxFailures,
         [int]$Iterations,
-        [int]$GoodSearchSteps
+        [int]$GoodSearchSteps,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
     
     Write-Host "`nSearching for a good commit..." -ForegroundColor Cyan
@@ -55,7 +59,7 @@ function GitBisect-FindFirstGoodCommit {
         
         # Try to build
         Write-Host "Building..." -ForegroundColor Yellow
-        C-Build -Clean
+        C-Build -Clean -MaxCpuCount $MaxCpuCount
         
         if ($LASTEXITCODE -ne 0) {
             Write-Host "Build failed, going back $GoodSearchSteps more commits..." -ForegroundColor Red

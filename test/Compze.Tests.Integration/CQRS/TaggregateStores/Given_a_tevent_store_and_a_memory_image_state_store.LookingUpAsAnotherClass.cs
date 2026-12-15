@@ -7,7 +7,7 @@ using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Typermedia;
 using Compze.Tests.Common;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations;
-using Compze.Tests.Infrastructure.SystemCE;
+using Compze.Tests.Infrastructure.SystemBX;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
@@ -42,16 +42,16 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
       internal WhatLookingUpBothAsAnotherClassFound(Given_a_tevent_store_and_a_memory_image_state_store given, ITaggregateStoreUpdater taggregates)
       {
          TryingToGetTheUserFoundOne = given.Reader.TryGet(given._userId, out TestTaggregate? _);
-         ThrownGettingTheUser = ExceptionCE.TryCatch(() => given.Reader.Get<TestTaggregate>(given._userId));
-         ThrownReadingTheCurrentOfAReferenceToTheUser = ExceptionCE.TryCatch(() => _ = given.Reader.Reference<TestTaggregate>(given._userId).Current);
+         ThrownGettingTheUser = ExceptionBX.TryCatch(() => given.Reader.Get<TestTaggregate>(given._userId));
+         ThrownReadingTheCurrentOfAReferenceToTheUser = ExceptionBX.TryCatch(() => _ = given.Reader.Reference<TestTaggregate>(given._userId).Current);
          TryingToGetTheUserForUpdateFoundOne = taggregates.TryGetForUpdate(given._userId, out TestTaggregate? _);
-         ThrownGettingTheUserForUpdate = ExceptionCE.TryCatch(() => taggregates.GetForUpdate<TestTaggregate>(given._userId));
+         ThrownGettingTheUserForUpdate = ExceptionBX.TryCatch(() => taggregates.GetForUpdate<TestTaggregate>(given._userId));
 
          TryingToGetTheVocabFoundOne = given.Reader.TryGet(given._vocabId, out StoredSentence? _);
-         ThrownGettingTheVocab = ExceptionCE.TryCatch(() => given.Reader.Get<StoredSentence>(given._vocabId));
-         ThrownReadingTheCurrentOfAReferenceToTheVocab = ExceptionCE.TryCatch(() => _ = given.Reader.Reference<StoredSentence>(given._vocabId).Current);
+         ThrownGettingTheVocab = ExceptionBX.TryCatch(() => given.Reader.Get<StoredSentence>(given._vocabId));
+         ThrownReadingTheCurrentOfAReferenceToTheVocab = ExceptionBX.TryCatch(() => _ = given.Reader.Reference<StoredSentence>(given._vocabId).Current);
          TryingToGetTheVocabForUpdateFoundOne = taggregates.TryGetForUpdate(given._vocabId, out StoredSentence? _);
-         ThrownGettingTheVocabForUpdate = ExceptionCE.TryCatch(() => taggregates.GetForUpdate<StoredSentence>(given._vocabId));
+         ThrownGettingTheVocabForUpdate = ExceptionBX.TryCatch(() => taggregates.GetForUpdate<StoredSentence>(given._vocabId));
       }
 
       internal bool TryingToGetTheUserFoundOne { get; }
@@ -72,16 +72,16 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
       [PCT] public void trying_to_get_the_user_as_another_class_its_store_keeps_finds_none() => Reader.TryGet(_userId, out TestTaggregate? _).Must().BeFalse();
 
       [PCT] public void getting_the_user_as_another_class_its_store_keeps_throws_an_ArgumentOutOfRangeException_naming_the_user_and_both_classes() =>
-         ExceptionCE.TryCatch(() => Reader.Get<TestTaggregate>(_userId)).Must().Satisfy(IsTheNotFoundNamingTheUserAndBothClasses);
+         ExceptionBX.TryCatch(() => Reader.Get<TestTaggregate>(_userId)).Must().Satisfy(IsTheNotFoundNamingTheUserAndBothClasses);
 
       [PCT] public void the_Current_of_a_reference_to_the_user_as_another_class_its_store_keeps_throws_an_ArgumentOutOfRangeException_naming_the_user_and_both_classes() =>
-         ExceptionCE.TryCatch(() => _ = Reader.Reference<TestTaggregate>(_userId).Current).Must().Satisfy(IsTheNotFoundNamingTheUserAndBothClasses);
+         ExceptionBX.TryCatch(() => _ = Reader.Reference<TestTaggregate>(_userId).Current).Must().Satisfy(IsTheNotFoundNamingTheUserAndBothClasses);
 
       [PCT] public void the_CurrentIfPresent_of_a_reference_to_the_user_as_another_class_its_store_keeps_is_None() =>
          Reader.Reference<TestTaggregate>(_userId).CurrentIfPresent.Must().Satisfy(it => it is Option<TestTaggregate>.None);
 
       [PCT] public void getting_a_version_of_the_user_as_another_class_its_store_keeps_throws_an_ArgumentOutOfRangeException_naming_the_user_and_both_classes() =>
-         ExceptionCE.TryCatch(() => TeventStoreReader.GetReadonlyCopyOfVersion<TestTaggregate>(_userId, 1)).Must().Satisfy(IsTheNotFoundNamingTheUserAndBothClasses);
+         ExceptionBX.TryCatch(() => TeventStoreReader.GetReadonlyCopyOfVersion<TestTaggregate>(_userId, 1)).Must().Satisfy(IsTheNotFoundNamingTheUserAndBothClasses);
 
       [PCT] public void the_typermedia_API_gets_the_history_of_the_user_as_its_own_tevents() =>
          HistoryThroughTheTypermediaApi<IUserTevent>(_userId).Select(it => it.Tevent.GetType().Name).Must().SequenceEqual([nameof(UserRegistered)]);
@@ -92,10 +92,10 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
       [PCT] public void trying_to_get_the_vocab_as_another_class_its_store_keeps_finds_none() => Reader.TryGet(_vocabId, out StoredSentence? _).Must().BeFalse();
 
       [PCT] public void getting_the_vocab_as_another_class_its_store_keeps_throws_an_ArgumentOutOfRangeException_naming_the_vocab_and_both_classes() =>
-         ExceptionCE.TryCatch(() => Reader.Get<StoredSentence>(_vocabId)).Must().Satisfy(IsTheNotFoundNamingTheVocabAndBothClasses);
+         ExceptionBX.TryCatch(() => Reader.Get<StoredSentence>(_vocabId)).Must().Satisfy(IsTheNotFoundNamingTheVocabAndBothClasses);
 
       [PCT] public void the_Current_of_a_reference_to_the_vocab_as_another_class_its_store_keeps_throws_an_ArgumentOutOfRangeException_naming_the_vocab_and_both_classes() =>
-         ExceptionCE.TryCatch(() => _ = Reader.Reference<StoredSentence>(_vocabId).Current).Must().Satisfy(IsTheNotFoundNamingTheVocabAndBothClasses);
+         ExceptionBX.TryCatch(() => _ = Reader.Reference<StoredSentence>(_vocabId).Current).Must().Satisfy(IsTheNotFoundNamingTheVocabAndBothClasses);
 
       [PCT] public void the_CurrentIfPresent_of_a_reference_to_the_vocab_as_another_class_its_store_keeps_is_None() =>
          Reader.Reference<StoredSentence>(_vocabId).CurrentIfPresent.Must().Satisfy(it => it is Option<StoredSentence>.None);

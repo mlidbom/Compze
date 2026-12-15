@@ -19,15 +19,15 @@ public static class MatrixDbPoolRegistrations
       ///<summary>Installs the active row's serializers and database pool the first time a root needs pooled storage. Clones reuse that selection.</summary>
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does: the<br/>
       /// specifications of production's schema creation do the latter.</param>
-      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk: as the server is set up<br/>
-      /// unless given. A performance test asks for <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
-      public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, CommitDurability durability = CommitDurability.AsTheServerIs) =>
+      ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk:<br/>
+      /// <see cref="CommitDurability.Fastest"/>, the fastest the DbPool service can give, unless given. A performance test asks for <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
+      public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, CommitDurability durability = CommitDurability.Fastest) =>
          @this.CurrentTestsDbPoolIfNotCloneContainer(reservationLength: null, schemas, durability);
 
       ///<summary><see cref="CurrentTestsDbPoolIfNotCloneContainer(IComponentRegistrar, TestDatabaseSchemas, CommitDurability)"/>, with reservations<br/>
       /// that each last <paramref name="reservationLength"/> rather than the pool's default.</summary>
       public IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TimeSpan reservationLength, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool,
-                                                                       CommitDurability durability = CommitDurability.AsTheServerIs) =>
+                                                                       CommitDurability durability = CommitDurability.Fastest) =>
          @this.CurrentTestsDbPoolIfNotCloneContainer((TimeSpan?)reservationLength, schemas, durability);
 
       ///<summary>Registers the current test's database pool on this root, whose databases each have one pooled connection, and whose endpoints<br/>
@@ -59,7 +59,7 @@ public static class MatrixDbPoolRegistrations
       ///<param name="reservationLength">How long each reservation lasts: the pool's default when null.</param>
       ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk.</param>
       public IComponentRegistrar RegisterDbPool(IComponentRegistrar registrar, TestDatabaseSchemas schemas = TestDatabaseSchemas.SetUpByThePool, TimeSpan? reservationLength = null,
-                                                CommitDurability durability = CommitDurability.AsTheServerIs) => @this switch
+                                                CommitDurability durability = CommitDurability.Fastest) => @this switch
       {
          SqlLayer.MsSql => reservationLength is {} length ? registrar.MsSqlTestDatabases(length, schemas, durability: durability) : registrar.MsSqlTestDatabases(schemas, durability: durability),
          SqlLayer.MySql => reservationLength is {} length ? registrar.MySqlTestDatabases(length, schemas, durability: durability) : registrar.MySqlTestDatabases(schemas, durability: durability),

@@ -14,6 +14,9 @@ dotnet build Compze.AllProjects.slnx  # Alternative: direct .NET CLI
 C-Build-Website          # Build the website with DocFX: fails, listing them, on any warning
 ```
 
+Every command that builds, packs or cleans the solution, C-Test's build and the release commands included, builds with 8
+MSBuild nodes unless given `-MaxCpuCount`.
+
 A change to a published page (`_docs/`) is checked with `C-Build-Website`, and, when the page's example code
 (`_docs/*.cs`) changed, with `C-Build`, which compiles it.
 
@@ -40,6 +43,7 @@ C-Test -FullGitReset           # Full git clean + build + test
 C-Test -Filter "FullyQualifiedName~MyTestClass"
 C-Test -Combinations 'PgSql:Microsoft:NamedPipes', 'MySql:Microsoft:NamedPipes'
 C-Test -Combinations 'MsSql:Microsoft:NamedPipes' -Filter "FullyQualifiedName~CQRS.TaggregateStores"
+C-Test -Filter "FullyQualifiedName~ExactlyOnceThroughput" -ShowOutput  # also what the passing tests wrote, such as measurements
 ```
 
 C-Test skips each test assembly whose inputs, what it loads when it runs, are the same as in a run in this checkout in

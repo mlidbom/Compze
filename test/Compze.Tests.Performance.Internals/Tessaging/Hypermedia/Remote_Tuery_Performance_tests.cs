@@ -1,6 +1,6 @@
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.Infrastructure.XUnit;
 using CreatesItsOwnResultTuery = Compze.Tessaging.TessageTypes.Remotable.NonTransactional.Tueries.NewableResultLink<Compze.Tests.Performance.Internals.Tessaging.Hypermedia.PerformanceTestBase.MyTueryResult>;
@@ -52,11 +52,11 @@ public class RemoteTueryPerformanceTests : PerformanceTestBase
 
       if(threaded)
       {
-         StopwatchCE.TimeExecutionThreaded(RunRequest, iterations: requests); //Warmup
+         StopwatchBX.TimeExecutionThreaded(RunRequest, iterations: requests); //Warmup
          TimeAsserter.ExecuteThreaded(RunRequest, iterations: requests, maxTotal: maxTotal);
       } else
       {
-         StopwatchCE.TimeExecution(RunRequest, iterations: requests); //Warmup
+         StopwatchBX.TimeExecution(RunRequest, iterations: requests); //Warmup
          TimeAsserter.Execute(RunRequest, iterations: requests, maxTotal: maxTotal);
       }
 

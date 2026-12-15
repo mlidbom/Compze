@@ -8,7 +8,7 @@ function Get-ConfiguredHyperVHost {
     machine, such as a workstation nobody works at, so that the lab machine takes its memory from that machine and not
     from the one development happens on:
 
-        { "ComputerName": "192.168.0.11", "CredentialFile": "C:\\Users\\<user>\\AppData\\Local\\DeskmancerDevelopment\\threadripper-credential.xml" }
+        { "ComputerName": "192.168.0.11", "CredentialFile": "C:\\Users\\<user>\\AppData\\Local\\CompzeVMLab\\threadripper-credential.xml" }
 
     - ComputerName: what reaches the host, by WinRM, so it must be in this machine's WinRM TrustedHosts, and by its C$
       share.
@@ -18,7 +18,7 @@ function Get-ConfiguredHyperVHost {
 
     The host has the lab's folder at the same path as this machine, with a lab machine of its own in it, and the C-VM-*
     commands run there (Invoke-LabCommandOnHyperVHost). A lab machine on this machine is left as it is: -OnThisMachine
-    uses it. Deskmancer names its Hyper-V host in a file of the same name and fields, in its own lab folder.
+    uses it.
     #>
     $configurationFile = Join-Path (Get-LabMachine).LabFolder 'hyper-v-host.json'
     if (-not (Test-Path $configurationFile)) { return $null }

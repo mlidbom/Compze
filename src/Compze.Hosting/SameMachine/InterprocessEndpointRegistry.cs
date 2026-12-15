@@ -3,8 +3,8 @@ using Compze.Contracts;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Discovery._internal;
-using Compze.Internals.SystemCE.DiagnosticsCE;
-using Compze.Internals.SystemCE.IOCE;
+using Compze.Internals.SystemBX.DiagnosticsBX;
+using Compze.Internals.SystemBX.IOBX;
 using Compze.Threading.Interprocess.ResourceAccess;
 using Compze.Threading;
 

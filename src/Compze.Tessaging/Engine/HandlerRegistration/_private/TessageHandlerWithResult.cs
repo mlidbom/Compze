@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
+using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
 using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;

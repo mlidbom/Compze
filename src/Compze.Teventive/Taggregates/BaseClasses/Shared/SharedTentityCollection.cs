@@ -1,6 +1,6 @@
 using Compze.Abstractions;
 using System.Collections;
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.TessageTypes;
 using Compze.Contracts;
 using Compze.Teventive.Taggregates.BaseClasses._internal;

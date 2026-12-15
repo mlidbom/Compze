@@ -1,6 +1,6 @@
 using Compze.Contracts;
-using Compze.Internals.SystemCE.CollectionsCE.GenericCE;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.CollectionsBX.GenericBX;
+using Compze.Internals.SystemBX.LinqBX;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;

@@ -33,7 +33,9 @@ and design rules no inspection covers.
 
 - Cross-cutting helpers, and logic that operates on a type it doesn't own, become extension methods —
   usually on that type or its interface — for discoverability.
-- Extension classes carry the `{TypeName}CE` suffix: `StringCE`, `EnumCE`, `TimeSpanCE`.
+- **A bux's classes carry BX:** the extensions of another library's type, `StringBX`, `TypeBX`, `DbCommandBX`. Our own
+  interface implemented over a BCL type is no bux, and has no mark: `IAsyncLock`. Extension classes of Compze's own types
+  keep the `{TypeName}CE` suffix until Magnus decides their mark: `IDependencyInjectionContainerCE`.
 - **Use extension blocks, not the old `this T @this` syntax**, and always name the receiver `@this` —
   making it instantly recognizable:
   ```csharp
@@ -48,7 +50,7 @@ and design rules no inspection covers.
 
 - **`.caf()`** instead of `.ConfigureAwait(false)`, and `.caf(options)` instead of `.ConfigureAwait(options)` — apply to every
   `await` in library code. Besides not capturing the synchronization context, it resumes on the thread pool, so that the
-  code after an await never runs on a thread outside the pool that completed the task (`ConfigureAwaitCE`'s documentation
+  code after an await never runs on a thread outside the pool that completed the task (`ConfigureAwaitBX`'s documentation
   says why, and what it costs).
 
 ## No records

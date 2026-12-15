@@ -1,4 +1,3 @@
-using Compze.SystemCE;
 using System.Runtime.CompilerServices;
 
 namespace Compze.Internals.Logging._private;

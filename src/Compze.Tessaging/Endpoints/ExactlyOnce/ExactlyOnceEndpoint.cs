@@ -3,7 +3,7 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.Discovery;
@@ -86,7 +86,7 @@ public class ExactlyOnceEndpoint : Endpoint
       _cancelTheWorkWhenAskedToHandOver = new CancellationTokenSource();
       var stopWatching = _stopWatchingForAnAsk.Token;
       //Never cancelled before it runs, which would fault the stop's join of it: it ends by its own token.
-      _watchingForAnAsk = Task.Run(() => TransactionScopeCe.SuppressAmbientAsync(() => HandOverOnceAskedAsync(stopWatching)), CancellationToken.None);
+      _watchingForAnAsk = Task.Run(() => TransactionScopeBX.SuppressAmbientAsync(() => HandOverOnceAskedAsync(stopWatching)), CancellationToken.None);
    }
 
    async Task HandOverOnceAskedAsync(CancellationToken stopWatching)

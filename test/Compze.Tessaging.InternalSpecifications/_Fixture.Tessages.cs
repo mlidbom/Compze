@@ -53,6 +53,12 @@ public class MyExactlyOnceTeventPublishedInOrder : IMyExactlyOnceTeventPublished
    public TessageId Id { get; set; } = TessageId.New();
 }
 
+///<summary>An exactly-once tommand whose text a specification chooses, to give its body the size the specification needs.</summary>
+public class MyExactlyOnceTommandWithAText : Remotable.ExactlyOnce.Tommand
+{
+   public string Text { get; set; } = "";
+}
+
 #pragma warning disable CA1812 // Instantiated via reflection through the [assembly: AssemblyTypeMapper(typeof(...))] attribute.
 class AssemblyTypeMapper : IAssemblyTypeMapper
 {
@@ -69,7 +75,8 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<MyExactlyOnceTommandSentInOrder>("b29ce731-2c15-4ea2-91b2-8bc109cb11df")
             .Map<IMyExactlyOnceTeventPublishedInOrder>("ca4e9c0d-16d1-4a5d-861e-ade43c6a3a9f")
             .Map<IMyExactlyOnceTeventPublishedInOrder.Published>("df8f9cc3-5f7b-451e-8098-ae3425e746ef")
-            .Map<MyExactlyOnceTeventPublishedInOrder>("e2e3624c-64e5-4fd1-9ebc-45a5928754a0");
+            .Map<MyExactlyOnceTeventPublishedInOrder>("e2e3624c-64e5-4fd1-9ebc-45a5928754a0")
+            .Map<MyExactlyOnceTommandWithAText>("915a0fe0-f5a7-437b-bdf2-95e3311a39d1");
 }
 
 static class TessagingInternalSpecificationTypeMappings

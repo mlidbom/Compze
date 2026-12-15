@@ -16,7 +16,7 @@ using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._internal.Transport;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.TessagesInFlight;
 using Compze.Tessaging._private.Transport;
 using Compze.Tests.Infrastructure;
@@ -120,8 +120,8 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
    Task DeliverAsync(ITessage tessage, TessageId id, long sequenceNumber)
    {
       var travelling = TransportTessage.OutGoing.Create(tessage, id, _typeMap, _serializer);
-      return _inbox!.ReceiveAsync(new TransportTessage.InComing(travelling.Body, travelling.Type.CanonicalString, id, _typeMap, _serializer,
-                                                                new DeliveryStreamPosition(_sender, sequenceNumber, predecessorSequenceNumber: sequenceNumber - 1)));
+      return _inbox!.ReceiveAsync([new TransportTessage.InComing(travelling.Body, travelling.Type.CanonicalString, id, _typeMap, _serializer,
+                                                                 new DeliveryStreamPosition(_sender, sequenceNumber, predecessorSequenceNumber: sequenceNumber - 1))]);
    }
 
    public class of_an_exactly_once_tommand : When_a_sender_delivers_a_tessage_again_while_the_inbox_registers_its_first_delivery
@@ -189,7 +189,9 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       }
 
       public Task StartAsync() => _inner.StartAsync();
+      public Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId) => _inner.GetLastAdmittedSequenceNumberAsync(senderEndpointId);
       public void SaveTessageSentToItself(TransportTessage.InComing tessage) => _inner.SaveTessageSentToItself(tessage);
+      public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage) => _inner.SaveTessageSentToItselfAsync(tessage);
       public Task<bool> TryClaimForHandlingAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.TryClaimForHandlingAsync(tessage, cancellationToken);
       public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken) => _inner.GetUnHandledTessagesAsync(cancellationToken);
       public Task MarkAsSucceededAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.MarkAsSucceededAsync(tessage, cancellationToken);

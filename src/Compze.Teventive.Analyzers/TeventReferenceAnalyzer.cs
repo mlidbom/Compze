@@ -31,13 +31,17 @@ public sealed class TeventReferenceAnalyzer : DiagnosticAnalyzer
       context.RegisterCompilationStartAction(compilation =>
       {
          if(compilation.Compilation.GetTypeByMetadataName("Compze.Tessaging.TessageTypes.ITevent") is not {} tevent) return;
-         compilation.RegisterSyntaxNodeAction(reference => Check(reference, tevent), SyntaxKind.IdentifierName, SyntaxKind.GenericName);
+         var names = PossibleTeventReferenceNames.In(compilation.Compilation, compilation.CancellationToken);
+         compilation.RegisterSyntaxNodeAction(reference =>
+         {
+            var name = (SimpleNameSyntax)reference.Node;
+            if(names.Contains(name.Identifier.ValueText)) Check(reference, name, tevent);
+         }, SyntaxKind.IdentifierName, SyntaxKind.GenericName);
       });
    }
 
-   static void Check(SyntaxNodeAnalysisContext context, INamedTypeSymbol tevent)
+   static void Check(SyntaxNodeAnalysisContext context, SimpleNameSyntax name, INamedTypeSymbol tevent)
    {
-      var name = (SimpleNameSyntax)context.Node;
       if(name.IsVar && context.SemanticModel.GetAliasInfo(name, context.CancellationToken) is null) return;
       if(context.SemanticModel.GetSymbolInfo(name, context.CancellationToken).Symbol is not INamedTypeSymbol { TypeKind: TypeKind.Interface, ContainingType: not null } type
          || !type.AllInterfaces.Contains(tevent, SymbolEqualityComparer.Default)) return;

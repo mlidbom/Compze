@@ -119,7 +119,9 @@ tevent, publisher crash (memory is memory), and queue overflow.
   every replaced advertisement: undelivered tessages of types the fresh advertisement no longer serves are
   **stranded** loudly (`IsStranded` on the dispatching row, excluded from the recovery backlog, never
   auto-un-stranded), kept and visible, never destroyed, awaiting explicit resolution
-  ([the peer-administration roadmap](WIP/peer-administration.md)). The warning names the kind:
+  ([the peer-administration roadmap](WIP/peer-administration.md)). One the peer had admitted before its
+  answer was lost is recorded as received once the peer says so, as it refuses the next delivery (see Ordering in
+  [the tevent delivery model](tevent-delivery-model.md)). The warning names the kind:
   - **Tevents**: the subscriber renounced interest — the tevents lost their audience by that audience's
     own choice.
   - **Tommands**: someone commanded an action that now has no handler — almost certainly a deployment

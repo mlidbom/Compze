@@ -1,7 +1,7 @@
 using Compze.Internals.Testing;
 using Compze.Internals.Testing.Performance;
-using Compze.Internals.SystemCE;
-using Compze.SystemCE;
+using Compze.Internals.SystemBX;
+using Compze.SystemBX;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
@@ -64,6 +64,12 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
    [PCT] public async Task FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_150_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all() =>
       await RunScenarioAsync(TessageKind.Tevent, unitsOfWorkAtOnce: 1, atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 150, pgSql: 1400, msSql: 1300), pairs: 4);
 
+   //A backlog is what delivery in batches gains most on. Its limits are about two thirds of the medians of 5 runs on Magnus's
+   //workstation, 2026-12-14, against threadripper's servers, durable as production's: tevents handled a second from the commit, 721 on
+   //MySql, 893 on PgSql and 514 on MsSql. Delivered one tessage at a time, as before delivery in batches, they measured 106, 381 and 270.
+   [PCT] public async Task A_backlog_published_in_one_unit_of_work_goes_through_to_a_remote_handler_that_gives_up_its_handling_order_after_its_commit_at_480_a_second_on_MySql_600_on_PgSql_and_340_on_MsSql() =>
+      await RunABacklogAsync(atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 480, pgSql: 600, msSql: 340));
+
    ///<summary>How long the timed tessages take at exactly the fact's limit.</summary>
    const double SecondsTheLimitAllows = 0.5;
 
@@ -95,6 +101,33 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
       //ncrunch: no coverage start
       async Task TransmitAndAwaitTheirHandlingAsync(int tessagesEach) =>
          await Task.WhenAll(_sendersAndReceivers.Select(it => it.TransmitAndAwaitTheirHandlingAsync(kind, tessagesEach, unitsOfWorkAtOnce)));
+   }
+
+   ///<summary>How many tevents a timed backlog holds: enough for its delivery stream to deliver several full batches.</summary>
+   const int TeventsInABacklog = 500;
+
+   ///<summary>Times a backlog of <see cref="TeventsInABacklog"/> tevents, published in one unit of work, from its commit through to the<br/>
+   /// handling of the last, after a warmup of a backlog of 10, against the limit <paramref name="atLeastASecond"/>. Each try publishes<br/>
+   /// a backlog of its own before its clock starts. The Receiver's handlers give up their place in the handling order, so that<br/>
+   /// handling limits as little as it can.</summary>
+   async Task RunABacklogAsync(int atLeastASecond)
+   {
+      var pair = new SenderAndReceiver(HandlingOrder.None);
+      _sendersAndReceivers.Add(pair);
+      await pair.StartAsync();
+
+      //ncrunch: no coverage end
+
+      await pair.PublishABacklogInOneUnitOfWork(10); //Warmup
+
+      Task? handling = null;
+      var summary = await TimeAsserter.ExecuteAsync(() => handling!,
+                                                    setup: () => handling = pair.PublishABacklogInOneUnitOfWork(TeventsInABacklog),
+                                                    maxTotal: TimeSpan.FromSeconds((double)TeventsInABacklog / atLeastASecond),
+                                                    description: $"the handling of a backlog of {TeventsInABacklog} exactly-once tevents published in one unit of work, from its commit");
+      TestContext.Current.TestOutputHelper!.WriteLine($"Exactly-once tevents of a backlog handled a second: {TeventsInABacklog / summary.Total.TotalSeconds:F0}, {TeventsInABacklog} in {summary.Total.TotalMilliseconds:F0} ms, the limit {atLeastASecond} a second");
+
+      //ncrunch: no coverage start
    }
 
    protected override async Task DisposeAsyncInternal()

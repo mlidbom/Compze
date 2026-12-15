@@ -49,6 +49,12 @@ interface ITessagingSqlLayer
 
       Task<MarkAsReceivedResult> MarkAsReceivedAsync(TessageId tessageId, EndpointId endpointId);
 
+      ///<summary>Records the stranded tessage at <paramref name="sequenceNumber"/> in the delivery stream to <paramref name="receiverId"/> as<br/>
+      /// received, as the receiver said it is: the receiver admitted it before this endpoint recorded its delivery, and the stranding<br/>
+      /// followed. Answers whether a stranded tessage there is recorded as received now, by this call or an earlier one: false when<br/>
+      /// no stranded tessage is there.</summary>
+      Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
+
       Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, CancellationToken cancellationToken);
 
       ///<summary>The endpoint's recovery backlog: every tessage bound to <paramref name="endpointId"/> and not yet received,<br/>
@@ -105,6 +111,10 @@ interface ITessagingSqlLayer
       /// construction.</summary>
       Task<SaveTessageResult> SaveTessageAsync(TessageId tessageId, TypeId typeId, string serializedTessage, DeliveryStreamPosition deliveryStreamPosition);
 
+      ///<summary>The pair's admission high-water mark: the sequence number of the last tessage admitted from<br/>
+      /// <paramref name="senderEndpointId"/>'s delivery stream, 0 before the first.</summary>
+      Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken);
+
       ///<summary>Opens the endpoint's stream to itself, unless it is open already: the endpoint's own row of the admissions table<br/>
       /// (<see cref="InboxDeliveryStreamAdmissionsSchemaStrings"/>), with nothing admitted yet. Run at the inbox's start, while<br/>
       /// the endpoint's process lock is held, so that no two sends to the endpoint itself race to create the row.</summary>
@@ -118,6 +128,10 @@ interface ITessagingSqlLayer
       /// <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/> that the recovery scan reads, are commit order. Called as the sender's<br/>
       /// transaction prepares to commit, so that the lock is held for its commit alone.</summary>
       void SaveTessageSentToItself(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId);
+
+      ///<summary>The asynchronous form of <see cref="SaveTessageSentToItself"/>: the same advance and the same row, in the sender's<br/>
+      /// transaction, called just before an asynchronous sender commits, so that the lock is held for its commit alone.</summary>
+      Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken);
 
       ///<summary>Claims the tessage's row for the caller's handling execution, exclusively: rides the caller's ambient<br/>
       /// handling transaction, taking a row-level claim held to its end, so the claim and the handler's work commit or roll<br/>

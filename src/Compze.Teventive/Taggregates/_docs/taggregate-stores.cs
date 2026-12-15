@@ -2,7 +2,6 @@ using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.Hosting.Configuration;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
 using Compze.Tessaging.Engine;
@@ -134,10 +133,11 @@ static class TaggregateStoresExample
    internal static IDependencyInjectionContainer ComposeATeventStore()
    {
       #region composing-the-tevent-store
+      var connectionString = Environment.GetEnvironmentVariable("USERS_CONNECTION_STRING")
+                          ?? throw new InvalidOperationException("Set USERS_CONNECTION_STRING.");
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       containerBuilder.Registrar
-                      .JSonAppConfigFileConfigurationParameterProvider()
-                      .PgSqlDomainDatabase("Users")
+                      .PgSqlDomainDatabase("Users", connectionString)
                       .PgSqlTeventStoreSqlLayer()
                       .SystemTextJsonTeventStoreSerializer()
                       .RequireMappedTypesFromAssemblyContaining<User>()
@@ -167,13 +167,12 @@ static class TaggregateStoresExample
       return container;
    }
 
-   internal static IDependencyInjectionContainer ComposeAMemoryImageStateStoreInTables()
+   internal static IDependencyInjectionContainer ComposeAMemoryImageStateStoreInTables(string connectionString)
    {
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       #region stored-in-tables
       containerBuilder.Registrar
-                      .JSonAppConfigFileConfigurationParameterProvider()
-                      .PgSqlDomainDatabase("Users")
+                      .PgSqlDomainDatabase("Users", connectionString)
                       .PgSqlMemoryImageStateStoreSqlLayer()
                       .SystemTextJsonTaggregateSnapshotSerializer()
                       .MemoryImageStateStore(store => store
@@ -186,13 +185,12 @@ static class TaggregateStoresExample
       return container;
    }
 
-   internal static async Task ConvertTheTables()
+   internal static async Task ConvertTheTables(string connectionString)
    {
       #region tables-held-for-a-batch
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       containerBuilder.Registrar
-                      .JSonAppConfigFileConfigurationParameterProvider()
-                      .PgSqlDomainDatabase("Users")
+                      .PgSqlDomainDatabase("Users", connectionString)
                       .PgSqlMemoryImageStateStoreSqlLayer();
       await using var container = containerBuilder.Build();
 

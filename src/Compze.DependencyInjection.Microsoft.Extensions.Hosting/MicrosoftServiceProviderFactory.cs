@@ -1,7 +1,7 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Extensions.Hosting._internal;
-using Compze.Internals.SystemCE;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX;
+using Compze.Internals.SystemBX.LinqBX;
 using Compze.Underscore;
 using Microsoft.Extensions.DependencyInjection;
 

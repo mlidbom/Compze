@@ -25,7 +25,8 @@ function C-Merge-Project {
     6. Deletes the .csproj and .ncrunchproject files, and the obj, bin and TestResults folders
     7. Runs C-Ensure-CsprojfilesExcludeCsFilesFromProjectsInSubfoldersAndDocsFolders to clean up exclusions, and
        C-FlexRef-Sync, so that the FlexRef pairs and the NCrunch solutions follow
-    8. Runs C-Clean, so that stale obj and bin folders cause no duplicate assembly attribute errors
+    8. Runs C-Clean, a deep clean of the whole solution, so that stale obj and bin folders cause no duplicate assembly
+       attribute errors
 
     Namespaces are left alone: renaming them is a source-level refactoring for the IDE, which also updates using
     directives and doc comments.
@@ -42,6 +43,10 @@ function C-Merge-Project {
 
     .PARAMETER SolutionPath
     Path to the main solution file (defaults to Compze.AllProjects.slnx)
+
+    .PARAMETER MaxCpuCount
+    How many MSBuild nodes its C-Clean uses, which runs dotnet clean on the whole solution: C-Clean's -MaxCpuCount. By
+    default 8, or one for each logical processor on a machine with fewer.
 
     .EXAMPLE
     C-Merge-Project -Project Compze.Wiring.Testing
@@ -62,7 +67,9 @@ function C-Merge-Project {
 
         [string]$Folder,
 
-        [string]$SolutionPath
+        [string]$SolutionPath,
+
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
 
     # Set default solution path if not provided
@@ -203,7 +210,7 @@ function C-Merge-Project {
     C-FlexRef-Sync | Out-Null
 
     # This prevents duplicate assembly attribute errors from stale obj/bin folders
-    C-Clean
+    C-Clean -MaxCpuCount $MaxCpuCount
 }
 
 function Find-ParentProjectByName {

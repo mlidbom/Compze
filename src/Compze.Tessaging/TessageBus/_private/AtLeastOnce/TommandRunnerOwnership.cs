@@ -3,7 +3,7 @@ using Compze.Threading.ResourceAccess;
 using Compze.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Threading.Interprocess;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.SqlLayer;
 
@@ -26,7 +26,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
 
    internal async Task OpenAsync(CancellationToken cancellationToken)
    {
-      var initial = await TransactionScopeCe.ExecuteAsync(async () =>
+      var initial = await TransactionScopeBX.ExecuteAsync(async () =>
       {
          if(await ReadLockedAsync(cancellationToken).caf() is {} existing) return existing;
          var fresh = new Ownership(Guid.NewGuid(), null, null, null, null);
@@ -46,7 +46,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
          using var earlierVersionsRunnerLock = initial.IsOpenIn(earlierVersionsDomain, machine)
                                                   ? await _lockDomain.EarlierVersions().TryTakeTheRunnerLockAsync(runnerLockName, purpose, cancellationToken).caf()
                                                   : null;
-         await TransactionScopeCe.ExecuteAsync(async () =>
+         await TransactionScopeBX.ExecuteAsync(async () =>
          {
             var owner = (await ReadLockedAsync(cancellationToken).caf())._assert().NotNull();
             State.Assert(owner.StoreId == initial.StoreId);
@@ -82,7 +82,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
    internal async Task CloseAfterJoiningAsync()
    {
       if(_runnerLock is not {} runnerLock) return;
-      await TransactionScopeCe.ExecuteAsync(async () =>
+      await TransactionScopeBX.ExecuteAsync(async () =>
       {
          var owner = (await ReadLockedAsync(CancellationToken.None).caf())._assert().NotNull();
          State.Assert(owner.Generation == _generation);

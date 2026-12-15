@@ -1,4 +1,4 @@
-using Compze.SystemCE.ReactiveCE;
+using Compze.SystemBX.ReactiveBX;
 using Compze.Tests.Infrastructure;
 using Compze.xUnitBDD;
 using Compze.Abstractions;

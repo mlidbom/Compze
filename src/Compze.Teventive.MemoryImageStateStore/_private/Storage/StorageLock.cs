@@ -1,6 +1,7 @@
 using Compze.Contracts;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
+using Compze.Threading.Tasks;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
@@ -73,8 +74,7 @@ sealed class StorageLock : IDisposable
    /// end once its unit of work has completed. If <paramref name="prepare"/> throws, the write ends at once, as nothing can land.</summary>
    internal TPreparedWrite PreparingAWrite<TPreparedWrite>(Func<WriteUnderWay, TPreparedWrite> prepare)
    {
-      _holding.Update(it => it.BeginAWrite(_whereItIsKept));
-      var underWay = new WriteUnderWay(this);
+      var underWay = BeginAUnitOfWorksWrite();
       try
       {
          return prepare(underWay);
@@ -84,6 +84,27 @@ sealed class StorageLock : IDisposable
          underWay.End();
          throw;
       }
+   }
+
+   ///<summary>As <see cref="PreparingAWrite{TPreparedWrite}"/>, for a <paramref name="prepareAsync"/> that awaits.</summary>
+   internal async Task<TPreparedWrite> PreparingAWriteAsync<TPreparedWrite>(Func<WriteUnderWay, Task<TPreparedWrite>> prepareAsync)
+   {
+      var underWay = BeginAUnitOfWorksWrite();
+      try
+      {
+         return await prepareAsync(underWay).caf();
+      }
+      catch
+      {
+         underWay.End();
+         throw;
+      }
+   }
+
+   WriteUnderWay BeginAUnitOfWorksWrite()
+   {
+      _holding.Update(it => it.BeginAWrite(_whereItIsKept));
+      return new WriteUnderWay(this);
    }
 
    void EndAUse() => _holding.Update(it => it.EndAUse());

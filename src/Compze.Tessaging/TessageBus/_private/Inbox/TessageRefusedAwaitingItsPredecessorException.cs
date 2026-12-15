@@ -10,9 +10,15 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 ///<remarks>A transient ordering condition, not a bug: it arises when the sender's queue is momentarily ahead of the stream —<br/>
 /// most plainly a commit-hook enqueue racing the recovery backlog load after a restart. Refusing at admission is what makes<br/>
 /// in-order admission hold by construction instead of trusting every sender-side path to enqueue in order.</remarks>
+///<remarks>It carries the pair's admission high-water mark, which the sender is answered with: a mark above the predecessor the<br/>
+/// tessage declared tells the sender that the inbox admitted a tessage the sender has not recorded as received.</remarks>
 class TessageRefusedAwaitingItsPredecessorException : TessageRefusedByTheInboxException
 {
-   internal TessageRefusedAwaitingItsPredecessorException(TransportTessage.InComing tessage)
+   ///<summary>The sequence number of the last tessage the inbox admitted from the sender's delivery stream, as it refused.</summary>
+   internal long LastAdmittedSequenceNumber { get; }
+
+   internal TessageRefusedAwaitingItsPredecessorException(TransportTessage.InComing tessage, long lastAdmittedSequenceNumber)
       : base($"The inbox refused tessage {tessage.TessageId} at {tessage.DeliveryStreamPosition._assert().NotNull()}: " +
-             "its predecessor in the stream has not been admitted yet. The sender's sequence-ordered retry will redeliver the stream in order.") {}
+             $"its predecessor in the stream has not been admitted yet: the last admitted is {lastAdmittedSequenceNumber}. The sender's sequence-ordered retry will redeliver the stream in order.") =>
+      LastAdmittedSequenceNumber = lastAdmittedSequenceNumber;
 }

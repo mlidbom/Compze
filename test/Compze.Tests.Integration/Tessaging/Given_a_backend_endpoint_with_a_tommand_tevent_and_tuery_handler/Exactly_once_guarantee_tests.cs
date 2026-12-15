@@ -2,7 +2,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using System.Transactions;
 using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
-using Compze.Internals.SystemCE.TransactionsCE.Testing;
+using Compze.Internals.SystemBX.TransactionsBX.Testing;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Must;

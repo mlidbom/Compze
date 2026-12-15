@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.Peers._internal;
 
 namespace Compze.Tessaging.TessageBus.Exceptions;

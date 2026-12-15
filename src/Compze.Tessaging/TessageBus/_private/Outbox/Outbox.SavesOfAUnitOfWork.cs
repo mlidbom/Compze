@@ -1,31 +1,36 @@
 using System.Transactions;
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport;
+using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
 
 partial class Outbox
 {
    ///<summary>The exactly-once tessages one unit of work publishes or sends through the outbox, in that order. The outbox writes their<br/>
-   /// rows as the unit of work prepares to commit, and enqueues them for delivery once it has committed.</summary>
+   /// rows just before the unit of work commits, and enqueues them for delivery once it has committed: asynchronously, as<br/>
+   /// <see cref="AsyncWorkBeforeCommit"/>, when an asynchronous unit of work commits, and otherwise as the unit of work prepares to commit.</summary>
    ///<remarks>Each row's sequence number in its receiver's delivery stream comes from that stream's counter row, whose lock the writing<br/>
    /// transaction holds until it commits: that is what makes the stream's order the order its senders committed in. Written as the<br/>
    /// unit of work prepares, the lock is held for its commit alone. Written as the tessage was published, it was held for the rest of<br/>
    /// the unit of work, so that a unit of work that published and then went on working held up every other that published to the same<br/>
    /// receiver, whatever the order its receiver handled them in.<br/>
    /// It writes as it prepares, so it prepares with the participants that write as they prepare, such as a taggregate store: before the<br/>
-   /// participants that take places in queues in commit order, and before the database commits.</remarks>
+   /// participants that take places in queues in commit order, and before the database commits.<br/>
+   /// An asynchronous unit of work, which <see cref="TransactionScopeBX.ExecuteAsync(Func{Task},TransactionScopeOption)"/> commits, writes<br/>
+   /// them asynchronously first, just before it commits, so its caller's thread isn't held through the writes: callers awaiting several<br/>
+   /// units of work together have them run together. The lock is then taken there, and held through the commit as well.</remarks>
    sealed class SavesOfAUnitOfWork : VolatileTransactionParticipant
    {
       readonly Outbox _outbox;
       readonly string _unitOfWork;
       readonly List<Save> _saves = [];
-      bool _hasPrepared;
+      bool _hasWrittenThem;
 
       internal SavesOfAUnitOfWork(Outbox outbox, string unitOfWork) : base(EnlistmentOptions.EnlistDuringPrepareRequired)
       {
@@ -39,6 +44,7 @@ partial class Outbox
       {
          var unitOfWork = Transaction.Current._assert().NotNull();
          EnsureEnlistedInAnyAmbientTransaction();
+         AsyncWorkBeforeCommit.Register(unitOfWork, WriteThemAsync);
          unitOfWork.TransactionCompleted += (_, completion) =>
          {
             if(completion.Transaction._assert().NotNull().TransactionInformation.Status == TransactionStatus.Committed) Committed();
@@ -49,23 +55,34 @@ partial class Outbox
       ///<summary>Adds <paramref name="save"/>, published or sent in the unit of work after those before it.</summary>
       internal void Add(Save save) => _outbox._uncommittedUnitsOfWork.Locked(_ =>
       {
-         State.Assert(!_hasPrepared, $"Tessage {save.Tessage.TessageId} was published or sent in a unit of work that had prepared to commit: the rows of what it publishes and sends were written, so this one would have none. Publish and send before the unit of work commits.");
+         State.Assert(!_hasWrittenThem, $"Tessage {save.Tessage.TessageId} was published or sent in a unit of work that was about to commit: the rows of what it publishes and sends were written, so this one would have none. Publish and send before the unit of work commits.");
          _saves.Add(save);
       });
 
+      ///<summary>Writes the rows asynchronously, just before an asynchronous unit of work commits.</summary>
+      async Task WriteThemAsync()
+      {
+         foreach(var save in TheSavesToWrite()) await save.WriteAsync(_outbox._storage).caf();
+      }
+
+      ///<summary>Writes the rows as the unit of work prepares to commit, unless they were written before.</summary>
       protected override void OnPrepare()
       {
-         var saves = _outbox._uncommittedUnitsOfWork.Locked(_ =>
-         {
-            _hasPrepared = true;
-            return _saves.ToList();
-         });
+         var saves = TheSavesToWrite();
          //todo: Each save locks its receivers' counter rows in the order of their ids, but the saves of a unit of work lock them in the order
          //   the tessages were published: a unit of work that publishes to B and then to A can deadlock with one that publishes to A and then
          //   to B, and one of them rolls back as the deadlock's victim. Advancing each receiver's counter once for the unit of work, in the
          //   order of the receivers' ids, would lock them in one order across every unit of work.
          foreach(var save in saves) save.Write(_outbox._storage);
       }
+
+      ///<summary>The saves to write now, all or none: none when they were written before. From now on, nothing can be published or sent.</summary>
+      IReadOnlyList<Save> TheSavesToWrite() => _outbox._uncommittedUnitsOfWork.Locked(_ =>
+      {
+         if(_hasWrittenThem) return (IReadOnlyList<Save>)[];
+         _hasWrittenThem = true;
+         return _saves.ToList();
+      });
 
       protected override void OnCommit() {}
       protected override void OnRollback() {}
@@ -93,6 +110,9 @@ partial class Outbox
 
       ///<summary>Writes the tessage's rows, in the unit of work's transaction as it prepares to commit.</summary>
       internal void Write(ITessageStorage storage) => SequenceNumbers = storage.SaveTessage(Tessage, Receivers);
+
+      ///<summary>Writes the tessage's rows, in the unit of work's transaction, asynchronously, just before it commits.</summary>
+      internal async Task WriteAsync(ITessageStorage storage) => SequenceNumbers = await storage.SaveTessageAsync(Tessage, Receivers).caf();
 
       ///<summary>Enqueues the tessage on the live connection of each receiver it was saved for, at the sequence number that receiver's<br/>
       /// stream assigned it, once its unit of work has committed.</summary>

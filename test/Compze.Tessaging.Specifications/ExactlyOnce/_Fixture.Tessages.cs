@@ -6,14 +6,30 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>An exactly-once tommand carrying its place in the order the specification sends tommands in.</summary>
+///<summary>An exactly-once tommand carrying its place in the order the specification sends tommands in. One made by<br/>
+/// <see cref="WhichNoEndpointCanDeserialize"/> fails every deserialization, as a body that the receiving endpoint's version of the<br/>
+/// tommand's type can't read would.</summary>
 public class NumberedExactlyOnceTommand : Remotable.ExactlyOnce.Tommand
 {
+   bool _noEndpointCanDeserializeIt;
+
    // ReSharper disable once UnusedMember.Global Used by the serializer.
    public NumberedExactlyOnceTommand() {}
    public NumberedExactlyOnceTommand(int number) => Number = number;
 
+   ///<summary>A tommand numbered <paramref name="number"/> that no endpoint can deserialize: each deserialization fails with an<br/>
+   /// <see cref="IntentionalDeserializationFailureException"/>.</summary>
+   public static NumberedExactlyOnceTommand WhichNoEndpointCanDeserialize(int number) => new(number) { _noEndpointCanDeserializeIt = true };
+
    public int Number { get; set; }
+
+   ///<summary>Whether no endpoint can deserialize the tommand. Deserializing sets it, which is where such a tommand fails.</summary>
+   // ReSharper disable once UnusedMember.Global Used by the serializer.
+   public bool NoEndpointCanDeserializeIt
+   {
+      get => _noEndpointCanDeserializeIt;
+      set => _noEndpointCanDeserializeIt = value ? throw IntentionalDeserializationFailureException.OfATommandNoEndpointCanDeserialize() : value;
+   }
 }
 
 ///<summary>A number an exactly-once specification publishes: its place in the order the specification publishes tevents in.</summary>
@@ -60,9 +76,17 @@ public class NumberedExactlyOnceTevent : INumberTevent.Published
    public int Number { get; set; }
 }
 
-///<summary>What deserializing a <see cref="NumberedExactlyOnceTevent"/> made to fail its first deserialization throws.</summary>
-public class IntentionalDeserializationFailureException(TessageId teventId)
-   : Exception($"Intentional failure of the first deserialization of tevent {teventId}");
+///<summary>What deserializing a tessage made to fail it throws: a <see cref="NumberedExactlyOnceTevent"/> made to fail its first<br/>
+/// deserialization, or a <see cref="NumberedExactlyOnceTommand"/> no endpoint can deserialize.</summary>
+public class IntentionalDeserializationFailureException : Exception
+{
+   public IntentionalDeserializationFailureException(TessageId teventId) : base($"Intentional failure of the first deserialization of tevent {teventId}") {}
+
+   IntentionalDeserializationFailureException(string message) : base(message) {}
+
+   internal static IntentionalDeserializationFailureException OfATommandNoEndpointCanDeserialize() =>
+      new("Intentional failure of the deserialization of a tommand no endpoint can deserialize");
+}
 
 ///<summary>What the receiver's handler throws on a try the specification scripts to fail.</summary>
 public class IntentionalHandlerFailureException(int tommandNumber, int tryNumber)

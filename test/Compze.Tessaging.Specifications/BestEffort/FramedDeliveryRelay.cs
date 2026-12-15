@@ -6,6 +6,7 @@ using System.Text;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Specifications.FramedConnections;
 using Compze.Tests.Infrastructure.Net;
+using Compze.Tests.Infrastructure.Matrix;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
@@ -20,7 +21,7 @@ sealed class FramedDeliveryRelay : DeliveryRelay
    {
       if(FramedConnectionWire.IsSpokenOverANamedPipeInTheCurrentTest)
       {
-         _pipe = $"Compze.v4.{Guid.NewGuid():N}";
+         _pipe = TheTransportProtocol.AUniquePipeName();
          Address = new(new Uri($"compze.pipe://localhost/{_pipe}"));
       }
       else
@@ -103,6 +104,8 @@ sealed class FramedDeliveryRelay : DeliveryRelay
          {
             var request = await ReadFrameAsync(client, stopping);
             var kind = KindOf(request);
+            if(kind == Exchange.ExactlyOnceTessages && request[sizeof(int)] == FramedConnectionWire.RequestFrame)
+               foreach(var delivery in ExactlyOnceDeliveriesIn(request)) Forwarding(delivery);
             if(await DropAsync(kind, At.Request, stopping)) return;
             await server.WriteAsync(request, stopping);
             if(request[sizeof(int)] != FramedConnectionWire.RequestFrame) continue;
@@ -115,10 +118,31 @@ sealed class FramedDeliveryRelay : DeliveryRelay
       }
    }
 
+   ///<summary>The exactly-once tessages' deliveries that <paramref name="request"/> asks for: after the frame's header and its empty<br/>
+   /// extension block come their sender and their count, then for each the tessage's id, its type's id and name and its body, each<br/>
+   /// a length and UTF-8, then its sequence number and its declared predecessor.</summary>
+   static IReadOnlyList<ExactlyOnceDelivery> ExactlyOnceDeliveriesIn(byte[] request)
+   {
+      using var reader = new BinaryReader(new MemoryStream(request, sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort), request.Length - (sizeof(int) + 2 + sizeof(ulong) + sizeof(ushort))), Encoding.UTF8);
+      ReadString(); //Their sender.
+      var count = reader.ReadInt32();
+      var deliveries = new List<ExactlyOnceDelivery>(count);
+      for(var index = 0; index < count; index++) deliveries.Add(ReadOne());
+      return deliveries;
+
+      ExactlyOnceDelivery ReadOne()
+      {
+         var tessageId = Guid.Parse(ReadString());
+         for(var field = 0; field < 3; field++) ReadString(); //Its type's id and name, and its body.
+         return new ExactlyOnceDelivery(tessageId, sequenceNumber: reader.ReadInt64(), declaredPredecessor: reader.ReadInt64());
+      }
+
+      string ReadString() => Encoding.UTF8.GetString(reader.ReadBytes(reader.ReadInt32()));
+   }
+
    static Exchange KindOf(byte[] frame) => frame[sizeof(int) + 1] switch
    {
-      1 => Exchange.ExactlyOnceTevent,
-      2 => Exchange.ExactlyOnceTommand,
+      1 => Exchange.ExactlyOnceTessages,
       7 => Exchange.BestEffortTevent,
       6 => DiscoveryQuery(Encoding.UTF8.GetString(frame)),
       _ => Exchange.Other

@@ -36,6 +36,9 @@ interface IMemoryImageStateStoreSqlLayer
    /// holding admission until the transaction ends.</summary>
    void Write(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted);
 
+   ///<summary>As <see cref="Write"/>, holding no thread while it writes.</summary>
+   Task WriteAsync(long ownershipGeneration, IReadOnlyList<TaggregateRowToSave> saved, IReadOnlyList<EntityId> deleted);
+
    ///<summary>Takes the domain database's process lock on the tables, <see cref="TableSchemaStrings.TablesLock"/>, for <paramref name="purpose"/>,<br/>
    /// waiting at most <paramref name="waitTimeout"/> for another holder to release it, and returns the hold, whose disposal releases it: or<br/>
    /// null if another holder still holds it. Before returning, advances the ownership generation on the session holding the lock and gives<br/>

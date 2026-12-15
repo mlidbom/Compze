@@ -16,11 +16,16 @@ Since 2026-11-16, Magnus wants the lab machine to run on threadripper (192.168.0
 from there, not from the machine he develops on: "if possible I would like for you to be able to run the virtual
 machines on threadripper instead of here, and do so by default."
 
-- `C:\CompzeVMLab\hyper-v-host.json` on the development machine names threadripper, with Deskmancer's credential
-  file `%LOCALAPPDATA%\DeskmancerDevelopment\threadripper-credential.xml`. Every `C-VM-*` command then runs whole on
+- `C:\CompzeVMLab\hyper-v-host.json` on the development machine names threadripper, with Compze's own credential
+  file `%LOCALAPPDATA%\CompzeVMLab\threadripper-credential.xml` (since 2026-12-15; Deskmancer's copy was the source).
+  Every `C-VM-*` command then runs whole on
   threadripper over WinRM, both sides of the conversation included: the development machine can't reach a guest there.
 - `-OnThisMachine` uses the lab machine on the development machine, which was kept: "copy, not move".
 - The two lab machines are separate: one re-created on one machine isn't on the other.
+- Since 2026-12-15 Compze owns the machine it clones the lab machine from: Deskmancer gave it its threadripper VM, now
+  `Compze-LabSource-Win11-24H2` under `C:\CompzeVMLab\source-machine`, with its guest credential at
+  `C:\CompzeVMLab\source-guest-credential.json` there. The development machine has no source VM, so `-OnThisMachine`
+  can't re-create the lab machine here.
 
 **The network, since 2026-12-02:** both hosts have the Internal switch `Lab NAT`, subnet 10.77.42.0/24, host
 10.77.42.1, translated to the host's network, with the firewall rule "Lab NAT guests may reach this computer", which

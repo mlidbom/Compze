@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE.ReflectionCE;
+using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.Administration._private;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;

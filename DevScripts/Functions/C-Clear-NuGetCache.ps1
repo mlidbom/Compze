@@ -18,7 +18,7 @@ function C-Clear-NuGetCache {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseApprovedVerbs', '')]
     param()
 
-    $pkgDir = & dotnet msbuild -maxCpuCount:8 (Join-Path $script:CompzeRoot 'Directory.Build.props') -getProperty:RestorePackagesPath
+    $pkgDir = & dotnet msbuild (Join-Path $script:CompzeRoot 'Directory.Build.props') -getProperty:RestorePackagesPath
     if ($LASTEXITCODE -ne 0 -or -not [IO.Path]::IsPathFullyQualified($pkgDir)) {
         throw "Could not read the checkout's RestorePackagesPath: $pkgDir"
     }

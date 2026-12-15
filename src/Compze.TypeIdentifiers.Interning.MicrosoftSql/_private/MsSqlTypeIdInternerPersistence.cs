@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Transactions;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MicrosoftSql._internal;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Types = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Types;
 using Strings = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Strings;
 using Names = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Names;
@@ -38,7 +38,7 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
 
    public void EnsureInitialized() => _schemaManager.EnsureSchemaInitialized();
 
-   public InternerSnapshot LoadAll() => TransactionScopeCe.Execute(() => _connectionPool.UseConnection(LoadAll), TransactionScopeOption.Suppress);
+   public InternerSnapshot LoadAll() => TransactionScopeBX.Execute(() => _connectionPool.UseConnection(LoadAll), TransactionScopeOption.Suppress);
 
    static InternerSnapshot LoadAll(ICompzeMsSqlConnection connection)
    {
@@ -53,7 +53,7 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
       return new InternerSnapshot(types, spellings);
    }
 
-   public int? FindIdBySpelling(string spelling) => TransactionScopeCe.Execute(() =>
+   public int? FindIdBySpelling(string spelling) => TransactionScopeBX.Execute(() =>
       _connectionPool.UseConnection(connection => FindBySpelling(connection, spelling)), TransactionScopeOption.Suppress);
 
    /// <summary>Compares <paramref name="spelling"/> exactly, including on older tables with the database default collation.<br/>

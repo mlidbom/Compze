@@ -1,5 +1,5 @@
 using Compze.Must;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;

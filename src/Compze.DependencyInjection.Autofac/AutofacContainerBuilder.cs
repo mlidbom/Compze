@@ -2,7 +2,7 @@ using Autofac;
 using Autofac.Builder;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Autofac._private;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 
 namespace Compze.DependencyInjection.Autofac;
 

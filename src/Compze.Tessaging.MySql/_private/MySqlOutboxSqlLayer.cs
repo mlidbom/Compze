@@ -2,7 +2,7 @@ using Compze.Tessaging.Endpoints;
 using MySqlConnector;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MySql._internal;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 using Compze.Threading.Tasks;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.TypeIdentifiers.Interning;
@@ -151,6 +151,45 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
       return affectedRows == 1
                 ? ITessagingSqlLayer.MarkAsReceivedResult.Initial
                 : ITessagingSqlLayer.MarkAsReceivedResult.WasAlreadyMarked;
+   }
+
+   public async Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
+   {
+      await _connectionFactory.UseCommandAsync(
+         async command => await command
+                   .SetCommandText(
+                       $"""
+
+                        UPDATE {_tables.OutboxTessageDispatching}
+                            SET {DispatchingTable.IsReceived} = 1
+                        WHERE {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                            AND {DispatchingTable.DeliveryStreamSequenceNumber} = @{DispatchingTable.DeliveryStreamSequenceNumber}
+                            AND {DispatchingTable.IsStranded} = 1
+                            AND {DispatchingTable.IsReceived} = 0;
+
+                        """)
+                   .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
+                   .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
+                   .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+
+      //Read rather than counted from the update: an earlier call may have recorded it, which the update then leaves as it is.
+      var recordedAsReceived = await _connectionFactory.UseCommandAsync(
+         async command => Convert.ToInt64(await command
+                   .SetCommandText(
+                       $"""
+
+                        SELECT COUNT(*)
+                        FROM {_tables.OutboxTessageDispatching}
+                        WHERE {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                            AND {DispatchingTable.DeliveryStreamSequenceNumber} = @{DispatchingTable.DeliveryStreamSequenceNumber}
+                            AND {DispatchingTable.IsStranded} = 1
+                            AND {DispatchingTable.IsReceived} = 1;
+
+                        """)
+                   .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
+                   .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
+                   .ExecuteScalarAsync(cancellationToken).caf(), System.Globalization.CultureInfo.InvariantCulture), cancellationToken).caf();
+      return recordedAsReceived == 1;
    }
 
    public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, CancellationToken cancellationToken)

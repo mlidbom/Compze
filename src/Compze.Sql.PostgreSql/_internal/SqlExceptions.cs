@@ -1,5 +1,5 @@
 using Compze.Sql.Common._internal;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Npgsql;
 
 namespace Compze.Sql.PostgreSql._internal;

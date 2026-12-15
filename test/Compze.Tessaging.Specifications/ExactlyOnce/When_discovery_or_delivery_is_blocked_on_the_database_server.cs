@@ -1,7 +1,7 @@
 using Compze.DependencyInjection;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tessaging.Peers;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Sql;

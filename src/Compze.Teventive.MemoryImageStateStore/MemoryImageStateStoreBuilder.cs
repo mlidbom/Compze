@@ -2,8 +2,8 @@ using System.Reflection;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.LinqCE;
-using Compze.SystemCE;
+using Compze.Internals.SystemBX.LinqBX;
+using Compze.SystemBX;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._private;
 using Compze.Teventive.MemoryImageStateStore._private.Files;
@@ -278,7 +278,7 @@ public sealed class MemoryImageStateStoreBuilder
 
    ///<summary>Has each load run on at most <paramref name="atMost"/> threads, the thread that loads included: the threads that read what the storage<br/>
    /// holds, deserialize each snapshot and restore each taggregate from it, then build the indexes. Without it, a load runs on as many threads as the machine has<br/>
-   /// physical cores (<see cref="EnvironmentCE.extension(Environment).PhysicalCoreCount"/>), not hardware threads<br/>
+   /// physical cores (<see cref="EnvironmentBX.extension(Environment).PhysicalCoreCount"/>), not hardware threads<br/>
    /// (<see cref="Environment.ProcessorCount"/>): the second hardware thread of a core adds little to such work, while it takes what slack the<br/>
    /// machine has from everything else running on it. Fewer than one is refused.</summary>
    ///<remarks>For an application that shares its machine with work that a burst of load at its start would slow, fewer threads, down to one,<br/>

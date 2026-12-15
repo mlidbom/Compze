@@ -1,5 +1,5 @@
 using Compze.Contracts;
-using Compze.Internals.SystemCE;
+using Compze.Internals.SystemBX;
 using Compze.Threading;
 
 namespace Compze.Teventive.TaggregateStores._internal;
@@ -14,7 +14,7 @@ sealed class TaggregateStoreCalls
    bool _inUse;
    Thread? _synchronousCaller;
    bool _transactionEnded;
-   Action? _completeSessions;
+   readonly List<Action> _toDoWhenIdle = [];
 
    ///<summary>Enters a synchronous call. The outer call already holds the unit of work when its callback calls back into the store.</summary>
    internal IDisposable? BeginSynchronous()
@@ -40,6 +40,14 @@ sealed class TaggregateStoreCalls
       return BeginOutermost(Thread.CurrentThread);
    }
 
+   ///<summary>Reserves the unit of work across the awaits of its asynchronous prepare, which, as <see cref="BeginPrepare"/>, requires every<br/>
+   /// outstanding store call to have returned: or null when its transaction has ended, as when it rolled back, so that nothing is to be prepared.</summary>
+   internal IDisposable? TryBeginPreparingAsynchronously()
+   {
+      using var locked = _monitor.TakeLock();
+      return _transactionEnded ? null : BeginOutermost(null);
+   }
+
    IDisposable BeginOutermost(Thread? synchronousCaller)
    {
       State.Assert(!_inUse, () => Overlap);
@@ -50,15 +58,15 @@ sealed class TaggregateStoreCalls
 
    void EndOutermost()
    {
-      Action? completeSessions;
+      List<Action> toDo;
       using(_monitor.TakeLock())
       {
          _inUse = false;
          _synchronousCaller = null;
-         completeSessions = _completeSessions;
-         _completeSessions = null;
+         toDo = [.._toDoWhenIdle];
+         _toDoWhenIdle.Clear();
       }
-      completeSessions?.Invoke();
+      toDo.ForEach(it => it());
    }
 
    ///<summary>Runs a synchronous part of the current asynchronous get that can invoke consumer code, such as a snapshot
@@ -85,15 +93,22 @@ sealed class TaggregateStoreCalls
    /// a pending call on another thread.</summary>
    internal void CompleteWhenIdle(Action completeSessions)
    {
+      using(_monitor.TakeLock()) _transactionEnded = true;
+      WhenIdle(completeSessions);
+   }
+
+   ///<summary>Runs <paramref name="action"/> once no store call is under way: now, or as the call under way ends, after what was to be done<br/>
+   /// before it. The transaction can end while a call is under way on another thread, such as the asynchronous prepare, when it rolls back.</summary>
+   internal void WhenIdle(Action action)
+   {
       using(_monitor.TakeLock())
       {
-         _transactionEnded = true;
          if(_inUse)
          {
-            _completeSessions = completeSessions;
+            _toDoWhenIdle.Add(action);
             return;
          }
       }
-      completeSessions();
+      action();
    }
 }

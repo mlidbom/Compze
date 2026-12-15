@@ -2,7 +2,7 @@ using System.Transactions;
 using Compze.DependencyInjection._private;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using JetBrains.Annotations;
 
 namespace Compze.DependencyInjection;
@@ -24,14 +24,14 @@ public static class IScopeFactoryUnitOfWorkRunner
       public TResult ExecuteUnitOfWork<TResult>([InstantHandle]Func<IUnitOfWorkResolver, TResult> function)
       {
          using var run = new RunOfAUnitOfWork(@this);
-         return TransactionScopeCe.Execute(() => function(run.UnitOfWorkInItsTransaction()));
+         return TransactionScopeBX.Execute(() => function(run.UnitOfWorkInItsTransaction()));
       }
 
       ///<summary>Runs <paramref name="action"/> as its own unit of work — see <see cref="ExecuteUnitOfWork{TResult}"/>.</summary>
       public void ExecuteUnitOfWork([InstantHandle]Action<IUnitOfWorkResolver> action)
       {
          using var run = new RunOfAUnitOfWork(@this);
-         TransactionScopeCe.Execute(() => action(run.UnitOfWorkInItsTransaction()));
+         TransactionScopeBX.Execute(() => action(run.UnitOfWorkInItsTransaction()));
       }
 
       ///<summary>Runs <paramref name="function"/> as its own unit of work — the async form of <see cref="ExecuteUnitOfWork{TResult}"/>:<br/>
@@ -39,23 +39,23 @@ public static class IScopeFactoryUnitOfWorkRunner
       public async Task<TResult> ExecuteUnitOfWorkAsync<TResult>([InstantHandle]Func<IUnitOfWorkResolver, Task<TResult>> function)
       {
          using var run = new RunOfAUnitOfWork(@this);
-         return await TransactionScopeCe.ExecuteAsync(async () => await function(run.UnitOfWorkInItsTransaction()).caf()).caf();
+         return await TransactionScopeBX.ExecuteAsync(async () => await function(run.UnitOfWorkInItsTransaction()).caf()).caf();
       }
 
       ///<summary>Runs <paramref name="action"/> as its own unit of work — see <see cref="ExecuteUnitOfWorkAsync{TResult}"/>.</summary>
       public async Task ExecuteUnitOfWorkAsync([InstantHandle]Func<IUnitOfWorkResolver, Task> action)
       {
          using var run = new RunOfAUnitOfWork(@this);
-         await TransactionScopeCe.ExecuteAsync(async () => await action(run.UnitOfWorkInItsTransaction()).caf()).caf();
+         await TransactionScopeBX.ExecuteAsync(async () => await action(run.UnitOfWorkInItsTransaction()).caf()).caf();
       }
 
       ///<summary>Runs <paramref name="action"/> as its own unit of work, whose transaction times out after<br/>
-      /// <paramref name="transactionTimeout"/> instead of <see cref="TransactionScopeCe.DefaultTimeout"/>: for Compze.Tessaging's inbox,<br/>
+      /// <paramref name="transactionTimeout"/> instead of <see cref="TransactionScopeBX.DefaultTimeout"/>: for Compze.Tessaging's inbox,<br/>
       /// which handles a tessage in the transaction timeout its handler's registration chose.</summary>
       internal async Task ExecuteUnitOfWorkAsync([InstantHandle]Func<IUnitOfWorkResolver, Task> action, TimeSpan transactionTimeout)
       {
          using var run = new RunOfAUnitOfWork(@this);
-         await TransactionScopeCe.ExecuteAsync(async () => await action(run.UnitOfWorkInItsTransaction()).caf(), transactionTimeout).caf();
+         await TransactionScopeBX.ExecuteAsync(async () => await action(run.UnitOfWorkInItsTransaction()).caf(), transactionTimeout).caf();
       }
 
       ///<summary>Runs <paramref name="function"/> in a fresh <see cref="IScope"/> with no transaction of its own — the async<br/>

@@ -84,14 +84,14 @@ asynchronous implementation served both modes, with the synchronous ADO.NET call
 `SyncResult()` asserting each task complete instead of waiting on it. Magnus removed it 2024-11-27 (a4f585f73, "Get rid
 of convoluted SyncFlex code that was causing strange errors"). It would cover only Compze's own kind: in sync mode it
 calls the library's synchronous API, Npgsql's included. Its assertion would also fire, under contention only, wherever
-something in the chain is truly asynchronous, such as the contended `SemaphoreSlim.WaitAsync` in `IAsyncLockCE`:
+something in the chain is truly asynchronous, such as the contended `SemaphoreSlim.WaitAsync` in `IAsyncLock`:
 possibly the strange errors, which the commit doesn't describe.
 
 ## The task
 
 1. **Done by the threading analyzers instead of a code policy** (`the-threading-analyzers-down-to-zero-warnings.md`):
    VSTHRD002 warns of every new synchronous wait on a task, and each existing one carries a same-line suppression with
-   its reason, and a `todo:urgent` unless it is surely safe. The waits through `TaskCE.WaitUnwrappingException` and
+   its reason, and a `todo:urgent` unless it is surely safe. The waits through `TaskBX.WaitUnwrappingException` and
    `ResultUnwrappingException`, which the analyzer can't see, have a `todo:urgent` at each call; a new call of them is
    not flagged.
 2. **Done 2026-12-03: pool-held specifications for each synchronous surface and operation,** in the namespace

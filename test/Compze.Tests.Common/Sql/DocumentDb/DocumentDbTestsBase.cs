@@ -12,7 +12,7 @@ namespace Compze.Tests.Common.Sql.DocumentDb;
 
 public abstract class DocumentDbTestsBase : UniversalTestBase
 {
-   protected DocumentDbTestsBase() : this(CommitDurability.AsTheServerIs) {}
+   protected DocumentDbTestsBase() : this(CommitDurability.Fastest) {}
 
    ///<param name="durability">Whether a commit to the document db's database returns before or after the server has it on disk: a performance<br/>
    /// test asks for <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>

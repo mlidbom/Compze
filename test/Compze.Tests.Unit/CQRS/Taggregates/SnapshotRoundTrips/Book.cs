@@ -31,14 +31,14 @@ class Book : Taggregate<Book, IBookTevent, BookTevent, IBookTevent<IBookTevent>,
 
    readonly BookServices _services;
    readonly Dictionary<string, int> _starsByReader = [];
-   readonly LazyCE<string> _heading;
+   readonly LazyBX<string> _heading;
 
    public Book(TaggregateDependencies dependencies, BookServices services) : base(dependencies)
    {
       _services = services;
       Chapters = new BookChapters(this);
       Tags = new TagSet(Slots.Tags.In(this));
-      _heading = new LazyCE<string>(() => $"{Title}, by {Author}");
+      _heading = new LazyBX<string>(() => $"{Title}, by {Author}");
    }
 
    ///<summary>Derived from the book's state on its first read: no state of its own, and no part of the snapshot.</summary>

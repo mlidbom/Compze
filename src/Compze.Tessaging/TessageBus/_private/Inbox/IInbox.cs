@@ -23,14 +23,15 @@ interface IInbox : IInboxAdministration
 
    Task CloseTommandRunnerAfterJoiningAsync();
 
-   ///<summary>Registers <paramref name="tessage"/>, which arrived for the endpoint, and takes it into the handling order unless the<br/>
-   /// inbox has it already. Throws a <see cref="TessageRefusedByTheInboxException"/> when it refuses the tessage without<br/>
-   /// registering it. A failure to register it is fatal, and stops the endpoint: see<br/>
-   /// <see cref="TessageRegistrationFailedException"/>.</summary>
-   Task ReceiveAsync(TransportTessage.InComing tessage);
+   ///<summary>Registers <paramref name="tessages"/>, one or more consecutive members of one sender's delivery stream that arrived for<br/>
+   /// the endpoint together, as one: in one transaction, and takes those it doesn't have already into the handling order, in their<br/>
+   /// order. It registers them all, apart from those it has already, or refuses them all: it throws a<br/>
+   /// <see cref="TessageRefusedByTheInboxException"/> when it refuses them without registering them. A failure to register them is<br/>
+   /// fatal, and stops the endpoint: see <see cref="TessageRegistrationFailedException"/>.</summary>
+   Task ReceiveAsync(IReadOnlyList<TransportTessage.InComing> tessages);
 
    ///<summary>Admits <paramref name="tommand"/>, which the endpoint sends itself, in its sender's unit of work: its row is written<br/>
-   /// as the sender prepares to commit, and commits with it (<see cref="Inbox.AdmissionsOfAUnitOfWork"/>). Once the sender has<br/>
+   /// just before the sender commits, and commits with it (<see cref="Inbox.AdmissionsOfAUnitOfWork"/>). Once the sender has<br/>
    /// committed, the inbox handles it in a unit of work of its own, as it handles a tommand another endpoint sent. The endpoint's<br/>
    /// sends to itself are handled in the order their senders committed.</summary>
    ///<remarks>Refused before the inbox has opened, since what the endpoint's previous process left unhandled must take its<br/>

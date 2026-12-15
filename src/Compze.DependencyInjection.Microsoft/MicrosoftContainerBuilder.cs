@@ -1,5 +1,5 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemCE.LinqCE;
+using Compze.Internals.SystemBX.LinqBX;
 using Microsoft.Extensions.DependencyInjection;
 using Compze.DependencyInjection.Microsoft._private;
 

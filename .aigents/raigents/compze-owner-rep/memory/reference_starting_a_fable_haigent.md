@@ -1,6 +1,6 @@
 ---
 name: reference-starting-a-fable-haigent
-description: "Never pin a haigent's model in its worktree's .claude/settings.local.json; use start_aigent's model option once it has one, else ask cloyt-owner-rep how"
+description: "Never pin a haigent's model in its worktree's .claude/settings.local.json; give begin_piece_of_work its model option for the first start"
 metadata:
   node_type: memory
   type: reference
@@ -16,5 +16,7 @@ The same day cloyt-owner-rep deleted that pin on Magnus's go (Cloyt topic 1d8e15
 fable?"). The haigent had stopped at the account's Fable limit, and the pin would put it back on Fable at every start,
 whatever model Magnus chose for it.
 
-**How to apply:** don't pin a model by that file. Give `start_aigent` its `model` (and `effort`), in the harness's own
-terms, for the first start: the option exists since later on 2026-12-14. A resume keeps the conversation's model.
+**How to apply:** don't pin a model by that file. Give the start its `model` (and `effort`), in the harness's own terms:
+`begin_piece_of_work` with `start_haigent` since 2026-12-15 (`start_aigent` is gone). A resume keeps the conversation's
+model. The harness is Magnus's Cloyt setting: give `agentCli` only where he asked for one, such as Claude for a design
+haigent while the setting says Codex.

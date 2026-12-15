@@ -12,7 +12,7 @@ using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging._internal.TessagesInFlight;
-using Compze.Tessaging._private.SystemCE.ThreadingCE;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
@@ -132,7 +132,7 @@ static class InboxRegistrar
    TransportTessage.InComing AsTransportTessage(ITessagingSqlLayer.UnHandledTessage tessage) =>
       new(tessage.SerializedTessage, tessage.TypeId.CanonicalString, tessage.TessageId, _typeMap, _serializer);
 
-   public Task ReceiveAsync(TransportTessage.InComing tessage) => _registrationOfArrivingTessages.RegisterAsync(tessage);
+   public Task ReceiveAsync(IReadOnlyList<TransportTessage.InComing> tessages) => _registrationOfArrivingTessages.RegisterAsync(tessages);
 
    public void AdmitTommandSentToItself(IAtLeastOnceTommand tommand)
    {

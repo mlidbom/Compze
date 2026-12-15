@@ -20,7 +20,7 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 /// could not reach the receiver's machine.</remarks>
 public abstract class When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands() : ExactlyOnceSenderAndReceiverSpecification(receiversRetryPolicy: null)
 {
-   const byte ExactlyOnceTommand = 2;
+   const byte ExactlyOnceTessages = 1;
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
    readonly CancellationTokenSource _patience = new();
@@ -73,14 +73,15 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
    }
 
    byte[] FrameOf(NumberedExactlyOnceTommand tommand, ulong exchangeId, long sequenceNumber) =>
-      FramedConnectionWire.Frame(FramedConnectionWire.RequestFrame, ExactlyOnceTommand, exchangeId, writer =>
+      FramedConnectionWire.Frame(FramedConnectionWire.RequestFrame, ExactlyOnceTessages, exchangeId, writer =>
       {
          writer.Write((ushort)0);
+         FramedConnectionWire.WriteString(writer, _theHandPlayedSendersId.Value.ToString());
+         writer.Write(1);
          FramedConnectionWire.WriteString(writer, tommand.Id.Value.ToString());
          FramedConnectionWire.WriteString(writer, _tommandTypeId);
          FramedConnectionWire.WriteString(writer, nameof(NumberedExactlyOnceTommand));
          FramedConnectionWire.WriteString(writer, JsonSerializer.Serialize(tommand));
-         FramedConnectionWire.WriteString(writer, _theHandPlayedSendersId.Value.ToString());
          writer.Write(sequenceNumber);
          writer.Write(sequenceNumber - 1);
       });

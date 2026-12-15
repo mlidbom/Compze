@@ -1,6 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Must;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;
@@ -14,7 +14,7 @@ using Compze.xUnitMatrix;
 namespace Compze.Tests.Integration.Sql.TransactionIsolation;
 
 ///<summary>Specifies the isolation level each sql layer runs Compze's transactions at, as a consumer sees it. Every transaction Compze<br/>
-/// opens, through <see cref="TransactionScopeCe"/>, asks for read committed: a read in it never finds another transaction's<br/>
+/// opens, through <see cref="TransactionScopeBX"/>, asks for read committed: a read in it never finds another transaction's<br/>
 /// uncommitted change, and does find a change another transaction committed after its earlier reads, which repeatable read,<br/>
 /// snapshot and serializable would not.</summary>
 ///<remarks>A provider can run the transaction at another level without anything else failing: MySqlConnector's XA transactions,<br/>
@@ -35,7 +35,7 @@ public class While_a_transaction_that_has_read_a_document_is_open : DocumentDbTe
    ///<summary>Starts deleting the document in a unit of work of its own, on a thread of its own, outside the transaction the specification<br/>
    /// has open. Runs <paramref name="beforeCommitting"/> once the deletion is made, before the unit of work commits.</summary>
    Task DeleteTheDocumentInAnotherUnitOfWork(TestingTaskRunner runner, Action? beforeCommitting = null) =>
-      runner.RunAsync(() => TransactionScopeCe.SuppressAmbient(() => Container.ExecuteUnitOfWork(unitOfWork =>
+      runner.RunAsync(() => TransactionScopeBX.SuppressAmbient(() => Container.ExecuteUnitOfWork(unitOfWork =>
       {
          unitOfWork.DocumentDbUpdater().Delete(_document);
          beforeCommitting?.Invoke();
@@ -51,7 +51,7 @@ public class While_a_transaction_that_has_read_a_document_is_open : DocumentDbTe
          var deletedButNotCommittedGate = IThreadGate.NewClosed(new WaitTimeout(OtherUnitOfWorkTimeout));
          await using var otherUnitOfWork = new TestingTaskRunner(OtherUnitOfWorkTimeout);
 
-         await TransactionScopeCe.ExecuteAsync(async () =>
+         await TransactionScopeBX.ExecuteAsync(async () =>
          {
             ReadTheDocument();
             _ = DeleteTheDocumentInAnotherUnitOfWork(otherUnitOfWork, beforeCommitting: () => deletedButNotCommittedGate.AwaitPassThrough());
@@ -73,7 +73,7 @@ public class While_a_transaction_that_has_read_a_document_is_open : DocumentDbTe
          await base.InitializeAsyncInternal();
          await using var otherUnitOfWork = new TestingTaskRunner(OtherUnitOfWorkTimeout);
 
-         await TransactionScopeCe.ExecuteAsync(async () =>
+         await TransactionScopeBX.ExecuteAsync(async () =>
          {
             ReadTheDocument();
             //Times out where the transaction's read holds a lock the deletion waits for, as repeatable read and serializable do on SQL Server.

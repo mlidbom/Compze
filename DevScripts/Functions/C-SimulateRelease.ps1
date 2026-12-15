@@ -5,7 +5,8 @@ function C-SimulateRelease {
     Simulates a release without publishing anything
 
     .DESCRIPTION
-    Packs all projects with real versions (C-Pack -CI), then runs the release's checks,
+    Packs all projects with real versions (C-Pack -CI), which builds the whole solution in
+    Release unless given -NoBuild or -NoPack, then runs the release's checks,
     as Create Releases' pack job runs them before it publishes anything
     (.github/scripts/Invoke-ReleaseChecks.ps1). This shows what the release would
     publish, including each new package and its changelog entry.
@@ -39,6 +40,9 @@ function C-SimulateRelease {
     Use -NoPack to skip both building and packing, using existing nupkg files.
     Use -NoSummary to skip the end-of-run summary table (which queries nuget.org).
     Use -Verbose to show each release's tag and the files it publishes too.
+    Use -MaxCpuCount for how many MSBuild nodes build and pack, 8 by default, or one for each
+    logical processor on a machine with fewer: C-Pack's -MaxCpuCount. MSBuild keeps its nodes
+    for later builds unless the environment variable MSBUILDDISABLENODEREUSE is 1.
 
     The run ends with a summary table listing every package whose local version
     differs from its latest git tag or its latest version on nuget.org — useful
@@ -70,7 +74,8 @@ function C-SimulateRelease {
     param(
         [switch]$NoBuild,
         [switch]$NoPack,
-        [switch]$NoSummary
+        [switch]$NoSummary,
+        [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
 
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/UnreleasedChanges.ps1")
@@ -82,7 +87,7 @@ function C-SimulateRelease {
     if ($unacknowledgedUnreleasedChanges.Count -gt 0) { throw "C-SimulateRelease refuses: $(FormatUnreleasedChangesRefusal $unacknowledgedUnreleasedChanges)" }
 
     if (-not $NoPack) {
-        C-Pack -CI -NoBuild:$NoBuild
+        C-Pack -CI -NoBuild:$NoBuild -MaxCpuCount $MaxCpuCount
         if ($global:LASTEXITCODE -ne 0) { return }
     }
 

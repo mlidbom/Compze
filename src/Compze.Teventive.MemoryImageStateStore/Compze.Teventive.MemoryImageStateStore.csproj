@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
    <PropertyGroup>
       <Nullable>enable</Nullable>
-      <Version>0.26.3-alpha</Version>
+      <Version>0.27.1-alpha</Version>
       <Description>A memory image of taggregates: every taggregate held in memory for the container's life, rebuilt at its start from a snapshot of each, which JSON files, or a database's tables, keep. A taggregate store that keeps taggregates as their state, not their history.</Description>
    </PropertyGroup>
    <ItemGroup>
@@ -34,12 +34,12 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
       <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
    </ItemGroup>
-   <!-- Compze.Internals.SystemCE — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' == 'true'">
-      <PackageReference Include="Compze.Internals.SystemCE" Version="*-*" />
+   <!-- Compze.Internals.SystemBX — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
+      <PackageReference Include="Compze.Internals.SystemBX" Version="*-*" />
    </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemCE)' != 'true'">
-      <ProjectReference Include="..\Compze.Internals.SystemCE\Compze.Internals.SystemCE.csproj" />
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
    </ItemGroup>
    <!-- Compze.Tessaging.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">

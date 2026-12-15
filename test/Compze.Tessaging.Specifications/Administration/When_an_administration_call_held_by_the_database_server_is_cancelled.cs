@@ -1,7 +1,7 @@
 using Compze.Contracts;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Specifications.ExactlyOnce;

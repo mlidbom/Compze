@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;
+using Compze.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints._private;
@@ -9,7 +10,7 @@ using Compze.Tessaging._internal.Transport;
 
 namespace Compze.Tessaging._private.Transport.FramedConnections;
 
-///<summary>Version 4 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
+///<summary>Version 6 of the multiplexed protocol the framed-connection transports, named pipes and TCP, speak over their<br/>
 /// connections.<br/>
 /// The length of a frame includes its direction, kind or outcome,<br/>
 /// extension length, extensions and payload. The stream is reusable only after a complete exchange.</summary>
@@ -19,7 +20,7 @@ static partial class ExchangeFraming
 {
    ///<summary>The version of the protocol: the byte that ends each side's preface. Two peers of different versions refuse<br/>
    /// each other, and each learns the other's version from its preface (<see cref="ReadPeersVersionAsync"/>).</summary>
-   internal const byte Version = 4;
+   internal const byte Version = 6;
    const byte RequestFrame = 1;
    const byte ResponseFrame = 2;
    const byte CancellationFrame = 3;
@@ -142,22 +143,39 @@ static partial class ExchangeFraming
       {
          writer.Write((ushort)(request.Deadline.HasValue ? sizeof(long) : 0));
          if(request.Deadline.HasValue) writer.Write(0L);
-         WriteString(writer, request.TessageId.ToString());
-         WriteString(writer, request.PayloadTypeIdString);
-         WriteString(writer, request.PayloadTypeName);
-         WriteString(writer, request.Body);
-         if(request.DeliveryStreamPosition is {} position)
-         {
-            WriteString(writer, position.SenderEndpointId.Value.ToString());
-            writer.Write(position.SequenceNumber);
-            writer.Write(position.PredecessorSequenceNumber);
-         }
-         if(request.Publisher is {} publisher)
-         {
-            WriteString(writer, publisher.Endpoint.Value.ToString());
-            WriteString(writer, publisher.Id.ToString());
-         }
+         if(request.ExactlyOnceTessages is {} tessages) WriteTheExactlyOnceTessages(tessages, writer);
+         else WriteThePayloadOf(request, writer);
       });
+
+   ///<summary>Writes the tessages of a <see cref="TransportRequestKind.ExactlyOnceTessages"/> request: their sender, which they share,<br/>
+   /// and their count, then for each its id, its type's id and name, its body, its sequence number and its declared predecessor.</summary>
+   static void WriteTheExactlyOnceTessages(IReadOnlyList<TransportRequest.ExactlyOnceTessage> tessages, BinaryWriter writer)
+   {
+      WriteString(writer, tessages[0].DeliveryStreamPosition.SenderEndpointId.Value.ToString());
+      writer.Write(tessages.Count);
+      foreach(var tessage in tessages)
+      {
+         WriteString(writer, tessage.TessageId.ToString());
+         WriteString(writer, tessage.TypeIdString);
+         WriteString(writer, tessage.TypeName);
+         WriteString(writer, tessage.Body);
+         writer.Write(tessage.DeliveryStreamPosition.SequenceNumber);
+         writer.Write(tessage.DeliveryStreamPosition.PredecessorSequenceNumber);
+      }
+   }
+
+   static void WriteThePayloadOf(TransportRequest request, BinaryWriter writer)
+   {
+      WriteString(writer, request.TessageId.ToString());
+      WriteString(writer, request.PayloadTypeIdString);
+      WriteString(writer, request.PayloadTypeName);
+      WriteString(writer, request.Body);
+      if(request.Publisher is {} publisher)
+      {
+         WriteString(writer, publisher.Endpoint.Value.ToString());
+         WriteString(writer, publisher.Id.ToString());
+      }
+   }
 
    internal static void WriteCancellation(Stream stream, ulong id) =>
       EncodeFrame(CancellationFrame, 0, deadline: null, writer => writer.Write((ushort)0)).Write(stream, id);
@@ -181,16 +199,46 @@ static partial class ExchangeFraming
       var hasDeadline = TransportRequest.IsTypermedia(kind);
       if(frame.ReadUInt16() != (hasDeadline ? sizeof(long) : 0)) throw new InvalidDataException("Invalid request extensions.");
       RemoteCallDeadline? deadline = hasDeadline ? RemoteCallDeadline.OfACallArrivingWith(millisecondsRemaining: frame.ReadInt64()) : null;
+      if(kind == TransportRequestKind.ExactlyOnceTessages)
+      {
+         var tessages = ReadTheExactlyOnceTessages(frame);
+         RequireEndOfFrame(frame);
+         return (id, new TransportRequest(tessages, sender));
+      }
+      var (tessageId, typeId, typeName, body, publisher) = ReadThePayloadOf(kind, frame);
+      RequireEndOfFrame(frame);
+      return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, deadline, publisher, sender));
+   }
+
+   ///<summary>Reads the tessages of a <see cref="TransportRequestKind.ExactlyOnceTessages"/> request, as<br/>
+   /// <see cref="WriteTheExactlyOnceTessages"/> writes them.</summary>
+   static IReadOnlyList<TransportRequest.ExactlyOnceTessage> ReadTheExactlyOnceTessages(BinaryReader frame)
+   {
+      var sender = new EndpointId(Guid.Parse(ReadString(frame)));
+      var count = frame.ReadInt32();
+      if(count < 1 || count > frame.BaseStream.Length - frame.BaseStream.Position) throw new InvalidDataException($"Invalid count {count} of exactly-once tessages.");
+      var tessages = new List<TransportRequest.ExactlyOnceTessage>(count);
+      for(var index = 0; index < count; index++)
+      {
+         var tessageId = new TessageId(Guid.Parse(ReadString(frame)));
+         var typeId = ReadString(frame);
+         var typeName = ReadString(frame);
+         var body = ReadString(frame);
+         var sequenceNumber = frame.ReadInt64();
+         var predecessorSequenceNumber = frame.ReadInt64();
+         tessages.Add(new TransportRequest.ExactlyOnceTessage(tessageId, typeId, typeName, body, new DeliveryStreamPosition(sender, sequenceNumber, predecessorSequenceNumber)));
+      }
+      return tessages;
+   }
+
+   static (TessageId TessageId, string TypeId, string TypeName, string Body, EndpointInstance? Publisher) ReadThePayloadOf(TransportRequestKind kind, BinaryReader frame)
+   {
       var tessageId = new TessageId(Guid.Parse(ReadString(frame)));
       var typeId = ReadString(frame);
       var typeName = ReadString(frame);
       var body = ReadString(frame);
-      var position = kind is TransportRequestKind.ExactlyOnceTevent or TransportRequestKind.ExactlyOnceTommand
-                        ? new DeliveryStreamPosition(new EndpointId(Guid.Parse(ReadString(frame))), frame.ReadInt64(), frame.ReadInt64())
-                        : null;
       var publisher = kind == TransportRequestKind.BestEffortTevent ? ReadPublisher(frame) : null;
-      RequireEndOfFrame(frame);
-      return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, position, deadline, publisher, sender));
+      return (tessageId, typeId, typeName, body, publisher);
    }
 
    ///<summary>Reads which instance of which endpoint published a best-effort tevent.</summary>
@@ -213,6 +261,7 @@ static partial class ExchangeFraming
          {
             WriteString(writer, response.FailureType);
             WriteString(writer, response.Detail);
+            if(response.Outcome == TransportOutcome.RefusedAwaitingItsPredecessor) writer.Write(response.LastAdmittedSequenceNumber._assert().NotNull().Value);
          }
       });
 
@@ -230,6 +279,7 @@ static partial class ExchangeFraming
          TransportOutcome.ExpiredBeforeExecution => TransportResponse.Expired,
          TransportOutcome.HandlerFailed or TransportOutcome.RefusedBeforeExecution or TransportOutcome.OutcomeUnknown =>
             TransportResponse.Failure(outcome, ReadString(frame), ReadString(frame)),
+         TransportOutcome.RefusedAwaitingItsPredecessor => TransportResponse.RefusedAwaitingItsPredecessor(ReadString(frame), ReadString(frame), frame.ReadInt64()),
          _ => throw new InvalidDataException($"Unknown transport outcome {outcome}.")
       };
       RequireEndOfFrame(frame);

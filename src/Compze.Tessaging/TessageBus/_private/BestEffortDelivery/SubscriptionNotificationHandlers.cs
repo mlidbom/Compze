@@ -2,8 +2,8 @@ using System.Threading.Channels;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.ThreadingCE.TasksCE;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints._private;
 using Compze.Threading;
@@ -94,7 +94,7 @@ sealed class SubscriptionNotificationHandlers : IDisposable
          _failuresOfTheInvocations = IFailuresReportedOncePerRun.New(
             reportAFailure: failure => this.Log().Error(failure, "A best-effort subscription notification handler failed. Its invocation will be retried, and the log reports again only a failure that differs, and the invocation that succeeds."),
             reportTheRecovery: () => this.Log().Info("A best-effort subscription notification handler that failed succeeds again."));
-         Stopped = TransactionScopeCe.SuppressAmbientAsync(RunAsync);
+         Stopped = TransactionScopeBX.SuppressAmbientAsync(RunAsync);
       }
 
       internal Task Stopped { get; }

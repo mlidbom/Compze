@@ -6,11 +6,10 @@ namespace Compze.Tessaging._private.Transport;
 /// The receiving server dispatches to the handler registered for the kind.</summary>
 enum TransportRequestKind
 {
-   ///<summary>An exactly-once tevent for the receiving endpoint's inbox. The response is an empty-payload acknowledgement written after the inbox has registered the tevent.</summary>
-   ExactlyOnceTevent = 1,
-   ///<summary>A tommand for the durable inbox stream. The receiver acknowledges exactly-once admission at this
-   /// wire position. Its registered method follows the transactional or nontransactional contract declared by the tommand type.</summary>
-   ExactlyOnceTommand = 2,
+   ///<summary>Exactly-once tessages for the receiving endpoint's inbox, tevents and tommands alike: one or more consecutive members of one<br/>
+   /// sender's delivery stream (<see cref="TransportRequest.ExactlyOnceTessages"/>), which the inbox admits as one. The response is an<br/>
+   /// empty-payload acknowledgement written after the inbox has registered them all.</summary>
+   ExactlyOnceTessages = 1,
    ///<summary>A typermedia tuery. The response payload is the serialized tuery result.</summary>
    TypermediaTuery = 3,
    ///<summary>A typermedia tommand that returns a result. The response payload is the serialized result.</summary>

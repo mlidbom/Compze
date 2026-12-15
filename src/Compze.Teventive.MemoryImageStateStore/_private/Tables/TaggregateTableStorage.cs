@@ -2,11 +2,12 @@ using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemCE.TransactionsCE;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Threading;
+using Compze.Threading.Tasks;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Tables;
 
@@ -20,7 +21,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Tables;
 /// <see cref="StorageLock"/>. Should the database session holding it die, another memory image may take the tables. Its first load waits<br/>
 /// for this one's admitted writes. From handover onward this one's generation is stale and the database refuses its writes, even before<br/>
 /// its keepalive reports the session lost.</remarks>
-sealed class TaggregateTableStorage : ITaggregateStorage
+sealed class TaggregateTableStorage : ITaggregateStorageWritingInTheTransaction
 {
    ///<summary>Where the store is kept, as the store's messages name it.</summary>
    internal const string WhereItIsKept = "the domain database's tables";
@@ -111,7 +112,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
          _sqlLayer.ReadRows(toRead, row => handOver(() => Read(row)));
    }
 
-   static void InATransactionOfItsOwn(Action read) => TransactionScopeCe.Execute(read, TransactionScopeOption.RequiresNew);
+   static void InATransactionOfItsOwn(Action read) => TransactionScopeBX.Execute(read, TransactionScopeOption.RequiresNew);
 
    ///<summary>Takes the domain database's process lock on the tables, for the first load, waiting at most as long as declared for another<br/>
    /// memory image to release it, or throws the refusal, which names the database and the holder.</summary>
@@ -148,12 +149,29 @@ sealed class TaggregateTableStorage : ITaggregateStorage
       if(toSave.Count == 0 && toDelete.Count == 0) return NothingToWrite.Instance;
       return _theTablesLock.PreparingAWrite(underWay =>
       {
-         AssertTheTablesLockIsNotLost();
-         var rows = toSave.Select(RowToSave).ToList();
-         Transaction.Current._assert().NotNull();
-         _sqlLayer.Write(_ownershipGeneration, rows, toDelete);
+         _sqlLayer.Write(_ownershipGeneration, RowsToWriteInTheUnitOfWork(toSave), toDelete);
          return new WrittenInTheTransaction(underWay);
       });
+   }
+
+   public async Task<IPreparedWrite> PrepareAsync(IReadOnlyList<TaggregateSnapshot> toSave, IReadOnlyList<EntityId> toDelete)
+   {
+      if(toSave.Count == 0 && toDelete.Count == 0) return NothingToWrite.Instance;
+      return await _theTablesLock.PreparingAWriteAsync<IPreparedWrite>(async underWay =>
+      {
+         await _sqlLayer.WriteAsync(_ownershipGeneration, RowsToWriteInTheUnitOfWork(toSave), toDelete).caf();
+         return new WrittenInTheTransaction(underWay);
+      }).caf();
+   }
+
+   ///<summary>The rows of <paramref name="toSave"/>, serialized, for a unit of work to write in its transaction, the ambient one, once it is<br/>
+   /// asserted that the tables' lock isn't lost.</summary>
+   IReadOnlyList<TaggregateRowToSave> RowsToWriteInTheUnitOfWork(IReadOnlyList<TaggregateSnapshot> toSave)
+   {
+      AssertTheTablesLockIsNotLost();
+      var rows = toSave.Select(RowToSave).ToList();
+      Transaction.Current._assert().NotNull();
+      return rows;
    }
 
    ///<summary>Writes every row anew, in a transaction of its own.</summary>
@@ -161,7 +179,7 @@ sealed class TaggregateTableStorage : ITaggregateStorage
    {
       AssertTheTablesLockIsNotLost();
       var rows = everything.Select(RowToSave).ToList();
-      TransactionScopeCe.Execute(() => _sqlLayer.Write(_ownershipGeneration, rows, deleted: []), TransactionScopeOption.RequiresNew);
+      TransactionScopeBX.Execute(() => _sqlLayer.Write(_ownershipGeneration, rows, deleted: []), TransactionScopeOption.RequiresNew);
    });
 
    TaggregateRowToSave RowToSave(TaggregateSnapshot snapshot) =>

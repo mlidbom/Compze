@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Transactions;
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using static Compze.Contracts.Contract;
 
 namespace Compze.DependencyInjection._internal;
