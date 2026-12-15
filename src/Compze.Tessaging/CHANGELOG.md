@@ -20,15 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     with one unit of work at a time.
   - **What it costs:** a tevent published alone reaches its receiver a few milliseconds later, the time the sender takes to
     give it its place.
-  - **Breaking: the outbox's dispatching table changes.** Its `DeliveryStreamSequenceNumber` column allows null, which a
-    row holds until it has its place, and a new index, `IX_«Prefix»_OutboxUnnumbered`, finds such rows. Recreate the
-    outbox's tables, or alter them before running this version:
-    - SQL Server: drop the constraint `IX_«Prefix»_OutboxStreamPosition`, make the column `bigint NULL`, create it again as
-      a unique index on `(EndpointId, DeliveryStreamSequenceNumber) WHERE DeliveryStreamSequenceNumber IS NOT NULL`, and
-      create the index on `(TessageId, EndpointId) INCLUDE (IsStranded) WHERE DeliveryStreamSequenceNumber IS NULL`.
-    - PostgreSQL: drop the column's `NOT NULL`, and create the index on `(TessageId) WHERE DeliveryStreamSequenceNumber IS
-      NULL`.
-    - MySQL: make the column `bigint NULL`, and add the index on `(DeliveryStreamSequenceNumber)`.
+  - **Breaking: the outbox's dispatching table changes,** in each database's package: Compze.Tessaging.MicrosoftSql,
+    Compze.Tessaging.PostgreSql and Compze.Tessaging.MySql. Their changelogs say how to alter an existing outbox's tables.
 - **An endpoint can stop for a successor:** `IEndpoint.HandOverToASuccessorAsync(successorAnnouncesWithin)` stops it
   as `StopAsync` does, for a new instance of it that announces it within that time, as when an application restarts to
   update itself. A registry that can tell of it, Compze.Hosting's `InterprocessEndpointRegistry`, marks the hand-over in

@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.10.3-alpha
 
+- **Breaking: the outbox's dispatching table changes,** for the sending endpoint to give committed tessages their places in
+  their receivers' delivery streams (see Compze.Tessaging's changelog). Its `DeliveryStreamSequenceNumber` column allows
+  null, which a row holds until it has its place, and a new index finds such rows. Recreate the outbox's tables, or alter
+  them before running this version: drop the constraint `IX_«Prefix»_OutboxStreamPosition`, make the column
+  `bigint NULL`, create `IX_«Prefix»_OutboxStreamPosition` again as a unique index on
+  `(EndpointId, DeliveryStreamSequenceNumber) WHERE DeliveryStreamSequenceNumber IS NOT NULL`, and create
+  `IX_«Prefix»_OutboxUnnumbered` on `(TessageId, EndpointId) INCLUDE (IsStranded) WHERE DeliveryStreamSequenceNumber IS NULL`.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.58.0-alpha (was 0.57.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.10.2-alpha
