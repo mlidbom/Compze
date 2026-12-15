@@ -3,8 +3,11 @@
 ## Status
 
 A design study, begun 2026-12-14 by the haigent taking-the-sequence-from-committed-rows, briefed by compze-owner-rep on
-Magnus's yes on topic `e58f0b6da326407281e06f0da8623a86` ("Another tessaging performance study"). Nothing of it is built on
-main, and nothing is built beyond a prototype without Magnus's go on the design.
+Magnus's yes on topic `e58f0b6da326407281e06f0da8623a86` ("Another tessaging performance study").
+
+- **Built,** on Magnus's yes of 2026-12-15 on that topic: the rounds, prototype 1's design, on top of delivery in batches,
+  on the branch `numbering-the-outbox-in-rounds`. SQL Server's slowdown came first, as agreed: see
+  [SQL Server's slowdown, found](#sql-servers-slowdown-found).
 
 - **Where it came from:** [delivering a pair's waiting tessages in batches](https://github.com/mlidbom/Compze/blob/in-order-per-key-design-study/src/Compze.Tessaging/dev_docs/WIP/delivering-a-pairs-waiting-tessages-in-batches.md)
   (topic `872c58eabf324e46ab959e76e564a287`) lifts the delivery stream's limit, and names the next one: a sender's units
@@ -35,8 +38,8 @@ side by side, and the database can group their waits for the disk.
   overlap, so that neither could see the other's work, may be delivered in either order. Today the counter's lock makes
   their commits not overlap.
 - **What it costs, measured:** a tevent alone waits 2 to 8 ms more on threadripper, for the round's commit and statements.
-  No throughput is lost on MySQL or PostgreSQL. On SQL Server the stream delivers less than batching's, which is not
-  understood yet.
+  No throughput is lost on MySQL or PostgreSQL. On SQL Server the prototype's stream delivered less than batching's, until
+  the build found why: [SQL Server's slowdown, found](#sql-servers-slowdown-found).
 - **What it gives, measured:** 3.2 times batching's tevents a second on MySQL with durable commits when ten units of work
   publish to one receiver that doesn't handle them one at a time; 1.3 times on PostgreSQL's; about as many with the fastest
   commits.
@@ -462,6 +465,25 @@ The whole suite ran in CI on each prototype, every combination, Linux and Window
   pins the very wait this removes, and failed in one job.
 - **Prototype 3** (run 49306435505, `289193126`): the same, and on SQL Server the deadlock above, which fails the throughput
   tests there. Fixed since, not run again.
+
+### SQL Server's slowdown, found
+
+The build's first step, 2026-12-15, on this workstation's servers, with timings of each step of the rounds and the stream:
+
+- **The rounds were slow on SQL Server alone:** 117 ms each, for 143 rows on average, against 1.6 ms for 2.3 rows on
+  PostgreSQL. The stream waited for them, and then delivered what a round had numbered in large batches: the 60 to 80 a
+  batch that prototype 1 showed on threadripper.
+- **Why:** a round numbered a receiver's rows with one `UPDATE` per row, in one command. Each count of rows was a command
+  text of its own, which SQL Server compiled before it ran it, so nearly every round compiled anew: a statement compiled
+  for each row. PostgreSQL's update joined an array of the numbers, and MySQL compiles nothing ahead.
+- **The fix:** one `UPDATE` that joins `OPENJSON` of the numbers, whatever their count: one text, compiled once. Rounds
+  then took 25 ms for 144 rows, or 3.8 ms for 7.
+- **Measured here, tevents handled a second, the fastest commits:**
+
+  | | main | the rounds, before | the rounds, fixed |
+  |---|---|---|---|
+  | One at a time | 1,220 | 824 | 1,452 |
+  | Ten at once, `None` | 1,477 | 929 | 1,635 |
 
 ## Recommendation
 

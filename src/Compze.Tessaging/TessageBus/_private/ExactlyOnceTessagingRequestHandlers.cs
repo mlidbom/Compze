@@ -44,9 +44,7 @@ class ExactlyOnceTessagingRequestHandlers : ITransportRequestHandlerContribution
       {
          var tessages = request.ExactlyOnceTessages._assert().NotNull();
          foreach(var tessage in tessages) receivedTessageTypes.AssertThisEndpointMapsTheTypeOf(tessage);
-         var wipStarted = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
          await inbox.ReceiveAsync([..tessages.Select(InComing)]).caf();
-         Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("receiver admits", wipStarted, tessages.Count);
          return "";
       }
 
