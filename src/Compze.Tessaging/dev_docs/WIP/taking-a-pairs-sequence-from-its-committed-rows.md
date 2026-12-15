@@ -485,6 +485,27 @@ The build's first step, 2026-12-15, on this workstation's servers, with timings 
   | One at a time | 1,220 | 824 | 1,452 |
   | Ten at once, `None` | 1,477 | 929 | 1,635 |
 
+### The build, measured on threadripper
+
+2026-12-15, `5c356aa1b` against main at `047775fd0` (delivery in batches released), two rounds each, nothing else running:
+tevents handled a second, the rounds against main, the mean of the rounds; and a lone tevent's median latency.
+
+| | MySQL, durable | MySQL, fastest | PostgreSQL, durable | PostgreSQL, fastest | SQL Server, durable | SQL Server, fastest |
+|---|---|---|---|---|---|---|
+| One at a time | 151 / 141 | 463 / 388 | 698 / 489 | 824 / 773 | 560 / 393 | 643 / 587 |
+| Ten at once, `AsAdmitted` | 198 / 161 | 378 / 412 | 681 / 719 | 612 / 775 | 545 / 547 | 469 / 531 |
+| Ten at once, `None` | 515 / 190 | 682 / 600 | 830 / 761 | 1,078 / 943 | 548 / 717 | 437 / 737 |
+| Four pairs, in all | 402 / 420 | 1,029 / 977 | 1,327 / 1,430 | 1,542 / 1,708 | 1,203 / 1,272 | 1,374 / 1,379 |
+| A tevent alone, ms | 19.6 / 13.3 | 11.0 / 6.6 | 8.4 / 5.3 | 7.4 / 4.0 | 9.7 / 6.1 | 8.6 / 5.2 |
+
+- **Gains:** one at a time on every engine, 7 to 43%; ten at once with `None` on MySQL and PostgreSQL, from 9% to 2.7 times.
+- **Losses:** ten at once with `None` on SQL Server, 24 to 41%; ten at once with `AsAdmitted` and the fastest commits,
+  8 to 21%; four pairs on PostgreSQL, 7 to 10%.
+- **What is known of the losses:** the rounds cost a few percent of the time. The senders outrun the stream, which then
+  delivers batches of about 80 where main's are small. A receiver that handles one at a time does worse with them: capped
+  at 10, `AsAdmitted` came back to main's level on this workstation. SQL Server with `None` did not. On this workstation
+  the same fact varies by up to 40% between runs, so only threadripper's numbers decide.
+
 ## Recommendation
 
 **Build the rounds, prototype 1's design, after delivery in batches, once SQL Server's slowdown is understood and fixed.**
