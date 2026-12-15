@@ -21,7 +21,7 @@ namespace Compze.Hosting.SameMachine;
 /// invisible to readers, and each announcement prunes them from the file.</remarks>
 ///<remarks>Each discovery format has its own registry. During a format-changing upgrade, endpoints using different formats cannot discover<br/>
 /// one another. Once they share the format again, exactly-once delivery resumes from their durable outbox and inbox positions.</remarks>
-public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICancellableEndpointRegistry, IDisposable
+public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICancellableEndpointRegistry, IEndpointAddressAnnouncerTellingOfASuccessor, IDisposable
 {
    ///<summary>The version of the discovery format, part of the registry's file name. v2 is the first whose lock is named by its file: a process<br/>
    /// of an earlier version takes another lock over the same file, so it must not share it.</summary>
@@ -117,7 +117,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    /// is already listed.</summary>
    ///<remarks>The mark outlives the process that made it, which usually exits once it has handed over: it ends when the successor<br/>
    /// announces, or at its time, whichever comes first.</remarks>
-   public void RetractEndpointAddressForASuccessor(EndpointId endpointId, EndpointAddress address, TimeSpan successorAnnouncesWithin)
+   void IEndpointAddressAnnouncerTellingOfASuccessor.RetractEndpointAddressForASuccessor(EndpointId endpointId, EndpointAddress address, TimeSpan successorAnnouncesWithin)
    {
       //wip: the design of the hand-over to a successor, posted for review on topic a784795d1bae4497b6a425c75bfd774a: built on Magnus's go.
       throw new NotImplementedException();
