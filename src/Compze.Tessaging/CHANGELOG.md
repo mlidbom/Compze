@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.57.2-alpha
+## 0.58.0-alpha
 
 - **An endpoint can stop for a successor:** `IEndpoint.HandOverToASuccessorAsync(successorAnnouncesWithin)` stops it
   as `StopAsync` does, for a new instance of it that announces it within that time, as when an application restarts to
@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   member too.
 - **An exactly-once endpoint that hands over between processes marks the hand-over by itself:** asked by its successor,
   it gives the successor its `waitingAtMost` to announce the endpoint.
+
+## 0.57.2-alpha
+
 - **An at-least-once tommand the endpoint can't deserialize is marked failed at its first try.** A nontransactional
   tommand was deserialized as its handling began, and nothing caught what that threw: one tommand the endpoint couldn't
   read stopped the endpoint, and the other endpoints of its host, at every start. Now its failed try is recorded, and it is
