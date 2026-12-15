@@ -144,7 +144,7 @@ function C-Compare-PublicApi {
             }
             if ($project.RemovedTypes.Count -gt 0) {
                 $report.Add(''); $report.Add('### Removed types'); $report.Add('')
-                foreach ($type in $project.RemovedTypes) { $report.Add("- ``$($type.FullName)``: ``$($type.Declaration)``") }
+                foreach ($removed in $project.RemovedTypes) { $report.Add("- ``$($removed.Type.FullName)``: ``$($removed.Type.Declaration)``") }
             }
             if ($project.Moves.Count -gt 0) {
                 $report.Add(''); $report.Add('### Moved and renamed types')
