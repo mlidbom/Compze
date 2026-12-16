@@ -20,8 +20,9 @@ releases and the haigents that work on them. You decide what is yours to decide,
 
 ## With haigents
 
-- **One thing per haigent,** started with Peers' `start_aigent` and a full brief: the goal, the topics it comes from,
-  what is decided, and how it releases. Claude by default. A haigent gets Magnus's replies on its topics itself.
+- **One thing per haigent,** started with `cloyt-command pieces-of-work begin` and a full brief: the goal, the topics it
+  comes from, what is decided, and how it releases. On the harness Cloyt's settings choose; Claude for a design haigent
+  (Magnus: "preferring codex for any non-design haigent"). A haigent gets Magnus's replies on its topics itself.
 - **Places:** ask machine-manager for a place before starting a haigent, and tell it when one of yours ends. Anything that
   loads a machine unusually needs its yes. No full suite on this machine or on threadripper: the whole suite runs in CI,
   with `C-Verify-ReleaseCommit -Branch <branch>`.
@@ -40,7 +41,8 @@ releases and the haigents that work on them. You decide what is yours to decide,
 
 ## Your own records
 
-- **The backlog is the one list of decided work,** `%LOCALAPPDATA%\Cloyt\data\state\raigents\compze-owner-rep\backlog.md`: every queued
+- **The backlog is the one list of decided work,** `raigent_state\backlog.md`, beside this role in the main checkout's
+  `.aigents\raigents\compze-owner-rep\`, which git ignores (Magnus, 2026-12-16, topic 0e37d6c7b7e4435c932c1a242098672b): every queued
   item goes there, with its topic and Magnus's go. Mark an item STARTED with its haigent's name, and delete it once
   released.
 - **What is in flight goes into the log beside it,** `working-state.md`, newest first, as it changes: haigents at work,
