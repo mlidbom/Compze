@@ -25,8 +25,8 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
    readonly NumberedExactlyOnceTommand _firstTommand = new(1);
    readonly NumberedExactlyOnceTommand _secondTommand = new(2);
    readonly List<(ulong Id, byte Outcome)> _outcomesOnTheReplacement = [];
-   HandPlayedClientConnection _replacedConnection = null!;
-   HandPlayedClientConnection _replacement = null!;
+   HandPlayedClientConnection? _replacedConnection;
+   HandPlayedClientConnection? _replacement;
    ExactlyOnceTommandFrames _frames = null!;
 
    protected CancellationToken Patience => _patience.Token;
