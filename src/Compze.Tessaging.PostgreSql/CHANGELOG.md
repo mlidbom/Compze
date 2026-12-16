@@ -4,13 +4,17 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.10.3-alpha
+## 0.11.0-alpha
 
 - **Breaking: the outbox's dispatching table changes,** for the sending endpoint to give committed tessages their places in
   their receivers' delivery streams (see Compze.Tessaging's changelog). Its `DeliveryStreamSequenceNumber` column allows
   null, which a row holds until it has its place, and a new index finds such rows. Recreate the outbox's tables, or alter
   them before running this version: drop the column's `NOT NULL`, and create the index `IX_«Prefix»_OutboxUnnumbered` on
   `(TessageId) WHERE DeliveryStreamSequenceNumber IS NULL`.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.59.0-alpha (was 0.58.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.10.3-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.58.0-alpha (was 0.57.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.10.2-alpha

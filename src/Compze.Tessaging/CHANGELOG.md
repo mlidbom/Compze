@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.58.0-alpha
+## 0.59.0-alpha
 
 - **Units of work that publish or send exactly-once tessages to the same receiver commit side by side, and no longer
   arrive in exactly the order the database committed them.** Each unit of work held its receivers' delivery streams from
@@ -24,6 +24,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     with their databases on one server, get 3 to 7% fewer through on PostgreSQL and SQL Server.
   - **Breaking: the outbox's dispatching table changes,** in each database's package: Compze.Tessaging.MicrosoftSql,
     Compze.Tessaging.PostgreSql and Compze.Tessaging.MySql. Their changelogs say how to alter an existing outbox's tables.
+
+## 0.58.0-alpha
+
 - **An endpoint can stop for a successor:** `IEndpoint.HandOverToASuccessorAsync(successorAnnouncesWithin)` stops it
   as `StopAsync` does, for a new instance of it that announces it within that time, as when an application restarts to
   update itself. A registry that can tell of it, Compze.Hosting's `InterprocessEndpointRegistry`, marks the hand-over in
