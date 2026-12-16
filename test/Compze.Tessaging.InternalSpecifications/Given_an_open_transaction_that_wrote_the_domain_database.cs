@@ -63,9 +63,9 @@ public class Given_an_open_transaction_that_wrote_the_domain_database : Universa
       await TransactionScopeBX.ExecuteAsync(async () =>
       {
          //The transaction's write: an inbox admission, the same kind of write a handling transaction's claim performs.
-         (await inbox.SaveTessageAsync(tommand.Id, tommandTypeId, serializedTommand,
-                                       new DeliveryStreamPosition(AdmittedTommandsSenderPeerId, sequenceNumber: 1, predecessorSequenceNumber: 0)))
-           .Must().Be(ITessagingSqlLayer.SaveTessageResult.NewTessage);
+         var position = new DeliveryStreamPosition(AdmittedTommandsSenderPeerId, sequenceNumber: 1, predecessorSequenceNumber: 0);
+         var batch = new InboxBatch([(tommand.Id, tommandTypeId, serializedTommand, position)]);
+         (await inbox.AdmitAsync(batch)).NewTessages.Must().Be(1);
 
          //Awaited inside the still-open scope: a recording that queued behind the domain database's write path could never
          //complete before this scope does, so it would burn the whole timeout and fail the specification.

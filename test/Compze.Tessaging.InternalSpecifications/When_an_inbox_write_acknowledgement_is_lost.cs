@@ -178,8 +178,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
          throw new IOException("Terminal-mark acknowledgement lost.");
       }
       public Task StartAsync() => inner.StartAsync();
-      public Task<ITessagingSqlLayer.SaveTessageResult> SaveIncomingTessageAsync(TransportTessage.InComing tessage) => inner.SaveIncomingTessageAsync(tessage);
-      public Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId) => inner.GetLastAdmittedSequenceNumberAsync(senderEndpointId);
+      public Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.InComing> tessages) => inner.SaveIncomingTessagesAsync(tessages);
       public void SaveTessageSentToItself(TransportTessage.InComing tessage) => inner.SaveTessageSentToItself(tessage);
       public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage) => inner.SaveTessageSentToItselfAsync(tessage);
       public Task MarkAsSucceededAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => inner.MarkAsSucceededAsync(tessage, cancellationToken);

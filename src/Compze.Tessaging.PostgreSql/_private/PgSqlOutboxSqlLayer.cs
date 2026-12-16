@@ -95,17 +95,20 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
 
    public async Task<int> MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId endpointId) =>
       await _connectionFactory.UseCommandAsync(
-         async command => await command.SetCommandText(
-                                          $"""
-                                           UPDATE {_tables.OutboxTessageDispatching}
-                                               SET {DispatchingTable.IsReceived} = true
-                                           WHERE {DispatchingTable.TessageId} = ANY(@Ids)
-                                             AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
-                                             AND {DispatchingTable.IsReceived} = false
-                                           """)
-                                       .AddParameter("Ids", NpgsqlDbType.Array | NpgsqlDbType.Uuid, tessageIds.Select(it => it.Value).ToArray())
-                                       .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
-                                       .ExecutePreparedNonQueryAsync().caf()).caf();
+         async command =>
+         {
+            command.SetCommandText(
+                       $"""
+                        UPDATE {_tables.OutboxTessageDispatching}
+                            SET {DispatchingTable.IsReceived} = true
+                        WHERE {DispatchingTable.TessageId} = ANY(@Ids)
+                          AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                          AND {DispatchingTable.IsReceived} = false
+                        """)
+                   .AddParameter(DispatchingTable.EndpointId, endpointId.Value);
+            command.Parameters.AddWithValue("Ids", tessageIds.Select(it => it.Value).ToArray());
+            return await command.ExecutePreparedNonQueryAsync().caf();
+         }).caf();
 
    public async Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
    {

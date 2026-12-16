@@ -64,9 +64,9 @@ public class Given_a_domain_database_remembering_an_admitted_but_unhandled_inbox
       var serializedTommand = _rebornEndpoint.ServiceLocator.Resolve<ITessagingSerializer>().SerializeTessage(tommand);
       var tommandTypeId = _rebornEndpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
 
-      (await inbox.SaveTessageAsync(tommand.Id, tommandTypeId, serializedTommand,
-                                    new DeliveryStreamPosition(CrashedSendersPeerEndpointId, sequenceNumber: 1, predecessorSequenceNumber: 0)))
-        .Must().Be(ITessagingSqlLayer.SaveTessageResult.NewTessage);
+      var position = new DeliveryStreamPosition(CrashedSendersPeerEndpointId, sequenceNumber: 1, predecessorSequenceNumber: 0);
+      var batch = new InboxBatch([(tommand.Id, tommandTypeId, serializedTommand, position)]);
+      (await inbox.AdmitAsync(batch)).NewTessages.Must().Be(1);
    }
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();

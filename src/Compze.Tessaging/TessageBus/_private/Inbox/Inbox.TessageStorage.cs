@@ -17,11 +17,8 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    readonly EndpointId _endpointId = endpointId;
    volatile bool _catalogInitializedWhileOwningTheInbox;
 
-   public async Task<ITessagingSqlLayer.SaveTessageResult> SaveIncomingTessageAsync(TransportTessage.InComing tessage)
-      => await _sqlLayer.SaveTessageAsync(tessage.TessageId, tessage.TessageTypeId, tessage.Body, tessage.DeliveryStreamPosition._assert().NotNull()).caf();
-
-   public async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId)
-      => await _sqlLayer.GetLastAdmittedSequenceNumberAsync(senderEndpointId, CancellationToken.None).caf();
+   public Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.InComing> tessages) =>
+      _sqlLayer.AdmitAsync(new InboxBatch([..tessages.Select(it => (it.TessageId, it.TessageTypeId, it.Body, it.DeliveryStreamPosition._assert().NotNull()))]));
 
    public void SaveTessageSentToItself(TransportTessage.InComing tessage)
       => _sqlLayer.SaveTessageSentToItself(tessage.TessageId, tessage.TessageTypeId, tessage.Body, _endpointId);

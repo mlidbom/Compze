@@ -171,25 +171,24 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
          _gate = gate;
       }
 
-      public async Task<ITessagingSqlLayer.SaveTessageResult> SaveIncomingTessageAsync(TransportTessage.InComing tessage)
+      public async Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.InComing> tessages)
       {
-         if(tessage.TessageId != _held || Interlocked.Increment(ref _deliveriesOfTheHeldTessage) != 1) return await _inner.SaveIncomingTessageAsync(tessage);
+         if(tessages[0].TessageId != _held || Interlocked.Increment(ref _deliveriesOfTheHeldTessage) != 1) return await _inner.SaveIncomingTessagesAsync(tessages);
 
          //The inbox admits a tevent it observes in a transaction of its own, which commits after this returns, and on whose
          //thread its completion is told.
          if(Transaction.Current is {} theInboxesTransaction)
          {
             theInboxesTransaction.TransactionCompleted += (_, _) => _gate.AwaitPassThrough();
-            return await _inner.SaveIncomingTessageAsync(tessage);
+            return await _inner.SaveIncomingTessagesAsync(tessages);
          }
 
-         var result = await _inner.SaveIncomingTessageAsync(tessage);
+         var result = await _inner.SaveIncomingTessagesAsync(tessages);
          await _gate.AwaitPassThroughAsync();
          return result;
       }
 
       public Task StartAsync() => _inner.StartAsync();
-      public Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId) => _inner.GetLastAdmittedSequenceNumberAsync(senderEndpointId);
       public void SaveTessageSentToItself(TransportTessage.InComing tessage) => _inner.SaveTessageSentToItself(tessage);
       public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage) => _inner.SaveTessageSentToItselfAsync(tessage);
       public Task<bool> TryClaimForHandlingAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.TryClaimForHandlingAsync(tessage, cancellationToken);

@@ -6,7 +6,6 @@ using Compze.Sql.MySql._internal;
 using Compze.Threading.Tasks;
 using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging._internal.SqlLayer;
-using Compze.Tessaging._internal.Transport;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.Interning;
 using TessageTable =  Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
@@ -22,28 +21,6 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
    readonly ITypeIdInterner _typeIdInterner = typeIdInterner;
    readonly EndpointTableSet _tables = tables;
    readonly InboxTessageTypes _tessageTypes = new(typeIdInterner.GetTypeId, typeIdInterner.TryGetTypeId);
-
-   public async Task<ITessagingSqlLayer.SaveTessageResult> SaveTessageAsync(TessageId tessageId, TypeId typeId, string serializedTessage, DeliveryStreamPosition deliveryStreamPosition)
-   {
-      // Intern before opening a connection: interning may hit the database, and nesting a second connection
-      // inside a held one deadlocks the pool.
-      var internedTypeId = _typeIdInterner.GetOrInternId(typeId);
-      //Admission and registration are one atomic act: the high-water mark advance and the tessage row commit together,
-      //so no crash or race can admit a tessage without registering it, or register one out of stream order.
-      return await TransactionScopeBX.ExecuteAsync(async () =>
-      {
-         if(!await TryAdvanceAdmissionHighWaterMarkAsync(deliveryStreamPosition).caf())
-            //One position in the stream is one tessage, so at or below the mark means this very tessage was admitted
-            //already - a redelivery to acknowledge. Above it, its declared predecessor has not been admitted: refuse.
-            return deliveryStreamPosition.SequenceNumber <= await GetLastAdmittedSequenceNumberAsync(deliveryStreamPosition.SenderEndpointId).caf()
-                      ? ITessagingSqlLayer.SaveTessageResult.Duplicate
-                      : ITessagingSqlLayer.SaveTessageResult.RefusedAwaitingItsPredecessor;
-
-         await InsertTheTessagesRowAsync(tessageId, internedTypeId, deliveryStreamPosition.SenderEndpointId, deliveryStreamPosition.SequenceNumber, serializedTessage).caf();
-
-         return ITessagingSqlLayer.SaveTessageResult.NewTessage;
-      }).caf();
-   }
 
    public async Task OpenTheStreamToItselfAsync(EndpointId endpointId) =>
       await _connectionFactory.UseCommandAsync(
@@ -106,49 +83,6 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
    void AssertTheStreamToItselfAdvanced(int advanced) =>
       Contract.State.Assert(advanced == 1, $"The endpoint's stream to itself has no row in {_tables.InboxDeliveryStreamAdmissions}: the inbox opens it at its start, before it admits anything the endpoint sends itself.");
 
-   //The pair's admission gate: advance the high-water mark iff it equals the tessage's declared predecessor - the previous
-   //stream member the sender's durable rows still name, so sender-side pruning holes are crossed exactly when real. The
-   //winning UPDATE's row lock serializes racing same-pair admissions; first contact - no row yet - requires a declared
-   //predecessor of 0.
-   async Task<bool> TryAdvanceAdmissionHighWaterMarkAsync(DeliveryStreamPosition position)
-   {
-      var advanced = await _connectionFactory.UseCommandAsync(
-         async command => await command
-                   .SetCommandText(
-                       $"""
-
-                        UPDATE {_tables.InboxDeliveryStreamAdmissions}
-                            SET {Admissions.LastAdmittedSequenceNumber} = @{Admissions.LastAdmittedSequenceNumber}
-                        WHERE {Admissions.SenderEndpointId} = @{Admissions.SenderEndpointId}
-                            AND {Admissions.LastAdmittedSequenceNumber} = @PredecessorSequenceNumber
-
-                        """)
-                   .AddParameter(Admissions.SenderEndpointId, position.SenderEndpointId.Value)
-                   .AddParameter(Admissions.LastAdmittedSequenceNumber, position.SequenceNumber)
-                   .AddParameter("PredecessorSequenceNumber", position.PredecessorSequenceNumber)
-                   .ExecuteNonQueryAsync().caf()).caf();
-      if(advanced == 1) return true;
-
-      var admittedAsFirstContact = await _connectionFactory.UseCommandAsync(
-         async command => await command
-                   .SetCommandText(
-                       $"""
-
-                        INSERT INTO {_tables.InboxDeliveryStreamAdmissions}
-                                    ({Admissions.SenderEndpointId}, {Admissions.LastAdmittedSequenceNumber})
-                             SELECT @{Admissions.SenderEndpointId}, @{Admissions.LastAdmittedSequenceNumber}
-                        FROM DUAL
-                        WHERE @PredecessorSequenceNumber = 0
-                          AND NOT EXISTS (SELECT 1 FROM {_tables.InboxDeliveryStreamAdmissions} WHERE {Admissions.SenderEndpointId} = @{Admissions.SenderEndpointId})
-
-                        """)
-                   .AddParameter(Admissions.SenderEndpointId, position.SenderEndpointId.Value)
-                   .AddParameter(Admissions.LastAdmittedSequenceNumber, position.SequenceNumber)
-                   .AddParameter("PredecessorSequenceNumber", position.PredecessorSequenceNumber)
-                   .ExecuteNonQueryAsync().caf()).caf();
-      return admittedAsFirstContact == 1;
-   }
-
    void InsertTheTessagesRow(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage) =>
       _connectionFactory.UseCommand(command => TheInsertOfTheTessagesRow(command, tessageId, internedTypeId, senderEndpointId, sequenceNumber, serializedTessage).ExecuteNonQuery());
 
@@ -174,7 +108,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
    long GetLastAdmittedSequenceNumber(EndpointId senderEndpointId) =>
       _connectionFactory.UseCommand(command => (long)TheReadOfTheLastAdmittedSequenceNumber(command, senderEndpointId).ExecuteScalar()!);
 
-   public async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken = default) =>
+   async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken = default) =>
       await _connectionFactory.UseCommandAsync(async command => (long)(await TheReadOfTheLastAdmittedSequenceNumber(command, senderEndpointId).ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
    MySqlCommand TheReadOfTheLastAdmittedSequenceNumber(MySqlCommand command, EndpointId senderEndpointId) =>
