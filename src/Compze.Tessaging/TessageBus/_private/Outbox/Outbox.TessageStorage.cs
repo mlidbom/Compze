@@ -108,19 +108,28 @@ partial class Outbox
       public async Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken) =>
          await TransactionScopeBX.ExecuteAsync(async () =>
          {
+            var wipRound = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
+            var wip = wipRound;
             await _sqlLayer.LockTheCounterOfAsync(TheLockOfTheRounds, cancellationToken).caf();
+            Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("round, its lock", wip); wip = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
             var bound = await _sqlLayer.GetTheBoundOfTheUnnumberedAsync(cancellationToken).caf();
+            Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("round, the bound", wip); wip = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
             if(bound == 0) return (IReadOnlyList<(EndpointId, TransportTessage.OutGoing)>)[];
             var unnumbered = await _sqlLayer.GetTheUnnumberedUpToAsync(bound, most, cancellationToken).caf();
+            Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("round, the rows", wip, unnumbered.Count); wip = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
             var numbered = new List<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>();
             //Each receiver's counter in the order of the receivers' ids: the one order every round locks them in.
             foreach(var ofAReceiver in unnumbered.GroupBy(it => it.ReceiverId).OrderBy(it => it.Key.Value))
             {
                var lastAssigned = await _sqlLayer.LockTheCounterOfAsync(ofAReceiver.Key, cancellationToken).caf();
                var itsNumbered = ofAReceiver.Select((it, index) => new TransportTessage.OutGoing(it.TypeId, it.SerializedTessage, it.TessageId, lastAssigned + 1 + index)).ToList();
+               var wipStep = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
                await _sqlLayer.NumberAsync(ofAReceiver.Key, [..itsNumbered.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber._assert().NotNull().Value))], lastAssigned + itsNumbered.Count, cancellationToken).caf();
+               Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("round, numbering: the update", wipStep, itsNumbered.Count);
                numbered.AddRange(itsNumbered.Select(it => (ofAReceiver.Key, it)));
             }
+            Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("round, the numbering", wip, numbered.Count);
+            Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("round, in all", wipRound, numbered.Count);
             return numbered;
          }).caf();
 

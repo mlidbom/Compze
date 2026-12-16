@@ -58,7 +58,11 @@ partial class Outbox
 
       ///<summary>A unit of work committed rows with no sequence number: a round is due. Once the numbering has stopped, the rows wait<br/>
       /// for the endpoint's next start.</summary>
-      internal void NoteACommit() => HaveARoundRun();
+      internal void NoteACommit()
+      {
+         Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("commit noted", Compze.Tessaging._private.Diagnostics.WipStepTimings.Start());
+         HaveARoundRun();
+      }
 
       ///<summary>Hands <paramref name="stream"/> what each round numbers for <paramref name="receiverId"/> from now on, and has a round run,<br/>
       /// for what the endpoint's earlier processes left unnumbered.</summary>
@@ -97,7 +101,9 @@ partial class Outbox
          {
             while(true)
             {
+               var wipIdle = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
                WaitHandle.WaitAny([_wake, _stopping.Token.WaitHandle]);
+               Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("round, waiting to be woken", wipIdle);
                _stopping.Token.ThrowIfCancellationRequested();
                RunARound();
             }
