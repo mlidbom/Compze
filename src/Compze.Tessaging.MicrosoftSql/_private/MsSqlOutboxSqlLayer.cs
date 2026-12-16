@@ -85,28 +85,21 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                    .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
                    .ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
-   public async Task<ITessagingSqlLayer.MarkAsReceivedResult> MarkAsReceivedAsync(TessageId tessageId, EndpointId endpointId)
-   {
-      var affectedRows = await _connectionFactory.UseCommandAsync(
-         async command => await command
-                   .SetCommandText(
-                       $"""
-
-                        UPDATE {_tables.OutboxTessageDispatching}
-                            SET {DispatchingTable.IsReceived} = 1
-                        WHERE {DispatchingTable.TessageId} = @{DispatchingTable.TessageId}
-                            AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
-                            AND {DispatchingTable.IsReceived} = 0
-
-                        """)
-                   .AddParameter(DispatchingTable.TessageId, tessageId.Value)
-                   .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
-                   .ExecuteNonQueryAsync().caf()).caf();
-
-      return affectedRows == 1
-                ? ITessagingSqlLayer.MarkAsReceivedResult.Initial
-                : ITessagingSqlLayer.MarkAsReceivedResult.WasAlreadyMarked;
-   }
+   public async Task<int> MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId endpointId) =>
+      await _connectionFactory.UseCommandAsync(
+         async command => await command.SetCommandText(
+                                          $"""
+                                           UPDATE d
+                                               SET d.{DispatchingTable.IsReceived} = 1
+                                           FROM OPENJSON(@Ids) WITH (TessageId uniqueidentifier '$') ids
+                                           INNER JOIN {_tables.OutboxTessageDispatching} d WITH (FORCESEEK)
+                                                   ON d.{DispatchingTable.TessageId} = ids.TessageId
+                                                  AND d.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                                           WHERE d.{DispatchingTable.IsReceived} = 0
+                                           """)
+                                       .AddNVarcharMaxParameter("Ids", System.Text.Json.JsonSerializer.Serialize(tessageIds.Select(it => it.Value)))
+                                       .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
+                                       .ExecuteNonQueryAsync().caf()).caf();
 
    public async Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
    {

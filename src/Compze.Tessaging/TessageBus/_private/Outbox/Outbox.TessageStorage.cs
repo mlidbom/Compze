@@ -54,29 +54,10 @@ partial class Outbox
 
       public async Task MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId receiverId)
       {
-         if(tessageIds.Count == 1)
-         {
-            await MarkOneAsReceivedAsync(tessageIds[0], receiverId).caf();
-            return;
-         }
-
-         //performance: one update for each tessage, a round trip each. On SQL Server on threadripper that is 2 to 3 ms a tessage, which
-         //   decides what a delivery stream gets through (taking-the-sequence-from-committed-rows, 2026-12-14). One update of the whole
-         //   batch's rows would make marking a batch cost little more than marking one tessage.
-         await TransactionScopeBX.ExecuteAsync(async () =>
-         {
-            foreach(var tessageId in tessageIds) await MarkOneAsReceivedAsync(tessageId, receiverId).caf();
-         }).caf();
-      }
-
-      async Task MarkOneAsReceivedAsync(TessageId tessageId, EndpointId receiverId)
-      {
-         var result = await _sqlLayer.MarkAsReceivedAsync(tessageId, receiverId).caf();
-
-         if(result == ITessagingSqlLayer.MarkAsReceivedResult.WasAlreadyMarked)
-         {
-            this.Log().Info($"Tessage {tessageId} to endpoint {receiverId.Value} was already marked as received.");
-         }
+         Argument.Assert(tessageIds.Count > 0);
+         var marked = await _sqlLayer.MarkAsReceivedAsync(tessageIds, receiverId).caf();
+         if(marked != tessageIds.Count)
+            this.Log().Info($"{tessageIds.Count - marked} of the {tessageIds.Count} tessages to endpoint {receiverId.Value} were already marked as received. Batch: {string.Join(", ", tessageIds)}");
       }
 
       public async Task RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)

@@ -45,7 +45,9 @@ interface ITessagingSqlLayer
       /// moves it.</summary>
       Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
 
-      Task<MarkAsReceivedResult> MarkAsReceivedAsync(TessageId tessageId, EndpointId endpointId);
+      ///<summary>Marks exactly the acknowledged dispatching rows of <paramref name="endpointId"/> in one update.<br/>
+      /// Returns how many were newly marked. A replacement connection may already have marked some of them.</summary>
+      Task<int> MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId endpointId);
 
       ///<summary>Records the stranded tessage at <paramref name="sequenceNumber"/> in the delivery stream to <paramref name="receiverId"/> as<br/>
       /// received, as the receiver said it is: the receiver admitted it before this endpoint recorded its delivery, and the stranding<br/>
@@ -87,12 +89,6 @@ interface ITessagingSqlLayer
       Task NumberAsync(EndpointId receiverId, IReadOnlyList<(TessageId TessageId, long SequenceNumber)> numbers, long lastAssigned, CancellationToken cancellationToken);
 
       Task InitAsync();
-   }
-
-   public enum MarkAsReceivedResult
-   {
-      Initial,
-      WasAlreadyMarked
    }
 
    ///<summary>What inbox admission decided about an arriving tessage — see <see cref="IInboxSqlLayer.SaveTessageAsync"/>.</summary>

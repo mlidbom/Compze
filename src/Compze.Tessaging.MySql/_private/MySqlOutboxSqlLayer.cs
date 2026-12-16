@@ -84,28 +84,22 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                    .AddParameter(DispatchingTable.DeliveryStreamSequenceNumber, sequenceNumber)
                    .ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
-   public async Task<ITessagingSqlLayer.MarkAsReceivedResult> MarkAsReceivedAsync(TessageId tessageId, EndpointId endpointId)
-   {
-      var affectedRows = await _connectionFactory.UseCommandAsync(
-         async command => await command
-                   .SetCommandText(
+   public async Task<int> MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId endpointId) =>
+      await _connectionFactory.UseCommandAsync(
+         async command =>
+         {
+            command.SetCommandText(
                        $"""
-
                         UPDATE {_tables.OutboxTessageDispatching}
                             SET {DispatchingTable.IsReceived} = 1
-                        WHERE {DispatchingTable.TessageId} = @{DispatchingTable.TessageId}
-                            AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
-                            AND {DispatchingTable.IsReceived} = 0
-
+                        WHERE {DispatchingTable.TessageId} IN ({TessageIdParameterList(tessageIds.Count)})
+                          AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                          AND {DispatchingTable.IsReceived} = 0
                         """)
-                   .AddParameter(DispatchingTable.TessageId, tessageId.Value)
-                   .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
-                   .ExecuteNonQueryAsync().caf()).caf();
-
-      return affectedRows == 1
-                ? ITessagingSqlLayer.MarkAsReceivedResult.Initial
-                : ITessagingSqlLayer.MarkAsReceivedResult.WasAlreadyMarked;
-   }
+                   .AddParameter(DispatchingTable.EndpointId, endpointId.Value);
+            tessageIds.ForEach((tessageId, index) => command.AddParameter($"{DispatchingTable.TessageId}_{index}", tessageId.Value));
+            return await command.ExecuteNonQueryAsync().caf();
+         }).caf();
 
    public async Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
    {
