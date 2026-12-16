@@ -1,4 +1,5 @@
 using JetBrains.Annotations;
+using static Compze.Must.MustActions;
 using Dog = Compze.Serialization.SystemTextJson.InternalSpecifications.When_serializing_collections_behind_their_interfaces.Dog;
 
 namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
@@ -8,6 +9,27 @@ namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 /// needs no mapping.</summary>
 public class When_serializing_a_collection_expression_behind_an_interface : SerializerTest
 {
+   const string AnEmptyCollectionOfBytes = """
+                                           {
+                                             "Bytes": ""
+                                           }
+                                           """;
+
+   [XF] public void an_empty_collection_of_bytes_is_written_as_the_empty_string() =>
+      DocumentSerializer.Serialize(new HoldsBytes { Bytes = [] }).Must().Be(AnEmptyCollectionOfBytes);
+
+   [XF] public void the_stored_empty_string_reads_back_as_an_empty_list_of_bytes() =>
+      DocumentSerializer.Deserialize<HoldsBytes>(AnEmptyCollectionOfBytes).Bytes.Must().Satisfy(it => it is List<byte> and []);
+
+   [XF] public void a_non_empty_Base64_string_is_still_refused() =>
+      Invoking(() => DocumentSerializer.Deserialize<HoldsBytes>("""{"Bytes":"AP8="}"""))
+        .Must().Throw<Exception>().Which.Message.Must().Contain("$type");
+
+   sealed class HoldsBytes
+   {
+      public required IReadOnlyList<byte> Bytes { get; init; }
+   }
+
    [XF] public void of_a_mapped_item_type_it_reads_back_as_a_list_of_its_items() =>
       DocumentSerializer.Deserialize<HoldsDogs>(DocumentSerializer.Serialize(new HoldsDogs { Dogs = [new Dog { Name = "Rex" }, new Dog { Name = "Fido" }] }))
                         .Dogs.Must().Satisfy(it => it is List<Dog> and [{ Name: "Rex" }, { Name: "Fido" }]);

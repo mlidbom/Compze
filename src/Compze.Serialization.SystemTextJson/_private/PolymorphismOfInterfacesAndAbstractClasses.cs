@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -56,13 +55,6 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
 
    JsonConverter<TDeclared> TheConverterOf<TDeclared>() => new Converter<TDeclared>(_typeMap, this);
 
-   static readonly MethodInfo ArrayEmpty = typeof(Array).GetMethod(nameof(Array.Empty))!;
-
-   ///<summary>The one instance <see cref="Array.Empty{T}"/> returns for <paramref name="itemType"/>, which the compiler makes for an empty<br/>
-   /// collection expression, <c>[]</c>, that targets <see cref="IEnumerable{T}"/>, <see cref="IReadOnlyCollection{T}"/> or<br/>
-   /// <see cref="IReadOnlyList{T}"/>.</summary>
-   static Array TheArrayEmptyReturnsFor(Type itemType) => (Array)ArrayEmpty.MakeGenericMethod(itemType).Invoke(null, null)!;
-
    ///<summary>Gives the contract of each type <see cref="IsReadStraightPastItsTypeId"/> a property named <c>$type</c> that is never written,<br/>
    /// and whose value is dropped. So <see cref="Converter{TDeclared}.Read"/> can read such an object straight from the reader, past the<br/>
    /// <c>$type</c> that <see cref="Converter{TDeclared}.WriteWithItsTypeId"/> wrote first, where Compze's options refuse a member the type doesn't have.</summary>
@@ -89,24 +81,14 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
       readonly ITypeMap _typeMap = typeMap;
       readonly PolymorphismOfInterfacesAndAbstractClasses _polymorphism = polymorphism;
 
-      ///<summary>The type a collection declared as <typeparamref name="TDeclared"/> is read back as when it has no <c>$type</c>, or null if<br/>
-      /// <typeparamref name="TDeclared"/> is none of the BCL's collection interfaces.</summary>
-      static readonly Type? TheTypeReadBackAs = CollectionInterfaces.TheTypeReadBackAs(typeof(TDeclared));
+      static readonly CollectionWithoutATypeId? Collection = CollectionWithoutATypeId.For(typeof(TDeclared));
 
-      ///<summary>The item type of the <see cref="List{T}"/> a collection declared as <typeparamref name="TDeclared"/> is read back as when it has<br/>
-      /// no <c>$type</c>, or null if <typeparamref name="TDeclared"/> is none of the BCL's collection interfaces that are read back as a list.</summary>
-      static readonly Type? TheItemTypeOfTheListReadBack = TheTypeReadBackAs?.GetGenericTypeDefinition() == typeof(List<>) ? TheTypeReadBackAs.GetGenericArguments()[0] : null;
-
-      ///<summary>The array the compiler makes for an empty collection expression, <c>[]</c>, declared as <typeparamref name="TDeclared"/>: the one<br/>
-      /// instance <see cref="Array.Empty{T}"/> returns for <see cref="TheItemTypeOfTheListReadBack"/>, or null if that is null.</summary>
-      static readonly Array? TheEmptyCollectionExpression = TheItemTypeOfTheListReadBack == null ? null : TheArrayEmptyReturnsFor(TheItemTypeOfTheListReadBack);
-
-      ///<summary>Writes <paramref name="value"/> as it is, straight to the writer, where <see cref="IsWrittenWithNoTypeId"/>, and otherwise with<br/>
-      /// the <c>$type</c> of its own type first.</summary>
+      ///<summary>Writes <paramref name="value"/> as it is where <see cref="CollectionWithoutATypeId.Includes"/> applies, and otherwise<br/>
+      /// with the <c>$type</c> of its own type first.</summary>
       public override void Write(Utf8JsonWriter writer, TDeclared value, JsonSerializerOptions options)
       {
          var type = value!.GetType();
-         if(IsWrittenWithNoTypeId(value))
+         if(Collection?.Includes(value) == true)
          {
             try { JsonSerializer.Serialize(writer, value, type, options); }
             catch(RefusedValue nested) { throw nested.Within(""); }
@@ -114,26 +96,6 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          }
 
          WriteWithItsTypeId(writer, value, options);
-      }
-
-      ///<summary>Whether <paramref name="value"/> is written with no <c>$type</c>, as the reading side reads it back without one as a value of<br/>
-      /// its very type: a collection of the type the BCL's collection interface <typeparamref name="TDeclared"/> is read back as, or<br/>
-      /// <see cref="IsACollectionExpressionReadBackAsTheListOfItsItems"/>.</summary>
-      static bool IsWrittenWithNoTypeId(object value) =>
-         TheTypeReadBackAs != null && (value.GetType() == TheTypeReadBackAs || IsACollectionExpressionReadBackAsTheListOfItsItems(value));
-
-      ///<summary>Whether <paramref name="value"/> is what the compiler made for a collection expression declared as <typeparamref name="TDeclared"/>,<br/>
-      /// holding items of <see cref="TheItemTypeOfTheListReadBack"/>: so it reads back as the <see cref="List{T}"/> of the same items. Not when<br/>
-      /// it holds items of a type derived from that, as a collection expression made for an <c>IReadOnlyList&lt;Novel&gt;</c> and declared as an<br/>
-      /// <c>IReadOnlyList&lt;Book&gt;</c> does: read back without a <c>$type</c>, each item would be a <c>Book</c>.</summary>
-      static bool IsACollectionExpressionReadBackAsTheListOfItsItems(object value)
-      {
-         //refactor: The empty array and the item type check belong in CollectionExpressionLists, in Compze.Abstractions. They are here so that
-         //   the change that brought them released Compze.Serialization.SystemTextJson alone, rather than Compze.Abstractions and the eleven
-         //   packages that use its internals. Move them at Compze.Abstractions' next release.
-         if(TheItemTypeOfTheListReadBack == null) return false;
-         return ReferenceEquals(value, TheEmptyCollectionExpression)
-             || CollectionExpressionLists.Include(value.GetType()) && value.GetType().GetGenericArguments()[0] == TheItemTypeOfTheListReadBack;
       }
 
       ///<summary>Writes <paramref name="value"/> with the <c>$type</c> of its own type first, then its members, or its items beside it, through a<br/>
@@ -176,8 +138,8 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          catch(InvalidOperationException refused) { throw new RefusedValue(refused.Message, refused); }
       }
 
-      ///<summary>Reads a collection that has no <c>$type</c> as <see cref="TheTypeReadBackAs"/>. Otherwise reads the <c>$type</c> that<br/>
-      /// <see cref="WriteWithItsTypeId"/> wrote first, ahead of the reader, and then the value as that type: the items it<br/>
+      ///<summary>Reads a collection that has no <c>$type</c> as <see cref="CollectionWithoutATypeId.TypeReadBackAs"/>.<br/>
+      /// Otherwise reads the <c>$type</c> that <see cref="WriteWithItsTypeId"/> wrote first, then the value as that type: the items it<br/>
       /// wrapped beside its <c>$type</c>, or else the object, straight from the reader, which passes over the <c>$type</c><br/>
       /// as the property <see cref="ReadPastTheTypeIdItWrites"/> gives the type's contract, where <see cref="IsReadStraightPastItsTypeId"/>,<br/>
       /// and otherwise from the object without its <c>$type</c>.</summary>
@@ -190,7 +152,11 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
       TDeclared? ReadValue(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
       {
          if(reader.TokenType == JsonTokenType.Null) return default;
-         if(TheTypeReadBackAs != null && HasNoTypeId(reader)) return (TDeclared?)JsonSerializer.Deserialize(ref reader, TheTypeReadBackAs, options);
+         if(Collection != null)
+         {
+            if(Collection.IsTheEmptyByteArray(reader)) return (TDeclared)(object)new List<byte>();
+            if(HasNoTypeId(reader)) return (TDeclared?)JsonSerializer.Deserialize(ref reader, Collection.TypeReadBackAs, options);
+         }
 
          var type = TheTypeWrittenFirst(reader, typeToConvert);
          if(WrapsTheItemsOfACollection(reader)) return (TDeclared?)TheCollectionWrapped(ref reader, type, options);
@@ -201,7 +167,7 @@ sealed class PolymorphismOfInterfacesAndAbstractClasses : JsonConverterFactory
          return (TDeclared?)properties.Deserialize(type, options);
       }
 
-      ///<summary>Whether the collection ahead of the reader was written with no <c>$type</c>: as an array, or as an object whose first member<br/>
+      ///<summary>Whether the collection ahead of the reader was written with no <c>$type</c>: as a JSON array, or as an object whose first member<br/>
       /// isn't a <c>$type</c>, as a dictionary is.</summary>
       static bool HasNoTypeId(Utf8JsonReader aheadOfTheReader) =>
          aheadOfTheReader.TokenType == JsonTokenType.StartArray
