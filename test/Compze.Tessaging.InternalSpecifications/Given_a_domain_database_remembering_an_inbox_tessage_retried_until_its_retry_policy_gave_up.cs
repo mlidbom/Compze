@@ -49,7 +49,7 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
       readonly Given_a_domain_database_remembering_an_inbox_tessage_retried_until_its_retry_policy_gave_up _specification;
       internal RestartedEndpointDeclaration(Given_a_domain_database_remembering_an_inbox_tessage_retried_until_its_retry_policy_gave_up specification) => _specification = specification;
 
-      protected override RetryPolicy? RetryPolicy => RetryPolicy.GiveUpAfter(TheEndpointsMaxTimeToRetry);
+      protected override RetryPolicy RetryPolicy => RetryPolicy.GiveUpAfter(TheEndpointsMaxTimeToRetry);
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
@@ -70,9 +70,9 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
       var serializedTommand = _restartedEndpoint.ServiceLocator.Resolve<ITessagingSerializer>().SerializeTessage(tommand);
       var tommandTypeId = _restartedEndpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
 
-      (await inbox.SaveTessageAsync(tommand.Id, tommandTypeId, serializedTommand,
-                                    new DeliveryStreamPosition(PreviousSendersPeerEndpointId, sequenceNumber: 1, predecessorSequenceNumber: 0)))
-        .Must().Be(ITessagingSqlLayer.SaveTessageResult.NewTessage);
+      var position = new DeliveryStreamPosition(PreviousSendersPeerEndpointId, sequenceNumber: 1, predecessorSequenceNumber: 0);
+      var batch = new InboxBatch([(tommand.Id, tommandTypeId, serializedTommand, position)]);
+      (await inbox.AdmitAsync(batch)).NewTessages.Must().Be(1);
       (await inbox.RecordFailedTryAsync(tommand.Id, exceptionStackTrace: "", exceptionMessage: "The previous process's last failed try", exceptionType: "", failingTime: TheEndpointsMaxTimeToRetry, CancellationToken.None))
         .Must().Be(1);
 

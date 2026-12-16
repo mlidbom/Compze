@@ -4,7 +4,6 @@ using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Engine._private;
-using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
@@ -71,10 +70,7 @@ partial class Inbox
                       () => "Only the publishing endpoint can schedule a tevent in its own inbox.");
          this.Log().Debug($"Receiving {tessages.Count} tessage(s), the first {tessages[0].TessageId}");
          var registration = await RegisterInStorageAsync(tessages).caf();
-         //The refusal travels back over the transport as this delivery's failure, with the mark it was refused against: the
-         //sender's sequence-ordered retry redelivers the stream in order, predecessor first. Read in the sender's turn, so no
-         //admission from this sender has moved the mark since the refusal.
-         if(registration.Refused is {} refused) throw new TessageRefusedAwaitingItsPredecessorException(refused, await _storage.GetLastAdmittedSequenceNumberAsync(refused.DeliveryStreamPosition._assert().NotNull().SenderEndpointId).caf());
+         if(registration.RefusedAt is {} mark) throw new TessageRefusedAwaitingItsPredecessorException(tessages[0], mark);
 
          //The dedup shields observers too: observation is dispatched only on a tessage's first registration, never for a redelivery.
          foreach(var (tessage, forObservers) in registration.New) QueueForObserversAndTakeIntoTheHandlingOrder(tessage, forObservers);
@@ -89,16 +85,12 @@ partial class Inbox
             //read for the observers that fails rolls them all back, and the sender can deliver them again after the receiver restarts.
             return await TransactionScopeBX.ExecuteAsync(async () =>
             {
-               var registration = new RegistrationTogether();
-               //performance: each tessage is admitted with statements of its own, a round trip each. On SQL Server on threadripper that
-               //   is 2 to 3 ms a tessage, which decides what a delivery stream gets through (taking-the-sequence-from-committed-rows,
-               //   2026-12-14). Admitting a batch in one command would make it cost little more than admitting one tessage.
-               foreach(var tessage in tessages)
+               var admission = await _storage.SaveIncomingTessagesAsync(tessages).caf();
+               var registration = new RegistrationTogether(admission.RefusedAt);
+               for(var index = tessages.Count - admission.NewTessages; index < tessages.Count; index++)
                {
-                  saving = tessage;
-                  var result = await _storage.SaveIncomingTessageAsync(tessage).caf();
-                  registration.Saved(tessage, result, result == ITessagingSqlLayer.SaveTessageResult.NewTessage ? ForObservers(tessage) : null);
-                  if(result == ITessagingSqlLayer.SaveTessageResult.RefusedAwaitingItsPredecessor) break;
+                  saving = tessages[index];
+                  registration.New.Add((saving, ForObservers(saving)));
                }
                return registration;
             }).caf();
@@ -118,34 +110,10 @@ partial class Inbox
             ? PublisherTevent.Wrapped((ITevent)tessage.DeserializeTessageAndCacheForNextCall())
             : null;
 
-      ///<summary>What saving tessages registered together came to. By construction it is a run of duplicates, then either new<br/>
-      /// tessages to the end or a refusal: each tessage after the first declares the one before it as its predecessor.</summary>
-      sealed class RegistrationTogether
+      sealed class RegistrationTogether(long? refusedAt)
       {
-         readonly List<(TransportTessage.InComing Tessage, IPublisherTevent<ITevent>? ForObservers)> _new = [];
-
-         internal IReadOnlyList<(TransportTessage.InComing Tessage, IPublisherTevent<ITevent>? ForObservers)> New => _new;
-         internal TransportTessage.InComing? Refused { get; private set; }
-
-         internal void Saved(TransportTessage.InComing tessage, ITessagingSqlLayer.SaveTessageResult result, IPublisherTevent<ITevent>? forObservers)
-         {
-            State.Assert(Refused == null);
-            switch(result)
-            {
-               case ITessagingSqlLayer.SaveTessageResult.NewTessage:
-                  _new.Add((tessage, forObservers));
-                  break;
-               case ITessagingSqlLayer.SaveTessageResult.Duplicate:
-                  State.Assert(_new.Count == 0, $"Tessage {tessage.TessageId} is a duplicate, though the inbox has just admitted the one before it.");
-                  break;
-               case ITessagingSqlLayer.SaveTessageResult.RefusedAwaitingItsPredecessor:
-                  State.Assert(_new.Count == 0, $"Tessage {tessage.TessageId} is refused, though the inbox has just admitted the one before it, its declared predecessor.");
-                  Refused = tessage;
-                  break;
-               default:
-                  throw new ArgumentOutOfRangeException(nameof(result), result, null);
-            }
-         }
+         internal long? RefusedAt { get; } = refusedAt;
+         internal List<(TransportTessage.InComing Tessage, IPublisherTevent<ITevent>? ForObservers)> New { get; } = [];
       }
 
       void QueueForObserversAndTakeIntoTheHandlingOrder(TransportTessage.InComing tessage, IPublisherTevent<ITevent>? forObservers)

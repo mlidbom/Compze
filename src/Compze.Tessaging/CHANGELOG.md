@@ -4,6 +4,19 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.59.1-alpha
+
+- **Fewer database round trips for exactly-once delivery.** The receiver admits a batch in one database
+  command and the sender marks it received in one update. No change to ordering, the wire or the tables.
+  - With ten concurrent publishers, durable commits and `HandlingOrder.None`, a pair handled 3.46 times
+    as many tevents per second on SQL Server, 2.65 times as many on PostgreSQL and 1.70 times as many
+    on MySQL in our measurements. With `AsAdmitted` the gains were 10%, 5% and less than 1%.
+  - The sender can publish fewer tevents per second when both endpoints share a database server.
+    Faster delivery competes with publishing for that server. Less work remains queued.
+    A lone tevent took about 0.4 to 0.6 ms longer on MySQL.
+  - If the database rolls back a numbering round or a mark as a deadlock victim, the sender retries
+    the whole operation, logging each retry at Warning. A fifth failed attempt stops the endpoint.
+
 ## 0.59.0-alpha
 
 - **Units of work that publish or send exactly-once tessages to the same receiver commit side by side, and no longer

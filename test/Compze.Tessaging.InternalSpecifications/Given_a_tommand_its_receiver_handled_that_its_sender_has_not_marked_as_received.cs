@@ -66,9 +66,9 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
 
       var receiversInbox = _receiver.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
       await receiversInbox.InitAsync();
-      (await receiversInbox.SaveTessageAsync(tommand.Id, tommandTypeId, serializedTommand,
-                                             new DeliveryStreamPosition(SenderDeclaration.Id, sequenceNumber: 1, predecessorSequenceNumber: 0)))
-        .Must().Be(ITessagingSqlLayer.SaveTessageResult.NewTessage);
+      var position = new DeliveryStreamPosition(SenderDeclaration.Id, sequenceNumber: 1, predecessorSequenceNumber: 0);
+      var batch = new InboxBatch([(tommand.Id, tommandTypeId, serializedTommand, position)]);
+      (await receiversInbox.AdmitAsync(batch)).NewTessages.Must().Be(1);
       (await receiversInbox.MarkAsSucceededAsync(tommand.Id, CancellationToken.None)).Must().Be(1);
    }
 

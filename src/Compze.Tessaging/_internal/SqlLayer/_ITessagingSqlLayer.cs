@@ -18,6 +18,8 @@ interface ITessagingSqlLayer
    /// Each engine's Tessaging SQL package contributes one, as a member of the set: an endpoint without a domain database has none.</summary>
    public interface IDomainDatabaseFailures
    {
+      string Engine { get; }
+
       ///<summary>Whether <paramref name="failure"/>, or a failure it wraps, says the database rolled its transaction back as the victim<br/>
       /// of a deadlock: the same work, run again in a new transaction, can succeed.</summary>
       bool IsDeadlockVictim(Exception failure);
@@ -45,7 +47,9 @@ interface ITessagingSqlLayer
       /// moves it.</summary>
       Task<long> GetDeliveryStreamPredecessorSequenceNumberAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
 
-      Task<MarkAsReceivedResult> MarkAsReceivedAsync(TessageId tessageId, EndpointId endpointId);
+      ///<summary>Marks exactly the acknowledged dispatching rows of <paramref name="endpointId"/> in one update.<br/>
+      /// Returns how many were newly marked. A replacement connection may already have marked some of them.</summary>
+      Task<int> MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId endpointId);
 
       ///<summary>Records the stranded tessage at <paramref name="sequenceNumber"/> in the delivery stream to <paramref name="receiverId"/> as<br/>
       /// received, as the receiver said it is: the receiver admitted it before this endpoint recorded its delivery, and the stranding<br/>
@@ -89,24 +93,6 @@ interface ITessagingSqlLayer
       Task InitAsync();
    }
 
-   public enum MarkAsReceivedResult
-   {
-      Initial,
-      WasAlreadyMarked
-   }
-
-   ///<summary>What inbox admission decided about an arriving tessage — see <see cref="IInboxSqlLayer.SaveTessageAsync"/>.</summary>
-   public enum SaveTessageResult
-   {
-      ///<summary>Admitted: the tessage is the next in its pair's delivery stream and is now registered, awaiting handling.</summary>
-      NewTessage,
-      ///<summary>Already admitted earlier — a redelivery. The sender is acknowledged; nothing is registered or handled again.</summary>
-      Duplicate,
-      ///<summary>Refused: the tessage is ahead of its pair's delivery stream — its predecessor has not been admitted yet.<br/>
-      /// The refusal travels back as the delivery's failure, and the sender's retry redelivers in order.</summary>
-      RefusedAwaitingItsPredecessor
-   }
-
    public interface IInboxSqlLayer : ITommandExecutionSqlLayer
    {
       //todo:urgent: The inbox table has no index on Status, so every query that picks its rows by status reads the whole table:
@@ -119,18 +105,11 @@ interface ITessagingSqlLayer
       //   high-water mark, not by the row, so they look safe to delete; check what else still reads them first
       //   (Magnus, 2026-11-28).
 
-      ///<summary>Inbox admission: atomically admits the tessage iff it is the next in its pair's delivery stream — the pair's<br/>
-      /// admission high-water mark (<see cref="InboxDeliveryStreamAdmissionsSchemaStrings"/>) must equal<br/>
-      /// <paramref name="deliveryStreamPosition"/>'s declared predecessor — registering it durably in the same act.<br/>
-      /// A tessage at or below the high-water mark is a redelivery, reported <see cref="SaveTessageResult.Duplicate"/>; one<br/>
-      /// whose declared predecessor is not the mark is <see cref="SaveTessageResult.RefusedAwaitingItsPredecessor"/>.<br/>
-      /// Advancing the high-water mark and inserting the row commit atomically, so exactly-once in-order admission holds by<br/>
-      /// construction.</summary>
-      Task<SaveTessageResult> SaveTessageAsync(TessageId tessageId, TypeId typeId, string serializedTessage, DeliveryStreamPosition deliveryStreamPosition);
-
-      ///<summary>The pair's admission high-water mark: the sequence number of the last tessage admitted from<br/>
-      /// <paramref name="senderEndpointId"/>'s delivery stream, 0 before the first.</summary>
-      Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken);
+      ///<summary>In one command, lock the sender's high-water mark, admit the new suffix of <paramref name="batch"/> and<br/>
+      /// advance to its last position. First contact starts at zero. A replay or a refusal leaves the mark unchanged.<br/>
+      /// Insert in stream order so recovery by generated id preserves that order. Check the result with<br/>
+      /// <see cref="InboxBatch.VerifyAdmission"/> before committing.</summary>
+      Task<InboxBatch.Admission> AdmitAsync(InboxBatch batch);
 
       ///<summary>Opens the endpoint's stream to itself, unless it is open already: the endpoint's own row of the admissions table<br/>
       /// (<see cref="InboxDeliveryStreamAdmissionsSchemaStrings"/>), with nothing admitted yet. Run at the inbox's start, while<br/>
@@ -424,7 +403,7 @@ interface ITessagingSqlLayer
    ///<summary>The inbox's per-sender admission high-water marks: one row per sender peer, holding the sequence number of the<br/>
    /// last tessage admitted from that pair's delivery stream. The inbox admits a tessage exactly when the mark equals<br/>
    /// the tessage's declared predecessor (see <see cref="DeliveryStreamPosition"/>), first contact starting from a declared<br/>
-   /// predecessor of 0 — see <see cref="IInboxSqlLayer.SaveTessageAsync"/>.</summary>
+   /// predecessor of 0 — see <see cref="IInboxSqlLayer.AdmitAsync"/>.</summary>
    public static class InboxDeliveryStreamAdmissionsSchemaStrings
    {
       public const string SenderEndpointId = nameof(SenderEndpointId);

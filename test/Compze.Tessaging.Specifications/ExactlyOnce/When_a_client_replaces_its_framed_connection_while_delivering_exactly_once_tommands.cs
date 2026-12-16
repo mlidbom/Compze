@@ -1,7 +1,5 @@
-using System.Text.Json;
 using Compze.DependencyInjection;
 using Compze.Must;
-using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Specifications.FramedConnections;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
@@ -20,18 +18,16 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 /// could not reach the receiver's machine.</remarks>
 public abstract class When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands() : ExactlyOnceSenderAndReceiverSpecification(receiversRetryPolicy: null)
 {
-   const byte ExactlyOnceTessages = 1;
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
    readonly CancellationTokenSource _patience = new();
    readonly Guid _clientInstance = Guid.NewGuid();
-   readonly EndpointId _theHandPlayedSendersId = new(Guid.NewGuid());
    readonly NumberedExactlyOnceTommand _firstTommand = new(1);
    readonly NumberedExactlyOnceTommand _secondTommand = new(2);
    readonly List<(ulong Id, byte Outcome)> _outcomesOnTheReplacement = [];
-   HandPlayedClientConnection _replacedConnection = null!;
-   HandPlayedClientConnection _replacement = null!;
-   string _tommandTypeId = null!;
+   HandPlayedClientConnection? _replacedConnection;
+   HandPlayedClientConnection? _replacement;
+   ExactlyOnceTommandFrames _frames = null!;
 
    protected CancellationToken Patience => _patience.Token;
 
@@ -40,12 +36,12 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
 
    ///<summary>The whole request frame of the first tommand, sent as exchange 1 of a connection: the first of its sender's<br/>
    /// delivery stream.</summary>
-   protected ReadOnlyMemory<byte> FrameOfTheFirstTommand => FrameOf(_firstTommand, exchangeId: 1, sequenceNumber: 1);
+   protected ReadOnlyMemory<byte> FrameOfTheFirstTommand => _frames.Batch(1, 1, 0, _firstTommand);
 
    protected override async Task InitializeAsyncInternal()
    {
       await StartHostAsync();
-      _tommandTypeId = Receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(NumberedExactlyOnceTommand)).CanonicalString;
+      _frames = new ExactlyOnceTommandFrames(Receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(NumberedExactlyOnceTommand)).CanonicalString);
 
       _patience.CancelAfter(TimeSpan.FromSeconds(30));
       _replacedConnection = await HandPlayedClientConnection.OpenToAsync(Receiver.Address!, Patience);
@@ -56,7 +52,7 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
       await _replacement.IntroduceAndBeAcceptedAsync(_clientInstance, connectionNumber: 2, Patience);
       await _replacement.Stream.WriteAsync(FrameOfTheFirstTommand, Patience);
       _outcomesOnTheReplacement.Add(await _replacement.ReadOutcomeAsync(Patience));
-      await _replacement.Stream.WriteAsync(FrameOf(_secondTommand, exchangeId: 2, sequenceNumber: 2), Patience);
+      await _replacement.Stream.WriteAsync(_frames.Batch(2, 2, 1, _secondTommand), Patience);
       _outcomesOnTheReplacement.Add(await _replacement.ReadOutcomeAsync(Patience));
 
       //The receiver handles its exactly-once tessages in the order it admitted them, so a first tommand admitted twice
@@ -71,20 +67,6 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
       await base.DisposeAsyncInternal();
       _patience.Dispose();
    }
-
-   byte[] FrameOf(NumberedExactlyOnceTommand tommand, ulong exchangeId, long sequenceNumber) =>
-      FramedConnectionWire.Frame(FramedConnectionWire.RequestFrame, ExactlyOnceTessages, exchangeId, writer =>
-      {
-         writer.Write((ushort)0);
-         FramedConnectionWire.WriteString(writer, _theHandPlayedSendersId.Value.ToString());
-         writer.Write(1);
-         FramedConnectionWire.WriteString(writer, tommand.Id.Value.ToString());
-         FramedConnectionWire.WriteString(writer, _tommandTypeId);
-         FramedConnectionWire.WriteString(writer, nameof(NumberedExactlyOnceTommand));
-         FramedConnectionWire.WriteString(writer, JsonSerializer.Serialize(tommand));
-         writer.Write(sequenceNumber);
-         writer.Write(sequenceNumber - 1);
-      });
 
    public class after_the_receiver_handled_the_first_tommand_and_the_client_never_read_its_acknowledgement : When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands
    {

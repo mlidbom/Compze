@@ -203,18 +203,22 @@ public partial class When_forced_stop_races_an_inbox_failure
    {
       var body = endpoint.ServiceLocator.Resolve<ITessagingSerializer>().SerializeTessage(tommand);
       var type = endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
-      (await sql.SaveTessageAsync(tommand.Id, type, body, new DeliveryStreamPosition(sender, sequence, sequence - 1)))
-         .Must().Be(ITessagingSqlLayer.SaveTessageResult.NewTessage);
+      var position = new DeliveryStreamPosition(sender, sequence, sequence - 1);
+      var batch = new InboxBatch([(tommand.Id, type, body, position)]);
+      (await sql.AdmitAsync(batch)).NewTessages.Must().Be(1);
    }
 
    sealed class FailureWhoseMessageWaits(TaskCompletionSource reading, ManualResetEventSlim release) : Exception
    {
+      readonly TaskCompletionSource _reading = reading;
+      readonly ManualResetEventSlim _release = release;
+
       public override string Message
       {
          get
          {
-            reading.TrySetResult();
-            if(!release.Wait(Patience)) throw new TimeoutException("Timed out reading the failed try.");
+            _reading.TrySetResult();
+            if(!_release.Wait(Patience)) throw new TimeoutException("Timed out reading the failed try.");
             return "Failed before the stop.";
          }
       }
@@ -232,7 +236,7 @@ public partial class When_forced_stop_races_an_inbox_failure
       internal TaskCompletionSource Recorded { get; } = NewSignal();
       internal ConcurrentQueue<TessageId> Handled { get; } = new();
       internal TaskCompletionSource BothHandled { get; } = NewSignal();
-      protected override RetryPolicy? RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
+      protected override RetryPolicy RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
          handle.ForTommand(async (MyExactlyOnceTommandWhoseHandlerKeepsFailing tommand, IUnitOfWorkResolver work, CancellationToken token) =>
