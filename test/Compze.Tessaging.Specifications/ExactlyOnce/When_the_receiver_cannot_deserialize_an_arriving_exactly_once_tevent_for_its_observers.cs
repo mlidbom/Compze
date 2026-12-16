@@ -14,7 +14,7 @@ public class When_the_receiver_cannot_deserialize_an_arriving_exactly_once_teven
    TaskStatus _receiversStoppedTaskStatus;
    IReadOnlyList<string> _messagesOfWhatStoppedTheReceiver = [];
    IReadOnlyList<int> _teventsHandledBeforeTheRestart = [];
-   NumberedExactlyOnceTevent _first = null!;
+   NumberedExactlyOnceTevent _second = null!;
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -23,10 +23,9 @@ public class When_the_receiver_cannot_deserialize_an_arriving_exactly_once_teven
       //the first to deserialize the tevents published from now on.
       await SendAsync(1);
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
-      _first = NumberedExactlyOnceTevent.WhoseFirstDeserializationFails(1);
-      //In one unit of work, so that the second is in the Sender's outbox before the first can stop the Receiver, and the host
-      //with it.
-      await PublishInOneUnitOfWorkAsync(_first, new NumberedExactlyOnceTevent(2));
+      _second = NumberedExactlyOnceTevent.WhoseFirstDeserializationFails(2);
+      //The whole batch must roll back, including the first tevent which the observer could read.
+      await PublishInOneUnitOfWorkAsync(new NumberedExactlyOnceTevent(1), _second);
       await AwaitTheReceiverStoppingOrAsync(() => HandledTeventNumbers.Contains(2), Patience);
 
       _receiversStoppedTaskStatus = Receiver.Stopped.Status;
@@ -43,7 +42,7 @@ public class When_the_receiver_cannot_deserialize_an_arriving_exactly_once_teven
    [PCT] public void the_receivers_Stopped_task_faults() => _receiversStoppedTaskStatus.Must().Be(TaskStatus.Faulted);
 
    [PCT] public void the_fault_identifies_the_tevent_the_receiver_could_not_register() =>
-      _messagesOfWhatStoppedTheReceiver.Must().Satisfy(messages => messages.Any(it => it.ContainsOrdinal("could not register") && it.ContainsOrdinal(_first.Id.ToString())));
+      _messagesOfWhatStoppedTheReceiver.Must().Satisfy(messages => messages.Any(it => it.ContainsOrdinal("could not register") && it.ContainsOrdinal(_second.Id.ToString())));
 
    [PCT] public void the_fault_carries_the_failure() =>
       _messagesOfWhatStoppedTheReceiver.Must().Satisfy(messages => messages.Any(it => it.ContainsOrdinal("Intentional failure of the first deserialization")));
