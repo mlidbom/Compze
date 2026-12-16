@@ -87,6 +87,19 @@ public class CounterLockStudyMeasurements : UniversalTestBase
       if(CompzeEnvironment.IsGithubAction) Assert.Skip("A measurement on this machine's servers: CI's DbPool service lends no databases of a chosen durability.");
       for(var index = 0; index < pairs; index++) _pairs.Add(new SenderAndReceiver(receiversHandlingOrder, durability));
       await Task.WhenAll(_pairs.Select(it => it.StartAsync()));
+      if(!_processIsWarm) await WarmUpTheProcessAsync();
+   }
+
+   ///<summary>Whether a fact in this process has warmed it up: <see cref="WarmUpTheProcessAsync"/>.</summary>
+   static bool _processIsWarm;
+
+   ///<summary>Has the first pair transmit a round of tevents before the first fact in the process measures anything: the facts run in an<br/>
+   /// order of xUnit's that differs between builds, and the first in a process measured its receiver's tries up to a third slower,<br/>
+   /// a tenth of a round of warmup or not, as the runtime still compiled the code it runs.</summary>
+   async Task WarmUpTheProcessAsync()
+   {
+      await _pairs[0].TransmitAndAwaitTheirHandlingAsync(TessageKind.Tevent, tessages: 1000, unitsOfWorkAtOnce: 10);
+      _processIsWarm = true;
    }
 
    static void Report(string measured) => TestContext.Current.TestOutputHelper!.WriteLine($"MEASURED|{TestEnv.SqlLayer}|{measured}");
