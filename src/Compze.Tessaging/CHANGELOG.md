@@ -4,11 +4,13 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.60.0-alpha
+## 0.60.1-alpha
 
 - **Independent at-least-once tommands can record their results concurrently.** A slow local handler of
   one result could make unrelated journal steps queue with database connections in hand, exhausting
   the pool. Steps now share the lock that prevents a change of runner until they commit.
+
+## 0.60.0-alpha
 
 - **An endpoint can add members to typermedia results and existing tevents.** Clients and subscribers skip
   members they don't know, including on best-effort delivery and when the inbox retries an exactly-once tevent.
