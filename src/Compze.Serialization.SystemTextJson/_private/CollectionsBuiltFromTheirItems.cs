@@ -17,9 +17,9 @@ namespace Compze.Serialization.SystemTextJson._private;
 /// <see cref="ImmutableValueEqualityList{T}"/>, and System.Text.Json knows no way to add to a <see cref="ConcurrentBag{T}"/>: it refuses to<br/>
 /// read them. A stack enumerates its items top first, so adding them in that order builds it upside down: System.Text.Json reads a stack back<br/>
 /// reversed, with no error.</remarks>
-///<remarks>Each item is written and read as the collection's item type, with the polymorphism of Compze's options, as an array's items are.<br/>
-/// Each is written in a serialization of its own, and all are read in one: a <see cref="RefusedValue"/> within is thrown again within the<br/>
-/// collection, so that its message names the path from the root of the document.</remarks>
+///<remarks>Each item of a sequence is written and read on its own, with the polymorphism of Compze's options. Reading the whole sequence<br/>
+/// as an array of its item type would read a sequence of bytes as a Base64 string, though it was written as an array of numbers.<br/>
+/// A <see cref="RefusedValue"/> within an item is thrown again with its index so its message gives the path from the root of the document.</remarks>
 sealed class CollectionsBuiltFromTheirItems : JsonConverterFactory
 {
    ///<summary>For each generic type definition of a collection this converts, the generic method that makes the converter of a type constructed from it,<br/>
@@ -45,8 +45,8 @@ sealed class CollectionsBuiltFromTheirItems : JsonConverterFactory
 
    static MethodInfo TheMethod(string name) => typeof(CollectionsBuiltFromTheirItems).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic)!;
 
-   static JsonConverter ImmutableValueEqualityListOf<TItem>() => new ItemsInAJsonArray<ImmutableValueEqualityList<TItem>, TItem>(items => ImmutableValueEqualityList.Create(items));
-   static JsonConverter ReadOnlyCollectionOf<TItem>() => new ItemsInAJsonArray<ReadOnlyCollection<TItem>, TItem>(items => new ReadOnlyCollection<TItem>(items));
+   static JsonConverter ImmutableValueEqualityListOf<TItem>() => new ItemsInAJsonArray<ImmutableValueEqualityList<TItem>, TItem>(items => items.ToImmutableValueEqualityList());
+   static JsonConverter ReadOnlyCollectionOf<TItem>() => new ItemsInAJsonArray<ReadOnlyCollection<TItem>, TItem>(items => items.AsReadOnly());
    static JsonConverter ReadOnlyObservableCollectionOf<TItem>() => new ItemsInAJsonArray<ReadOnlyObservableCollection<TItem>, TItem>(items => new ReadOnlyObservableCollection<TItem>(new ObservableCollection<TItem>(items)));
    static JsonConverter ReadOnlySetOf<TItem>() => new ItemsInAJsonArray<ReadOnlySet<TItem>, TItem>(items => new ReadOnlySet<TItem>(new HashSet<TItem>(items)));
    static JsonConverter ConcurrentBagOf<TItem>() => new ItemsInAJsonArray<ConcurrentBag<TItem>, TItem>(items => new ConcurrentBag<TItem>(items));
@@ -59,16 +59,22 @@ sealed class CollectionsBuiltFromTheirItems : JsonConverterFactory
    /// building it from the items of that array.</summary>
    sealed class ItemsInAJsonArray<TCollection, TItem> : JsonConverter<TCollection> where TCollection : IEnumerable<TItem>
    {
-      readonly Func<TItem[], TCollection> _buildFromItsItems;
+      readonly Func<List<TItem>, TCollection> _buildFromItsItems;
 
-      internal ItemsInAJsonArray(Func<TItem[], TCollection> buildFromItsItems) => _buildFromItsItems = buildFromItsItems;
+      internal ItemsInAJsonArray(Func<List<TItem>, TCollection> buildFromItsItems) => _buildFromItsItems = buildFromItsItems;
 
       public override TCollection Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
       {
-         TItem[] items;
-         try { items = JsonSerializer.Deserialize<TItem[]>(ref reader, options)!; } //Not null: System.Text.Json reads a null itself, never calling a converter that doesn't handle nulls.
-         catch(RefusedValue nested) { throw nested.Within(""); }
-         return _buildFromItsItems(items);
+         if(reader.TokenType != JsonTokenType.StartArray) throw new JsonException();
+         var items = new List<TItem>();
+         while(reader.Read())
+         {
+            if(reader.TokenType == JsonTokenType.EndArray) return _buildFromItsItems(items);
+            try { items.Add(JsonSerializer.Deserialize<TItem>(ref reader, options)!); }
+            catch(RefusedValue nested) { throw nested.Within(ItemPath(items.Count)); }
+         }
+
+         throw new JsonException();
       }
 
       public override void Write(Utf8JsonWriter writer, TCollection value, JsonSerializerOptions options)
@@ -78,12 +84,14 @@ sealed class CollectionsBuiltFromTheirItems : JsonConverterFactory
          foreach(var item in value)
          {
             try { JsonSerializer.Serialize(writer, item, options); }
-            catch(RefusedValue nested) { throw nested.Within(string.Create(CultureInfo.InvariantCulture, $"[{index}]")); }
+            catch(RefusedValue nested) { throw nested.Within(ItemPath(index)); }
             index++;
          }
 
          writer.WriteEndArray();
       }
+
+      static string ItemPath(int index) => string.Create(CultureInfo.InvariantCulture, $"[{index}]");
    }
 
    ///<summary>Writes a <see cref="ReadOnlyDictionary{TKey,TValue}"/> as the <see cref="Dictionary{TKey,TValue}"/> of its entries, and reads it<br/>

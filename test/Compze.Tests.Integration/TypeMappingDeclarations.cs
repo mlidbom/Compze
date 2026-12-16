@@ -18,6 +18,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
          .Map<Serialization.When_a_document_holds_a_union.Manifest>("2bf13c90-ba04-4690-a6f5-ccfb87156afb")
          .Map<Serialization.When_a_document_holds_a_union.QuantityOrText>("09cb9345-658a-4dfd-97fb-4b6a326ee2b9")
          .MapOpenGeneric(typeof(Serialization.When_a_document_holds_a_union.Box<>), "35763733-6402-4df4-b838-c91c26132f60")
+         .Map<Serialization.When_a_document_holds_collections_of_bytes.Document>("1196ffb6-1af6-47ef-9535-80dc91f45cc0")
          .Map<Serialization.Delivery>("214df222-f520-42bb-bf0f-94d57cc7a724")
          .Map<Serialization.Novel>("8c15b623-a7af-4799-8951-df451a9c0374")
          .MapOpenGeneric(typeof(Serialization.Crate<>), Serialization.Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database.CrateTypeGuid)
