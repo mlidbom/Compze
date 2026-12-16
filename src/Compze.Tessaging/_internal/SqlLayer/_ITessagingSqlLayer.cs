@@ -18,6 +18,8 @@ interface ITessagingSqlLayer
    /// Each engine's Tessaging SQL package contributes one, as a member of the set: an endpoint without a domain database has none.</summary>
    public interface IDomainDatabaseFailures
    {
+      string Engine { get; }
+
       ///<summary>Whether <paramref name="failure"/>, or a failure it wraps, says the database rolled its transaction back as the victim<br/>
       /// of a deadlock: the same work, run again in a new transaction, can succeed.</summary>
       bool IsDeadlockVictim(Exception failure);

@@ -210,12 +210,15 @@ public partial class When_forced_stop_races_an_inbox_failure
 
    sealed class FailureWhoseMessageWaits(TaskCompletionSource reading, ManualResetEventSlim release) : Exception
    {
+      readonly TaskCompletionSource _reading = reading;
+      readonly ManualResetEventSlim _release = release;
+
       public override string Message
       {
          get
          {
-            reading.TrySetResult();
-            if(!release.Wait(Patience)) throw new TimeoutException("Timed out reading the failed try.");
+            _reading.TrySetResult();
+            if(!_release.Wait(Patience)) throw new TimeoutException("Timed out reading the failed try.");
             return "Failed before the stop.";
          }
       }

@@ -88,13 +88,18 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
       await _connectionFactory.UseCommandAsync(
          async command =>
          {
+            //An IN list can scan the receiver's index, locking even the unnumbered rows a round is updating.
+            //Drive one lookup of the whole primary key per acknowledged id, in the batch's order.
+            var ids = Enumerable.Range(0, tessageIds.Count).Select(index => $"SELECT @{DispatchingTable.TessageId}_{index} AS TessageId");
             command.SetCommandText(
                        $"""
-                        UPDATE {_tables.OutboxTessageDispatching}
-                            SET {DispatchingTable.IsReceived} = 1
-                        WHERE {DispatchingTable.TessageId} IN ({TessageIdParameterList(tessageIds.Count)})
-                          AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
-                          AND {DispatchingTable.IsReceived} = 0
+                        UPDATE ({string.Join(" UNION ALL ", ids)}) AS batch
+                        STRAIGHT_JOIN {_tables.OutboxTessageDispatching} AS d FORCE INDEX (PRIMARY)
+                                   ON d.{DispatchingTable.TessageId} = batch.TessageId
+                                  AND d.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                            SET d.{DispatchingTable.IsReceived} = 1
+                        WHERE d.{DispatchingTable.IsReceived} = 0
+                          AND d.{DispatchingTable.DeliveryStreamSequenceNumber} IS NOT NULL
                         """)
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value);
             tessageIds.ForEach((tessageId, index) => command.AddParameter($"{DispatchingTable.TessageId}_{index}", tessageId.Value));

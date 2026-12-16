@@ -65,3 +65,56 @@ sender from overtaking one another. The database guard and unique keys protect d
 - **Replacement.** A new process of the receiver recovers the same inbox. A successor with a different endpoint
   id cannot take over a bound tommand. Neither endpoint discovers a new route as part of marking or admission.
   Numbering, handling order, retries, permanent failures and the stream to the endpoint itself stay as they are.
+
+## How each database applies the rule
+
+The three adapters get the same `InboxBatch`. It validates the sender, the head and every link. Given the
+mark the command locked and the number of inserted rows, `VerifyAdmission` applies the predecessor rule to
+each position and checks that count inside the transaction. Only the new suffix is read for observers and
+queued for handling. Type ids are interned before taking the command's connection, as for a single tessage.
+
+| Engine | One admission command | One marking update |
+|---|---|---|
+| SQL Server | Lock the mark or its key range on first contact. Insert the new rows from `OPENJSON` in sequence order. | Join `OPENJSON` of the acknowledged ids and seek the dispatching rows. The command text stays the same at every batch size. |
+| PostgreSQL | One statement. Lock the previous mark, advance with a conditional upsert, and join its `RETURNING` row to the three arrays of ids, types and bodies. Insert in array order. | Match the ids with `ANY` of a UUID array. |
+| MySQL | Lock the mark, opening it at zero on first contact. Insert the new rows from a parameterized derived table in sequence order and advance under the same lock. Check the counts of both writes. | Match the ids with a parameter list. |
+
+SQL Server and MySQL send several statements in one admission command. The wire, schema and public API
+stay the same. A repeated mark logs the count already marked and the batch ids. The command need not
+identify which rows a competing connection marked first.
+
+The order that matters on restart is the order of the generated ids. Each insert explicitly orders the
+rows by position. SQL Server [assigns identity values in the select's order](https://learn.microsoft.com/en-us/sql/t-sql/statements/insert-transact-sql?view=sql-server-ver17).
+PostgreSQL [applies the sequence to the ordered result](https://www.postgresql.org/message-id/29386.1528813619%40sss.pgh.pa.us).
+InnoDB [assigns increasing values as the insert proceeds](https://dev.mysql.com/doc/refman/8.4/en/innodb-auto-increment-handling.html).
+Other senders can have ids between these without changing this pair's order.
+
+## What the specifications exercise
+
+- The public receiver gets a batch ahead of its predecessor, then the missing run, a full replay and a
+  partial replay. A gap is refused until the head declares the actual mark. Only the expected tommands run.
+- A connected client delivers 100 tommands and disconnects after acknowledgement. The receiver stops
+  during the second handler. It recovers the 99 unhandled tommands in order with no sender to redeliver.
+- Reading the second observed tevent fails after the first was readable. Both return after restart, once
+  each, in order, for both handlers and observers.
+- The existing delivery specifications stop the exchange before receipt, after receipt, before and
+  after the sender's mark. They also cover a lost answer, a changed advertisement and the batch caps.
+
+## Comparing the builds
+
+Threadripper ran both endpoints and its own database servers. Debug builds, Microsoft DI, named pipes.
+The [rounds study](taking-a-pairs-sequence-from-its-committed-rows.md) supplied the ten facts, and the
+[batching study](delivering-a-pairs-waiting-tessages-in-batches.md) the backlog.
+
+- Main with probes is `a3ea2c6b6` on `one-statement-per-batch-measurements`. The same probes on the change
+  at `3d5db4d5f` are `779c544de` on `one-statement-per-batch-measured`. Neither set of probes ships.
+- Each engine, fact and durability ran separately in a fresh test process, with a warmup of 1,000 tevents
+  at ten units of work at once, followed by a tenth of the throughput round. One round is 2,000 tevents,
+  or 600 on durable MySQL, divided evenly across the pairs. Each publishing unit of work sends one tevent.
+  A backlog is a separate case with 10 to warm up and 500 in one unit of work, timed from commit until
+  the last handler, with `HandlingOrder.None`. Latency is the median of 50 lone tevents after warming up
+  with 20, each published once its predecessor was handled.
+- Reproduce one case on either measurement branch with
+  `C-Test -NoBuild -Filter 'FullyQualifiedName~CounterLockStudyMeasurements.TenAtOnce__None__Full' -Combinations 'MsSql:Microsoft:NamedPipes' -ShowOutput`
+  after `C-Build`. Replace the fact with `Backlog`, `TenAtOnce`, `OneAfterAnother`, `FourPairs` or `Alone`
+  and append `__Full` or `__Fastest`. The other engines are `PgSql` and `MySql`.

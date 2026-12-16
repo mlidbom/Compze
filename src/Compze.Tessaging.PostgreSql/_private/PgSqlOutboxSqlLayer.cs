@@ -103,6 +103,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                             SET {DispatchingTable.IsReceived} = true
                         WHERE {DispatchingTable.TessageId} = ANY(@Ids)
                           AND {DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                          AND {DispatchingTable.DeliveryStreamSequenceNumber} IS NOT NULL
                           AND {DispatchingTable.IsReceived} = false
                         """)
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value);

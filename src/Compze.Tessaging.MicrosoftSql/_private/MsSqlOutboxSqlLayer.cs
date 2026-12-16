@@ -92,10 +92,11 @@ partial class MsSqlOutboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlS
                                            UPDATE d
                                                SET d.{DispatchingTable.IsReceived} = 1
                                            FROM OPENJSON(@Ids) WITH (TessageId uniqueidentifier '$') ids
-                                           INNER JOIN {_tables.OutboxTessageDispatching} d WITH (FORCESEEK)
+                                           INNER LOOP JOIN {_tables.OutboxTessageDispatching} d WITH (FORCESEEK, INDEX(PK_{_tables.OutboxTessageDispatching}))
                                                    ON d.{DispatchingTable.TessageId} = ids.TessageId
                                                   AND d.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
                                            WHERE d.{DispatchingTable.IsReceived} = 0
+                                             AND d.{DispatchingTable.DeliveryStreamSequenceNumber} IS NOT NULL
                                            """)
                                        .AddNVarcharMaxParameter("Ids", System.Text.Json.JsonSerializer.Serialize(tessageIds.Select(it => it.Value)))
                                        .AddParameter(DispatchingTable.EndpointId, endpointId.Value)

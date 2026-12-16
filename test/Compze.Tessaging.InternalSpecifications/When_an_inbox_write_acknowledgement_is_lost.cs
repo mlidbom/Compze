@@ -105,7 +105,6 @@ public class When_an_inbox_write_acknowledgement_is_lost
          }
       }
       await administration.StopAsync();
-      await inbox.DisposeAsync();
       if(lost != LostAcknowledgement.Handling)
       {
          var stopped = await host.AwaitFatalStopOfAsync(endpoint, Patience); //Awaited, so disposing the host doesn't throw it.
@@ -121,6 +120,8 @@ public class When_an_inbox_write_acknowledgement_is_lost
    {
       public static string Name => "LostInboxReply";
       public static EndpointId Id { get; } = new(Guid.Parse("2ba3a555-240e-4e31-bf76-26e5d69324bf"));
+      readonly TessageId _head = head;
+      readonly bool _loseHandlingAcknowledgement = loseHandlingAcknowledgement;
       int _headAttempts;
       internal ConcurrentQueue<TessageId> Commits { get; } = new();
       internal TaskCompletionSource TwoCommits { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -130,9 +131,9 @@ public class When_an_inbox_write_acknowledgement_is_lost
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) =>
          handle.ForTommand((MyExactlyOnceTommandWhoseHandlerKeepsFailing tommand, IUnitOfWorkResolver work) =>
          {
-            if(tommand.Id == head && Interlocked.Increment(ref _headAttempts) == 1)
+            if(tommand.Id == _head && Interlocked.Increment(ref _headAttempts) == 1)
             {
-               if(!loseHandlingAcknowledgement) throw new InvalidOperationException("The first try failed.");
+               if(!_loseHandlingAcknowledgement) throw new InvalidOperationException("The first try failed.");
                work.Resolve<FailAfterCommit>();
             }
             work.OnCommittedSuccessfully(() =>
@@ -153,6 +154,8 @@ public class When_an_inbox_write_acknowledgement_is_lost
    //acknowledgements to the engine is interrupted, at boundaries that a transport timing test cannot locate.
    sealed class StorageWithAcknowledgements(Inbox.ITessageStorage inner, LostAcknowledgement lost) : Inbox.ITessageStorage
    {
+      readonly Inbox.ITessageStorage _inner = inner;
+      readonly LostAcknowledgement _lost = lost;
       internal TaskCompletionSource MarkCommitted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal TaskCompletionSource LoseMarkAcknowledgement { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
       internal ConcurrentQueue<TessageId> Claims { get; } = new();
@@ -160,30 +163,30 @@ public class When_an_inbox_write_acknowledgement_is_lost
       public Task<bool> TryClaimForHandlingAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken)
       {
          Claims.Enqueue(tessage.TessageId);
-         return inner.TryClaimForHandlingAsync(tessage, cancellationToken);
+         return _inner.TryClaimForHandlingAsync(tessage, cancellationToken);
       }
       public async Task<bool> TryRecordFailedTryAsync(TransportTessage.InComing tessage, HandlingFailure failure, TimeSpan failingTime, CancellationToken cancellationToken)
       {
-         var recorded = await inner.TryRecordFailedTryAsync(tessage, failure, failingTime, cancellationToken);
+         var recorded = await _inner.TryRecordFailedTryAsync(tessage, failure, failingTime, cancellationToken);
          FailedTryResults.Enqueue(recorded);
-         if(lost == LostAcknowledgement.FailedTry) throw new IOException("Failed-try acknowledgement lost.");
+         if(_lost == LostAcknowledgement.FailedTry) throw new IOException("Failed-try acknowledgement lost.");
          return recorded;
       }
       public async Task<DateTime> MarkAsFailedAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken)
       {
-         var markedAt = await inner.MarkAsFailedAsync(tessage, cancellationToken);
-         if(lost != LostAcknowledgement.FailedMark) return markedAt;
+         var markedAt = await _inner.MarkAsFailedAsync(tessage, cancellationToken);
+         if(_lost != LostAcknowledgement.FailedMark) return markedAt;
          MarkCommitted.SetResult();
          await LoseMarkAcknowledgement.Task.WaitAsync(Patience, CancellationToken.None);
          throw new IOException("Terminal-mark acknowledgement lost.");
       }
-      public Task StartAsync() => inner.StartAsync();
-      public Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.InComing> tessages) => inner.SaveIncomingTessagesAsync(tessages);
-      public void SaveTessageSentToItself(TransportTessage.InComing tessage) => inner.SaveTessageSentToItself(tessage);
-      public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage) => inner.SaveTessageSentToItselfAsync(tessage);
-      public Task MarkAsSucceededAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => inner.MarkAsSucceededAsync(tessage, cancellationToken);
-      public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken) => inner.GetUnHandledTessagesAsync(cancellationToken);
-      public Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) => inner.GetFailedTessagesAsync(query, cancellationToken);
-      public Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId id, CancellationToken cancellationToken) => inner.TryMarkForRetryAsync(id, cancellationToken);
+      public Task StartAsync() => _inner.StartAsync();
+      public Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.InComing> tessages) => _inner.SaveIncomingTessagesAsync(tessages);
+      public void SaveTessageSentToItself(TransportTessage.InComing tessage) => _inner.SaveTessageSentToItself(tessage);
+      public Task SaveTessageSentToItselfAsync(TransportTessage.InComing tessage) => _inner.SaveTessageSentToItselfAsync(tessage);
+      public Task MarkAsSucceededAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken) => _inner.MarkAsSucceededAsync(tessage, cancellationToken);
+      public Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken) => _inner.GetUnHandledTessagesAsync(cancellationToken);
+      public Task<IReadOnlyList<ITessagingSqlLayer.FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken) => _inner.GetFailedTessagesAsync(query, cancellationToken);
+      public Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId id, CancellationToken cancellationToken) => _inner.TryMarkForRetryAsync(id, cancellationToken);
    }
 }

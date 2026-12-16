@@ -314,13 +314,12 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
   per destination, never looking past it until it is delivered and acknowledged.
 - **The sender delivers what waits in one exchange.** An exchange carries the run of consecutive sequence
   numbers at the head of the queue, up to 100 tessages or a million characters of their bodies, and always at
-  least the head: a batch. A sequence number not yet queued ends the run, as when a unit of work committed before
-  another but runs its commit hooks after it. There is no timer: a tessage that finds the stream free goes
-  alone, at once, and under load a batch holds what arrived while the previous exchange was in flight. The head
-  declares the predecessor its rows name, below; each tessage after it declares the one before it, since no row
-  lies between consecutive sequence numbers. Once the receiver acknowledges the batch, the sender marks it
-  received in one transaction. Pipelining, several exchanges in flight, is deliberately not implemented: a batch
-  gets a stream's waiting tessages through in one round trip without it
+  least the head. A gap ends the batch, for example when a numbered row was stranded.
+  A tessage that finds the stream free goes alone at once. Under load a batch holds what arrived during the
+  previous exchange. The head declares the predecessor its rows identify. Each later tessage declares the
+  one before it, since no row lies between consecutive sequence numbers. Once the receiver acknowledges
+  the batch, the sender marks its ids received for that receiver in one update. A batch carries the waiting tessages
+  in one round trip without requiring several exchanges in flight
   ([the design study](WIP/delivering-a-pairs-waiting-tessages-in-batches.md)).
 - **The receiver's inbox admits only in stream order.** Each delivery attempt declares its predecessor —
   the pair's previous still-deliverable-or-received stream member, freshly computed from the sender's durable
@@ -329,10 +328,10 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
   crossed exactly when the rows say it is real. The inbox admits a tessage iff the pair's admission high-water
   mark equals that declared predecessor; a tessage at or below the mark is acknowledged as a redelivered
   duplicate, and anything else is refused back into the sender's retry, which heals the stream by leading
-  with the missing predecessor. No sender-side path — a commit hook racing the recovery backlog load, a
-  restarted process, anything — can make the receiver register out of order. The inbox applies the rule to each
-  tessage of a batch in order, in one transaction, so by construction it admits a batch whole, apart from a run of
-  duplicates at its start, or refuses it whole: once one tessage is admitted, the next declares it.
+  with the missing predecessor. The inbox checks every link, then [admits the new suffix in one database
+  command](WIP/one-statement-per-batch.md). Once one tessage is admitted, the next declares it. So it either
+  admits the whole batch apart from duplicates at its start or refuses it whole. The new rows and the advance
+  of the mark commit together.
   A refusal tells the sender the mark it was refused against. A mark above the predecessor the sender declared
   names a tessage the receiver admitted that the sender stranded before it recorded the delivery: its answer was
   lost to a crash or a broken connection, and the receiver came back with an advertisement that no longer takes its
