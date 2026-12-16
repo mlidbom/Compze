@@ -4,10 +4,13 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.11.0-alpha
+## 0.11.1-alpha
 
 - **Exactly-once delivery in batches** uses one PostgreSQL command to admit the batch and one update
   to mark it received. The existing inbox and outbox tables need no changes.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.59.1-alpha (was 0.59.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.11.0-alpha
 
 - **Breaking: the outbox's dispatching table changes,** for the sending endpoint to give committed tessages their places in
   their receivers' delivery streams (see Compze.Tessaging's changelog). Its `DeliveryStreamSequenceNumber` column allows
