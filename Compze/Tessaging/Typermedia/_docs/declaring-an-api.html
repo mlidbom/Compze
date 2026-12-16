@@ -133,6 +133,10 @@ is a non-transactional tommand: its handler sends an email, which no transaction
 see <a href="#serving-the-api">Serving the API</a>.</p>
 <p>A resource crosses between endpoints serialized, so its state is properties the serializer can set, as in the
 tessages above. Its links and forms can be methods, which create them from that state.</p>
+<p>You can add a member to a result, such as a display name on <code>AccountResource</code>. A client whose version of the
+resource lacks it still reads the account id and email. If you add an option to <code>ChangeEmail</code> or <code>AccountLink</code>,
+upgrade the serving endpoint before callers send it. An endpoint that cannot read the option refuses the call
+before the handler runs. See <a href="../../_docs/endpoints.html#evolving-a-tapi">Evolving a tapi</a>.</p>
 <h2 id="the-kinds-of-typermedia-tessage">The kinds of typermedia tessage</h2>
 <p>A typermedia tessage is executed: its caller waits for the handler to run and gets its result. Each kind is declared by
 inheriting a base class, from <code>Compze.Tessaging.TessageTypes</code>:</p>
