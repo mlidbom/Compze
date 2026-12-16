@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.2-alpha
 
+- **PostgreSQL journal steps share the tommand runner lock.** Independent tommands can record their
+  results concurrently while a change of runner still waits for their transactions to finish.
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.60.0-alpha (was 0.59.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.11.1-alpha

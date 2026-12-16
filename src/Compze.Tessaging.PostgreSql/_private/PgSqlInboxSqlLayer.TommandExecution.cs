@@ -1,26 +1,19 @@
-using Npgsql;
-using Compze.Tessaging.Endpoints;
 using Compze.Contracts;
 using Compze.Sql.Common._internal;
 using Compze.Sql.PostgreSql._internal;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemBX.TransactionsBX;
-using Compze.Tessaging._internal.SqlLayer;
-using Compze.Tessaging._internal.Transport;
-using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers.Interning;
-using TessageTable =  Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
-using Admissions = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxDeliveryStreamAdmissionsSchemaStrings;
-using Compze.Tessaging._private.SqlLayer;
 
 namespace Compze.Tessaging.PostgreSql._private;
 
 partial class PgSqlInboxSqlLayer
 {
-   public async Task<string?> LockAndReadRunnerAsync(CancellationToken cancellationToken) =>
-      await _connectionFactory.UseCommandAsync(async command =>
-         (string?)await command.SetCommandText($"SELECT StateData FROM {_tables.TommandRunner} WHERE RunnerKey = 1 FOR UPDATE")
+   public async Task<string?> LockAndReadRunnerAsync(bool forUpdate, CancellationToken cancellationToken)
+   {
+      var lockingClause = forUpdate ? "FOR UPDATE" : "FOR SHARE";
+      return await _connectionFactory.UseCommandAsync(async command =>
+         (string?)await command.SetCommandText($"SELECT StateData FROM {_tables.TommandRunner} WHERE RunnerKey = 1 {lockingClause}")
                                .ExecutePreparedScalarAsync(cancellationToken).caf(), cancellationToken).caf();
+   }
 
    public async Task WriteRunnerAsync(string state, bool creating, CancellationToken cancellationToken)
    {

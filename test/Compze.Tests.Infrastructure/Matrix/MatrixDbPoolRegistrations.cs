@@ -34,11 +34,16 @@ public static class MatrixDbPoolRegistrations
       /// create their tables, as production does: a second writer can complete only after the first released it. Hosts that reuse the root,<br/>
       /// <see cref="CurrentTestsEndpointHost.Create(Compze.DependencyInjection.Abstractions.IDependencyInjectionContainer)"/>, get the same<br/>
       /// databases each time.</summary>
-      public IComponentRegistrar CurrentTestsDbPoolWithOneConnectionPerDatabase()
+      public IComponentRegistrar CurrentTestsDbPoolWithOneConnectionPerDatabase() =>
+         @this.CurrentTestsDbPoolWithConnectionLimitPerDatabase(1);
+
+      ///<summary>Limits each database's connection pool so the specification can run more tries than there are connections.<br/>
+      /// The endpoints create their own tables.</summary>
+      public IComponentRegistrar CurrentTestsDbPoolWithConnectionLimitPerDatabase(int maximumConnections)
       {
          Contract.State.Assert(!@this.IsClone && !@this.IsRegistered<IDbPool>(), () => "Select the pool on the root, once.");
          @this.CurrentTestsSerializersIfNotClonedContainer();
-         return TestEnv.SqlLayer.RegisterDbPoolWithOneConnectionPerDatabase(@this, TestDatabaseSchemas.CreatedByTheirUsers);
+         return TestEnv.SqlLayer.RegisterDbPoolWithConnectionLimit(@this, TestDatabaseSchemas.CreatedByTheirUsers, maximumConnections);
       }
 
       IComponentRegistrar CurrentTestsDbPoolIfNotCloneContainer(TimeSpan? reservationLength, TestDatabaseSchemas schemas, CommitDurability durability)
@@ -67,26 +72,22 @@ public static class MatrixDbPoolRegistrations
          _ => throw new UnreachableException($"{@this} is not a {nameof(SqlLayer)}.")
       };
 
-      ///<summary>Registers the selected database pool, whose databases each have one pooled connection: a second writer can complete only after<br/>
-      /// the first released it.</summary>
-      ///<param name="registrar">The root's registrar.</param>
-      ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users.</param>
-      public IComponentRegistrar RegisterDbPoolWithOneConnectionPerDatabase(IComponentRegistrar registrar, TestDatabaseSchemas schemas) => @this switch
+      IComponentRegistrar RegisterDbPoolWithConnectionLimit(IComponentRegistrar registrar, TestDatabaseSchemas schemas, int maximumConnections) => @this switch
       {
          SqlLayer.MsSql => registrar.MsSqlTestDatabases(schemas, connectionSettings: it =>
          {
             it.MinPoolSize = 0;
-            it.MaxPoolSize = 1;
+            it.MaxPoolSize = maximumConnections;
          }),
          SqlLayer.MySql => registrar.MySqlTestDatabases(schemas, connectionSettings: it =>
          {
             it.MinimumPoolSize = 0;
-            it.MaximumPoolSize = 1;
+            it.MaximumPoolSize = checked((uint)maximumConnections);
          }),
          SqlLayer.PgSql => registrar.PgSqlTestDatabases(schemas, connectionSettings: it =>
          {
             it.MinPoolSize = 0;
-            it.MaxPoolSize = 1;
+            it.MaxPoolSize = maximumConnections;
          }),
          _ => throw new UnreachableException($"{@this} is not a {nameof(SqlLayer)}.")
       };

@@ -1,26 +1,19 @@
-using Microsoft.Data.SqlClient;
-using Compze.Tessaging.Endpoints;
 using Compze.Contracts;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemBX.TransactionsBX;
-using Compze.Tessaging._internal.SqlLayer;
-using Compze.Tessaging._internal.Transport;
-using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers.Interning;
-using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
-using Admissions = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxDeliveryStreamAdmissionsSchemaStrings;
-using Compze.Tessaging._private.SqlLayer;
 
 namespace Compze.Tessaging.MicrosoftSql._private;
 
 partial class MsSqlInboxSqlLayer
 {
-   public async Task<string?> LockAndReadRunnerAsync(CancellationToken cancellationToken) =>
-      await _connectionFactory.UseCommandAsync(async command =>
-         (string?)await command.SetCommandText($"SELECT StateData FROM {_tables.TommandRunner} WITH (UPDLOCK, HOLDLOCK) WHERE RunnerKey = 1")
+   public async Task<string?> LockAndReadRunnerAsync(bool forUpdate, CancellationToken cancellationToken)
+   {
+      var hint = forUpdate ? "WITH (UPDLOCK, HOLDLOCK)" : "WITH (HOLDLOCK)";
+      return await _connectionFactory.UseCommandAsync(async command =>
+         (string?)await command.SetCommandText($"SELECT StateData FROM {_tables.TommandRunner} {hint} WHERE RunnerKey = 1")
                                .ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf();
+   }
 
    public async Task WriteRunnerAsync(string state, bool creating, CancellationToken cancellationToken)
    {

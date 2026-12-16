@@ -368,7 +368,33 @@ read distinguishes the committed outcome from a rollback. A rollback can repeat 
 serialized output tessages. A repeated failure leaves the row recoverable and faults the endpoint. The outside
 delegate is joined before its registration place or machine-local OS hold is released.
 
-The black-box suite uses the same server-domain pool capped at one physical connection, or SQLite's single writer,
-for the inbox and independent evidence records. The process specifications kill a worker, test refusal under a
+The black-box suite uses the same pool capped at one physical connection for the inbox and independent
+evidence records. The process specifications kill a worker, test refusal under a
 different lock domain, and sever the PostgreSQL advisory lock connection while a delegate still holds an external
 resource. Another process can own the database lock but must wait for that delegate or its process to end.
+
+### Why journal steps can share the runner lock
+
+Each claim, completion, failure, retry and check after an uncertain commit first reads the endpoint's
+`TommandRunner` row, then locks the individual unhandled inbox row. The first lock protects the generation.
+The second still excludes another transition of the same tommand. Only the first can be shared.
+
+- If the step reads first, a takeover cannot write its generation until the step commits or rolls back.
+  That includes the local handlers of the result. On SQL Server an update lock can coexist with the
+  shared lock, but the write still needs an exclusive lock.
+- If the takeover commits first, the old generation fails the check before touching the inbox row.
+  Closing works the same way, clearing the generation after the writers have joined. Only then does
+  the endpoint release the machine-local runner lock.
+- Only creation, opening and closing write the runner row. They lock for update from the start.
+  A journal step never upgrades its shared lock, so two steps cannot wait for each other to upgrade.
+
+Completion still commits the result and the inbox mark together. A lost reply is settled under the same
+two locks. Independent results may finish in either order. The sender and receiver still use their one
+ordered delivery stream and the receiver still deduplicates on the original inbox identity.
+
+[When three tries share two database connections](../../../../test/Compze.Tessaging.Specifications/AtLeastOnce/When_three_tries_share_two_database_connections.cs)
+holds one completion open in a local handler. The other two must commit on the remaining connection
+before the handler returns. With an update lock, one waited on the runner row and used up that connection.
+The shared read uses [HOLDLOCK on SQL Server](https://learn.microsoft.com/en-us/sql/t-sql/queries/hints-transact-sql-table#holdlock)
+and FOR SHARE on [PostgreSQL](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS)
+and [MySQL](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking-reads.html).

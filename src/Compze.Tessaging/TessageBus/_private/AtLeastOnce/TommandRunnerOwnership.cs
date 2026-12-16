@@ -28,7 +28,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
    {
       var initial = await TransactionScopeBX.ExecuteAsync(async () =>
       {
-         if(await ReadLockedAsync(cancellationToken).caf() is {} existing) return existing;
+         if(await ReadLockedAsync(forUpdate: true, cancellationToken).caf() is {} existing) return existing;
          var fresh = new Ownership(Guid.NewGuid(), null, null, null, null);
          await WriteAsync(fresh, creating: true, cancellationToken).caf();
          return fresh;
@@ -48,7 +48,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
                                                   : null;
          await TransactionScopeBX.ExecuteAsync(async () =>
          {
-            var owner = (await ReadLockedAsync(cancellationToken).caf())._assert().NotNull();
+            var owner = (await ReadLockedAsync(forUpdate: true, cancellationToken).caf())._assert().NotNull();
             State.Assert(owner.StoreId == initial.StoreId);
             //An earlier version's generation on this machine is its process's: while this one holds that version's runner lock, the process is dead.
             var isADeadEarlierVersionsGeneration = earlierVersionsRunnerLock != null && owner.IsOpenIn(earlierVersionsDomain, machine);
@@ -71,10 +71,11 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       }
    }
 
-   ///<summary>Holds the runner row in the caller's short transaction until its attempt transition commits.</summary>
+   ///<summary>Journal steps share the runner row until commit. A takeover or close must wait for them all.<br/>
+   /// Only <see cref="OpenAsync"/> and <see cref="CloseAfterJoiningAsync"/> may write the row.</summary>
    internal async Task AssertCurrentInTransactionAsync(CancellationToken cancellationToken)
    {
-      var owner = await ReadLockedAsync(cancellationToken).caf();
+      var owner = await ReadLockedAsync(forUpdate: false, cancellationToken).caf();
       State.Assert(owner?.Generation == _generation, $"This process no longer owns endpoint {_endpointId}'s tommand runner generation {_generation}.");
    }
 
@@ -84,7 +85,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       if(_runnerLock is not {} runnerLock) return;
       await TransactionScopeBX.ExecuteAsync(async () =>
       {
-         var owner = (await ReadLockedAsync(CancellationToken.None).caf())._assert().NotNull();
+         var owner = (await ReadLockedAsync(forUpdate: true, CancellationToken.None).caf())._assert().NotNull();
          State.Assert(owner.Generation == _generation);
          await WriteAsync(owner.Closed(), false, CancellationToken.None).caf();
       }).caf();
@@ -93,8 +94,8 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       _runnerLock = null;
    }
 
-   async Task<Ownership?> ReadLockedAsync(CancellationToken cancellationToken) =>
-      await _storage.LockAndReadRunnerAsync(cancellationToken).caf() is {} json ? JsonSerializer.Deserialize<Ownership>(json)._assert().NotNull() : null;
+   async Task<Ownership?> ReadLockedAsync(bool forUpdate, CancellationToken cancellationToken) =>
+      await _storage.LockAndReadRunnerAsync(forUpdate, cancellationToken).caf() is {} json ? JsonSerializer.Deserialize<Ownership>(json)._assert().NotNull() : null;
 
    Task WriteAsync(Ownership owner, bool creating, CancellationToken cancellationToken) =>
       _storage.WriteRunnerAsync(JsonSerializer.Serialize(owner), creating, cancellationToken);
