@@ -45,15 +45,19 @@ public class CounterLockStudyMeasurements : UniversalTestBase
       await TransmitAndAwaitTheirHandlingAsync(tessagesEach / 10 / unitsOfWorkAtOnce * unitsOfWorkAtOnce);
       TheBatchCounts.Take();
 
+      var gcPausedBefore = GC.GetTotalPauseDuration();
+      var gcsBefore = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
       var stopwatch = Stopwatch.StartNew();
       var published = (await TransmitAndAwaitTheirHandlingAsync(tessagesEach)).Max();
       stopwatch.Stop();
+      var gcPaused = GC.GetTotalPauseDuration() - gcPausedBefore;
+      var gcs = $"{GC.CollectionCount(0) - gcsBefore.Item1}/{GC.CollectionCount(1) - gcsBefore.Item2}/{GC.CollectionCount(2) - gcsBefore.Item3}";
       var (batches, delivered) = TheBatchCounts.Take();
 
       var tessages = tessagesEach * pairs;
       Report($"throughput|{durability}|handling {receiversHandlingOrder}|units of work at once {unitsOfWorkAtOnce}|pairs {pairs}|{tessages} tevents"
            + $"|published in {published.TotalMilliseconds:F0} ms|handled in {stopwatch.Elapsed.TotalMilliseconds:F0} ms|published a second {tessages / published.TotalSeconds:F0}|handled a second {tessages / stopwatch.Elapsed.TotalSeconds:F0}"
-           + $"|batches {batches}|tessages a batch {(batches == 0 ? 0 : (double)delivered / batches):F1}");
+           + $"|batches {batches}|tessages a batch {(batches == 0 ? 0 : (double)delivered / batches):F1}|GC paused {gcPaused.TotalMilliseconds:F0} ms|GCs 0/1/2 {gcs}");
       return;
 
       //Each pair's units of work at once are started together and awaited together, as the throughput test does.
