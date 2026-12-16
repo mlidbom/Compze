@@ -40,7 +40,9 @@ public class CounterLockStudyMeasurements : UniversalTestBase
       await StartAsync(durability, receiversHandlingOrder, pairs);
       var tessagesEach = TessagesForARoundOfAFewSeconds() / unitsOfWorkAtOnce * unitsOfWorkAtOnce;
 
-      await TransmitAndAwaitTheirHandlingAsync(unitsOfWorkAtOnce); //Warmup
+      //A tenth of the round first, so that each fact is measured warm: the facts run in an order of xUnit's that differs between
+      //builds, and the first in a process measured up to a third slower.
+      await TransmitAndAwaitTheirHandlingAsync(tessagesEach / 10 / unitsOfWorkAtOnce * unitsOfWorkAtOnce);
       TheBatchCounts.Take();
 
       var stopwatch = Stopwatch.StartNew();
@@ -67,7 +69,7 @@ public class CounterLockStudyMeasurements : UniversalTestBase
       const int Tessages = 50;
       await StartAsync(durability, HandlingOrder.AsAdmitted, pairs: 1);
       var pair = _pairs.Single();
-      await pair.TransmitAndAwaitTheirHandlingAsync(TessageKind.Tevent, tessages: 5, unitsOfWorkAtOnce: 1); //Warmup
+      await pair.TransmitAndAwaitTheirHandlingAsync(TessageKind.Tevent, tessages: 20, unitsOfWorkAtOnce: 1); //Warmup
 
       var latencies = new List<double>();
       for(var index = 0; index < Tessages; index++)
