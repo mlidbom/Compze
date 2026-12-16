@@ -1,3 +1,6 @@
+#:property PublishAot=false
+// Not published, so it needs no NativeAOT, whose packs a file-based program restores by default: two runs restoring them at once, on an
+// empty package cache, fail on each other's files.
 // What compiled assemblies use of others: each type and member a consumer assembly references in a provider assembly, with
 // whether the provider's declaration is visible outside it, read from the metadata, exact: an overload is matched by its
 // signature. C-Get-AssemblyUses runs it and says what it reports.

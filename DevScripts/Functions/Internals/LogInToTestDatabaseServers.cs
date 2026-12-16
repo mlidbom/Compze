@@ -2,6 +2,9 @@
 #:package Npgsql@9.0.4
 #:package MySqlConnector@2.6.1
 #:property NuGetAuditMode=direct
+#:property PublishAot=false
+// Not published, so it needs no NativeAOT, whose packs a file-based program restores by default: two runs restoring them at once, on an
+// empty package cache, fail on each other's files.
 
 // Logs in to the test database servers C-Set-TestDatabaseServers is about to choose, with the connection strings it is
 // about to set, so that a wrong password or a server that refuses this machine fails the command instead of the tests.
