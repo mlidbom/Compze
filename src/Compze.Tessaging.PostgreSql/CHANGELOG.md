@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.11.0-alpha
 
+- **Exactly-once delivery in batches** uses one PostgreSQL command to admit the batch and one update
+  to mark it received. The existing inbox and outbox tables need no changes.
+
 - **Breaking: the outbox's dispatching table changes,** for the sending endpoint to give committed tessages their places in
   their receivers' delivery streams (see Compze.Tessaging's changelog). Its `DeliveryStreamSequenceNumber` column allows
   null, which a row holds until it has its place, and a new index finds such rows. Recreate the outbox's tables, or alter

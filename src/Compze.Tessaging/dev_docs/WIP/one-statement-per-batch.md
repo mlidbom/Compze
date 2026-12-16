@@ -1,5 +1,14 @@
 # One database command per delivery batch at each end
 
+
+**The stream still waited for database calls per tessage.** Replacing them with one command at each end
+raised durable SQL Server throughput from 657 to 2,273 tevents handled per second with ten publishers
+and `HandlingOrder.None`. With ordered handling the gain was 10%. No measured throughput loss held
+outside the run-to-run spread. A lone tevent on MySQL took about half a millisecond longer.
+
+[Measurements](#end-to-end-results) · [Guarantee](#why-this-keeps-exactly-once-delivery-in-order) ·
+[Deadlocks](#when-marking-met-a-numbering-round)
+
 ## What still limits a stream on main
 
 With ten units of work publishing at once and the receiver handling with `HandlingOrder.None`, **the stream still
@@ -167,3 +176,75 @@ The [rounds study](taking-a-pairs-sequence-from-its-committed-rows.md) supplied 
   `C-Test -NoBuild -Filter 'FullyQualifiedName~CounterLockStudyMeasurements.TenAtOnce__None__Full' -Combinations 'MsSql:Microsoft:NamedPipes' -ShowOutput`
   after `C-Build`. Replace the fact with `Backlog`, `TenAtOnce`, `OneAfterAnother`, `FourPairs` or `Alone`
   and append `__Full` or `__Fastest`. The other engines are `PgSql` and `MySql`.
+
+## End-to-end results
+
+On 2026-12-16, 07:36–08:12 on threadripper, two alternating passes of the 36 cases, main first.
+For the three throughput means that were lower, two more passes in reverse order, for 156 isolated
+processes in all. All passed. None reported a deadlock retry. The earlier baseline and the build with
+the deadlock are excluded. Each cell gives **main → changed**, the range of observations on each,
+and the change in their arithmetic means. Throughput is tevents handled per second. Alone is latency
+in ms, smaller is better. One at a time and four pairs use `AsAdmitted`.
+
+| Commits | Workload | SQL Server | PostgreSQL | MySQL |
+|---|---|---:|---:|---:|
+| Full | Ten, `None` | 657 → 2266–2280 (+246.0%) | 853–886 → 2271–2332 (+164.7%) | 499–524 → 854–884 (+69.9%) |
+| Full | Backlog of 500 | 662–675 → 2238–2523 (+256.1%) | 941–961 → 2741–2842 (+193.5%) | 529–530 → 1029–1080 (+99.2%) |
+| Full | Ten, `AsAdmitted` | 468–482 → 519–526 (+10.0%) | 641–645 → 658–690 (+4.8%) | 203–204 → 203–206 (+0.5%) |
+| Full | One at a time | 431–435 → 409–485 (+4.2%) | 451–529 → 557–573 (+15.3%) | 149–153 → 149–152 (-0.7%) |
+| Full | Four pairs | 1025–1038 → 1049–1058 (+2.1%) | 1093–1131 → 1145–1229 (+6.7%) | 405–417 → 410–434 (+2.7%) |
+| Full | Alone, ms | 11.13–11.38 → 10.76–10.84 | 9.73–12.10 → 9.23–9.80 | 21.27–21.43 → 21.67–21.74 |
+| Fastest | Ten, `None` | 631–664 → 2358–2448 (+271.1%) | 872–890 → 2455–2631 (+188.6%) | 587–610 → 1556–1577 (+161.7%) |
+| Fastest | Backlog of 500 | 620–680 → 2122–2435 (+250.5%) | 915–961 → 3207–3597 (+262.7%) | 580–600 → 1394–1569 (+151.1%) |
+| Fastest | Ten, `AsAdmitted` | 523–524 → 565–592 (+10.5%) | 722–732 → 750–763 (+4.1%) | 409–420 → 455–460 (+10.4%) |
+| Fastest | One at a time | 448–467 → 511–535 (+14.3%) | 616–633 → 514–641 (-2.9%) | 390–404 → 402–412 (+2.5%) |
+| Fastest | Four pairs | 1112–1139 → 1096–1167 (+0.5%) | 1170–1186 → 1241–1280 (+7.0%) | 858–900 → 893–905 (+2.3%) |
+| Fastest | Alone, ms | 10.42–11.18 → 10.74–11.42 | 8.42–9.14 → 8.65–8.86 | 12.80–12.98 → 13.48–13.50 |
+
+**Gate.** Count end-to-end throughput. A loss must persist beyond the run-to-run spread.
+SQL Server gained 3.46× with ten publishers and `None` on durable commits, 3.56× on a backlog and 10%
+with ten publishers and `AsAdmitted`. Four pairs sharing a database server were level or faster on
+every engine. The three follow-ups, in run order, include all readings.
+
+- SQL Server, one publisher, Full, 434/435/431/431 → 409/434/475/485. The initial loss reversed.
+- PostgreSQL, one publisher, Fastest, 631/633/616/618 → 514/641/630/640. The first low run pulled
+  the mean down 2.9%. Neither reverse-order pair showed a loss. The cause of the 514 is unknown.
+- MySQL, one publisher, Full, 149/152/151/153 → 151/149/152/149. The means differ by one tevent/s.
+  On MySQL a lone tevent's median latency rose by about 0.4 ms with Full and 0.6 ms with Fastest.
+
+## What the stream spent per row
+
+Ten publishers with `HandlingOrder.None`, **admission + marking**, elapsed ms per row including commits.
+Each figure divides the time across the two runs by the rows timed for that operation. The predecessor
+read, transport, queueing and handling are outside both figures.
+
+| Commits | Workload | SQL Server | PostgreSQL | MySQL |
+|---|---|---:|---:|---:|
+| Full | Ten, `None` | 0.910 + 0.490 → 0.156 + 0.049 | 0.674 + 0.396 → 0.148 + 0.100 | 1.090 + 0.740 → 0.396 + 0.491 |
+| Fastest | Ten, `None` | 0.941 + 0.503 → 0.153 + 0.044 | 0.677 + 0.391 → 0.130 + 0.079 | 0.945 + 0.621 → 0.140 + 0.166 |
+
+On durable SQL Server these two waits went from 1.400 to 0.205 ms per row. End-to-end time per row
+went from 1.522 to 0.440 ms. The waits overlap publishing and handling, so the savings do not add directly.
+
+## What the sender published meanwhile
+
+Tevents published per second over the same runs. Each endpoint has a database of its own on the
+same server. With faster delivery the two endpoints compete for that server while publishing
+is still going on. The publisher can finish later even though the last handler finishes much sooner.
+For example, on durable SQL Server with ten publishers and `None`, the sender used to publish about
+3,628/s while only 657/s reached the handler. Now it publishes about 2,555/s and 2,273/s reach the
+handler. The earlier difference accumulated as backlog.
+
+| Commits | Workload | SQL Server | PostgreSQL | MySQL |
+|---|---|---:|---:|---:|
+| Full | Ten, `None` | 3557–3699 → 2523–2586 (-29.6%) | 3214–3393 → 2306–2416 (-28.5%) | 892–1027 → 916–951 (-2.7%) |
+| Full | Ten, `AsAdmitted` | 3382–3386 → 3196–3442 (-1.9%) | 3637–3782 → 3458–3513 (-6.0%) | 1122–1175 → 1174–1223 (+4.4%) |
+| Full | One at a time | 460–532 → 465–546 (-1.2%) | 524–532 → 559–575 (+7.4%) | 155–158 → 152–158 (-0.3%) |
+| Full | Four pairs | 1131–1198 → 1167–1207 (+1.9%) | 1132–1190 → 1212–1244 (+5.8%) | 435–439 → 430–468 (+2.7%) |
+| Fastest | Ten, `None` | 3918–4061 → 2759–2980 (-28.1%) | 3899–3932 → 2591–2757 (-31.7%) | 2420–2508 → 1724–1906 (-26.3%) |
+| Fastest | Ten, `AsAdmitted` | 4043–4068 → 3595–3744 (-9.5%) | 4176–4253 → 3962–4103 (-4.3%) | 2172–2602 → 2559–2581 (+7.7%) |
+| Fastest | One at a time | 532–539 → 610–624 (+15.2%) | 620–637 → 596–644 (+0.0%) | 428–435 → 432–441 (+1.2%) |
+| Fastest | Four pairs | 1288–1327 → 1301–1309 (-0.2%) | 1225–1282 → 1314–1346 (+6.1%) | 930–959 → 938–953 (+0.1%) |
+
+The endpoints and database servers shared one machine. These figures do not isolate the cost of
+publishing without delivery or predict the rate on separate servers.
