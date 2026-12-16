@@ -57,7 +57,7 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    {
       State.Assert(_exactlyOnceStream is not null, () => "An exactly-once delivery reached a connection that carries no exactly-once stream. Only the outbox sends exactly-once, and the wiring that registers the outbox is the wiring that grants every connection its exactly-once stream — this endpoint wires neither.");
 
-      _exactlyOnceStream!.Enqueue(tessage);
+      _exactlyOnceStream!.Enqueue([tessage]);
    }
 
    public void StartDelivery()
