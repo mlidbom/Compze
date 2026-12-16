@@ -225,14 +225,19 @@ partial class Inbox
                try
                {
                   Step.Began("beginning the unit of work that handles it");
+                  var wipTry = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
+                  var wip = wipTry;
                   //A unit of work, so that what the handler's work finds from the transaction alone, such as the taggregate
                   //stores' unit of work, finds this one.
                   await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
                   {
                      //The claim rides this handling transaction, so it and the handler's work commit or roll back as one:
                      //a second execution of the same tessage - whatever produced it - skips before running any handler.
+                     Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("try 1: begin the unit of work", wip); wip = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
                      Step.Began("claiming it for handling");
-                     if(!await _tessageStorage.TryClaimForHandlingAsync(TransportTessage, _stopping).caf())
+                     var claimedIt = await _tessageStorage.TryClaimForHandlingAsync(TransportTessage, _stopping).caf();
+                     Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("try 2: claim", wip); wip = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
+                     if(!claimedIt)
                      {
                         claimed = false;
                         return;
@@ -241,11 +246,15 @@ partial class Inbox
                      //before entering the handler: a handler that completes despite forced stop can still commit its work.
                      Step.Began("marking it as succeeded, in the unit of work that handles it");
                      await _tessageStorage.MarkAsSucceededAsync(TransportTessage, _stopping).caf();
+                     Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("try 3: mark succeeded", wip); wip = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
                      _stopping.ThrowIfCancellationRequested();
                      Step.Began("running its handlers");
                      await _tessageTask(TransportTessage.DeserializeTessageAndCacheForNextCall(), unitOfWork, _stopping).caf();
+                     Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("try 4: handler", wip); wip = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
                      Step.Began("committing the unit of work that handled it");
                   }, _transactionTimeout).caf();
+                  Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("try 5: commit", wip);
+                  Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("try, in all", wipTry);
                }
 #pragma warning disable CA1031 //Whatever a try fails with, the tessage is tried again or marked failed: see HandleTryingAgainWhileItFailsAsync.
                catch(Exception exception)

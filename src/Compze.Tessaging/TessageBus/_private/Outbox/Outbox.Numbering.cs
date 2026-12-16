@@ -60,6 +60,7 @@ partial class Outbox
       /// for the endpoint's next start.</summary>
       internal void NoteACommit()
       {
+         Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("commit noted", Compze.Tessaging._private.Diagnostics.WipStepTimings.Start());
          if(_rounds.Locked(it =>
          {
             if(it.HaveStopped) return false;
@@ -95,7 +96,9 @@ partial class Outbox
          {
             while(true)
             {
+               var wipIdle = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
                WaitHandle.WaitAny([_wake, _stopping.Token.WaitHandle]);
+               Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("round, waiting to be woken", wipIdle);
                _stopping.Token.ThrowIfCancellationRequested();
                RunARound();
             }
@@ -115,7 +118,9 @@ partial class Outbox
          try
          {
 #pragma warning disable VSTHRD002 // On the numbering's own thread (RunOnNamedThreadAsync): the wait holds no thread-pool thread.
+            var wipRound = Compze.Tessaging._private.Diagnostics.WipStepTimings.Start();
             var numbered = _storage.NumberTheCommittedAsync(MostInARound, _stopping.Token).GetAwaiter().GetResult();
+            Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("round, in all", wipRound, numbered.Count);
 #pragma warning restore VSTHRD002
             _rounds.Locked(it =>
             {
