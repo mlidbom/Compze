@@ -4,11 +4,13 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MemoryPack will be
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.6.1-alpha
+## 0.7.0-alpha
 
 - **Snapshots can hold `ImmutableValueEqualityList<T>`** for any item type MemoryPack can write. The cache preserves
   order, duplicates and the distinction between null and empty lists. The list member needs no attribute, even for
   `ImmutableValueEqualityList<EntityId>`.
+
+## 0.6.1-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive.MemoryImageStateStore 0.27.1-alpha (was 0.27.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
