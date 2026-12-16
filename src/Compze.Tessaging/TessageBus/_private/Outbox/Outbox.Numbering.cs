@@ -121,8 +121,8 @@ partial class Outbox
 #pragma warning restore VSTHRD002
             _rounds.Locked(it =>
             {
-               foreach(var (receiverId, tessage) in numbered)
-                  if(it.Streams.TryGetValue(receiverId, out var stream)) stream.Enqueue(tessage);
+               foreach(var ofAReceiver in numbered.GroupBy(numberedTessage => numberedTessage.ReceiverId))
+                  if(it.Streams.TryGetValue(ofAReceiver.Key, out var stream)) stream.Enqueue([..ofAReceiver.Select(numberedTessage => numberedTessage.Tessage)]);
                if(numbered.Count == MostInARound)
                {
                   DueOneUnder(it);

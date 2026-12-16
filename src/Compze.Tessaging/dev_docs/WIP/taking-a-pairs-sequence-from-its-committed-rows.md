@@ -506,6 +506,23 @@ tevents handled a second, the rounds against main, the mean of the rounds; and a
   at 10, `AsAdmitted` came back to main's level on this workstation. SQL Server with `None` did not. On this workstation
   the same fact varies by up to 40% between runs, so only threadripper's numbers decide.
 
+### SQL Server's loss with ten at once, found
+
+2026-12-16, on threadripper, with each step of the rounds, the stream and the receiver's tries timed, and a timeline of
+each:
+
+- **A plan SQL Server cached while the tables were small.** The numbering's update was compiled as a scan of the
+  dispatching table for each row it numbered, and SQL Server kept that plan as the table grew: a round of 500 took
+  1.4 s, 2 to 3 ms a row, and the rounds, not the stream, set the pace: 390 tevents a second against main's 600. Whether
+  a run got that plan depended on the database DbPool lent it, so the same fact measured 384 one run and 489 the next.
+  The round's two reads had plans of the same kind: they scanned the whole dispatching table, numbered rows included,
+  and waited for the rows the stream was marking as received.
+- **The fix,** `36117147a`: the update seeks each row (`FORCESEEK`); the reads go through the index of the unnumbered rows
+  and seek each one's tessage (an index hint and a loop join); that index holds its filter's column, so that they need no
+  lookups. CI passed on it (run 49685238480).
+- **Measured again,** 2026-12-16 01:38-01:47, as above: ten at once with `None` on SQL Server, 778 against main's 740 with
+  the fastest commits, 686 against 710 with durable ones. The loss is gone.
+
 ## Recommendation
 
 **Build the rounds, prototype 1's design, after delivery in batches, once SQL Server's slowdown is understood and fixed.**

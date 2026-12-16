@@ -74,25 +74,31 @@ partial class TessagingConnection
             reportTheRecovery: tessageId => this.Log().Info($"Delivered tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}, after failed deliveries."));
       }
 
-      ///<summary>Takes <paramref name="transportTessage"/> into the queue, unless the queue holds it already. The<br/>
-      /// tessages-in-flight tracker is told under the queue's lock, both here and as a delivered tessage leaves the queue, so<br/>
-      /// that it counts the tessage in flight to the receiver exactly while the queue holds it.</summary>
-      internal void Enqueue(TransportTessage.OutGoing transportTessage)
+      ///<summary>Takes <paramref name="transportTessages"/> into the queue together, each unless the queue holds it already: the send<br/>
+      /// loop finds them all, never the first few alone in a batch of their own. The tessages-in-flight tracker is told under the<br/>
+      /// queue's lock, both here and as a delivered tessage leaves the queue, so that it counts the tessage in flight to the receiver<br/>
+      /// exactly while the queue holds it.</summary>
+      internal void Enqueue(IReadOnlyList<TransportTessage.OutGoing> transportTessages)
       {
-         var sequenceNumber = transportTessage.DeliveryStreamSequenceNumber._assert().NotNull().Value;
          _queue.Locked(queue =>
          {
-            if(queue.TryGetValue(sequenceNumber, out var alreadyQueued))
-            {
-               //One sequence number is one tessage - the outbox's numbering assigned it exactly once - so a second offer can only be
-               //the same tessage arriving through the other enqueue path (a round of the numbering vs the recovery backlog load).
-               State.Assert(alreadyQueued.TessageId == transportTessage.TessageId);
-               return;
-            }
-            queue.Add(sequenceNumber, transportTessage);
-            _connection._tessagesInFlightTracker.QueuedForExactlyOnceDelivery(transportTessage, _connection.EndpointInformation.Id, _step);
+            foreach(var transportTessage in transportTessages) TakeIntoTheQueue(queue, transportTessage);
          });
          _signal.Set();
+      }
+
+      void TakeIntoTheQueue(SortedDictionary<long, TransportTessage.OutGoing> queue, TransportTessage.OutGoing transportTessage)
+      {
+         var sequenceNumber = transportTessage.DeliveryStreamSequenceNumber._assert().NotNull().Value;
+         if(queue.TryGetValue(sequenceNumber, out var alreadyQueued))
+         {
+            //One sequence number is one tessage - the outbox's numbering assigned it exactly once - so a second offer can only be
+            //the same tessage arriving through the other enqueue path (a round of the numbering vs the recovery backlog load).
+            State.Assert(alreadyQueued.TessageId == transportTessage.TessageId);
+            return;
+         }
+         queue.Add(sequenceNumber, transportTessage);
+         _connection._tessagesInFlightTracker.QueuedForExactlyOnceDelivery(transportTessage, _connection.EndpointInformation.Id, _step);
       }
 
       internal void Start()
@@ -130,11 +136,9 @@ partial class TessagingConnection
          if(undelivered.Count == 0) return;
 
          this.Log().Info($"Loading {undelivered.Count} undelivered tessage(s) for recovery to endpoint {_connection.EndpointInformation.Id}");
-         foreach(var undeliveredTessage in undelivered.Where(it => it.DeliveryStreamSequenceNumber != null))
-         {
-            _connection._cancellationSource.Token.ThrowIfCancellationRequested();
-            Enqueue(new TransportTessage.OutGoing(undeliveredTessage.TypeId, undeliveredTessage.SerializedTessage, undeliveredTessage.TessageId, undeliveredTessage.DeliveryStreamSequenceNumber));
-         }
+         _connection._cancellationSource.Token.ThrowIfCancellationRequested();
+         Enqueue([..undelivered.Where(it => it.DeliveryStreamSequenceNumber != null)
+                               .Select(it => new TransportTessage.OutGoing(it.TypeId, it.SerializedTessage, it.TessageId, it.DeliveryStreamSequenceNumber))]);
       }
 
       void SendLoop()
