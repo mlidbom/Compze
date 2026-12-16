@@ -77,7 +77,7 @@ queued for handling. Type ids are interned before taking the command's connectio
 |---|---|---|
 | SQL Server | Lock the mark or its key range on first contact. Insert the new rows from `OPENJSON` in sequence order. | Join `OPENJSON` of the acknowledged ids and seek the dispatching rows. The command text stays the same at every batch size. |
 | PostgreSQL | One statement. Lock the previous mark, advance with a conditional upsert, and join its `RETURNING` row to the three arrays of ids, types and bodies. Insert in array order. | Match the ids with `ANY` of a UUID array. |
-| MySQL | Lock the mark, opening it at zero on first contact. Insert the new rows from a parameterized derived table in sequence order and advance under the same lock. Check the counts of both writes. | Match the ids with a parameter list. |
+| MySQL | Lock the mark, opening it at zero on first contact. Insert the new rows from a parameterized derived table in sequence order and advance under the same lock. Check the counts of both writes. | Drive primary key lookups from the acknowledged ids. |
 
 SQL Server and MySQL send several statements in one admission command. The wire, schema and public API
 stay the same. A repeated mark logs the count already marked and the batch ids. The command need not
@@ -100,6 +100,55 @@ Other senders can have ids between these without changing this pair's order.
 - The existing delivery specifications stop the exchange before receipt, after receipt, before and
   after the sender's mark. They also cover a lost answer, a changed advertisement and the batch caps.
 
+## When marking met a numbering round
+
+The first build, `3d5db4d5f` with probes at `779c544de`, used `TessageId IN (...)` on MySQL.
+Two measurements failed. InnoDB's deadlock reports at 07:23:18 and 07:30:26 on threadripper both showed
+the update of `IsReceived` against the update of `DeliveryStreamSequenceNumber`. The two statements
+intended to change disjoint rows. In the first report the mark held primary records 2 through 139 on
+one page and waited for 144. The round held 144 and 145 and waited for 137. InnoDB rolled the round back.
+In the second report the round was the victim again. The failed measurements do not enter the comparison.
+
+**Why a disjoint write set alone was insufficient.** A scan could lock records on the way to testing the
+predicate. Even unnumbered rows could be in the mark's path. The correction at `caa2237a4` makes every mark
+require a non-null sequence number, as well as an acknowledged id and the bound receiver. Each round still
+updates only the unnumbered rows selected under the numbering lock, by id and receiver. Its other writes
+are to the counter table. The stream receives those ids only after the round commits.
+
+- **MySQL.** The mark drives the update from the acknowledged ids using
+  [`STRAIGHT_JOIN`](https://dev.mysql.com/doc/refman/8.4/en/join.html) and
+  [`FORCE INDEX (PRIMARY)`](https://dev.mysql.com/doc/refman/8.4/en/index-hints.html). Each lookup supplies
+  both key columns. The round also supplies the whole primary key per row. On the test database that
+  deadlocked, `EXPLAIN` for 2, 10 and 100 ids showed a range on the receiver's stream-position index for
+  the first version. For the correction it showed `eq_ref` on `PRIMARY` for each of those sizes and a
+  constant lookup at one. Thus the mark can go straight to the already numbered rows. The round's reads
+  of the unnumbered rows are consistent reads.
+- **PostgreSQL.** The round joins its array of ids and numbers. The mark matches the id array with
+  `ANY`. Each update [locks the rows it updates](https://www.postgresql.org/docs/current/explicit-locking.html).
+  Their table-level `ROW EXCLUSIVE` locks are compatible. A scan does not lock nonmatching rows for update.
+- **SQL Server.** A loop join from the acknowledged ids seeks the dispatching table's clustered primary key.
+  The numbering update also seeks. Its reads use the filtered index of unnumbered rows and the tessage
+  table. A mark targets at most 100 keys and a round at most 500 across all its receivers, well below
+  the [usual escalation threshold of 5,000 locks on a table reference](https://learn.microsoft.com/en-us/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide?view=sql-server-ver17).
+  An exclusive table lock cannot be granted while the other writer holds an incompatible intent lock.
+  A writer that already has the table lock can block the other. The caps alone do not rule out escalation
+  under memory pressure, or deadlocks involving other locks.
+
+**The fallback does not depend on a plan.** Previously either victim escaped its background loop and
+`TaskRunnerCore` reported a fatal failure, stopping the endpoint. Now only the engine's deadlock victim
+error (SQL Server 1205, PostgreSQL 40P01, MySQL 1213) permits another attempt. The failed operation
+must have owned its transaction and the round must still be running. A warning identifies the engine,
+operation and attempt. There are five attempts in all, so a persistent failure still stops the endpoint.
+
+- A round starts over, including taking the lock, reading the bound and assigning numbers. It handed
+  nothing to a stream from the aborted transaction.
+- A mark repeats only the same update. The stream has already heard the receiver's acknowledgement.
+  No tessage is posted again to retry that update.
+- Other failures, including an uncertain commit, still escape. The next start finds whatever committed.
+- The public specifications induce a real deadlock between two other transactions on the sender's database.
+  They inject the resulting driver exception at the next numbering or marking command, wait for the repeat
+  before sending a third tommand and check the receiver handles all three once in order.
+
 ## Comparing the builds
 
 Threadripper ran both endpoints and its own database servers. Debug builds, Microsoft DI, named pipes.
@@ -107,7 +156,7 @@ The [rounds study](taking-a-pairs-sequence-from-its-committed-rows.md) supplied 
 [batching study](delivering-a-pairs-waiting-tessages-in-batches.md) the backlog.
 
 - Main with probes is `a3ea2c6b6` on `one-statement-per-batch-measurements`. The same probes on the change
-  at `3d5db4d5f` are `779c544de` on `one-statement-per-batch-measured`. Neither set of probes ships.
+  at `caa2237a4` are `5e96d517a` on `one-statement-per-batch-measured`. Neither set of probes ships.
 - Each engine, fact and durability ran separately in a fresh test process, with a warmup of 1,000 tevents
   at ten units of work at once, followed by a tenth of the throughput round. One round is 2,000 tevents,
   or 600 on durable MySQL, divided evenly across the pairs. Each publishing unit of work sends one tevent.
