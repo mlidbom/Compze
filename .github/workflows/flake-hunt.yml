@@ -79,7 +79,7 @@ jobs:
 
     services:
       postgres:
-        image: ${{ matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql' && 'postgres:17' || '' }}
+        image: ${{ matrix.os == 'ubuntu-latest' && matrix.persistence == 'PgSql' && 'public.ecr.aws/docker/library/postgres:17' || '' }}
         env:
           POSTGRES_PASSWORD: "Development!1"
         ports:
