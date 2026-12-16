@@ -847,7 +847,8 @@ Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
    2026-12-14: "LGTM".
 2. **How partitioned and unpartitioned tessages interleave:** settled, an unpartitioned tessage keeps its place among
    them all, B. Magnus approved it on topic `5fd508ab534a43e88388f7257605075c` ("Order per key: does a tessage with no
-   key wait for the keyed ones?"), 2026-12-14.
+   key wait for the keyed ones?"), 2026-12-14, and on 2026-12-16: "I do agree. Paused partitions being an exception, as
+   mentioned elsewhere": decision 5.
 3. **Whether to build it,** with the public API above: topic `228a46cef40249238acffe692cbc67fd` ("Order per key:
    measured, and whether to build it"). Recommended.
 4. **Whether delivering a pair's waiting tessages several at a time is worth a study,** by a haigent of
