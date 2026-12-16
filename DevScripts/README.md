@@ -220,9 +220,8 @@ build its solution after.
   - Convenience switches: `-AllSqlLayers`, `-AllContainers`, `-AllPermutations`
   - `-SetAsDefaults` - Save configuration as default
 
-- **C-Set-TestDatabaseServers** - Chooses the machine whose SQL Server, PostgreSQL and MySQL the tests use, through the DbPool's three `COMPOSABLE_*_DATABASE_POOL_MASTER_CONNECTIONSTRING` user environment variables. Without a switch, shows the current choice. Restart Rider (NCrunch) and terminals afterwards
-  - `-Computer` - Another machine on the network, such as `threadripper`: changes nothing unless all three servers answer there
-  - `-ThisMachine` - This machine's servers
+Tests reserve databases from the DbPool service on the machine running them. To use a different service, set
+`CompzeDbPoolService` before building. [Development setup](../DEVELOPMENT.md#using-a-service-on-another-machine)
 
 ### Utility
 

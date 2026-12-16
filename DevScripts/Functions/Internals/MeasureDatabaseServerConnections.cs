@@ -137,8 +137,7 @@ sealed class ServersOfADbPoolService
       NotOwned = notOwned;
    }
 
-   ///<summary>Where its pools reach the service, as a test project's build property <c>CompzeDbPoolService</c> names it, such as<br/>
-   /// <c>threadripper:7531</c>.</summary>
+   ///<summary>The address of the DbPool service being measured, such as <c>127.0.0.1:7531</c>.</summary>
    internal string Address { get; }
 
    internal IReadOnlyList<MeasuredServer> Owned { get; }
@@ -322,7 +321,7 @@ sealed class DatabaseServerMeasurement(double runSeconds, int exitCode, string d
    public double RunSeconds { get; } = runSeconds;
    public int ExitCode { get; } = exitCode;
 
-   ///<summary>The address of the DbPool service whose servers were measured, such as <c>threadripper:7531</c>.</summary>
+   ///<summary>The address of the DbPool service whose servers were measured, such as <c>127.0.0.1:7531</c>.</summary>
    public string DbPoolService { get; } = dbPoolService;
 
    ///<summary>The name of the machine the measurement ran on, whose processes it could read.</summary>

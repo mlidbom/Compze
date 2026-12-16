@@ -1,13 +1,12 @@
 function Get-DbPoolServiceOfTheTestProjects {
     <#
     .SYNOPSIS
-    The address of the DbPool service the test projects of a Compze checkout borrow from, such as threadripper:7531
+    The DbPool service address selected by a Compze checkout's build targets and the current build environment
 
     .DESCRIPTION
-    A test process borrows its databases from the DbPool service its project's build property CompzeDbPoolService names,
-    which Compze's Directory.Build.targets sets for every test project, or from the one on this machine at port 7531 without
-    it. This evaluates the checkout's Directory.Build.targets as a test project's build would, an environment variable
-    CompzeDbPoolService included, and gives 127.0.0.1:7531 when it names none, as in a checkout that predates the setting.
+    Compze's tests use the DbPool service on their own machine unless CompzeDbPoolService is set before building.
+    Older checkouts selected a remote service in Directory.Build.targets. Evaluating the workload checkout's targets
+    also picks up that setting when comparing builds from before and after the change.
 
     .PARAMETER Checkout
     The root of the Compze checkout

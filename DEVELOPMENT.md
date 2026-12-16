@@ -28,20 +28,13 @@ Open `Compze.AllProjects.slnx` in Visual Studio 2022 or Rider.
 
 ### The DbPool service
 
-The tests reserve their databases from a **DbPool service**: one process that owns the servers and lends their empty
-databases to the test processes of every machine that uses it.
+By default, tests reserve databases from the **DbPool service on the machine running the tests**, at `127.0.0.1:7531`.
+The service owns the SQL servers in its configuration file and lends databases to test processes.
 
 #### Running a service on this machine
 
-Install and run the DbPool service using the [Compze.DbPool.Service package instructions](https://www.nuget.org/packages/Compze.DbPool.Service).
-An installed service owns the servers its configuration file specifies. When developing DbPool, a service started from
-its build uses these environment variables, or this machine's servers with the development credentials when unset:
-
-```
-COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Data Source=localhost;Initial Catalog=master;Integrated Security=True;TrustServerCertificate=True;
-COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Host=localhost;Database=postgres;Username=postgres;Password=Development!1;
-COMPOSABLE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING   default: Server=localhost;Database=mysql;Uid=root;Pwd=Development!1;
-```
+Install the service and configure its SQL servers using the [Compze.DbPool.Service package instructions](https://www.nuget.org/packages/Compze.DbPool.Service).
+Run `compze-dbpool-service status` to see which servers it owns and which databases it has lent.
 
 The service's package instructions describe the test server settings: room for 2,000 connections and PostgreSQL's
 `lc_messages = 'C'` on Windows. Each server keeps the commit settings it is installed with, whose commits wait for the disk,
@@ -52,16 +45,16 @@ A performance test that asserts its timings asks for `Full`. CI's servers keep p
 
 #### Using a service on another machine
 
-A test project names the address of its service, the machine's name and the port the service listens at, in its build property
-`CompzeDbPoolService`, and a `Directory.Build.props` names it for every project of a repository:
+Set the `CompzeDbPoolService` environment variable in the shell that builds the tests. This example uses a service
+on a machine called `db-host`, after loading the development commands.
 
-```xml
-<CompzeDbPoolService>threadripper:7531</CompzeDbPoolService>
+```powershell
+$env:CompzeDbPoolService = 'db-host:7531'
+C-Build
 ```
 
-Without it, the tests look for a service on this machine at port 7531. `C-Set-TestDatabaseServers -Computer <machine>` points
-the master connection strings above at that machine's servers, for a service started from DbPool's build to own;
-`C-Set-TestDatabaseServers -ThisMachine` removes them.
+The build writes the address into the test program's `*.runtimeconfig.json`. To use the local service again, clear
+the variable in that shell with `Remove-Item Env:CompzeDbPoolService` and run `C-Build` again.
 
 ### Test Databases
 

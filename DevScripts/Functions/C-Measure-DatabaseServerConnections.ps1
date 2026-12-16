@@ -26,10 +26,9 @@ function C-Measure-DatabaseServerConnections {
     shows their most common sampled statements and how many distinct clients ran each.
     The .summary.json beside the CSV gives the run time, workload exit code and unrounded per-server figures.
     .PARAMETER DbPoolService
-    The address of the DbPool service the command's test processes borrow from, as a test project's build property
-    CompzeDbPoolService names it, such as threadripper:7531, or 127.0.0.1:7531 for the service on this machine. Defaults to
-    the one the test projects of WorkloadCheckout borrow from. Name it when the command runs tests that borrow from another,
-    such as those of another repository.
+    The address of the DbPool service to measure. Defaults to the setting in WorkloadCheckout's Directory.Build.targets or
+    the CompzeDbPoolService environment variable as evaluated for a build now, or 127.0.0.1:7531 when neither sets it.
+    For prebuilt tests built with a different address, pass the address from their runtimeconfig.json.
     .PARAMETER WorkloadCheckout
     The Compze checkout whose module the workload imports. Defaults to the checkout providing the measuring command.
     Set it when comparing several checkouts with the same measuring command.

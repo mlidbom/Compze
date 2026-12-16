@@ -5,7 +5,6 @@
       <IsPackable>false</IsPackable>
       <!-- An executable the multi-process specifications spawn, not a test assembly - the test runner must not try to execute it. -->
       <IsTestProject>false</IsTestProject>
-      <IsProcessOfASpecification>true</IsProcessOfASpecification>
       <!-- ConnectionAccepting hands Linux its filter by pointer, and the code LibraryImport generates is unsafe code too. -->
       <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
    </PropertyGroup>
