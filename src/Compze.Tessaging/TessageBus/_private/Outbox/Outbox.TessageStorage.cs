@@ -22,15 +22,19 @@ partial class Outbox
       // ReSharper disable once MemberHidesStaticFromOuterClass
       internal static void RegisterWith(IComponentRegistrar registrar)
          => registrar.Register(Singleton.For<ITessageStorage>()
-                                        .CreatedBy((ITessagingSqlLayer.IOutboxSqlLayer sqlLayer, ITypeMap typeMap, ITessagingSerializer serializer)
-                                                      => new TessageStorage(sqlLayer, typeMap, serializer)));
+                                        .CreatedBy((ITessagingSqlLayer.IOutboxSqlLayer sqlLayer, ITypeMap typeMap, ITessagingSerializer serializer,
+                                                    IComponentSet<ITessagingSqlLayer.IDomainDatabaseFailures> databaseFailures)
+                                                      => new TessageStorage(sqlLayer, typeMap, serializer, databaseFailures)));
 
       readonly ITessagingSqlLayer.IOutboxSqlLayer _sqlLayer;
       readonly ITypeMap _typeMap;
       readonly ITessagingSerializer _serializer;
+      readonly IReadOnlyList<ITessagingSqlLayer.IDomainDatabaseFailures> _databaseFailures;
 
-      TessageStorage(ITessagingSqlLayer.IOutboxSqlLayer sqlLayer, ITypeMap typeMap, ITessagingSerializer serializer)
+      TessageStorage(ITessagingSqlLayer.IOutboxSqlLayer sqlLayer, ITypeMap typeMap, ITessagingSerializer serializer,
+                     IEnumerable<ITessagingSqlLayer.IDomainDatabaseFailures> databaseFailures)
       {
+         _databaseFailures = [..databaseFailures];
          _sqlLayer = sqlLayer;
          _typeMap = typeMap;
          _serializer = serializer;
@@ -55,7 +59,7 @@ partial class Outbox
       public async Task MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId receiverId)
       {
          Argument.Assert(tessageIds.Count > 0);
-         var marked = await _sqlLayer.MarkAsReceivedAsync(tessageIds, receiverId).caf();
+         var marked = await RetryDeadlockVictimAsync("marking a batch received", () => _sqlLayer.MarkAsReceivedAsync(tessageIds, receiverId), CancellationToken.None).caf();
          if(marked != tessageIds.Count)
             this.Log().Info($"{tessageIds.Count - marked} of the {tessageIds.Count} tessages to endpoint {receiverId.Value} were already marked as received. Batch: {string.Join(", ", tessageIds)}");
       }
@@ -86,8 +90,11 @@ partial class Outbox
       /// time, in this process and any other of the endpoint's. No receiver has its id.</summary>
       static readonly EndpointId TheLockOfTheRounds = new(new Guid("5e9a7c1e-0b4f-4d55-9a37-1c0f6a2b8d01"));
 
-      public async Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken) =>
-         await TransactionScopeBX.ExecuteAsync(async () =>
+      public Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>> NumberTheCommittedAsync(int most, CancellationToken cancellationToken) =>
+         RetryDeadlockVictimAsync("numbering the committed outbox rows", () => NumberOneRoundAsync(most, cancellationToken), cancellationToken);
+
+      Task<IReadOnlyList<(EndpointId ReceiverId, TransportTessage.OutGoing Tessage)>> NumberOneRoundAsync(int most, CancellationToken cancellationToken) =>
+         TransactionScopeBX.ExecuteAsync(async () =>
          {
             await _sqlLayer.LockTheCounterOfAsync(TheLockOfTheRounds, cancellationToken).caf();
             var bound = await _sqlLayer.GetTheBoundOfTheUnnumberedAsync(cancellationToken).caf();
@@ -103,7 +110,26 @@ partial class Outbox
                numbered.AddRange(itsNumbered.Select(it => (ofAReceiver.Key, it)));
             }
             return numbered;
-         }).caf();
+         });
+
+      ///<summary>A deadlock victim has a known rollback. Retry the whole round in a fresh transaction, or the same<br/>
+      /// acknowledged ids without posting again. A caller's ambient transaction cannot be restarted here.</summary>
+      async Task<TResult> RetryDeadlockVictimAsync<TResult>(string operation, Func<Task<TResult>> attempt, CancellationToken stopping)
+      {
+         const int MaxAttempts = 5;
+         for(var number = 1; ; number++)
+         {
+            try
+            {
+               return await attempt().caf();
+            }
+            catch(Exception failure) when(number < MaxAttempts && !stopping.IsCancellationRequested && Transaction.Current == null
+                                          && _databaseFailures.FirstOrDefault(it => it.IsDeadlockVictim(failure)) is {} database)
+            {
+               this.Log().Warning(failure, $"{database.Engine} rolled back the transaction {operation} as a deadlock victim. Retrying, attempt {number + 1} of {MaxAttempts}.");
+            }
+         }
+      }
 
       public async Task StartAsync() => await _sqlLayer.InitAsync().caf();
    }

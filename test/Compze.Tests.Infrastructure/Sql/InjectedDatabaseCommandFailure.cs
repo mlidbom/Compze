@@ -1,12 +1,12 @@
 using System.Data.Common;
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using Compze.DbPool;
 
 namespace Compze.Tests.Infrastructure.Sql;
 
-///<summary>Fails the next command on one database whose SQL text matches, as a database fails a command naming a table it<br/>
-/// doesn't have: an error no retry can heal. Lets a specification see what the code it specifies does when its database<br/>
-/// fails, on every SQL layer: it replaces the command's text as Compze's SQL layers report assigning it.</summary>
+///<summary>Fails the next command on one database whose SQL text matches, either with a missing table or with<br/>
+/// a deadlock victim's exception from the same database. The failure is injected when the SQL layer assigns the command text.</summary>
 ///<remarks>Fails one command only. Disposing it before then fails none.</remarks>
 public sealed class InjectedDatabaseCommandFailure : IDisposable, IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>
 {
@@ -14,13 +14,16 @@ public sealed class InjectedDatabaseCommandFailure : IDisposable, IObserver<Diag
    public const string MissingTable = "compze_specification_injected_failure";
 
    readonly DatabaseIdentity _identity;
+   readonly ExceptionDispatchInfo? _deadlock;
    readonly Func<string, bool> _matches;
    readonly TaskCompletionSource<string> _injected = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _triedAgain = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly IDisposable _listeners;
    IDisposable? _commands;
 
-   InjectedDatabaseCommandFailure(IReservedDatabase database, Func<string, bool> matches)
+   InjectedDatabaseCommandFailure(IReservedDatabase database, Func<string, bool> matches, DbException? deadlock = null)
    {
+      _deadlock = deadlock == null ? null : ExceptionDispatchInfo.Capture(deadlock);
       using(var session = database.OpenASessionOfItsOwn()) _identity = new DatabaseIdentity(session);
       _matches = matches;
       _listeners = DiagnosticListener.AllListeners.Subscribe(this);
@@ -29,8 +32,16 @@ public sealed class InjectedDatabaseCommandFailure : IDisposable, IObserver<Diag
    ///<summary>Fails the first command on <paramref name="database"/> whose SQL text <paramref name="matches"/>.</summary>
    public static InjectedDatabaseCommandFailure OfTheNextCommand(IReservedDatabase database, Func<string, bool> matches) => new(database, matches);
 
-   ///<summary>Completes with the SQL text the failed command had, once it has been replaced.</summary>
+   ///<summary>Raises the exception <paramref name="database"/> gave a deadlock victim on the next matching command.<br/>
+   /// A real deadlock on two other rows supplies the exception, so the server can choose either victim.</summary>
+   public static async Task<InjectedDatabaseCommandFailure> DeadlockOnTheNextCommandAsync(IReservedDatabase database, Func<string, bool> matches) =>
+      new(database, matches, await DatabaseDeadlock.VictimsFailureAsync(database));
+
+   ///<summary>Completes with the SQL text of the command selected for failure.</summary>
    public Task<string> Injected => _injected.Task;
+
+   ///<summary>Completes when the database gets another command matching the same predicate after the failure.</summary>
+   public Task TriedAgain => _triedAgain.Task;
 
    ///<summary>Tells the database a connection is to: by its driver, its server and its name. Other specifications, of other SQL layers, run<br/>
    /// in the same process at the same time, so a connection of another driver is never this one's database.</summary>
@@ -52,10 +63,16 @@ public sealed class InjectedDatabaseCommandFailure : IDisposable, IObserver<Diag
 
    void IObserver<KeyValuePair<string, object?>>.OnNext(KeyValuePair<string, object?> entry)
    {
-      if(_injected.Task.IsCompleted || entry.Value is not DbCommand { Connection: {} connection } command) return;
+      if(_triedAgain.Task.IsCompleted || entry.Value is not DbCommand { Connection: {} connection } command) return;
       if(!_identity.IsTheDatabaseOf(connection) || !_matches(command.CommandText)) return;
       var original = command.CommandText;
-      if(_injected.TrySetResult(original)) command.CommandText = $"SELECT 1 FROM {MissingTable}";
+      if(!_injected.TrySetResult(original))
+      {
+         _triedAgain.TrySetResult();
+         return;
+      }
+      _deadlock?.Throw();
+      command.CommandText = $"SELECT 1 FROM {MissingTable}";
    }
 
    public void OnCompleted() {}
