@@ -89,6 +89,7 @@ partial class Outbox
 
       void Committed()
       {
+         Compze.Tessaging._private.Diagnostics.WipStepTimings.Stop("commit noted", Compze.Tessaging._private.Diagnostics.WipStepTimings.Start());
          try
          {
             foreach(var save in _saves) save.EnqueueForDelivery(_outbox._tessagingRouter);
