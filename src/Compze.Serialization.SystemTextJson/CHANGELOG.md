@@ -4,11 +4,15 @@ All notable changes to Compze.Serialization.SystemTextJson will be documented in
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.10.7-alpha
+## 0.11.0-alpha
 
 - **Skips unknown members in typermedia results and tevents received from another endpoint**, including in
   nested values. A type that declares `[JsonExtensionData]` still collects them. Tommands, tueries, stored
   tevents, scheduled publications, snapshots and documents keep their strict reads. The JSON written is unchanged.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.60.0-alpha (was 0.59.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.10.7-alpha
+
 - **Reads back `Array.Empty<byte>()` behind a sequence interface as an empty `List<byte>`.** This includes an empty collection expression such as `IReadOnlyList<byte> bytes = []`. The stored value remains `""`. Other byte arrays still require a member declared as `byte[]` to preserve their type.
 - **Reads back collections of bytes stored as arrays of numbers.** This fixes `ImmutableValueEqualityList<byte>`, `ReadOnlyCollection<byte>`, `ReadOnlyObservableCollection<byte>`, `ReadOnlySet<byte>`, `ConcurrentBag<byte>`, `Stack<byte>`, `ImmutableStack<byte>` and `ConcurrentStack<byte>`. The stored format is unchanged. Existing data needs no migration.
 

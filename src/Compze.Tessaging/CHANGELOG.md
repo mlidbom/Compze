@@ -4,12 +4,15 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.59.1-alpha
+## 0.60.0-alpha
 
 - **An endpoint can add members to typermedia results and existing tevents.** Clients and subscribers skip
   members they don't know, including on best-effort delivery and when the inbox retries an exactly-once tevent.
   The inbox keeps the original body. Tommands and tueries still refuse unknown members. A new tevent type
   still requires upgrading its subscribers before publishing it.
+
+## 0.59.1-alpha
+
 - **Fewer database round trips for exactly-once delivery.** The receiver admits a batch in one database
   command and the sender marks it received in one update. No change to ordering, the wire or the tables.
   - With ten concurrent publishers, durable commits and `HandlingOrder.None`, a pair handled 3.46 times
