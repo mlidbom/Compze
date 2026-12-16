@@ -38,7 +38,9 @@ static class TransportTessage
       {
          if(_tessage == null)
          {
-            var deserialized = _serializer.DeserializeTessage(_tessageType, Body);
+            var deserialized = TessageTypeEnum is TransportTessageType.ExactlyOnceTevent or TransportTessageType.BestEffortTevent
+                                  ? _serializer.DeserializeReceivedTevent(_tessageType, Body)
+                                  : _serializer.DeserializeTessage(_tessageType, Body);
 
             if(deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper)
             {

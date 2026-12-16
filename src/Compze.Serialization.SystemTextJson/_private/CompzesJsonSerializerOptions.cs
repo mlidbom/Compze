@@ -23,6 +23,19 @@ static class CompzesJsonSerializerOptions
    /// the rules every serializer has: after those that leave properties out, before those that bind what is left.</summary>
    ///<remarks>Built once for each type map and sequence of rules: a rule is the same as another when it is the same method of the same object.</remarks>
    internal static JsonSerializerOptions For(ITypeMap typeMap, params Action<JsonTypeInfo>[] rulesOfTheSerializer) =>
+      WithRules(typeMap, [..rulesOfTheSerializer, BindMembers, RefuseMembersTheTypeDoesntHave.Modify]);
+
+   internal static JsonSerializerOptions SkippingUnknownMembers(ITypeMap typeMap) => WithRules(typeMap, [BindMembers]);
+
+   static void BindMembers(JsonTypeInfo typeInfo)
+   {
+      DefaultsForConstructorParametersNoPropertyHolds.Modify(typeInfo);
+      HonourRemovedMembers.Modify(typeInfo);
+      DeclaredUnions.RequireUnionMembers(typeInfo);
+      ExtensionDataOfObjectsHoldsTheStoredJson.Modify(typeInfo);
+   }
+
+   static JsonSerializerOptions WithRules(ITypeMap typeMap, Action<JsonTypeInfo>[] rulesOfTheSerializer) =>
       BuiltForEachTypeMap.GetOrAdd(typeMap, _ => IThreadShared.New(new List<OptionsWithTheirRules>()))
                          .Locked(built =>
                           {
@@ -45,11 +58,6 @@ static class CompzesJsonSerializerOptions
                         }
                      };
       foreach(var rule in rulesOfTheSerializer) resolver.Modifiers.Add(rule);
-      resolver.Modifiers.Add(DefaultsForConstructorParametersNoPropertyHolds.Modify);
-      resolver.Modifiers.Add(HonourRemovedMembers.Modify);
-      resolver.Modifiers.Add(DeclaredUnions.RequireUnionMembers);
-      resolver.Modifiers.Add(ExtensionDataOfObjectsHoldsTheStoredJson.Modify);
-      resolver.Modifiers.Add(RefuseMembersTheTypeDoesntHave.Modify);
       var types = new TypesTheTypeMapLists(typeMap);
       var polymorphismOfInterfacesAndAbstractClasses = new PolymorphismOfInterfacesAndAbstractClasses(typeMap, types);
       resolver.Modifiers.Add(new PolymorphismThroughTheTypeMap(types).Modify);

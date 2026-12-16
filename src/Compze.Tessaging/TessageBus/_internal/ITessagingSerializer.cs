@@ -11,5 +11,11 @@ namespace Compze.Tessaging.TessageBus._internal;
 interface ITessagingSerializer
 {
    string SerializeTessage(ITessage tessage);
+
+   ///<summary>Reads a tommand or the endpoint's own saved tessage, including a tevent it has yet to publish.</summary>
    ITessage DeserializeTessage(Type tessageType, string json);
+
+   ///<summary>Reads a publication from another endpoint, including on inbox recovery or retry.<br/>
+   /// The subscriber can skip members a newer publisher added.</summary>
+   ITevent DeserializeReceivedTevent(Type teventType, string json);
 }

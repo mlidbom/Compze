@@ -98,10 +98,24 @@ handle or subscribe to, it needn't map: none of them can match what it sends or 
 A tevent type whose interfaces have a contravariant (`in`) type parameter can't be published to other endpoints:
 a subscription could then replace the type argument with any type derived from it, in any assembly.
 
+### Evolving a tapi
+
+Upgrade the endpoint that serves a [tapi](~/docs/concepts.md#tapi) and publishes its tevents first. It can add types
+and supertypes. It can also add members to a typermedia result or an existing tevent. Older clients and subscribers
+read the members they know and skip the rest, including inside nested values. For example, an older WelcomeEmails
+endpoint can still welcome a new account when Accounts adds a display name to the registration tevent.
+Keep the members older readers use. Removing or renaming one can still break them.
+
+An endpoint refuses a tommand or tuery with an unknown member because ignoring an option could change what the
+caller asked it to do. A typermedia caller gets a `TessageNotExecutedException` identifying the member. For a durable
+tommand the receiver records the handling failure in its inbox.
+
+An exactly-once subscriber keeps the body as it arrived in its inbox. The object its handler receives keeps no
+skipped data. A type that declares `[JsonExtensionData]` explicitly takes in extra members. When the publisher
+reads its own tevent from the tevent store, unknown members still fail the read, as they do for snapshots and documents.
+
 > [!WARNING]
-> Only the endpoint that serves a [tapi](~/docs/concepts.md#tapi), the one that publishes its tevents, may run a newer
-> version of it than the endpoints it converses with, and a newer version only adds types and supertypes. Upgrade the
-> endpoints that subscribe to its tevents through a supertype before that endpoint publishes a new tevent type. An endpoint that receives a
+> Upgrade endpoints that subscribe through a supertype before publishing a new tevent **type**. An endpoint that receives a
 > tevent of a type it doesn't map stops, and `IEndpoint.Stopped` faults with the reason. An exactly-once tevent waits in
 > its publisher's outbox until the endpoint runs a version that has the type.
 

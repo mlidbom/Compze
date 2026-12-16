@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Text.Json.Nodes;
 using Compze.Abstractions;
+using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
@@ -14,9 +15,6 @@ using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.TeventStore.Wiring;
 using Compze.Tests.Infrastructure.XUnit;
-using Microsoft.Data.SqlClient;
-using MySqlConnector;
-using Npgsql;
 using static Compze.Must.MustActions;
 using Compze.Tests.Infrastructure.FileSystem;
 
@@ -38,11 +36,22 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    {
       using(var writer = TeventStore())
          writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, new CollectAtDepot()));
-      RemoveTheDestinationFromTheStoredCreationTevent();
+      ChangeStoredCreationTevent(it => it.Remove("ShipTo").Must().BeTrue());
 
       using var reader = TeventStore();
       Invoking(() => reader.RootResolver.Resolve<ITaggregateStoreReader>().Get<Delivery>(_address))
         .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
+   }
+
+   [PCT] public void replay_refuses_an_unknown_member_of_the_stored_creation_tevent()
+   {
+      using(var writer = TeventStore())
+         writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, new CollectAtDepot()));
+      ChangeStoredCreationTevent(it => it["Instructions"] = "At the side door");
+
+      using var reader = TeventStore();
+      Invoking(() => reader.RootResolver.Resolve<ITaggregateStoreReader>().Get<Delivery>(_address))
+        .Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Instructions")]""");
    }
 
    [PCT] public void replaying_tevents_in_another_container_restores_both_destinations()
@@ -157,10 +166,9 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
       }
    }
 
-   ///<summary>Has the one stored tevent, a creation tevent whose destination is a case of the union, stored without its destination.</summary>
-   void RemoveTheDestinationFromTheStoredCreationTevent()
+   void ChangeStoredCreationTevent(Action<JsonObject> change)
    {
-      using var connection = _teventDatabaseReservation!.RootResolver.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(TeventDatabase).OpenConnection();
+      using var connection = _teventDatabaseReservation!.RootResolver.Resolve<IDbPool>().DatabaseFor(TeventDatabase).OpenConnection();
 
       using var read = connection.CreateCommand();
       read.CommandText = "SELECT InsertionOrder, Tevent FROM Tevent";
@@ -174,7 +182,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
          reader.Read().Must().BeFalse();
       }
 
-      tevent["Tevent"]!.AsObject().Remove("ShipTo").Must().BeTrue();
+      change(tevent["Tevent"]!.AsObject());
       using var write = connection.CreateCommand();
       write.CommandText = "UPDATE Tevent SET Tevent = @tevent WHERE InsertionOrder = @insertionOrder";
       AddParameter(write, "@tevent", tevent.ToJsonString());

@@ -10,9 +10,14 @@ class CompzesSystemTextJsonSerializer : IJsonSerializer
 {
    readonly JsonSerializerOptions _options;
 
+   CompzesSystemTextJsonSerializer(JsonSerializerOptions options) => _options = options;
+
+   internal static CompzesSystemTextJsonSerializer SkippingUnknownMembers(ITypeMap typeMap) =>
+      new(CompzesJsonSerializerOptions.SkippingUnknownMembers(typeMap));
+
    ///<summary>A serializer of <paramref name="typeMap"/>'s types, with <paramref name="rulesOfTheSerializer"/>: see <see cref="CompzesJsonSerializerOptions.For"/>.</summary>
-   internal CompzesSystemTextJsonSerializer(ITypeMap typeMap, params Action<JsonTypeInfo>[] rulesOfTheSerializer) =>
-      _options = CompzesJsonSerializerOptions.For(typeMap, rulesOfTheSerializer);
+   internal CompzesSystemTextJsonSerializer(ITypeMap typeMap, params Action<JsonTypeInfo>[] rulesOfTheSerializer)
+      : this(CompzesJsonSerializerOptions.For(typeMap, rulesOfTheSerializer)) {}
 
    public string Serialize(object instance) => JsonSerializer.Serialize(instance, instance.GetType(), _options);
 

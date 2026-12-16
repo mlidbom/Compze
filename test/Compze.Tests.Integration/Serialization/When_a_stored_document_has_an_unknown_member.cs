@@ -1,0 +1,28 @@
+using Compze.DependencyInjection;
+using Compze.Must;
+using Compze.Tests.Common;
+using Compze.Tests.Infrastructure.XUnit;
+using Compze.Tests.Integration.Sql.DocumentDb;
+using Compze.TypeIdentifiers;
+using static Compze.Must.MustActions;
+using static Compze.Tests.Integration.Serialization.RunTapi;
+
+namespace Compze.Tests.Integration.Serialization;
+
+public class When_a_stored_document_has_an_unknown_member
+{
+   [PCT] public void the_same_run_the_older_client_can_read_in_an_answer_is_refused_by_the_document_store()
+   {
+      var key = Guid.NewGuid();
+      using var root = DocumentRoundTrip.Root();
+      using(var writer = DocumentRoundTrip.Documents(root))
+      {
+         BuildWithNewerTapi(writer.RootResolver.Resolve<ITypeMap>);
+         writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(key, new Newer.Run(17, "Ada")));
+      }
+
+      using var reader = DocumentRoundTrip.Documents(root);
+      Invoking(() => reader.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Older.Run>(key)))
+        .Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Worker")]""");
+   }
+}

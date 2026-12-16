@@ -22,6 +22,11 @@ see [Serving the API](#serving-the-api).
 A resource crosses between endpoints serialized, so its state is properties the serializer can set, as in the
 tessages above. Its links and forms can be methods, which create them from that state.
 
+You can add a member to a result, such as a display name on `AccountResource`. A client whose version of the
+resource lacks it still reads the account id and email. If you add an option to `ChangeEmail` or `AccountLink`,
+upgrade the serving endpoint before callers send it. An endpoint that cannot read the option refuses the call
+before the handler runs. See [Evolving a tapi](~/Compze/Tessaging/_docs/endpoints.md#evolving-a-tapi).
+
 ## The kinds of typermedia tessage
 
 A typermedia tessage is executed: its caller waits for the handler to run and gets its result. Each kind is declared by
