@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.Tessaging._private.Diagnostics;
 using Compze.Tessaging.Endpoints;
 using Compze.Internals.Logging;
 using Compze.Tessaging.TessageBus._private.Outbox;
@@ -236,10 +237,13 @@ partial class TessagingConnection
          //Freshly computed per attempt: sender-side stranding can punch a hole below the pending tessage
          //between attempts, and a refused attempt heals exactly by redeclaring the predecessor the durable rows now name.
          _step.Began("reading the delivery stream sequence number of its predecessor", pending.TessageId);
+         var started = BatchMeasurements.Start();
          var predecessorSequenceNumber = _tessageStorage.GetDeliveryStreamPredecessorSequenceNumberAsync(_connection.EndpointInformation.Id, pending.DeliveryStreamSequenceNumber._assert().NotNull().Value, _connection._cancellationSource.Token).GetAwaiter().GetResult();
          _step.Began(batch.Count == 1 ? "posting it to the receiver" : $"posting it to the receiver, with the {batch.Count - 1} tessages after it", pending.TessageId);
          try
          {
+            BatchMeasurements.End("predecessor", batch.Count, started);
+            started = BatchMeasurements.Start();
             _connection._transportMessagePoster.PostAsync(WithTheirPredecessors(batch, predecessorSequenceNumber), _connection.RemoteAddress, _connection._cancellationSource.Token).GetAwaiter().GetResult();
          }
          //The peer isn't there, or answered with a failure of its own, such as refusing the tessage until its predecessor has
@@ -264,7 +268,10 @@ partial class TessagingConnection
          _failuresToDeliver.ARoundSucceeded(pending.TessageId);
          //The peer confirmed durable admission. Settle these exact receiver rows before retiring the stream.
          _step.Began(batch.Count == 1 ? "marking it as received" : $"marking it as received, with the {batch.Count - 1} tessages after it", pending.TessageId);
+         BatchMeasurements.End("exchange", batch.Count, started);
+         started = BatchMeasurements.Start();
          _tessageStorage.MarkAsReceivedAsync([..batch.Select(it => it.TessageId)], _connection.EndpointInformation.Id).GetAwaiter().GetResult();
+         BatchMeasurements.End("mark", batch.Count, started);
 #pragma warning restore VSTHRD002
          return DeliveryAttempt.Delivered;
       }

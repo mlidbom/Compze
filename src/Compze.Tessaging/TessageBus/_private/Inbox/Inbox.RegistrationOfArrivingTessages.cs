@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.Tessaging._private.Diagnostics;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Threading.Tasks;
@@ -70,7 +71,9 @@ partial class Inbox
          State.Assert(tessages.All(it => it.TessageTypeId.Type != typeof(ScheduledTeventPublication)),
                       () => "Only the publishing endpoint can schedule a tevent in its own inbox.");
          this.Log().Debug($"Receiving {tessages.Count} tessage(s), the first {tessages[0].TessageId}");
+         var started = BatchMeasurements.Start();
          var registration = await RegisterInStorageAsync(tessages).caf();
+         BatchMeasurements.End("admit", tessages.Count, started);
          //The refusal travels back over the transport as this delivery's failure, with the mark it was refused against: the
          //sender's sequence-ordered retry redelivers the stream in order, predecessor first. Read in the sender's turn, so no
          //admission from this sender has moved the mark since the refusal.
@@ -90,6 +93,7 @@ partial class Inbox
             return await TransactionScopeBX.ExecuteAsync(async () =>
             {
                var registration = new RegistrationTogether();
+               var writing = BatchMeasurements.Start();
                //performance: each tessage is admitted with statements of its own, a round trip each. On SQL Server on threadripper that
                //   is 2 to 3 ms a tessage, which decides what a delivery stream gets through (taking-the-sequence-from-committed-rows,
                //   2026-12-14). Admitting a batch in one command would make it cost little more than admitting one tessage.
@@ -100,6 +104,7 @@ partial class Inbox
                   registration.Saved(tessage, result, result == ITessagingSqlLayer.SaveTessageResult.NewTessage ? ForObservers(tessage) : null);
                   if(result == ITessagingSqlLayer.SaveTessageResult.RefusedAwaitingItsPredecessor) break;
                }
+               BatchMeasurements.End("inboxWrites", tessages.Count, writing);
                return registration;
             }).caf();
          }

@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.Tessaging._private.Diagnostics;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
@@ -65,7 +66,9 @@ partial class Outbox
          //   batch's rows would make marking a batch cost little more than marking one tessage.
          await TransactionScopeBX.ExecuteAsync(async () =>
          {
+            var writing = BatchMeasurements.Start();
             foreach(var tessageId in tessageIds) await MarkOneAsReceivedAsync(tessageId, receiverId).caf();
+            BatchMeasurements.End("outboxWrites", tessageIds.Count, writing);
          }).caf();
       }
 
