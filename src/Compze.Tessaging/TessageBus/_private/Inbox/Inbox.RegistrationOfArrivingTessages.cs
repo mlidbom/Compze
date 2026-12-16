@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.Tessaging._private.Diagnostics;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Threading.Tasks;
@@ -69,7 +70,9 @@ partial class Inbox
          State.Assert(tessages.All(it => it.TessageTypeId.Type != typeof(ScheduledTeventPublication)),
                       () => "Only the publishing endpoint can schedule a tevent in its own inbox.");
          this.Log().Debug($"Receiving {tessages.Count} tessage(s), the first {tessages[0].TessageId}");
+         var started = BatchMeasurements.Start();
          var registration = await RegisterInStorageAsync(tessages).caf();
+         BatchMeasurements.End("admit", tessages.Count, started);
          if(registration.RefusedAt is {} mark) throw new TessageRefusedAwaitingItsPredecessorException(tessages[0], mark);
 
          //The dedup shields observers too: observation is dispatched only on a tessage's first registration, never for a redelivery.
@@ -85,6 +88,7 @@ partial class Inbox
             //read for the observers that fails rolls them all back, and the sender can deliver them again after the receiver restarts.
             return await TransactionScopeBX.ExecuteAsync(async () =>
             {
+               var writing = BatchMeasurements.Start();
                var admission = await _storage.SaveIncomingTessagesAsync(tessages).caf();
                var registration = new RegistrationTogether(admission.RefusedAt);
                for(var index = tessages.Count - admission.NewTessages; index < tessages.Count; index++)
@@ -92,6 +96,7 @@ partial class Inbox
                   saving = tessages[index];
                   registration.New.Add((saving, ForObservers(saving)));
                }
+               BatchMeasurements.End("inboxWrites", tessages.Count, writing);
                return registration;
             }).caf();
          }

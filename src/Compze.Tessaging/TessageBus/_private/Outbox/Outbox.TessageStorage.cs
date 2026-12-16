@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.Tessaging._private.Diagnostics;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
@@ -55,7 +56,9 @@ partial class Outbox
       public async Task MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId receiverId)
       {
          Argument.Assert(tessageIds.Count > 0);
+         var writing = BatchMeasurements.Start();
          var marked = await _sqlLayer.MarkAsReceivedAsync(tessageIds, receiverId).caf();
+         BatchMeasurements.End("outboxWrites", tessageIds.Count, writing);
          if(marked != tessageIds.Count)
             this.Log().Info($"{tessageIds.Count - marked} of the {tessageIds.Count} tessages to endpoint {receiverId.Value} were already marked as received. Batch: {string.Join(", ", tessageIds)}");
       }
