@@ -8,6 +8,10 @@ Magnus's yes on topic `e58f0b6da326407281e06f0da8623a86` ("Another tessaging per
 - **Built,** on Magnus's yes of 2026-12-15 on that topic: the rounds, prototype 1's design, on top of delivery in batches,
   on the branch `numbering-the-outbox-in-rounds`. SQL Server's slowdown came first, as agreed: see
   [SQL Server's slowdown, found](#sql-servers-slowdown-found).
+- **One more iteration,** on Magnus's yes of 2026-12-16 on that topic, for the losses threadripper showed: SQL Server's with
+  ten at once and `None` was a cached plan, fixed; `AsAdmitted`'s was the way the facts were measured. Measured with each fact
+  in a process of its own, what remains lost is four pairs on PostgreSQL and SQL Server, 3 to 7%: see
+  [the build, measured with each fact in a process of its own](#the-build-measured-with-each-fact-in-a-process-of-its-own).
 
 - **Where it came from:** [delivering a pair's waiting tessages in batches](https://github.com/mlidbom/Compze/blob/in-order-per-key-design-study/src/Compze.Tessaging/dev_docs/WIP/delivering-a-pairs-waiting-tessages-in-batches.md)
   (topic `872c58eabf324e46ab959e76e564a287`) lifts the delivery stream's limit, and names the next one: a sender's units
@@ -522,6 +526,64 @@ each:
   lookups. CI passed on it (run 49685238480).
 - **Measured again,** 2026-12-16 01:38-01:47, as above: ten at once with `None` on SQL Server, 778 against main's 740 with
   the fastest commits, 686 against 710 with durable ones. The loss is gone.
+
+### `AsAdmitted`'s loss, found: the way the facts were measured
+
+- **All ten facts ran in one test process, one after another, in an order of xUnit's that differs between the two builds'
+  assemblies.** A fact measured its receiver's tries up to half as slow again when facts had run before it in the same
+  process, in ways no warmup removed: neither a tenth of a round first, nor a round of a thousand tevents before the first
+  fact. The rounds' build ran ten at once with `AsAdmitted` first, main's ran it second, and its tries measured 1.8 ms on
+  PostgreSQL against main's 1.0 to 1.4.
+- **Each fact in a process of its own,** both builds alike, three rounds alternating (2026-12-16 02:28-02:38): the rounds'
+  tries are as fast as main's or faster on every engine, and `AsAdmitted` gains everywhere, tevents handled a second:
+
+  | Ten at once, `AsAdmitted` | MySQL | PostgreSQL | SQL Server |
+  |---|---|---|---|
+  | Durable commits | 201 / 161 | 629 / 603 | 471 / 453 |
+  | The fastest commits | 416 / 403 | 705 / 687 | 520 / 488 |
+
+  The rounds against main, each the mean of three; the rounds vary by 3% at most between runs, where the facts measured
+  together varied by up to 40%.
+- **Large batches cost the receiver nothing measurable.** The rounds deliver batches of about 90 where main's are about 15,
+  and the receiver's tries take as long. What a large batch does cost is its wait to be admitted before its first tessage
+  can be handled: about 100 ms once, at the start of a burst, on threadripper.
+
+### The build, measured with each fact in a process of its own
+
+2026-12-16 02:28-03:06 on threadripper, nothing else running there: the rounds at `70b71b759` (`d4d94c5b7`'s code, with the
+measurements and step timings of branch `rounds-measured`) against main at `047775fd0` (branch `rounds-baseline-diagnosis`,
+the same measurements). Each fact in a test process of its own, which first runs a round of 1,000 tevents ten at once, and
+each fact a tenth of its round, before measuring; the builds alternating, two rounds each, three for `AsAdmitted`. Tevents
+handled a second, the rounds against main, the mean of the rounds; and a lone tevent's median latency in ms.
+
+**Commits that wait for the disk:**
+
+| | MySQL | PostgreSQL | SQL Server |
+|---|---|---|---|
+| One at a time | 151 / 154 (-2%) | 492 / 446 (+10%) | 470 / 427 (+10%) |
+| Ten at once, `AsAdmitted` | 201 / 161 (+25%) | 629 / 603 (+4%) | 471 / 453 (+4%) |
+| Ten at once, `None` | 496 / 196 (2.5 times) | 878 / 670 (+31%) | 608 / 592 (+3%) |
+| Four pairs, in all | 408 / 421 (-3%) | 1,054 / 1,138 (-7%) | 1,034 / 1,060 (-3%) |
+| A tevent alone, ms | 20.7 / 14.8 | 9.7 / 5.9 | 11.0 / 7.1 |
+
+**The fastest commits:**
+
+| | MySQL | PostgreSQL | SQL Server |
+|---|---|---|---|
+| One at a time | 393 / 340 (+16%) | 560 / 530 (+6%) | 467 / 458 (+2%) |
+| Ten at once, `AsAdmitted` | 416 / 403 (+3%) | 705 / 687 (+3%) | 520 / 488 (+7%) |
+| Ten at once, `None` | 599 / 499 (+20%) | 880 / 758 (+16%) | 678 / 602 (+13%) |
+| Four pairs, in all | 860 / 790 (+9%) | 1,194 / 1,283 (-7%) | 1,114 / 1,160 (-4%) |
+| A tevent alone, ms | 14.3 / 9.1 | 9.3 / 5.4 | 11.1 / 6.7 |
+
+- **Gains:** ten at once, with either handling order, on every engine, up to 2.5 times main with MySQL's durable commits; one
+  at a time on every engine but MySQL's durable commits, where the 2% is within what the runs vary by.
+- **What is lost: four pairs, 3 to 7% on PostgreSQL and SQL Server.** Four endpoints that each publish one unit of work at a
+  time, to receivers of their own, all on one database server. Each sender's round of numbering is a transaction of its
+  own, about six statements and a commit for every three tevents, and with eight databases on one server those extra
+  statements slow every other: a receiver's try took 2.6 ms against main's 2.3 on PostgreSQL. A round that did its work in
+  fewer statements would shrink this, not remove it: the extra commit is the design's.
+- **A lone tevent** waits 4 to 6 ms longer, the round's statements and commit.
 
 ## Recommendation
 
