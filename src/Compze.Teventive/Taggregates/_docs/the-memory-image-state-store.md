@@ -144,9 +144,13 @@ store directly.
 
 Compze.Teventive.MemoryImageStateStore.MemoryPack adds a cache that a store starts from: the snapshots of an earlier start,
 kept with MemoryPack, which a start reads far faster than their JSON. Each class's snapshot type must be one MemoryPack
-serializes, such as a `[MemoryPackable]` class. A snapshot may hold an `EntityId`, which the cache writes as its GUID:
-mark each such member with MemoryPack's `[MemoryPackAllowSerialize]`, without which MemoryPack's source generator
-refuses it. Each class's cache is in parts of at most 1,000 snapshots, which a start reads on several threads, and the
+serializes, such as a `[MemoryPackable]` class. The cache writes an `EntityId` as its GUID. Mark each `EntityId` or
+`EntityId?` member with `[MemoryPackAllowSerialize]` so MemoryPack's source generator accepts it.
+
+An `ImmutableValueEqualityList<T>` member needs no attribute, even when its items are `EntityId`s. The cache writes each
+item with MemoryPack's formatter for `T` and keeps the order, duplicates and the distinction between null and empty lists.
+
+Each class's cache is in parts of at most 1,000 snapshots, which a start reads on several threads, and the
 store writes it anew whenever a start finds it out of date.
 
 - **Kept in files:** `files => files.StartingFromAMemoryPackCache().FolderOf<User>("users")` keeps the cache in the

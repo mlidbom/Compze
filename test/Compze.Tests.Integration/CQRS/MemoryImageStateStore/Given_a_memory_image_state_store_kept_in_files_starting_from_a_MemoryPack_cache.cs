@@ -5,6 +5,7 @@ using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;
+using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.MemoryImageStateStore.MemoryPack;
@@ -170,14 +171,16 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
    public class after_a_store_adds_a_vocab_and_a_synonym_of_it_and_two_more_stores_start_on_the_folder : Given_a_memory_image_state_store_kept_in_files_starting_from_a_MemoryPack_cache
    {
       readonly EntityId _synonymId = new(Guid.NewGuid());
+      readonly ImmutableValueEqualityList<string> _examples = ["pan o taberu", "gohan o taberu", "gohan o taberu"];
+      readonly ImmutableValueEqualityList<EntityId> _deckIds = [new(Guid.NewGuid()), new(Guid.NewGuid())];
 
       public after_a_store_adds_a_vocab_and_a_synonym_of_it_and_two_more_stores_start_on_the_folder()
       {
          StartAStore();
          InUnitOfWork(taggregates =>
          {
-            CachedVocab.Create(taggregates, VocabId, "taberu", "to eat");
-            CachedVocab.Create(taggregates, _synonymId, "kuu", "to eat", synonymOf: VocabId);
+            CachedVocab.Create(taggregates, VocabId, "taberu", "to eat", examples: _examples, deckIds: _deckIds);
+            CachedVocab.Create(taggregates, _synonymId, "kuu", "to eat", synonymOf: VocabId, deckIds: []);
          });
          StartAStore();
          VocabSnapshotsReadFromJson.Forget(VocabId.Value);
@@ -195,6 +198,14 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       [PCT] public void the_synonym_has_its_id() => Reader.Get<CachedVocab>(_synonymId).Id.Must().Be(_synonymId);
 
       [PCT] public void the_synonym_is_a_synonym_of_the_vocab() => Reader.Get<CachedVocab>(_synonymId).SynonymOf.Must().Be(VocabId);
+
+      [PCT] public void the_vocab_keeps_its_examples_in_order_including_repetitions() => Reader.Get<CachedVocab>(VocabId).Examples.Must().Be(_examples);
+
+      [PCT] public void the_vocab_keeps_its_deck_ids_in_order() => Reader.Get<CachedVocab>(VocabId).DeckIds.Must().Be(_deckIds);
+
+      [PCT] public void the_synonyms_examples_are_null() => Reader.Get<CachedVocab>(_synonymId).Examples.Must().BeNull();
+
+      [PCT] public void the_synonyms_deck_ids_are_an_empty_list() => Reader.Get<CachedVocab>(_synonymId).DeckIds.Must().BeEmpty();
    }
 
    public class composed_to_keep_a_class_whose_snapshot_type_MemoryPack_doesnt_serialize : Given_a_memory_image_state_store_kept_in_files_starting_from_a_MemoryPack_cache

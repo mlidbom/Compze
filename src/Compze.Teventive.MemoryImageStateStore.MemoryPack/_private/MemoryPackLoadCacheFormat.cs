@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Collections;
 using System.Reflection;
 using Compze.Contracts;
+using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using MemoryPack;
 using static Compze.Contracts.Contract;
@@ -21,7 +22,11 @@ sealed class MemoryPackLoadCacheFormat : ILoadCacheFormat
 
    ///<summary>Registers the formatters of the Compze types a snapshot may hold, before any cache is read or written: each cache is read and<br/>
    /// written through an instance of this class, and this runs before the first instance is made.</summary>
-   static MemoryPackLoadCacheFormat() => MemoryPackFormatterProvider.Register(EntityIdFormatter.Instance);
+   static MemoryPackLoadCacheFormat()
+   {
+      MemoryPackFormatterProvider.Register(EntityIdFormatter.Instance);
+      MemoryPackFormatterProvider.RegisterGenericType(typeof(ImmutableValueEqualityList<>), typeof(ImmutableValueEqualityListFormatter<>));
+   }
 
    ///<summary>What a cache of this format begins with, and one of an earlier format doesn't: such a cache is read as holding nothing, and<br/>
    /// written anew, as one for another shape of the snapshot type is.</summary>

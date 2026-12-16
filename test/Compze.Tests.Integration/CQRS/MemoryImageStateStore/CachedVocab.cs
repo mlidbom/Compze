@@ -1,6 +1,7 @@
 using Compze.Teventive.TaggregateStores;
 using System.Runtime.Serialization;
 using Compze.Abstractions;
+using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -23,6 +24,8 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
       {
          vocab.Question = tevent.Question;
          vocab.SynonymOf = tevent.SynonymOf;
+         vocab.Examples = tevent.Examples;
+         vocab.DeckIds = tevent.DeckIds;
       })
      .For<ICachedVocabTevent.IMeaningChanged>(static (vocab, tevent) => vocab.Meaning = tevent.Meaning)
      .For<ICachedVocabTevent.IQuestionChanged>(static (vocab, tevent) => vocab.Question = tevent.Question)
@@ -36,10 +39,14 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
    ///<summary>The vocab whose meaning this one shares, if any.</summary>
    public EntityId? SynonymOf { get; private set; }
 
-   public static CachedVocab Create(ITaggregateStoreUpdater taggregates, EntityId id, string question, string meaning, EntityId? synonymOf = null)
+   public ImmutableValueEqualityList<string>? Examples { get; private set; }
+   public ImmutableValueEqualityList<EntityId>? DeckIds { get; private set; }
+
+   public static CachedVocab Create(ITaggregateStoreUpdater taggregates, EntityId id, string question, string meaning, EntityId? synonymOf = null,
+                                    ImmutableValueEqualityList<string>? examples = null, ImmutableValueEqualityList<EntityId>? deckIds = null)
    {
       var vocab = taggregates.Create<CachedVocab>();
-      vocab.Publish(new CachedVocabCreated(id, question, synonymOf));
+      vocab.Publish(new CachedVocabCreated(id, question, synonymOf, examples, deckIds));
       vocab.ChangeMeaning(meaning);
       return vocab;
    }
@@ -50,7 +57,15 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
 
    public void Delete() => Publish(new CachedVocabDeleted());
 
-   public CachedVocabSnapshot TakeSnapshot() => new() { Id = Id, Question = Question, Meaning = Meaning, SynonymOf = SynonymOf };
+   public CachedVocabSnapshot TakeSnapshot() => new()
+   {
+      Id = Id,
+      Question = Question,
+      Meaning = Meaning,
+      SynonymOf = SynonymOf,
+      Examples = Examples,
+      DeckIds = DeckIds
+   };
 
    public void RestoreFrom(CachedVocabSnapshot snapshot)
    {
@@ -58,6 +73,8 @@ class CachedVocab : Taggregate<CachedVocab, ICachedVocabTevent, CachedVocabTeven
       Question = snapshot.Question;
       Meaning = snapshot.Meaning;
       SynonymOf = snapshot.SynonymOf;
+      Examples = snapshot.Examples;
+      DeckIds = snapshot.DeckIds;
    }
 }
 
@@ -70,6 +87,8 @@ partial class CachedVocabSnapshot
    public string Question { get; init; } = "";
    public string Meaning { get; init; } = "";
    [MemoryPackAllowSerialize] public EntityId? SynonymOf { get; init; }
+   public ImmutableValueEqualityList<string>? Examples { get; init; }
+   public ImmutableValueEqualityList<EntityId>? DeckIds { get; init; }
 
    ///<summary>Tells <see cref="VocabSnapshotsReadFromJson"/> that the store's serializer has read this snapshot from its JSON: MemoryPack, which<br/>
    /// reads it from a load cache, calls no such method.</summary>
@@ -88,6 +107,8 @@ class CachedVocabWithTags : Taggregate<CachedVocabWithTags, ICachedVocabTevent, 
       {
          vocab.Question = tevent.Question;
          vocab.SynonymOf = tevent.SynonymOf;
+         vocab.Examples = tevent.Examples;
+         vocab.DeckIds = tevent.DeckIds;
       })
      .For<ICachedVocabTevent.IMeaningChanged>(static (vocab, tevent) => vocab.Meaning = tevent.Meaning)
      .For<ICachedVocabTevent.IDeleted>(static (_, _) => {}));
@@ -97,9 +118,20 @@ class CachedVocabWithTags : Taggregate<CachedVocabWithTags, ICachedVocabTevent, 
    string Question { get; set; } = "";
    public string Meaning { get; private set; } = "";
    EntityId? SynonymOf { get; set; }
+   ImmutableValueEqualityList<string>? Examples { get; set; }
+   ImmutableValueEqualityList<EntityId>? DeckIds { get; set; }
    IReadOnlyList<string> Tags { get; set; } = [];
 
-   public CachedVocabWithTagsSnapshot TakeSnapshot() => new() { Id = Id, Question = Question, Meaning = Meaning, SynonymOf = SynonymOf, Tags = [..Tags] };
+   public CachedVocabWithTagsSnapshot TakeSnapshot() => new()
+   {
+      Id = Id,
+      Question = Question,
+      Meaning = Meaning,
+      SynonymOf = SynonymOf,
+      Examples = Examples,
+      DeckIds = DeckIds,
+      Tags = [..Tags]
+   };
 
    public void RestoreFrom(CachedVocabWithTagsSnapshot snapshot)
    {
@@ -107,18 +139,16 @@ class CachedVocabWithTags : Taggregate<CachedVocabWithTags, ICachedVocabTevent, 
       Question = snapshot.Question;
       Meaning = snapshot.Meaning;
       SynonymOf = snapshot.SynonymOf;
+      Examples = snapshot.Examples;
+      DeckIds = snapshot.DeckIds;
       Tags = snapshot.Tags;
    }
 }
 
 ///<summary>A <see cref="CachedVocabWithTags"/>'s whole state: a <see cref="CachedVocabSnapshot"/> with tags.</summary>
 [MemoryPackable]
-partial class CachedVocabWithTagsSnapshot
+partial class CachedVocabWithTagsSnapshot : CachedVocabSnapshot
 {
-   [MemoryPackAllowSerialize] public EntityId Id { get; init; } = null!;
-   public string Question { get; init; } = "";
-   public string Meaning { get; init; } = "";
-   [MemoryPackAllowSerialize] public EntityId? SynonymOf { get; init; }
    public List<string> Tags { get; init; } = [];
 }
 
@@ -129,6 +159,8 @@ interface ICachedVocabTevent : ITaggregateTevent
    {
       string Question { get; }
       EntityId? SynonymOf { get; }
+      ImmutableValueEqualityList<string>? Examples { get; }
+      ImmutableValueEqualityList<EntityId>? DeckIds { get; }
    }
 
    interface IMeaningChanged : ICachedVocabTevent
@@ -152,10 +184,13 @@ abstract class CachedVocabTevent : TaggregateTevent, ICachedVocabTevent
    protected CachedVocabTevent(EntityId taggregateId) : base(taggregateId) {}
 }
 
-class CachedVocabCreated(EntityId id, string question, EntityId? synonymOf = null) : CachedVocabTevent(id), ICachedVocabTevent.ICreated
+class CachedVocabCreated(EntityId id, string question, EntityId? synonymOf = null, ImmutableValueEqualityList<string>? examples = null,
+                         ImmutableValueEqualityList<EntityId>? deckIds = null) : CachedVocabTevent(id), ICachedVocabTevent.ICreated
 {
    public string Question { get; private set; } = question;
    public EntityId? SynonymOf { get; private set; } = synonymOf;
+   public ImmutableValueEqualityList<string>? Examples { get; } = examples;
+   public ImmutableValueEqualityList<EntityId>? DeckIds { get; } = deckIds;
 }
 
 class CachedVocabMeaningChanged(string meaning) : CachedVocabTevent, ICachedVocabTevent.IMeaningChanged

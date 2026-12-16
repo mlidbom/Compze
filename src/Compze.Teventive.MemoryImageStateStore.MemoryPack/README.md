@@ -16,7 +16,10 @@ Compze is a .NET framework for building expressive domains through **Teventive p
 
 Each class's snapshot type must be one MemoryPack serializes, such as a `[MemoryPackable]` class.
 
-A snapshot may hold Compze's `EntityId`, which the cache writes as its GUID. Mark each `EntityId` member with MemoryPack's `[MemoryPackAllowSerialize]`: MemoryPack's source generator refuses the member without it.
+The cache registers formatters for two Compze types.
+
+- **`EntityId`** is written as its GUID. Mark each `EntityId` or `EntityId?` member with `[MemoryPackAllowSerialize]` so MemoryPack's source generator accepts it.
+- **`ImmutableValueEqualityList<T>`** keeps its items in order, including duplicates. A null list stays distinct from an empty one. The list member needs no attribute, even for `ImmutableValueEqualityList<EntityId>`. Each item uses MemoryPack's formatter for `T`.
 
 ```csharp
 [MemoryPackable]
@@ -25,6 +28,8 @@ partial class VocabNoteSnapshot
    [MemoryPackAllowSerialize] public EntityId Id { get; init; } = null!;
    [MemoryPackAllowSerialize] public EntityId? SynonymOf { get; init; }
    public string Question { get; init; } = "";
+   public ImmutableValueEqualityList<string>? Examples { get; init; }
+   public ImmutableValueEqualityList<EntityId> DeckIds { get; init; } = [];
 }
 ```
 
