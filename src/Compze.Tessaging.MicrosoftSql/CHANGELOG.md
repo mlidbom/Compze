@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   them before running this version: drop the constraint `IX_«Prefix»_OutboxStreamPosition`, make the column
   `bigint NULL`, create `IX_«Prefix»_OutboxStreamPosition` again as a unique index on
   `(EndpointId, DeliveryStreamSequenceNumber) WHERE DeliveryStreamSequenceNumber IS NOT NULL`, and create
-  `IX_«Prefix»_OutboxUnnumbered` on `(TessageId, EndpointId) INCLUDE (IsStranded) WHERE DeliveryStreamSequenceNumber IS NULL`.
+  `IX_«Prefix»_OutboxUnnumbered` on `(TessageId, EndpointId) INCLUDE (IsStranded, DeliveryStreamSequenceNumber) WHERE DeliveryStreamSequenceNumber IS NULL`.
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.58.0-alpha (was 0.57.2-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.10.2-alpha

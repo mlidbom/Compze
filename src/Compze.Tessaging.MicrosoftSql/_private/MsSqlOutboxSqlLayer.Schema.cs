@@ -46,9 +46,10 @@ partial class MsSqlOutboxSqlLayer
            CREATE UNIQUE INDEX IX_{tables.Prefix}_OutboxStreamPosition ON {tables.OutboxTessageDispatching} ( {Dispatching.EndpointId}, {Dispatching.DeliveryStreamSequenceNumber} )
                WHERE {Dispatching.DeliveryStreamSequenceNumber} IS NOT NULL
 
-           -- The rows the outbox's numbering has yet to number, which a round reads.
+           -- The rows the outbox's numbering has yet to number, which a round reads. It holds the filter's column, so that a read
+           -- through it needs no lookup of each row in the table.
            CREATE INDEX IX_{tables.Prefix}_OutboxUnnumbered ON {tables.OutboxTessageDispatching} ( {Dispatching.TessageId}, {Dispatching.EndpointId} )
-               INCLUDE ( {Dispatching.IsStranded} )
+               INCLUDE ( {Dispatching.IsStranded}, {Dispatching.DeliveryStreamSequenceNumber} )
                WHERE {Dispatching.DeliveryStreamSequenceNumber} IS NULL
 
            -- One row per receiver peer: the last sequence number assigned in that pair's delivery stream, which a round of the

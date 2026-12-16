@@ -37,15 +37,18 @@ partial class MsSqlOutboxSqlLayer
                                               .ExecuteCancellableScalarAsync(cancellationToken).caf(), cancellationToken).caf())!;
 
    ///<remarks>A locking read, whether the database reads committed from snapshots or not: it waits for a row whose commit is in doubt,<br/>
-   /// such as one a stranding is changing. Cancellable while it waits, as the counter's lock is, so that a stop isn't held up by it.</remarks>
+   /// such as one a stranding is changing. Cancellable while it waits, as the counter's lock is, so that a stop isn't held up by it.<br/>
+   /// It reads the unnumbered rows through their index, and finds each one's tessage by a seek, as <see cref="GetTheUnnumberedUpToAsync"/><br/>
+   /// does, whatever the plan SQL Server compiled: one compiled while the tables were small scanned them whole, numbered rows included,<br/>
+   /// and waited for every row the delivery streams were marking as received.</remarks>
    public async Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken) =>
       Convert.ToInt64(await _connectionFactory.UseCommandAsync(
                          async command => await command.SetCommandText(
                                                           $"""
 
                                                            SELECT COALESCE(MAX(m.{TessageTable.GeneratedId}), 0)
-                                                           FROM {_tables.OutboxTessageDispatching} d WITH (READCOMMITTEDLOCK)
-                                                           INNER JOIN {_tables.OutboxTessages} m WITH (READCOMMITTEDLOCK) ON m.{TessageTable.TessageId} = d.{DispatchingTable.TessageId}
+                                                           FROM {_tables.OutboxTessageDispatching} d WITH (READCOMMITTEDLOCK, INDEX(IX_{_tables.Prefix}_OutboxUnnumbered))
+                                                           INNER LOOP JOIN {_tables.OutboxTessages} m WITH (READCOMMITTEDLOCK) ON m.{TessageTable.TessageId} = d.{DispatchingTable.TessageId}
                                                            WHERE d.{DispatchingTable.DeliveryStreamSequenceNumber} IS NULL
                                                              AND d.{DispatchingTable.IsStranded} = 0;
 
@@ -60,8 +63,8 @@ partial class MsSqlOutboxSqlLayer
                                   $"""
 
                                    SELECT TOP (@Most) m.{TessageTable.TessageId}, m.{TessageTable.TypeId}, m.{TessageTable.SerializedTessage}, d.{DispatchingTable.EndpointId}
-                                   FROM {_tables.OutboxTessageDispatching} d WITH (READCOMMITTEDLOCK)
-                                   INNER JOIN {_tables.OutboxTessages} m WITH (READCOMMITTEDLOCK) ON m.{TessageTable.TessageId} = d.{DispatchingTable.TessageId}
+                                   FROM {_tables.OutboxTessageDispatching} d WITH (READCOMMITTEDLOCK, INDEX(IX_{_tables.Prefix}_OutboxUnnumbered))
+                                   INNER LOOP JOIN {_tables.OutboxTessages} m WITH (READCOMMITTEDLOCK) ON m.{TessageTable.TessageId} = d.{DispatchingTable.TessageId}
                                    WHERE d.{DispatchingTable.DeliveryStreamSequenceNumber} IS NULL
                                      AND d.{DispatchingTable.IsStranded} = 0
                                      AND m.{TessageTable.GeneratedId} <= @Bound
@@ -76,7 +79,9 @@ partial class MsSqlOutboxSqlLayer
    }
 
    ///<remarks>One statement whatever the count, with the numbers as a JSON array: SQL Server compiles a command's text before it runs it, and a<br/>
-   /// statement for each row made a text for each count, each compiled anew, a tenth of a second for a round of a hundred.</remarks>
+   /// statement for each row made a text for each count, each compiled anew, a tenth of a second for a round of a hundred.<br/>
+   /// Each row is found by a seek, whatever the plan SQL Server compiled: one compiled while the table was small scanned it, and kept<br/>
+   /// scanning it for each row of the numbers as the table grew, 1.4 seconds for a round of 500 on threadripper.</remarks>
    public async Task NumberAsync(EndpointId receiverId, IReadOnlyList<(TessageId TessageId, long SequenceNumber)> numbers, long lastAssigned, CancellationToken cancellationToken) =>
       await _connectionFactory.UseCommandAsync(
          async command => await command.SetCommandText(
@@ -88,11 +93,11 @@ partial class MsSqlOutboxSqlLayer
 
                                            UPDATE d
                                                SET d.{DispatchingTable.DeliveryStreamSequenceNumber} = numbers.SequenceNumber
-                                           FROM {_tables.OutboxTessageDispatching} d
-                                           INNER JOIN OPENJSON(@Numbers) WITH (TessageId uniqueidentifier '$[0]', SequenceNumber bigint '$[1]') numbers
+                                           FROM OPENJSON(@Numbers) WITH (TessageId uniqueidentifier '$[0]', SequenceNumber bigint '$[1]') numbers
+                                           INNER JOIN {_tables.OutboxTessageDispatching} d WITH (FORCESEEK)
                                                    ON d.{DispatchingTable.TessageId} = numbers.TessageId
-                                           WHERE d.{DispatchingTable.EndpointId} = @{CounterTable.EndpointId}
-                                             AND d.{DispatchingTable.DeliveryStreamSequenceNumber} IS NULL;
+                                                  AND d.{DispatchingTable.EndpointId} = @{CounterTable.EndpointId}
+                                           WHERE d.{DispatchingTable.DeliveryStreamSequenceNumber} IS NULL;
 
                                            """)
                                        .AddParameter(CounterTable.EndpointId, receiverId.Value)
