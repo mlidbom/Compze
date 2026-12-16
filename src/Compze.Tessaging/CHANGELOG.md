@@ -16,10 +16,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
     so that neither could see the other's work, may come in either order, but in the same order to every receiver they
     both send to. Before, they came in the order the database committed them.
   - **What it gains, measured on a workstation with half-speed cores, tevents handled a second with ten units of work at
-    once:** with commits that wait for the disk, 3.2 times as many on MySQL and 1.3 times on PostgreSQL. Nothing is lost
-    with one unit of work at a time.
-  - **What it costs:** a tevent published alone reaches its receiver a few milliseconds later, the time the sender takes to
-    give it its place.
+    once:** with commits that wait for the disk, 2.5 times as many on MySQL and 1.3 times on PostgreSQL, for a receiver
+    that handles them in any order; for one that handles them as admitted, 1.25 times on MySQL and a few percent more on
+    PostgreSQL and SQL Server. With one unit of work at a time, as many or up to 16% more.
+  - **What it costs:** a tevent published alone reaches its receiver 4 to 6 milliseconds later, the time the sender takes to
+    give it its place. Giving places is a transaction of its own, so several endpoints that each publish one at a time,
+    with their databases on one server, get 3 to 7% fewer through on PostgreSQL and SQL Server.
   - **Breaking: the outbox's dispatching table changes,** in each database's package: Compze.Tessaging.MicrosoftSql,
     Compze.Tessaging.PostgreSql and Compze.Tessaging.MySql. Their changelogs say how to alter an existing outbox's tables.
 - **An endpoint can stop for a successor:** `IEndpoint.HandOverToASuccessorAsync(successorAnnouncesWithin)` stops it
