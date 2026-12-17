@@ -228,6 +228,9 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   container's disposal, which has up to two minutes of its own. A start refused once it asked says the running process didn't answer; one that waited
   behind another process's ask all the time says it never asked. A process asked while its own start still runs, such
   as during its `WhenClaimed` work (below), hands the endpoint over at once: its start throws an exception that says so.
+  The running endpoint looks for a request every half second on its registered `TimeProvider`. A specification
+  that freezes that clock must advance it to let the endpoint see a request. The new process waits for the
+  database lock in real time.
 - **Work when claimed.** `WhenClaimed(work)` runs `work` as the endpoint starts, once its process holds the endpoint
   and its storage is ready, and before it handles anything or listens: work that must run while that process alone runs
   the endpoint, and before any handler, such as a memory image state store's first load. What the work publishes or

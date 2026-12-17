@@ -106,7 +106,7 @@ away.
   were published. Each time the publisher starts, as when its process restarts or hands over to a new process, it is a
   new instance of the publisher. The subscriber finishes with the old instance before it handles anything of the new
   one: it handles the one tevent the old instance may still be delivering, or sees the old instance's connection
-  close, or waits for it at most ten seconds.
+  close, or waits for it at most ten seconds on the subscriber's registered `TimeProvider`.
 - **What can be lost:** what was published before a subscriber was first met, the one tevent being delivered when a
   delivery fails, what is queued when the publisher's process ends, and what an old instance of the publisher still
   delivers once the subscriber has gone on to a new one. A failed delivery pauses the queue until the subscriber
@@ -135,7 +135,9 @@ recipients before attachment and committed afterward can also cause a notificati
 
 Each registered handler runs in a fresh scope outside a transaction. Compze runs one invocation at a time
 per registration. Several possible gaps can produce one notification. A notification received while the handler
-runs leaves another invocation pending. Compze logs a failed handler invocation and retries it. Endpoint shutdown
+runs leaves another invocation pending. Compze logs a failed handler invocation and retries it. Each endpoint uses
+its registered `TimeProvider` for retries. The first delay is 100 milliseconds and doubles on each failure up to
+6.4 seconds. A notification exchange with another endpoint gets five seconds per attempt. Endpoint shutdown
 cancels the handler's token and joins active invocations. Handlers must be safe to repeat.
 
 The publisher must discover and reach the subscriber. If the registry reuses an address across restarts without
