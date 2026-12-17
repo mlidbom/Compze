@@ -121,7 +121,7 @@ public sealed class MemoryImageStateStoreBuilder
       where TTaggregate : class, ITaggregate, ISnapshotable<TTaggregate, TSnapshot>
    {
       State.Assert(!_taggregateClasses.ContainsKey(typeof(TTaggregate)), $"{typeof(TTaggregate).FullName} is declared twice for the memory image state store.");
-      _taggregateClasses.Add(typeof(TTaggregate), instantiator => SnapshotableTaggregateClass.For<TTaggregate, TSnapshot>(() => instantiator.Create<TTaggregate>()));
+      _taggregateClasses.Add(typeof(TTaggregate), instantiator => SnapshotableTaggregateClass.For(() => instantiator.Create<TTaggregate>()));
       _classDeclarations.Add(declaration);
       _snapshotTypes.Add(typeof(TTaggregate), typeof(TSnapshot));
       return this;

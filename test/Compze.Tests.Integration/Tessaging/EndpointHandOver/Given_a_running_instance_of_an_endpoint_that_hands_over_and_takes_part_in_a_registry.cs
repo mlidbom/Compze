@@ -84,7 +84,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
          await base.InitializeAsyncInternal();
          TheSecond.WorkWhenClaimed.Close();
          Task starting = Task.CompletedTask;
-         Task<EndpointAddress?>? lookUp = null;
+         Task<EndpointAddress?> lookUp;
          try
          {
             starting = TheSecond.Endpoint.StartAsync();

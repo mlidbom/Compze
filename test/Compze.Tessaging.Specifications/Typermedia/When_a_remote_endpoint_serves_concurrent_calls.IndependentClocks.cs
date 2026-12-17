@@ -88,6 +88,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          finally { held.Release.TrySetResult(); }
          await result.WaitAsync(Patience);
          (await _server.ResultPostDeadline.Task.WaitAsync(Patience)).Instant.Must().Be(_receiver.GetUtcNow().AddSeconds(85));
+         _server.CommittedPosts.Must().Be(1);
       }
 
       [PCT] public async Task an_expired_absolute_instant_refuses_a_call_before_sending()
