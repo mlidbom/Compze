@@ -264,6 +264,10 @@ successor's time has passed.</li>
 refuses anything, so when it refuses a call with <code>EndpointStoppingBeforeExecutionException</code>, the next look-up waits
 for its successor.</li>
 </ul>
+<p>In a specification, open every instance of the registry with the same test clock, using
+<code>InterprocessEndpointRegistry.OpenOrCreate(registryName, directory, clock)</code>. The registry stores the UTC instant
+when the hand-over ends. Give the specification its own directory so that processes using system time cannot
+misread that instant. An announcement still wakes a waiting client while the test clock stands still.</p>
 <h2 id="exactly-once-across-processes">Exactly-once across processes</h2>
 <p>Exactly-once endpoints need a domain database: the <a href="endpoints.html#the-environment">environment on the Endpoints page</a>
 declares one. An exactly-once endpoint runs in one process at a time, so two processes that share a domain database host

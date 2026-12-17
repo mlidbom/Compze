@@ -460,7 +460,10 @@ or give it up, declares it: one that doesn't is refused at once, as above, and i
 and must cover the running process's whole hand-over: its work when asked, its stop's 30 seconds of grace, and its
 container's disposal, which has up to two minutes of its own. A start refused once it asked says the running process didn't answer; one that waited
 behind another process's ask all the time says it never asked. A process asked while its own start still runs, such
-as during its <code>WhenClaimed</code> work (below), hands the endpoint over at once: its start throws an exception that says so.</li>
+as during its <code>WhenClaimed</code> work (below), hands the endpoint over at once: its start throws an exception that says so.
+The running endpoint looks for a request every half second on its registered <code>TimeProvider</code>. A specification
+that freezes that clock must advance it to let the endpoint see a request. The new process waits for the
+database lock in real time.</li>
 <li><strong>Work when claimed.</strong> <code>WhenClaimed(work)</code> runs <code>work</code> as the endpoint starts, once its process holds the endpoint
 and its storage is ready, and before it handles anything or listens: work that must run while that process alone runs
 the endpoint, and before any handler, such as a memory image state store's first load. What the work publishes or
