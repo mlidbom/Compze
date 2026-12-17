@@ -4,6 +4,11 @@ All notable changes to Compze.DependencyInjection.Microsoft will be documented i
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.16.1-alpha
+
+- Uses Compze.Threading 0.30.0, which supports choosing a clock for condition waits.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading 0.30.0 (was 0.29.0). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.16.0-alpha
 
 - **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,

@@ -4,6 +4,15 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.28.0-alpha
+
+- **Breaking change in the testing API.** The in-memory file system uses the creating container's `TimeProvider`.
+  Replace `files.LetTimePass(duration)` with `clock.Advance(duration)` on a registered `FakeTimeProvider`.
+  Reusing those files in a second store retains that clock. Writes still get distinct timestamps while time stands still.
+  Recovery of real files continues to compare the operating system's file timestamps against system time.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading 0.30.0 (was 0.29.0), Compze.Threading.Interprocess 0.30.0-alpha (was 0.29.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.25.1-alpha (was 0.25.0-alpha), Compze.Teventive 0.32.2-alpha (was 0.32.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.27.1-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Teventive 0.32.1-alpha (was 0.32.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

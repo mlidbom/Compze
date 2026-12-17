@@ -5,6 +5,12 @@ documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.37.1-internal
+
+- Uses Compze.Threading 0.30.0 and Compze.SystemBX 0.6.0-beta. System.Text.Json can now read the arrays it writes for
+  `ImmutableValueEqualityList<T>`. Source-generated contexts must include the item type if it occurs only in those lists.
+- **Requires newer minor versions of other Compze packages:** Compze.SystemBX 0.6.0-beta (was 0.5.0-beta), Compze.Threading 0.30.0 (was 0.29.0). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.37.0-internal
 
 - **Breaking: renamed from Compze.Internals.SystemCE, and its bux classes are marked BX, not CE:** BX marks a bux, our word

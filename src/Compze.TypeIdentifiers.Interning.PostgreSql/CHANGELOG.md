@@ -4,6 +4,11 @@ All notable changes to Compze.TypeIdentifiers.Interning.PostgreSql will be docum
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.7.1-alpha
+
+- The first sighting of each type spelling and fname is dated by the container's registered `TimeProvider`.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.22.1-alpha (was 0.22.0-alpha), Compze.Sql.PostgreSql 0.14.1-alpha (was 0.14.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.7.0-alpha
 
 - **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,

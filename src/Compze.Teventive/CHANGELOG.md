@@ -4,6 +4,12 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.32.2-alpha
+
+- Uses Compze.Threading 0.30.0, which supports choosing a clock for condition waits.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading 0.30.0 (was 0.29.0). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.DependencyInjection 0.25.1-alpha (was 0.25.0-alpha), Compze.Tessaging.Abstractions 0.27.1-alpha (was 0.27.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.32.1-alpha
 
 - The compiler analyzer that warns when a nested tevent interface is written without its whole nesting used about 99% less

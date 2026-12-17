@@ -4,6 +4,18 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.61.0-alpha
+
+- **Remote-call deadlines follow the clock in each container.** For a caller with a custom clock, use
+  `RemoteCallDeadline.Seconds(30, clock)`, `Minutes(minutes, clock)` or `new RemoteCallDeadline(duration, clock)`.
+  The original overloads use system time. A deadline still starts when created, and every navigation step shares it.
+  The wire still carries only the time left. Each receiver counts that time from arrival on its own clock.
+- The endpoint clock controls the wait for handlers, readiness, subscription notification attempts and retries, the
+  subscriber's hand-over limit and checks for a process requesting a hand-over. It also dates outbox failures and
+  endpoint catalog entries. Lock timeouts and safeguards against hanging connections and stops still use real time.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading 0.30.0 (was 0.29.0), Compze.Threading.Interprocess 0.30.0-alpha (was 0.29.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Abstractions 0.18.1-alpha (was 0.18.0-alpha), Compze.DependencyInjection 0.25.1-alpha (was 0.25.0-alpha), Compze.Tessaging.Abstractions 0.27.1-alpha (was 0.27.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.60.1-alpha
 
 - **Independent at-least-once tommands can record their results concurrently.** A slow local handler of

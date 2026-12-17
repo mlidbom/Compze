@@ -4,6 +4,10 @@ All notable changes to Compze.Sql.PostgreSql.Testing will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.19.1-alpha
+
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.PostgreSql 0.14.1-alpha (was 0.14.0-alpha), Compze.Sql.Testing 0.18.1-alpha (was 0.18.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.19.0-alpha
 
 - **Breaking: built against the packages that mark a bux BX, not CE:** BX marks a bux, our word for beautifying,

@@ -4,6 +4,11 @@ All notable changes to Compze.Internals.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.13.1-alpha
+
+- Uses Compze.Threading 0.30.0 and Compze.Threading.Interprocess 0.30.0-alpha together.
+- **Requires newer minor versions of other Compze packages:** Compze.Threading 0.30.0 (was 0.29.0), Compze.Threading.Interprocess 0.30.0-alpha (was 0.29.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.13.0-alpha
 
 - **Breaking: `StopwatchCE` is `StopwatchBX`,** its extensions of `Stopwatch` marked BX like every bux's.

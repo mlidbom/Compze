@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.PostgreSql will be documented in this fi
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.11.4-alpha
+
+- The outbox records the time of a failed delivery attempt on the sending endpoint's registered clock.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.22.1-alpha (was 0.22.0-alpha), Compze.Sql.PostgreSql 0.14.1-alpha (was 0.14.0-alpha), Compze.Tessaging 0.61.0-alpha (was 0.60.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
 ## 0.11.3-alpha
 
 - **PostgreSQL journal steps share the tommand runner lock.** Independent tommands can record their
