@@ -45,6 +45,7 @@ public partial class When_delivery_is_interrupted
       var third = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
       var names = new Dictionary<TessageId, string> { [first.Id] = "first", [second.Id] = "second", [third.Id] = "third" };
       await SaveAndNumberAsync(first, second);
+      await AssertBacklogAsync((first.Id, 1), (second.Id, 2));
 
       var reached = Signal();
       var finishMark = Signal();
@@ -88,6 +89,8 @@ public partial class When_delivery_is_interrupted
       }
       exchanges.Must().SequenceEqual(["first second"]);
       await SaveAndNumberAsync(third);
+      if(boundary is At.BeforeReceipt or At.AfterReceipt) await AssertBacklogAsync((first.Id, 1), (second.Id, 2), (third.Id, 3));
+      else await AssertBacklogAsync((third.Id, 3));
 
       var replay = Posting.OfExactlyOnceTessages(async (batch, address, token) =>
       {
@@ -115,8 +118,17 @@ public partial class When_delivery_is_interrupted
       async Task SaveAndNumberAsync(params MyExactlyOnceTommandWhoseHandlerKeepsFailing[] tommands)
       {
          foreach(var tommand in tommands) TransactionScopeBX.Execute(() => storage.SaveTessage(storage.TheWireRepresentationOf(tommand, tommand.Id), [Receiver.Id]));
-         (await storage.NumberTheCommittedAsync(most: tommands.Length, CancellationToken.None)).Count.Must().Be(tommands.Length);
+         await storage.NumberTheCommittedAsync(most: tommands.Length, CancellationToken.None);
       }
+
+      //Starting the first stream schedules a numbering round that can number the third tommand even after that stream stops.
+      //What recovery loads is the committed backlog, whichever round assigned each number.
+      async Task AssertBacklogAsync(params (TessageId Id, long? SequenceNumber)[] expected)
+      {
+         var backlog = await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id, CancellationToken.None);
+         backlog.Select(it => (it.TessageId, it.DeliveryStreamSequenceNumber)).Must().SequenceEqual(expected);
+      }
+
       string Described(IReadOnlyList<(TransportTessage.OutGoing Tessage, long PredecessorSequenceNumber)> batch) =>
          string.Join(" ", batch.Select(it => names[it.Tessage.TessageId]));
       async Task InterruptReplyAsync(CancellationToken token)
