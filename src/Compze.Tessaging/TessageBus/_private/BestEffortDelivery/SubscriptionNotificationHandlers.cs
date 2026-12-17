@@ -20,10 +20,10 @@ sealed class SubscriptionNotificationHandlers : IDisposable
    readonly EndpointInstance _instance;
    internal IReadOnlyCollection<EndpointId> Publishers => _publishers.Keys;
 
-   internal SubscriptionNotificationHandlers(ILookup<EndpointId, Func<IScopeResolver, CancellationToken, Task>> registrations, IScopeFactory scopes, EndpointInstance instance)
+   internal SubscriptionNotificationHandlers(ILookup<EndpointId, Func<IScopeResolver, CancellationToken, Task>> registrations, IScopeFactory scopes, EndpointInstance instance, SubscriptionNotificationRetry retry)
    {
       _instance = instance;
-      _publishers = registrations.ToDictionary(it => it.Key, it => new Publisher([..it.Select(handler => new Handler(scopes, handler, _stopping.Token))]));
+      _publishers = registrations.ToDictionary(it => it.Key, it => new Publisher([..it.Select(handler => new Handler(scopes, handler, retry, _stopping.Token))]));
    }
 
    internal bool Expects(EndpointId publisher) => _publishers.ContainsKey(publisher);
@@ -82,13 +82,15 @@ sealed class SubscriptionNotificationHandlers : IDisposable
       readonly Channel<bool> _pending = Channel.CreateBounded<bool>(1);
       readonly Func<IScopeResolver, CancellationToken, Task> _handler;
       readonly IScopeFactory _scopes;
+      readonly SubscriptionNotificationRetry _retry;
       readonly CancellationToken _stopping;
       ///<summary>Reports the handler's failed invocations to the log once per run of them, rather than at every retry.</summary>
       readonly IFailuresReportedOncePerRun _failuresOfTheInvocations;
 
-      internal Handler(IScopeFactory scopes, Func<IScopeResolver, CancellationToken, Task> handler, CancellationToken stopping)
+      internal Handler(IScopeFactory scopes, Func<IScopeResolver, CancellationToken, Task> handler, SubscriptionNotificationRetry retry, CancellationToken stopping)
       {
          _scopes = scopes;
+         _retry = retry;
          _handler = handler;
          _stopping = stopping;
          _failuresOfTheInvocations = IFailuresReportedOncePerRun.New(
@@ -120,7 +122,7 @@ sealed class SubscriptionNotificationHandlers : IDisposable
                {
                   _failuresOfTheInvocations.Report(failure);
                   Request();
-                  await SubscriptionNotificationRetry.DelayAsync(failures++, _stopping).caf();
+                  await _retry.DelayAsync(failures++, _stopping).caf();
                }
             }
          }

@@ -33,16 +33,18 @@ sealed class BaselineTopology : IAsyncDisposable
    internal volatile int State;
    internal Func<int, CancellationToken, Task>? DuringRead { get; set; }
 
+   readonly TimeProvider? _publisherClock;
    readonly bool _queueWhileDown;
    readonly bool _registerOtherCallbacks;
    int _failNextBaselineTuery;
    internal TaskCompletionSource FailedBaselineTuery { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
    internal void FailTheNextBaselineTuery() => Interlocked.Exchange(ref _failNextBaselineTuery, 1);
 
-   internal BaselineTopology(bool queueWhileDown = false, bool registerOtherCallbacks = true)
+   internal BaselineTopology(bool queueWhileDown = false, bool registerOtherCallbacks = true, TimeProvider? publisherClock = null)
    {
       _queueWhileDown = queueWhileDown;
       _registerOtherCallbacks = registerOtherCallbacks;
+      _publisherClock = publisherClock;
       Sending = BuildPublisher();
       Receiving = BuildSubscriber();
    }
@@ -105,7 +107,12 @@ sealed class BaselineTopology : IAsyncDisposable
       public static string Name => nameof(Publisher);
       public static EndpointId Id { get; } = new(Guid.Parse("77c190e4-7946-4919-b189-cdd9c0c6d502"));
       protected override IReadOnlyList<EndpointId> PeersNotQueuedFor => _queueWhileDown ? [] : [Subscriber.Id];
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar)
+      {
+         registrar.RequireTessagingSpecificationTypeMappings();
+         if(_topology._publisherClock is {} clock) registrar.Register(Singleton.For<TimeProvider>().Instance(clock));
+      }
+
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
          handle.ForTuery((TheAnswerTuery _) =>
          {

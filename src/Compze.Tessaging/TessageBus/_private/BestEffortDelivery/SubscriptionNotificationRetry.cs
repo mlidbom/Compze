@@ -6,15 +6,17 @@ using Compze.Tessaging.TessageTypes;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
-static class SubscriptionNotificationRetry
+sealed class SubscriptionNotificationRetry(TimeProvider clock)
 {
-   internal static Task DelayAsync(int failures, CancellationToken stopping) =>
-      Task.Delay(TimeSpan.FromMilliseconds(100 << Math.Min(failures, 6)), stopping);
+   readonly TimeProvider _clock = clock;
 
-   internal static async Task<bool> TryExchangeAsync(IEndpointInformationQueryTransport transport, EndpointAddress address, ITuery<SubscriptionAcknowledgement> request, CancellationToken stopping)
+   internal Task DelayAsync(int failures, CancellationToken stopping) =>
+      Task.Delay(TimeSpan.FromMilliseconds(100 << Math.Min(failures, 6)), _clock, stopping);
+
+   internal async Task<bool> TryExchangeAsync(IEndpointInformationQueryTransport transport, EndpointAddress address, ITuery<SubscriptionAcknowledgement> request, CancellationToken stopping)
    {
-      using var attempt = CancellationTokenSource.CreateLinkedTokenSource(stopping);
-      attempt.CancelAfter(TimeSpan.FromSeconds(5));
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5), _clock);
+      using var attempt = CancellationTokenSource.CreateLinkedTokenSource(stopping, timeout.Token);
       try { return (await transport.GetAsync(request, address, attempt.Token).caf()).Accepted; }
       catch(OperationCanceledException) when(!stopping.IsCancellationRequested && attempt.IsCancellationRequested) { return false; }
       catch(PeerExchangeFailedException) { return false; }

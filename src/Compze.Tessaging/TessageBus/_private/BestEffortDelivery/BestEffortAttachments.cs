@@ -10,11 +10,12 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 
 ///<summary>The installed best-effort delivery attachments of this publisher instance. The attachment number lets a
 /// committed publish detect subscriptions installed since it selected its queues.</summary>
-sealed class BestEffortAttachments(EndpointInstance instance, SubscriptionNotificationHandlers handlers, ITypeMap typeMap)
+sealed class BestEffortAttachments(EndpointInstance instance, SubscriptionNotificationHandlers handlers, ITypeMap typeMap, SubscriptionNotificationRetry retry)
 {
    readonly EndpointInstance _instance = instance;
    readonly SubscriptionNotificationHandlers _handlers = handlers;
    readonly ITypeMap _typeMap = typeMap;
+   readonly SubscriptionNotificationRetry _retry = retry;
    readonly IMonitor _monitor = IMonitor.New();
    readonly Dictionary<EndpointId, BestEffortAttachment> _attached = [];
    long _number;
@@ -25,7 +26,7 @@ sealed class BestEffortAttachments(EndpointInstance instance, SubscriptionNotifi
       {
          var interested = peer.SubscriptionNotifications?.PublishersOfInterest.Contains(_instance.Endpoint) == true;
          var number = interested ? _number + 1 : 0;
-         var attachment = new BestEffortAttachment(_instance, _handlers, peer, _typeMap, address, transport, number, stopping);
+         var attachment = new BestEffortAttachment(_instance, _handlers, peer, _typeMap, address, transport, number, _retry, stopping);
          _attached.Add(peer.Id, attachment);
          if(interested) Volatile.Write(ref _number, number);
          attachment.Start(tasks);

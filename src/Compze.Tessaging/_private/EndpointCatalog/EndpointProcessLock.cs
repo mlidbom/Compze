@@ -192,7 +192,7 @@ class EndpointProcessLock
       var failuresOfTheLooks = FailuresOfTheLooksForAnAsk();
       while(true)
       {
-         await Task.Delay(TimeBetweenTheLooksForAnAsk, stopLooking).caf();
+         await Task.Delay(TimeBetweenTheLooksForAnAsk, _clock, stopLooking).caf();
          var look = await LookAsync(failuresOfTheLooks, stopLooking).caf();
          if(look.Succeeded && foundWhatItLooksFor(look.Asker)) return look.Asker;
       }

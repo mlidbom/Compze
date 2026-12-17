@@ -23,8 +23,13 @@ static class BestEffortTeventDeliveryRegistrar
    /// the container builds — after the composition's <c>RequirePeers</c>/<c>DoNotQueueTeventsFor</c> declarations, which the<br/>
    /// distributed Tessaging feature collects into them.</summary>
    public static IComponentRegistrar BestEffortTeventDelivery(this IComponentRegistrar registrar, IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> peersNotQueuedFor, BestEffortSubscriptionDeclarations subscriptions)
-      => registrar.Register(Singleton.For<SubscriptionNotificationHandlers>().CreatedBy((IScopeFactory scopes, EndpointInstance instance) => subscriptions.Build(scopes, instance)))
-                  .Register(Singleton.For<BestEffortAttachments>().CreatedBy((EndpointInstance instance, SubscriptionNotificationHandlers handlers, ITypeMap map) => new BestEffortAttachments(instance, handlers, map)))
+      => registrar.Register(Singleton.For<SubscriptionNotificationRetry>().CreatedBy((TimeProvider clock) => new SubscriptionNotificationRetry(clock)))
+                  .Register(Singleton.For<SubscriptionNotificationHandlers>()
+                                     .CreatedBy((IScopeFactory scopes, EndpointInstance instance, SubscriptionNotificationRetry retry)
+                                                   => subscriptions.Build(scopes, instance, retry)))
+                  .Register(Singleton.For<BestEffortAttachments>()
+                                     .CreatedBy((EndpointInstance instance, SubscriptionNotificationHandlers handlers, ITypeMap map, SubscriptionNotificationRetry retry)
+                                                   => new BestEffortAttachments(instance, handlers, map, retry)))
                   .Register(Singleton.For<BestEffortTeventQueues>()
                                      .CreatedBy((ITypeMap typeMap, ITessagesInFlightTracker tessagesInFlightTracker) => new BestEffortTeventQueues(requiredPeers, peersNotQueuedFor, typeMap, tessagesInFlightTracker)))
                   //The stream factory grants the router's connections their best-effort delivery streams, each draining its peer's queue - the same wiring idiom as the exactly-once stream factory the outbox registers.

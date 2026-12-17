@@ -16,6 +16,7 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 sealed class BestEffortAttachment
 {
    readonly EndpointInstance _local;
+   readonly SubscriptionNotificationRetry _retry;
    readonly SubscriptionNotificationHandlers _handlers;
    readonly EndpointInformation _peer;
    readonly RememberedPeer? _subscriptions;
@@ -28,9 +29,10 @@ sealed class BestEffortAttachment
    int _requiresRediscovery;
 
    internal BestEffortAttachment(EndpointInstance local, SubscriptionNotificationHandlers handlers, EndpointInformation peer, ITypeMap typeMap, EndpointAddress address,
-                                 IEndpointInformationQueryTransport transport, long attachment, CancellationToken stopping)
+                                 IEndpointInformationQueryTransport transport, long attachment, SubscriptionNotificationRetry retry, CancellationToken stopping)
    {
       _local = local;
+      _retry = retry;
       _handlers = handlers;
       _peer = peer;
       _address = address;
@@ -91,12 +93,12 @@ sealed class BestEffortAttachment
                _stopping.ThrowIfCancellationRequested();
                var sending = Volatile.Read(ref _requested);
                var notice = new DeliveryStartedOrResumedNotice(_local.Endpoint, _local.Id, support.InstanceId, _attachment, sending);
-               if(await SubscriptionNotificationRetry.TryExchangeAsync(_transport, _address, notice, _stopping).caf())
+               if(await _retry.TryExchangeAsync(_transport, _address, notice, _stopping).caf())
                {
                   acknowledged = sending;
                   failures = 0;
                }
-               else await SubscriptionNotificationRetry.DelayAsync(failures++, _stopping).caf();
+               else await _retry.DelayAsync(failures++, _stopping).caf();
             }
          }
       }
@@ -110,8 +112,8 @@ sealed class BestEffortAttachment
       {
          for(var failures = 0; !_handlers.HasConfirmationFrom(_peer.Id, support.InstanceId); failures++)
          {
-            if(await SubscriptionNotificationRetry.TryExchangeAsync(_transport, _address, request, _stopping).caf()) return;
-            await SubscriptionNotificationRetry.DelayAsync(failures, _stopping).caf();
+            if(await _retry.TryExchangeAsync(_transport, _address, request, _stopping).caf()) return;
+            await _retry.DelayAsync(failures, _stopping).caf();
          }
       }
       catch(OperationCanceledException) when(_stopping.IsCancellationRequested) {}

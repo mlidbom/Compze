@@ -17,5 +17,6 @@ sealed class BestEffortSubscriptionDeclarations(Action assertStillComposing) : I
       _registrations.Add((publisher, handler));
    }
 
-   internal SubscriptionNotificationHandlers Build(IScopeFactory scopes, EndpointInstance instance) => new(_registrations.ToLookup(it => it.Publisher, it => it.Handler), scopes, instance);
+   internal SubscriptionNotificationHandlers Build(IScopeFactory scopes, EndpointInstance instance, SubscriptionNotificationRetry retry) =>
+      new(_registrations.ToLookup(it => it.Publisher, it => it.Handler), scopes, instance, retry);
 }
