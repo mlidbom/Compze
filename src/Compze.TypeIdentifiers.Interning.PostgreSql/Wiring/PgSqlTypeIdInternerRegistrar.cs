@@ -16,7 +16,8 @@ public static class PgSqlTypeIdInternerRegistrar
       return registrar.PgSqlSchemaContribution(PgSqlTypeIdInternerPersistence.SchemaCreationStatements)
                       .Register(
          Singleton.For<ITypeIdInternerPersistence>()
-                  .CreatedBy((IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager) => new PgSqlTypeIdInternerPersistence(connectionPool, schemaManager)),
+                  .CreatedBy((IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager, TimeProvider clock)
+                                => new PgSqlTypeIdInternerPersistence(connectionPool, schemaManager, clock)),
          Singleton.For<ITypeIdInterner>()
                   .CreatedBy((ITypeIdInternerPersistence persistence, ITypeMap typeMap) => TypeIdInterner.For(persistence, typeMap)));
    }

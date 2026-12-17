@@ -150,7 +150,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
       return recordedAsReceived == 1;
    }
 
-   public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, CancellationToken cancellationToken)
+   public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, DateTime lastAttemptUtc, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(
          async command => await command
@@ -167,7 +167,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                         """)
                    .AddParameter(DispatchingTable.TessageId, tessageId.Value)
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
-                   .AddTimestampWithTimeZone(DispatchingTable.LastAttemptTime, DateTime.UtcNow)
+                   .AddTimestampWithTimeZone(DispatchingTable.LastAttemptTime, lastAttemptUtc)
                    .AddMediumTextParameter(DispatchingTable.FailureReason, failureReason)
                    .ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }

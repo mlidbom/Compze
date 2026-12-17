@@ -57,7 +57,7 @@ interface ITessagingSqlLayer
       /// no stranded tessage is there.</summary>
       Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
 
-      Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, CancellationToken cancellationToken);
+      Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, DateTime lastAttemptUtc, CancellationToken cancellationToken);
 
       ///<summary>Every tessage bound to <paramref name="endpointId"/> and not yet received: those the outbox's numbering has numbered,<br/>
       /// the endpoint's recovery backlog, in the pair's delivery stream sequence order, so that recovery re-establishes in-order<br/>

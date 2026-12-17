@@ -23,20 +23,22 @@ partial class Outbox
       internal static void RegisterWith(IComponentRegistrar registrar)
          => registrar.Register(Singleton.For<ITessageStorage>()
                                         .CreatedBy((ITessagingSqlLayer.IOutboxSqlLayer sqlLayer, ITypeMap typeMap, ITessagingSerializer serializer,
-                                                    IComponentSet<ITessagingSqlLayer.IDomainDatabaseFailures> databaseFailures)
-                                                      => new TessageStorage(sqlLayer, typeMap, serializer, databaseFailures)));
+                                                    IComponentSet<ITessagingSqlLayer.IDomainDatabaseFailures> databaseFailures, TimeProvider clock)
+                                                      => new TessageStorage(sqlLayer, typeMap, serializer, databaseFailures, clock)));
 
       readonly ITessagingSqlLayer.IOutboxSqlLayer _sqlLayer;
+      readonly TimeProvider _clock;
       readonly ITypeMap _typeMap;
       readonly ITessagingSerializer _serializer;
       readonly IReadOnlyList<ITessagingSqlLayer.IDomainDatabaseFailures> _databaseFailures;
 
       TessageStorage(ITessagingSqlLayer.IOutboxSqlLayer sqlLayer, ITypeMap typeMap, ITessagingSerializer serializer,
-                     IEnumerable<ITessagingSqlLayer.IDomainDatabaseFailures> databaseFailures)
+                     IEnumerable<ITessagingSqlLayer.IDomainDatabaseFailures> databaseFailures, TimeProvider clock)
       {
          _databaseFailures = [..databaseFailures];
          _sqlLayer = sqlLayer;
          _typeMap = typeMap;
+         _clock = clock;
          _serializer = serializer;
       }
 
@@ -77,7 +79,7 @@ partial class Outbox
                                 ? $"{exception.GetType().Name}: {exception.Message}\n{exception.StackTrace}"
                                 : "Unknown failure";
 
-         await _sqlLayer.RecordDeliveryFailureAsync(tessageId, receiverId, failureReason, cancellationToken).caf();
+         await _sqlLayer.RecordDeliveryFailureAsync(tessageId, receiverId, failureReason, _clock.GetUtcNow().UtcDateTime, cancellationToken).caf();
       }
 
       public async Task<IReadOnlyList<ITessagingSqlLayer.UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken) =>

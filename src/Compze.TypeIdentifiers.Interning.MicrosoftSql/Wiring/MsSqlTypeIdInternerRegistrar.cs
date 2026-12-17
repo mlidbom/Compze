@@ -16,7 +16,8 @@ public static class MsSqlTypeIdInternerRegistrar
       return registrar.MsSqlSchemaContribution(MsSqlTypeIdInternerPersistence.SchemaCreationSql)
                       .Register(
          Singleton.For<ITypeIdInternerPersistence>()
-                  .CreatedBy((IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager) => new MsSqlTypeIdInternerPersistence(connectionPool, schemaManager)),
+                  .CreatedBy((IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager, TimeProvider clock)
+                                => new MsSqlTypeIdInternerPersistence(connectionPool, schemaManager, clock)),
          Singleton.For<ITypeIdInterner>()
                   .CreatedBy((ITypeIdInternerPersistence persistence, ITypeMap typeMap) => TypeIdInterner.For(persistence, typeMap)));
    }

@@ -9,7 +9,7 @@ using Names = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Names;
 
 namespace Compze.TypeIdentifiers.Interning.MicrosoftSql._private;
 
-partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConnectionPool, MsSqlSqlLayerSchemaManager schemaManager) : ITypeIdInternerPersistence
+partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConnectionPool, MsSqlSqlLayerSchemaManager schemaManager, TimeProvider clock) : ITypeIdInternerPersistence
 {
    ///<summary>The interner's pool of its own on the database, of at most <see cref="MaxConnectionsOfItsPool"/> connections: its probes<br/>
    /// and loads run outside any ambient transaction, and inside units of work, when a unit of work stores a type new to the database.<br/>
@@ -32,6 +32,7 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
    const int MaxConnectionsOfItsPool = 2;
 
    readonly MsSqlSqlLayerSchemaManager _schemaManager = schemaManager;
+   readonly TimeProvider _clock = clock;
 
    ///<summary>The application-lock resource of <see cref="_writeLock"/>.</summary>
    const string LockResource = "Compze.TypeIdInterner.Write";
@@ -70,7 +71,7 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
    static int? NullableInt(object? scalar) => scalar is null or DBNull ? null : Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
    static int NonNullInt(object? scalar) => Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
 
-   public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) => _writeLock.Holding(session => work(new WriteSession(session)));
+   public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) => _writeLock.Holding(session => work(new WriteSession(session, _clock)));
 
    static void TakeTheWriteLock(ICompzeMsSqlConnection session) => session.UseCommand(command =>
       command.SetCommandText("""
@@ -86,9 +87,10 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
              .AddNVarcharParameter("resource", 255, LockResource)
              .ExecuteNonQuery());
 
-   sealed class WriteSession(ICompzeMsSqlConnection connection) : IInternerWriteSession
+   sealed class WriteSession(ICompzeMsSqlConnection connection, TimeProvider clock) : IInternerWriteSession
    {
       readonly ICompzeMsSqlConnection _connection = connection;
+      readonly TimeProvider _clock = clock;
 
       public InternerSnapshot LoadAll() => MsSqlTypeIdInternerPersistence.LoadAll(_connection);
 
@@ -109,14 +111,14 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
                                             """)
                            .AddNVarcharMaxParameter(Types.CurrentName, fullyQualifiedName)
                            .AddNVarcharMaxParameter(Strings.TypeString, spelling)
-                           .AddDateTime2Parameter(Strings.FirstSeenUtc, DateTime.UtcNow)
+                           .AddDateTime2Parameter(Strings.FirstSeenUtc, _clock.GetUtcNow().UtcDateTime)
                            .ExecuteScalar()));
 
       public void AddSpelling(int typeId, string spelling) => _connection.UseCommand(command =>
          command.SetCommandText($"INSERT INTO {Strings.TableName} ({Strings.TypeString}, {Strings.TypeId}, {Strings.FirstSeenUtc}) VALUES (@{Strings.TypeString}, @{Strings.TypeId}, @{Strings.FirstSeenUtc})")
                 .AddNVarcharMaxParameter(Strings.TypeString, spelling)
                 .AddParameter(Strings.TypeId, typeId)
-                .AddDateTime2Parameter(Strings.FirstSeenUtc, DateTime.UtcNow)
+                .AddDateTime2Parameter(Strings.FirstSeenUtc, _clock.GetUtcNow().UtcDateTime)
                 .ExecuteNonQuery());
 
       public void RecordName(int typeId, string fullyQualifiedName) => _connection.UseCommand(command =>
@@ -127,7 +129,7 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
                                  """)
                 .AddParameter(Names.TypeId, typeId)
                 .AddNVarcharMaxParameter(Names.FullyQualifiedName, fullyQualifiedName)
-                .AddDateTime2Parameter(Names.FirstSeenUtc, DateTime.UtcNow)
+                .AddDateTime2Parameter(Names.FirstSeenUtc, _clock.GetUtcNow().UtcDateTime)
                 .ExecuteNonQuery());
    }
 }

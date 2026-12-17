@@ -145,7 +145,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
       return recordedAsReceived == 1;
    }
 
-   public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, CancellationToken cancellationToken)
+   public async Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, DateTime lastAttemptUtc, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(
          async command => await command
@@ -162,7 +162,7 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
                         """)
                    .AddParameter(DispatchingTable.TessageId, tessageId.Value)
                    .AddParameter(DispatchingTable.EndpointId, endpointId.Value)
-                   .AddDateTime2Parameter(DispatchingTable.LastAttemptTime, DateTime.UtcNow)
+                   .AddDateTime2Parameter(DispatchingTable.LastAttemptTime, lastAttemptUtc)
                    .AddMediumTextParameter(DispatchingTable.FailureReason, failureReason)
                    .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }

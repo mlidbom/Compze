@@ -9,7 +9,7 @@ using Names = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Names;
 
 namespace Compze.TypeIdentifiers.Interning.PostgreSql._private;
 
-partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConnectionPool, PgSqlSqlLayerSchemaManager schemaManager) : ITypeIdInternerPersistence
+partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConnectionPool, PgSqlSqlLayerSchemaManager schemaManager, TimeProvider clock) : ITypeIdInternerPersistence
 {
    ///<summary>The interner's pool of its own on the database, of at most <see cref="MaxConnectionsOfItsPool"/> connections: its probes<br/>
    /// and loads run outside any ambient transaction, and inside units of work, when a unit of work stores a type new to the database.<br/>
@@ -32,6 +32,7 @@ partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConne
    const int MaxConnectionsOfItsPool = 2;
 
    readonly PgSqlSqlLayerSchemaManager _schemaManager = schemaManager;
+   readonly TimeProvider _clock = clock;
 
    ///<summary>The text whose hash is the key of <see cref="_writeLock"/>.</summary>
    const string LockResource = "Compze.TypeIdInterner.Write";
@@ -62,7 +63,7 @@ partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConne
    static int? NullableInt(object? scalar) => scalar is null or DBNull ? null : Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
    static int NonNullInt(object? scalar) => Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
 
-   public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) => _writeLock.Holding(session => work(new WriteSession(session)));
+   public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) => _writeLock.Holding(session => work(new WriteSession(session, _clock)));
 
    static void TakeTheWriteLock(ICompzeNpgsqlConnection session) => session.UseCommand(command =>
       command.SetCommandText("SELECT pg_advisory_lock(hashtext(@resource)::bigint)")
@@ -74,9 +75,10 @@ partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConne
              .AddMediumTextParameter("resource", LockResource)
              .ExecuteNonQuery());
 
-   sealed class WriteSession(ICompzeNpgsqlConnection connection) : IInternerWriteSession
+   sealed class WriteSession(ICompzeNpgsqlConnection connection, TimeProvider clock) : IInternerWriteSession
    {
       readonly ICompzeNpgsqlConnection _connection = connection;
+      readonly TimeProvider _clock = clock;
 
       public InternerSnapshot LoadAll() => PgSqlTypeIdInternerPersistence.LoadAll(_connection);
 
@@ -92,7 +94,7 @@ partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConne
 
       public int InsertType(string fullyQualifiedName, string spelling)
       {
-         var now = DateTime.UtcNow;
+         var now = _clock.GetUtcNow().UtcDateTime;
          var id = _connection.UseCommand(command =>
             NonNullInt(command.SetCommandText($"INSERT INTO {Types.TableName} ({Types.CurrentName}) VALUES (@{Types.CurrentName}) RETURNING {Types.Id}")
                               .AddMediumTextParameter(Types.CurrentName, fullyQualifiedName)
@@ -119,12 +121,12 @@ partial class PgSqlTypeIdInternerPersistence(IPgSqlConnectionPool databasesConne
          command.SetCommandText($"INSERT INTO {Strings.TableName} ({Strings.TypeString}, {Strings.TypeId}, {Strings.FirstSeenUtc}) VALUES (@{Strings.TypeString}, @{Strings.TypeId}, @{Strings.FirstSeenUtc})")
                 .AddMediumTextParameter(Strings.TypeString, spelling)
                 .AddParameter(Strings.TypeId, typeId)
-                .AddTimestampWithTimeZone(Strings.FirstSeenUtc, DateTime.UtcNow)
+                .AddTimestampWithTimeZone(Strings.FirstSeenUtc, _clock.GetUtcNow().UtcDateTime)
                 .ExecuteNonQuery());
 
       public void RecordName(int typeId, string fullyQualifiedName)
       {
-         var now = DateTime.UtcNow;
+         var now = _clock.GetUtcNow().UtcDateTime;
          _connection.UseCommand(command =>
             command.SetCommandText($"INSERT INTO {Names.TableName} ({Names.TypeId}, {Names.Seq}, {Names.FullyQualifiedName}, {Names.FirstSeenUtc}) SELECT @{Names.TypeId}, COALESCE(MAX({Names.Seq}), 0) + 1, @{Names.FullyQualifiedName}, @{Names.FirstSeenUtc} FROM {Names.TableName} WHERE {Names.TypeId} = @{Names.TypeId}")
                    .AddParameter(Names.TypeId, typeId)

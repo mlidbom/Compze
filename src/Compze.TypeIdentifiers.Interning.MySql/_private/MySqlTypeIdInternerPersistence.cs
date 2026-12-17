@@ -9,7 +9,7 @@ using Names = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Names;
 
 namespace Compze.TypeIdentifiers.Interning.MySql._private;
 
-partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConnectionPool, MySqlSqlLayerSchemaManager schemaManager) : ITypeIdInternerPersistence
+partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConnectionPool, MySqlSqlLayerSchemaManager schemaManager, TimeProvider clock) : ITypeIdInternerPersistence
 {
    ///<summary>The interner's pool of its own on the database, of at most <see cref="MaxConnectionsOfItsPool"/> connections: its probes<br/>
    /// and loads run outside any ambient transaction, and inside units of work, when a unit of work stores a type new to the database.<br/>
@@ -32,6 +32,7 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
    const int MaxConnectionsOfItsPool = 2;
 
    readonly MySqlSqlLayerSchemaManager _schemaManager = schemaManager;
+   readonly TimeProvider _clock = clock;
 
    ///<summary>The name of <see cref="_writeLock"/>.</summary>
    const string LockResource = "Compze.TypeIdInterner.Write";
@@ -70,7 +71,7 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
    static int? NullableInt(object? scalar) => scalar is null or DBNull ? null : Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
    static int NonNullInt(object? scalar) => Convert.ToInt32(scalar, CultureInfo.InvariantCulture);
 
-   public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) => _writeLock.Holding(session => work(new WriteSession(session)));
+   public T MutateUnderWriteLock<T>(Func<IInternerWriteSession, T> work) => _writeLock.Holding(session => work(new WriteSession(session, _clock)));
 
    static void TakeTheWriteLock(ICompzeMySqlConnection session)
    {
@@ -88,9 +89,10 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
              .AddVarcharParameter("resource", 64, LockResource)
              .ExecuteNonQuery());
 
-   sealed class WriteSession(ICompzeMySqlConnection connection) : IInternerWriteSession
+   sealed class WriteSession(ICompzeMySqlConnection connection, TimeProvider clock) : IInternerWriteSession
    {
       readonly ICompzeMySqlConnection _connection = connection;
+      readonly TimeProvider _clock = clock;
 
       public InternerSnapshot LoadAll() => MySqlTypeIdInternerPersistence.LoadAll(_connection);
 
@@ -103,7 +105,7 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
 
       public int InsertType(string fullyQualifiedName, string spelling)
       {
-         var now = DateTime.UtcNow;
+         var now = _clock.GetUtcNow().UtcDateTime;
          _connection.UseCommand(command =>
             command.SetCommandText($"INSERT INTO {Types.TableName} ({Types.CurrentName}) VALUES (@{Types.CurrentName})")
                    .AddMediumTextParameter(Types.CurrentName, fullyQualifiedName)
@@ -133,12 +135,12 @@ partial class MySqlTypeIdInternerPersistence(IMySqlConnectionPool databasesConne
          command.SetCommandText($"INSERT INTO {Strings.TableName} ({Strings.TypeString}, {Strings.TypeId}, {Strings.FirstSeenUtc}) VALUES (@{Strings.TypeString}, @{Strings.TypeId}, @{Strings.FirstSeenUtc})")
                 .AddMediumTextParameter(Strings.TypeString, spelling)
                 .AddParameter(Strings.TypeId, typeId)
-                .AddDateTime2Parameter(Strings.FirstSeenUtc, DateTime.UtcNow)
+                .AddDateTime2Parameter(Strings.FirstSeenUtc, _clock.GetUtcNow().UtcDateTime)
                 .ExecuteNonQuery());
 
       public void RecordName(int typeId, string fullyQualifiedName)
       {
-         var now = DateTime.UtcNow;
+         var now = _clock.GetUtcNow().UtcDateTime;
          _connection.UseCommand(command =>
             command.SetCommandText($"INSERT INTO {Names.TableName} ({Names.TypeId}, {Names.Seq}, {Names.FullyQualifiedName}, {Names.FirstSeenUtc}) SELECT @{Names.TypeId}, COALESCE(MAX({Names.Seq}), 0) + 1, @{Names.FullyQualifiedName}, @{Names.FirstSeenUtc} FROM {Names.TableName} WHERE {Names.TypeId} = @{Names.TypeId}")
                    .AddParameter(Names.TypeId, typeId)

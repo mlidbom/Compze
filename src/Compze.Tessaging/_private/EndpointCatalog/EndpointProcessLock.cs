@@ -24,8 +24,9 @@ static class EndpointProcessLockRegistrar
       @this.Register(Singleton.For<EndpointProcessLock>()
                               .CreatedBy((ITessagingSqlLayer.IEndpointCatalogSqlLayer catalog,
                                           EndpointConfiguration endpoint,
-                                          FatalFailures fatalFailures)
-                                            => new EndpointProcessLock(catalog, endpoint, fatalFailures, handOverWaitingAtMost)));
+                                          FatalFailures fatalFailures,
+                                          TimeProvider clock)
+                                            => new EndpointProcessLock(catalog, endpoint, fatalFailures, clock, handOverWaitingAtMost)));
 }
 
 ///<summary>The endpoint's process lock: the enforcement of "an endpoint runs in exactly one process at a time", a process lock of the<br/>
@@ -51,6 +52,7 @@ class EndpointProcessLock
    readonly ITessagingSqlLayer.IEndpointCatalogSqlLayer _catalog;
    readonly EndpointConfiguration _endpoint;
    readonly FatalFailures _fatalFailures;
+   readonly TimeProvider _clock;
    readonly WaitTimeout? _handOverWaitingAtMost;
 
    IAsyncDisposable? _hold;
@@ -67,11 +69,13 @@ class EndpointProcessLock
    internal EndpointProcessLock(ITessagingSqlLayer.IEndpointCatalogSqlLayer catalog,
                                 EndpointConfiguration endpoint,
                                 FatalFailures fatalFailures,
+                                TimeProvider clock,
                                 WaitTimeout? handOverWaitingAtMost)
    {
       _catalog = catalog;
       _endpoint = endpoint;
       _fatalFailures = fatalFailures;
+      _clock = clock;
       _handOverWaitingAtMost = handOverWaitingAtMost;
    }
 
@@ -266,7 +270,7 @@ class EndpointProcessLock
       if(entry == null)
       {
          await AssertTheEndpointIdIsNotRegisteredUnderAnotherNameAsync().caf();
-         if(await _catalog.TryInsertEntryAsync(_endpoint.Name, _endpoint.Id, DateTime.UtcNow).caf()) return;
+         if(await _catalog.TryInsertEntryAsync(_endpoint.Name, _endpoint.Id, _clock.GetUtcNow().UtcDateTime).caf()) return;
          //A racing process created the entry this instant; the identity asserts below still apply to it.
          entry = (await _catalog.GetEntryByNameAsync(_endpoint.Name).caf())._assert().NotNull();
       }
