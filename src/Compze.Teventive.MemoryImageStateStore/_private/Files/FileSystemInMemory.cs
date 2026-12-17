@@ -1,11 +1,9 @@
 using System.Diagnostics;
 using System.Text;
-using Compze.Contracts;
 using Compze.SystemBX;
 using Compze.Teventive.MemoryImageStateStore.Testing;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
-using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
@@ -15,14 +13,13 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 ///<remarks>The store's lock is always free: a store composed on another container's file system in memory, to start again on the same files,<br/>
 /// takes it whether or not that container's store is still open.<br/>
 /// A folder exists only as the paths of the files in it. Paths are compared as full paths, ignoring case, as on Windows.<br/>
-/// Each write gives the file a last write time later than any given before, so that two writes within one tick of the system's<br/>
+/// Each write gives the file a last write time later than any given before, so that two writes within one tick of the container's<br/>
 /// clock still differ, as the store needs to tell a changed file, at a reload and from a cache of its start. A restart of the machine<br/>
-/// (<see cref="RestartTheMachine"/>) is later than every write before it in the same way. Its clock is the system's, moved on by the time<br/>
-/// let pass (<see cref="LetTimePass"/>).</remarks>
-sealed class FileSystemInMemory : IFileSystem, IFileSystemInMemory
+/// (<see cref="RestartTheMachine"/>) is later than every write before it in the same way.</remarks>
+sealed class FileSystemInMemory(TimeProvider clock) : IFileSystem, IFileSystemInMemory
 {
    static readonly UTF8Encoding Utf8WithoutByteOrderMark = new(encoderShouldEmitUTF8Identifier: false);
-   readonly IThreadShared<NonThreadSafeFiles> _files = IThreadShared.New(new NonThreadSafeFiles());
+   readonly IThreadShared<NonThreadSafeFiles> _files = IThreadShared.New(new NonThreadSafeFiles(clock));
 
    public IReadOnlyCollection<string> Paths => _files.Locked(IReadOnlyCollection<string> (it) => [..it.ByPath.Keys]);
 
@@ -91,12 +88,6 @@ sealed class FileSystemInMemory : IFileSystem, IFileSystemInMemory
 
    public DateTime UtcNow => _files.Locked(it => it.UtcNow);
 
-   public void LetTimePass(TimeSpan duration)
-   {
-      Argument.Assert(duration > TimeSpan.Zero, $"Time can only pass forward on a file system in memory: {duration} is no time to let pass.");
-      _files.Locked(it => it.LetTimePass(duration));
-   }
-
    public IDisposable TryTakeTheStoresLock(string ownFolder, string purpose, WaitTimeout waitTimeout) => NoLockToRelease.Instance;
 
    ///<summary>Never asked: the store's lock is always free.</summary>
@@ -113,10 +104,10 @@ sealed class FileSystemInMemory : IFileSystem, IFileSystemInMemory
 
    static FileNotFoundException NoSuchFile(string file) => new($"Could not find file '{file}'.", file);
 
-   sealed class NonThreadSafeFiles
+   sealed class NonThreadSafeFiles(TimeProvider clock)
    {
       DateTime _lastTimeGivenUtc = DateTime.MinValue;
-      TimeSpan _timeLetPass = TimeSpan.Zero;
+      readonly TimeProvider _clock = clock;
 
       internal Dictionary<string, StoredFile> ByPath { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -130,9 +121,7 @@ sealed class FileSystemInMemory : IFileSystem, IFileSystemInMemory
 
       internal void RestartTheMachine() => WhenTheMachineStartedUtc = NextTimeUtc();
 
-      internal DateTime UtcNow => DateTime.UtcNow + _timeLetPass;
-
-      internal void LetTimePass(TimeSpan duration) => _timeLetPass += duration;
+      internal DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
 
       ///<summary>Now, or, if that is no later than the time given before, a tick after it.</summary>
       DateTime NextTimeUtc()

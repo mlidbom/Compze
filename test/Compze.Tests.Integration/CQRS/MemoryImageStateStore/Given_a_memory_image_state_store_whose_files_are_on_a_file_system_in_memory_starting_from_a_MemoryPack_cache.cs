@@ -12,6 +12,7 @@ using Compze.Teventive.MemoryImageStateStore.MemoryPack;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
+using Microsoft.Extensions.Time.Testing;
 using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
@@ -27,6 +28,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory-cached", Guid.NewGuid().ToString("N")));
    readonly List<IDependencyInjectionContainer> _containers = [];
    readonly IFileSystemInMemory _files;
+   readonly FakeTimeProvider _clock = new();
    IDependencyInjectionContainer _store;
 
    protected Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache()
@@ -38,6 +40,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    IDependencyInjectionContainer StartAStore(Func<TaggregateFilesBuilder, TaggregateFilesBuilder> onAFileSystemInMemory)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
       builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new CachedVocab(dependencies))
                                                  .StoredInJsonFiles(_folder, files => onAFileSystemInMemory(files.StartingFromAMemoryPackCache())
                                                                                                 .FolderOf<CachedVocab>("vocab")));
@@ -48,6 +51,29 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    }
 
    ///<summary>Starts a store on the same files, leaving the store started before as it is.</summary>
+   public class when_a_second_store_reuses_the_files_and_the_clock_advances : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache
+   {
+      readonly string _path;
+
+      public when_a_second_store_reuses_the_files_and_the_clock_advances()
+      {
+         CloseTheStore();
+         StartTheNextStore();
+         _clock.Advance(TimeSpan.FromDays(1));
+         _path = Path.Combine(_folder.FullName, "note");
+         _store.RootResolver.Resolve<IFileSystemInMemory>().WriteAllText(_path, "first");
+      }
+
+      [PCT] public void the_first_write_has_the_time_on_the_clock() =>
+         Files.GetLastWriteTimeUtc(_path).Must().Be(_clock.GetUtcNow().UtcDateTime);
+
+      [PCT] public void a_second_write_while_the_clock_is_still_gets_a_later_stamp()
+      {
+         Files.WriteAllText(_path, "second");
+         (Files.GetLastWriteTimeUtc(_path) > _clock.GetUtcNow().UtcDateTime).Must().BeTrue();
+      }
+   }
+
    void StartTheNextStore() => _store = StartAStore(files => files.OnAFileSystemInMemory(_files));
 
    ///<summary>Closes the store started last, as a process does as it ends.</summary>
@@ -213,7 +239,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       {
          public and_the_store_closes_over_a_minute_after_its_file_is_written_and_the_machine_restarts_after_the_file_changed_keeping_its_length_and_last_write_time_and_the_next_store_starts()
          {
-            Files.LetTimePass(TimeSpan.FromMinutes(2));
+            _clock.Advance(TimeSpan.FromMinutes(2));
             CloseTheStore();
             ChangeTheMeaningInTheVocabsFileKeepingItsLengthAndLastWriteTime("to eat", "to EAT");
             Files.RestartTheMachine();

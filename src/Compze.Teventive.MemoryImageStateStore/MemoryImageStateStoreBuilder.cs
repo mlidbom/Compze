@@ -216,7 +216,7 @@ public sealed class MemoryImageStateStoreBuilder
       if(files.IsOnAFileSystemInMemory)
          _registrar.Register(files.FileSystemInMemoryOfAnotherContainer is {} anotherContainers
                                 ? Singleton.For<IFileSystemInMemory, FileSystemInMemory>().Instance(anotherContainers)
-                                : Singleton.For<IFileSystemInMemory, FileSystemInMemory>().CreatedBy(() => new FileSystemInMemory()));
+                                : Singleton.For<IFileSystemInMemory, FileSystemInMemory>().CreatedBy((TimeProvider clock) => new FileSystemInMemory(clock)));
       return this;
    }
 

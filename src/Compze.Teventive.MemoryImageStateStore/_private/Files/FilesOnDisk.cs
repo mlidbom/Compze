@@ -50,12 +50,14 @@ sealed class FilesOnDisk : IFileSystem
 
    public string? HolderOfTheStoresLock(string ownFolder) => TheStoresLock(ownFolder).LastHoldersDescription();
 
-   public DateTime UtcNow => DateTime.UtcNow;
+   ///<summary>Disk stamps and machine uptime come from the operating system. Comparing them to a simulated time could<br/>
+   /// discard the recovery marker before the operating system has written the files to disk.</summary>
+   public DateTime UtcNow => TimeProvider.System.GetUtcNow().UtcDateTime;
 
    ///<summary>Now, less the time since the machine started, as <see cref="Environment.TickCount64"/> counts it.</summary>
    ///<remarks>A clock set forward moves it later, as does a sleep on Linux and macOS, whose count leaves it out: at worst a store then reads<br/>
    /// every file once without need. A clock set back after a restart, as by a flat clock battery, moves it earlier, and can hide the restart.</remarks>
-   public DateTime WhenTheMachineStartedUtc => DateTime.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
+   public DateTime WhenTheMachineStartedUtc => UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
 
    static IProcessLock TheStoresLock(string ownFolder) => IProcessLock.New(new FileInfo(Path.Combine(Directory.CreateDirectory(ownFolder).FullName, $"{TheStoresLockName}.lock")));
 }
