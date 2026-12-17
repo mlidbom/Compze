@@ -35,14 +35,19 @@ sealed class DeliveringPublisherInstances : IDisposable
 
    internal static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(Singleton.For<DeliveringPublisherInstances>()
-                                  .CreatedBy((SubscriptionNotificationHandlers handlers) => new DeliveringPublisherInstances(handlers)));
+                                  .CreatedBy((SubscriptionNotificationHandlers handlers, TimeProvider clock) => new DeliveringPublisherInstances(handlers, clock)));
 
    readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
    readonly Dictionary<EndpointId, Publisher> _publishers = [];
    readonly SubscriptionNotificationHandlers _handlers;
+   readonly TimeProvider _clock;
    readonly CancellationTokenSource _stopping = new();
 
-   DeliveringPublisherInstances(SubscriptionNotificationHandlers handlers) => _handlers = handlers;
+   DeliveringPublisherInstances(SubscriptionNotificationHandlers handlers, TimeProvider clock)
+   {
+      _handlers = handlers;
+      _clock = clock;
+   }
 
    ///<summary>Handles a best-effort tevent that <paramref name="publisher"/> published, received over the connections whose<br/>
    /// presence is <paramref name="sender"/>, with <paramref name="handle"/> once its turn comes. False when it is dropped instead,<br/>
@@ -180,8 +185,9 @@ sealed class DeliveringPublisherInstances : IDisposable
          {
             var previous = _previous = _delivering!;
             previous.HadItsTeventDuringTheHandover = _handlingATevent;
-            previous.StartWaitingForTheHandoverLimit(() => _owner._monitor.Update(() =>
+            previous.StartWaitingForTheHandoverLimit(_owner._clock, () => _owner._monitor.Update(() =>
             {
+               if(_previous != previous || _owner._stopping.IsCancellationRequested) return;
                previous.TheHandoverLimitPassed = true;
                FinishTheHandoverIfItIsDue();
             }));
@@ -219,7 +225,7 @@ sealed class DeliveringPublisherInstances : IDisposable
    {
       readonly List<Action> _acceptWhenItDelivers = [];
       readonly bool _requestsItsStartNoticeHandlersItself = requestsItsStartNoticeHandlersItself;
-      IDisposable? _handoverLimit;
+      ITimer? _handoverLimit;
 
       internal EndpointInstance Identity { get; } = identity;
 
@@ -236,7 +242,8 @@ sealed class DeliveringPublisherInstances : IDisposable
 
       internal void AcceptWhenItDelivers(Action accept) => _acceptWhenItDelivers.Add(accept);
 
-      internal void StartWaitingForTheHandoverLimit(Action limitPassed) => _handoverLimit = PoolFreeTimer.Schedule(HandoverLimit, limitPassed);
+      internal void StartWaitingForTheHandoverLimit(TimeProvider clock, Action limitPassed) =>
+         _handoverLimit = clock.CreateTimer(_ => limitPassed(), null, HandoverLimit, Timeout.InfiniteTimeSpan);
       internal void StopWaitingForTheHandoverLimit() => _handoverLimit?.Dispose();
 
       ///<summary>A handover to this instance finished: it accepts the start notices that waited for that, and, when it took the place<br/>

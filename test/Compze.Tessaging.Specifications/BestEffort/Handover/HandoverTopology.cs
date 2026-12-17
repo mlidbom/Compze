@@ -31,11 +31,16 @@ sealed class HandoverTopology : IAsyncDisposable
    internal Happenings Happenings { get; } = new(Patience);
    internal BestEffortEndpoint Subscriber { get; }
 
-   HandoverTopology() => Subscriber = new SubscriberDeclaration(this).Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), new DiscoveryEnvironment());
-
-   internal static async Task<HandoverTopology> StartAsync()
+   HandoverTopology(TimeProvider? subscriberClock)
    {
-      var topology = new HandoverTopology();
+      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      if(subscriberClock != null) builder.Registrar.Register(Singleton.For<TimeProvider>().Instance(subscriberClock));
+      Subscriber = new SubscriberDeclaration(this).Build(builder, new DiscoveryEnvironment());
+   }
+
+   internal static async Task<HandoverTopology> StartAsync(TimeProvider? subscriberClock = null)
+   {
+      var topology = new HandoverTopology(subscriberClock);
       await topology.Subscriber.StartAsync();
       return topology;
    }
