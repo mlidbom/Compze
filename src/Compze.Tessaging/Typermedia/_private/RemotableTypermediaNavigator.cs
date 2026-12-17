@@ -19,14 +19,16 @@ static class RemotableTypermediaNavigatorRegistrar
 
 //Todo: Build a pipeline to handle things like tommand validation, caching layers etc. Don't explicitly check for rules and optimization here with duplication across the class.
 #pragma warning disable CA1068 // The public navigator accepts the caller's token before its optional deadline.
-[UsedImplicitly] class RemotableTypermediaNavigator(ITypermediaRouting typermediaRouting) : IRemotableTypermediaNavigator
+[UsedImplicitly] class RemotableTypermediaNavigator(ITypermediaRouting typermediaRouting, TimeProvider clock) : IRemotableTypermediaNavigator
 {
    //Singleton, deliberately: remote navigation has no unit-of-work relationship to be scoped to - a typermedia tessage cannot be sent remotely from within a transaction, and routing is a singleton - so there is nothing a scope would give it.
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<IRemotableTypermediaNavigator>()
-                                     .CreatedBy((ITypermediaRouting typermediaRouting) => new RemotableTypermediaNavigator(typermediaRouting)));
+                                     .CreatedBy((ITypermediaRouting typermediaRouting, TimeProvider clock) => new RemotableTypermediaNavigator(typermediaRouting, clock)));
 
    readonly ITypermediaRouting _typermediaRouting = typermediaRouting;
+   readonly TimeProvider _clock = clock;
+   TimeProvider IRemotableTypermediaNavigator.Clock => _clock;
 
    public void Post(IRemotableTypermediaTommand tommand, CancellationToken cancellationToken, RemoteCallDeadline? deadline) =>
       Navigate(tommand, deadline, cancellationToken, call =>
@@ -60,9 +62,9 @@ static class RemotableTypermediaNavigatorRegistrar
 
    ///<summary>A synchronous call, from start to finish on the calling thread: for a type another endpoint serves, every wait in<br/>
    /// it is woken without a thread-pool thread.</summary>
-   static TResult Navigate<TResult>(ITypermediaTessage tessage, RemoteCallDeadline? deadline, CancellationToken caller, Func<RemoteCallLifetime, TResult> navigate)
+   TResult Navigate<TResult>(ITypermediaTessage tessage, RemoteCallDeadline? deadline, CancellationToken caller, Func<RemoteCallLifetime, TResult> navigate)
    {
-      using var call = RemoteCallLifetime.OfACall(deadline ?? RemoteCallDeadline.Default, caller);
+      using var call = RemoteCallLifetime.OfACall(RemoteCallBudget.Starting(deadline, _clock), caller);
       try
       {
          AssertValidToSendRemote(tessage);
@@ -75,9 +77,9 @@ static class RemotableTypermediaNavigatorRegistrar
       }
    }
 
-   static async Task<TResult> NavigateAsync<TResult>(ITypermediaTessage tessage, RemoteCallDeadline? deadline, CancellationToken caller, Func<RemoteCallLifetime, Task<TResult>> navigate)
+   async Task<TResult> NavigateAsync<TResult>(ITypermediaTessage tessage, RemoteCallDeadline? deadline, CancellationToken caller, Func<RemoteCallLifetime, Task<TResult>> navigate)
    {
-      var call = RemoteCallLifetime.OfACall(deadline ?? RemoteCallDeadline.Default, caller);
+      var call = RemoteCallLifetime.OfACall(RemoteCallBudget.Starting(deadline, _clock), caller);
       try
       {
          AssertValidToSendRemote(tessage);

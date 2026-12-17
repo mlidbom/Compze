@@ -7,7 +7,7 @@ namespace Compze.Tessaging._private.Transport;
 ///<summary>A remote call's one deadline and one cancellation decision. The first signal owns the cause, even if the other one<br/>
 /// arrives while the waiting caller resumes. Its <see cref="Token"/> is cancelled when the call ends: by its caller, by its<br/>
 /// deadline, or by the endpoint stopping.</summary>
-///<remarks>The deadline is kept by the <see cref="PoolFreeTimer"/>, so it ends the call on time also while every thread-pool<br/>
+///<remarks>On system time <see cref="PoolFreeTimer"/> ends the call on time even while every thread-pool<br/>
 /// thread is busy. Time is measured from when the lifetime is created, monotonically.</remarks>
 ///<remarks>Its two kinds differ in how the token is cancelled. <see cref="OfACall"/>, the caller's side, cancels it<br/>
 /// synchronously on the thread that ends the call, so a synchronous call is woken without a thread-pool thread. Only<br/>
@@ -29,31 +29,30 @@ sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
    Thread? _cancellingOnAThreadOfItsOwn;
    internal CancellationToken Token => _source.Token;
    internal bool DeadlineExpired => (EndedBy)Volatile.Read(ref _endedBy) == EndedBy.Deadline;
-   internal RemoteCallDeadline Deadline { get; }
+   internal RemoteCallBudget Budget { get; }
 
    ///<summary>The lifetime of a call that a caller here makes to another endpoint, or to this one through its loopback.</summary>
-   internal static RemoteCallLifetime OfACall(RemoteCallDeadline deadline, CancellationToken caller) =>
-      new(deadline, HowItsTokenIsCancelled.OnTheThreadThatEndsIt, caller, stopping: default);
+   internal static RemoteCallLifetime OfACall(RemoteCallBudget budget, CancellationToken caller) =>
+      new(budget, HowItsTokenIsCancelled.OnTheThreadThatEndsIt, caller, stopping: default);
 
    ///<summary>The lifetime of executing a call that arrived here: <paramref name="abandoned"/> ends it when its caller abandons it,<br/>
    /// and <paramref name="stopping"/> when the endpoint stops.</summary>
-   internal static RemoteCallLifetime OfAnExecution(RemoteCallDeadline deadline, CancellationToken abandoned, CancellationToken stopping) =>
-      new(deadline, HowItsTokenIsCancelled.OnThePool, abandoned, stopping);
+   internal static RemoteCallLifetime OfAnExecution(RemoteCallBudget budget, CancellationToken abandoned, CancellationToken stopping) =>
+      new(budget, HowItsTokenIsCancelled.OnThePool, abandoned, stopping);
 
    ///<summary>The lifetime of executing, on the calling thread, a synchronous call to a type this endpoint serves itself, through its<br/>
    /// loopback: as <see cref="OfAnExecution"/>, except that when the call ends early, its token is cancelled on a thread of its own,<br/>
    /// started then, rather than on the thread pool, so that <see cref="Dispose"/> waits for no pool thread.</summary>
-   internal static RemoteCallLifetime OfASynchronousExecution(RemoteCallDeadline deadline, CancellationToken abandoned, CancellationToken stopping) =>
-      new(deadline, HowItsTokenIsCancelled.OnAThreadOfItsOwn, abandoned, stopping);
+   internal static RemoteCallLifetime OfASynchronousExecution(RemoteCallBudget budget, CancellationToken abandoned, CancellationToken stopping) =>
+      new(budget, HowItsTokenIsCancelled.OnAThreadOfItsOwn, abandoned, stopping);
 
-   RemoteCallLifetime(RemoteCallDeadline deadline, HowItsTokenIsCancelled howItsTokenIsCancelled, CancellationToken caller, CancellationToken stopping)
+   RemoteCallLifetime(RemoteCallBudget budget, HowItsTokenIsCancelled howItsTokenIsCancelled, CancellationToken caller, CancellationToken stopping)
    {
-      Deadline = deadline;
+      Budget = budget;
       _caller = caller;
       _howItsTokenIsCancelled = howItsTokenIsCancelled;
-      var budget = deadline.Instant - DateTimeOffset.UtcNow;
-      if(budget <= TimeSpan.Zero) End(EndedBy.Deadline);
-      _deadlineOnTheTimer = PoolFreeTimer.Schedule(budget, () => End(EndedBy.Deadline));
+      if(budget.Expired) End(EndedBy.Deadline);
+      _deadlineOnTheTimer = RemoteCallTimer.Schedule(budget, () => End(EndedBy.Deadline));
       _callerRegistration = caller.Register(() => End(EndedBy.Caller));
       _stopRegistration = stopping.Register(() => End(EndedBy.Endpoint));
    }
@@ -91,7 +90,7 @@ sealed class RemoteCallLifetime : IDisposable, IAsyncDisposable
    {
       if((EndedBy)Volatile.Read(ref _endedBy) == EndedBy.Caller)
          return new RemoteCallCanceledException(mayHaveExecuted, _caller);
-      var cause = new TimeoutException($"The remote call deadline {Deadline.Instant:O} expired.");
+      var cause = new TimeoutException($"The remote call deadline {Budget.Deadline.Instant:O} expired.");
       return mayHaveExecuted ? new TessageOutcomeUnknownException("The deadline expired after sending may have begun.", cause)
                              : new TessageNotExecutedException("The deadline expired before sending.", cause);
    }

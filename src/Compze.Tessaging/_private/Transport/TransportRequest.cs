@@ -3,7 +3,6 @@ using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging._internal.Transport;
 using Compze.Tessaging.Endpoints._private;
 using Compze.TypeIdentifiers;
-using Compze.Tessaging.Typermedia;
 
 namespace Compze.Tessaging._private.Transport;
 
@@ -15,7 +14,7 @@ class TransportRequest
    ///<summary>Which kind of conversation this request opens; the server dispatches to the handler registered for it.</summary>
    internal TransportRequestKind Kind { get; }
 
-   internal RemoteCallDeadline? Deadline { get; }
+   internal RemoteCallBudget? Budget { get; }
 
    internal static bool IsTypermedia(TransportRequestKind kind) =>
       kind is TransportRequestKind.TypermediaTuery or TransportRequestKind.TypermediaTommandWithResult or TransportRequestKind.TypermediaVoidTommand;
@@ -65,20 +64,20 @@ class TransportRequest
       exactlyOnceTessages.Count > 0 ? exactlyOnceTessages[0] : throw new InvalidDataException($"{TransportRequestKind.ExactlyOnceTessages} carries at least one tessage.");
 
    ///<summary>A request to send, of a payload of the type <paramref name="payloadType"/>.</summary>
-   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, TypeId payloadType, string body, RemoteCallDeadline? deadline = null, EndpointInstance? publisher = null)
-      : this(kind, tessageId, payloadType.CanonicalString, NameOf(payloadType.Type), body, deadline, publisher) {}
+   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, TypeId payloadType, string body, RemoteCallBudget? budget = null, EndpointInstance? publisher = null)
+      : this(kind, tessageId, payloadType.CanonicalString, NameOf(payloadType.Type), body, budget, publisher) {}
 
    ///<summary>A request as it was read from the wire, sent by the client instance whose presence is <paramref name="senderPresence"/>.</summary>
-   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, string payloadTypeIdString, string payloadTypeName, string body, RemoteCallDeadline? deadline, EndpointInstance? publisher, IClientInstancePresence senderPresence)
-      : this(kind, tessageId, payloadTypeIdString, payloadTypeName, body, deadline, publisher) => SenderPresence = senderPresence;
+   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, string payloadTypeIdString, string payloadTypeName, string body, RemoteCallBudget? budget, EndpointInstance? publisher, IClientInstancePresence senderPresence)
+      : this(kind, tessageId, payloadTypeIdString, payloadTypeName, body, budget, publisher) => SenderPresence = senderPresence;
 
    ///<summary>A request of a payload whose type is named by <paramref name="payloadTypeIdString"/> and <paramref name="payloadTypeName"/>.</summary>
-   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, string payloadTypeIdString, string payloadTypeName, string body, RemoteCallDeadline? deadline = null, EndpointInstance? publisher = null)
+   internal TransportRequest(TransportRequestKind kind, TessageId tessageId, string payloadTypeIdString, string payloadTypeName, string body, RemoteCallBudget? budget = null, EndpointInstance? publisher = null)
    {
-      if(IsTypermedia(kind) != deadline.HasValue) throw new InvalidDataException($"Invalid deadline for {kind}.");
+      if(IsTypermedia(kind) != budget.HasValue) throw new InvalidDataException($"Invalid budget for {kind}.");
       if((kind == TransportRequestKind.BestEffortTevent) != (publisher != null)) throw new InvalidDataException($"Invalid publisher for {kind}.");
       Publisher = publisher;
-      Deadline = deadline;
+      Budget = budget;
       Kind = kind;
       TessageId = tessageId;
       PayloadTypeIdString = payloadTypeIdString;

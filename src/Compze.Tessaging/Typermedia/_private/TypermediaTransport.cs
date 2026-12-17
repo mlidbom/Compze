@@ -59,7 +59,7 @@ class TypermediaTransport : ITypermediaTransport
 
    async Task<string> SendAsync(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address, RemoteCallLifetime call)
    {
-      var request = _requests.RequestFor(kind, tessage, call.Deadline);
+      var request = _requests.RequestFor(kind, tessage, call.Budget);
       try
       {
          return await _transportClient.SendAsync(request, address, call.Token).caf();
@@ -72,7 +72,7 @@ class TypermediaTransport : ITypermediaTransport
 
    string Send(TransportRequestKind kind, ITypermediaTessage tessage, EndpointAddress address, RemoteCallLifetime call)
    {
-      var request = _requests.RequestFor(kind, tessage, call.Deadline);
+      var request = _requests.RequestFor(kind, tessage, call.Budget);
       try
       {
          return _transportClient.Send(request, address, call.Token);

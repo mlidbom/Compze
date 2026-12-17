@@ -139,10 +139,10 @@ static partial class ExchangeFraming
    }
 
    static EncodedFrame EncodeRequestFields(TransportRequest request) =>
-      EncodeFrame(RequestFrame, (byte)request.Kind, request.Deadline, writer =>
+      EncodeFrame(RequestFrame, (byte)request.Kind, request.Budget, writer =>
       {
-         writer.Write((ushort)(request.Deadline.HasValue ? sizeof(long) : 0));
-         if(request.Deadline.HasValue) writer.Write(0L);
+         writer.Write((ushort)(request.Budget.HasValue ? sizeof(long) : 0));
+         if(request.Budget.HasValue) writer.Write(0L);
          if(request.ExactlyOnceTessages is {} tessages) WriteTheExactlyOnceTessages(tessages, writer);
          else WriteThePayloadOf(request, writer);
       });
@@ -178,11 +178,11 @@ static partial class ExchangeFraming
    }
 
    internal static void WriteCancellation(Stream stream, ulong id) =>
-      EncodeFrame(CancellationFrame, 0, deadline: null, writer => writer.Write((ushort)0)).Write(stream, id);
+      EncodeFrame(CancellationFrame, 0, budget: null, writer => writer.Write((ushort)0)).Write(stream, id);
 
    ///<summary>Reads the next frame a client sends: a request, sent by the client instance whose presence is <paramref name="sender"/>,<br/>
    /// or the cancellation of one, which has no request.</summary>
-   internal static async Task<(ulong Id, TransportRequest? Request)> ReadRequestOrCancellationAsync(Stream stream, IClientInstancePresence sender, CancellationToken token)
+   internal static async Task<(ulong Id, TransportRequest? Request)> ReadRequestOrCancellationAsync(Stream stream, IClientInstancePresence sender, TimeProvider clock, CancellationToken token)
    {
       using var frame = ReaderFor(await ReadFrameAsync(stream, token).caf());
       var direction = frame.ReadByte();
@@ -198,7 +198,7 @@ static partial class ExchangeFraming
       if(!Enum.IsDefined(kind)) throw new InvalidDataException($"Unknown transport request kind {kind}.");
       var hasDeadline = TransportRequest.IsTypermedia(kind);
       if(frame.ReadUInt16() != (hasDeadline ? sizeof(long) : 0)) throw new InvalidDataException("Invalid request extensions.");
-      RemoteCallDeadline? deadline = hasDeadline ? RemoteCallDeadline.OfACallArrivingWith(millisecondsRemaining: frame.ReadInt64()) : null;
+      RemoteCallBudget? budget = hasDeadline ? RemoteCallBudget.ArrivingWith(frame.ReadInt64(), clock) : null;
       if(kind == TransportRequestKind.ExactlyOnceTessages)
       {
          var tessages = ReadTheExactlyOnceTessages(frame);
@@ -207,7 +207,7 @@ static partial class ExchangeFraming
       }
       var (tessageId, typeId, typeName, body, publisher) = ReadThePayloadOf(kind, frame);
       RequireEndOfFrame(frame);
-      return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, deadline, publisher, sender));
+      return (id, new TransportRequest(kind, tessageId, typeId, typeName, body, budget, publisher, sender));
    }
 
    ///<summary>Reads the tessages of a <see cref="TransportRequestKind.ExactlyOnceTessages"/> request, as<br/>
@@ -253,7 +253,7 @@ static partial class ExchangeFraming
    internal static EncodedFrame EncodeResponse(TransportResponse response) => response.Encode(EncodeResponseFields);
 
    static EncodedFrame EncodeResponseFields(TransportResponse response) =>
-      EncodeFrame(ResponseFrame, (byte)response.Outcome, deadline: null, writer =>
+      EncodeFrame(ResponseFrame, (byte)response.Outcome, budget: null, writer =>
       {
          writer.Write((ushort)0);
          if(response.Outcome == TransportOutcome.Success) WriteString(writer, response.Payload);
@@ -286,10 +286,10 @@ static partial class ExchangeFraming
       return (id, response);
    }
 
-   ///<summary>Encodes all of a frame but its exchange id and, for a request whose call has a <paramref name="deadline"/>,<br/>
-   /// the time remaining until it: <paramref name="payload"/> leaves the eight bytes of the request's extension for that<br/>
+   ///<summary>Encodes all of a frame but its exchange id and, for a request whose call has a <paramref name="budget"/>,<br/>
+   /// the time remaining in it. The <paramref name="payload"/> leaves the eight bytes of the request's extension for that<br/>
    /// time, which is known only when the frame is written.</summary>
-   static EncodedFrame EncodeFrame(byte direction, byte code, RemoteCallDeadline? deadline, Action<BinaryWriter> payload)
+   static EncodedFrame EncodeFrame(byte direction, byte code, RemoteCallBudget? budget, Action<BinaryWriter> payload)
    {
       using var frame = new MemoryStream();
       using var writer = new BinaryWriter(frame, Utf8, leaveOpen: true);
@@ -300,19 +300,19 @@ static partial class ExchangeFraming
       payload(writer);
       var length = checked((int)frame.Length);
       BinaryPrimitives.WriteInt32LittleEndian(frame.GetBuffer(), length - sizeof(int));
-      return new EncodedFrame(frame.GetBuffer().AsMemory(0, length), deadline);
+      return new EncodedFrame(frame.GetBuffer().AsMemory(0, length), budget);
    }
 
    ///<summary>All fallible encoding is complete before the writer claims an id. The writer fills only fixed-width fields:<br/>
-   /// that id, and how long remains until the deadline of the call a request carries.</summary>
+   /// that id and the time left in the call's budget.</summary>
    ///<remarks>A frame can wait for its turn to be written, so the time remaining is read as the frame is written: the<br/>
    /// receiver counts it from when the frame arrives.</remarks>
-   internal sealed class EncodedFrame(Memory<byte> bytes, RemoteCallDeadline? deadline)
+   internal sealed class EncodedFrame(Memory<byte> bytes, RemoteCallBudget? budget)
    {
       const int IdOffset = sizeof(int) + 2;
       const int MillisecondsRemainingOffset = IdOffset + sizeof(ulong) + sizeof(ushort);
       readonly Memory<byte> _bytes = bytes;
-      readonly RemoteCallDeadline? _deadline = deadline;
+      readonly RemoteCallBudget? _budget = budget;
       internal Task WriteAsync(Stream stream, ulong id, CancellationToken token) => stream.WriteAsync(BytesFor(id), token).AsTask();
 
       internal void Write(Stream stream, ulong id) => stream.Write(BytesFor(id).Span);
@@ -320,7 +320,7 @@ static partial class ExchangeFraming
       Memory<byte> BytesFor(ulong id)
       {
          BinaryPrimitives.WriteUInt64LittleEndian(_bytes.Span[IdOffset..], id);
-         if(_deadline is {} deadline) BinaryPrimitives.WriteInt64LittleEndian(_bytes.Span[MillisecondsRemainingOffset..], deadline.MillisecondsRemaining);
+         if(_budget is {} budget) BinaryPrimitives.WriteInt64LittleEndian(_bytes.Span[MillisecondsRemainingOffset..], budget.MillisecondsRemaining);
          return _bytes;
       }
    }

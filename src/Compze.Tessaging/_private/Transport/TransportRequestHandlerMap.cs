@@ -19,13 +19,15 @@ sealed class TransportRequestHandlerMap : IDisposable
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
          Singleton.For<TransportRequestHandlerMap>()
-                  .CreatedBy((EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IComponentSet<ITransportRequestHandlerContribution> contributions)
-                                => new TransportRequestHandlerMap(endpointDiscoveryQueryExecutor, typeMap, contributions)));
+                  .CreatedBy((EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IComponentSet<ITransportRequestHandlerContribution> contributions, TimeProvider clock)
+                                => new TransportRequestHandlerMap(endpointDiscoveryQueryExecutor, typeMap, contributions, clock)));
 
+   internal TimeProvider Clock { get; }
    readonly IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> _handlers;
 
-   TransportRequestHandlerMap(EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IEnumerable<ITransportRequestHandlerContribution> contributions)
+   TransportRequestHandlerMap(EndpointInformationQueryExecutor endpointDiscoveryQueryExecutor, ITypeMap typeMap, IEnumerable<ITransportRequestHandlerContribution> contributions, TimeProvider clock)
    {
+      Clock = clock;
       var handlers = new Dictionary<TransportRequestKind, TransportRequestHandler>
       {
          [TransportRequestKind.EndpointDiscoveryQuery] = EndpointDiscoveryQueryHandler(endpointDiscoveryQueryExecutor, typeMap)
@@ -86,12 +88,12 @@ sealed class TransportRequestHandlerMap : IDisposable
 
    TransportResponse Execute(TransportRequest request, SynchronousTransportRequestHandler handler, CancellationToken abandoned)
    {
-      if(request.Deadline?.Instant <= DateTimeOffset.UtcNow) return TransportResponse.Expired;
+      if(request.Budget is { Expired: true }) return TransportResponse.Expired;
       try
       {
-         if(request.Deadline is not {} deadline) return TransportResponse.Success(handler(request, null, ForcedStop));
+         if(request.Budget is not {} budget) return TransportResponse.Success(handler(request, null, ForcedStop));
          if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "Call abandoned before execution.");
-         using var lifetime = RemoteCallLifetime.OfASynchronousExecution(deadline, abandoned, _stopCalls.Token);
+         using var lifetime = RemoteCallLifetime.OfASynchronousExecution(budget, abandoned, _stopCalls.Token);
          try { return TransportResponse.Success(handler(request, lifetime, ForcedStop)); }
          catch(OperationCanceledException) when(lifetime.DeadlineExpired)
          {
@@ -130,15 +132,15 @@ sealed class TransportRequestHandlerMap : IDisposable
 
    async Task<TransportResponse> ExecuteAsync(TransportRequest request, CancellationToken abandoned)
    {
-      if(request.Deadline?.Instant <= DateTimeOffset.UtcNow) return TransportResponse.Expired;
+      if(request.Budget is { Expired: true }) return TransportResponse.Expired;
       if(!_handlers.TryGetValue(request.Kind, out var handler))
          return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "UnsupportedRequestKind", $"This endpoint does not serve {request.Kind}.");
 
       try
       {
-         if(request.Deadline is not {} deadline) return TransportResponse.Success(await handler(request, null, ForcedStop).caf());
+         if(request.Budget is not {} budget) return TransportResponse.Success(await handler(request, null, ForcedStop).caf());
          if(abandoned.IsCancellationRequested) return TransportResponse.Failure(TransportOutcome.RefusedBeforeExecution, "Cancelled", "Call abandoned before execution.");
-         var lifetime = RemoteCallLifetime.OfAnExecution(deadline, abandoned, _stopCalls.Token);
+         var lifetime = RemoteCallLifetime.OfAnExecution(budget, abandoned, _stopCalls.Token);
          try { return TransportResponse.Success(await handler(request, lifetime, ForcedStop).caf()); }
          catch(OperationCanceledException) when(lifetime.DeadlineExpired)
          {

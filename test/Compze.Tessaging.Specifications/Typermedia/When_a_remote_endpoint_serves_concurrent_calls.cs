@@ -158,12 +158,13 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       }
    }
 
-   sealed class Server(InterprocessEndpointRegistry? announcements = null) : BestEffortEndpointDeclaration<Server>, IEndpointIdentity
+   sealed class Server(InterprocessEndpointRegistry? announcements = null, TimeProvider? clock = null) : BestEffortEndpointDeclaration<Server>, IEndpointIdentity
    {
       public static string Name => nameof(Server);
       public static EndpointId Id { get; } = new(Guid.Parse("16aebfec-be4a-4da9-add1-aaac62fd5031"));
       readonly ConcurrentDictionary<string, HeldCall> _calls = new();
       readonly InterprocessEndpointRegistry? _announcements = announcements;
+      readonly TimeProvider? _clock = clock;
       internal int Posts;
       internal int CommittedPosts;
       internal Exception? PostFailure { get; set; }
@@ -175,7 +176,11 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       {
          if(_announcements != null) endpoint.AnnounceAddressTo(_announcements);
       }
-      protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
+      protected override void RegisterComponents(IComponentRegistrar registrar)
+      {
+         registrar.RequireTessagingSpecificationTypeMappings();
+         if(_clock != null) registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
+      }
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) =>
          handle.ForTuery<GreetingTuery, Greeting>(async (tuery, scope, cancellationToken) =>

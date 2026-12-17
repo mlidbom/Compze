@@ -1,3 +1,4 @@
+using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia._internal;
 
@@ -11,24 +12,24 @@ sealed class OngoingNavigation : IOngoingNavigation
 {
    readonly IRemotableTypermediaNavigator _navigator;
    readonly CancellationToken _cancellationToken;
-   readonly RemoteCallDeadline _deadline;
+   readonly RemoteCallBudget _budget;
 
    ///<summary>A navigation on <paramref name="navigator"/>. Without a <paramref name="deadline"/>, the whole navigation, every<br/>
-   /// step included, gets <see cref="RemoteCallDeadline.Default"/>'s time from now.</summary>
+   /// step included, gets five minutes from now on the navigator's clock.</summary>
    internal OngoingNavigation(IRemotableTypermediaNavigator navigator, CancellationToken cancellationToken, RemoteCallDeadline? deadline)
    {
       _navigator = navigator;
       _cancellationToken = cancellationToken;
-      _deadline = deadline ?? RemoteCallDeadline.Default;
+      _budget = RemoteCallBudget.Starting(deadline, navigator.Clock);
    }
 
-   public TResult Get<TResult>(IRemotableTuery<TResult> tuery) where TResult : class => _navigator.Get(tuery, _cancellationToken, _deadline);
-   public TResult Post<TResult>(IRemotableTypermediaTommand<TResult> tommand) where TResult : class => _navigator.Post(tommand, _cancellationToken, _deadline);
-   public void Post(IRemotableTypermediaTommand tommand) => _navigator.Post(tommand, _cancellationToken, _deadline);
+   public TResult Get<TResult>(IRemotableTuery<TResult> tuery) where TResult : class => _navigator.Get(tuery, _cancellationToken, _budget.Deadline);
+   public TResult Post<TResult>(IRemotableTypermediaTommand<TResult> tommand) where TResult : class => _navigator.Post(tommand, _cancellationToken, _budget.Deadline);
+   public void Post(IRemotableTypermediaTommand tommand) => _navigator.Post(tommand, _cancellationToken, _budget.Deadline);
 
-   public Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery) where TResult : class => _navigator.GetAsync(tuery, _cancellationToken, _deadline);
-   public Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> tommand) where TResult : class => _navigator.PostAsync(tommand, _cancellationToken, _deadline);
-   public Task PostAsync(IRemotableTypermediaTommand tommand) => _navigator.PostAsync(tommand, _cancellationToken, _deadline);
+   public Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery) where TResult : class => _navigator.GetAsync(tuery, _cancellationToken, _budget.Deadline);
+   public Task<TResult> PostAsync<TResult>(IRemotableTypermediaTommand<TResult> tommand) where TResult : class => _navigator.PostAsync(tommand, _cancellationToken, _budget.Deadline);
+   public Task PostAsync(IRemotableTypermediaTommand tommand) => _navigator.PostAsync(tommand, _cancellationToken, _budget.Deadline);
 
-   public void ThrowIfTheNextStepCannotStart() => _deadline.ThrowIfCannotStart(_cancellationToken);
+   public void ThrowIfTheNextStepCannotStart() => _budget.ThrowIfCannotStart(_cancellationToken);
 }

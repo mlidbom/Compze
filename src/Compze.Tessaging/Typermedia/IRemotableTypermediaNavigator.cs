@@ -25,6 +25,10 @@ public interface IRemotableTypermediaNavigator
    //review-naming: renamed from IRemoteTypermediaNavigator, since it navigates remotable typermedia wherever it is served, its
    //   own endpoint's included (Claude, 2026-11-28).
 
+   ///<summary>The clock a composed navigation uses to give all its steps one deadline. An application-supplied navigator<br/>
+   /// uses the system clock by default.</summary>
+   internal TimeProvider Clock => TimeProvider.System;
+
    Task PostAsync(IRemotableTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
    void Post(IRemotableTypermediaTommand tommand, CancellationToken cancellationToken = default, RemoteCallDeadline? deadline = null);
 

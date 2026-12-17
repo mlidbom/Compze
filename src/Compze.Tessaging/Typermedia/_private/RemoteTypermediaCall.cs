@@ -13,6 +13,6 @@ sealed class RemoteTypermediaCall : IRemoteTypermediaCall
    }
 
    RemoteCallLifetime Current => _call ?? throw new InvalidOperationException("This scope is outside a remote typermedia call.");
-   public RemoteCallDeadline Deadline => Current.Deadline;
+   public RemoteCallDeadline Deadline => Current.Budget.Deadline;
    public CancellationToken CancellationToken => Current.Token;
 }

@@ -60,6 +60,11 @@ more steps, from its [tapi](~/docs/concepts.md#tapi), which needs only Compze.Te
   `navigator.GetAsync(tuery, cancellationToken, RemoteCallDeadline.Seconds(30))` includes the wait for a route,
   transport capacity, and the reply. A duration fixes its instant when the deadline is created. Omitting the
   deadline gives the whole navigation five minutes, including every step in a composed navigation.
+- **Each side uses its own clock.** The caller and receiver each use the `TimeProvider` registered in their
+  container, which defaults to `TimeProvider.System`. When a specification registers a test clock for the caller,
+  create the deadline with that same clock, for example `RemoteCallDeadline.Seconds(30, clock)`. The overloads
+  without a clock use system time. A call carries the time left when it is sent. The receiver counts that time
+  from arrival, so its clock can show a different date. The caller still enforces the original deadline.
 - **The handler can cooperate.** A handler that takes a `CancellationToken`, after its scope or unit of work, is
   handed the call's token, which signals caller abandonment, expiry or forced stop. `IRemoteTypermediaCall`,
   resolved from the handler's scope or unit of work, gives the same token, and the call's `Deadline`, which can be passed

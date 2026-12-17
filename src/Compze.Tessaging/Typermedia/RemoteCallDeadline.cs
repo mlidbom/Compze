@@ -1,6 +1,6 @@
 namespace Compze.Tessaging.Typermedia;
 
-///<summary>The instant by which a remote call must finish: in UTC, by the clock of the machine that holds the deadline,<br/>
+///<summary>The instant by which a remote call must finish: in UTC, by the clock of the endpoint that holds the deadline,<br/>
 /// at the transport's millisecond precision.<br/>
 /// A duration fixes that instant when the deadline is created. Forwarding it preserves the original budget.</summary>
 ///<remarks>A call carries the time that remains until its deadline, never the instant. The receiver counts that time<br/>
@@ -11,41 +11,30 @@ namespace Compze.Tessaging.Typermedia;
 public readonly struct RemoteCallDeadline : IEquatable<RemoteCallDeadline>
 {
    //review-naming: RemoteCallDeadline is the fixed instant passed after the caller's cancellation token.
+   ///<summary>When the budget runs out, at millisecond precision.</summary>
    public DateTimeOffset Instant { get; }
+
+   ///<summary>Sets the deadline at an instant on the caller's clock.</summary>
    public RemoteCallDeadline(DateTimeOffset instant) => Instant = DateTimeOffset.FromUnixTimeMilliseconds(instant.ToUnixTimeMilliseconds());
-   public RemoteCallDeadline(TimeSpan duration) : this(DateTimeOffset.UtcNow + duration) {}
-   public static RemoteCallDeadline Seconds(double seconds) => new(TimeSpan.FromSeconds(seconds));
-   public static RemoteCallDeadline Minutes(double minutes) => new(TimeSpan.FromMinutes(minutes));
-   internal static RemoteCallDeadline Default => Minutes(5);
 
-   ///<summary>How many milliseconds remain until <see cref="Instant"/>, rounded up, and zero once it has passed: what a<br/>
-   /// transport sends of the deadline, read at the moment it sends the call.</summary>
-   internal long MillisecondsRemaining
-   {
-      get
-      {
-         var remaining = Instant - DateTimeOffset.UtcNow;
-         return remaining <= TimeSpan.Zero ? 0 : (long)Math.Ceiling(remaining.TotalMilliseconds);
-      }
-   }
+   ///<summary>Starts the budget now on <see cref="TimeProvider.System"/>.</summary>
+   public RemoteCallDeadline(TimeSpan duration) : this(duration, TimeProvider.System) {}
 
-   ///<summary>The deadline of a call that arrives now, whose caller sent it when <paramref name="millisecondsRemaining"/><br/>
-   /// remained of its budget: that long from now, by this machine's clock.</summary>
-   internal static RemoteCallDeadline OfACallArrivingWith(long millisecondsRemaining)
-   {
-      if(millisecondsRemaining < 0) throw new InvalidDataException("A call's remaining time is negative.");
-      var now = DateTimeOffset.UtcNow;
-      return new RemoteCallDeadline(millisecondsRemaining < (DateTimeOffset.MaxValue - now).TotalMilliseconds
-                                       ? now.AddMilliseconds(millisecondsRemaining)
-                                       : DateTimeOffset.MaxValue);
-   }
+   ///<summary>Starts the budget now on <paramref name="clock"/>. Pass the same <see cref="TimeProvider"/> that the caller's<br/>
+   /// container uses. The deadline holds the resulting instant, so time spent before the first call counts too.</summary>
+   public RemoteCallDeadline(TimeSpan duration, TimeProvider clock) : this((clock ?? throw new ArgumentNullException(nameof(clock))).GetUtcNow() + duration) {}
 
-   internal void ThrowIfCannotStart(CancellationToken caller)
-   {
-      if(caller.IsCancellationRequested) throw new RemoteCallCanceledException(false, caller);
-      if(Instant <= DateTimeOffset.UtcNow)
-         throw new TessageNotExecutedException("The deadline expired before the next navigation step.", new TimeoutException());
-   }
+   ///<summary>Starts a budget of <paramref name="seconds"/> seconds on <see cref="TimeProvider.System"/>.</summary>
+   public static RemoteCallDeadline Seconds(double seconds) => Seconds(seconds, TimeProvider.System);
+
+   ///<summary>Starts a budget of <paramref name="seconds"/> seconds on the caller's <paramref name="clock"/>.</summary>
+   public static RemoteCallDeadline Seconds(double seconds, TimeProvider clock) => new(TimeSpan.FromSeconds(seconds), clock);
+
+   ///<summary>Starts a budget of <paramref name="minutes"/> minutes on <see cref="TimeProvider.System"/>.</summary>
+   public static RemoteCallDeadline Minutes(double minutes) => Minutes(minutes, TimeProvider.System);
+
+   ///<summary>Starts a budget of <paramref name="minutes"/> minutes on the caller's <paramref name="clock"/>.</summary>
+   public static RemoteCallDeadline Minutes(double minutes, TimeProvider clock) => new(TimeSpan.FromMinutes(minutes), clock);
 
    public bool Equals(RemoteCallDeadline other) => Instant == other.Instant;
    public override bool Equals(object? obj) => obj is RemoteCallDeadline other && Equals(other);

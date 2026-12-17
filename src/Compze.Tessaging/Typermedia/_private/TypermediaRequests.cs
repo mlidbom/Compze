@@ -19,11 +19,11 @@ class TypermediaRequests
       _typeMap = typeMap;
    }
 
-   internal TransportRequest RequestFor(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallDeadline deadline) =>
+   internal TransportRequest RequestFor(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallBudget budget) =>
       new(kind,
           (tessage as IAtMostOnceTessage)?.Id ?? TessageId.New(),
           _typeMap.GetId(tessage.GetType()),
-          _serializer.SerializeTessage(tessage), deadline: deadline);
+          _serializer.SerializeTessage(tessage), budget: budget);
 
    internal TResult ResultFrom<TResult>(string response) where TResult : class => _serializer.DeserializeResult<TResult>(response);
 }

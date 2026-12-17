@@ -122,7 +122,7 @@ class TypermediaLoopback
    /// already ended.</summary>
    TransportRequest RequestFor(TransportRequestKind kind, ITypermediaTessage tessage, RemoteCallLifetime call)
    {
-      var request = _requests.RequestFor(kind, tessage, call.Deadline);
+      var request = _requests.RequestFor(kind, tessage, call.Budget);
       call.Token.ThrowIfCancellationRequested();
       return request;
    }
