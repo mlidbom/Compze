@@ -35,8 +35,15 @@ class TessagingRouter : ITessagingRouter, IDisposable
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<ITessagingRouter>().CreatedBy(
-            (ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IComponentSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance, ITaskRunner taskRunner, FatalFailures fatalFailures)
-               => new TessagingRouter(tessagesInFlightTracker, typeMap, transportMessagePoster, endpointDiscoveryQueryTransport, bestEffortStreamFactory, exactlyOnceStreamFactory, peerRegistry, configuration, instance, taskRunner, fatalFailures)));
+            (ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap,
+             ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport,
+             TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory,
+             IComponentSet<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory,
+             IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance,
+             ITaskRunner taskRunner, FatalFailures fatalFailures, TimeProvider clock)
+               => new TessagingRouter(tessagesInFlightTracker, typeMap, transportMessagePoster, endpointDiscoveryQueryTransport,
+                                      bestEffortStreamFactory, exactlyOnceStreamFactory, peerRegistry, configuration, instance,
+                                      taskRunner, fatalFailures, clock)));
 
    ///<summary>How long a reconciliation pass waits for a registry change signal before running anyway. The signal makes announced<br/>
    /// and retracted endpoints propagate at signal latency; this periodic pass exists for what no signal can carry — a crashed<br/>
@@ -45,7 +52,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
 
    //Awaitable: releasing an update lock wakes every condition wait (TryAwaitConnectionsOrPeerMemorySatisfyingAsync), so state
    //mutations take Update and lookups take Read - on this monitor both are exclusive, only the wake-on-release differs.
-   readonly IAwaitableMonitor _monitor = IAwaitableMonitor.New();
+   readonly IAwaitableMonitor _monitor;
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly ITypeMap _typeMap;
    readonly ITransportMessagePoster _transportMessagePoster;
@@ -82,8 +89,14 @@ class TessagingRouter : ITessagingRouter, IDisposable
    //(MultipleHandlersForTypermediaTypeException), never a rebuild failure and never a silent pick.
    readonly Dictionary<Type, List<TessagingConnection>> _typermediaHandlerRoutes = new();
 
-   TessagingRouter(ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport, TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory, IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory, IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance, ITaskRunner taskRunner, FatalFailures fatalFailures)
+   TessagingRouter(ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap,
+                   ITransportMessagePoster transportMessagePoster, IEndpointInformationQueryTransport endpointDiscoveryQueryTransport,
+                   TessagingConnection.BestEffortDeliveryStream.Factory bestEffortStreamFactory,
+                   IEnumerable<TessagingConnection.ExactlyOnceDeliveryStream.Factory> exactlyOnceStreamFactory,
+                   IPeerRegistry peerRegistry, EndpointConfiguration configuration, EndpointInstance instance,
+                   ITaskRunner taskRunner, FatalFailures fatalFailures, TimeProvider clock)
    {
+      _monitor = IAwaitableMonitor.New(clock);
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _typeMap = typeMap;
       _transportMessagePoster = transportMessagePoster;

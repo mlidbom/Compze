@@ -19,6 +19,10 @@ been met, or several have and none of them is connected. It waits for the endpoi
 
 [!code-csharp[](readiness-and-waiting-sends.cs#declaring_patience)]
 
+Waiting sends and readiness measure their patience on the endpoint's registered `TimeProvider`. A specification
+can advance that clock while a send is waiting. A handler becoming available still releases the send immediately,
+even while the clock stands still.
+
 When the patience runs out, the send fails with `NoHandlerForTessageTypeException` for an exactly-once tommand, and
 `NoHandlerForTypermediaTypeException` for a tuery or typermedia tommand. The message tells the two causes apart: an
 endpoint that handles the type is remembered and is down, or no endpoint ever met handles it, which is most likely an
