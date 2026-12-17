@@ -34,6 +34,8 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    const string FormatVersion = "v3";
    const int MaxRegistryBytes = 64 * 1024;
    readonly IInterprocessObject<RegistryState> _sharedState;
+   readonly TimeProvider _clock;
+   DateTime UtcNow => _clock.GetUtcNow().UtcDateTime;
 
    ///<summary>Opens — creating it if it does not yet exist — the registry named <paramref name="registryName"/> in <paramref name="directory"/>,<br/>
    /// shared with every process on the machine that opens the same name and directory. The name and directory ARE the application-suite<br/>
@@ -43,16 +45,27 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    {
       //review-naming: OpenOrCreate, which was OpenOrCreateSessionLocal: every process on the machine that opens the registry shares it now,
       //   whichever login session it is in.
-      return new InterprocessEndpointRegistry(registryName, directory);
+      return OpenOrCreate(registryName, directory, TimeProvider.System);
    }
 
-   InterprocessEndpointRegistry(string registryName, DirectoryInfo directory)
+   ///<summary>Opens the registry as <see cref="OpenOrCreate(string, DirectoryInfo)"/> does. The <paramref name="clock"/> times<br/>
+   /// membership waits and the hand-over to a successor. Every participant opening this registry must agree on UTC and<br/>
+   /// advance time together, because a hand-over stores the instant at which the successor is due.</summary>
+   ///<remarks>Use a separate directory or registry for each simulation. A stopped clock still lets another participant's<br/>
+   /// announcement wake a waiting client.</remarks>
+   public static InterprocessEndpointRegistry OpenOrCreate(string registryName, DirectoryInfo directory, TimeProvider clock) =>
+      new(registryName, directory, clock);
+
+   InterprocessEndpointRegistry(string registryName, DirectoryInfo directory, TimeProvider clock)
    {
+      Argument.NotNull(clock);
+      _clock = clock;
       Argument.Assert(IsAFileNameOnEverySystem(registryName), $@"A registry's name is part of its file's name, so it must be a file name, with neither '/' nor '\' in it: '{registryName}'.");
       _sharedState = IInterprocessObject.NewGlobal(directory.CreateSubdirectory(nameof(InterprocessEndpointRegistry)).File($"{registryName}_{FormatVersion}_f{IInterprocessObject.FileFormatVersion}.mmf"),
                                                    new RegistryState.Serializer(),
                                                    createDefault: () => new RegistryState(),
-                                                   MaxRegistryBytes);
+                                                   MaxRegistryBytes,
+                                                   clock);
 
       static bool IsAFileNameOnEverySystem(string name) => !string.IsNullOrWhiteSpace(name) && name.IndexOfAny([..Path.GetInvalidFileNameChars(), '\\', '/']) < 0;
    }
@@ -93,7 +106,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    /// and ending a hand-over of the endpoint to this, its successor. Also prunes every announcement whose announcing process has exited,<br/>
    /// and every hand-over whose time has passed — announcement is the registry's self-cleaning moment.</summary>
    public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address, ProcessIdentity announcingProcess) =>
-      _sharedState.Update(state => state.Announce(endpointId.Value, address, announcingProcess, DateTime.UtcNow));
+      _sharedState.Update(state => state.Announce(endpointId.Value, address, announcingProcess, UtcNow));
 
    ///<summary>Retracts <paramref name="address"/>, which this process announced for the endpoint — what an endpoint does when it stops<br/>
    /// listening. An address announced for the endpoint since stays, in this process or another.</summary>
@@ -117,7 +130,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    /// announces, or at its time, whichever comes first.</remarks>
    void IEndpointAddressAnnouncerTellingOfASuccessor.RetractEndpointAddressForASuccessor(EndpointId endpointId, EndpointAddress address, TimeSpan successorAnnouncesWithin)
    {
-      var now = DateTime.UtcNow;
+      var now = UtcNow;
       var successorAnnouncesBy = DateTime.MaxValue - now > successorAnnouncesWithin ? now + successorAnnouncesWithin : DateTime.MaxValue;
       _sharedState.Update(state => state.RetractForASuccessor(endpointId.Value, address, ProcessIdentity.OfCurrentProcess, successorAnnouncesBy, now));
    }
@@ -140,10 +153,11 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       {
          var (address, handOverEndsAt) = _sharedState.Read(state => (state.LiveAddressOf(endpoint.Value), state.EndOfTheHandOverOf(endpoint.Value)), cancellationToken);
          if(address != null) return address;
-         if(handOverEndsAt - DateTime.UtcNow is not {} untilTheHandOverEnds || untilTheHandOverEnds <= TimeSpan.Zero) return null;
-         await _sharedState.TryAwaitAsync(state => state.LiveAddressOf(endpoint.Value) != null || state.EndOfTheHandOverOf(endpoint.Value) != handOverEndsAt,
-                                          cancellationToken,
-                                          new WaitTimeout(untilTheHandOverEnds)).caf();
+         if(handOverEndsAt - UtcNow is not {} untilTheHandOverEnds || untilTheHandOverEnds <= TimeSpan.Zero) return null;
+         await _sharedState.TryAwaitAsync(TheLookupCanContinue, cancellationToken, new WaitTimeout(untilTheHandOverEnds)).caf();
+
+         bool TheLookupCanContinue(RegistryState state) =>
+            state.LiveAddressOf(endpoint.Value) != null || state.EndOfTheHandOverOf(endpoint.Value) != handOverEndsAt || UtcNow >= handOverEndsAt;
       }
    }
 

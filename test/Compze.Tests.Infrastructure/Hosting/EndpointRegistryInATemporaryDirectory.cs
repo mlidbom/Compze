@@ -11,7 +11,16 @@ public sealed class EndpointRegistryInATemporaryDirectory : IDisposable
 {
    readonly TemporaryDirectory _temporaryDirectory = new();
 
-   public EndpointRegistryInATemporaryDirectory() => Registry = OpenAnotherInstance();
+   readonly TimeProvider _clock;
+
+   public EndpointRegistryInATemporaryDirectory() : this(TimeProvider.System) {}
+
+   ///<summary>All instances of this registry share <paramref name="clock"/> for their waits and hand-overs.</summary>
+   public EndpointRegistryInATemporaryDirectory(TimeProvider clock)
+   {
+      _clock = clock;
+      Registry = OpenAnotherInstance();
+   }
 
    public DirectoryInfo Directory => _temporaryDirectory.Directory;
 
@@ -21,7 +30,7 @@ public sealed class EndpointRegistryInATemporaryDirectory : IDisposable
 
    ///<summary>Another instance of <see cref="Registry"/>, opened on its name and directory as another process would open it.<br/>
    /// The caller disposes it, before this is disposed.</summary>
-   public InterprocessEndpointRegistry OpenAnotherInstance() => InterprocessEndpointRegistry.OpenOrCreate(Directory.Name, Directory);
+   public InterprocessEndpointRegistry OpenAnotherInstance() => InterprocessEndpointRegistry.OpenOrCreate(Directory.Name, Directory, _clock);
 
    static FileInfo BackingFileIn(DirectoryInfo directory) => directory.EnumerateFiles("*.mmf", SearchOption.AllDirectories).Single();
 

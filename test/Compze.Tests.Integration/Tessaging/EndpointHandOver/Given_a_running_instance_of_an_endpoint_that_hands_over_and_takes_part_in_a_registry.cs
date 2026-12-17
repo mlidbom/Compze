@@ -10,6 +10,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
+using Microsoft.Extensions.Time.Testing;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -21,7 +22,8 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_and_takes_part_in_a_registry : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly FakeTimeProvider _clock = new();
+   readonly EndpointRegistryInATemporaryDirectory _registry;
    readonly EntityId _vocabId = new(Guid.NewGuid());
 
    private protected VocabKeeperInstance TheFirst { get; }
@@ -29,6 +31,7 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
 
    protected Given_a_running_instance_of_an_endpoint_that_hands_over_and_takes_part_in_a_registry()
    {
+      _registry = new EndpointRegistryInATemporaryDirectory(_clock);
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       _root = builder.Build();
@@ -51,6 +54,22 @@ public abstract class Given_a_running_instance_of_an_endpoint_that_hands_over_an
       await TheFirst.DisposeAsync();
       await _root.DisposeAsync();
       _registry.Dispose();
+   }
+
+   public class when_the_first_stops_for_a_successor_that_never_announces : Given_a_running_instance_of_an_endpoint_that_hands_over_and_takes_part_in_a_registry
+   {
+      [PCT] public async Task a_client_in_another_registry_instance_waits_for_only_the_remaining_time()
+      {
+         await TheFirst.Endpoint.HandOverToASuccessorAsync(TimeSpan.FromMinutes(3));
+         _clock.Advance(TimeSpan.FromMinutes(2));
+         using var client = _registry.OpenAnotherInstance();
+         using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+         var lookup = client.AddressOfAsync(VocabKeeper.Id, patience.Token);
+         _clock.Advance(TimeSpan.FromSeconds(59));
+         lookup.IsCompleted.Must().BeFalse();
+         _clock.Advance(TimeSpan.FromSeconds(1));
+         (await lookup).Must().BeNull();
+      }
    }
 
    ///<summary>The second starts, asking the first for the endpoint, and is held in its work when claimed: once the first has handed itself<br/>

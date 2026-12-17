@@ -14,11 +14,11 @@
     <CompzeContractsVersion>0.8.0</CompzeContractsVersion>
     <CompzeUnitVersion>0.8.0</CompzeUnitVersion>
     <CompzeUnderscoreVersion>0.8.0</CompzeUnderscoreVersion>
-    <CompzeSystemBXVersion>0.5.0-beta</CompzeSystemBXVersion>
+    <CompzeSystemBXVersion>0.6.0-beta</CompzeSystemBXVersion>
     <!-- Interprocess requires the exact Threading version whose internals it uses.
          Testing uses Threading's public API and sets a minimum version. -->
-    <CompzeThreadingVersion>0.29.0</CompzeThreadingVersion>
-    <CompzeThreadingInterprocessVersion>0.29.0-alpha</CompzeThreadingInterprocessVersion>
+    <CompzeThreadingVersion>0.30.0</CompzeThreadingVersion>
+    <CompzeThreadingInterprocessVersion>0.30.0-alpha</CompzeThreadingInterprocessVersion>
     <CompzeThreadingTestingVersion>0.29.0-alpha</CompzeThreadingTestingVersion>
   </PropertyGroup>
   <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released

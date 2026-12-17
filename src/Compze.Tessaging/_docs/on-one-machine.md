@@ -92,6 +92,11 @@ navigates endpoints' typermedia and hosts none:
   refuses anything, so when it refuses a call with `EndpointStoppingBeforeExecutionException`, the next look-up waits
   for its successor.
 
+In a specification, open every instance of the registry with the same test clock, using
+`InterprocessEndpointRegistry.OpenOrCreate(registryName, directory, clock)`. The registry stores the UTC instant
+when the hand-over ends. Give the specification its own directory so that processes using system time cannot
+misread that instant. An announcement still wakes a waiting client while the test clock stands still.
+
 ## Exactly-once across processes
 
 Exactly-once endpoints need a domain database: the [environment on the Endpoints page](endpoints.md#the-environment)
