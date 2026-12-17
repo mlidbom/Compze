@@ -11,7 +11,7 @@
 > - `767ba5fd94e8418fa6767f6ca43caf91`, "A type that checks itself in its constructor can be read around the check", a
 >   finding about the serializer, withdrawn: it happens only on version skew, which is the application's to handle.
 > - `b6591e436dfa4c7bb9f733808ec6a4e3`, "The inbox retries a tessage it can't deserialize, for five minutes", a finding
->   about the inbox. Magnus agreed to mark such a tessage failed at its first try, and compze-owner-rep has it to place.
+>   about the inbox. Fixed and released in Tessaging 0.57.1-alpha, by in-order-per-key-design-study.
 >
 > Magnus reads the topics, not this document: whatever he must know or answer is said there. This is the working record.
 
@@ -190,8 +190,8 @@ protected override void RegisterTommandValidators(ITommandValidatorRegistrar val
 - **A validator is a read, as a tuery's handler is:** it takes the tommand and its dependencies, resolved from an
   `IScopeResolver`, and returns the rules the tommand breaks. It changes nothing. It has a synchronous and an
   asynchronous form.
-- **It gets only tommands that pass their declared rules.** Compze checks those first, at the serving endpoint too, so a
-  validator can call `Email.Parse(tommand.Email)` without a thought.
+- **It gets only tommands that pass their declared rules.** The navigator's guard has checked those before the tommand is
+  sent, so a validator can call `Email.Parse(tommand.Email)` without a thought.
 - **The endpoint refuses to start** when it handles a tommand type that says `IValidatedByItsServingEndpoint` and has no
   validator for it, or has a validator for a type that doesn't say so.
 
@@ -215,17 +215,12 @@ mapping, and it can't be routed anywhere but where the tommand is served.
 
 The serving endpoint, on every post:
 
-1. Checks the declared rules, unless open decision 3 drops it.
-2. Runs the validator: for an at-most-once tommand inside its unit of work, so that the validator and the handler read in
+1. Runs the validator: for an at-most-once tommand inside its unit of work, so that the validator and the handler read in
    one transaction.
-3. Runs the handler, only if the tommand broke no rule.
+2. Runs the handler, only if the tommand broke no rule.
 
-The two steps find different things, which reach the caller differently:
-
-- **A broken declared rule is a bug in the caller,** which got past its guard: a client built against an older tapi
-  assembly, or a property that didn't survive serialization. The endpoint refuses the tommand as it refuses one it can't
-  deserialize today: the caller gets `TessageNotExecutedException`, with the broken rules as text.
-- **A broken rule of the serving endpoint's is a refusal,** which a correct caller can meet, and shows its user:
+It doesn't check the declared rules: see "Decided". A broken rule of the serving endpoint's is a refusal, which a correct
+caller can meet, and shows its user:
 
 ```csharp
 try { account = await navigator.PostAsync(tommand, cancellationToken); }
@@ -314,7 +309,11 @@ pluggable?":
 - **The guards get no plug, and a tommand type with an asynchronous rule is refused when it is registered.** The two
   other points of the post he decided on. I wrote on the topic that I read his decision as covering them.
 
-compze-owner-rep, on the recheck's topic, now also recommends dropping the serving endpoint's check of declared rules.
+By typermedia-tommand-validation, 2026-12-17, with compze-owner-rep's agreement, and told to Magnus on the recheck's topic:
+
+- **The serving endpoint does not check a typermedia tommand's declared rules.** What was left to justify it was a client
+  on an older tapi assembly and a property lost in serialization, which Magnus has said are the application's. Without
+  skew it finds nothing, since the navigator's guard has checked the same tommand by the same rules.
 
 ## Open decisions, and what I recommend
 
@@ -323,15 +322,9 @@ compze-owner-rep, on the recheck's topic, now also recommends dropping the servi
 2. **The tommand's type says that its serving endpoint has rules,** with a marker interface. Recommended: the tapi tells
    it, validating compiles only where there is something to ask, and a forgotten validator stops the endpoint from
    starting. The alternative has no marker, and every validation makes the round trip.
-3. **The serving endpoint does not check a typermedia tommand's declared rules.** Recommended since 2026-12-14, and put
-   to Magnus on the recheck's topic: I had recommended the check, and compze-owner-rep too. What was left to justify it
-   was a client on an older tapi assembly and a property lost in serialization, which Magnus has since said are the
-   application's. Without skew it finds nothing, since the navigator's guard has checked the same tommand by the same
-   rules. If it is dropped, "5. Posting" and increment 1 lose their first step, and a validator still gets only
-   tommands that pass their declared rules, by the navigator's guard.
-4. **A refused post throws.** Recommended: `Post` returns the tommand's result, so a refusal has no other way back that
+3. **A refused post throws.** Recommended: `Post` returns the tommand's result, so a refusal has no other way back that
    leaves every signature as it is. Not yet put to Magnus as a question.
-5. **No pipeline for consumers.** Recommended, as "What this leaves out" says. Not yet put to Magnus as a question: he
+4. **No pipeline for consumers.** Recommended, as "What this leaves out" says. Not yet put to Magnus as a question: he
    said of the todo in `RemotableTypermediaNavigator` that it "is talking about this very feature".
 
 Open decision 2, the marker interface, is not yet put to him as a question either. One question at a time, each on a
@@ -343,18 +336,16 @@ topic.
   Processes that speak different versions can't converse, so every process of an application takes the release together.
 - **Checking the declared rules costs about 0.7 µs and 1.9 kB for a tommand of three properties,** which doesn't show
   beside a network round trip and a transaction's commit. Measured with a stopwatch loop on a machine doing other work,
-  so the size is rough. A post pays it at the navigator today, and would pay it once more at the serving endpoint.
+  so the size is rough. A post pays it once, at the navigator, as today.
 - **A validator's reads happen at every post,** and once more for each time a caller validates first.
 
 ## Increments
 
 Each builds, has its specifications, and passes the suite by itself.
 
-1. The serving endpoint checks the declared rules before the handler, and refuses a tommand that breaks one as it refuses
-   one it can't deserialize.
-2. Validators, `IValidatedByItsServingEndpoint`, the endpoint's check that each has the other, and a refused post that
+1. Validators, `IValidatedByItsServingEndpoint`, the endpoint's check that each has the other, and a refused post that
    carries its broken rules to the caller.
-3. `Validate` on the navigators, with the new kind of request.
-4. The sample and the published pages.
+2. `Validate` on the navigators, with the new kind of request.
+3. The sample and the published pages.
 
 By itself, if decided: the tessage type design rules refuse a tommand type with an asynchronous rule.
