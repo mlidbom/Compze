@@ -4,12 +4,14 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.63.0-alpha
+## 0.63.1-alpha
 
 - **A disposal that times out now releases the endpoint's resources automatically once the work ends.** The call still
   throws the timeout. The endpoint disposes its container on the thread pool, then releases its process lock. A later
   `IAsyncDisposable.DisposeAsync` awaits that release and throws any failure, which is also logged. Stopping first
   with `IEndpoint.StopAsync` and disposing after the stop finishes still starts disposal on the caller's thread.
+
+## 0.63.0-alpha
 
 - **An application can take an ordering partition offline, and bring it back online:** `IOrderingPartitions`, in the
   container of an endpoint that declares an ordering partitioner, with `TakeOffline` and `BringOnline`. The endpoint

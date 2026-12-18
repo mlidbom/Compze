@@ -4,10 +4,13 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.25.0-alpha
+## 0.25.1-alpha
 
 - **A testing host whose disposal timed out now releases its registry and any root container it owns after the last
   endpoint finishes disposal.** No retry is needed. A root supplied by the caller remains the caller's to dispose.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Hosting 0.25.3-alpha (was 0.25.2-alpha), Compze.Tessaging 0.63.1-alpha (was 0.63.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.25.0-alpha
 
 - `TestingEndpointHost.AwaitEndpointsAtRestAsync(TimeSpan? timeout = null)` waits until no tessage is in flight in any of the host's endpoints, leaving them running. A test can check that something did not happen and then go on. The wait throws after 10 seconds by default.
 
