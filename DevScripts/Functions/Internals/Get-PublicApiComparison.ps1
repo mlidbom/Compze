@@ -22,7 +22,7 @@ function Get-PublicApiComparison {
     the merge-base, or, with SinceRelease, the packages changed since their last release, and those never released.
 
     .PARAMETER MaxCpuCount
-    How many MSBuild nodes each project's build uses: C-Build's -MaxCpuCount.
+    How many MSBuild nodes each revision's build uses, as in C-Build.
 
     .OUTPUTS
     One object:
@@ -160,10 +160,7 @@ function Get-PublicApiComparison {
         $existing = @($projectNames | Where-Object { Test-Path (Join-Path $root "src/$_/$_.csproj") })
         if ($existing.Count -eq 0) { return @{} }
 
-        foreach ($project in $existing) {
-            $output = & dotnet build -c Debug -nologo -v q (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) (Join-Path $root "src/$project/$project.csproj") 2>&1
-            if ($LASTEXITCODE -ne 0) { throw "Building $project in $root failed:`n$($output -join "`n")" }
-        }
+        BuildProjectsTogether $root $existing $workFolder
 
         $api = ItemsInFolder (DocfxMetadata $root $existing (Join-Path $workFolder 'public') $false)
         $everything = ItemsInFolder (DocfxMetadata $root $existing (Join-Path $workFolder 'everything') $true)
@@ -173,6 +170,31 @@ function Get-PublicApiComparison {
         }
         AddExtensionBlockMembers $api @($existing | ForEach-Object { BuiltAssembly $root $_ })
         $api
+    }
+
+    # Give restore and build the same entry points. A solution of just these csprojs would make FlexRef
+    # take the dependencies outside the selection from packages, losing the revision's own code.
+    function BuildProjectsTogether([string]$root, [string[]]$projects, [string]$folder) {
+        $build = [xml]@'
+<Project DefaultTargets="Build">
+  <Import Project="$(MSBuildToolsPath)/NuGet.targets" />
+  <ItemGroup />
+  <Target Name="Build">
+    <MSBuild Projects="@(RestoreGraphProjectInputItems)" Targets="Build" BuildInParallel="true" />
+  </Target>
+</Project>
+'@
+        $entries = $build.SelectSingleNode('/Project/ItemGroup')
+        foreach ($project in $projects) {
+            $entry = $build.CreateElement('RestoreGraphProjectInputItems')
+            $entry.SetAttribute('Include', (Join-Path $root "src/$project/$project.csproj"))
+            $null = $entries.AppendChild($entry)
+        }
+        New-Item -ItemType Directory -Force $folder | Out-Null
+        $path = Join-Path $folder 'PublicApi.proj'
+        $build.Save($path)
+        $output = & dotnet build (Get-ArgumentsThatKeepABuildToItsShareOfTheMachine -MaxCpuCount $MaxCpuCount) -c Debug -nologo -v q $path 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "Building the public API in $root failed:`n$($output -join "`n")" }
     }
 
     # The assembly the build of the project wrote last: a checkout's working tree may hold builds for other target frameworks.
