@@ -44,10 +44,10 @@ public class LoadingOnThreadsBenchmarks
    IDependencyInjectionContainer _freshStore = null!;
 
    [GlobalSetup]
-   public void WriteTheNotesFiles()
+   public async Task WriteTheNotesFilesAsync()
    {
       if(TheNotesFolder.Exists) TheNotesFolder.Delete(recursive: true);
-      using var store = AStore(loadingOnThreads: 1, withIndexesLikeJAStudios: false);
+      await using var store = AStore(loadingOnThreads: 1, withIndexesLikeJAStudios: false);
       store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
       foreach(var notes in Enumerable.Range(0, Notes).Chunk(NotesPerUnitOfWork))
          store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
@@ -61,7 +61,7 @@ public class LoadingOnThreadsBenchmarks
 
    [IterationSetup] public void ComposeAFreshStoreOverTheNotesFiles() => _freshStore = AStore(Threads, WithIndexesLikeJAStudios);
 
-   [IterationCleanup] public void DisposeTheFreshStore() => _freshStore.Dispose();
+   [IterationCleanup] public Task DisposeTheFreshStoreAsync() => _freshStore.DisposeAsync().AsTask();
 
    [Benchmark] public ChangesFoundInStorage LoadEveryNote() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 

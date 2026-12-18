@@ -49,9 +49,9 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
 
    ///<summary>Disposes the start of the application started last, as its process does as it ends, and starts the next on the database: its<br/>
    /// memory image hasn't loaded yet.</summary>
-   void TheNextStartOfTheApplication()
+   async Task StartTheApplicationAgainAsync()
    {
-      _theApplication?.Dispose();
+      if(_theApplication != null) await _theApplication.DisposeAsync();
       _theApplication = _composition.CloneAndBuild();
    }
 
@@ -169,7 +169,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
       /// read the dog in the unit of work's transaction.</summary>
       public class in_the_next_start_of_the_application : holding_a_dog_a_user_and_a_vocab
       {
-         public in_the_next_start_of_the_application() => TheNextStartOfTheApplication();
+         protected override Task InitializeAsyncInternal() => StartTheApplicationAgainAsync();
 
          [PCT] public void a_synchronous_one_gets_each_for_update_and_changes_it()
          {

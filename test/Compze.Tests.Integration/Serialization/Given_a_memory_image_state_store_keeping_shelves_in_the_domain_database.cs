@@ -30,7 +30,7 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
    private protected void StockTheShelf(ShelfContents contents) => InUnitOfWorkOf(TheMemoryImage, taggregates => Shelf.Stock(taggregates, ShelfId, contents));
 
    ///<summary>What the shelf holds in the next memory image, which reads it from its row.</summary>
-   private protected ShelfContents TheShelfInTheNextMemoryImage() => ReaderOf(TheNextMemoryImage()).Get<Shelf>(ShelfId).Contents;
+   private protected async Task<ShelfContents> TheShelfInTheNextMemoryImageAsync() => ReaderOf(await TheNextMemoryImageAsync()).Get<Shelf>(ShelfId).Contents;
 
    ///<summary>The snapshot the shelf's row holds, as another program reads it.</summary>
    protected string SnapshotInTheShelfsRow() => (string)OnTheDatabase($"SELECT Snapshot FROM {TheTable} WHERE Id = @id", ("@id", ShelfId.Value))!;
@@ -72,17 +72,17 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
 
       [PCT] public void the_row_holds_no_type_id() => SnapshotInTheShelfsRow().Must().Satisfy(it => !it.Contains("$type", StringComparison.Ordinal));
 
-      [PCT] public void the_next_memory_image_reads_the_colours_a_collection_expression_made_back_as_a_list_of_them() =>
-         TheShelfInTheNextMemoryImage().Colours.Must().Satisfy(it => it is List<Colour> and [Colour.Red, Colour.Blue]);
+      [PCT] public async Task the_next_memory_image_reads_the_colours_a_collection_expression_made_back_as_a_list_of_them() =>
+         (await TheShelfInTheNextMemoryImageAsync()).Colours.Must().Satisfy(it => it is List<Colour> and [Colour.Red, Colour.Blue]);
 
-      [PCT] public void the_next_memory_image_reads_the_list_of_labels_back_as_a_list_of_them() =>
-         TheShelfInTheNextMemoryImage().Labels.Must().Satisfy(it => it is List<Label> and [{ Text: "fragile" }]);
+      [PCT] public async Task the_next_memory_image_reads_the_list_of_labels_back_as_a_list_of_them() =>
+         (await TheShelfInTheNextMemoryImageAsync()).Labels.Must().Satisfy(it => it is List<Label> and [{ Text: "fragile" }]);
 
-      [PCT] public void the_next_memory_image_reads_the_set_of_colours_back_as_a_set_of_them() =>
-         TheShelfInTheNextMemoryImage().ColoursOnSale.Must().Satisfy(it => it is HashSet<Colour> { Count: 1 } && it.Contains(Colour.Green));
+      [PCT] public async Task the_next_memory_image_reads_the_set_of_colours_back_as_a_set_of_them() =>
+         (await TheShelfInTheNextMemoryImageAsync()).ColoursOnSale.Must().Satisfy(it => it is HashSet<Colour> { Count: 1 } && it.Contains(Colour.Green));
 
-      [PCT] public void the_next_memory_image_reads_the_dictionary_of_labels_by_colour_back_as_such_a_dictionary() =>
-         TheShelfInTheNextMemoryImage().LabelsByColour.Must().Satisfy(it => it is Dictionary<Colour, Label> { Count: 1 } && it[Colour.Red].Text == "hot");
+      [PCT] public async Task the_next_memory_image_reads_the_dictionary_of_labels_by_colour_back_as_such_a_dictionary() =>
+         (await TheShelfInTheNextMemoryImageAsync()).LabelsByColour.Must().Satisfy(it => it is Dictionary<Colour, Label> { Count: 1 } && it[Colour.Red].Text == "hot");
    }
 
    public class after_a_unit_of_work_stocks_a_shelf_with_nothing_so_that_each_collection_is_the_empty_collection_expression : Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database
@@ -91,8 +91,8 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
 
       [PCT] public void the_row_holds_no_type_id() => SnapshotInTheShelfsRow().Must().Satisfy(it => !it.Contains("$type", StringComparison.Ordinal));
 
-      [PCT] public void the_next_memory_image_reads_the_colours_back_as_an_empty_list_of_them() =>
-         TheShelfInTheNextMemoryImage().Colours.Must().Satisfy(it => it is List<Colour> { Count: 0 });
+      [PCT] public async Task the_next_memory_image_reads_the_colours_back_as_an_empty_list_of_them() =>
+         (await TheShelfInTheNextMemoryImageAsync()).Colours.Must().Satisfy(it => it is List<Colour> { Count: 0 });
    }
 
    public class after_a_unit_of_work_stocks_a_shelf_with_novels_a_collection_expression_made_as_its_books : Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database
@@ -103,8 +103,8 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
          StockTheShelf(new ShelfContents { Books = novels });
       }
 
-      [PCT] public void the_next_memory_image_reads_each_book_back_as_a_novel() =>
-         TheShelfInTheNextMemoryImage().Books.Must().Satisfy(it => it is [Novel { Title: "Dune" }]);
+      [PCT] public async Task the_next_memory_image_reads_each_book_back_as_a_novel() =>
+         (await TheShelfInTheNextMemoryImageAsync()).Books.Must().Satisfy(it => it is [Novel { Title: "Dune" }]);
    }
 
    public class after_a_unit_of_work_stocks_a_shelf_with_a_crate_of_titles : Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database
@@ -113,8 +113,8 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
 
       [PCT] public void the_row_holds_the_type_id_of_the_crate() => SnapshotInTheShelfsRow().Must().Contain(CrateTypeGuid);
 
-      [PCT] public void the_next_memory_image_reads_it_back_as_a_crate_of_titles() =>
-         TheShelfInTheNextMemoryImage().TitlesInACrate.Must().Satisfy(it => it is Crate<string> and ["Dune"]);
+      [PCT] public async Task the_next_memory_image_reads_it_back_as_a_crate_of_titles() =>
+         (await TheShelfInTheNextMemoryImageAsync()).TitlesInACrate.Must().Satisfy(it => it is Crate<string> and ["Dune"]);
    }
 
    public class when_a_unit_of_work_stocks_a_shelf_with_a_crate_of_colours_which_no_type_mapper_maps : Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database
@@ -127,7 +127,7 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
       [PCT] public void the_unit_of_work_fails_naming_the_colour_type_and_its_assembly() =>
          _failure.Message.Must().Satisfy(it => it.Contains(typeof(Colour).FullName!, StringComparison.Ordinal) && it.Contains(typeof(Colour).Assembly.GetName().Name!, StringComparison.Ordinal));
 
-      [PCT] public void the_next_memory_image_has_no_shelf() => ReaderOf(TheNextMemoryImage()).TryGet<Shelf>(ShelfId, out _).Must().BeFalse();
+      [PCT] public async Task the_next_memory_image_has_no_shelf() => ReaderOf(await TheNextMemoryImageAsync()).TryGet<Shelf>(ShelfId, out _).Must().BeFalse();
    }
 
    public class whose_row_holds_each_list_set_and_dictionary_with_its_type_id_as_compze_wrote_them_before : Given_a_memory_image_state_store_keeping_shelves_in_the_domain_database
@@ -156,13 +156,13 @@ public class Given_a_memory_image_state_store_keeping_shelves_in_the_domain_data
                               """);
       }
 
-      [PCT] public void the_next_memory_image_reads_the_titles_back_as_a_list_of_them() =>
-         TheShelfInTheNextMemoryImage().Titles.Must().Satisfy(it => it is List<string> and ["Dune"]);
+      [PCT] public async Task the_next_memory_image_reads_the_titles_back_as_a_list_of_them() =>
+         (await TheShelfInTheNextMemoryImageAsync()).Titles.Must().Satisfy(it => it is List<string> and ["Dune"]);
 
-      [PCT] public void the_next_memory_image_reads_the_authors_back_as_a_set_of_them() =>
-         TheShelfInTheNextMemoryImage().Authors.Must().Satisfy(it => it is HashSet<string> { Count: 1 } && it.Contains("Herbert"));
+      [PCT] public async Task the_next_memory_image_reads_the_authors_back_as_a_set_of_them() =>
+         (await TheShelfInTheNextMemoryImageAsync()).Authors.Must().Satisfy(it => it is HashSet<string> { Count: 1 } && it.Contains("Herbert"));
 
-      [PCT] public void the_next_memory_image_reads_the_copies_by_title_back_as_a_dictionary_of_them() =>
-         TheShelfInTheNextMemoryImage().CopiesByTitle.Must().Satisfy(it => it is Dictionary<string, int> { Count: 1 } && it["Dune"] == 3);
+      [PCT] public async Task the_next_memory_image_reads_the_copies_by_title_back_as_a_dictionary_of_them() =>
+         (await TheShelfInTheNextMemoryImageAsync()).CopiesByTitle.Must().Satisfy(it => it is Dictionary<string, int> { Count: 1 } && it["Dune"] == 3);
    }
 }

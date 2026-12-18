@@ -16,7 +16,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
 {
    const string CommittedQuestion = "the question whose acknowledgement was lost";
 
-   [PCT] public void the_first_index_lookup_recovers_the_committed_question_and_a_later_change_preserves_it()
+   [PCT] public async Task the_first_index_lookup_recovers_the_committed_question_and_a_later_change_preserves_it()
    {
       AddTheVocab();
       LoseTheAcknowledgementOfTheChange(() => {});
@@ -24,7 +24,7 @@ public class When_a_commit_to_the_memory_images_tables_is_in_doubt : Given_a_mem
 
       IdsOfTheVocabsWithTheQuestion(TheMemoryImage, CommittedQuestion).Must().SequenceEqual([VocabId]);
       InUnitOfWorkOf(TheMemoryImage, updater => updater.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("a later meaning"));
-      var reloaded = ReaderOf(TheNextMemoryImage()).Get<StoredVocab>(VocabId);
+      var reloaded = ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId);
       new { reloaded.Question, reloaded.Meaning }.Must().Be(new { Question = CommittedQuestion, Meaning = "a later meaning" });
    }
 

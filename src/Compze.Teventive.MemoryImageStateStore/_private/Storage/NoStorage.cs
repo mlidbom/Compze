@@ -21,5 +21,5 @@ sealed class NoStorage : ITaggregateStorage
    public void WriteAll(IReadOnlyList<TaggregateSnapshot> everything) =>
       throw new UnreachableException("A memory image state store with no storage never writes everything anew.");
 
-   public void Dispose() {}
+   public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

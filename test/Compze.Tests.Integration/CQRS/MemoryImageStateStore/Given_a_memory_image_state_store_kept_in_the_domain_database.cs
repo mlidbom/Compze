@@ -54,9 +54,9 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
 
    ///<summary>Disposes the memory image started last, as an application's process does as it ends, and starts the next on the database, as<br/>
    /// the application's next start does.</summary>
-   protected IDependencyInjectionContainer TheNextMemoryImage()
+   protected async Task<IDependencyInjectionContainer> TheNextMemoryImageAsync()
    {
-      _theMemoryImage?.Dispose();
+      if(_theMemoryImage != null) await _theMemoryImage.DisposeAsync();
       return _theMemoryImage = _composition.CloneAndBuild();
    }
 
@@ -108,14 +108,14 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
    {
       public after_a_unit_of_work_adds_a_vocab() => InUnitOfWorkOf(TheMemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
-      [PCT] public void the_next_memory_image_has_the_vocab_with_its_question() =>
-         ReaderOf(TheNextMemoryImage()).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
+      [PCT] public async Task the_next_memory_image_has_the_vocab_with_its_question() =>
+         ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
 
-      [PCT] public void the_next_memory_images_index_finds_the_vocab_by_its_question() =>
-         IdsOfTheVocabsWithTheQuestion(TheNextMemoryImage(), "taberu").Must().SequenceEqual([VocabId]);
+      [PCT] public async Task the_next_memory_images_index_finds_the_vocab_by_its_question() =>
+         IdsOfTheVocabsWithTheQuestion(await TheNextMemoryImageAsync(), "taberu").Must().SequenceEqual([VocabId]);
 
-      [PCT] public void the_next_memory_image_has_the_vocab_with_the_id_its_snapshot_holds() =>
-         ReaderOf(TheNextMemoryImage()).Get<StoredVocab>(VocabId).Id.Must().Be(VocabId);
+      [PCT] public async Task the_next_memory_image_has_the_vocab_with_the_id_its_snapshot_holds() =>
+         ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Id.Must().Be(VocabId);
 
       public class and_the_memory_image_loads_from_its_tables_again : after_a_unit_of_work_adds_a_vocab
       {
@@ -133,29 +133,29 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
       {
          public and_a_unit_of_work_changes_its_meaning() => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
 
-         [PCT] public void the_next_memory_image_has_the_meaning() => ReaderOf(TheNextMemoryImage()).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
+         [PCT] public async Task the_next_memory_image_has_the_meaning() => ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
       }
 
       public class and_a_unit_of_work_changes_its_question : after_a_unit_of_work_adds_a_vocab
       {
          public and_a_unit_of_work_changes_its_question() => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion("nomu"));
 
-         [PCT] public void the_next_memory_images_index_finds_the_vocab_by_its_new_question() => IdsOfTheVocabsWithTheQuestion(TheNextMemoryImage(), "nomu").Must().SequenceEqual([VocabId]);
+         [PCT] public async Task the_next_memory_images_index_finds_the_vocab_by_its_new_question() => IdsOfTheVocabsWithTheQuestion(await TheNextMemoryImageAsync(), "nomu").Must().SequenceEqual([VocabId]);
 
-         [PCT] public void the_next_memory_images_index_finds_nothing_by_its_old_question() => IdsOfTheVocabsWithTheQuestion(TheNextMemoryImage(), "taberu").Must().BeEmpty();
+         [PCT] public async Task the_next_memory_images_index_finds_nothing_by_its_old_question() => IdsOfTheVocabsWithTheQuestion(await TheNextMemoryImageAsync(), "taberu").Must().BeEmpty();
       }
 
       public class and_a_unit_of_work_deletes_it : after_a_unit_of_work_adds_a_vocab
       {
          public and_a_unit_of_work_deletes_it() => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
 
-         [PCT] public void the_next_memory_image_has_no_such_vocab() => ReaderOf(TheNextMemoryImage()).TryGet<StoredVocab>(VocabId, out _).Must().BeFalse();
+         [PCT] public async Task the_next_memory_image_has_no_such_vocab() => ReaderOf(await TheNextMemoryImageAsync()).TryGet<StoredVocab>(VocabId, out _).Must().BeFalse();
 
          public class and_a_unit_of_work_adds_a_vocab_with_its_id_again : and_a_unit_of_work_deletes_it
          {
             public and_a_unit_of_work_adds_a_vocab_with_its_id_again() => InUnitOfWorkOf(TheMemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, "nomu"));
 
-            [PCT] public void the_next_memory_image_has_the_new_vocab() => ReaderOf(TheNextMemoryImage()).Get<StoredVocab>(VocabId).Question.Must().Be("nomu");
+            [PCT] public async Task the_next_memory_image_has_the_new_vocab() => ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Question.Must().Be("nomu");
          }
       }
 
@@ -163,7 +163,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
       {
          public and_the_memory_image_writes_every_taggregate_anew() => TheStoreOf(TheMemoryImage).WriteAllToStorage();
 
-         [PCT] public void the_next_memory_image_has_the_vocab() => ReaderOf(TheNextMemoryImage()).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
+         [PCT] public async Task the_next_memory_image_has_the_vocab() => ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
 
          [PCT] public void loading_from_the_tables_again_reports_nothing_changed() => TheStoreOf(TheMemoryImage).LoadFromStorage().Changed.Must().BeEmpty();
       }
@@ -179,7 +179,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
 
          [PCT] public void the_memory_image_still_has_the_vocab_without_a_meaning() => ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId).Meaning.Must().Be("");
 
-         [PCT] public void the_next_memory_image_has_the_vocab_without_a_meaning() => ReaderOf(TheNextMemoryImage()).Get<StoredVocab>(VocabId).Meaning.Must().Be("");
+         [PCT] public async Task the_next_memory_image_has_the_vocab_without_a_meaning() => ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Meaning.Must().Be("");
       }
    }
 
@@ -204,7 +204,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
 
       [PCT] public void the_memory_image_has_every_card() => ReaderOf(TheMemoryImage).Get<StoredDeck>(_deckId).Cards.InCreationOrder.Count.Must().Be(Cards);
 
-      [PCT] public void the_next_memory_image_has_every_card() => ReaderOf(TheNextMemoryImage()).Get<StoredDeck>(_deckId).Cards.InCreationOrder.Count.Must().Be(Cards);
+      [PCT] public async Task the_next_memory_image_has_every_card() => ReaderOf(await TheNextMemoryImageAsync()).Get<StoredDeck>(_deckId).Cards.InCreationOrder.Count.Must().Be(Cards);
    }
 
    public class after_forty_units_of_work_each_add_a_sentence_from_many_threads_at_once : Given_a_memory_image_state_store_kept_in_the_domain_database
@@ -221,7 +221,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
          await Task.WhenAll(addingTheSentences).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {addingTheSentences.Length} units of work adding a sentence each");
       }
 
-      [PCT] public void the_next_memory_image_has_every_sentence() =>
-         IdsOfTheSentencesIn(TheNextMemoryImage()).Must().Satisfy(it => it.SetEquals(_sentenceIds));
+      [PCT] public async Task the_next_memory_image_has_every_sentence() =>
+         IdsOfTheSentencesIn(await TheNextMemoryImageAsync()).Must().Satisfy(it => it.SetEquals(_sentenceIds));
    }
 }

@@ -32,38 +32,38 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    IDependencyInjectionContainer? _teventDatabaseReservation;
    const string TeventDatabase = "tevents";
 
-   [PCT] public void replay_refuses_a_creation_tevent_missing_the_union_its_constructor_restores()
+   [PCT] public async Task replay_refuses_a_creation_tevent_missing_the_union_its_constructor_restores()
    {
-      using(var writer = TeventStore())
+      await using(var writer = TeventStore())
          writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, new CollectAtDepot()));
       ChangeStoredCreationTevent(it => it.Remove("ShipTo").Must().BeTrue());
 
-      using var reader = TeventStore();
+      await using var reader = TeventStore();
       Invoking(() => reader.RootResolver.Resolve<ITaggregateStoreReader>().Get<Delivery>(_address))
         .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
    }
 
-   [PCT] public void replay_refuses_an_unknown_member_of_the_stored_creation_tevent()
+   [PCT] public async Task replay_refuses_an_unknown_member_of_the_stored_creation_tevent()
    {
-      using(var writer = TeventStore())
+      await using(var writer = TeventStore())
          writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, new CollectAtDepot()));
       ChangeStoredCreationTevent(it => it["Instructions"] = "At the side door");
 
-      using var reader = TeventStore();
+      await using var reader = TeventStore();
       Invoking(() => reader.RootResolver.Resolve<ITaggregateStoreReader>().Get<Delivery>(_address))
         .Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Instructions")]""");
    }
 
-   [PCT] public void replaying_tevents_in_another_container_restores_both_destinations()
+   [PCT] public async Task replaying_tevents_in_another_container_restores_both_destinations()
    {
-      using(var writer = TeventStore()) BookBoth(writer);
-      using var reader = TeventStore();
+      await using(var writer = TeventStore()) BookBoth(writer);
+      await using var reader = TeventStore();
       CheckBoth(reader);
    }
 
-   [XF] public void the_snapshot_files_hold_the_case_identity_and_value_and_another_container_restores_both()
+   [XF] public async Task the_snapshot_files_hold_the_case_identity_and_value_and_another_container_restores_both()
    {
-      using(var writer = Snapshots())
+      await using(var writer = Snapshots())
       {
          BookBoth(writer);
          var files = writer.RootResolver.Resolve<ITaggregateJsonFiles>();
@@ -71,22 +71,22 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
          DestinationIn(files.PathOf<Delivery>(_depot)).ToJsonString().Must().Be($$$"""{"$type":"{{{DepotId}}}","$value":{}}""");
       }
 
-      using var reader = Snapshots();
+      await using var reader = Snapshots();
       CheckBoth(reader);
    }
 
-   [XF] public void a_snapshot_using_the_identity_of_the_case_before_its_rename_restores_the_StreetAddress()
+   [XF] public async Task a_snapshot_using_the_identity_of_the_case_before_its_rename_restores_the_StreetAddress()
    {
       // The persisted contract of PostalAddress(string street), now StreetAddress with the same TypeId.
       var json = $$$"""{"Id":"{{{_address.Value}}}","ShipTo":{"$value":{"Street":"Old Road"},"$type":"{{{AddressId}}}"}}""";
-      using var reader = Snapshots();
+      await using var reader = Snapshots();
       var read = (Delivery)reader.RootResolver.Resolve<ITaggregateJsonFiles>().TaggregateFromFileText(typeof(Delivery), json);
       ((StreetAddress)read.ShipTo.Value).Street.Must().Be("Old Road");
    }
 
-   [XF] public void a_missing_member_or_an_invalid_case_envelope_is_refused_naming_the_snapshot_member()
+   [XF] public async Task a_missing_member_or_an_invalid_case_envelope_is_refused_naming_the_snapshot_member()
    {
-      using var reader = Snapshots();
+      await using var reader = Snapshots();
       var files = reader.RootResolver.Resolve<ITaggregateJsonFiles>();
       Refuses($$$"""{"Id":"{{{_address.Value}}}"}""");
       string[] invalidEnvelopes =
@@ -109,21 +109,21 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
          Invoking(() => files.TaggregateFromFileText(typeof(Delivery), json)).Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
    }
 
-   [PCT] public void an_unwritable_creation_tevent_leaves_no_committed_delivery()
+   [PCT] public async Task an_unwritable_creation_tevent_leaves_no_committed_delivery()
    {
-      using(var writer = TeventStore())
+      await using(var writer = TeventStore())
          Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, default)))
            .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
-      using var reader = TeventStore();
+      await using var reader = TeventStore();
       reader.RootResolver.Resolve<ITaggregateStoreReader>().TryGet<Delivery>(_address, out _).Must().BeFalse();
    }
 
-   [XF] public void an_unwritable_snapshot_leaves_no_delivery_for_a_fresh_store()
+   [XF] public async Task an_unwritable_snapshot_leaves_no_delivery_for_a_fresh_store()
    {
-      using(var writer = Snapshots())
+      await using(var writer = Snapshots())
          Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, default)))
            .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
-      using var reader = Snapshots();
+      await using var reader = Snapshots();
       reader.RootResolver.Resolve<ITaggregateStoreReader>().TryGet<Delivery>(_address, out _).Must().BeFalse();
    }
 

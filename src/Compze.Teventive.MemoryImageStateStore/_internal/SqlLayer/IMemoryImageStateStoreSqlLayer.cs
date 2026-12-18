@@ -44,7 +44,7 @@ interface IMemoryImageStateStoreSqlLayer
    /// null if another holder still holds it. Before returning, advances the ownership generation on the session holding the lock and gives<br/>
    /// it to <paramref name="onGenerationTaken"/>. <paramref name="onLostWhileHeld"/> reports the lock lost without being released, as when its<br/>
    /// session dies. The database package's process lock, which an exactly-once endpoint takes too, under another name.</summary>
-   IDisposable? TryTakeTablesLock(string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken);
+   IAsyncDisposable? TryTakeTablesLock(string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<long> onGenerationTaken);
 
    ///<summary>Takes the tables' lock for <paramref name="purpose"/>, as <see cref="TryTakeTablesLock"/> does, advancing the ownership generation<br/>
    /// on its session, runs <paramref name="batch"/> on that session, then releases the lock: whether it ran, false when another holder still<br/>

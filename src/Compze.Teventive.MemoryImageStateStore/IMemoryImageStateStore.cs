@@ -16,6 +16,8 @@ namespace Compze.Teventive.MemoryImageStateStore;
 /// <see cref="TimeoutException"/> naming the holder, unless it is declared to wait<br/>
 /// (<see cref="MemoryImageStateStoreBuilder.WaitingForAnotherMemoryImageToReleaseTheStorage"/>). A first load that fails takes nothing,<br/>
 /// and the next use tries again.</remarks>
+///<remarks>Dispose the container with <see cref="IAsyncDisposable.DisposeAsync"/>. Once it has created the store, synchronous<br/>
+/// disposal throws <see cref="InvalidOperationException"/> before releasing anything.</remarks>
 ///<remarks>Disposing the container refuses every use of the store from then on, and releases the storage's lock only once no write of the<br/>
 /// store can still land in the storage, so that a host may dispose its container while work still runs. A unit of work that has prepared<br/>
 /// its write as disposing begins commits or rolls back first, and disposing waits for it. One that hasn't fails at its next use of the<br/>

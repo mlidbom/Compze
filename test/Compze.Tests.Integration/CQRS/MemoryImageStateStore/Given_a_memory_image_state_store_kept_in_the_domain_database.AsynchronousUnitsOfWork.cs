@@ -50,8 +50,8 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
 
       [PCT] public void the_unit_of_work_it_returned_waited_for_the_write() => _theUnitOfWorkWaitedForTheWrite.Must().BeTrue();
 
-      [PCT] public void once_the_write_is_released_the_next_memory_image_has_the_vocab() =>
-         ReaderOf(TheNextMemoryImage()).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
+      [PCT] public async Task once_the_write_is_released_the_next_memory_image_has_the_vocab() =>
+         ReaderOf(await TheNextMemoryImageAsync()).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
 
       ///<summary>Whether <paramref name="sql"/> writes a row of the store's tables: in PostgreSQL by a call of the function that writes one, in<br/>
       /// MySQL and SQL Server by an insert or an update.</summary>

@@ -76,9 +76,9 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
    protected static ITaggregateStoreReader ReaderOf(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<ITaggregateStoreReader>();
 
    ///<summary>Disposes the first memory image, as its process does as it ends, which releases the tables.</summary>
-   protected void DisposeTheFirst()
+   protected async Task DisposeTheFirstAsync()
    {
-      TheFirst.Dispose();
+      await TheFirst.DisposeAsync();
       _theFirstIsDisposed = true;
    }
 
@@ -120,7 +120,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       protected override async Task DisposeAsyncInternal()
       {
          //The server ended the first's session, so the release of its lock finds the session ended, and the disposal throws nothing.
-         DisposeTheFirst();
+         await DisposeTheFirstAsync();
          await base.DisposeAsyncInternal();
       }
 
@@ -158,7 +158,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          meaning.Must().Be("to eat");
       }
 
-      [PCT] public void after_handover_only_the_successor_can_commit()
+      [PCT] public async Task after_handover_only_the_successor_can_commit()
       {
          EndTheLockSession();
          InUnitOfWorkOf(TheSecond, store => store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
@@ -169,8 +169,8 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
            .Must().Throw<TransactionAbortedException>().Which.ToString().Must().Contain("lost its lock");
          Invoking(() => TheFirst.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage())
            .Must().Throw<Exception>().Which.ToString().Must().Contain("lost its lock");
-         TheSecond.Dispose();
-         using var fresh = _composition.CloneAndBuild();
+         await TheSecond.DisposeAsync();
+         await using var fresh = _composition.CloneAndBuild();
          ReaderOf(fresh).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
          ReaderOf(fresh).TryGet<StoredVocab>(otherId, out _).Must().BeFalse();
       }
@@ -205,7 +205,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
 
       public class and_the_first_is_then_disposed : and_the_second_is_declared_to_wait_for_nothing
       {
-         public and_the_first_is_then_disposed() => DisposeTheFirst();
+         protected override Task InitializeAsyncInternal() => DisposeTheFirstAsync();
 
          [PCT] public void the_seconds_next_use_loads_the_vocab_the_first_added() => ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
       }
@@ -215,18 +215,18 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       /// before the first's unit of work commits.</summary>
       public class and_a_unit_of_work_of_the_first_changing_the_vocab_commits_after_the_first_is_disposed_and_the_second_has_changed_it : and_the_second_is_declared_to_wait_for_nothing
       {
-         readonly TransactionAbortedException _theFirstsCommitFailure;
-         readonly ChangesFoundInStorage _aReloadOfTheSecond;
+         TransactionAbortedException _theFirstsCommitFailure = null!;
+         ChangesFoundInStorage _aReloadOfTheSecond = null!;
 
-         public and_a_unit_of_work_of_the_first_changing_the_vocab_commits_after_the_first_is_disposed_and_the_second_has_changed_it()
+         protected override async Task InitializeAsyncInternal()
          {
-            _theFirstsCommitFailure = Invoking(() => InUnitOfWorkOf(TheFirst, taggregates =>
-                                      {
-                                         taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat");
-                                         DisposeTheFirst();
-                                         TransactionScopeBX.SuppressAmbient(() => InUnitOfWorkOf(TheSecond, theSeconds => theSeconds.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to drink")));
-                                      }))
-                                     .Must().Throw<TransactionAbortedException>().Which;
+            await base.InitializeAsyncInternal();
+            _theFirstsCommitFailure = (await InvokingAsync(() => TheFirst.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+            {
+               (await unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdateAsync<StoredVocab>(VocabId)).ChangeMeaning("to eat");
+               await DisposeTheFirstAsync();
+               TransactionScopeBX.SuppressAmbient(() => InUnitOfWorkOf(TheSecond, theSeconds => theSeconds.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to drink")));
+            })).Must().ThrowAsync<TransactionAbortedException>()).Which;
             _aReloadOfTheSecond = TheSecond.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
          }
 
@@ -247,7 +247,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            var disposingTheFirst = new ParticipantThatBeginsDisposingAMemoryImageWhileItsWriteIsUnderWay(DisposeTheFirst);
+            var disposingTheFirst = new ParticipantThatBeginsDisposingAMemoryImageWhileItsWriteIsUnderWay(DisposeTheFirstAsync);
             InUnitOfWorkOf(TheFirst, taggregates =>
             {
                taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat");
@@ -292,7 +292,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          await base.InitializeAsyncInternal();
          var theSecondsFirstUse = Task.RunOnDedicatedThreadAsync(() => _questionTheSecondRead = ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Question);
          await Task.Delay(TimeSpan.FromMilliseconds(300)); //The second has begun waiting by then, far more often than not; if not, it takes the free tables later.
-         DisposeTheFirst();
+         await DisposeTheFirstAsync();
          await theSecondsFirstUse.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the second memory image's first use, waiting for the first to release the tables");
       }
 

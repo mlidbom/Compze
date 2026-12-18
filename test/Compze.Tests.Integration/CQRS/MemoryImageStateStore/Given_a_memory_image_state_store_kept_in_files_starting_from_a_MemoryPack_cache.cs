@@ -45,11 +45,11 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
 
    ///<summary>Disposes the store started last, if any, as a process does as it ends, and starts another on the folder, as the next process<br/>
    /// does, and has it load the files, as its first use does: one memory image at a time uses a store's files.</summary>
-   void StartAStore()
+   async Task StartAStoreAsync()
    {
       if(_store != null)
       {
-         _store.Dispose();
+         await _store.DisposeAsync();
          _containers.Remove(_store);
       }
 
@@ -94,11 +94,12 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
 
    public class after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder : Given_a_memory_image_state_store_kept_in_files_starting_from_a_MemoryPack_cache
    {
-      public after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder()
+      protected override async Task InitializeAsyncInternal()
       {
-         StartAStore();
+         await base.InitializeAsyncInternal();
+         await StartAStoreAsync();
          InUnitOfWork(taggregates => CachedVocab.Create(taggregates, VocabId, "taberu", "to eat"));
-         StartAStore();
+         await StartAStoreAsync();
       }
 
       [PCT] public void the_second_store_has_the_vocab() => Reader.Get<CachedVocab>(VocabId).Meaning.Must().Be("to eat");
@@ -108,10 +109,11 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
 
       public class and_the_vocabs_file_changes_behind_the_stores_keeping_its_length_and_last_write_time : after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder
       {
-         public and_the_vocabs_file_changes_behind_the_stores_keeping_its_length_and_last_write_time()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             ChangeTheMeaningInTheVocabsFile(keepingItsLastWriteTime: true);
-            StartAStore();
+            await StartAStoreAsync();
          }
 
          [PCT] public void a_third_store_has_the_meaning_the_cache_holds_since_it_didnt_read_the_file() => Reader.Get<CachedVocab>(VocabId).Meaning.Must().Be("to eat");
@@ -119,10 +121,11 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
 
       public class and_the_vocabs_file_changes_behind_the_stores_with_a_new_last_write_time : after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder
       {
-         public and_the_vocabs_file_changes_behind_the_stores_with_a_new_last_write_time()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             ChangeTheMeaningInTheVocabsFile(keepingItsLastWriteTime: false);
-            StartAStore();
+            await StartAStoreAsync();
          }
 
          [PCT] public void a_third_store_reads_the_changed_file() => Reader.Get<CachedVocab>(VocabId).Meaning.Must().Be("to EAT");
@@ -132,10 +135,11 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       {
          readonly EntityId _otherVocabId = new(Guid.NewGuid());
 
-         public and_the_second_store_adds_another_vocab()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             InUnitOfWork(taggregates => CachedVocab.Create(taggregates, _otherVocabId, "nomu", "to drink"));
-            StartAStore();
+            await StartAStoreAsync();
          }
 
          [PCT] public void a_third_store_has_both_vocabs() => IdsOfAllVocabs.Must().SequenceEqual(new[] { VocabId.Value, _otherVocabId.Value }.Order());
@@ -143,10 +147,11 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
 
       public class and_the_second_store_deletes_the_vocab : after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder
       {
-         public and_the_second_store_deletes_the_vocab()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             InUnitOfWork(taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).Delete());
-            StartAStore();
+            await StartAStoreAsync();
          }
 
          [PCT] public void a_third_store_has_no_vocab() => IdsOfAllVocabs.Must().BeEmpty();
@@ -155,11 +160,12 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       public class and_the_vocabs_file_changes_behind_the_stores_keeping_its_length_and_last_write_time_and_a_store_keeping_vocabs_with_tags_starts
          : after_a_store_adds_a_vocab_and_a_second_store_starts_on_the_folder
       {
-         public and_the_vocabs_file_changes_behind_the_stores_keeping_its_length_and_last_write_time_and_a_store_keeping_vocabs_with_tags_starts()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             ChangeTheMeaningInTheVocabsFile(keepingItsLastWriteTime: true);
             _keepsVocabsWithTags = true;
-            StartAStore();
+            await StartAStoreAsync();
          }
 
          [PCT] public void it_reads_the_file_since_the_cache_holds_snapshots_of_another_shape() => Reader.Get<CachedVocabWithTags>(VocabId).Meaning.Must().Be("to EAT");
@@ -174,18 +180,19 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       readonly ImmutableValueEqualityList<string> _examples = ["pan o taberu", "gohan o taberu", "gohan o taberu"];
       readonly ImmutableValueEqualityList<EntityId> _deckIds = [new(Guid.NewGuid()), new(Guid.NewGuid())];
 
-      public after_a_store_adds_a_vocab_and_a_synonym_of_it_and_two_more_stores_start_on_the_folder()
+      protected override async Task InitializeAsyncInternal()
       {
-         StartAStore();
+         await base.InitializeAsyncInternal();
+         await StartAStoreAsync();
          InUnitOfWork(taggregates =>
          {
             CachedVocab.Create(taggregates, VocabId, "taberu", "to eat", examples: _examples, deckIds: _deckIds);
             CachedVocab.Create(taggregates, _synonymId, "kuu", "to eat", synonymOf: VocabId, deckIds: []);
          });
-         StartAStore();
+         await StartAStoreAsync();
          VocabSnapshotsReadFromJson.Forget(VocabId.Value);
          VocabSnapshotsReadFromJson.Forget(_synonymId.Value);
-         StartAStore();
+         await StartAStoreAsync();
       }
 
       [PCT] public void the_last_store_takes_both_vocabs_from_the_cache_reading_neither_ones_file() =>

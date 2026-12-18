@@ -116,7 +116,7 @@ sealed class TaggregateTableStorage : ITaggregateStorageWritingInTheTransaction
 
    ///<summary>Takes the domain database's process lock on the tables, for the first load, waiting at most as long as declared for another<br/>
    /// memory image to release it, or throws the refusal, which names the database and the holder.</summary>
-   IDisposable TakeTheTablesLock() =>
+   IAsyncDisposable TakeTheTablesLock() =>
       _sqlLayer.TryTakeTablesLock(StorageHeldByAnother.PurposeOfTheLock(WhereItIsKept), _waitForTheTables, RecordThatTheTablesLockWasLost, generation => _ownershipGeneration = generation)
    ?? throw StorageHeldByAnother.Refusal(WhereItIsKeptIn(_sqlLayer.TheDatabase()), _sqlLayer.TablesLockHolder(), _waitForTheTables);
 
@@ -252,7 +252,7 @@ sealed class TaggregateTableStorage : ITaggregateStorageWritingInTheTransaction
 
    ///<summary>Refuses every load and write from now on, and releases the tables' lock, for the next memory image to take, once no write of<br/>
    /// this one can still land: see <see cref="StorageLock"/>.</summary>
-   public void Dispose() => _theTablesLock.Dispose();
+   public ValueTask DisposeAsync() => _theTablesLock.DisposeAsync();
 
    ///<summary>A write made in the unit of work's transaction already, which commits or rolls back with it: nothing is left to do but end the<br/>
    /// write under way once the unit of work has completed.</summary>

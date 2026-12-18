@@ -81,40 +81,6 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
       }
    }
 
-   public void Dispose()
-   {
-      if(!IsTheFirstDisposal()) return;
-      var released = false;
-      try
-      {
-         using var releaseSignal = _release;
-         _release.Cancel();
-         //todo:urgent: blocks until a thread-pool task ends, so the disposal stalls while the pool is busy. The memory image state store, which
-         //   disposes its lock's hold synchronously, becomes IAsyncDisposable with dev_docs/TODO/container-disposal-of-async-only-components.md
-         //   (Magnus, 2026-11-24).
-#pragma warning disable VSTHRD002 // The hold's synchronous Dispose waits for its keepalive loop to end.
-         _keepaliveLoop.Wait();
-#pragma warning restore VSTHRD002
-         if(_sessionDiedUnderALiveHolder) return;
-         ThrowIfSomethingElseClosedTheSession();
-         try
-         {
-            //After the keepalive loop has stopped, so that the release has the session to itself.
-            using var release = _session.CreateCommand();
-            _setUpTheRelease(release);
-            release.ExecuteNonQuery();
-         }
-         catch(DbException failure) when(TheReleaseFoundTheSessionEnded(failure)) { return; }
-
-         released = true;
-      }
-      finally
-      {
-         if(released) _session.Dispose();
-         else _throwTheSessionAway();
-      }
-   }
-
    public async ValueTask DisposeAsync()
    {
       if(!IsTheFirstDisposal()) return;

@@ -1,16 +1,15 @@
-using Compze.Threading.Tasks;
 using System.Transactions;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A participant in a unit of work's transaction that, as the transaction prepares, begins disposing a memory image, on a thread of its own,<br/>
+///<summary>A participant in a unit of work's transaction that, as the transaction prepares, begins disposing a memory image, asynchronously,<br/>
 /// and lets the transaction go on to commit only half a second later: so the disposal begins while the memory image state store's write is<br/>
 /// under way, prepared and not yet committed. The store prepares its write before this participant prepares, being enlisted to prepare first.</summary>
-sealed class ParticipantThatBeginsDisposingAMemoryImageWhileItsWriteIsUnderWay(Action disposeTheMemoryImage) : IEnlistmentNotification
+sealed class ParticipantThatBeginsDisposingAMemoryImageWhileItsWriteIsUnderWay(Func<Task> disposeTheMemoryImageAsync) : IEnlistmentNotification
 {
    static readonly TimeSpan TimeGivenTheDisposalBeforeTheCommit = TimeSpan.FromMilliseconds(500);
 
-   readonly Action _disposeTheMemoryImage = disposeTheMemoryImage;
+   readonly Func<Task> _disposeTheMemoryImageAsync = disposeTheMemoryImageAsync;
 
    ///<summary>The disposal, once this participant has begun it.</summary>
    internal Task Disposal { get; private set; } = Task.CompletedTask;
@@ -20,7 +19,7 @@ sealed class ParticipantThatBeginsDisposingAMemoryImageWhileItsWriteIsUnderWay(A
 
    public void Prepare(PreparingEnlistment preparingEnlistment)
    {
-      Disposal = Task.RunOnDedicatedThreadAsync(_disposeTheMemoryImage);
+      Disposal = _disposeTheMemoryImageAsync();
       Thread.Sleep(TimeGivenTheDisposalBeforeTheCommit);
       TheDisposalEndedBeforeTheCommit = Disposal.IsCompleted;
       preparingEnlistment.Prepared();

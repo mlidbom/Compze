@@ -43,7 +43,7 @@ public class SnapshotSerializationThroughTheStoreBenchmarks
       _theNotesFiles = [..files.Paths.Select(path => new KeyValuePair<string, string>(path, files.ReadAllText(path)))];
    }
 
-   [GlobalCleanup] public void DisposeTheStore() => _storeHoldingTheNotes.Dispose();
+   [GlobalCleanup] public Task DisposeTheStoreAsync() => _storeHoldingTheNotes.DisposeAsync().AsTask();
 
    [IterationSetup(Target = nameof(LoadEveryNoteCold))]
    public void ComposeAFreshStoreOverTheNotesFiles()
@@ -53,7 +53,7 @@ public class SnapshotSerializationThroughTheStoreBenchmarks
       foreach(var (path, text) in _theNotesFiles) files.WriteAllText(path, text);
    }
 
-   [IterationCleanup(Target = nameof(LoadEveryNoteCold))] public void DisposeTheFreshStore() => _freshStore.Dispose();
+   [IterationCleanup(Target = nameof(LoadEveryNoteCold))] public Task DisposeTheFreshStoreAsync() => _freshStore.DisposeAsync().AsTask();
 
    [Benchmark] public ChangesFoundInStorage LoadEveryNoteCold() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 

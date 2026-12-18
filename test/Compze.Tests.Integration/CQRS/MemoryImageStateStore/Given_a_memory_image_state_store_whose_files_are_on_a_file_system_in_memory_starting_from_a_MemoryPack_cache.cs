@@ -53,11 +53,12 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    ///<summary>Starts a store on the same files, leaving the store started before as it is.</summary>
    public class when_a_second_store_reuses_the_files_and_the_clock_advances : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache
    {
-      readonly string _path;
+      string _path = null!;
 
-      public when_a_second_store_reuses_the_files_and_the_clock_advances()
+      protected override async Task InitializeAsyncInternal()
       {
-         CloseTheStore();
+         await base.InitializeAsyncInternal();
+         await CloseTheStoreAsync();
          StartTheNextStore();
          _clock.Advance(TimeSpan.FromDays(1));
          _path = Path.Combine(_folder.FullName, "note");
@@ -77,9 +78,9 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    void StartTheNextStore() => _store = StartAStore(files => files.OnAFileSystemInMemory(_files));
 
    ///<summary>Closes the store started last, as a process does as it ends.</summary>
-   void CloseTheStore()
+   async Task CloseTheStoreAsync()
    {
-      _store.Dispose();
+      await _store.DisposeAsync();
       _containers.Remove(_store);
    }
 
@@ -223,9 +224,10 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       ///<summary>The vocab's file may not be on the disk yet as the store closes, as a file written in the minute before may not be.</summary>
       public class and_the_store_closes_right_after_its_file_is_written_and_a_power_loss_tears_the_file_keeping_its_length_and_last_write_time_and_the_next_store_starts : after_a_unit_of_work_adds_a_vocab_and_the_store_reloads_reading_its_file
       {
-         public and_the_store_closes_right_after_its_file_is_written_and_a_power_loss_tears_the_file_keeping_its_length_and_last_write_time_and_the_next_store_starts()
+         protected override async Task InitializeAsyncInternal()
          {
-            CloseTheStore();
+            await base.InitializeAsyncInternal();
+            await CloseTheStoreAsync();
             TearTheVocabsFileKeepingItsLengthAndLastWriteTime();
             Files.RestartTheMachine();
             StartTheNextStore();
@@ -237,10 +239,11 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
       public class and_the_store_closes_over_a_minute_after_its_file_is_written_and_the_machine_restarts_after_the_file_changed_keeping_its_length_and_last_write_time_and_the_next_store_starts : after_a_unit_of_work_adds_a_vocab_and_the_store_reloads_reading_its_file
       {
-         public and_the_store_closes_over_a_minute_after_its_file_is_written_and_the_machine_restarts_after_the_file_changed_keeping_its_length_and_last_write_time_and_the_next_store_starts()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             _clock.Advance(TimeSpan.FromMinutes(2));
-            CloseTheStore();
+            await CloseTheStoreAsync();
             ChangeTheMeaningInTheVocabsFileKeepingItsLengthAndLastWriteTime("to eat", "to EAT");
             Files.RestartTheMachine();
             StartTheNextStore();

@@ -46,12 +46,12 @@ public class LoadingFromTablesBenchmarks
 
    ///<summary>Creates the database anew, fills it with the notes, and has a store load them once, which writes the cache.</summary>
    [GlobalSetup]
-   public void FillTheTablesAndTheCache()
+   public async Task FillTheTablesAndTheCacheAsync()
    {
       ExecuteOnTheServer($"DROP DATABASE IF EXISTS {Database} WITH (FORCE)");
       ExecuteOnTheServer($"CREATE DATABASE {Database}");
       if(TheCacheFolder.Exists) TheCacheFolder.Delete(recursive: true);
-      using var store = AStore(startingFromACache: true);
+      await using var store = AStore(startingFromACache: true);
       store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
       foreach(var notes in Enumerable.Range(0, Notes).Chunk(NotesPerUnitOfWork))
          store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
@@ -85,9 +85,9 @@ public class LoadingFromTablesBenchmarks
 
    ///<summary>Has a store change <see cref="ChangedNotes"/> notes, as a running application does between its starts, then composes a fresh one.</summary>
    [IterationSetup(Target = nameof(ThroughACacheMissingTheRowsChangedSinceItWasWritten))]
-   public void ChangeSomeNotesAndComposeAFreshStore()
+   public async Task ChangeSomeNotesAndComposeAFreshStoreAsync()
    {
-      using(var store = AStore(startingFromACache: true))
+      await using(var store = AStore(startingFromACache: true))
       {
          var memoryImage = store.RootResolver.Resolve<IMemoryImageStateStore>();
          memoryImage.LoadFromStorage();
@@ -103,7 +103,7 @@ public class LoadingFromTablesBenchmarks
       _freshStore = AStore(startingFromACache: true);
    }
 
-   [IterationCleanup] public void DisposeTheFreshStore() => _freshStore.Dispose();
+   [IterationCleanup] public Task DisposeTheFreshStoreAsync() => _freshStore.DisposeAsync().AsTask();
 
    [Benchmark(Baseline = true)] public ChangesFoundInStorage EveryRowRead() => Load();
 

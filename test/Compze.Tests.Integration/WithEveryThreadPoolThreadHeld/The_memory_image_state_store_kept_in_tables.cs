@@ -8,7 +8,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
-using Compze.xUnitMatrix;
+using static Compze.Must.MustActions;
 using Xunit;
 using Compze.Sql.Testing;
 
@@ -103,9 +103,9 @@ public class The_memory_image_state_store_kept_in_tables : Given_a_memory_image_
                return TheStoreOf(TheMemoryImage).LoadFromStorage().Changed;
             }).Must().BeEmpty();
 
-         [Skip<SqlLayer>([SqlLayer.MsSql, SqlLayer.MySql, SqlLayer.PgSql], "Stalls: DatabaseProcessLockSession.Dispose waits for the keepalive loop of the tables' lock, which ends on a pool thread. Topic 8b02c60da62a484099be31acc26b5128.")]
-         [PCT] public void a_synchronous_disposal_of_the_memory_image_releases_its_tables_lock() =>
-            EveryThreadPoolThreadHeld.Run(() => TheMemoryImage.Dispose());
+         [PCT] public void synchronous_disposal_refuses_without_waiting_for_the_keepalive_loop() =>
+            EveryThreadPoolThreadHeld.Run(() => Invoking(TheMemoryImage.Dispose).Must().Throw<InvalidOperationException>().Which.Message)
+                                     .Must().Contain(nameof(IAsyncDisposable.DisposeAsync));
       }
 
       ///<summary>The memory image that added the vocab is disposed, releasing its tables' lock, and the next one is started: its first use<br/>
@@ -113,7 +113,11 @@ public class The_memory_image_state_store_kept_in_tables : Given_a_memory_image_
       [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
       public class in_the_next_memory_image : holding_a_vocab
       {
-         public in_the_next_memory_image() => TheNextMemoryImage();
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            await TheNextMemoryImageAsync();
+         }
 
          [PCT] public void its_synchronous_first_load_from_its_tables_finds_the_vocab_added() =>
             EveryThreadPoolThreadHeld.Run(() => TheStoreOf(TheMemoryImage).LoadFromStorage().Added).Must().Contain(VocabId);

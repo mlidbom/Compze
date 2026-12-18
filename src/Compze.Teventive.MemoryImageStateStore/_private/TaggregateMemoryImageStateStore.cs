@@ -14,7 +14,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private;
 ///<summary>The memory image state store: the committed taggregates, as read only instances that any thread reads without a lock, their indexes,<br/>
 /// the lock each one is changed under, and the storage that keeps what is committed. What one unit of work changes is in its<br/>
 /// <see cref="MemoryImageStateStoreSession"/>, until the unit of work commits.</summary>
-sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageStateStore, IDisposable
+sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageStateStore, IAsyncDisposable
 {
    readonly TaggregateUnitsOfWork _unitsOfWork;
    readonly IReadOnlyDictionary<Type, SnapshotableTaggregateClass> _declaredClasses;
@@ -43,10 +43,10 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
    /// once no write of this one can still land: see <see cref="StorageLock"/>.</summary>
    ///<remarks>A unit of work under way as disposing begins: one that has prepared its write commits or rolls back as it would have, and one<br/>
    /// that hasn't gets, adds and prepares nothing more, so it rolls back.</remarks>
-   public void Dispose()
+   public ValueTask DisposeAsync()
    {
       _isDisposed = true;
-      Storage.Dispose();
+      return Storage.DisposeAsync();
    }
 
    ///<summary>Refuses a use of a store that is disposed: what it holds in memory may no longer be what its storage holds, since another memory<br/>

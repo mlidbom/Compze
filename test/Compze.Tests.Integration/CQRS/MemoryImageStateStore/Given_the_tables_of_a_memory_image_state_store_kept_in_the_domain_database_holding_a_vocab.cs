@@ -51,11 +51,16 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
    protected Given_the_tables_of_a_memory_image_state_store_kept_in_the_domain_database_holding_a_vocab(WaitTimeout memoryImagesWaitForTheTables)
    {
       _composition = BuildTheComposition(memoryImagesWaitForTheTables);
-      var theFirst = ANewMemoryImage();
-      InUnitOfWorkOf(theFirst, taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
-      DisposeTheMemoryImage(theFirst);
       _theBatches = _composition.CloneAndBuild();
       Tables = _theBatches.RootResolver.Resolve<ITaggregateTables>();
+   }
+
+   protected override async Task InitializeAsyncInternal()
+   {
+      await base.InitializeAsyncInternal();
+      var theFirst = ANewMemoryImage();
+      InUnitOfWorkOf(theFirst, taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+      await DisposeTheMemoryImageAsync(theFirst);
    }
 
    static IDependencyInjectionContainer BuildTheComposition(WaitTimeout memoryImagesWaitForTheTables)
@@ -69,7 +74,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
       return builder.Build();
    }
 
-   ///<summary>A new memory image, which the specification disposes as it ends, unless <see cref="DisposeTheMemoryImage"/> disposes it first.</summary>
+   ///<summary>A new memory image, which the specification disposes as it ends, unless <see cref="DisposeTheMemoryImageAsync"/> disposes it first.</summary>
    protected IDependencyInjectionContainer ANewMemoryImage()
    {
       var memoryImage = _composition.CloneAndBuild();
@@ -78,10 +83,10 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
    }
 
    ///<summary>Disposes <paramref name="memoryImage"/>, as its process does as it ends, which releases the tables if it holds them.</summary>
-   protected void DisposeTheMemoryImage(IDependencyInjectionContainer memoryImage)
+   protected async Task DisposeTheMemoryImageAsync(IDependencyInjectionContainer memoryImage)
    {
       _memoryImages.Remove(memoryImage);
-      memoryImage.Dispose();
+      await memoryImage.DisposeAsync();
    }
 
    protected IReservedDatabase TheDatabase => _composition.Resolve<IDbPool>().DatabaseFor(DomainDatabase);
@@ -243,12 +248,12 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
       public when_a_batch_declared_to_wait_for_nothing_would_hold_the_tables_while_a_memory_image_holds_them() : base(WaitTimeout.Zero)
       {
          TheMemoryImage = ANewMemoryImage();
-         _ = ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId);
       }
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
+         _ = ReaderOf(TheMemoryImage).Get<StoredVocab>(VocabId);
          _refusal = (await InvokingAsync(async () => await Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Zero, (_, _) =>
                                                      {
                                                         _theBatchRan = true;
@@ -274,7 +279,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
             await base.InitializeAsyncInternal();
             var theBatch = Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Seconds(10), RowsIn);
             await Task.Delay(TimeSpan.FromMilliseconds(300)); //The batch has begun waiting by then, far more often than not; if not, it takes the free tables later.
-            DisposeTheMemoryImage(TheMemoryImage);
+            await DisposeTheMemoryImageAsync(TheMemoryImage);
             await theBatch.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the batch waiting for the memory image to release the tables");
             _rowsTheBatchCounted = await theBatch;
          }
@@ -293,14 +298,14 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
       public when_the_session_holding_the_tables_for_a_memory_image_ends_and_a_batch_then_holds_them() : base(WaitTimeout.Zero)
       {
          _theMemoryImage = ANewMemoryImage();
-         var lockSession = ConnectionOfADatabaseCommand.During(() => _ = ReaderOf(_theMemoryImage).Get<StoredVocab>(VocabId),
-                                                               command => command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, TheTablesLock));
-         ServerDatabaseSessions.EndTheSessionOf(TheDatabase, lockSession);
       }
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
+         var lockSession = ConnectionOfADatabaseCommand.During(() => _ = ReaderOf(_theMemoryImage).Get<StoredVocab>(VocabId),
+                                                               command => command.Parameters.Contains("LockName") && Equals(command.Parameters["LockName"].Value, TheTablesLock));
+         ServerDatabaseSessions.EndTheSessionOf(TheDatabase, lockSession);
          await Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Seconds(10), (_, _) =>
          {
             _theMemoryImagesUnitOfWorkFailure = Invoking(() => InUnitOfWorkOf(_theMemoryImage, store => store.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))
@@ -312,7 +317,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
       protected override async Task DisposeAsyncInternal()
       {
          //The server ended the memory image's session, so the release of its lock finds the session ended, and the disposal throws nothing.
-         DisposeTheMemoryImage(_theMemoryImage);
+         await DisposeTheMemoryImageAsync(_theMemoryImage);
          await base.DisposeAsyncInternal();
       }
 

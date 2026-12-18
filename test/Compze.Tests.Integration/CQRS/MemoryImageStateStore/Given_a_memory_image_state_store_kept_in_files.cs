@@ -45,14 +45,15 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 
    ///<summary>Disposes the store started last, if any, as a process does as it ends, and starts another on the folder, as the next process<br/>
    /// does: one memory image at a time uses a store's files.</summary>
+   async Task StartAnotherStoreAsync()
+   {
+      await Store.DisposeAsync();
+      _containers.Remove(Store);
+      _store = StartAStore();
+   }
+
    IDependencyInjectionContainer StartAStore()
    {
-      if(_store != null)
-      {
-         _store.Dispose();
-         _containers.Remove(_store);
-      }
-
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<TheStoresFolder>().CreatedBy(() => new TheStoresFolder(_folder)));
       builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store =>
@@ -65,7 +66,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       builder.Registrar.LocalTessagingEngine(_ => {});
       var container = builder.Build();
       _containers.Add(container);
-      return _store = container;
+      return container;
    }
 
    static void DeclareFiles(TaggregateFilesBuilder files) => files.FolderOf<StoredVocab>("vocab")
@@ -113,7 +114,11 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 
       public class and_another_store_is_started_on_the_folder : after_a_unit_of_work_adds_a_vocab
       {
-         public and_another_store_is_started_on_the_folder() => StartAStore();
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            await StartAnotherStoreAsync();
+         }
 
          [PCT] public void it_has_the_vocab_with_its_question() => Reader.Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
 
@@ -161,9 +166,9 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 
          [PCT] public void the_stores_own_folder_again_holds_no_temporary_file_or_journal() => FilesInTheStoresOwnFolder.Must().BeEmpty();
 
-         [PCT] public void another_store_started_on_the_folder_has_the_vocab_as_before()
+         [PCT] public async Task another_store_started_on_the_folder_has_the_vocab_as_before()
          {
-            StartAStore();
+            await StartAnotherStoreAsync();
             Reader.Get<StoredVocab>(VocabId).Question.Must().Be("taberu");
          }
       }
@@ -174,9 +179,9 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 
          [PCT] public void its_file_is_gone() => File.Exists(VocabFileByDefault).Must().BeFalse();
 
-         [PCT] public void another_store_started_on_the_folder_doesnt_have_it()
+         [PCT] public async Task another_store_started_on_the_folder_doesnt_have_it()
          {
-            StartAStore();
+            await StartAnotherStoreAsync();
             Reader.TryGet(VocabId, out StoredVocab? _).Must().BeFalse();
          }
       }

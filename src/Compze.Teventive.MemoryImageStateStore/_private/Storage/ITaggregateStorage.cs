@@ -11,7 +11,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 ///<remarks>One memory image at a time uses a storage: what the store holds in memory is what the storage holds, which nothing but the<br/>
 /// store changes, so a storage never reads back what it wrote. A storage that has a lock, to keep other memory images out, holds it with a<br/>
 /// <see cref="StorageLock"/>: once disposed, it refuses every load and write, and releases its lock only when no write of it can still land.</remarks>
-interface ITaggregateStorage : IDisposable
+interface ITaggregateStorage : IAsyncDisposable
 {
    ///<summary>Every taggregate stored, read when the store is first used, and at each reload.</summary>
    IReadOnlyList<TaggregateSnapshot> LoadAll();

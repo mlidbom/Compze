@@ -34,10 +34,10 @@ public class LoadingAFewTaggregatesBenchmarks
    IDependencyInjectionContainer _store = null!;
 
    [GlobalSetup]
-   public void WriteTheNotesFilesAndComposeTheStore()
+   public async Task WriteTheNotesFilesAndComposeTheStoreAsync()
    {
       if(TheNotesFolder.Exists) TheNotesFolder.Delete(recursive: true);
-      using(var writer = AStore(loadingOnThreads: 1))
+      await using(var writer = AStore(loadingOnThreads: 1))
       {
          writer.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
          writer.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
@@ -51,9 +51,9 @@ public class LoadingAFewTaggregatesBenchmarks
    }
 
    [GlobalCleanup]
-   public void DisposeTheStoreAndDeleteTheNotesFiles()
+   public async Task DisposeTheStoreAndDeleteTheNotesFilesAsync()
    {
-      _store.Dispose();
+      await _store.DisposeAsync();
       TheNotesFolder.Delete(recursive: true);
    }
 

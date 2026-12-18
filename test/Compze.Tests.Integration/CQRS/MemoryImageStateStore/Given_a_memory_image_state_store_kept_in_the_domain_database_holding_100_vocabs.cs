@@ -67,9 +67,10 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_holdin
 
    public class when_the_next_memory_image_starts_with_each_restore_waiting_for_one_on_another_thread_and_loads : Given_a_memory_image_state_store_kept_in_the_domain_database_holding_100_vocabs
    {
-      public when_the_next_memory_image_starts_with_each_restore_waiting_for_one_on_another_thread_and_loads()
+      protected override async Task InitializeAsyncInternal()
       {
-         _theMemoryImage.Dispose();
+         await base.InitializeAsyncInternal();
+         await _theMemoryImage.DisposeAsync();
          _theMemoryImage = _composition.CloneAndBuild();
          RestoringThreadsOf(_theMemoryImage).BeginRecording(eachWaitsForOneOnAnotherThread: true);
          _theMemoryImage.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();

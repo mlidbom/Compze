@@ -119,7 +119,8 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    public async Task<AskingTake> TryTakeAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, CancellationToken cancellationToken)
    {
       var waited = Stopwatch.StartNew();
-      if(await SessionThatTookTheLockAsync(lockName, purpose, WaitTimeout.Zero, cancellationToken).caf() is {} free) return AskingTake.Taken(TheHoldOfTheLockOn(free, lockName, onLostWhileHeld));
+      if(await SessionThatTookTheLockAsync(lockName, purpose, WaitTimeout.Zero, cancellationToken).caf() is {} free)
+         return new AskingTake { Hold = TheHoldOfTheLockOn(free, lockName, onLostWhileHeld) };
 
       var askingLockName = AskingLockNameOf(lockName);
       if(await SessionThatTookTheLockAsync(askingLockName, $"{purpose}, once its holder lets go of it", TheRestOf(waitTimeout, waited), cancellationToken).caf() is not {} asking)
@@ -127,7 +128,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
 
       var asked = Stopwatch.StartNew();
       return await SessionThatTookTheLockOnceAskedAsync(asking, askingLockName, lockName, purpose, TheRestOf(waitTimeout, waited), cancellationToken).caf() is {} taken
-                ? AskingTake.Taken(TheHoldOfTheLockOn(taken, lockName, onLostWhileHeld))
+                ? new AskingTake { Hold = TheHoldOfTheLockOn(taken, lockName, onLostWhileHeld) }
                 : AskingTake.RefusedOnceAsked(asked.Elapsed);
    }
 

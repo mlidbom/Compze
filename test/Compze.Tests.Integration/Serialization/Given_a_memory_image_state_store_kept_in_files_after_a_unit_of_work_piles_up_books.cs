@@ -160,9 +160,10 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
    {
       ///<summary>Disposes the store started first, as a process does as it ends, and starts another on the folder, as the next process does:<br/>
       /// one memory image at a time uses a store's files.</summary>
-      public and_another_store_is_started_on_the_folder()
+      protected override async Task InitializeAsyncInternal()
       {
-         _store.Dispose();
+         await base.InitializeAsyncInternal();
+         await _store.DisposeAsync();
          _store = StartAStore();
       }
 

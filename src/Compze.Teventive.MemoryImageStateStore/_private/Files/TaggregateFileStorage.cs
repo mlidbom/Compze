@@ -2,7 +2,6 @@ using System.Text;
 using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
-using Compze.SystemBX;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._private.Storage;
 using Compze.Teventive.Taggregates._internal;
@@ -74,21 +73,31 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    ///<summary>Takes the store's lock in its own folder, for the first load, waiting at most as long as declared for another memory image to<br/>
    /// release it, or throws that memory image's refusal. Releasing the lock first deletes the marker that this store is open, unless a file<br/>
    /// it holds may not be on the disk yet.</summary>
-   IDisposable TakeTheStoresLock()
+   IAsyncDisposable TakeTheStoresLock()
    {
       var theLock = _files.TryTakeTheStoresLock(_jsonFiles.OwnFolder, StorageHeldByAnother.PurposeOfTheLock(_jsonFiles.Folder), _waitForTheFiles)
                  ?? throw StorageHeldByAnother.Refusal(_jsonFiles.Folder, _files.HolderOfTheStoresLock(_jsonFiles.OwnFolder), _waitForTheFiles);
-      return new Disposable(() =>
+      return new HeldFolder(theLock, _openStoreMarker, _storedFiles);
+   }
+
+   sealed class HeldFolder(IDisposable theLock, OpenStoreMarker marker, IThreadShared<StoredFiles> storedFiles) : IAsyncDisposable
+   {
+      readonly IDisposable _lock = theLock;
+      readonly OpenStoreMarker _marker = marker;
+      readonly IThreadShared<StoredFiles> _storedFiles = storedFiles;
+
+      public ValueTask DisposeAsync()
       {
          try
          {
-            _openStoreMarker.DeleteAsTheStoreClosesUnlessAFileMayNotYetBeOnTheDisk(_storedFiles);
+            _marker.DeleteAsTheStoreClosesUnlessAFileMayNotYetBeOnTheDisk(_storedFiles);
          }
          finally
          {
-            theLock.Dispose();
+            _lock.Dispose();
          }
-      });
+         return ValueTask.CompletedTask;
+      }
    }
 
    ///<summary>Whether <paramref name="loaded"/> holds the state <paramref name="heldSnapshot"/> holds, as the files hold state: see<br/>
@@ -226,7 +235,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
 
    ///<summary>Refuses every load and write from now on, and releases the store's lock, for the next memory image to take, once no write of<br/>
    /// this one can still land: see <see cref="StorageLock"/>.</summary>
-   public void Dispose() => _theStoresLock.Dispose();
+   public ValueTask DisposeAsync() => _theStoresLock.DisposeAsync();
 
    ///<summary>A file a load found, the snapshot it holds, and the taggregate restored from it.</summary>
    sealed class LoadedFile

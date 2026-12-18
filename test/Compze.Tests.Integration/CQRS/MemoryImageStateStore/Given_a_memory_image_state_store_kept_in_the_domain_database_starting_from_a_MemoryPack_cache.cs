@@ -37,17 +37,17 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
                                     .StoredInTheDomainDatabase(rows => rows.StartingFromAMemoryPackCache(cacheFolder).ClassNamed<CachedVocab>("vocab"))) =>
       _cacheFolder = cacheFolder;
 
-   ///<summary>Starts the next memory image, as <see cref="Given_a_memory_image_state_store_kept_in_the_domain_database.TheNextMemoryImage"/> does,<br/>
+   ///<summary>Starts the next memory image, as <see cref="Given_a_memory_image_state_store_kept_in_the_domain_database.TheNextMemoryImageAsync"/> does,<br/>
    /// and has it load, as an application's start does, having forgotten which vocab snapshots were read from their JSON before.</summary>
-   protected void StartTheNextMemoryImage()
+   protected async Task StartTheNextMemoryImageAsync()
    {
       VocabSnapshotsReadFromJson.Forget(VocabId.Value);
-      TheStoreOf(TheNextMemoryImage()).LoadFromStorage();
+      TheStoreOf(await TheNextMemoryImageAsync()).LoadFromStorage();
    }
 
    protected string TheVocabsMeaningIn(IDependencyInjectionContainer memoryImage) => ReaderOf(memoryImage).Get<CachedVocab>(VocabId).Meaning;
 
-   ///<summary>How many times the memory images started since <see cref="StartTheNextMemoryImage"/> last did read the vocab's snapshot from its JSON.</summary>
+   ///<summary>How many times the memory images started since <see cref="StartTheNextMemoryImageAsync"/> last did read the vocab's snapshot from its JSON.</summary>
    protected int TimesTheVocabsJsonWasRead => VocabSnapshotsReadFromJson.TimesReadOf(VocabId.Value);
 
    protected static IReadOnlyCollection<EntityId> IdsOfTheCachedVocabsWithTheQuestion(IDependencyInjectionContainer memoryImage, string question) =>
@@ -90,10 +90,11 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
    public class after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts : Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache
    {
-      public after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts()
+      protected override async Task InitializeAsyncInternal()
       {
+         await base.InitializeAsyncInternal();
          InUnitOfWorkOf(TheMemoryImage, taggregates => CachedVocab.Create(taggregates, VocabId, "taberu", "to eat"));
-         StartTheNextMemoryImage();
+         await StartTheNextMemoryImageAsync();
       }
 
       [PCT] public void it_has_the_vocab() => TheVocabsMeaningIn(TheMemoryImage).Must().Be("to eat");
@@ -105,7 +106,11 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
       public class and_a_third_memory_image_starts : after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts
       {
-         public and_a_third_memory_image_starts() => StartTheNextMemoryImage();
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            await StartTheNextMemoryImageAsync();
+         }
 
          [PCT] public void it_has_the_vocab_with_its_meaning() => TheVocabsMeaningIn(TheMemoryImage).Must().Be("to eat");
 
@@ -124,12 +129,13 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
       {
          readonly EntityId _synonymId = new(Guid.NewGuid());
 
-         public and_a_unit_of_work_adds_a_synonym_of_the_vocab_and_two_more_memory_images_start()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             InUnitOfWorkOf(TheMemoryImage, taggregates => CachedVocab.Create(taggregates, _synonymId, "kuu", "to eat", synonymOf: VocabId));
-            StartTheNextMemoryImage();
+            await StartTheNextMemoryImageAsync();
             VocabSnapshotsReadFromJson.Forget(_synonymId.Value);
-            StartTheNextMemoryImage();
+            await StartTheNextMemoryImageAsync();
          }
 
          CachedVocab TheSynonym => ReaderOf(TheMemoryImage).Get<CachedVocab>(_synonymId);
@@ -146,10 +152,11 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
       public class and_a_unit_of_work_changes_the_vocabs_meaning_and_a_third_memory_image_starts : after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts
       {
-         public and_a_unit_of_work_changes_the_vocabs_meaning_and_a_third_memory_image_starts()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).ChangeMeaning("to drink"));
-            StartTheNextMemoryImage();
+            await StartTheNextMemoryImageAsync();
          }
 
          [PCT] public void it_has_the_new_meaning() => TheVocabsMeaningIn(TheMemoryImage).Must().Be("to drink");
@@ -159,10 +166,11 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
       public class and_a_unit_of_work_deletes_the_vocab_and_a_third_memory_image_starts : after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts
       {
-         public and_a_unit_of_work_deletes_the_vocab_and_a_third_memory_image_starts()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).Delete());
-            StartTheNextMemoryImage();
+            await StartTheNextMemoryImageAsync();
          }
 
          [PCT] public void it_has_no_such_vocab() => ReaderOf(TheMemoryImage).TryGet<CachedVocab>(VocabId, out _).Must().BeFalse();
@@ -170,10 +178,11 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
       public class and_the_memory_image_writes_every_taggregate_anew_and_a_third_memory_image_starts : after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts
       {
-         public and_the_memory_image_writes_every_taggregate_anew_and_a_third_memory_image_starts()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             TheStoreOf(TheMemoryImage).WriteAllToStorage();
-            StartTheNextMemoryImage();
+            await StartTheNextMemoryImageAsync();
          }
 
          [PCT] public void it_takes_the_vocab_from_the_cache_since_its_row_holds_the_same_snapshot() => TimesTheVocabsJsonWasRead.Must().Be(0);
@@ -181,10 +190,11 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
       public class and_the_vocabs_row_is_changed_by_hand_and_a_third_memory_image_starts : after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts
       {
-         public and_the_vocabs_row_is_changed_by_hand_and_a_third_memory_image_starts()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             WriteToTheVocabsRow(SnapshotInTheVocabsRow().Replace("to eat", "to EAT", StringComparison.Ordinal));
-            StartTheNextMemoryImage();
+            await StartTheNextMemoryImageAsync();
          }
 
          [PCT] public void it_has_the_meaning_written_by_hand() => TheVocabsMeaningIn(TheMemoryImage).Must().Be("to EAT");
@@ -192,10 +202,11 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
 
       public class and_the_cache_folder_is_deleted_and_a_third_memory_image_starts : after_a_unit_of_work_adds_a_vocab_and_the_next_memory_image_starts
       {
-         public and_the_cache_folder_is_deleted_and_a_third_memory_image_starts()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             DeleteTheCacheFolder();
-            StartTheNextMemoryImage();
+            await StartTheNextMemoryImageAsync();
          }
 
          [PCT] public void it_has_the_vocab_read_from_its_row() => TheVocabsMeaningIn(TheMemoryImage).Must().Be("to eat");
@@ -208,14 +219,15 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
       : Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache
    {
       ///<summary>What the backup holds of the vocab's row: all a restore of it changes.</summary>
-      readonly string _theVocabsRowInTheBackup;
+      string _theVocabsRowInTheBackup = null!;
 
-      public after_a_backup_of_the_tables_is_taken_and_a_unit_of_work_changes_a_vocabs_meaning_and_the_next_memory_image_starts()
+      protected override async Task InitializeAsyncInternal()
       {
+         await base.InitializeAsyncInternal();
          InUnitOfWorkOf(TheMemoryImage, taggregates => CachedVocab.Create(taggregates, VocabId, "taberu", "to eat"));
          _theVocabsRowInTheBackup = SnapshotInTheVocabsRow();
          InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).ChangeMeaning("to drink"));
-         StartTheNextMemoryImage();
+         await StartTheNextMemoryImageAsync();
       }
 
       [PCT] public void it_has_the_new_meaning() => TheVocabsMeaningIn(TheMemoryImage).Must().Be("to drink");
@@ -223,10 +235,11 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
       public class and_the_backup_is_restored_and_a_third_memory_image_starts
          : after_a_backup_of_the_tables_is_taken_and_a_unit_of_work_changes_a_vocabs_meaning_and_the_next_memory_image_starts
       {
-         public and_the_backup_is_restored_and_a_third_memory_image_starts()
+         protected override async Task InitializeAsyncInternal()
          {
+            await base.InitializeAsyncInternal();
             WriteToTheVocabsRow(_theVocabsRowInTheBackup);
-            StartTheNextMemoryImage();
+            await StartTheNextMemoryImageAsync();
          }
 
          [PCT] public void it_has_the_meaning_the_backup_holds_not_the_one_the_cache_holds() => TheVocabsMeaningIn(TheMemoryImage).Must().Be("to eat");
@@ -236,21 +249,28 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
    public class whose_first_memory_image_starts_on_tables_created_before_rows_held_the_hash_of_their_snapshot
       : Given_a_memory_image_state_store_kept_in_the_domain_database_starting_from_a_MemoryPack_cache
    {
-      public whose_first_memory_image_starts_on_tables_created_before_rows_held_the_hash_of_their_snapshot() : base(TestDatabaseSchemas.CreatedByTheirUsers)
+      public whose_first_memory_image_starts_on_tables_created_before_rows_held_the_hash_of_their_snapshot() : base(TestDatabaseSchemas.CreatedByTheirUsers) {}
+
+      protected override async Task InitializeAsyncInternal()
       {
+         await base.InitializeAsyncInternal();
          ReserveTheDomainDatabase();
          OnTheDatabase(TheTableAsAnEarlierVersionCreatedIt);
          OnTheDatabase($"INSERT INTO {TheTable} (Id, ClassName, Snapshot) VALUES (@id, 'vocab', @snapshot)",
                        ("@id", VocabId.Value),
                        ("@snapshot", $$"""{"Id":"{{VocabId.Value}}","Question":"taberu","Meaning":"to eat"}"""));
-         StartTheNextMemoryImage();
+         await StartTheNextMemoryImageAsync();
       }
 
       [PCT] public void it_has_the_vocab_the_tables_held() => TheVocabsMeaningIn(TheMemoryImage).Must().Be("to eat");
 
       public class and_the_next_memory_image_starts : whose_first_memory_image_starts_on_tables_created_before_rows_held_the_hash_of_their_snapshot
       {
-         public and_the_next_memory_image_starts() => StartTheNextMemoryImage();
+         protected override async Task InitializeAsyncInternal()
+         {
+            await base.InitializeAsyncInternal();
+            await StartTheNextMemoryImageAsync();
+         }
 
          [PCT] public void it_takes_the_vocab_from_the_cache_by_the_hash_the_database_computed_for_the_row_it_already_held() => TimesTheVocabsJsonWasRead.Must().Be(0);
       }
@@ -269,11 +289,11 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_starti
    {
       const string CommittedQuestion = "the question whose acknowledgement was lost";
 
-      [PCT] public void a_commit_changing_its_question_whose_outcome_is_in_doubt_is_recovered_from_its_row_not_the_cache()
+      [PCT] public async Task a_commit_changing_its_question_whose_outcome_is_in_doubt_is_recovered_from_its_row_not_the_cache()
       {
          Xunit.Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MySql, "This specification interrupts MySqlConnector's commit acknowledgement.");
          InUnitOfWorkOf(TheMemoryImage, taggregates => CachedVocab.Create(taggregates, VocabId, "taberu", "to eat"));
-         StartTheNextMemoryImage();
+         await StartTheNextMemoryImageAsync();
 
          LostCommitAcknowledgement.Of(() => InUnitOfWorkOf(TheMemoryImage, taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).ChangeQuestion(CommittedQuestion)));
 

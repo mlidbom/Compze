@@ -45,10 +45,10 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
 
    ///<summary>Disposes the store started last, as a process does as it ends, and starts another on the folder, as the next process does: one<br/>
    /// memory image at a time uses a store's files.</summary>
-   void StartAnotherStore()
+   async Task StartAnotherStoreAsync()
    {
       _containers.Remove(_store);
-      _store.Dispose();
+      await _store.DisposeAsync();
       _store = StartAStore();
    }
 
@@ -90,7 +90,11 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
 
    public class and_another_store_is_started_on_the_folder : Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work_adds_a_note_tagged_red_and_green
    {
-      public and_another_store_is_started_on_the_folder() => StartAnotherStore();
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         await StartAnotherStoreAsync();
+      }
 
       [PCT] public void the_tags_declared_as_the_type_itself_equal_an_immutable_value_equality_list_of_red_and_green() => Note.Tags.Must().Be(RedAndGreen);
 
