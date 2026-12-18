@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Ordering partitions | Compze </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Ordering partitions | Compze ">
+      
+      
+      <link rel="icon" href="../../../favicon.ico">
+      <link rel="stylesheet" href="../../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../../public/main.css">
+      <meta name="docfx:navrel" content="../../../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/ordering-partitions.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../../index.html">
+            <img id="logo" class="svg" src="../../../logo.jpg" alt="Compze">
+            Compze
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="ordering-partitions">Ordering partitions</h1>
+
+<p>An exactly-once endpoint handles its tessages one at a time, in the order they arrived. Often only some of them need
+that order: an endpoint that keeps a read model of orders needs each order's tevents in order, but one order's tevents
+can be handled at the same time as another's. An <em>ordering partition</em> is a set of tessages that the endpoint handles one
+at a time, in the order they arrived, at the same time as the tessages of other partitions.</p>
+<p>An endpoint declares its <em>ordering partitioner</em> on its builder: a function that names the partition of each tessage
+whose handlers keep their place in the order, or declines it by answering <code>null</code>. Here, every tevent about an order is
+in that order's partition:</p>
+<pre><code class="lang-csharp">class OrderReadModelEndpoint : ExactlyOnceEndpointDeclaration&lt;OrderReadModelEndpoint&gt;, IEndpointIdentity
+{
+   public static string Name =&gt; &quot;OrderReadModel&quot;;
+   public static EndpointId Id { get; } = new(Guid.Parse(&quot;8B3E5D21-6C4F-4A97-B1E0-2D7F9A6C3E58&quot;));
+
+   //Each order's tevents are handled one at a time, in the order they arrived, and different orders' at the same time.
+   //Every other tessage that keeps its place, such as a replaced price list, which changes how every order is priced, is
+   //declined: it keeps its place among all the others.
+   protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =&gt; endpoint.PartitionTheHandlingOrderBy(tessage =&gt; tessage switch
+   {
+      IOrderTevent tevent =&gt; tevent.OrderId,
+      _                   =&gt; null
+   });
+
+   protected override void RegisterComponents(IComponentRegistrar registrar) =&gt; registrar
+      .RequireMappedTypesFromAssemblyContaining&lt;RegisterAccount&gt;();
+}
+</code></pre>
+<ul>
+<li><strong>A partition's tessages are handled one at a time, in the order they arrived,</strong> from every endpoint that sends them,
+and the endpoint itself.</li>
+<li><strong>Different partitions are handled at the same time,</strong> up to 20 tessages at once. Their handlers run at the same
+time, so what they share in memory needs locking, and in the database they can wait for each other's locks.</li>
+<li><strong>A tessage that keeps failing holds up only its own partition,</strong> until the endpoint's <code>RetryPolicy</code> gives up on it
+and marks it failed. The partition then goes on with the tessages behind it.</li>
+<li><strong>A tessage the partitioner declines keeps its place among all the others:</strong> it is handled once every tessage that
+arrived before it and keeps its place has been, alone, and those that arrive after it wait for it. Declaring a
+partitioner gives up only the order between tessages of different partitions.</li>
+<li><strong>A tessage whose handlers all give up their place,</strong> with <code>HandlingOrder.None</code>, is in no partition, and the
+partitioner isn't asked about it.</li>
+</ul>
+<h2 id="the-partitions-id">The partition's id</h2>
+<p>The partitioner answers an <code>OrderingPartitionId</code>, made from what the tessage concerns:</p>
+<ul>
+<li><strong>A <code>Guid</code>,</strong> which converts to an <code>OrderingPartitionId</code> by itself, such as an order's id.</li>
+<li><strong><code>OrderingPartitionId.FromEntityId(id)</code>,</strong> for an <code>EntityId</code>, such as a taggregate's.</li>
+<li><strong><code>OrderingPartitionId.Named(name)</code>,</strong> for a thing with no <code>Guid</code> for an id, and for a partition that is no one thing's.</li>
+</ul>
+<h2 id="what-the-partitioner-must-be">What the partitioner must be</h2>
+<ul>
+<li><strong>The same answer for the same tessage,</strong> for as long as the process runs. It reads nothing but the tessage, and does
+no input or output. The endpoint asks it once for each tessage, as the tessage takes its place in the order, and asks
+again after a restart. A new deployment of the endpoint may partition differently: nothing stored holds a partition.</li>
+<li><strong>It sees a tommand, or a tevent as it was published,</strong> without its publisher's wrapper.</li>
+<li><strong>It doesn't throw.</strong> It decides the order the endpoint handles its tessages in, so one that throws is broken: the
+endpoint stops, on a fatal failure that <code>IEndpoint.Stopped</code> reports. Fix it, and start the endpoint again. A tessage
+whose body the endpoint can't read, as after a deployment that changed its class, isn't given to the partitioner: it
+keeps its place among all the others, and is marked failed at its first try.</li>
+</ul>
+<h2 id="choosing-the-partition">Choosing the partition</h2>
+<p>Name the partition after the widest thing whose tessages must stay in order for any of the endpoint's handlers. If one
+handler needs a customer's tevents in order and another only an order's, the partition is the customer. Declaring a
+partitioner changes how every handler of the tessages it names is run, the existing ones included.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/ordering-partitions.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

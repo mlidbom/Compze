@@ -155,6 +155,10 @@ Typermedia. Start with <a href="../Compze/Tessaging/_docs/introduction.html">Tes
 <p>What lets tessages cross between the parts of a system that don't share a container: handlers of its own, a transport
 through which the other endpoints reach it, and an identity that stays the same across processes and restarts.
 See <a href="../Compze/Tessaging/_docs/endpoints.html">Endpoints</a>.</p>
+<h3 id="ordering-partition">Ordering partition</h3>
+<p>A set of an endpoint's exactly-once tessages that it handles one at a time, in the order they arrived, at the same time
+as the tessages of its other partitions: such as the tevents of one order. The endpoint's ordering partitioner names
+each tessage's partition. <a href="../Compze/Tessaging/_docs/ordering-partitions.html">Ordering partitions</a></p>
 <h3 id="type-id">Type id</h3>
 <p>The GUID by which Compze stores and sends a type, which the type's assembly maps it to in its type mapper: a type renamed or
 moved keeps it, so what was stored and sent before still reads as that type. <a href="../Compze/TypeIdentifiers/_docs/type-ids.html">Type ids</a></p>

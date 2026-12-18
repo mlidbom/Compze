@@ -156,6 +156,16 @@
     },
     {
       "type": "Conceptual",
+      "source_relative_path": "Compze/Tessaging/_docs/ordering-partitions.md",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/Tessaging/_docs/ordering-partitions.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
       "source_relative_path": "Compze/Tessaging/_docs/readiness-and-waiting-sends.md",
       "output": {
         ".html": {
