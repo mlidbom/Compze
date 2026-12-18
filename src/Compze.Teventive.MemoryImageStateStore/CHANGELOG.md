@@ -4,12 +4,6 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.65.0-alpha
-
-- **Breaking.** Dispose a container that has created a memory image state store with `await using` or
-  `IAsyncDisposable.DisposeAsync`, including for files and in-memory stores. Synchronous disposal throws before
-  releasing anything. Disposal awaits outstanding loads and prepared writes before releasing the storage lock.
-
 ## 0.64.0-alpha
 
 - **Every Compze package now releases at one version, and requires the Compze packages it depends on at exactly that
