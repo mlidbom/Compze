@@ -1,1 +1,0 @@
-- Releasing a database process lock now always awaits the keepalive loop before releasing its database session.
