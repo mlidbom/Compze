@@ -5,4 +5,4 @@
 - Asynchronous inbox operations now await disposal of their scopes. Replacing a peer connection awaits the old
   sender before starting the replacement, without holding the router's lock.
 - A failed endpoint build rethrows the original exception. Cleanup of the partial container can finish in the
-  background. Its task is available in writable `Exception.Data` under `Compze.Tessaging.EndpointBuilder.DisposeAfterFailedBuildAsync`.
+  background. A retry can meet a resource the previous build is still releasing.

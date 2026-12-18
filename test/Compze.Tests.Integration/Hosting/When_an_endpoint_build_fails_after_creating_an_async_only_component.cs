@@ -15,10 +15,11 @@ namespace Compze.Tests.Integration.Hosting;
 
 public class When_an_endpoint_build_fails_after_creating_an_async_only_component : UniversalTestBase
 {
-   [PCT] public async Task the_build_error_reaches_the_caller_before_cleanup_finishes_and_the_cleanup_failure_is_available_separately()
+   [PCT] public async Task the_build_error_reaches_the_caller_before_cleanup_finishes_and_the_component_is_disposed()
    {
       var gate = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
-      var declaration = new FailingDeclaration(gate);
+      var disposed = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
+      var declaration = new FailingDeclaration(gate, disposed);
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       var failure = Invoking(() => declaration.Build(builder, CurrentTestsBestEffortEnvironment.DeclaringNoTopology()))
                    .Must().Throw<Exception>().Which;
@@ -29,30 +30,31 @@ public class When_an_endpoint_build_fails_after_creating_an_async_only_component
       }
       finally { gate.Open(); }
 
-      var cleanup = (Task)failure.Data["Compze.Tessaging.EndpointBuilder.DisposeAfterFailedBuildAsync"]!;
-      (await InvokingAsync(() => cleanup).Must().ThrowAsync<Exception>()).Which.GetBaseException().Message.Must().Contain("Cleanup failed");
+      await disposed.AwaitPassedThroughCountEqualToAsync(1);
    }
 
-   sealed class FailingDeclaration(IThreadGate gate) : BestEffortEndpointDeclaration<FailingDeclaration>, IEndpointIdentity
+   sealed class FailingDeclaration(IThreadGate gate, IThreadGate disposed) : BestEffortEndpointDeclaration<FailingDeclaration>, IEndpointIdentity
    {
       readonly IThreadGate _gate = gate;
+      readonly IThreadGate _disposed = disposed;
       public static string Name => "FailingClock";
       public static EndpointId Id { get; } = new(Guid.Parse("DF55614D-C50C-496C-8660-49D98BB12A69"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) =>
          registrar.RequireIntegrationTestTypeMappings()
-                  .Register(Singleton.For<ClockDependency>().CreatedBy(() => new ClockDependency(_gate)),
+                  .Register(Singleton.For<ClockDependency>().CreatedBy(() => new ClockDependency(_gate, _disposed)),
                             Singleton.For<TimeProvider>().CreatedBy(TimeProvider (ClockDependency _) => throw new InvalidOperationException("Clock construction failed")));
    }
 
-   sealed class ClockDependency(IThreadGate gate) : IAsyncDisposable
+   sealed class ClockDependency(IThreadGate gate, IThreadGate disposed) : IAsyncDisposable
    {
       readonly IThreadGate _gate = gate;
+      readonly IThreadGate _disposed = disposed;
 
       public async ValueTask DisposeAsync()
       {
          await _gate.AwaitPassThroughAsync();
-         throw new InvalidOperationException("Cleanup failed");
+         await _disposed.AwaitPassThroughAsync();
       }
    }
 }

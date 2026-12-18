@@ -374,27 +374,23 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       {
          return EndpointComposedIn(container, createEndpoint);
       }
-      catch(Exception buildFailure)
+      catch
       {
          //todo: A retry can meet resources a consumer's component still holds while this cleanup finishes.
          //   The endpoint itself takes its process lock only at startup.
-         var cleanup = DisposeAfterFailedBuildAsync(container);
-         if(!buildFailure.Data.IsReadOnly) buildFailure.Data["Compze.Tessaging.EndpointBuilder.DisposeAfterFailedBuildAsync"] = cleanup;
+         _ = DisposeAfterFailedBuildAsync(container);
          throw;
       }
    }
 
-   ///<summary>Start cleanup without waiting on asynchronous work in the synchronous build. The caller gets the original<br/>
-   /// exception with the cleanup task in its <see cref="Exception.Data"/>. There is no endpoint to dispose later.</summary>
+   ///<summary>Preserve the build error while the partial graph finishes releasing. There is no endpoint to dispose later.</summary>
    static async Task DisposeAfterFailedBuildAsync(IDependencyInjectionContainer container)
    {
       var reporter = container.Resolve<IBackgroundExceptionReporter>();
-      try { await container.DisposeAsync().caf(); }
-      catch(Exception failure)
-      {
-         reporter.ReportException(failure);
-         throw;
-      }
+      var cleanup = container.DisposeAsync().AsTask();
+      await cleanup.caf(ConfigureAwaitOptions.SuppressThrowing);
+      if(cleanup.Exception is {} failure) reporter.ReportException(failure.InnerExceptions.Single());
+      if(cleanup.IsCanceled) reporter.ReportException(new TaskCanceledException(cleanup));
    }
 
    ///<summary>The endpoint <paramref name="createEndpoint"/> creates in <paramref name="container"/>, once the endpoint's type map, roster and<br/>
