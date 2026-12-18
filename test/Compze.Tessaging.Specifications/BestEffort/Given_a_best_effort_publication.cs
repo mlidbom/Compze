@@ -19,7 +19,7 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
-public class Given_a_best_effort_publication
+public partial class Given_a_best_effort_publication
 {
    [PCT] public async Task a_detached_opt_out_subscriber_gets_no_copy_even_if_it_returns_before_commit()
    {

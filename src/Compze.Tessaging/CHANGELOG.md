@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   throws the timeout. The endpoint disposes its container on the thread pool, then releases its process lock. A later
   `IAsyncDisposable.DisposeAsync` awaits that release and throws any failure, which is also logged. Stopping first
   with `IEndpoint.StopAsync` and disposing after the stop finishes still starts disposal on the caller's thread.
+- Fixed best-effort delivery tracking across hosts. A testing host could keep counting a tevent after successful delivery to another host and time out waiting for rest.
+- Fixed best-effort handling tracking for tevents from another host. A testing host now counts the incoming tevent until it handles or drops it, preventing premature rest and a `System.Collections.Generic.KeyNotFoundException` on completion.
 
 ## 0.63.0-alpha
 

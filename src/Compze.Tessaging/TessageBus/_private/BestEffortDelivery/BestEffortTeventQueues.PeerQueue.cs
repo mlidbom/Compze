@@ -98,7 +98,7 @@ partial class BestEffortTeventQueues
 
          if(delivered > 0 || discarded.Count > 0)
             this.Log().Info($"First contact with required peer {PeerId}: {delivered} held tevent(s) match its subscriptions and will deliver in publish order; {discarded.Count} held tevent(s) of types it does not subscribe to are discarded.");
-         foreach(var it in discarded) tessagesInFlightTracker.DroppedBeforeDelivery(it, PeerId);
+         foreach(var it in discarded) tessagesInFlightTracker.BestEffortDeliveryEnded(it, PeerId);
       }
 
       ///<summary>Reserves the slot the tevent will occupy if its transaction commits — taken at publish, inside the caller's<br/>
