@@ -406,8 +406,11 @@ Per rung:
   runs none keeps it, since what observers see follows the order the handlings commit in. Admission is
   unchanged: still once, in stream order per pair. A tessage that gave up its place and keeps failing holds
   up nothing, and is marked failed when the `RetryPolicy` gives up. The line dispatches a tessage that keeps
-  its place only while no other such tessage executes, and passes over the endpoint's own tessages that keep
-  their place behind one whose sender hasn't committed; the drain waits for what gave up its place too, also
+  its place only while no tessage it must stay in order with executes or is ahead of it: every other that keeps
+  its place, or, when the endpoint declares an ordering partitioner, those of its ordering partition and those the
+  partitioner declined ([handling in order per key](WIP/handling-in-order-per-key.md)). It keeps the endpoint's own
+  tessages apart, behind one of them whose sender hasn't committed and that they must stay in order with, and no
+  other stream waits for them; the drain waits for what gave up its place too, also
   while a tessage that keeps its place waits to be tried again.
 - **The handling transaction's timeout: a handler's registration may choose it.** Every unit of work's
   transaction times out after `TransactionScopeCe.DefaultTimeout`, 45 seconds, a backstop for a wedged thread.

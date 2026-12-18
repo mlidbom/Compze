@@ -108,6 +108,11 @@ What lets tessages cross between the parts of a system that don't share a contai
 through which the other endpoints reach it, and an identity that stays the same across processes and restarts.
 See [Endpoints](~/Compze/Tessaging/_docs/endpoints.md).
 
+### Ordering partition
+A set of an endpoint's exactly-once tessages that it handles one at a time, in the order they arrived, at the same time
+as the tessages of its other partitions: such as the tevents of one order. The endpoint's ordering partitioner names
+each tessage's partition. [Ordering partitions](~/Compze/Tessaging/_docs/ordering-partitions.md)
+
 ### Type id
 The GUID by which Compze stores and sends a type, which the type's assembly maps it to in its type mapper: a type renamed or
 moved keeps it, so what was stored and sent before still reads as that type. [Type ids](~/Compze/TypeIdentifiers/_docs/type-ids.md)

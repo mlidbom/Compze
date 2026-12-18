@@ -1,0 +1,47 @@
+# Ordering partitions
+
+An exactly-once endpoint handles its tessages one at a time, in the order they arrived. Often only some of them need
+that order: an endpoint that keeps a read model of orders needs each order's tevents in order, but one order's tevents
+can be handled at the same time as another's. An *ordering partition* is a set of tessages that the endpoint handles one
+at a time, in the order they arrived, at the same time as the tessages of other partitions.
+
+An endpoint declares its *ordering partitioner* on its builder: a function that names the partition of each tessage
+whose handlers keep their place in the order, or declines it by answering `null`. Here, every tevent about an order is
+in that order's partition:
+
+[!code-csharp[](ordering-partitions.cs#declaring_an_ordering_partitioner)]
+
+- **A partition's tessages are handled one at a time, in the order they arrived,** from every endpoint that sends them,
+  and the endpoint itself.
+- **Different partitions are handled at the same time,** up to 20 tessages at once. Their handlers run at the same
+  time, so what they share in memory needs locking, and in the database they can wait for each other's locks.
+- **A tessage that keeps failing holds up only its own partition,** until the endpoint's `RetryPolicy` gives up on it
+  and marks it failed. The partition then goes on with the tessages behind it.
+- **A tessage the partitioner declines keeps its place among all the others:** it is handled once every tessage that
+  arrived before it and keeps its place has been, alone, and those that arrive after it wait for it. Declaring a
+  partitioner gives up only the order between tessages of different partitions.
+- **A tessage whose handlers all give up their place,** with `HandlingOrder.None`, is in no partition, and the
+  partitioner isn't asked about it.
+
+## The partition's id
+
+The partitioner answers an `OrderingPartitionId`, made from what the tessage concerns:
+
+- **A `Guid`,** which converts to an `OrderingPartitionId` by itself, such as an order's id.
+- **`OrderingPartitionId.FromEntityId(id)`,** for an `EntityId`, such as a taggregate's.
+- **`OrderingPartitionId.Named(name)`,** for a thing with no `Guid` for an id, and for a partition that is no one thing's.
+
+## What the partitioner must be
+
+- **The same answer for the same tessage,** for as long as the process runs. It reads nothing but the tessage, and does
+  no input or output. The endpoint asks it once for each tessage, as the tessage takes its place in the order, and asks
+  again after a restart. A new deployment of the endpoint may partition differently: nothing stored holds a partition.
+- **It sees a tommand, or a tevent as it was published,** without its publisher's wrapper.
+- **It doesn't throw.** If it does, the tessage keeps its place among all the others, and each try of its handling fails
+  with what it threw, until the endpoint marks it failed.
+
+## Choosing the partition
+
+Name the partition after the widest thing whose tessages must stay in order for any of the endpoint's handlers. If one
+handler needs a customer's tevents in order and another only an order's, the partition is the customer. Declaring a
+partitioner changes how every handler of the tessages it names is run, the existing ones included.

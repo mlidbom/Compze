@@ -16,6 +16,10 @@ public enum HandlingOrder
    ///<summary>The default: handled one at a time, in the order the inbox admitted them, with every other tessage of the<br/>
    /// endpoint whose handlers keep their place. One that keeps failing holds up those behind it, until the endpoint's<br/>
    /// <see cref="RetryPolicy"/> gives up and it is marked failed.</summary>
+   ///<remarks>An endpoint that declares an ordering partitioner (<see cref="ExactlyOnceEndpointBuilder.PartitionTheHandlingOrderBy"/>)<br/>
+   /// keeps the order within each ordering partition instead: a tessage the partitioner puts in a partition is handled one at<br/>
+   /// a time, in admission order, with the tessages of that partition, and at the same time as those of other partitions. One<br/>
+   /// it declines keeps its place among all the others.</remarks>
    AsAdmitted,
 
    ///<summary>Handled as soon as the inbox has capacity, up to 20 tessages at once, at the same time as any other tessage,<br/>

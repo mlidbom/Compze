@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.61.0-alpha
 
+- **An endpoint can keep its handling order for each key: its ordering partitioner.**
+  `ExactlyOnceEndpointBuilder.PartitionTheHandlingOrderBy` declares a function that names the `OrderingPartitionId` of
+  each tessage that keeps its place in the handling order, such as the order a tevent concerns, or declines it with
+  `null`. The endpoint handles a partition's tessages one at a time, in the order they arrived, and different partitions
+  at the same time, up to 20 at once; one that keeps failing holds up only its own partition. A tessage the partitioner
+  declines keeps its place among all the others. An endpoint that declares no partitioner handles as before.
 - **Remote-call deadlines follow the clock in each container.** For a caller with a custom clock, use
   `RemoteCallDeadline.Seconds(30, clock)`, `Minutes(minutes, clock)` or `new RemoteCallDeadline(duration, clock)`.
   The original overloads use system time. A deadline still starts when created, and every navigation step shares it.
