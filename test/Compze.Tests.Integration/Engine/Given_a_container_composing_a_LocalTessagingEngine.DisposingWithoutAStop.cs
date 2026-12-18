@@ -16,8 +16,7 @@ using static Compze.Must.MustActions;
 
 namespace Compze.Tests.Integration.Engine;
 
-///<summary>A container disposed without the engine's stop (<see cref="ILocalTessagingEngine.StopAsync"/>) first: its disposal does the<br/>
-/// stop's job, so every tevent committed before it is observed before the disposal completes, disposed synchronously or asynchronously.</summary>
+///<summary>Only asynchronous disposal can stop the engine and drain its observers.</summary>
 public partial class Given_a_container_composing_a_LocalTessagingEngine
 {
    public abstract class with_an_async_observer_that_still_has_published_tevents_to_observe : Given_a_container_composing_a_LocalTessagingEngine
@@ -55,18 +54,33 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
             ObservedWhenTheDisposalCompleted.Must().SequenceEqual([1, 2, 3, 4, 5]);
       }
 
-      public class after_disposing_the_container_synchronously_without_stopping_the_engine : with_an_async_observer_that_still_has_published_tevents_to_observe
+      public class after_synchronous_disposal_is_refused_and_the_caller_disposes_asynchronously : with_an_async_observer_that_still_has_published_tevents_to_observe
       {
-         protected override Task InitializeAsyncInternal()
+         protected override async Task InitializeAsyncInternal()
          {
-            Container.Dispose();
+            var refusal = Invoking(Container.Dispose).Must().Throw<InvalidOperationException>().Which;
+            refusal.Message.Must().Contain(nameof(ILocalTessagingEngine.StopAsync));
+            refusal.Message.Must().Contain(nameof(IAsyncDisposable.DisposeAsync));
+            Container.Resolve<ILocalTessagingEngine>().Stopped.IsCompleted.Must().BeFalse();
+            await Container.DisposeAsync();
             RecordWhatWasObservedWhenTheDisposalCompleted();
-            return Task.CompletedTask;
          }
 
          [PCT] public void every_tevent_published_before_the_disposal_has_been_observed_when_the_disposal_completes() =>
             ObservedWhenTheDisposalCompleted.Must().SequenceEqual([1, 2, 3, 4, 5]);
       }
+   }
+
+   public class when_an_idle_engine_has_not_stopped : Given_a_container_composing_a_LocalTessagingEngine
+   {
+      public when_an_idle_engine_has_not_stopped()
+      {
+         ComposeContainerWithEngine(_ => {});
+         Container.Resolve<ILocalTessagingEngine>();
+      }
+
+      [PCT] public void synchronous_disposal_is_refused_even_when_there_is_nothing_to_drain() =>
+         Invoking(Container.Dispose).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(nameof(ILocalTessagingEngine.StopAsync));
    }
 
    ///<summary>The service provider of the container that underlies Compze's, disposed directly, bypasses Compze's container and so the<br/>
@@ -120,20 +134,23 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
    /// through the engine once its stop has begun, so that unit of work rolls back.</summary>
    public class when_a_unit_of_work_that_has_published_a_tevent_disposes_the_container : Given_a_container_composing_a_LocalTessagingEngine
    {
-      readonly Exception _failureOfTheUnitOfWork;
+      Exception _failureOfTheUnitOfWork = null!;
       readonly ConcurrentQueue<int> _observedSequenceNumbers = [];
       bool _theDisposalCompletedInTheUnitOfWork;
 
       public when_a_unit_of_work_that_has_published_a_tevent_disposes_the_container()
       {
          ComposeContainerWithEngine(engine => engine.ObserveTevents(observe => observe.ForTevent((IMyNumberTevent.Published tevent) => _observedSequenceNumbers.Enqueue(tevent.SequenceNumber))));
-         _failureOfTheUnitOfWork = Invoking(() => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
-                                   {
-                                      unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new MyNumberedTevent(1));
-                                      Container.Dispose();
-                                      _theDisposalCompletedInTheUnitOfWork = true;
-                                   }))
-                                  .Must().Throw<TransactionAbortedException>().Which;
+      }
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         _failureOfTheUnitOfWork = (await InvokingAsync(() => Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+         {
+            await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyNumberedTevent(1));
+            await Container.DisposeAsync();
+            _theDisposalCompletedInTheUnitOfWork = true;
+         })).Must().ThrowAsync<TransactionAbortedException>()).Which;
       }
 
       [PCT] public void the_disposal_completes_without_waiting_for_the_unit_of_work() => _theDisposalCompletedInTheUnitOfWork.Must().BeTrue();

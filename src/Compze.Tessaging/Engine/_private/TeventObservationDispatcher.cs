@@ -29,7 +29,7 @@ namespace Compze.Tessaging.Engine._private;
 /// observers and observers need the container's scopes: the engine's stop, an endpoint's or a plain container's<br/>
 /// (<see cref="ILocalTessagingEngine.StopAsync"/>), first closes the <see cref="AdmissionOfUnitsOfWork"/> and waits for the units<br/>
 /// of work it admitted, then reaches <see cref="StopAsync"/>, after which nothing more can be queued. For a composition whose<br/>
-/// engine hasn't stopped when its container is disposed, the container runs that stop as the first step of its disposal: the<br/>
+/// engine hasn't stopped when its container is disposed, the container runs that stop as the first step of asynchronous disposal: the<br/>
 /// <see cref="LocalTessagingEngine"/> that owns this sees to it.</remarks>
 ///<remarks>Two kinds of observer have queues here: composed observers, declared at composition, from the<br/>
 /// <see cref="TessageHandlerRoster"/>, whose list never changes, and dynamic observers, created through <see cref="ObserveTevents"/>,<br/>
@@ -218,5 +218,5 @@ sealed partial class TeventObservationDispatcher : IDisposable
    const string WasDisposedUnstopped = "The Tessaging engine's container was disposed before the engine had stopped";
 
    const string StopTheEngineBeforeTheContainersServiceProviderIsDisposed =
-      $"Compze's container, disposed through {nameof(IDependencyInjectionContainer)} or through the service provider its factory hands a host, stops its engine as the first step of its disposal. The service provider of the container that underlies it, disposed directly, does not: stop the engine first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}, or dispose Compze's container instead.";
+      $"Compze's container, disposed asynchronously through {nameof(IDependencyInjectionContainer)} or through the service provider its factory hands a host, stops its engine as the first step of its disposal. The service provider of the container that underlies it, disposed directly, does not: stop the engine first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}, or dispose Compze's container asynchronously instead.";
 }

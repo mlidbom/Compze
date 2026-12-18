@@ -6,10 +6,10 @@ namespace Compze.Tessaging.Engine;
 /// the object its lifecycle is driven through. Resolve it from the container to stop the engine before disposing the container,<br/>
 /// to learn when it has stopped, or to wait for its observers.</summary>
 ///<remarks>The engine's one piece of background work is dispatching committed tevents to their observers, off the publishing<br/>
-/// thread. Unless the engine is stopped first, the container's disposal finishes that work: as its first step, while the container<br/>
-/// still begins the scopes the observers run in, disposal stops the engine, as <see cref="StopAsync"/> does. Disposed synchronously,<br/>
-/// it holds the disposing thread meanwhile; disposed asynchronously, it may go on disposing the rest of the container on whichever<br/>
-/// thread the last observer finished on. <see cref="StopAsync"/> does that job before disposal, so disposal only releases.<br/>
+/// thread. Once the engine has been created, synchronous container disposal throws <see cref="InvalidOperationException"/><br/>
+/// before disposing anything until the engine has stopped. Await <see cref="StopAsync"/> first to dispose synchronous<br/>
+/// components on the calling thread. Alternatively, <see cref="IAsyncDisposable.DisposeAsync"/> on the container stops<br/>
+/// the engine while observers can still begin scopes, then disposes components, possibly on another thread.<br/>
 /// An endpoint composition has no <see cref="ILocalTessagingEngine"/>: an endpoint's own stop stops its engine.</remarks>
 ///<remarks>A generic host given the container through <c>MicrosoftServiceProviderFactory</c> or <c>CompzeAutofacServiceProviderFactory</c><br/>
 /// disposes the container the same way when it is disposed. Only the service provider of the container that underlies Compze's,<br/>

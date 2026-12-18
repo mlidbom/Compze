@@ -20,9 +20,9 @@ namespace Compze.Tessaging.Engine._private;
 /// engine's.</remarks>
 ///<remarks>Its own phases of a stop: <see cref="CloseTheAdmissionOfUnitsOfWorkAsync"/>, which refuses every unit of work that would<br/>
 /// begin publishing or sending and waits for those it admitted before, then <see cref="DrainTheObserversForGoodAsync"/>. Unless it<br/>
-/// has stopped first, the container's disposal stops it as its first step, while the container still begins the scopes the<br/>
+/// has stopped first, the container's asynchronous disposal stops it as its first step, while the container still begins the scopes the<br/>
 /// observers run in (<see cref="StopsThatPrecedeDisposal"/>).</remarks>
-sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
+sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IStopBeforeDisposal, IDisposable
 {
    ///<summary>Registers the engine, and its parts as the engine creates them, so that the engine exists whenever one of them does.</summary>
    internal static void RegisterWith(IComponentRegistrar registrar) =>
@@ -36,7 +36,7 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
       _fatalFailures = fatalFailures;
       Admission = new AdmissionOfUnitsOfWork();
       ObservationDispatcher = new TeventObservationDispatcher(roster, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, AssertADynamicObserverMissesNothing);
-      stopsThatPrecedeTheContainersDisposal.Add(StopForTheContainersDisposalAsync);
+      stopsThatPrecedeTheContainersDisposal.Add(this);
       StoppingOnTheFirstFatalFailure = StopOnTheFirstFatalFailureAsync();
    }
 
@@ -101,7 +101,7 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
    /// waiting after its final join throws its <see cref="TimeoutException"/>, and the container disposes its components all the same.</remarks>
    ///<remarks>The stop of a hand-over disposes its endpoint's container itself, once it has stopped the engine, and waits for that<br/>
    /// disposal before it ends: so this doesn't wait for that stop, which would wait for itself.</remarks>
-   async Task StopForTheContainersDisposalAsync()
+   public async Task StopForTheContainersDisposalAsync()
    {
       if(_stopping?.StartedBy == StopStarter.AHandOver) return;
       var stopping = StartOrJoinTheStopAsync(StopStarter.Disposal, CancellationToken.None);
@@ -113,6 +113,18 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
          return;
       }
 
+      ReportFailuresLeftForDisposal();
+   }
+
+   public void AssertStopped()
+   {
+      if(!StoppingFinished.IsCompleted)
+         throw new InvalidOperationException($"{WhatItsStopStops} has not stopped. Await {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)} before synchronous disposal, or use {nameof(IAsyncDisposable.DisposeAsync)}. Nothing has been disposed.");
+   }
+
+   public void ReportFailuresLeftForDisposal()
+   {
+      if(_wire != null) return;
       var failures = new FailureGatherer();
       failures.Add(WhatOnlyDisposalReportsOfTheStop());
       failures.Add(FatalFailuresTheStopDidNotSurface);

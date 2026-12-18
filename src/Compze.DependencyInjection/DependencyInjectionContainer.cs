@@ -3,7 +3,6 @@ using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemBX.LinqBX;
-using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
 using Compze.SystemBX;
 using Compze.Threading.Tasks;
 
@@ -126,22 +125,18 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
 
    bool _disposalHasBegun;
 
-   ///<summary>Disposes the container, as <see cref="IDependencyInjectionContainer"/> says. First, while it still begins scopes, it stops<br/>
-   /// the singletons whose stop needs it, such as a Tessaging engine that has tevents left for its observers to observe, and waits<br/>
-   /// for them, holding this thread. Disposing a disposed container does nothing.</summary>
-   ///<remarks>A failure to stop doesn't keep the components from being disposed: it is thrown afterwards, with the failures to<br/>
-   /// dispose them, if any, in an <see cref="AggregateException"/>.</remarks>
+   ///<summary>Disposes components on the calling thread. If a singleton still needs to stop, or a component requires<br/>
+   /// asynchronous disposal, throws <see cref="InvalidOperationException"/> before disposing anything. Use<br/>
+   /// <see cref="DisposeAsync"/> to stop and dispose them. Disposing a disposed container does nothing.</summary>
    public void Dispose()
    {
       if(_disposalHasBegun) return;
       DisposalRequirements.AssertCanDisposeSynchronously();
+      StopsThatPrecedeDisposal.AssertAllStopped();
       _disposalHasBegun = true;
 
       FailureGatherer.RunEach(BothTheStopAndTheDisposalOfTheComponentsFailed,
-                              //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see:
-                              //   it holds this thread, and stalls while the thread pool is busy, when a stop has work left. See
-                              //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-                              () => StopsThatPrecedeDisposal.RunAsync().WaitUnwrappingException(),
+                              StopsThatPrecedeDisposal.ReportFailuresLeftForDisposal,
                               //review-naming: DisposeComponents and DisposeComponentsAsync, new protected abstract members that a container
                               //   adapter implements instead of overriding Dispose and DisposeAsync (2026-12-08).
                               DisposeComponents);

@@ -12,10 +12,25 @@ namespace Compze.DependencyInjection._internal;
 /// and then throws the failures.</remarks>
 sealed class StopsThatPrecedeDisposal
 {
-   readonly IThreadShared<List<Func<Task>>> _stopsNotYetRun = IThreadShared.New(new List<Func<Task>>());
+   readonly IThreadShared<List<IStopBeforeDisposal>> _stopsNotYetRun = IThreadShared.New(new List<IStopBeforeDisposal>());
 
    ///<summary>Has the container run <paramref name="stop"/> as the first step of its disposal.</summary>
-   internal void Add(Func<Task> stop) => _stopsNotYetRun.Locked(it => it.Add(stop));
+   internal void Add(IStopBeforeDisposal stop) => _stopsNotYetRun.Locked(it => it.Add(stop));
+
+   internal void AssertAllStopped() => _stopsNotYetRun.Locked(stops =>
+   {
+      foreach(var stop in stops) stop.AssertStopped();
+   });
+
+   internal void ReportFailuresLeftForDisposal()
+   {
+      var failures = new FailureGatherer();
+      foreach(var stop in TakeTheStopsNotYetRun())
+         failures.Run(stop.ReportFailuresLeftForDisposal);
+      failures.ThrowIfAny(SeveralStopsFailed);
+   }
+
+   const string SeveralStopsFailed = "Several of the stops a container runs as the first step of its disposal failed.";
 
    ///<summary>Runs every stop added, the latest added first, each even when another fails, and then throws their failures: one as<br/>
    /// itself, several as an <see cref="AggregateException"/>. A stop added while they run, by a singleton created meanwhile, runs too.<br/>
@@ -25,14 +40,14 @@ sealed class StopsThatPrecedeDisposal
       var failures = new FailureGatherer();
       while(TakeTheStopsNotYetRun() is { Count: > 0 } stops)
          foreach(var stop in stops)
-            await failures.RunAsync(stop).caf();
+            await failures.RunAsync(stop.StopForTheContainersDisposalAsync).caf();
 
-      failures.ThrowIfAny("Several of the stops a container runs as the first step of its disposal failed.");
+      failures.ThrowIfAny(SeveralStopsFailed);
    }
 
-   IReadOnlyList<Func<Task>> TakeTheStopsNotYetRun() => _stopsNotYetRun.Locked(it =>
+   IReadOnlyList<IStopBeforeDisposal> TakeTheStopsNotYetRun() => _stopsNotYetRun.Locked(it =>
    {
-      IReadOnlyList<Func<Task>> latestFirst = [..Enumerable.Reverse(it)];
+      IReadOnlyList<IStopBeforeDisposal> latestFirst = [..Enumerable.Reverse(it)];
       it.Clear();
       return latestFirst;
    });
