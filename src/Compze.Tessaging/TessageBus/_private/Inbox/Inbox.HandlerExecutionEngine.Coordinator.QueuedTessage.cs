@@ -294,9 +294,11 @@ partial class Inbox
                //Tried again at once: it stays one of the tries the inbox runs at once.
                if(delay <= TimeSpan.Zero) return;
 
+               //Set before its room is given up, by the clock as it was then: nothing that runs in the room meanwhile can delay its time.
+               var waitingForItsTime = _coordinator._clock.DelayAsync(delay, _stopping);
                _coordinator.StartedWaitingToBeTriedAgain(this);
                Step.Began("waiting to be tried again");
-               await _coordinator._clock.DelayAsync(delay, _stopping).caf();
+               await waitingForItsTime.caf();
                _coordinator.BecameDueToBeTriedAgain(this);
                Step.Began("waiting for room among the tries the inbox runs at once, to be tried again");
                await _coordinator.BeginItsNextTryOnceThereIsRoomAsync(this).caf();
