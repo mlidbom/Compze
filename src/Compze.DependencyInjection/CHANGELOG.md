@@ -6,8 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
-## 0.64.0-alpha
-
 - **Every Compze package now releases at one version:** each release publishes all of them, at the same version.
   Upgrade them together, all to one version.
 
