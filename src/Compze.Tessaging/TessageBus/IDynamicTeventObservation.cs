@@ -2,7 +2,7 @@ using Compze.Tessaging.Engine;
 
 namespace Compze.Tessaging.TessageBus;
 
-///<summary>The dynamic observers that one call of <see cref="IDynamicTeventObservers.ObserveTevents"/> created. They observe until<br/>
+///<summary>The dynamic observers that one call of <see cref="IDynamicTeventObservers.ObserveTevents(Action{ITeventObservationRegistrar})"/> created. They observe until<br/>
 /// they are ended: by <see cref="IDisposable.Dispose"/>, which doesn't wait, or by <see cref="EndAsync"/>, which waits for their<br/>
 /// call under way.</summary>
 ///<remarks>Either end stops queueing tevents for the observers, and drops what is queued for them and not yet begun.<br/>

@@ -11,4 +11,11 @@ sealed class DynamicTeventObservers : IDynamicTeventObservers
    internal DynamicTeventObservers(TeventObservationDispatcher dispatcher) => _dispatcher = dispatcher;
 
    public IDynamicTeventObservation ObserveTevents(Action<ITeventObservationRegistrar> observe) => _dispatcher.ObserveTevents(observe);
+
+   public IDynamicTeventObservation ObserveTevents(Action<ITeventObservationRegistrar> observe, Action<IBestEffortSubscriptionNotifications> notifications)
+   {
+      //wip: the design of best-effort subscriptions for the lifetime of a reader, under review: see
+      //   src/Compze.Tessaging/dev_docs/WIP/best-effort-subscriptions-for-the-lifetime-of-a-reader.md.
+      throw new NotImplementedException("Designed, not yet built: see src/Compze.Tessaging/dev_docs/WIP/best-effort-subscriptions-for-the-lifetime-of-a-reader.md.");
+   }
 }

@@ -156,7 +156,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    }
 
    ///<summary>Subscribes this endpoint, from its start, to tevents compatible with <typeparamref name="TTevent"/>, subtypes<br/>
-   /// included, for its dynamic observers: those created through <see cref="IDynamicTeventObservers.ObserveTevents"/>, which come<br/>
+   /// included, for its dynamic observers: those created through <see cref="IDynamicTeventObservers.ObserveTevents(Action{ITeventObservationRegistrar})"/>, which come<br/>
    /// and go while the endpoint runs. They then observe such tevents wherever they are published, in this endpoint's process or<br/>
    /// another endpoint's. It registers no observer itself.</summary>
    ///<remarks>An endpoint asks its peers, once, when it starts, for the tevent types it subscribes to: its handlers' and its<br/>
@@ -165,7 +165,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    /// types is compatible with one subscribed here, even when the tevents it wants are only ever published in the endpoint's own<br/>
    /// process: when it is created, nothing can tell that no peer publishes them. It is refused at once, rather than observing its<br/>
    /// own process's tevents and silently none of the others'. A dynamic observer is then in effect the moment<br/>
-   /// <see cref="IDynamicTeventObservers.ObserveTevents"/> returns, with no round trip: one created before a trigger can't miss a<br/>
+   /// <see cref="IDynamicTeventObservers.ObserveTevents(Action{ITeventObservationRegistrar})"/> returns, with no round trip: one created before a trigger can't miss a<br/>
    /// tevent published right after it. A subscribed tevent that arrives while no dynamic observer observes it is dropped. A plain<br/>
    /// container has no other endpoints, and subscribes nothing for its dynamic observers. An endpoint declaration subscribes in<br/>
    /// its tier's <c>Declare</c> override.</remarks>
@@ -175,6 +175,28 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       TessageInspector.AssertValidForSubscription<TTevent>();
       _engine.HandlerRegistrations.SubscribeForDynamicObservers(typeof(TTevent));
       return this;
+   }
+
+   ///<summary>Subscribes this endpoint to best-effort tevents compatible with <typeparamref name="TTevent"/>, subtypes included,<br/>
+   /// only while a dynamic observer of them observes: from when the first of its dynamic observers that observes them is created,<br/>
+   /// through <see cref="IDynamicTeventObservers.ObserveTevents(Action{ITeventObservationRegistrar},Action{IBestEffortSubscriptionNotifications})"/>,<br/>
+   /// until the last of them has ended. Its publishers deliver such tevents to it, and do the work of building them, only<br/>
+   /// meanwhile: each asks <see cref="ITeventTakers"/>. For a reader, such as a view, that opens and closes while the endpoint runs.</summary>
+   ///<remarks>The publishers learn that the endpoint subscribes, and that it no longer does, after a round trip, during which<br/>
+   /// what they commit isn't delivered to it. A dynamic observer learns when a publisher delivers to it by registering what to run<br/>
+   /// then, where it reads the publisher's state. The subscription is the endpoint instance's and its connection's: a publisher<br/>
+   /// neither remembers it nor keeps tevents for it while the endpoint is away, as it does for the subscriptions an endpoint has<br/>
+   /// from its start (<see cref="SubscribeForDynamicObservers{TTevent}"/>), and it ends with the endpoint's process. Only a<br/>
+   /// best-effort tevent type: an exactly-once tevent's promise holds only because its publisher delivers to every subscriber<br/>
+   /// it remembers, so its subscription is fixed for the endpoint's life, and declaring one here explodes. An endpoint<br/>
+   /// declaration subscribes in its tier's <c>Declare</c> override.</remarks>
+   public EndpointBuilder SubscribeWhileDynamicObserversObserve<TTevent>() where TTevent : IRemotableTevent
+   {
+      //review-naming: SubscribeWhileDynamicObserversObserve, beside SubscribeForDynamicObservers, which subscribes from the endpoint's start.
+      //wip: the design of best-effort subscriptions for the lifetime of a reader, under review: see
+      //   src/Compze.Tessaging/dev_docs/WIP/best-effort-subscriptions-for-the-lifetime-of-a-reader.md.
+      AssertStillComposing();
+      throw new NotImplementedException("Designed, not yet built: see src/Compze.Tessaging/dev_docs/WIP/best-effort-subscriptions-for-the-lifetime-of-a-reader.md.");
    }
 
    //todo: This just taking an IComponentRegistrar feels iffy. Can we make setting up the protocol easier and safer to do?

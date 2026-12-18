@@ -122,7 +122,7 @@ sealed partial class TeventObservationDispatcher : IDisposable
       _composedObserverQueues.Any(it => it.Observes(wrapperTeventType)) || _dynamicObserverQueues.Any(it => it.Observes(wrapperTeventType));
 
    ///<summary>Creates the observers <paramref name="observe"/> declares, observing from now on, until the returned object ends<br/>
-   /// them: <see cref="IDynamicTeventObservers.ObserveTevents"/>. Each takes a place for every unit of work whose commit is under<br/>
+   /// them: <see cref="IDynamicTeventObservers.ObserveTevents(Action{ITeventObservationRegistrar})"/>. Each takes a place for every unit of work whose commit is under<br/>
    /// way, in the order they took their places in the queues there were, before it observes anything else: so it observes every unit of<br/>
    /// work that commits after this returns, and a unit of work that rolls back withdraws its place here too.</summary>
    ///<remarks>A unit of work's commit is under way from when it takes its places in the queues, as it prepares to commit, until its<br/>

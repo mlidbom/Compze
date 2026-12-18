@@ -18,7 +18,7 @@ namespace Compze.Tessaging.TessageBus;
 /// <see cref="Endpoints.EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>: a dynamic observer's types must each be<br/>
 /// compatible with a type subscribed to for them, even for tevents only the endpoint's own process publishes. The endpoint asks<br/>
 /// its peers for those types from its start, so a dynamic observer observes such tevents committed in its own process and those<br/>
-/// that arrive from other endpoints, from the moment <see cref="ObserveTevents"/> returns, with no round trip.</remarks>
+/// that arrive from other endpoints, from the moment <see cref="ObserveTevents(Action{ITeventObservationRegistrar})"/> returns, with no round trip.</remarks>
 public interface IDynamicTeventObservers
 {
    ///<summary>Creates the dynamic observers <paramref name="observe"/> declares. They observe the tevents of every unit of work that<br/>
@@ -31,4 +31,19 @@ public interface IDynamicTeventObservers
    /// <see cref="IDynamicTeventObservation.EndAsync"/>, which does. <see cref="ILocalTessagingEngine.AwaitNoTessagesInFlightAsync"/>,<br/>
    /// <see cref="ILocalTessagingEngine.StopAsync"/> and an endpoint's stop wait for such a call too.</returns>
    IDynamicTeventObservation ObserveTevents(Action<ITeventObservationRegistrar> observe);
+
+   ///<summary>Creates the dynamic observers <paramref name="observe"/> declares, as <see cref="ObserveTevents(Action{ITeventObservationRegistrar})"/><br/>
+   /// does, together with what <paramref name="notifications"/> registers to run, for as long as they observe, when best-effort<br/>
+   /// delivery from a publisher to them starts or resumes. Such observers are a reader: a view, say, that reads a publisher's<br/>
+   /// state when delivery from it starts, and keeps it current with the tevents it observes.</summary>
+   ///<remarks>In an endpoint that subscribes to a tevent type only while dynamic observers observe it<br/>
+   /// (<see cref="Endpoints.EndpointBuilder.SubscribeWhileDynamicObserversObserve{TTevent}"/>), creating these observers can make<br/>
+   /// the endpoint subscribe to it, and the publishers learn of that after a round trip. A publisher's first call here comes once<br/>
+   /// it delivers every tevent type these observers observe to this endpoint, so a read of its state made in that call misses<br/>
+   /// nothing: what it commits from then on reaches the observers, and what it committed before, the read sees. Later calls<br/>
+   /// come as <see cref="IBestEffortSubscriptionNotifications"/> describes: when tevents from the publisher may have been lost, and<br/>
+   /// when a new instance of it starts delivering. Ending the observers cancels the token their calls are given, and<br/>
+   /// <see cref="IDynamicTeventObservation.EndAsync"/> waits for a call under way, as it waits for the observers' own.<br/>
+   /// A plain container has no publishers in other endpoints: it refuses this overload.</remarks>
+   IDynamicTeventObservation ObserveTevents(Action<ITeventObservationRegistrar> observe, Action<IBestEffortSubscriptionNotifications> notifications);
 }
