@@ -19,7 +19,7 @@ namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 ///<remarks>
 /// The limits are about two thirds of what this machine got through when the facts were written, with the database servers<br/>
 /// waiting for the disk at each commit, as production does. They are asserted only when<br/>
-/// <c>COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY</c> is false.<br/>
+/// <c>COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY</c> is false.<br/>
 /// Measured 2026-12-14 on Magnus's workstation: AMD Ryzen 9 9950X3D, 32 logical processors, Samsung 990 PRO NVMe; Debug build,<br/>
 /// Microsoft DI, named pipes, against the machine's own servers through its DbPool service. Medians of 4 or 5 runs, each run<br/>
 /// started while the processors were less than 30% busy with other work. Tessages a second:

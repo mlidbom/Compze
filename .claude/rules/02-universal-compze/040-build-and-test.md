@@ -46,7 +46,7 @@ C-Test -Filter "FullyQualifiedName~ExactlyOnceThroughput" -ShowOutput  # also wh
 ```
 
 C-Test skips each test assembly whose inputs, what it loads when it runs, are the same as in a run in this checkout in
-which it passed: the files in its output folder, the environment variables whose names start with `COMPOSABLE_`, and the
+which it passed: the files in its output folder, the environment variables whose names start with `COMPZE_`, and the
 .NET runtimes installed. A changed comment changes no input. It lists what it skipped; `-Verbose` says why each of the
 others runs. A test project whose tests read outside its output folder says so in its project file: see C-Test's help.
 
@@ -85,9 +85,9 @@ there rather than a throwaway project. A size that must not grow is specified as
   threadripper, or with C-Test. A test assembly that C-Test skips counts as passed in its run: what it loads is the same
   as in a run in which it passed. A change to documents alone, or to comments alone, needs none of it.
 - **Performance tests**: If they fail, rerun. Repeated failures are NOT acceptable — do not report success.
-- **`COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY`**: Set to `true` (the default in CI and `C-Test`) to run
+- **`COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY`**: Set to `true` (the default in CI and `C-Test`) to run
   performance tests as stress tests only, disabling timing assertions. Set to `false` to re-enable timing checks.
-- **`COMPOSABLE_MACHINE_SLOWNESS`**: Set this environment variable (e.g., `5.0`) to adjust performance test
+- **`COMPZE_MACHINE_SLOWNESS`**: Set this environment variable (e.g., `5.0`) to adjust performance test
   timing expectations on slow machines. Only applies when stress-test-only mode is off.
 - **Don't write one test per pluggable component** — use `[PCT]`
   (see [compze-test-conventions](../path-scoped/compze-test-conventions.md), which loads when touching `test/**`).

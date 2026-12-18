@@ -22,7 +22,7 @@
 // whatever else it did meanwhile. Measure on a quiet server.
 //
 // Usage: dotnet run --file sql-server-ddl-capacity.cs -- [<workers> [<seconds>]] [--reset <reset>]
-//    16 workers, 30 seconds and drop-objects by default. The server is COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING's,
+//    16 workers, 30 seconds and drop-objects by default. The server is COMPZE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING's,
 //    or this machine's default instance with Windows authentication.
 using System.Diagnostics;
 using System.Globalization;
@@ -36,7 +36,7 @@ var seconds = positional.Length > 1 ? positional[1] : 30;
 var reset = args.SkipWhile(it => it != "--reset").Skip(1).FirstOrDefault() ?? "drop-objects";
 if(!resets.Contains(reset)) throw new ArgumentException($"--reset is one of {string.Join(", ", resets)}, not {reset}.");
 
-var master = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")
+var master = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("COMPZE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")
                                          ?? "Data Source=localhost;Initial Catalog=master;Integrated Security=True;TrustServerCertificate=True;")
              { Pooling = false, CommandTimeout = 300 };
 

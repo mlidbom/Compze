@@ -66,9 +66,9 @@ again, even one a test still holds. Restart it when no tests run.
 
 ### Performance Tuning
 
-If tests are failing due to performance expectations on your machine, you can adjust the performance threshold using the `COMPOSABLE_MACHINE_SLOWNESS` environment variable.
+If tests are failing due to performance expectations on your machine, you can adjust the performance threshold using the `COMPZE_MACHINE_SLOWNESS` environment variable.
 
-#### COMPOSABLE_MACHINE_SLOWNESS
+#### COMPZE_MACHINE_SLOWNESS
 
 This environment variable lets you adjust the expectations for the performance tests.
 
@@ -101,7 +101,7 @@ If tests fail with database connection errors
 
 If performance tests are failing:
 
-1. Set `COMPOSABLE_MACHINE_SLOWNESS` to a higher value (e.g., `2.0` or `3.0`)
+1. Set `COMPZE_MACHINE_SLOWNESS` to a higher value (e.g., `2.0` or `3.0`)
 2. Close other resource-intensive applications
 3. Check if background processes are affecting performance
 

@@ -5,7 +5,7 @@
 # it. It logs to $RUNNER_TEMP/dbpool-service.log, appending, so a log of every start survives.
 #
 # It reaches each server by the master connection string the environment variable DbPool's own commands read names, such as
-# COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING, or else by that of the Linux jobs' service containers. On Windows, the
+# COMPZE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING, or else by that of the Linux jobs' service containers. On Windows, the
 # SQL Server is the LocalDB that the job's own account owns (.github/actions/sql-server-on-windows), so the service lends the
 # tests Windows logins: a password login costs SQL Server 2025 about 144 ms of processor time, a Windows login about 2.4 ms (the
 # service's README).
@@ -26,13 +26,13 @@ json_string() {
 combinations=src/TestUsingPluggableComponentCombinations
 properties=""
 if grep -q '^PgSql:' "$combinations"; then
-  properties="$properties\"PostgreSql\": $(json_string "${COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING:-Host=localhost;Database=postgres;Username=postgres;Password=Development!1;}"), "
+  properties="$properties\"PostgreSql\": $(json_string "${COMPZE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING:-Host=localhost;Database=postgres;Username=postgres;Password=Development!1;}"), "
 fi
 if grep -q '^MySql:' "$combinations"; then
-  properties="$properties\"MySql\": $(json_string "${COMPOSABLE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING:-Server=localhost;Database=mysql;Uid=root;Pwd=Development!1;}"), "
+  properties="$properties\"MySql\": $(json_string "${COMPZE_MYSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING:-Server=localhost;Database=mysql;Uid=root;Pwd=Development!1;}"), "
 fi
 if grep -q '^MsSql:' "$combinations"; then
-  properties="$properties\"MicrosoftSql\": $(json_string "${COMPOSABLE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING:-Data Source=localhost;Initial Catalog=master;User Id=sa;Password=Development!1;TrustServerCertificate=True;}"), "
+  properties="$properties\"MicrosoftSql\": $(json_string "${COMPZE_MSSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING:-Data Source=localhost;Initial Catalog=master;User Id=sa;Password=Development!1;TrustServerCertificate=True;}"), "
   if [ "$RUNNER_OS" = Windows ]; then
     properties="$properties\"MicrosoftSqlWindowsAuthenticationOnThisMachine\": true, "
     # LocalDB creates a database whose files CREATE DATABASE doesn't name in its account's profile folder, on C:, the runner's

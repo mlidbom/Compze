@@ -23,7 +23,7 @@ Get-ChildItem test/*/bin/Debug/net11.0/*.runtimeconfig.json, samples/*/*/bin/Deb
     ForEach-Object { [pscustomobject]@{ File = $_.Name; ServerGC = (Get-Content -Raw $_.FullName | ConvertFrom-Json).runtimeOptions.configProperties.'System.GC.Server' } } |
     Format-Table -AutoSize | Out-String -Width 200 | Write-Host
 
-$env:COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY = 'true'
+$env:COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY = 'true'
 $outputDirectory = Join-Path $env:TEMP 'server-gc-measurement'
 $samplesPath = Join-Path $outputDirectory 'server-gc-thread-samples.csv'
 $stopPath = Join-Path $outputDirectory 'stop-sampling'

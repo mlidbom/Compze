@@ -13,7 +13,7 @@ function C-Test {
     Skips each test assembly that is unchanged since it passed in this checkout, and lists those it skipped. A test assembly
     is unchanged when its inputs, what it loads when it runs, hash the same as in a run in which it passed: every file in
     its output folder but the PDBs and XML documentation files, among them the copy of TestUsingPluggableComponentCombinations,
-    and the environment variables whose names start with COMPOSABLE_, and those it gives the test processes alone, as
+    and the environment variables whose names start with COMPZE_, and those it gives the test processes alone, as
     -ServerGc does, and the .NET runtimes installed. An assembly is hashed without what its PDB puts in it, so a changed
     comment changes no input. A skipped test assembly counts as passed: a run of it would run the same code on the same
     inputs. With -Verbose, it says why each recorded test assembly that runs, runs.
@@ -220,8 +220,8 @@ function C-Test {
     $testProcessEnvironmentVariables = if ($ServerGc) { @{ DOTNET_gcServer = '1' } } else { @{} }
 
     # Default to stress-test-only mode for performance tests (skip timing assertions, keep stress testing)
-    if (-not $env:COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY) {
-        $env:COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY = "true"
+    if (-not $env:COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY) {
+        $env:COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY = "true"
     }
 
     # Relative to the caller's folder, before the Push-Location below.
