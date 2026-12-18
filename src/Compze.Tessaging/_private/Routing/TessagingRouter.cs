@@ -2,7 +2,6 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
 using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
@@ -31,7 +30,7 @@ static class TessagingTransportRegistrar
                   .Register(ReceivedTessageTypes.RegisterWith);
 }
 
-class TessagingRouter : ITessagingRouter, IDisposable
+class TessagingRouter : ITessagingRouter, IAsyncDisposable
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<ITessagingRouter>().CreatedBy(
@@ -240,12 +239,17 @@ class TessagingRouter : ITessagingRouter, IDisposable
 
    async Task DropConnectionAsync(TessagingConnection connection)
    {
-      _monitor.Update(() =>
+      var removed = _monitor.Update(() =>
       {
+         //An earlier discovery in this pass may already have replaced the connection selected for rediscovery.
+         if(_connections.GetValueOrDefault(connection.EndpointInformation.Id) != connection) return false;
          connection.BeginStoppingDelivery();
          _connections.Remove(connection.EndpointInformation.Id);
          RebuildRoutes();
+         return true;
       });
+      if(!removed) return;
+
       //Awaited outside the monitor, so the router's lookups don't wait for the send loops to wind down, and no thread is held
       //while they do. Awaited before the reconciliation pass connects anyone, so a connection to the same endpoint made by a
       //later pass never delivers while this one's loops still run.
@@ -281,6 +285,11 @@ class TessagingRouter : ITessagingRouter, IDisposable
          await _peerRegistry.RecordAdvertisementAsync(connection.EndpointInformation, cancellationToken).caf();
          if(previouslyInstalledAtAddress != null)
             await DropConnectionAsync(previouslyInstalledAtAddress).caf();
+
+         //Only the reconciliation pass installs connections, one at a time. A restart can advertise the same
+         //endpoint id at a different address. Join and unregister its old streams before starting the new backlog.
+         var previous = _monitor.Read(() => _connections.GetValueOrDefault(connection.EndpointInformation.Id));
+         if(previous != null) await DropConnectionAsync(previous).caf();
       }
       catch
       {
@@ -289,41 +298,20 @@ class TessagingRouter : ITessagingRouter, IDisposable
          throw;
       }
 
-      _monitor.Update(() =>
-      {
-         if(_stopped) //A reconciliation pass racing shutdown: the router is no longer connecting to anyone.
-         {
-            connection.Dispose();
-            return;
-         }
+      if(!_monitor.Update(() => TryInstall(connection)))
+         await connection.DisposeAsync().caf();
+   }
 
-         var endpointId = connection.EndpointInformation.Id;
-         if(_connections.TryGetValue(endpointId, out var existingConnection))
-         {
-            //The endpoint restarted at a new address (addresses are per-instance; identity is the EndpointId): replace the
-            //connection. The new connection loads the endpoint's undelivered backlog when its delivery starts, so the
-            //backlog follows the endpoint to its new address.
-            //performance: disposing the replaced connection joins its send loops here, blocking this thread - a thread-pool thread
-            //   - inside the monitor, for up to 5 seconds. Deliberately, unlike the drop and the stop: the old loops end
-            //   before the new connection starts loading its backlog. Waiting outside the monitor would
-            //   either leave the endpoint with no connection for the wait, and best-effort tevents for a peer they are not queued
-            //   for would be dropped, or let the old and the new connection's loops deliver to the endpoint at once, which the
-            //   delivery-stream ordering has not been walked through for. Only an endpoint restarting at a new address gets here.
-            existingConnection.Dispose();
-            _connections[endpointId] = connection;
-            RebuildRoutes();
-         }
-         else
-         {
-            _connections.Add(endpointId, connection);
-            RegisterRoutes(connection);
-         }
+   bool TryInstall(TessagingConnection connection)
+   {
+      if(_stopped) return false;
 
-         //Install the route before starting the backlog read. A commit-time lookup that missed the route committed
-         //before this point, so the read sees its row. A lookup that finds the route enqueues directly. The send
-         //loop loads the whole backlog before sending its first head, and collapses both offers of one sequence.
-         if(_deliveryStarted) connection.StartDelivery();
-      });
+      //Publish the route and start delivery in one update. Numbering hands the new stream every row numbered
+      //after registration. Its backlog includes rows numbered while there was no stream for this receiver.
+      _connections.Add(connection.EndpointInformation.Id, connection);
+      RegisterRoutes(connection);
+      if(_deliveryStarted) connection.StartDelivery();
+      return true;
    }
 
    ///<summary>Decides what this endpoint does on meeting <paramref name="other"/>, another instance of itself, at<br/>
@@ -438,7 +426,7 @@ class TessagingRouter : ITessagingRouter, IDisposable
    public bool TryAwaitConnectionsOrPeerMemorySatisfying(Func<bool> condition, WaitTimeout patience, CancellationToken cancellationToken = default) =>
       _monitor.TryAwait(condition, cancellationToken, waitTimeout: patience);
 
-   public void Dispose()
+   public async ValueTask DisposeAsync()
    {
       var alreadyDisposed = false;
       _monitor.Update(() =>
@@ -449,14 +437,18 @@ class TessagingRouter : ITessagingRouter, IDisposable
       });
       if(alreadyDisposed) return;
 
-      _reconcileLoopCancellation.Cancel();
-      //Awaited outside the monitor: a reconciliation pass in flight takes the monitor to finish, so waiting for the loop while holding it would deadlock.
-      //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it
-      //   holds this thread, and stalls while the thread pool is busy. See
-      //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-      _reconcileLoop?.WaitUnwrappingException();
+      await _reconcileLoopCancellation.CancelAsync().caf();
+      if(_reconcileLoop != null) await _reconcileLoop.caf();
       _reconcileLoopCancellation.Dispose();
 
-      _monitor.Update(() => _connections.Values.DisposeAll());
+      var connections = _monitor.Update(() =>
+      {
+         foreach(var connection in _connections.Values) connection.BeginStoppingDelivery();
+         return _connections.Values.ToList();
+      });
+      var failures = new FailureGatherer();
+      foreach(var connection in connections)
+         await failures.RunAsync(() => connection.DisposeAsync().AsTask()).caf();
+      failures.ThrowIfAny("Several outgoing Tessaging connections failed to dispose.");
    }
 }

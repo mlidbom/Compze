@@ -1,5 +1,4 @@
 using System.Transactions;
-using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Tessaging.Administration._private.Tevents;
@@ -27,7 +26,7 @@ partial class Inbox
       ITaskRunner taskRunner,
       RetryPolicy retryPolicy,
       AdministrationTeventDispatcher administrationTevents,
-      EndpointId endpointId, InboxClock clock) : IDisposable, IAsyncDisposable
+      EndpointId endpointId, InboxClock clock) : IAsyncDisposable
    {
       Task? _awaitDispatchableTessageLoop;
       bool _disposed;
@@ -125,16 +124,6 @@ partial class Inbox
             this.Log().Info("Stopped");
          }
          _coordinator.Dispose();
-      }
-
-      ///<summary>The backstop for a container disposed synchronously: the inbox's own disposal has stopped the loop already, so<br/>
-      /// this waits only in a composition that disposes the engine without the inbox.</summary>
-      public void Dispose()
-      {
-         //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it
-         //   holds this thread, and stalls while the thread pool is busy. See
-         //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-         DisposeAsync().AsTask().WaitUnwrappingException();
       }
    }
 }

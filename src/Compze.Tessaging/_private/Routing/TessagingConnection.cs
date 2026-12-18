@@ -1,6 +1,5 @@
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
@@ -11,7 +10,7 @@ using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging._private.Routing;
 
-partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsyncDisposable
+partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
 {
    public EndpointInformation EndpointInformation { get; private set; } = null!;
 
@@ -106,23 +105,6 @@ partial class TessagingConnection : ITessagingInboxConnection, IDisposable, IAsy
    {
       BeginStoppingDelivery();
       await AwaitDeliveryStoppedAsync().caf();
-      ReleaseResources();
-   }
-
-   ///<summary>For the router's paths that dispose a connection while holding its monitor: a connection whose delivery never<br/>
-   /// started, or one that already stopped, has no send loop to wait for, so only the replacement of a live connection blocks.</summary>
-   public void Dispose()
-   {
-      BeginStoppingDelivery();
-      //todo:urgent: a synchronous wait on asynchronous work, through WaitUnwrappingException, which VSTHRD002 can't see: it
-      //   holds this thread, and stalls while the thread pool is busy. See
-      //   dev_docs/TODO/synchronous-paths-that-need-a-free-thread-pool-thread.md (Magnus, 2026-11-24).
-      AwaitDeliveryStoppedAsync().WaitAsync(5.Seconds()).WaitUnwrappingException();
-      ReleaseResources();
-   }
-
-   void ReleaseResources()
-   {
       _cancellationSource.Dispose();
       _exactlyOnceStream?.Dispose();
    }
