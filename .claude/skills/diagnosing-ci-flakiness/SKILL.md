@@ -31,7 +31,7 @@ Measured baseline, 2026-11-14: the 35 Linux test jobs of three green runs, each 
 
 Judge by the averages, and by how long the busy stretch lasted. With that much idle on average, a 10-second timeout
 is something waiting on an event that isn't arriving, a code or DB cause — not the machine. The box takes ~1.5× a
-dev machine's time on pure-CPU work, by an earlier measurement. (`COMPOSABLE_MACHINE_SLOWNESS=5.0` is conservative
+dev machine's time on pure-CPU work, by an earlier measurement. (`COMPZE_MACHINE_SLOWNESS=5.0` is conservative
 padding for perf-test thresholds only, not a measurement of the box.)
 
 A second fingerprint the instruments catch: ThreadPool **pending work draining at ~1 item/second while live

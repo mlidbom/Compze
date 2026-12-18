@@ -218,7 +218,7 @@ class TestAssembly
 /// is the same for every test assembly.</summary>
 /// <remarks>Every file in those folders and their subfolders counts, the copy of TestUsingPluggableComponentCombinations
 /// among them, except what nothing loads when the tests run: the PDBs, and the XML documentation file beside an assembly.
-/// The environment is the environment variables whose names start with COMPOSABLE_, which choose the test database servers
+/// The environment is the environment variables whose names start with COMPZE_, which choose the test database servers
 /// and how the performance tests judge time, those C-Test gives the test processes alone, such as DOTNET_gcServer, which
 /// chooses the garbage collector, and the .NET runtimes installed, the newest patch of which the tests run on.
 /// <br/><br/>
@@ -242,13 +242,13 @@ static class TestAssemblyInputs
       return inputs;
    }
 
-   /// <summary>The environment the tests read: <paramref name="testProcessEnvironmentVariables"/> over the COMPOSABLE_ variables
+   /// <summary>The environment the tests read: <paramref name="testProcessEnvironmentVariables"/> over the COMPZE_ variables
    /// the test processes inherit, as VSTest sets them over the inherited ones.</summary>
    static SortedDictionary<string, string> Environment(IReadOnlyDictionary<string, string> testProcessEnvironmentVariables)
    {
       var environment = new SortedDictionary<string, string>(StringComparer.Ordinal);
       var inheritedVariables = System.Environment.GetEnvironmentVariables().Keys.Cast<string>()
-                                     .Where(name => name.StartsWith("COMPOSABLE_", StringComparison.OrdinalIgnoreCase))
+                                     .Where(name => name.StartsWith("COMPZE_", StringComparison.OrdinalIgnoreCase))
                                      .Select(name => KeyValuePair.Create(name, System.Environment.GetEnvironmentVariable(name)!));
       foreach(var (name, value) in inheritedVariables.Concat(testProcessEnvironmentVariables))
          environment[$"environment variable:{name.ToUpperInvariant()}"] = HashOfText(value);

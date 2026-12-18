@@ -37,7 +37,7 @@ public static class TestEnv
    }
 
    ///<summary>Whether performance tests assert their timings: not when they run as stress tests only, as in CI and <c>C-Test</c> by default,<br/>
-   /// which the environment variable <c>COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY</c> says.</summary>
+   /// which the environment variable <c>COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY</c> says.</summary>
    public static bool PerformanceTestsAssertTheirTimings => !Performance.StressTestOnly;
 
 #pragma warning disable CA1724 // Type names should not match namespaces
@@ -68,13 +68,13 @@ public static class TestEnv
       }
 
       static readonly double MachineSlowness = DetectEnvironmentPerformanceAdjustment();
-      const string MachineSlownessEnvironmentVariable = "COMPOSABLE_MACHINE_SLOWNESS";
+      const string MachineSlownessEnvironmentVariable = "COMPZE_MACHINE_SLOWNESS";
       static double DetectEnvironmentPerformanceAdjustment()
       {
          var environmentOverride = Environment.GetEnvironmentVariable(MachineSlownessEnvironmentVariable);
          if(environmentOverride != null)
          {
-            if(!double.TryParseInvariant(environmentOverride, NumberStyles.Any, out var adjustment)) throw new Exception($"Environment variable has invalid value: {MachineSlownessEnvironmentVariable}. It should be parsable as a double.");
+            if(!double.TryParseInvariant(environmentOverride, NumberStyles.Any, out var adjustment)) throw new Exception($"Environment variable {MachineSlownessEnvironmentVariable} has an invalid value. It should be parsable as a double.");
 
             return adjustment;
          }
@@ -83,7 +83,7 @@ public static class TestEnv
       }
 
       public static readonly bool StressTestOnly = IsStressTestOnlyMode();
-      const string StressTestOnlyEnvironmentVariable = "COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY";
+      const string StressTestOnlyEnvironmentVariable = "COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY";
       static bool IsStressTestOnlyMode()
       {
          var environmentOverride = Environment.GetEnvironmentVariable(StressTestOnlyEnvironmentVariable);

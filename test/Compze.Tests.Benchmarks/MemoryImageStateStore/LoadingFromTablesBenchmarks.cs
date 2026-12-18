@@ -21,7 +21,7 @@ namespace Compze.Tests.Benchmarks.MemoryImageStateStore;
 /// one that holds every row, and through one that misses the 100 rows changed since it was written:<br/>
 /// <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *LoadingFromTables*</c>.</summary>
 ///<remarks>The tables are in a database of their own, <see cref="Database"/>, which each run creates anew on the PostgreSQL server that<br/>
-/// <c>COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING</c> reaches, and drops at its end. Run it on the<br/>
+/// <c>COMPZE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING</c> reaches, and drops at its end. Run it on the<br/>
 /// server's machine to measure a load from a local database, and on another to measure it over the network. Each iteration composes a fresh<br/>
 /// store, as an application's start does, and the cache is in the temporary folder.</remarks>
 [MemoryDiagnoser]
@@ -38,8 +38,8 @@ public class LoadingFromTablesBenchmarks
 
    static readonly DirectoryInfo TheCacheFolder = new(Path.Combine(Path.GetTempPath(), "compze-loading-from-tables-benchmarks"));
 
-   static string MasterConnectionString => Environment.GetEnvironmentVariable("COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")
-                                        ?? throw new InvalidOperationException("COMPOSABLE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING names no PostgreSQL server.");
+   static string MasterConnectionString => Environment.GetEnvironmentVariable("COMPZE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING")
+                                        ?? throw new InvalidOperationException("COMPZE_PGSQL_DATABASE_POOL_MASTER_CONNECTIONSTRING names no PostgreSQL server.");
 
    IDependencyInjectionContainer _freshStore = null!;
    int _changes;
