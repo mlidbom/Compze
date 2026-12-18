@@ -5,23 +5,15 @@ function GetPublishablePackages($Packages) {
 
 function GetPackagesToRelease($PublishablePackages) {
     # The packages a release publishes: the versions with no release tag yet, each with its changelog section.
-    # Exits 1 when an earlier release hasn't finished publishing (see GetEarlierReleasesNotFinishedPublishing), when one of
-    # them has no changelog entry for its version (see GetAllReleaseDetails), and when the packages' exact-version
-    # dependencies refuse the release (see GetExactVersionDependencyFailures).
+    # Exits 1 when an earlier release hasn't finished publishing (see GetEarlierReleasesNotFinishedPublishing), and when one
+    # of them has no changelog entry for its version (see GetAllReleaseDetails).
     $earlierReleasesNotFinishedPublishing = @(GetEarlierReleasesNotFinishedPublishing $PublishablePackages)
     if ($earlierReleasesNotFinishedPublishing.Count -gt 0) {
         Write-Host "`n::error::An earlier release hasn't finished publishing:" -ForegroundColor Red
         foreach ($package in $earlierReleasesNotFinishedPublishing) { Write-Host "  - $package" -ForegroundColor Red }
         exit 1
     }
-    $packagesToRelease = @(GetAllReleaseDetails @(PackagesWithNoMatchingReleaseTag $PublishablePackages))
-    $exactVersionDependencyFailures = @(GetExactVersionDependencyFailures $PublishablePackages @($packagesToRelease | ForEach-Object { $_.PackageName }))
-    if ($exactVersionDependencyFailures.Count -gt 0) {
-        Write-Host "`n::error::Exact-version dependency validation failed:" -ForegroundColor Red
-        foreach ($failure in $exactVersionDependencyFailures) { Write-Host "  - $failure" -ForegroundColor Red }
-        exit 1
-    }
-    return $packagesToRelease
+    return @(GetAllReleaseDetails @(PackagesWithNoMatchingReleaseTag $PublishablePackages))
 }
 
 function GetEarlierReleasesNotFinishedPublishing($PublishablePackages) {

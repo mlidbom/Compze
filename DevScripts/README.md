@@ -21,7 +21,7 @@ Then reload: `. $PROFILE`
 
 ### Build & Test Workflow
 
-Every command that builds, packs or cleans the solution, such as C-Build, C-Pack, C-Clean, C-Test's build, C-Prepare-Release and C-Compare-PublicApi, builds with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor, and below normal priority (`-lowPriority`), so that the rest of the machine's work comes first. `-MaxCpuCount <n>` on each of them sets the node count. MSBuild keeps its nodes after a build, for the next to reuse, unless the environment variable `MSBUILDDISABLENODEREUSE` is `1`: `$env:MSBUILDDISABLENODEREUSE = '1'; C-Build -MaxCpuCount 4` builds with 4 nodes, which end with the build. C-Test runs 8 test assemblies at once by default, which is no slower than more. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
+Every command that builds, packs or cleans the solution, such as C-Build, C-Pack, C-Clean, C-Test's build, C-SimulateRelease and C-Compare-PublicApi, builds with 8 MSBuild nodes (`-maxCpuCount:8`), or one for each logical processor on a machine with fewer, where dotnet by default starts one for each logical processor, and below normal priority (`-lowPriority`), so that the rest of the machine's work comes first. `-MaxCpuCount <n>` on each of them sets the node count. MSBuild keeps its nodes after a build, for the next to reuse, unless the environment variable `MSBUILDDISABLENODEREUSE` is `1`: `$env:MSBUILDDISABLENODEREUSE = '1'; C-Build -MaxCpuCount 4` builds with 4 nodes, which end with the build. C-Test runs 8 test assemblies at once by default, which is no slower than more. `dev_docs/msbuild-node-counts-of-builds-and-test-runs.md` has the measurements.
 
 - **C-Clean** - Performs a deep clean of the Compze solution
   - `-FullGitReset` - Performs full git reset, removes all untracked files (requires clean working tree, backs up TestUsingPluggableComponentCombinations)
@@ -141,14 +141,13 @@ on it, and asserts what it does. A change to these commands, or to the checks, g
   - Default: the release at `HEAD`, searched in the main checkouts beside Compze's that reference one of the release's packages or a package that depends on one
   - `-Commit` (the release's commit, released already or not), `-Repositories` (the consumers to search), `-OutFile` (markdown)
 
-- **C-Prepare-Release** - Prepares the next release of every package whose changelog gained entries since its release: bumps its version (minor, or patch with `-Patch`), splits its changelog's top section into the new version's section and the released one, then packs and adds the lines stating the dependency floors the version raises across a minor version and the exact-version dependencies it changes
+- **C-Prepare-Release** - Prepares the next release of every package whose changelog gained entries since its release: bumps its version (minor, or patch with `-Patch`), and splits its changelog's top section into the new version's section and the released one
   - `-PackageId` to prepare only these packages
   - Refuses, changing nothing, while a Create Releases run hasn't finished publishing: its shared-feed and github-releases jobs take minutes, and until they're done the preparation would take that release's versions for its own (`.github/scripts/lib/ReleaseRunsStillPublishing.ps1`). So the next release's preparation can start the moment the preceding one is on main
   - With nothing to release, it says so
 
-- **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): which packages are new, their changelog entries and their dependencies; it shows each new package's release notes
+- **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): which packages are new, and their changelog entries; it shows each new package's release notes
   - `-NoBuild`, `-NoPack`, `-NoSummary`
-  - Refuses a changelog section that misstates the dependency floors its version raises across a minor version or the exact-version dependencies it changes, and prints the line to write (`.github/scripts/lib/DependencyFloors.ps1` and `ExactVersionDependencies.ps1` say why)
   - Refuses, before anything else, while a Create Releases run hasn't finished publishing, as C-Prepare-Release and the release itself do
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
 

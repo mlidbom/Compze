@@ -11,12 +11,7 @@
 #      has, or one on a public feed with no release tag (lib/ReleaseSelection.ps1). What is published is what nuget.org or
 #      the shared feed has (lib/PublicFeeds.ps1), so a release needn't wait for nuget.org to serve the one before it.
 #   2. Detect which packages are new by checking for existing git tags ({PackageName}/v{Version})
-#   3. Validate that every new package has a CHANGELOG.md entry for its version, and that the entry states the dependency
-#      floors the version raises across a minor version over the previous published version (lib/DependencyFloors.ps1)
-#      and the exact-version dependencies it changes (lib/ExactVersionDependencies.ps1); and that the packages' exact-version
-#      dependencies hold: each requires an exact version of exactly the packages whose internals it uses, each of those
-#      versions is published by the release or is the newest published, and no package the release leaves behind uses the
-#      internals of one it publishes (lib/ExactVersionDependencies.ps1)
+#   3. Validate that every new package has a CHANGELOG.md entry for its version
 #   4. Show each new package's release: its tag, at the commit built, and its changelog section, its release notes. With
 #      -StageDirectory, copy each new package's nupkg and snupkg there, with release.json, which names the commit built and
 #      the new packages with their release notes.
@@ -41,9 +36,6 @@ $scriptDir = $PSScriptRoot
 . "$scriptDir/lib/GitTagging.ps1"
 . "$scriptDir/lib/NupkgParsing.ps1"
 . "$scriptDir/lib/Changelogs.ps1"
-. "$scriptDir/lib/PackageManifests.ps1"
-. "$scriptDir/lib/DependencyFloors.ps1"
-. "$scriptDir/lib/ExactVersionDependencies.ps1"
 . "$scriptDir/lib/ReleaseDetails.ps1"
 . "$scriptDir/lib/ReleaseSelection.ps1"
 . "$scriptDir/lib/GitHubReleases.ps1"
@@ -78,10 +70,6 @@ if ($newPackages.Count -eq 0) {
     Write-Host "`nNew packages to release:"
     foreach ($pkg in $newPackages) {
         Write-Host "  $($pkg.PackageName) v$($pkg.Version)"
-        $exactVersionDependencies = (ReadNupkgManifest ($allPackages | Where-Object PackageName -eq $pkg.PackageName).NupkgPath).CompzeExactVersionDependencies
-        if ($exactVersionDependencies.Count -gt 0) {
-            Write-Host "    requires exactly: $(($exactVersionDependencies.Keys | ForEach-Object { "$_ $($exactVersionDependencies[$_])" }) -join ', ')"
-        }
     }
 
     # The commit checked out and built: each release's tag names it, whatever the branch has moved to since.

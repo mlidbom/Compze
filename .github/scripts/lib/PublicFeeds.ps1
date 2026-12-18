@@ -95,19 +95,3 @@ function ReadSharedFeedVersionsMap {
     foreach ($name in $packages.Keys) { $versionsByPackageName[$name] = @($packages[$name] | ForEach-Object { $_.ToLowerInvariant() }) }
     return $versionsByPackageName
 }
-
-function ReadPublishedPackageManifestXml([string]$PackageId, [string]$Version) {
-    # Try the shared feed first. After a version is pruned there, nuget.org serves its manifest, if it has the version.
-    $id = $PackageId.ToLowerInvariant()
-    $path = "$id/$($Version.ToLowerInvariant())/$id.nuspec"
-    foreach ($uri in "$($script:SharedFeedPackageBaseAddress)$path", "$($script:NuGetOrgPackageBaseAddress)$path") {
-        $response = InvokeHttpRead -Uri $uri -SkipHttpErrorCheck -TimeoutSec 30
-        if ($response.StatusCode -eq 404) { continue }
-        if ($response.StatusCode -ne 200) { throw "$uri returned $($response.StatusCode)" }
-        # Read as XML from the bytes: the shared feed serves a .nuspec as binary content, nuget.org as text.
-        $manifest = [xml]::new()
-        $manifest.Load($response.RawContentStream)
-        return $manifest.OuterXml
-    }
-    throw "Neither public feed has $PackageId $Version."
-}

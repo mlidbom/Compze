@@ -38,8 +38,8 @@ public class When_a_released_packages_changelog_gained_an_entry : ReleasePrepara
                                                      "- The first release.",
                                                      ""));
 
-   [XF] public void the_preparation_reports_the_package_its_versions_and_why_it_was_prepared() =>
-      Printed.Must().Contain("PackageId=Compze.Library; From=1.0.0; To=1.1.0; Reason=its changelog");
+   [XF] public void the_preparation_reports_the_package_and_its_versions() =>
+      Printed.Must().Contain("PackageId=Compze.Library; From=1.0.0; To=1.1.0");
 
    public class and_patch_bumps_are_asked_for : When_a_released_packages_changelog_gained_an_entry
    {
@@ -78,38 +78,5 @@ public class When_a_released_packages_changelog_gained_an_entry : ReleasePrepara
          Printed.Must().Contain("C-Prepare-Release refuses, and prepared nothing: -PatchPackageId names packages it doesn't prepare in this run: Compze.Application.");
 
       [XF] public void it_changes_no_file() => Outcome.ChangedFiles.Must().BeEmpty();
-   }
-
-   /// <summary>
-   /// Compze.Application 1.0.0 is released referencing Compze.Library's project, which grants it InternalsVisibleTo: its package<br/>
-   /// requires exactly Compze.Library 1.0.0, and its changelog gains no entry.
-   /// </summary>
-   public class and_a_released_package_uses_its_internals : When_a_released_packages_changelog_gained_an_entry
-   {
-      public and_a_released_package_uses_its_internals() => Given(repository =>
-      {
-         var application = repository.AddPackage(ApplicationId);
-         application.ReferenceProjectOf(Library);
-         Library.GrantInternalsVisibleTo(application);
-         repository.Commit("Add the application, which uses the library's internals");
-         repository.Release(application);
-      });
-
-      [XF] public void that_packages_patch_version_is_bumped_too() => Outcome.VersionOf(ApplicationId).Must().Be("1.0.1");
-
-      [XF] public void that_packages_new_section_names_the_exact_version_it_requires_now() =>
-         Outcome.ChangelogOf(ApplicationId).Must().Be(Lines("# Compze.Application",
-                                                            "",
-                                                            "## 1.0.1",
-                                                            "",
-                                                            "- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Library 1.1.0 (was 1.0.0). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.",
-                                                            "",
-                                                            "## 1.0.0",
-                                                            "",
-                                                            "- The first release.",
-                                                            ""));
-
-      [XF] public void the_preparation_reports_why_that_package_was_prepared() =>
-         Printed.Must().Contain("PackageId=Compze.Application; From=1.0.0; To=1.0.1; Reason=uses the internals of Compze.Library");
    }
 }

@@ -26,31 +26,6 @@ function Set-PackageReleaseVersions {
         }
     }
 
-    function Get-PackagesAwaitingRelease($Packages) {
-        $Packages | Where-Object { -not $_.IsReleased -and
-            (Get-TopChangelogSection (Read-ReleaseTextFile $_.Changelog).Lines).Version -eq $_.Version }
-    }
-
-    function Get-PackagesToPrepareForTheInternalsTheyUse($Packages, $ToPrepare, $AlreadyAwaitingRelease, $PackagesWhoseInternalsEachUses) {
-        # The packages at a released version that use the internals of a package the release releases, one of $ToPrepare
-        # or one already awaiting release, or of one this adds: each as a preparation, with what its changelog gained and
-        # the packages whose internals it uses as its reason. -PackageId doesn't limit them: the release can't leave them
-        # behind, since each requires the exact version of the packages whose internals it uses.
-        $released = @(@($ToPrepare | ForEach-Object { $_.Package.PackageId }) + @($AlreadyAwaitingRelease | ForEach-Object { $_.PackageId }))
-        $added = @(GetPackagesThatUseTheInternalsOf $released $PackagesWhoseInternalsEachUses)
-        $releasedTogether = $released + $added
-        foreach ($package in @($Packages | Where-Object { $_.IsReleased -and $added -contains $_.PackageId })) {
-            $usesTheInternalsOf = @($PackagesWhoseInternalsEachUses[$package.PackageId] | Where-Object { $releasedTogether -contains $_ })
-            $gainedLines = @(Get-ChangelogLinesGainedSinceTheRelease $package)
-            [PSCustomObject]@{
-                Package     = $package
-                GainedLines = $gainedLines
-                Patch       = -not ($gainedLines | Where-Object { $_.Trim() })
-                Reason      = "uses the internals of $($usesTheInternalsOf -join ', ')"
-            }
-        }
-    }
-
     function Get-ChangelogLinesGainedSinceTheRelease($Package) {
         # The lines of the changelog's top section that its text at the release tag doesn't have, in their order. The top
         # section must be the released version's.
@@ -105,18 +80,13 @@ function Set-PackageReleaseVersions {
         Write-ReleaseTextFile $file ($text -split "`n")
     }
 
-    . (Join-Path $script:CompzeRoot ".github/scripts/lib/ExactVersionDependencies.ps1")
-
     $packages = @(Get-ReleasePackages)
-    $alreadyAwaitingRelease = @(Get-PackagesAwaitingRelease $packages)
     $toPrepare = @(foreach ($package in $packages) {
         if (-not $package.IsReleased -or ($PackageId -and $PackageId -notcontains $package.PackageId)) { continue }
         $gainedLines = @(Get-ChangelogLinesGainedSinceTheRelease $package)
-        if ($gainedLines | Where-Object { $_.Trim() }) { [PSCustomObject]@{ Package = $package; GainedLines = $gainedLines; Reason = 'its changelog'; Patch = $false } }
+        if ($gainedLines | Where-Object { $_.Trim() }) { [PSCustomObject]@{ Package = $package; GainedLines = $gainedLines } }
     })
-    $packagesWhoseInternalsEachUses = ReadPackagesWhoseInternalsEachPackageUses @($packages | ForEach-Object { $_.PackageId })
-    $toPrepare += @(Get-PackagesToPrepareForTheInternalsTheyUse $packages $toPrepare $alreadyAwaitingRelease $packagesWhoseInternalsEachUses)
-    if ($toPrepare.Count -eq 0 -and @($alreadyAwaitingRelease | Where-Object { -not $PackageId -or $PackageId -contains $_.PackageId }).Count -eq 0) {
+    if ($toPrepare.Count -eq 0) {
         Write-Host "Nothing to prepare: no released package's changelog has gained entries since its release."
         return
     }
@@ -124,15 +94,10 @@ function Set-PackageReleaseVersions {
     $notPrepared = @($PatchPackageId | Where-Object { @($toPrepare | ForEach-Object { $_.Package.PackageId }) -notcontains $_ })
     if ($notPrepared.Count -gt 0) { throw "C-Prepare-Release refuses, and prepared nothing: -PatchPackageId names packages it doesn't prepare in this run: $($notPrepared -join ', ')." }
 
-    $prepared = @(foreach ($preparation in $toPrepare) {
-        $newVersion = Get-BumpedVersion $preparation.Package.Version -Patch:($Patch -or $preparation.Patch -or $PatchPackageId -contains $preparation.Package.PackageId)
+    foreach ($preparation in $toPrepare) {
+        $newVersion = Get-BumpedVersion $preparation.Package.Version -Patch:($Patch -or $PatchPackageId -contains $preparation.Package.PackageId)
         Split-ReleasedChangelogSection $preparation.Package $newVersion $preparation.GainedLines
         Set-ProjectVersion $preparation.Package $newVersion
-        [PSCustomObject]@{ PackageId = $preparation.Package.PackageId; From = $preparation.Package.Version; To = $newVersion; Reason = $preparation.Reason }
-    })
-    # Every version awaiting release gets its lines, also with -PackageId: a version prepared earlier that depends on a package
-    # prepared now has a line naming that package's version, and the release checks every version's lines.
-    $awaitingRelease = @(Get-PackagesAwaitingRelease (Get-ReleasePackages))
-
-    [PSCustomObject]@{ Prepared = $prepared; AwaitingRelease = $awaitingRelease }
+        [PSCustomObject]@{ PackageId = $preparation.Package.PackageId; From = $preparation.Package.Version; To = $newVersion }
+    }
 }

@@ -76,14 +76,6 @@ public sealed partial class ScenarioPackage
    /// <summary>Sets the version the package's project file states.</summary>
    public void SetVersion(string version) => ChangeProject(project => project.Descendants("Version").Single().Value = version);
 
-   /// <summary>References <paramref name="package"/>'s project, which gives the package a dependency on it at the version that project states.</summary>
-   public void ReferenceProjectOf(ScenarioPackage package) => AddItem(new XElement("ProjectReference", new XAttribute("Include", $@"..\{package.Id}\{package.Id}.csproj")));
-
-   /// <summary>Grants <paramref name="package"/> InternalsVisibleTo: it uses the internals of this package, so its package requires this one's exact version.</summary>
-   public void GrantInternalsVisibleTo(ScenarioPackage package) => AddItem(new XElement("InternalsVisibleTo", new XAttribute("Include", package.Id)));
-
-   void AddItem(XElement item) => ChangeProject(project => project.Root!.Add(new XElement("ItemGroup", item)));
-
    void ChangeProject(Action<XDocument> change)
    {
       var project = XDocument.Parse(_repository.ReadFile(ProjectFile));

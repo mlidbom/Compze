@@ -63,28 +63,4 @@ public abstract class When_a_released_packages_next_version_awaits_release : Rel
 
       [XF] public void nothing_is_staged_for_publishing() => Outcome.StagedPackages.Must().BeEmpty();
    }
-
-   /// <summary>
-   /// Compze.Application 1.0.0, released after Compze.Library 1.0.0, references Compze.Library's project, which grants it<br/>
-   /// InternalsVisibleTo: Compze.Application's package requires exactly Compze.Library 1.0.0.
-   /// </summary>
-   public class and_a_released_package_that_uses_its_internals_is_left_at_its_released_version : When_a_released_packages_next_version_awaits_release
-   {
-      public and_a_released_package_that_uses_its_internals_is_left_at_its_released_version() => Given(repository =>
-      {
-         var application = repository.AddPackage(ApplicationId);
-         application.ReferenceProjectOf(Library);
-         Library.GrantInternalsVisibleTo(application);
-         repository.Commit("Add the application, which uses the library's internals");
-         repository.Release(application);
-         ChangeTheLibraryForVersion1_1_0();
-         Library.AddChangelogSection("1.1.0", "- Changes the library.");
-         repository.Commit("Prepare the library's release");
-      });
-
-      [XF] public void the_checks_exit_with_1_refusing_the_release() => Outcome.Run.ExitCode.Must().Be(1);
-
-      [XF] public void the_refusal_names_the_package_left_behind_and_how_to_release_it_too() =>
-         Printed.Must().Contain("  - Compze.Application uses the internals of Compze.Library, which the release publishes, but the release leaves Compze.Application at 1.0.0, built against their released versions. Release it too: C-Prepare-Release prepares it.");
-   }
 }

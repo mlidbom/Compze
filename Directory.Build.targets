@@ -107,9 +107,9 @@
        package that uses another's internals requires the exact version it was built against, [x.y.z], and NuGet warns
        (NU1608) or refuses (NU1107) a pairing that no commit built. Its other dependencies keep their minimum versions.
        A package uses the internals of a project it references directly that grants it InternalsVisibleTo: the code policy
-       LibraryInternalsVisibleToPolicy keeps every grant between libraries on a direct reference. The release refuses a set
-       of packages whose exact versions differ from what the grants say (.github/scripts/lib/ExactVersionDependencies.ps1),
-       so that this target can't fail silently.
+       LibraryInternalsVisibleToPolicy keeps every grant between libraries on a direct reference. Nothing checks the packed
+       ranges: were NuGet to change what this target relies on, the exact versions would silently become minimum versions,
+       which only a consumer that mixes versions of Compze's packages, all released at one version, would meet.
        How: pack asks each referenced project for its version through NuGet's _GetProjectReferenceVersions target, and its
        pack task parses each item's ProjectVersion metadata as a version range. This target, after that one, puts each
        version of a project that grants this package InternalsVisibleTo in brackets. Neither the target, the item nor the

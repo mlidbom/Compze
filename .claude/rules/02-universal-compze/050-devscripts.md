@@ -26,7 +26,7 @@ Discover all commands: `C-Get-Commands` or `C-<Tab>` in PowerShell.
 | `C-Replace-ProjectsWithPackages` | Delete projects that moved out, and have their users take the packages released from there |
 | `C-FlexRef-Sync` | Sync FlexRef infrastructure after reference changes |
 | `C-Validate-SolutionStructure` | Validate solution structure |
-| `C-Prepare-Release` | Bump versions, split changelogs and add dependency floors lines for the next release |
+| `C-Prepare-Release` | Bump versions and split changelogs for the next release |
 | `C-SimulateRelease` | Check a prepared release as the release workflow will, publishing nothing |
 | `C-Measure-Command` | Time a command line, with the processor time the rest of the machine used meanwhile |
 | `C-Compare-Commands` | Compare how long command lines take, counting only the runs the rest of the machine left undisturbed |
