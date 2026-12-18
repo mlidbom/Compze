@@ -37,8 +37,8 @@ function Get-PublicApiComparison {
       Change, removed, changed or added, with its Before and Now.
     - Unchanged: the projects compared whose public API didn't change.
     Each type and member is an object of DocFX's: Uid, Kind, Parent, FullName, Assembly, Namespace, SourcePath, Declaration,
-    IsExtensionMember and IsExtensionBlockMember. Members of C# 14 extension blocks, which DocFX skips, are read from the built assembly
-    instead. None when no project is to be compared: then Projects and Unchanged are empty.
+    IsExtensionMember and IsExtensionBlockMember. The built assembly supplies implicit constructors and members of C# 14
+    extension blocks, which DocFX skips. None when no project is to be compared: then Projects and Unchanged are empty.
     #>
     [CmdletBinding(DefaultParameterSetName = 'AgainstBase')]
     param(
@@ -162,13 +162,11 @@ function Get-PublicApiComparison {
 
         BuildProjectsTogether $root $existing $workFolder
 
-        $api = ItemsInFolder (DocfxMetadata $root $existing (Join-Path $workFolder 'public') $false)
-        $everything = ItemsInFolder (DocfxMetadata $root $existing (Join-Path $workFolder 'everything') $true)
-        AddImplicitConstructors $api $everything
+        $api = ItemsInFolder (DocfxMetadata $root $existing $workFolder)
         foreach ($item in $api.Values) {
             if ($item.SourcePath) { $item.SourcePath = [System.IO.Path]::GetRelativePath($root, $item.SourcePath) -replace '\\', '/' }
         }
-        AddExtensionBlockMembers $api @($existing | ForEach-Object { BuiltAssembly $root $_ })
+        AddMembersFromAssemblies $api @($existing | ForEach-Object { BuiltAssembly $root $_ })
         $api
     }
 
@@ -205,16 +203,14 @@ function Get-PublicApiComparison {
         $assembly.FullName
     }
 
-    # The folder of DocFX's metadata files for the projects. With the private members, it has the internal and private
-    # ones too, constructors included.
-    function DocfxMetadata([string]$root, [string[]]$projects, [string]$folder, [bool]$withPrivateMembers) {
-        New-Item -ItemType Directory -Force $folder | Out-Null
+    # The folder of DocFX's public API declarations for the selected csprojs.
+    function DocfxMetadata([string]$root, [string[]]$projects, [string]$folder) {
         $docfxJson = @{
             metadata = @(@{
                 src                   = @(@{ src = (Join-Path $root 'src'); files = @($projects | ForEach-Object { "$_/$_.csproj" }) })
                 dest                  = 'api'
                 outputFormat          = 'mref'
-                includePrivateMembers = $withPrivateMembers
+                includePrivateMembers = $false
             })
         }
         $docfxJsonPath = Join-Path $folder 'docfx.json'
@@ -234,6 +230,7 @@ function Get-PublicApiComparison {
 
     function ItemsInFolder([string]$folder) {
         $items = @{}
+        #todo: A base with no declarations throws here because DocFX writes no api folder. Distinguish an empty API from a failed extraction.
         Get-ChildItem $folder -Filter '*.yml' | Where-Object Name -ne 'toc.yml' |
             ForEach-Object { foreach ($item in (ItemsOf $_.FullName)) { $items[$item.Uid] = $item } }
         $items
@@ -243,47 +240,31 @@ function Get-PublicApiComparison {
         [pscustomobject]@{ Uid = $uid; Kind = ''; Parent = ''; FullName = ''; Assembly = ''; Namespace = ''; SourcePath = ''; Declaration = ''; IsExtensionMember = $false; IsExtensionBlockMember = $false }
     }
 
-    # DocFX lists only the constructors a class declares, and only the public and protected ones unless asked for the
-    # private members too. A public class that declares none, of any accessibility, has the one C# gives it: public, or
-    # protected in an abstract class.
-    function AddImplicitConstructors([hashtable]$api, [hashtable]$everything) {
-        $classesWithConstructors = @{}
-        $everything.Values | Where-Object Kind -eq 'Constructor' | ForEach-Object { $classesWithConstructors[$_.Parent] = $true }
-        $classesWithout = @($api.Values | Where-Object { $_.Kind -eq 'Class' -and (WithoutAttributes $_.Declaration) -notmatch '\bstatic\b[^:]*\bclass\b' -and -not $classesWithConstructors.ContainsKey($_.Uid) })
-        foreach ($class in $classesWithout) {
-            $accessibility = if ((WithoutAttributes $class.Declaration) -match '\babstract\b[^:]*\bclass\b') { 'protected' } else { 'public' }
-            $simpleName = (($class.FullName -replace '<[^<>]*>$', '') -split '\.')[-1]
-            $constructor = NewItem "$($class.Uid).#ctor"
-            $constructor.Kind = 'Constructor'; $constructor.Parent = $class.Uid; $constructor.Assembly = $class.Assembly; $constructor.Namespace = $class.Namespace
-            $constructor.Declaration = "$accessibility $simpleName() (implicit)"
-            $api[$constructor.Uid] = $constructor
-        }
-    }
-
-    # DocFX skips the members of C# 14 extension blocks: its pull request 10943 made it skip them rather than fail. So they are
-    # read from the built assemblies, by Internals/ExtensionBlockMembers.cs, and added as members of the static class that
-    # declares them, with a declaration such as extension(IScopeFactory @this) void ExecuteUnitOfWork(Action<IUnitOfWorkResolver> action).
-    # A static class DocFX doesn't list is added with them.
-    function AddExtensionBlockMembers([hashtable]$api, [string[]]$assemblies) {
-        $lines = & dotnet run --file (Join-Path $PSScriptRoot 'ExtensionBlockMembers.cs') -- @assemblies 2>&1
-        if ($LASTEXITCODE -ne 0) { throw "Reading the extension blocks of $($assemblies -join ', ') failed:`n$($lines -join "`n")" }
+    # DocFX lists declared constructors. Keep those declarations and add a missing parameterless constructor
+    # only when the class is in the public API and its assembly exposes that constructor.
+    # DocFX skips C# 14 extension blocks altogether, sometimes including their declaring static class.
+    function AddMembersFromAssemblies([hashtable]$api, [string[]]$assemblies) {
+        $lines = & dotnet run --file (Join-Path $PSScriptRoot 'PublicApiFromAssemblies.cs') -- @assemblies 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "Reading the public API of $($assemblies -join ', ') failed:`n$($lines -join "`n")" }
         foreach ($line in $lines) {
             $assembly, $classUid, $key, $kind, $declaration = "$line" -split "`t", 5
-            if (-not $api.ContainsKey($classUid)) {
+            $uid = "$classUid.$key"
+            $isExtension = $kind -ne 'Constructor'
+            if (-not $isExtension) {
+                $class = $api[$classUid]
+                if (!$class -or $class.Kind -ne 'Class' -or $class.Assembly -ne $assembly -or $api.ContainsKey($uid)) { continue }
+            } elseif (-not $api.ContainsKey($classUid)) {
                 $class = NewItem $classUid
                 $class.Kind = 'Class'; $class.FullName = $classUid; $class.Assembly = $assembly; $class.Namespace = $classUid -replace '\.[^.]+$', ''
                 $class.Declaration = "public static class $(($classUid -split '\.')[-1])"
                 $api[$classUid] = $class
             }
-            $member = NewItem "$classUid.$key"
+            $member = NewItem $uid
             $member.Kind = $kind; $member.Parent = $classUid; $member.Assembly = $assembly; $member.Namespace = $api[$classUid].Namespace
-            $member.Declaration = $declaration; $member.IsExtensionMember = $true; $member.IsExtensionBlockMember = $true
+            $member.Declaration = $declaration; $member.IsExtensionMember = $isExtension; $member.IsExtensionBlockMember = $isExtension
             $api[$member.Uid] = $member
         }
     }
-
-    # A declaration without the attributes in front of it, such as [Obsolete("...")].
-    function WithoutAttributes([string]$declaration) { $declaration -replace '^(\[(?:[^\]"]|"(?:[^"\\]|\\.)*")*\]\s*)+', '' }
 
     # The types and members a DocFX metadata file describes. It reads the few fields it needs line by line, which keeps
     # the command free of a YAML module.
