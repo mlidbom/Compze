@@ -12,7 +12,7 @@
       <RunAnalyzersDuringLiveAnalysis>False</RunAnalyzersDuringLiveAnalysis>
    </PropertyGroup>
    <ItemGroup>
-      <!-- PublicFeedsStandIn serves the public feeds the scenarios publish to. -->
+      <!-- GitHubStandIn serves GitHub's API to the scenarios, and LateAnsweringServer answers HttpReadRun's reads late. -->
       <FrameworkReference Include="Microsoft.AspNetCore.App" />
    </ItemGroup>
    <ItemGroup>

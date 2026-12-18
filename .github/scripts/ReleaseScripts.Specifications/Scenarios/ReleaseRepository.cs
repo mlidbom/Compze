@@ -4,26 +4,13 @@ namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>
 /// A git repository a scenario builds that releases packages, standing in for Compze's: <see cref="ScenarioRepository"/>. Its packages<br/>
-/// are laid out as Compze's are, each under <c>src</c> with its project file, which states its version, its changelog and its code.<br/>
-/// What the scenario publishes of it goes to the scenario's <see cref="PublicFeedsStandIn"/>, packed as Compze packs its packages.
+/// are laid out as Compze's are, each under <c>src</c> with its project file, which states its version, its changelog and its code.
 /// </summary>
 public abstract class ReleaseRepository : ScenarioGitRepository
 {
-   static readonly TimeSpan PackTimeout = TimeSpan.FromMinutes(1);
-   static readonly string PackScript = Path.Combine(AppContext.BaseDirectory, "ScenarioHarness", "Pack-ScenarioPackages.ps1");
-
    readonly Dictionary<string, ScenarioPackage> _packages = [];
 
-   /// <summary>Where it packs what it publishes, before publishing it: a folder of the scenario's, outside every repository.</summary>
-   readonly string _packingFolder;
-
-   private protected ReleaseRepository(string root, PublicFeedsStandIn publicFeeds, string packingFolder, params string[] excluded) : base(root, excluded)
-   {
-      PublicFeeds = publicFeeds;
-      _packingFolder = packingFolder;
-   }
-
-   private protected PublicFeedsStandIn PublicFeeds { get; }
+   private protected ReleaseRepository(string root, params string[] excluded) : base(root, excluded) {}
 
    /// <summary>The packages under <c>src</c>.</summary>
    public IReadOnlyCollection<ScenarioPackage> Packages => _packages.Values;
@@ -34,18 +21,6 @@ public abstract class ReleaseRepository : ScenarioGitRepository
       var package = new ScenarioPackage(this, id, version);
       _packages.Add(id, package);
       return package;
-   }
-
-   /// <summary>Publishes each package at its version, packed from the commit checked out, to the public feeds, and tags nothing.</summary>
-   public void Publish(params ScenarioPackage[] packages)
-   {
-      foreach(var package in packages) AssertIsCommitted(package);
-      var packed = Path.Combine(_packingFolder, $"packed-{Guid.NewGuid():N}");
-      ProgramRun.Of("pwsh", ["-NoProfile", "-NonInteractive", "-File", PackScript, "-RepositoryRoot", Root, "-OutputDirectory", packed, "-PackageId", string.Join(',', packages.Select(package => package.Id))],
-                    Root, PackTimeout)
-                .Succeeded($"Packing {string.Join(", ", packages.Select(package => package.Id))}");
-      foreach(var package in packages) PublicFeeds.Publish(package.Id, package.Version, File.ReadAllBytes(Path.Combine(packed, $"{package.Id}.{package.Version}.nupkg")));
-      Directory.Delete(packed, recursive: true);
    }
 
    /// <summary>A release is of what is committed: a scenario that releases a package it hasn't committed is a scenario's mistake.</summary>

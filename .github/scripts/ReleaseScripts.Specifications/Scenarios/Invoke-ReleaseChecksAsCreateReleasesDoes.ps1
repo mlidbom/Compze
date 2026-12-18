@@ -10,7 +10,7 @@ $PSStyle.OutputRendering = 'PlainText'
 
 & "$PSScriptRoot/Pack-ScenarioPackages.ps1" -RepositoryRoot (Get-Location).Path -OutputDirectory nupkgs
 try {
-    & ./.github/scripts/Invoke-ReleaseChecks.ps1 -StageDirectory release -Verbose -NoSummary *>&1 | ForEach-Object { "$_" }
+    & ./.github/scripts/Invoke-ReleaseChecks.ps1 -StageDirectory release -Verbose *>&1 | ForEach-Object { "$_" }
     exit $LASTEXITCODE
 } catch {
     "$_"

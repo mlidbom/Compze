@@ -147,7 +147,7 @@ on it, and asserts what it does. A change to these commands, or to the checks, g
   - With nothing to release, it says so
 
 - **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): which packages are new, and their changelog entries; it shows each new package's release notes
-  - `-NoBuild`, `-NoPack`, `-NoSummary`
+  - `-NoBuild`, `-NoPack`
   - Refuses, before anything else, while a Create Releases run hasn't finished publishing, as C-Prepare-Release and the release itself do
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
 

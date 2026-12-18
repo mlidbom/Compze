@@ -7,12 +7,9 @@
 # its release notes
 #
 # Sequence:
-#   1. Refuse while an earlier release hasn't finished publishing: a version with a release tag that neither public feed
-#      has, or one on a public feed with no release tag (lib/ReleaseSelection.ps1). What is published is what nuget.org or
-#      the shared feed has (lib/PublicFeeds.ps1), so a release needn't wait for nuget.org to serve the one before it.
-#   2. Detect which packages are new by checking for existing git tags ({PackageName}/v{Version})
-#   3. Validate that every new package has a CHANGELOG.md entry for its version
-#   4. Show each new package's release: its tag, at the commit built, and its changelog section, its release notes. With
+#   1. Detect which packages are new by checking for existing git tags ({PackageName}/v{Version})
+#   2. Validate that every new package has a CHANGELOG.md entry for its version
+#   3. Show each new package's release: its tag, at the commit built, and its changelog section, its release notes. With
 #      -StageDirectory, copy each new package's nupkg and snupkg there, with release.json, which names the commit built and
 #      the new packages with their release notes.
 #
@@ -25,7 +22,6 @@
 param(
     # Show each new package's tag and the files its release publishes too.
     [switch]$Verbose,
-    [switch]$NoSummary,
     [string]$StageDirectory
 )
 
@@ -39,8 +35,6 @@ $scriptDir = $PSScriptRoot
 . "$scriptDir/lib/ReleaseDetails.ps1"
 . "$scriptDir/lib/ReleaseSelection.ps1"
 . "$scriptDir/lib/GitHubReleases.ps1"
-. "$scriptDir/lib/PublicFeeds.ps1"
-. "$scriptDir/lib/SummaryReport.ps1"
 
 function ShowRelease($Package, [string]$NupkgsPath, [string]$Commit) {
     Write-Host "── $($Package.PackageName) v$($Package.Version) ──"
@@ -90,11 +84,4 @@ if ($newPackages.Count -eq 0) {
     Write-Host "$($newPackages.Count) package(s) in this release."
 }
 
-if (-not $NoSummary) {
-    $changelogMap = @{}
-    foreach ($pkg in $newPackages) {
-        $changelogMap[$pkg.PackageName] = $pkg.ChangelogContent
-    }
-    WriteSummaryReport $allPackages $changelogMap
-}
 exit 0

@@ -7,8 +7,7 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// <summary>
 /// The small throwaway git repository a scenario builds, laid out as Compze's: packages under <c>src</c>, each with its project file,<br/>
 /// its version and its changelog, release tags, and a copy of Compze's release scripts and DevScripts, which work on the repository<br/>
-/// they are in. What the scenario publishes goes to its own <see cref="PublicFeedsStandIn"/>, which the scripts read as the public<br/>
-/// feeds, and what they would read of GitHub's API, its own <see cref="GitHubStandIn"/>. A scenario may add a repository that uses<br/>
+/// they are in. What they would read of GitHub's API comes from the scenario's own <see cref="GitHubStandIn"/>. A scenario may add a repository that uses<br/>
 /// Compze's packages (<see cref="AddConsumerRepository"/>). <see cref="Dispose"/> cleans up the scenario's folder and the<br/>
 /// socket through which gh reaches <see cref="GitHubStandIn"/>.
 /// </summary>
@@ -28,17 +27,16 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// <summary>The folder holding this repository, <see cref="ScenarioGitRepository.Root"/>, and the scenario's other files.</summary>
    readonly string _scenarioFolder;
 
-   /// <summary>The temporary folder of the scripts the scenario runs, which holds what they keep there, and what the scenario packs before publishing it.</summary>
+   /// <summary>The temporary folder of the scripts the scenario runs, which holds what they keep there.</summary>
    readonly string _temporaryFolder;
 
    readonly GitHubStandIn _gitHub;
 
    public ScenarioRepository() : this(Path.Combine(Path.GetTempPath(), $"release-scripts-scenario-{Guid.NewGuid():N}"),
-                                      GitHubStandIn.NewApiSocketAddress(),
-                                      PublicFeedsStandIn.Start()) {}
+                                      GitHubStandIn.NewApiSocketAddress()) {}
 
-   ScenarioRepository(string scenarioFolder, UnixDomainSocketEndPoint gitHubSocket, PublicFeedsStandIn publicFeeds)
-      : base(Path.Combine(scenarioFolder, "Compze"), publicFeeds, Path.Combine(scenarioFolder, "Temp"),
+   ScenarioRepository(string scenarioFolder, UnixDomainSocketEndPoint gitHubSocket)
+      : base(Path.Combine(scenarioFolder, "Compze"),
              "/.github/scripts/*", "/DevScripts/", "/nupkgs/", "/release/", $"/{HarnessFolder}/")
    {
       _scenarioFolder = scenarioFolder;
@@ -54,20 +52,16 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    }
 
    /// <summary>
-   /// Releases the packages at the commit checked out, as Create Releases does: publishes each at its version, then tags the version,<br/>
+   /// Releases the packages at the commit checked out, as Create Releases does once the shared feed serves them: tags each version,<br/>
    /// <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>.
    /// </summary>
    public void Release(params ScenarioPackage[] packages)
    {
-      Publish(packages);
-      foreach(var package in packages) TagTheRelease(package);
-   }
-
-   /// <summary>Tags the package's version, <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>, at the commit checked out, and publishes nothing.</summary>
-   public void TagTheRelease(ScenarioPackage package)
-   {
-      AssertIsCommitted(package);
-      Git("tag", package.ReleaseTag);
+      foreach(var package in packages)
+      {
+         AssertIsCommitted(package);
+         Git("tag", package.ReleaseTag);
+      }
    }
 
    /// <summary>Adds a repository that uses Compze's packages, as Deskmancer does.</summary>
@@ -98,12 +92,9 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       return new CiRunsFirstJobs(commit, new ScriptRun(look), skipsItsTestJobs: outputs["found"] == "true", runToWaitFor, wait is null ? null : new ScriptRun(wait));
    }
 
-   /// <inheritdoc cref="PublicFeedsStandIn.AnswerTheNextReadOfEachFeedWithAServerError"/>
-   public void AnswerTheNextReadOfEachPublicFeedWithAServerError() => PublicFeeds.AnswerTheNextReadOfEachFeedWithAServerError();
-
    /// <summary>
    /// Packs every package and runs the release checks, as Create Releases' pack job does: <c>C-Pack -CI</c>, then<br/>
-   /// <c>Invoke-ReleaseChecks.ps1 -StageDirectory release -Verbose -NoSummary</c>.
+   /// <c>Invoke-ReleaseChecks.ps1 -StageDirectory release -Verbose</c>.
    /// </summary>
    public ReleaseChecksRun RunReleaseChecks()
    {
@@ -130,7 +121,6 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 
    public void Dispose()
    {
-      PublicFeeds.Dispose();
       _gitHub.Dispose();
       // Git writes its objects read-only, which Windows doesn't delete.
       foreach(var file in Directory.EnumerateFiles(_scenarioFolder, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
@@ -138,14 +128,13 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    }
 
    /// <summary>
-   /// Runs PowerShell in the repository with the scenario's stand-ins in place of the public feeds and GitHub, and with the scenario's<br/>
-   /// temporary folder as its own.
+   /// Runs PowerShell in the repository with the scenario's stand-in in place of GitHub, and with the scenario's temporary folder as<br/>
+   /// its own.
    /// </summary>
    ProgramRun RunPowerShell(IEnumerable<string> arguments, IReadOnlyDictionary<string, string>? environment = null) =>
       ProgramRun.Of("pwsh", ["-NoProfile", "-NonInteractive", ..arguments], Root, ScriptTimeout,
                     new Dictionary<string, string>
                     {
-                       [PublicFeedsStandIn.EnvironmentVariable] = PublicFeeds.Address,
                        ["TEMP"] = _temporaryFolder,
                        ["TMP"] = _temporaryFolder,
                        ["TMPDIR"] = _temporaryFolder
