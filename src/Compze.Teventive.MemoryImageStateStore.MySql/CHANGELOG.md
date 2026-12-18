@@ -4,11 +4,6 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MySql will be docu
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.65.0-alpha
-
-- Use `IAsyncDisposable.DisposeAsync` on the memory image state store's container. It awaits release of the tables'
-  database process lock. Synchronous container disposal now throws before disposal.
-
 ## 0.64.0-alpha
 
 - **Every Compze package now releases at one version, and requires the Compze packages it depends on at exactly that

@@ -4,10 +4,6 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.65.0-alpha
-
-- Releasing a database process lock now always awaits the keepalive loop before releasing its database session.
-
 ## 0.64.0-alpha
 
 - **Every Compze package now releases at one version, and requires the Compze packages it depends on at exactly that
