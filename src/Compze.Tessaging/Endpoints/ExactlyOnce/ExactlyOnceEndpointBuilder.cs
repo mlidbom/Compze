@@ -3,6 +3,7 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging._private.EndpointCatalog;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging._internal.SqlLayer;
@@ -66,8 +67,9 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// whose handlers all gave it up (<see cref="HandlingOrder.None"/>).</remarks>
    ///<remarks><paramref name="orderingPartitionOf"/> gets a tommand, or a tevent without its publisher's wrapper. It must answer the<br/>
    /// same for the same tessage for as long as the process runs, read nothing but the tessage, and not throw: the inbox calls it<br/>
-   /// once for each tessage, as the tessage takes its place in the handling order. Should it throw, the tessage keeps its place<br/>
-   /// among all the others, and each try of its handling fails with what was thrown. Handlers of different ordering partitions<br/>
+   /// once for each tessage, as the tessage takes its place in the handling order. Should it throw, it is broken, and the endpoint<br/>
+   /// stops, on a fatal failure (<see cref="IEndpoint.Stopped"/>). A tessage whose body the endpoint can't read isn't given to it:<br/>
+   /// it keeps its place among all the others, and is marked failed at its first try. Handlers of different ordering partitions<br/>
    /// run at the same time, so what they share in memory needs locking.</remarks>
    public ExactlyOnceEndpointBuilder PartitionTheHandlingOrderBy(Func<IAtLeastOnceTessage, OrderingPartitionId?> orderingPartitionOf)
    {
@@ -229,7 +231,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
                          Singleton.For<TommandAttemptRecorder>().CreatedBy((IIndependentLocalTypermediaNavigator navigator) =>
                             new TommandAttemptRecorder(navigator.Execute, navigator.ExecuteAsync)),
                          Singleton.For<RetryPolicy>().Instance(_retryPolicy ?? ExactlyOnce.RetryPolicy.Default),
-                         Singleton.For<OrderingPartitioner>().Instance(new OrderingPartitioner(_orderingPartitionOf)));
+                         Singleton.For<OrderingPartitioner>().CreatedBy((FatalFailures fatalFailures) => new OrderingPartitioner(_orderingPartitionOf, Configuration, fatalFailures)));
       _registerDomainDatabase!(Registrar);
       Registrar.Register(Registrar.IsRegistered<EndpointTableNumbering>()
                             ? Singleton.For<EndpointTableSet>().CreatedBy((EndpointTableNumbering numbering) => numbering.TableSetFor(Configuration))

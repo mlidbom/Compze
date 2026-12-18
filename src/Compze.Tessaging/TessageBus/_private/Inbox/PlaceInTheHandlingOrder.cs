@@ -8,19 +8,15 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 /// order they took their places in its line, and all others at the same time.</remarks>
 sealed class PlaceInTheHandlingOrder
 {
-   internal static readonly PlaceInTheHandlingOrder None = new(keepsAPlace: false, orderingPartition: null, failureToFindItsOrderingPartition: null);
-   internal static readonly PlaceInTheHandlingOrder InTheEndpointsOrder = new(keepsAPlace: true, orderingPartition: null, failureToFindItsOrderingPartition: null);
+   internal static readonly PlaceInTheHandlingOrder None = new(keepsAPlace: false, orderingPartition: null);
+   internal static readonly PlaceInTheHandlingOrder InTheEndpointsOrder = new(keepsAPlace: true, orderingPartition: null);
 
-   internal static PlaceInTheHandlingOrder InTheOrderingPartition(OrderingPartitionId partition) => new(keepsAPlace: true, partition, failureToFindItsOrderingPartition: null);
+   internal static PlaceInTheHandlingOrder InTheOrderingPartition(OrderingPartitionId partition) => new(keepsAPlace: true, partition);
 
-   ///<summary>The place of a tessage whose ordering partition couldn't be found: the endpoint's order, the most careful place.</summary>
-   internal static PlaceInTheHandlingOrder InTheEndpointsOrderHavingFailedToFindItsOrderingPartition(Exception failure) => new(keepsAPlace: true, orderingPartition: null, failure);
-
-   PlaceInTheHandlingOrder(bool keepsAPlace, OrderingPartitionId? orderingPartition, Exception? failureToFindItsOrderingPartition)
+   PlaceInTheHandlingOrder(bool keepsAPlace, OrderingPartitionId? orderingPartition)
    {
       KeepsAPlace = keepsAPlace;
       OrderingPartition = orderingPartition;
-      FailureToFindItsOrderingPartition = failureToFindItsOrderingPartition;
    }
 
    internal bool KeepsAPlace { get; }
@@ -30,11 +26,6 @@ sealed class PlaceInTheHandlingOrder
    internal OrderingPartitionId? OrderingPartition { get; }
 
    internal bool IsInTheEndpointsOrder => KeepsAPlace && OrderingPartition == null;
-
-   ///<summary>What kept the endpoint's ordering partitioner from naming the tessage's ordering partition: its body couldn't be read,<br/>
-   /// or the partitioner threw. Each try of the tessage's handling fails with this, as with what a handler throws, until the tessage<br/>
-   /// is marked failed.</summary>
-   internal Exception? FailureToFindItsOrderingPartition { get; }
 
    internal bool MustStayInOrderWith(PlaceInTheHandlingOrder other) =>
       KeepsAPlace && other.KeepsAPlace && (IsInTheEndpointsOrder || other.IsInTheEndpointsOrder || OrderingPartition.Equals(other.OrderingPartition));

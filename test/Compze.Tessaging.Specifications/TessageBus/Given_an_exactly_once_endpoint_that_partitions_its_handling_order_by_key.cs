@@ -5,6 +5,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Must;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.Tessaging.Specifications.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
@@ -20,7 +21,8 @@ namespace Compze.Tessaging.Specifications.TessageBus;
 ///<summary>An exactly-once endpoint that partitions its handling order by key: its ordering partitioner names a<br/>
 /// <see cref="KeyedStep"/>'s ordering partition by the step's key, and declines a step with no key, and every other tessage.<br/>
 /// Steps reach it from units of work of its own, and from another exactly-once endpoint. The specification can hold a step's<br/>
-/// handler until it lets it go, and fail the tries of a step's handling until it lets them succeed.</summary>
+/// handler until it lets it go, and fail the tries of a step's handling until it lets them succeed. The partitioner throws about<br/>
+/// a step of one key.</summary>
 public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handling_order_by_key : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
@@ -35,7 +37,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
    readonly ConcurrentDictionary<int, int> _tries = new();
    readonly ConcurrentDictionary<int, bool> _numbersWhoseHandlersAreHeld = new();
    readonly ConcurrentDictionary<int, bool> _numbersWhoseTriesFail = new();
-   readonly ConcurrentQueue<Type> _typesThePartitionerWasAskedAbout = new();
+   readonly ConcurrentQueue<IAtLeastOnceTessage> _tessagesThePartitionerWasAskedAbout = new();
 
    protected Given_an_exactly_once_endpoint_that_partitions_its_handling_order_by_key()
    {
@@ -60,9 +62,13 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
 
    protected int TriesOf(int number) => _tries.GetValueOrDefault(number);
 
-   protected IReadOnlyList<Type> TypesThePartitionerWasAskedAbout => [.. _typesThePartitionerWasAskedAbout];
+   protected IReadOnlyList<Type> TypesThePartitionerWasAskedAbout => [.. _tessagesThePartitionerWasAskedAbout.Select(it => it.GetType())];
+
+   protected IReadOnlyList<int> NumbersOfTheStepsThePartitionerWasAskedAbout => [.. _tessagesThePartitionerWasAskedAbout.OfType<INumberedTessage>().Select(it => it.Number)];
 
    protected TestingEndpointHost Host => _host;
+
+   protected IEndpoint Endpoint => _endpoint;
 
    protected void HoldTheHandlerOf(int number) => _numbersWhoseHandlersAreHeld[number] = true;
 
@@ -103,7 +109,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
 
    OrderingPartitionId? OrderingPartitionOf(IAtLeastOnceTessage tessage)
    {
-      _typesThePartitionerWasAskedAbout.Enqueue(tessage.GetType());
+      _tessagesThePartitionerWasAskedAbout.Enqueue(tessage);
       return tessage switch
       {
          KeyedStep { Key: TheKeyThePartitionerThrowsAbout } => throw new IntentionalFailureOfThePartitionerException(),
@@ -225,27 +231,73 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
       [PCT] public void the_step_of_its_key_after_it_is_handled() => HandledNumbers.Must().SequenceEqual([2]);
    }
 
-   public class when_the_partitioner_throws_about_a_step_and_the_endpoint_gives_up_on_it_at_once
+   public class when_the_other_endpoint_sends_a_step_the_partitioner_throws_about
       : Given_an_exactly_once_endpoint_that_partitions_its_handling_order_by_key
    {
-      HandlingFailure _failure = null!;
-
-      protected override RetryPolicy RetryPolicy => RetryPolicy.GiveUpAfter(TimeSpan.Zero);
+      AggregateException _fatalStop = null!;
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await SendInOneUnitOfWorkAsync(new KeyedStep(1, TheKeyThePartitionerThrowsAbout), new KeyedStep(2, "B"));
+         await SendFromTheOtherEndpointAsync(new KeyedStep(1, TheKeyThePartitionerThrowsAbout));
+         _fatalStop = await Host.AwaitFatalStopOfAsync(Endpoint);
+      }
+
+      //The other endpoint holds what it sent the stopped endpoint, so the endpoints don't come to rest.
+      protected override async Task DisposeAsyncInternal() => await Host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
+
+      [PCT] public void the_endpoint_stops_on_a_fatal_failure_caused_by_what_the_partitioner_threw() =>
+         _fatalStop.InnerExceptions[0].InnerException.Must().BeExactType<IntentionalFailureOfThePartitionerException>();
+
+      [PCT] public void the_steps_handler_never_runs() => TriesOf(1).Must().Be(0);
+   }
+
+   public class when_the_endpoint_sends_itself_a_step_the_partitioner_throws_about
+      : Given_an_exactly_once_endpoint_that_partitions_its_handling_order_by_key
+   {
+      Task _sending = null!;
+      AggregateException _fatalStop = null!;
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         _sending = SendInOneUnitOfWorkAsync(new KeyedStep(1, TheKeyThePartitionerThrowsAbout));
+         await _sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+         _fatalStop = await Host.AwaitFatalStopOfAsync(Endpoint);
+      }
+
+      //A stopped endpoint doesn't come to rest.
+      protected override async Task DisposeAsyncInternal() => await Host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
+
+      [PCT] public void the_unit_of_work_that_sends_it_fails() => _sending.IsFaulted.Must().BeTrue();
+
+      [PCT] public void the_endpoint_stops_on_a_fatal_failure_caused_by_what_the_partitioner_threw() =>
+         _fatalStop.InnerExceptions[0].InnerException.Must().BeExactType<IntentionalFailureOfThePartitionerException>();
+
+      [PCT] public void the_steps_handler_never_runs() => TriesOf(1).Must().Be(0);
+   }
+
+   public class when_the_other_endpoint_sends_a_step_whose_body_the_endpoint_cant_read_and_a_step_of_its_key_after_it
+      : Given_an_exactly_once_endpoint_that_partitions_its_handling_order_by_key
+   {
+      HandlingFailure _failure = null!;
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         await base.InitializeAsyncInternal();
+         await SendFromTheOtherEndpointAsync(KeyedStep.WhichNoEndpointCanDeserialize(1, "A"), new KeyedStep(2, "A"));
          _failure = await Host.AwaitHandlingFailureOfAsync<KeyedStep>();
          await AwaitHandledCountAsync(1);
       }
 
-      [PCT] public void the_step_is_marked_failed_with_what_the_partitioner_threw() =>
-         _failure.Exception.Must().BeExactType<IntentionalFailureOfThePartitionerException>();
+      [PCT] public void the_partitioner_is_asked_only_about_the_step_after_it() => NumbersOfTheStepsThePartitionerWasAskedAbout.Must().SequenceEqual([2]);
+
+      [PCT] public void the_step_is_marked_failed_with_the_failure_of_its_deserialization() =>
+         _failure.Exception.Must().BeExactType<IntentionalDeserializationFailureException>();
 
       [PCT] public void its_handler_never_runs() => TriesOf(1).Must().Be(0);
 
-      [PCT] public void the_step_after_it_is_handled() => HandledNumbers.Must().SequenceEqual([2]);
+      [PCT] public void the_step_of_its_key_after_it_is_handled() => HandledNumbers.Must().SequenceEqual([2]);
    }
 
    public class when_a_step_that_gives_up_its_place_and_a_keyed_step_are_sent

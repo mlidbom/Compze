@@ -1,5 +1,7 @@
+using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
@@ -9,31 +11,52 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 sealed class OrderingPartitioner
 {
    readonly Func<IAtLeastOnceTessage, OrderingPartitionId?>? _orderingPartitionOf;
+   readonly EndpointConfiguration _configuration;
+   readonly FatalFailures _fatalFailures;
 
    ///<param name="orderingPartitionOf">The function the endpoint declared, or null when it declared none.</param>
-   internal OrderingPartitioner(Func<IAtLeastOnceTessage, OrderingPartitionId?>? orderingPartitionOf) => _orderingPartitionOf = orderingPartitionOf;
+   ///<param name="configuration">The endpoint's.</param>
+   ///<param name="fatalFailures">The endpoint's, which a partitioner that throws is reported to.</param>
+   internal OrderingPartitioner(Func<IAtLeastOnceTessage, OrderingPartitionId?>? orderingPartitionOf, EndpointConfiguration configuration, FatalFailures fatalFailures)
+   {
+      _orderingPartitionOf = orderingPartitionOf;
+      _configuration = configuration;
+      _fatalFailures = fatalFailures;
+   }
 
    ///<summary>Where <paramref name="tessage"/>, which keeps its place in the handling order, keeps it: in the ordering partition the<br/>
    /// endpoint's partitioner names for it, or else in the endpoint's order.</summary>
    ///<remarks>The partitioner is asked about the tessage read from its body, which isn't kept: the tessage may wait long in the line,<br/>
-   /// and is read again when it is handled. A tessage whose body can't be read, or about which the partitioner throws, keeps its<br/>
-   /// place in the endpoint's order, the most careful place, and each try of its handling fails with what was thrown: see<br/>
-   /// <see cref="PlaceInTheHandlingOrder.FailureToFindItsOrderingPartition"/>.</remarks>
+   /// and is read again when it is handled. A tessage whose body can't be read isn't asked about: it keeps its place in the<br/>
+   /// endpoint's order, the most careful place, and its handling marks it failed, as in an endpoint that doesn't partition.<br/>
+   /// A partitioner that throws is broken, and stops the endpoint: see <see cref="TheOrderingPartitionOf"/>.</remarks>
    internal PlaceInTheHandlingOrder PlaceOf(TransportTessage.InComing tessage)
    {
-      if(_orderingPartitionOf == null) return PlaceInTheHandlingOrder.InTheEndpointsOrder;
+      if(_orderingPartitionOf == null || !tessage.TryReadApplicationTessageWithoutKeepingIt(out var applicationTessage)) return PlaceInTheHandlingOrder.InTheEndpointsOrder;
 
+      return TheOrderingPartitionOf((IAtLeastOnceTessage)applicationTessage, tessage) is {} partition
+                ? PlaceInTheHandlingOrder.InTheOrderingPartition(partition)
+                : PlaceInTheHandlingOrder.InTheEndpointsOrder;
+   }
+
+   ///<summary>What the endpoint's partitioner answers about <paramref name="applicationTessage"/>. The partitioner decides the handling<br/>
+   /// order of every tessage that keeps its place, so one that throws is broken: what it threw is reported as a fatal failure, which<br/>
+   /// stops the endpoint, and thrown.</summary>
+   OrderingPartitionId? TheOrderingPartitionOf(IAtLeastOnceTessage applicationTessage, TransportTessage.InComing tessage)
+   {
       try
       {
-         return _orderingPartitionOf((IAtLeastOnceTessage)tessage.ReadApplicationTessageWithoutKeepingIt()) is {} partition
-                   ? PlaceInTheHandlingOrder.InTheOrderingPartition(partition)
-                   : PlaceInTheHandlingOrder.InTheEndpointsOrder;
+         return _orderingPartitionOf!(applicationTessage);
       }
-#pragma warning disable CA1031 //Whatever kept the partition from being found fails each try of the tessage's handling: see PlaceInTheHandlingOrder.FailureToFindItsOrderingPartition.
-      catch(Exception failure)
-#pragma warning restore CA1031
+      catch(Exception partitionersFailure)
       {
-         return PlaceInTheHandlingOrder.InTheEndpointsOrderHavingFailedToFindItsOrderingPartition(failure);
+         var failure = new InvalidOperationException(
+            $"The ordering partitioner of the endpoint {_configuration.Name} threw about the tessage {tessage.TessageId} of the type {tessage.TessageTypeId.Type.FullName}, so the endpoint stops. "
+          + "The partitioner decides the order the endpoint handles its tessages in, and must answer for every tessage it is asked about: fix it, and start the endpoint again. "
+          + "A tessage that arrived waits in the inbox until then. One the endpoint sent itself was not sent: the unit of work that sent it rolled back.",
+            partitionersFailure);
+         _fatalFailures.Report(failure);
+         throw failure;
       }
    }
 }

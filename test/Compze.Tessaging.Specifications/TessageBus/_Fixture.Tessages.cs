@@ -1,4 +1,5 @@
 using Compze.Tessaging.TessageTypes;
+using Compze.Tessaging.Specifications.ExactlyOnce;
 
 namespace Compze.Tessaging.Specifications.TessageBus;
 
@@ -70,9 +71,13 @@ public class StepKeepingItsPlace : Remotable.ExactlyOnce.Tommand, INumberedTessa
 }
 
 ///<summary>A step of the ordering partitions' specifications: numbered in the order the specification sends it, with the key of<br/>
-/// the thing it concerns, which the endpoint's ordering partitioner names its partition by, or no key, which it declines.</summary>
+/// the thing it concerns, which the endpoint's ordering partitioner names its partition by, or no key, which it declines. One made<br/>
+/// by <see cref="WhichNoEndpointCanDeserialize"/> fails every deserialization, as a body that the receiving endpoint's version of<br/>
+/// the step's type can't read would.</summary>
 public class KeyedStep : Remotable.ExactlyOnce.Tommand, INumberedTessage
 {
+   bool _noEndpointCanDeserializeIt;
+
    // ReSharper disable once UnusedMember.Global Used by the serializer.
    public KeyedStep() {}
    public KeyedStep(int number, string? key)
@@ -81,10 +86,22 @@ public class KeyedStep : Remotable.ExactlyOnce.Tommand, INumberedTessage
       Key = key;
    }
 
+   ///<summary>A step numbered <paramref name="number"/>, of <paramref name="key"/>, that no endpoint can deserialize: each<br/>
+   /// deserialization fails with an <see cref="IntentionalDeserializationFailureException"/>.</summary>
+   public static KeyedStep WhichNoEndpointCanDeserialize(int number, string key) => new(number, key) { _noEndpointCanDeserializeIt = true };
+
    // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
    public int Number { get; set; }
    public string? Key { get; set; }
    // ReSharper restore PropertyCanBeMadeInitOnly.Global
+
+   ///<summary>Whether no endpoint can deserialize the step. Deserializing sets it, which is where such a step fails.</summary>
+   // ReSharper disable once UnusedMember.Global Used by the serializer.
+   public bool NoEndpointCanDeserializeIt
+   {
+      get => _noEndpointCanDeserializeIt;
+      set => _noEndpointCanDeserializeIt = value ? throw IntentionalDeserializationFailureException.OfATommandNoEndpointCanDeserialize() : value;
+   }
 }
 
 ///<summary>An exactly-once tommand whose handler, which isn't deferred, gives up its place in the handling order.</summary>

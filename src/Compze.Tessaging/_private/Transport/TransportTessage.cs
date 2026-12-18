@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Compze.Contracts;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
@@ -46,14 +47,38 @@ static class TransportTessage
          return _tessage;
       }
 
-      ///<summary>The application tessage, unwrapped for an exactly-once tevent, read from the body without keeping it, unless it was<br/>
+      ///<summary>Deserializes the tessage and keeps it, for its handlers (<see cref="DeserializeTessageAndCacheForNextCall"/>): what<br/>
+      /// that fails with, or null if it didn't.</summary>
+      internal Exception? TheFailureToDeserializeAndKeepIt() => TheFailureToRead(() => DeserializeTessageAndCacheForNextCall());
+
+      ///<summary>Reads the application tessage, unwrapped for an exactly-once tevent, from the body without keeping it, unless it was<br/>
       /// kept already: for one question about it, such as the inbox's ordering partitioner's, about a tessage that may wait long<br/>
-      /// before it is handled.</summary>
-      internal ITessage ReadApplicationTessageWithoutKeepingIt()
+      /// before it is handled. False when the body can't be read.</summary>
+      internal bool TryReadApplicationTessageWithoutKeepingIt([NotNullWhen(true)] out ITessage? applicationTessage)
       {
-         if(DeserializedApplicationTessage is {} kept) return kept;
-         var deserialized = Deserialized();
-         return deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper ? wrapper.Tevent : deserialized;
+         var read = DeserializedApplicationTessage;
+         if(read == null && TheFailureToRead(() => read = ApplicationTessageOf(Deserialized())) != null) read = null;
+         applicationTessage = read;
+         return read != null;
+      }
+
+      static ITessage ApplicationTessageOf(ITessage deserialized) => deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper ? wrapper.Tevent : deserialized;
+
+      ///<summary>What reading the tessage from its body with <paramref name="read"/> fails with, or null if it didn't: a body this<br/>
+      /// endpoint can't read, as after a deployment that changed the tessage's class, which no try of its handling can mend.</summary>
+      static Exception? TheFailureToRead(Action read)
+      {
+         try
+         {
+            read();
+            return null;
+         }
+#pragma warning disable CA1031 //Whatever deserializing the body fails with, the inbox marks the tessage failed with it: see HandlerExecutionTask.MarkFailedAtItsFirstTryAsync.
+         catch(Exception failure)
+#pragma warning restore CA1031
+         {
+            return failure;
+         }
       }
 
       ITessage Deserialized()

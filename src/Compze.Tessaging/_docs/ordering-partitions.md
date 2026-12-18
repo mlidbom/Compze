@@ -37,8 +37,10 @@ The partitioner answers an `OrderingPartitionId`, made from what the tessage con
   no input or output. The endpoint asks it once for each tessage, as the tessage takes its place in the order, and asks
   again after a restart. A new deployment of the endpoint may partition differently: nothing stored holds a partition.
 - **It sees a tommand, or a tevent as it was published,** without its publisher's wrapper.
-- **It doesn't throw.** If it does, the tessage keeps its place among all the others, and each try of its handling fails
-  with what it threw, until the endpoint marks it failed.
+- **It doesn't throw.** It decides the order the endpoint handles its tessages in, so one that throws is broken: the
+  endpoint stops, on a fatal failure that `IEndpoint.Stopped` reports. Fix it, and start the endpoint again. A tessage
+  whose body the endpoint can't read, as after a deployment that changed its class, isn't given to the partitioner: it
+  keeps its place among all the others, and is marked failed at its first try.
 
 ## Choosing the partition
 

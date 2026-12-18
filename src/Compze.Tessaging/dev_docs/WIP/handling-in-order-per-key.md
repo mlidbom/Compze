@@ -187,9 +187,14 @@ topic `239b86b159494c34bbd2c119f2d32b62`, 2026-12-14.
   out every waiting tessage's partition again, with the partitioner it has.
 - **It sees the tessage as the administration tevents show it:** a tommand, or a tevent without its publisher's
   wrapper. Each is an `IExactlyOnceTessage`.
-- **A partitioner that throws is treated as a handler that throws.** The tessage stays in the endpoint's order, the most
-  careful place, and each try of its handling fails with what the partitioner threw, until the tessage is marked
-  failed. A tessage whose body can't be read fails its tries the same way, as it does today.
+- **A partitioner that throws is broken, and stops the endpoint,** on a fatal failure, as an arriving tessage of a type
+  the endpoint doesn't map does. The partitioner decides the handling order of every tessage that keeps its place, so an
+  endpoint whose partitioner throws can't keep its order. Magnus, 2026-12-18, on
+  [Order per key: may the partitioner's catch-all stay?](cloyt:topic?id=7606e880cf1549bf93d3bd0a86b28257): "The
+  partitioner is a fundamental piece of how messages are handled in general. Such a piece is not allowed to throw. If it
+  does it is broken." The build first treated it as a handler that throws, each try failing with what it threw.
+- **A tessage whose body can't be read isn't given to the partitioner.** It keeps its place in the endpoint's order, the
+  most careful place, and its handling marks it failed at its first try, as since 0.57.1.
 
 ## How partitioned and unpartitioned tessages interleave
 
@@ -659,7 +664,10 @@ What the specifications would hold, through the public API alone, beside
 - **Marked failed:** the tessages of its partition behind it are then handled.
 - **The handlers' choices:** a tessage whose handlers all chose `HandlingOrder.None` isn't asked about, and a tevent
   one of whose handlers keeps its place is partitioned.
-- **A partitioner that throws:** the tessage's tries fail with what it threw, and it is marked failed.
+- **A partitioner that throws:** the endpoint stops on a fatal failure, whether the tessage arrived or the endpoint sent
+  it itself.
+- **A tessage whose body can't be read:** marked failed at its first try, and the tessage of its partition behind it is
+  handled.
 - **A tessage the endpoint sends itself:** partitioned as any other, and held up by one of its partition whose sender
   hasn't committed.
 - **A restart with partitions under way:** each partition's tessages are handled in the order they were admitted.

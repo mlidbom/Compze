@@ -11,7 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   each tessage that keeps its place in the handling order, such as the order a tevent concerns, or declines it with
   `null`. The endpoint handles a partition's tessages one at a time, in the order they arrived, and different partitions
   at the same time, up to 20 at once; one that keeps failing holds up only its own partition. A tessage the partitioner
-  declines keeps its place among all the others. An endpoint that declares no partitioner handles as before.
+  declines keeps its place among all the others. A partitioner that throws stops the endpoint, on a fatal failure. An
+  endpoint that declares no partitioner handles as before.
   - **What it gains, measured on a workstation with commits that wait for the disk:** with a handler that takes 20 ms, a
     receiver handles 390 to 890 tevents of 100 keys a second, by the database, against about 40 one at a time.
 

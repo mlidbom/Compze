@@ -178,17 +178,7 @@ partial class Inbox
             Exception? TheFailureToDeserializeIt()
             {
                Step.Began("deserializing it");
-               try
-               {
-                  TransportTessage.DeserializeTessageAndCacheForNextCall();
-                  return null;
-               }
-#pragma warning disable CA1031 //Whatever deserializing the body fails with, the tessage is marked failed with it: see MarkFailedAtItsFirstTryAsync.
-               catch(Exception exception)
-#pragma warning restore CA1031
-               {
-                  return exception;
-               }
+               return TransportTessage.TheFailureToDeserializeAndKeepIt();
             }
 
             ///<summary>Records <paramref name="failureNoTryCanMend"/> as the tessage's first failed try, and marks it failed: trying<br/>
@@ -210,9 +200,6 @@ partial class Inbox
             ///<returns>Null when the tessage was handled, or was not this execution's to handle; otherwise what the try failed with.</returns>
             async Task<Exception?> TryHandleAsync()
             {
-               //Its ordering partition wasn't found, so it kept its place in the endpoint's order, and its tries fail with why.
-               if(Place.FailureToFindItsOrderingPartition is {} failureToFindItsOrderingPartition) return failureToFindItsOrderingPartition;
-
                var claimed = true;
                try
                {
