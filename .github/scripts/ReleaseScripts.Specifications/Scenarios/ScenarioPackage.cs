@@ -53,13 +53,6 @@ public sealed partial class ScenarioPackage
    /// <summary>Writes <paramref name="lines"/> to the source file <paramref name="fileName"/> in the package's project folder: code of the package's, such as its public API.</summary>
    public void WriteSourceFile(string fileName, params string[] lines) => _repository.WriteFile($"{ProjectFolder}/{fileName}", lines);
 
-   /// <summary>Changes the package's documentation, in its <c>_docs</c> and <c>dev_docs</c> folders, which its package doesn't ship.</summary>
-   public void ChangeDocumentation()
-   {
-      _repository.WriteFile($"{ProjectFolder}/_docs/index.md", $"# {Id}", "", Guid.NewGuid().ToString());
-      _repository.WriteFile($"{ProjectFolder}/dev_docs/design.md", $"# The design of {Id}", "", Guid.NewGuid().ToString());
-   }
-
    /// <summary>Adds an entry to the top section of the package's changelog, the last one in it.</summary>
    public void AddChangelogEntry(string entry)
    {
@@ -85,48 +78,6 @@ public sealed partial class ScenarioPackage
 
    /// <summary>References <paramref name="package"/>'s project, which gives the package a dependency on it at the version that project states.</summary>
    public void ReferenceProjectOf(ScenarioPackage package) => AddItem(new XElement("ProjectReference", new XAttribute("Include", $@"..\{package.Id}\{package.Id}.csproj")));
-
-   /// <summary>References the package <paramref name="id"/> at <paramref name="version"/>, which a property may give, such as <c>$(CompzeThreadingVersion)</c>.</summary>
-   public void ReferencePackage(string id, string version) => AddItem(new XElement("PackageReference", new XAttribute("Include", id), new XAttribute("Version", version)));
-
-   /// <summary>References the package <paramref name="id"/> at <paramref name="version"/> with all its assets private: a dependency its package doesn't ship.</summary>
-   public void ReferencePackagePrivately(string id, string version) =>
-      AddItem(new XElement("PackageReference", new XAttribute("Include", id), new XAttribute("Version", version), new XAttribute("PrivateAssets", "all")));
-
-   /// <summary>
-   /// Adds a project of the package's own beside it that is no package, <c>src/&lt;PackageId&gt;.Analyzers</c>, stating no version, and<br/>
-   /// references it with all its assets private, as Compze.Teventive references its analyzers' project to pack them: a project its<br/>
-   /// package doesn't depend on.
-   /// </summary>
-   public void ReferencePrivatelyAProjectThatIsNoPackage()
-   {
-      var project = $"{Id}.Analyzers";
-      _repository.WriteFile($"{PrivatelyReferencedProjectFolder}/{project}.csproj",
-                            """<Project Sdk="Microsoft.NET.Sdk">""",
-                            "  <PropertyGroup>",
-                            "    <TargetFramework>netstandard2.0</TargetFramework>",
-                            "    <IsPackable>false</IsPackable>",
-                            "  </PropertyGroup>",
-                            "</Project>");
-      AddItem(new XElement("ProjectReference", new XAttribute("Include", $@"..\{project}\{project}.csproj"), new XAttribute("ReferenceOutputAssembly", "false"), new XAttribute("PrivateAssets", "all")));
-   }
-
-   /// <summary>The folder of the project that <see cref="ReferencePrivatelyAProjectThatIsNoPackage"/> adds, <c>src/&lt;PackageId&gt;.Analyzers</c>.</summary>
-   public string PrivatelyReferencedProjectFolder => $"src/{Id}.Analyzers";
-
-   /// <summary>
-   /// Changes the code of the project that <see cref="ReferencePrivatelyAProjectThatIsNoPackage"/> adds: a file the package ships, as<br/>
-   /// what that project builds is in the package itself, as Compze.Teventive's analyzers are.
-   /// </summary>
-   public void ChangeTheCodeOfTheProjectItReferencesPrivately() =>
-      _repository.WriteFile($"{PrivatelyReferencedProjectFolder}/Code.cs", $"public static class {Id.Replace('.', '_')}_Analyzers {{ public static string Revision => \"{Guid.NewGuid()}\"; }}");
-
-   /// <summary>Stops referencing <paramref name="id"/>, whether as a project or as a package.</summary>
-   public void StopReferencing(string id) =>
-      ChangeProject(project => project.Descendants()
-                                      .Where(item => item.Name == "PackageReference" && (string?)item.Attribute("Include") == id
-                                                  || item.Name == "ProjectReference" && Path.GetFileNameWithoutExtension(((string)item.Attribute("Include")!).Replace('\\', '/')) == id)
-                                      .Remove());
 
    /// <summary>Grants <paramref name="package"/> InternalsVisibleTo: it uses the internals of this package, so its package requires this one's exact version.</summary>
    public void GrantInternalsVisibleTo(ScenarioPackage package) => AddItem(new XElement("InternalsVisibleTo", new XAttribute("Include", package.Id)));

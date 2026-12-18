@@ -7,20 +7,17 @@
 # its release notes
 #
 # Sequence:
-#   1. Refuse when a package that the release doesn't release has shipped files that changed since its release tag, and the
-#      changes aren't acknowledged in AcknowledgedUnreleasedChanges.txt, or shipped dependencies that changed since that tag,
-#      such as a version that CompzePackagesFromOtherRepositories.props sets (lib/UnreleasedChanges.ps1)
-#   2. Refuse while an earlier release hasn't finished publishing: a version with a release tag that neither public feed
+#   1. Refuse while an earlier release hasn't finished publishing: a version with a release tag that neither public feed
 #      has, or one on a public feed with no release tag (lib/ReleaseSelection.ps1). What is published is what nuget.org or
 #      the shared feed has (lib/PublicFeeds.ps1), so a release needn't wait for nuget.org to serve the one before it.
-#   3. Detect which packages are new by checking for existing git tags ({PackageName}/v{Version})
-#   4. Validate that every new package has a CHANGELOG.md entry for its version, and that the entry states the dependency
+#   2. Detect which packages are new by checking for existing git tags ({PackageName}/v{Version})
+#   3. Validate that every new package has a CHANGELOG.md entry for its version, and that the entry states the dependency
 #      floors the version raises across a minor version over the previous published version (lib/DependencyFloors.ps1)
 #      and the exact-version dependencies it changes (lib/ExactVersionDependencies.ps1); and that the packages' exact-version
 #      dependencies hold: each requires an exact version of exactly the packages whose internals it uses, each of those
 #      versions is published by the release or is the newest published, and no package the release leaves behind uses the
 #      internals of one it publishes (lib/ExactVersionDependencies.ps1)
-#   5. Show each new package's release: its tag, at the commit built, and its changelog section, its release notes. With
+#   4. Show each new package's release: its tag, at the commit built, and its changelog section, its release notes. With
 #      -StageDirectory, copy each new package's nupkg and snupkg there, with release.json, which names the commit built and
 #      the new packages with their release notes.
 #
@@ -52,7 +49,6 @@ $scriptDir = $PSScriptRoot
 . "$scriptDir/lib/GitHubReleases.ps1"
 . "$scriptDir/lib/PublicFeeds.ps1"
 . "$scriptDir/lib/SummaryReport.ps1"
-. "$scriptDir/lib/UnreleasedChanges.ps1"
 
 function ShowRelease($Package, [string]$NupkgsPath, [string]$Commit) {
     Write-Host "── $($Package.PackageName) v$($Package.Version) ──"
@@ -67,13 +63,6 @@ function ShowRelease($Package, [string]$NupkgsPath, [string]$Commit) {
 }
 
 # ── Main ──
-
-$unacknowledgedUnreleasedChanges = @(GetUnacknowledgedUnreleasedChanges)
-if ($unacknowledgedUnreleasedChanges.Count -gt 0) {
-    Write-Host "`n::error::Unreleased changes: packages the release doesn't release changed since their release." -ForegroundColor Red
-    Write-Host (FormatUnreleasedChangesRefusal $unacknowledgedUnreleasedChanges) -ForegroundColor Red
-    exit 1
-}
 
 $nupkgsPath = "nupkgs"
 

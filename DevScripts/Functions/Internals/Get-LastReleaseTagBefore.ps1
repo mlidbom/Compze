@@ -5,10 +5,10 @@ function Get-LastReleaseTagBefore {
     A package's last release before a commit: the release tag, <PackageId>/v<Version>, of the release that the commit comes after
 
     .DESCRIPTION
-    The most recently created of the package's release tags that the commit's history holds, as
-    C-Get-PackagesChangedSinceTheirRelease finds a package's last release, leaving out a tag of the commit itself: the release
-    that the commit makes, once Create Releases has tagged it there, comes after nothing. So at a release's commit, before its
-    release or after it, it is the release before; at a commit after a release, it is that release.
+    The most recently created of the package's release tags that the commit's history holds, leaving out a tag of the
+    commit itself: the release that the commit makes, once Create Releases has tagged it there, comes after nothing. So at a
+    release's commit, before its release or after it, it is the release before; at a commit after a release, it is that
+    release.
 
     .PARAMETER PackageId
     The package, such as Compze.DependencyInjection.

@@ -36,13 +36,6 @@ public abstract class ReleaseRepository : ScenarioGitRepository
       return package;
    }
 
-   /// <summary>Removes the package's folder: the package leaves the repository, as Compze's DbPool and Threading did.</summary>
-   public void Remove(ScenarioPackage package)
-   {
-      Directory.Delete(Path.Combine(Root, package.ProjectFolder), recursive: true);
-      _packages.Remove(package.Id);
-   }
-
    /// <summary>Publishes each package at its version, packed from the commit checked out, to the public feeds, and tags nothing.</summary>
    public void Publish(params ScenarioPackage[] packages)
    {

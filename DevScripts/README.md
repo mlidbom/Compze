@@ -119,7 +119,7 @@ $encrypted = [Security.Cryptography.ProtectedData]::Protect(
 - `C-Verify-ReleaseCommit [-Branch <branch>]` verifies the pushed commit a release is to be made from: it starts full CI on the pushed branch, waits for that run, and reports the release gate's verdict on the pushed SHA and the warnings CI's builds reported, of which a release has none. `C-Verify-ReleaseCommit -RunId <id>` waits for a run already started, such as after an interrupted wait.
 - `C-Wait-ForReleaseToFinishPublishing [-RunId <id>]` waits for Create Releases to publish to the shared feed and create the GitHub releases. The default is the latest run on main.
 
-C-Prepare-Release, C-SimulateRelease, C-Acknowledge-UnreleasedChanges and the release checks
+C-Prepare-Release, C-SimulateRelease and the release checks
 (`.github/scripts/Invoke-ReleaseChecks.ps1`) are specified by scenarios: `.github/scripts/ReleaseScripts.Specifications`, which
 C-Test and CI run. Each builds a small throwaway repository with packages, versions, changelogs and release tags, runs a command
 on it, and asserts what it does. A change to these commands, or to the checks, gets its scenario there.
@@ -141,25 +141,15 @@ on it, and asserts what it does. A change to these commands, or to the checks, g
   - Default: the release at `HEAD`, searched in the main checkouts beside Compze's that reference one of the release's packages or a package that depends on one
   - `-Commit` (the release's commit, released already or not), `-Repositories` (the consumers to search), `-OutFile` (markdown)
 
-- **C-Get-PackagesChangedSinceTheirRelease** - Lists the packages whose shipped files or shipped dependencies changed since their last release tag, and those never released: for each, whether its version is bumped and its changelog changed since the tag, the files that changed, and the dependencies its nuspec would state differently, such as a version that `CompzePackagesFromOtherRepositories.props` sets (`.github/scripts/lib/ShippedDependencies.ps1`). For checking, before a release, that no package changed without changelog entries and a bump. File changes acknowledged in `.github/scripts/AcknowledgedUnreleasedChanges.txt` (see C-Acknowledge-UnreleasedChanges) aren't listed
-  - `-PackageId` to limit the list
-
-- **C-Acknowledge-UnreleasedChanges** `<PackageId>, ... -Reason '<why>'` - Records that packages' changes since their release ship nothing a consumer sees (comments only, build settings that produce the same result), so that a release may leave them at their released version, which C-Prepare-Release, C-SimulateRelease and the Create Releases workflow otherwise refuse
-  - Writes each package's line in `.github/scripts/AcknowledgedUnreleasedChanges.txt`: the package, HEAD's commit, and the reason. It lasts until the package is next released, since only the changes after that commit count. Commit the file with the release
-  - It covers changed files only: a changed shipped dependency always ships, and only a release clears it
-  - It only records: it prepares and checks nothing
-
 - **C-Prepare-Release** - Prepares the next release of every package whose changelog gained entries since its release: bumps its version (minor, or patch with `-Patch`), splits its changelog's top section into the new version's section and the released one, then packs and adds the lines stating the dependency floors the version raises across a minor version and the exact-version dependencies it changes
   - `-PackageId` to prepare only these packages
   - Refuses, changing nothing, while a Create Releases run hasn't finished publishing: its shared-feed and github-releases jobs take minutes, and until they're done the preparation would take that release's versions for its own (`.github/scripts/lib/ReleaseRunsStillPublishing.ps1`). So the next release's preparation can start the moment the preceding one is on main
-  - Refuses, changing nothing, when a package it doesn't prepare has shipped files or shipped dependencies that changed since its release tag: the release would leave it at its released version. The refusal names each package and its changed files and dependencies. Either give the package a changelog entry, so that it is prepared, or, when its changed files ship nothing a consumer sees (comments only, build settings that produce the same result), acknowledge them with C-Acknowledge-UnreleasedChanges. A changed dependency always ships: only a release clears it. Preparing a package's release removes its acknowledgement
-  - With nothing to release, it says so and refuses nothing
+  - With nothing to release, it says so
 
 - **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): which packages are new, their changelog entries and their dependencies; it shows each new package's release notes
   - `-NoBuild`, `-NoPack`, `-NoSummary`
   - Refuses a changelog section that misstates the dependency floors its version raises across a minor version or the exact-version dependencies it changes, and prints the line to write (`.github/scripts/lib/DependencyFloors.ps1` and `ExactVersionDependencies.ps1` say why)
   - Refuses, before anything else, while a Create Releases run hasn't finished publishing, as C-Prepare-Release and the release itself do
-  - Refuses, before packing, a package the release doesn't release whose shipped files changed since its release tag, unless the changes are acknowledged, or whose shipped dependencies changed since then, as C-Prepare-Release does; the Create Releases workflow refuses it too
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
 
 - **C-Clear-NuGetCache** - Removes this repository's packages from Compze's restore folder (`~/.nuget/compze-packages` by default). Use it before restoring a focused solution when a local pack reused a version. Ordinary C-Pack gives each build a timestamped version.

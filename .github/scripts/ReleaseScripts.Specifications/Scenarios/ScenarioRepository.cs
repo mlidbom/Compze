@@ -20,16 +20,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// <summary>The folder, in the repository, of what the scenarios add to run the scripts: not Compze's, and not committed.</summary>
    const string HarnessFolder = "scenario-harness";
 
-   /// <summary>The acknowledgements of unreleased changes, as in Compze, from the repository's root: each scenario's own, empty to begin with.</summary>
-   public const string AcknowledgedUnreleasedChangesFile = ".github/scripts/AcknowledgedUnreleasedChanges.txt";
-
-   /// <summary>
-   /// The build-wide file that sets <see cref="SetBuildWideProperty"/>'s properties, which Directory.Build.targets imports, as Compze's<br/>
-   /// sets the versions it takes of the packages other repositories release.
-   /// </summary>
-   const string BuildWidePropertiesFile = "CompzePackagesFromOtherRepositories.props";
-
-   /// <summary>Long enough for the release checks to evaluate the packages' projects with MSBuild.</summary>
+   /// <summary>Long enough for <c>C-Find-ConsumersTheReleaseMayBreak</c> to build the packages at two commits.</summary>
    static readonly TimeSpan ScriptTimeout = TimeSpan.FromMinutes(5);
 
    static readonly string FilesFromCompze = Path.Combine(AppContext.BaseDirectory, "ScenarioRepositoryFiles");
@@ -41,7 +32,6 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    readonly string _temporaryFolder;
 
    readonly GitHubStandIn _gitHub;
-   readonly SortedDictionary<string, string> _buildWideProperties = new(StringComparer.Ordinal);
 
    public ScenarioRepository() : this(Path.Combine(Path.GetTempPath(), $"release-scripts-scenario-{Guid.NewGuid():N}"),
                                       GitHubStandIn.NewApiSocketAddress(),
@@ -49,7 +39,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 
    ScenarioRepository(string scenarioFolder, UnixDomainSocketEndPoint gitHubSocket, PublicFeedsStandIn publicFeeds)
       : base(Path.Combine(scenarioFolder, "Compze"), publicFeeds, Path.Combine(scenarioFolder, "Temp"),
-             "/.github/scripts/*", $"!/{AcknowledgedUnreleasedChangesFile}", "/DevScripts/", "/nupkgs/", "/release/", $"/{HarnessFolder}/")
+             "/.github/scripts/*", "/DevScripts/", "/nupkgs/", "/release/", $"/{HarnessFolder}/")
    {
       _scenarioFolder = scenarioFolder;
       _temporaryFolder = Path.Combine(scenarioFolder, "Temp");
@@ -59,25 +49,9 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       CopyIn(Path.Combine(AppContext.BaseDirectory, "ScenarioHarness"), HarnessFolder);
 
       WriteFile("Directory.Build.props", "<Project>", "</Project>");
-      // As Compze's: the build-wide properties, such as the versions it takes of the packages other repositories release.
-      WriteFile("Directory.Build.targets", "<Project>", $"""  <Import Project="{BuildWidePropertiesFile}" />""", "</Project>");
-      WriteBuildWideProperties();
-      WriteFile(AcknowledgedUnreleasedChangesFile, "# Acknowledged unreleased changes: one line per package, <PackageId> <full commit id> <reason>.");
+      WriteFile("Directory.Build.targets", "<Project>", "</Project>");
       Commit("The repository");
    }
-
-   /// <summary>
-   /// Sets an MSBuild property for every project, in the build-wide file that Directory.Build.targets imports: such as<br/>
-   /// <c>CompzeDbPoolVersion</c>, which a project's <c>PackageReference</c> takes its version from, <c>$(CompzeDbPoolVersion)</c>.
-   /// </summary>
-   public void SetBuildWideProperty(string name, string value)
-   {
-      _buildWideProperties[name] = value;
-      WriteBuildWideProperties();
-   }
-
-   void WriteBuildWideProperties() =>
-      WriteFile(BuildWidePropertiesFile, ["<Project>", "  <PropertyGroup>", .._buildWideProperties.Select(property => $"    <{property.Key}>{property.Value}</{property.Key}>"), "  </PropertyGroup>", "</Project>"]);
 
    /// <summary>
    /// Releases the packages at the commit checked out, as Create Releases does: publishes each at its version, then tags the version,<br/>
@@ -144,10 +118,6 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// </summary>
    public ScriptRun RunDevScriptsCommand(string commandLine) =>
       new(RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine, "-StandIns", Path.Combine(HarnessFolder, "DevScriptsStandIns.ps1")]));
-
-   /// <summary>Acknowledges the package's changes since its release up to the commit checked out, with <c>C-Acknowledge-UnreleasedChanges</c>.</summary>
-   public void AcknowledgeUnreleasedChanges(ScenarioPackage package, string reason) =>
-      RunDevScriptsCommandThatMustSucceed($"C-Acknowledge-UnreleasedChanges {package.Id} -Reason '{reason}'");
 
    /// <summary>Prepares the release with <c>C-Prepare-Release</c>, as <see cref="RunDevScriptsCommand"/> runs it, and leaves its changes uncommitted.</summary>
    public void PrepareTheRelease() => RunDevScriptsCommandThatMustSucceed("C-Prepare-Release");

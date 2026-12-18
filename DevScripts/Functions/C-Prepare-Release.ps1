@@ -28,18 +28,9 @@ function C-Prepare-Release {
     release can't leave it behind. Its section holds what it gained, if anything, and the line naming its exact-version
     dependencies. It gets a patch bump when it gained nothing: its own code didn't change.
 
-    So before changing anything, it refuses, as C-SimulateRelease and the release do, when a package it doesn't prepare,
-    whose version has a release tag, ships something that changed since that tag: its shipped files, its project folder's
-    files but its CHANGELOG.md and its _docs and dev_docs folders, or its shipped dependencies, what its nuspec says it
-    depends on, such as a version that CompzePackagesFromOtherRepositories.props sets
-    (.github/scripts/lib/ShippedDependencies.ps1). The release would leave such a package at its released version, and a
-    package released beside it that needs what changed would fail against it. The refusal names each package and its
-    changed files and dependencies. Either give the package a changelog entry, so that it is prepared, or, when its changed
-    files ship nothing a consumer sees, acknowledge them with C-Acknowledge-UnreleasedChanges, then run this again. A
-    changed dependency always ships: only a release clears it. Preparing a package's release removes its acknowledgement,
-    which the release makes moot. With nothing to release, it reports that and refuses nothing.
+    With nothing to release, it reports that.
 
-    It also refuses, before changing anything, while a Create Releases run hasn't finished publishing: until its
+    It refuses, before changing anything, while a Create Releases run hasn't finished publishing: until its
     shared-feed and github-releases jobs are done, that release's versions are on no public feed or have no release tag,
     and the preparation would take them for this release's own. Create Releases and C-SimulateRelease refuse by the same
     check (.github/scripts/lib/ReleaseRunsStillPublishing.ps1). So the next release's preparation can start the moment the

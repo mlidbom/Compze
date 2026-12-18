@@ -51,21 +51,4 @@ public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<Scenar
             Outcome.PrintedLines.Must().Satisfy(lines => lines.Any(line => line.Contains("/nuget.org/", StringComparison.Ordinal) && line.EndsWith(" answered 503: trying again in 5 s.", StringComparison.Ordinal)));
       }
    }
-
-   public class and_the_released_package_changed_without_a_changelog_entry : When_C_SimulateRelease_runs
-   {
-      public and_the_released_package_changed_without_a_changelog_entry() => Given(repository =>
-      {
-         Library.ChangeCode();
-         repository.Commit("Change the library");
-      });
-
-      [XF] public void it_fails() => Outcome.ExitCode.Must().Be(1);
-
-      [XF] public void it_refuses_naming_the_package_and_its_changed_file() =>
-         Outcome.PrintedText.Must().Contain(ScriptRun.Lines("C-SimulateRelease refuses: What these packages ship changed since their release, and the release would leave them at their released version:",
-                                                            "  Compze.Library 1.0.0, released as Compze.Library/v1.0.0:",
-                                                            "    files changed since the release:",
-                                                            "      src/Compze.Library/Code.cs"));
-   }
 }

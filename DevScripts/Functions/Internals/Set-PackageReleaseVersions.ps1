@@ -10,16 +10,18 @@ function Set-PackageReleaseVersions {
 
     function Get-ReleasePackages {
         $tags = @(git -C $script:CompzeRoot tag --list '*/v*')
-        foreach ($package in GetPublishablePackagesUnderSrc) {
-            $folder = Join-Path $script:CompzeRoot $package.ProjectFolder
-            $changelog = Join-Path $folder 'CHANGELOG.md'
-            if (-not (Test-Path -LiteralPath $changelog)) { continue }
+        foreach ($folder in Get-ChildItem -Path $script:CompzeSrcRoot -Directory) {
+            $projectFile = Join-Path $folder.FullName "$($folder.Name).csproj"
+            $changelog = Join-Path $folder.FullName 'CHANGELOG.md'
+            if (-not (Test-Path -LiteralPath $projectFile) -or -not (Test-Path -LiteralPath $changelog)) { continue }
+            $version = [regex]::Match([System.IO.File]::ReadAllText($projectFile), '<Version>([^<]+)</Version>')
+            if (-not $version.Success -or $version.Groups[1].Value -eq '0.0.0-not-published-to-nuget') { continue }
             [PSCustomObject]@{
-                PackageId   = $package.PackageId
-                Version     = $package.Version
-                ProjectFile = Join-Path $folder "$($package.PackageId).csproj"
+                PackageId   = $folder.Name
+                Version     = $version.Groups[1].Value
+                ProjectFile = $projectFile
                 Changelog   = $changelog
-                IsReleased  = $tags -contains "$($package.PackageId)/v$($package.Version)"
+                IsReleased  = $tags -contains "$($folder.Name)/v$($version.Groups[1].Value)"
             }
         }
     }
@@ -104,7 +106,6 @@ function Set-PackageReleaseVersions {
     }
 
     . (Join-Path $script:CompzeRoot ".github/scripts/lib/ExactVersionDependencies.ps1")
-    . (Join-Path $script:CompzeRoot ".github/scripts/lib/UnreleasedChanges.ps1")
 
     $packages = @(Get-ReleasePackages)
     $alreadyAwaitingRelease = @(Get-PackagesAwaitingRelease $packages)
@@ -123,16 +124,12 @@ function Set-PackageReleaseVersions {
     $notPrepared = @($PatchPackageId | Where-Object { @($toPrepare | ForEach-Object { $_.Package.PackageId }) -notcontains $_ })
     if ($notPrepared.Count -gt 0) { throw "C-Prepare-Release refuses, and prepared nothing: -PatchPackageId names packages it doesn't prepare in this run: $($notPrepared -join ', ')." }
 
-    $unacknowledgedUnreleasedChanges = @(GetUnacknowledgedUnreleasedChanges -PackagesBeingPrepared @($toPrepare | ForEach-Object { $_.Package.PackageId }))
-    if ($unacknowledgedUnreleasedChanges.Count -gt 0) { throw "C-Prepare-Release refuses, and prepared nothing: $(FormatUnreleasedChangesRefusal $unacknowledgedUnreleasedChanges)" }
-
     $prepared = @(foreach ($preparation in $toPrepare) {
         $newVersion = Get-BumpedVersion $preparation.Package.Version -Patch:($Patch -or $preparation.Patch -or $PatchPackageId -contains $preparation.Package.PackageId)
         Split-ReleasedChangelogSection $preparation.Package $newVersion $preparation.GainedLines
         Set-ProjectVersion $preparation.Package $newVersion
         [PSCustomObject]@{ PackageId = $preparation.Package.PackageId; From = $preparation.Package.Version; To = $newVersion; Reason = $preparation.Reason }
     })
-    if ($prepared.Count -gt 0) { RemoveUnreleasedChangeAcknowledgements @($prepared | ForEach-Object { $_.PackageId }) }
     # Every version awaiting release gets its lines, also with -PackageId: a version prepared earlier that depends on a package
     # prepared now has a line naming that package's version, and the release checks every version's lines.
     $awaitingRelease = @(Get-PackagesAwaitingRelease (Get-ReleasePackages))
