@@ -1,6 +1,7 @@
 using Compze.Contracts;
 using System.Text.Json;
 using System.Reflection;
+using Compze.Abstractions;
 using Compze.Serialization.SystemTextJson._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive;
@@ -60,10 +61,32 @@ sealed class SerializationSamples : ISerializationSamples
       foreach(var sample in kept.Concat(newlyKept)) ReadBack(sample, findings);
       foreach(var unlisted in ClassesTheStoresKeep.In(_assembliesOfTheStoredClasses).Except(_listed.Select(it => it.Class)).OrderBy(it => it.FullName, StringComparer.Ordinal))
          findings.NoValueListedOf(unlisted);
+      foreach(var (listed, members) in MembersNoSampleHoldsAValueIn(kept.Concat(newlyKept))) findings.NoSampleHoldsAValueIn(listed, members);
       foreach(var sample in newlyKept) findings.Kept(sample);
 
       findings.AssertThereAreNone();
    }
+
+   ///<summary>For the values listed of each class, the members today's build writes of them that no sample of the class holds a value in,<br/>
+   /// kept or listed: a value listed must fill each, for a sample to guard it.</summary>
+   IEnumerable<(Sample Listed, IReadOnlyList<string> Members)> MembersNoSampleHoldsAValueIn(IEnumerable<Sample> kept)
+   {
+      var samplesOfEachClass = kept.Concat(_listed.Select(it => it.Sample)).ToLookup(it => (it.Kind, it.StoredAs));
+      foreach(var listedOfAClass in _listed.Select(it => it.Sample).GroupBy(it => (it.Kind, it.StoredAs)))
+      {
+         var holdingAValue = samplesOfEachClass[listedOfAClass.Key].SelectMany(it => MembersOf(it).HoldingAValue).ToHashSet(StringComparer.Ordinal);
+         var holdingNone = listedOfAClass.SelectMany(it => MembersOf(it).Written).Distinct(StringComparer.Ordinal)
+                                         .Where(it => !holdingAValue.Contains(it))
+                                         .Order(StringComparer.Ordinal)
+                                         .ToList();
+         if(holdingNone.Count > 0) yield return (listedOfAClass.First(), holdingNone);
+      }
+   }
+
+   StoredMembers MembersOf(Sample sample) => StoredMembers.Of(sample.Json, IsTheTypeIdOfANone);
+
+   bool IsTheTypeIdOfANone(string persisted) =>
+      _typeMap.TryGetId(persisted, out var typeId) && typeId.Type is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(Option<>.None);
 
    ///<summary>Keeps a sample of each listed value whose shape no sample of its type has, kept or listed before it, and returns them.</summary>
    IReadOnlyList<Sample> KeepASampleOfEachListedValueOfANewShape(IEnumerable<Sample> kept)

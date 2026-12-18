@@ -1,3 +1,4 @@
+using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -35,7 +36,7 @@ sealed class Cat : Animal, ISnapshotable<Cat, CatSnapshot>
 
    public Cat(TaggregateDependencies dependencies) : base(dependencies) {}
 
-   public CatSnapshot TakeSnapshot() => new(Id, Name, nickname: null, toys: [], livesLeft: 9);
+   public CatSnapshot TakeSnapshot() => new(Id, Name, nickname: null, collar: Option.None, toys: [], livesLeft: 9);
 
    public void RestoreFrom(CatSnapshot snapshot)
    {

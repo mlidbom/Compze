@@ -64,8 +64,8 @@ public interface ISerializationSamples
    ///<summary>Lists <paramref name="document"/> as the document db keeps it.</summary>
    ISerializationSamples Document(object document);
 
-   ///<summary>Asserts that every sample in the folder reads back with nothing lost, and that a value is listed of every class your stores<br/>
-   /// keep. First keeps a new sample of each value listed whose shape no sample of its type has: the same members holding values, nested<br/>
+   ///<summary>Asserts that every sample in the folder reads back with nothing lost, that a value is listed of every class your stores<br/>
+   /// keep, and that every member today's build writes of a class listed holds a value in a sample of the class. First keeps a new sample of each value listed whose shape no sample of its type has: the same members holding values, nested<br/>
    /// the same way, holding values of the same types. It then fails, listing the new samples, so that they are committed with the change<br/>
    /// that made them.</summary>
    ///<remarks>A sample reads back when its type is still known, by its type id or, for a snapshot, by its class's name; when it reads as<br/>
@@ -76,6 +76,8 @@ public interface ISerializationSamples
    ///<remarks>The classes your stores keep are, in the assemblies the samples were made for, those <c>declareTypes</c> declares or those<br/>
    /// named as the assemblies of the stored classes, the taggregates that are<br/>
    /// <see cref="ISnapshotable{TSelf,TSnapshot}"/>, the <see cref="IExactlyOnceTessage"/>s and the <see cref="ITaggregateTeventWithIdentity"/>s.</remarks>
+   ///<remarks>A member holds no value when it holds null, <see cref="Compze.Abstractions.Option{T}.None"/>, or an array with no items: a sample<br/>
+   /// guards only the members it holds values in. One sample of a class may leave a member without a value where another holds one.</remarks>
    ///<remarks>A sample is never written over: one that no longer reads back is fixed in the code, or deleted on purpose.</remarks>
    void AssertEachReadsBack();
 }

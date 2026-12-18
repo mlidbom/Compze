@@ -40,7 +40,7 @@ abstract class OrderTevent : TaggregateTeventWithIdentity, IOrderTevent
    }
 
    [UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] //Its members are read and written by Compze's serializer.
-   internal sealed class LineAdded(EntityId product, int quantity, decimal price) : OrderTevent, IOrderTevent.LineAdded
+   internal sealed class LineAdded(EntityId order, EntityId product, int quantity, decimal price) : OrderTevent(order), IOrderTevent.LineAdded
    {
       public EntityId Product { get; private set; } = product;
       public int Quantity { get; private set; } = quantity;

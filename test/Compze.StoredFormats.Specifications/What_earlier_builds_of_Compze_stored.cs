@@ -30,10 +30,21 @@ public class What_earlier_builds_of_Compze_stored
                                                                                       placedAt: new DateTimeOffset(2026, 12, 18, 19, 30, 0, TimeSpan.FromHours(1)),
                                                                                       total: 12.50m,
                                                                                       status: OrderStatus.Shipped))
+                           .Snapshot<Order, OrderSnapshot>("order", new OrderSnapshot(AnOrder,
+                                                                                      note: Option.None,
+                                                                                      coupon: "SPRING",
+                                                                                      tags: ["gift"],
+                                                                                      quantitiesByProduct: new Dictionary<EntityId, int> { [AProduct] = 1 },
+                                                                                      lines: [new OrderLine(AProduct, quantity: 1)],
+                                                                                      giftWrapped: InABox,
+                                                                                      reference: new OrderLine(ACustomer, quantity: 1),
+                                                                                      placedAt: new DateTimeOffset(2026, 12, 18, 19, 30, 0, TimeSpan.FromHours(1)),
+                                                                                      total: 6.25m,
+                                                                                      status: OrderStatus.Placed))
                            .Tevent<Order>(new OrderTevent.Placed(AnOrder, ACustomer))
-                           .Tevent<Order>(new OrderTevent.LineAdded(AProduct, quantity: 2, price: 6.25m))
+                           .Tevent<Order>(new OrderTevent.LineAdded(AnOrder, AProduct, quantity: 2, price: 6.25m))
                            .Tessage(new OrderTevent.Placed(AnOrder, ACustomer))
-                           .Tessage(new OrderTevent.LineAdded(AProduct, quantity: 2, price: 6.25m))
+                           .Tessage(new OrderTevent.LineAdded(AnOrder, AProduct, quantity: 2, price: 6.25m))
                            .Tessage(new ShipOrder(AnOrder, carrier: "Posten"))
                            .Document(new OrderSummary(AnOrder, total: 12.50m))
                            .AssertEachReadsBack();

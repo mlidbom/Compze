@@ -4,13 +4,14 @@ using Compze.Serialization.SystemTextJson._internal;
 namespace Compze.Serialization.SystemTextJson.Testing._private;
 
 ///<summary>What checking the samples of a folder found: samples that don't read back as they were stored, classes the stores keep with no<br/>
-/// value listed, and the samples kept new. Any of them fails the check, with a message listing them all.</summary>
+/// value listed, members no sample holds a value in, and the samples kept new. Any of them fails the check, with a message listing them all.</summary>
 sealed class Findings
 {
    readonly DirectoryInfo _folder;
    readonly List<string> _notRead = [];
    readonly List<string> _lost = [];
    readonly List<string> _notListed = [];
+   readonly List<string> _holdingNoValue = [];
    readonly List<string> _kept = [];
 
    internal Findings(DirectoryInfo folder) => _folder = folder;
@@ -26,17 +27,21 @@ sealed class Findings
 
    internal void NoValueListedOf(Type @class) => _notListed.Add(@class.FullName!);
 
+   internal void NoSampleHoldsAValueIn(Sample listed, IReadOnlyList<string> members) =>
+      _holdingNoValue.Add($"{listed.Kind} {(listed.Kind == StoredValueKind.Snapshot ? $"stored as {listed.StoredAs}" : $"written as a {listed.WrittenAs}")}: {string.Join(", ", members)}");
+
    internal void Kept(Sample sample) => _kept.Add(sample.ToString());
 
    ///<summary>Fails, listing everything found, if anything was.</summary>
    internal void AssertThereAreNone()
    {
-      if(_notRead.Count + _lost.Count + _notListed.Count + _kept.Count == 0) return;
+      if(_notRead.Count + _lost.Count + _notListed.Count + _holdingNoValue.Count + _kept.Count == 0) return;
 
       var message = new StringBuilder($"The serialization samples in {_folder.FullName}:");
       Section(message, "Don't read back:", _notRead);
       Section(message, "Lost when read back and written again:", _lost);
       Section(message, "Classes the stores keep, with no value listed, so that nothing guards what they store:", _notListed);
+      Section(message, "Members no sample holds a value in, so that nothing guards them. Give each a value in a value you list:", _holdingNoValue);
       Section(message, "Kept new, as no sample had the shape of a value listed. Commit them with the change that made them:", _kept);
       if(_notRead.Count + _lost.Count > 0)
          message.Append("\n\nA member renamed keeps its stored name with [JsonPropertyName(\"…\")] on its property. One removed on purpose is named, on its type, "

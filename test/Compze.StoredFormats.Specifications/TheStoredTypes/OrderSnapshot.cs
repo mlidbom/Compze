@@ -22,10 +22,10 @@ sealed class OrderSnapshot(
 {
    public EntityId Id { get; } = id;
 
-   ///<summary>A <see cref="Option{T}.Some"/>.</summary>
+   ///<summary>An <see cref="Option{T}"/>: <see cref="Option{T}.Some"/> in one sample and <see cref="Option{T}.None"/> in another.</summary>
    public Option<string> Note { get; } = note;
 
-   ///<summary>A <see cref="Option{T}.None"/>.</summary>
+   ///<summary>An <see cref="Option{T}"/>: <see cref="Option{T}.None"/> in one sample and <see cref="Option{T}.Some"/> in another.</summary>
    public Option<string> Coupon { get; } = coupon;
 
    public ImmutableValueEqualityList<string> Tags { get; } = tags;

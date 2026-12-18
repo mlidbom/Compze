@@ -19,10 +19,13 @@ public class Given_the_serialization_samples_of_a_consumers_stores : IDisposable
    ///<summary>The samples in the folder, of the types of the consumer's domain.</summary>
    protected ISerializationSamples TheSamples() => ISerializationSamples.In(SamplesFolder.FullName, types => types.MapTypesFromAssemblyContaining<FeedTheCat>());
 
-   ///<summary>The consumer's specification: lists a value of each class its stores keep, a cat's snapshot stored as <paramref name="catsStoredAs"/>,<br/>
-   /// with what <paramref name="listMore"/> lists, and checks the samples.</summary>
-   protected void TheCheck(string catsStoredAs = "cat", Func<ISerializationSamples, ISerializationSamples>? listMore = null) =>
-      (listMore ?? (it => it))(TheSamples().Snapshot<Cat, CatSnapshot>(catsStoredAs, new CatSnapshot(Tom, "Tom", nickname: null, toys: ["ball"], livesLeft: 9))
+   ///<summary>A snapshot of Tom, with a value in every member.</summary>
+   private protected static CatSnapshot TomsSnapshot { get; } = new(Tom, "Tom", nickname: "Tommy", collar: "red", toys: ["ball"], livesLeft: 9);
+
+   ///<summary>The consumer's specification: lists a value of each class its stores keep, <paramref name="cat"/>, or by default<br/>
+   /// <see cref="TomsSnapshot"/>, stored as <paramref name="catsStoredAs"/>, with what <paramref name="listMore"/> lists, and checks the samples.</summary>
+   private protected void TheCheck(string catsStoredAs = "cat", Func<ISerializationSamples, ISerializationSamples>? listMore = null, CatSnapshot? cat = null) =>
+      (listMore ?? (it => it))(TheSamples().Snapshot<Cat, CatSnapshot>(catsStoredAs, cat ?? TomsSnapshot)
                                            .Tevent<Cat>(new AnimalTevent.Born(Tom))
                                            .Tevent<Cat>(new AnimalTevent.Named("Tom"))
                                            .Tessage(new FeedTheCat(Tom, "fish"))
@@ -30,8 +33,8 @@ public class Given_the_serialization_samples_of_a_consumers_stores : IDisposable
         .AssertEachReadsBack();
 
    ///<summary>What the check fails with.</summary>
-   protected string TheFailureOfTheCheck(string catsStoredAs = "cat", Func<ISerializationSamples, ISerializationSamples>? listMore = null) =>
-      Invoking(() => TheCheck(catsStoredAs, listMore)).Must().Throw<Exception>().Which.Message;
+   private protected string TheFailureOfTheCheck(string catsStoredAs = "cat", Func<ISerializationSamples, ISerializationSamples>? listMore = null, CatSnapshot? cat = null) =>
+      Invoking(() => TheCheck(catsStoredAs, listMore, cat)).Must().Throw<Exception>().Which.Message;
 
    ///<summary>Each sample's file, by its path in the folder, without the hash of its shape: <c>Snapshots/cat</c>.</summary>
    protected IReadOnlyList<string> TheSamplesKept() =>

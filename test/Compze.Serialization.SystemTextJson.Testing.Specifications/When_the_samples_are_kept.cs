@@ -83,11 +83,13 @@ public class When_the_samples_are_kept : Given_the_serialization_samples_of_a_co
       readonly string _failure;
 
       public and_a_value_of_a_shape_no_sample_has_is_listed() =>
-         _failure = TheFailureOfTheCheck(listMore: it => it.Snapshot<Cat, CatSnapshot>("cat", new CatSnapshot(new(Guid.NewGuid()), "Felix", nickname: "Fe", toys: [], livesLeft: 7)));
+         _failure = TheFailureOfTheCheck(listMore: it => it.Snapshot<Cat, CatSnapshot>("cat", new CatSnapshot(new(Guid.NewGuid()), "Felix", nickname: null, collar: "blue", toys: [], livesLeft: 7)));
 
       [XF] public void it_keeps_a_sample_of_it_beside_the_one_kept() => TheSamplesKept().Count(it => it == "Snapshots/cat").Must().Be(2);
 
       [XF] public void the_check_fails_listing_that_sample_alone() => _failure.Must().Contain("Kept new").NotContain("Tessages/FeedTheCat.");
+
+      [XF] public void a_member_it_leaves_without_a_value_is_guarded_by_the_sample_kept_before() => _failure.Must().NotContain("Members no sample holds a value in");
    }
 
    static void RenameAStoredMember(JsonObject sample, string member, string renamed)
