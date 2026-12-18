@@ -1,4 +1,5 @@
 using Autofac;
+using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 
@@ -9,8 +10,11 @@ public sealed class AutofacContainer : DependencyInjectionContainer, IRootResolv
    readonly IContainer _container;
 
    internal AutofacContainer(IContainer container, IReadOnlyList<ComponentRegistration> registrations)
-      : base(registrations) =>
+      : base(registrations)
+   {
       _container = container;
+      DisposalRequirements = container.Resolve<DisposalRequirements>();
+   }
 
    protected override AutofacContainerBuilder CreateCloneContainerBuilder() => (AutofacContainerBuilder)base.CreateCloneContainerBuilder();
 
@@ -25,7 +29,7 @@ public sealed class AutofacContainer : DependencyInjectionContainer, IRootResolv
    {
       var lifetimeScope = _container.BeginLifetimeScope();
       var scopeResolver = lifetimeScope.Resolve<ScopeResolver>();
-      return new Scope(scopeResolver, lifetimeScope);
+      return new Scope<ILifetimeScope>(scopeResolver, lifetimeScope, lifetimeScope.Resolve<DisposalRequirements>());
    }
 
    IContainer IAutofacContainerInternals.Container => _container;
@@ -35,12 +39,4 @@ public sealed class AutofacContainer : DependencyInjectionContainer, IRootResolv
    protected override async ValueTask DisposeComponentsAsync() => await _container.DisposeAsync().caf();
 
    protected override ContainerBuilder CreateConcreteBuilder() => new AutofacContainerBuilder();
-
-   sealed class Scope(IScopeResolver scopeResolver, ILifetimeScope lifetimeScope) : IScope
-   {
-      readonly ILifetimeScope _lifetimeScope = lifetimeScope;
-      public IScopeResolver Resolver { get; } = scopeResolver;
-
-      public void Dispose() => _lifetimeScope.Dispose();
-   }
 }

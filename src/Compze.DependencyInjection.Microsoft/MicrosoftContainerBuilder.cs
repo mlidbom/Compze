@@ -1,3 +1,4 @@
+using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemBX.LinqBX;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,6 +22,7 @@ public sealed class MicrosoftContainerBuilder : ContainerBuilder, IMicrosoftBuil
          new(serviceType => ComponentSetExclusivityGuard.Resolve(serviceType, componentSetServiceTypes, serviceProvider.GetRequiredService),
              serviceType => ComponentSetExclusivityGuard.ResolveSet(serviceType, singularServiceTypes, resolvedServiceType => serviceProvider.GetServices(resolvedServiceType).Cast<object>()));
 
+      _services.AddScoped(_ => new DisposalRequirements());
       _services.AddScoped<ScopeResolver>(serviceProvider => new ScopeResolver(
          serviceType => ComponentSetExclusivityGuard.Resolve(serviceType, componentSetServiceTypes, serviceProvider.GetRequiredService),
          serviceType => ComponentSetExclusivityGuard.ResolveSet(serviceType, singularServiceTypes, resolvedServiceType => serviceProvider.GetServices(resolvedServiceType).Cast<object>())));
@@ -38,25 +40,17 @@ public sealed class MicrosoftContainerBuilder : ContainerBuilder, IMicrosoftBuil
          var firstServiceType = registration.ServiceTypes.First();
          var lifetime = registration.Lifestyle.AsServiceLifetime();
 
-         switch(registration.Lifestyle)
+         _services.Add(new ServiceDescriptor(firstServiceType, CreateComponent, lifetime));
+
+         object CreateComponent(IServiceProvider provider)
          {
-            case Lifestyle.Singleton:
-               _services.Add(new ServiceDescriptor(firstServiceType,
-                                                   serviceProvider => registration.InstantiationSpec.RunFactoryMethod(GuardedServiceResolver(serviceProvider)),
-                                                   lifetime));
-               break;
-            case Lifestyle.Scoped:
-               _services.Add(new ServiceDescriptor(firstServiceType,
-                                                   serviceProvider => registration.InstantiationSpec.RunFactoryMethod(serviceProvider.GetRequiredService<ScopeResolver>()),
-                                                   lifetime));
-               break;
-            case Lifestyle.TrackedTransient:
-               _services.Add(new ServiceDescriptor(firstServiceType,
-                                                   serviceProvider => registration.InstantiationSpec.RunFactoryMethod(GuardedServiceResolver(serviceProvider)),
-                                                   lifetime));
-               break;
-            default:
-               throw new ArgumentOutOfRangeException(nameof(registrations), registration.Lifestyle, $"Unsupported lifestyle: {registration.Lifestyle}");
+            IServiceResolver resolver = registration.Lifestyle == Lifestyle.Scoped
+                                           ? provider.GetRequiredService<ScopeResolver>()
+                                           : GuardedServiceResolver(provider);
+            var component = registration.InstantiationSpec.RunFactoryMethod(resolver);
+            if(component is IAsyncDisposable asyncOnly and not IDisposable)
+               provider.GetRequiredService<MicrosoftContainer>().RequirementsOf(provider).RequiresAsyncDisposal(asyncOnly);
+            return component;
          }
 
          // Microsoft DI 11 disposes a shared factory result once, even when several service types resolve it.

@@ -53,7 +53,8 @@ partial class Inbox
          internal async Task OpenTommandRunnerAsync(CancellationToken stopping)
          {
             if(!_roster.HasNonTransactionalHandlers) return;
-            using var scope = _scopeFactory.BeginScope();
+            var scope = _scopeFactory.BeginScope();
+            await using var _ = scope.caf();
             _tommandRunner = scope.Resolver.Resolve<NonTransactionalTommandRunner>();
             await _tommandRunner.OpenAsync(stopping).caf();
          }

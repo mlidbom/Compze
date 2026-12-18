@@ -122,6 +122,8 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
    ///<summary>The stops this container runs as the first step of its disposal: set by the <see cref="ContainerBuilder"/> that built it.</summary>
    internal StopsThatPrecedeDisposal StopsThatPrecedeDisposal { private get; set; } = null!;
 
+   internal DisposalRequirements DisposalRequirements { get; init; } = new();
+
    bool _disposalHasBegun;
 
    ///<summary>Disposes the container, as <see cref="IDependencyInjectionContainer"/> says. First, while it still begins scopes, it stops<br/>
@@ -132,6 +134,7 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
    public void Dispose()
    {
       if(_disposalHasBegun) return;
+      DisposalRequirements.AssertCanDisposeSynchronously();
       _disposalHasBegun = true;
 
       FailureGatherer.RunEach(BothTheStopAndTheDisposalOfTheComponentsFailed,

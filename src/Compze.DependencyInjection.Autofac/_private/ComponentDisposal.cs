@@ -1,4 +1,5 @@
 using Autofac;
+using Compze.DependencyInjection._internal;
 using Autofac.Core;
 using Compze.SystemBX;
 
@@ -27,9 +28,11 @@ sealed partial class ComponentDisposal : IDisposable, IAsyncDisposable
    readonly FailureGatherer _failures = new();
 
    ///<summary>Registers <see cref="ComponentDisposal"/> in <paramref name="containerBuilder"/>: one for each lifetime scope, which Autofac disposes.</summary>
-   internal static void RegisterIn(global::Autofac.ContainerBuilder containerBuilder) =>
-      containerBuilder.Register(_ => new ComponentDisposal())
-                      .InstancePerLifetimeScope();
+   internal static void RegisterIn(global::Autofac.ContainerBuilder containerBuilder)
+   {
+      containerBuilder.Register(_ => new ComponentDisposal()).InstancePerLifetimeScope();
+      containerBuilder.Register(_ => new DisposalRequirements()).InstancePerLifetimeScope();
+   }
 
    ///<summary>
    /// Disposes <paramref name="component"/>, if it is disposable, when the lifetime scope that <paramref name="componentContext"/><br/>
@@ -49,6 +52,7 @@ sealed partial class ComponentDisposal : IDisposable, IAsyncDisposable
             lifetimeScopesDisposer.AddInstanceForDisposal(new SynchronouslyDisposableRelease(disposable, componentDisposal));
             break;
          case IAsyncDisposable asyncDisposable:
+            componentContext.Resolve<DisposalRequirements>().RequiresAsyncDisposal(asyncDisposable);
             lifetimeScopesDisposer.AddInstanceForAsyncDisposal(new Release(asyncDisposable, componentDisposal));
             break;
       }

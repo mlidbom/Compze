@@ -1,5 +1,6 @@
 using Compze.DependencyInjection.Specifications.Infrastructure;
 using Compze.Must;
+using static Compze.Must.MustActions;
 
 
 namespace Compze.DependencyInjection.Specifications.Transient_lifestyle;
@@ -46,27 +47,25 @@ public class When_resolving_a_tracked_transient
       }
 
       [DependencyInjectionContainerMatrix]
-      public void async_disposable_only_instances_are_disposed_when_container_is_disposed()
+      public async Task synchronous_disposal_of_the_container_refuses_before_disposing_anything_and_async_disposal_still_works()
       {
-         AsyncOnlyDisposableService instance1;
-         AsyncOnlyDisposableService instance2;
+         var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
+         builder.Registrar.Register(TrackedTransient.For<IAsyncOnlyDisposableService>().CreatedBy(() => new AsyncOnlyDisposableService()),
+                                    TrackedTransient.For<IDisposableService>().CreatedBy(() => new DisposableService()));
 
-         {
-            var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
-            builder.Registrar.Register(TrackedTransient.For<IAsyncOnlyDisposableService>().CreatedBy(() => new AsyncOnlyDisposableService()));
+         var container = builder.Build();
+         var asyncOnly = (AsyncOnlyDisposableService)container.Resolve<IAsyncOnlyDisposableService>();
+         var last = (DisposableService)container.Resolve<IDisposableService>();
 
-            var container = builder.Build();
-            instance1 = (AsyncOnlyDisposableService)container.Resolve<IAsyncOnlyDisposableService>();
-            instance2 = (AsyncOnlyDisposableService)container.Resolve<IAsyncOnlyDisposableService>();
+         var failure = Invoking(container.Dispose).Must().Throw<InvalidOperationException>().Which;
+         failure.Message.Must().Contain(nameof(AsyncOnlyDisposableService));
+         failure.Message.Must().Contain(nameof(IAsyncDisposable.DisposeAsync));
+         asyncOnly.IsDisposed.Must().BeFalse();
+         last.IsDisposed.Must().BeFalse();
 
-            instance1.IsDisposed.Must().BeFalse();
-            instance2.IsDisposed.Must().BeFalse();
-
-            container.Dispose();
-         }
-
-         instance1.IsDisposed.Must().BeTrue();
-         instance2.IsDisposed.Must().BeTrue();
+         await container.DisposeAsync();
+         asyncOnly.IsDisposed.Must().BeTrue();
+         last.IsDisposed.Must().BeTrue();
       }
 
       [DependencyInjectionContainerMatrix]
@@ -159,27 +158,26 @@ public class When_resolving_a_tracked_transient
       }
 
       [DependencyInjectionContainerMatrix]
-      public void async_disposable_only_instances_are_disposed_when_scope_is_disposed()
+      public async Task synchronous_disposal_of_the_scope_refuses_before_disposing_anything_and_async_disposal_still_works()
       {
          var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
-         builder.Registrar.Register(TrackedTransient.For<IAsyncOnlyDisposableService>().CreatedBy(() => new AsyncOnlyDisposableService()));
+         builder.Registrar.Register(TrackedTransient.For<IAsyncOnlyDisposableService>().CreatedBy(() => new AsyncOnlyDisposableService()),
+                                    TrackedTransient.For<IDisposableService>().CreatedBy(() => new DisposableService()));
 
          using var container = builder.Build();
+         var scope = container.BeginScope();
+         var asyncOnly = (AsyncOnlyDisposableService)scope.Resolve<IAsyncOnlyDisposableService>();
+         var last = (DisposableService)scope.Resolve<IDisposableService>();
 
-         AsyncOnlyDisposableService instance1;
-         AsyncOnlyDisposableService instance2;
+         var failure = Invoking(scope.Dispose).Must().Throw<InvalidOperationException>().Which;
+         failure.Message.Must().Contain(nameof(AsyncOnlyDisposableService));
+         failure.Message.Must().Contain(nameof(IAsyncDisposable.DisposeAsync));
+         asyncOnly.IsDisposed.Must().BeFalse();
+         last.IsDisposed.Must().BeFalse();
 
-         {
-            using var scope = container.BeginScope();
-            instance1 = (AsyncOnlyDisposableService)scope.Resolve<IAsyncOnlyDisposableService>();
-            instance2 = (AsyncOnlyDisposableService)scope.Resolve<IAsyncOnlyDisposableService>();
-
-            instance1.IsDisposed.Must().BeFalse();
-            instance2.IsDisposed.Must().BeFalse();
-         }
-
-         instance1.IsDisposed.Must().BeTrue();
-         instance2.IsDisposed.Must().BeTrue();
+         await scope.DisposeAsync();
+         asyncOnly.IsDisposed.Must().BeTrue();
+         last.IsDisposed.Must().BeTrue();
       }
    }
 

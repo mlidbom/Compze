@@ -7,7 +7,7 @@ namespace Compze.DependencyInjection._private;
 ///<summary>One run of a unit of work by <see cref="IScopeFactoryUnitOfWorkRunner"/>: the <see cref="IScope"/> it runs in, and, when it<br/>
 /// begins the ambient transaction instead of joining one, its registration as the unit of work that began it, which<br/>
 /// <see cref="AmbientUnitOfWork"/> keeps. Both end with the run, after its transaction has committed or rolled back.</summary>
-sealed class RunOfAUnitOfWork : IDisposable
+sealed class RunOfAUnitOfWork : IDisposable, IAsyncDisposable
 {
    readonly IScope _scope;
    readonly bool _beginsTheTransaction;
@@ -33,5 +33,11 @@ sealed class RunOfAUnitOfWork : IDisposable
    {
       _registrationAsTheUnitOfWorkThatBeganIt?.Dispose();
       _scope.Dispose();
+   }
+
+   public ValueTask DisposeAsync()
+   {
+      _registrationAsTheUnitOfWorkThatBeganIt?.Dispose();
+      return _scope.DisposeAsync();
    }
 }

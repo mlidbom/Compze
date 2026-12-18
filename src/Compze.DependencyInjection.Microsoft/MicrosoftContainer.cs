@@ -1,4 +1,5 @@
 using Compze.Contracts;
+using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
@@ -41,23 +42,22 @@ public sealed class MicrosoftContainer : DependencyInjectionContainer, IRootReso
       var scope = _serviceProvider.CreateAsyncScope();
       var scopeResolver = scope.ServiceProvider.GetRequiredService<ScopeResolver>();
 
-      //todo:urgent: blocks on DisposeAsync. Decided 2026-11-14: a synchronous Dispose throws here instead, as
-      //   dev_docs/TODO/container-disposal-of-async-only-components.md says (Magnus, 2026-11-24).
-#pragma warning disable VSTHRD002 // A synchronous Dispose of a component that is only asynchronously disposable.
-      return new Scope(scopeResolver, () => scope.DisposeAsync().AsTask().GetAwaiter().GetResult());
-#pragma warning restore VSTHRD002
+      return new Scope<AsyncServiceScope>(scopeResolver, scope, scope.ServiceProvider.GetRequiredService<DisposalRequirements>());
    }
+
+   ///<summary>Microsoft DI runs a singleton factory on its root provider even when a scope asked for it. A transient<br/>
+   /// belongs to whichever provider ran its factory.</summary>
+   internal DisposalRequirements RequirementsOf(IServiceProvider provider) =>
+      ReferenceEquals(provider, _serviceProvider.GetRequiredService<IServiceProvider>())
+         ? DisposalRequirements
+         : provider.GetRequiredService<DisposalRequirements>();
 
    IKeyedServiceProvider IMicrosoftContainerInternals.ServiceProvider => _serviceProvider;
 
    protected override void DisposeComponents()
    {
       _isDisposed = true;
-      //todo:urgent: blocks on DisposeAsync. Decided 2026-11-14: a synchronous Dispose throws here instead, as
-      //   dev_docs/TODO/container-disposal-of-async-only-components.md says (Magnus, 2026-11-24).
-#pragma warning disable VSTHRD002 // A synchronous Dispose of a component that is only asynchronously disposable.
-      _serviceProvider.DisposeAsync().AsTask().GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
+      _serviceProvider.Dispose();
    }
 
    protected override async ValueTask DisposeComponentsAsync()
@@ -67,12 +67,4 @@ public sealed class MicrosoftContainer : DependencyInjectionContainer, IRootReso
    }
 
    protected override ContainerBuilder CreateConcreteBuilder() => new MicrosoftContainerBuilder();
-
-   sealed class Scope(IScopeResolver scopeResolver, Action onDispose) : IScope
-   {
-      readonly Action _onDispose = onDispose;
-      public IScopeResolver Resolver { get; } = scopeResolver;
-
-      public void Dispose() => _onDispose();
-   }
 }

@@ -38,14 +38,16 @@ public static class IScopeFactoryUnitOfWorkRunner
       /// the ambient transaction flows across the function's awaits, so the whole async execution commits or rolls back as one.</summary>
       public async Task<TResult> ExecuteUnitOfWorkAsync<TResult>([InstantHandle]Func<IUnitOfWorkResolver, Task<TResult>> function)
       {
-         using var run = new RunOfAUnitOfWork(@this);
+         var run = new RunOfAUnitOfWork(@this);
+         await using var _ = run.caf();
          return await TransactionScopeBX.ExecuteAsync(async () => await function(run.UnitOfWorkInItsTransaction()).caf()).caf();
       }
 
       ///<summary>Runs <paramref name="action"/> as its own unit of work — see <see cref="ExecuteUnitOfWorkAsync{TResult}"/>.</summary>
       public async Task ExecuteUnitOfWorkAsync([InstantHandle]Func<IUnitOfWorkResolver, Task> action)
       {
-         using var run = new RunOfAUnitOfWork(@this);
+         var run = new RunOfAUnitOfWork(@this);
+         await using var _ = run.caf();
          await TransactionScopeBX.ExecuteAsync(async () => await action(run.UnitOfWorkInItsTransaction()).caf()).caf();
       }
 
@@ -54,7 +56,8 @@ public static class IScopeFactoryUnitOfWorkRunner
       /// which handles a tessage in the transaction timeout its handler's registration chose.</summary>
       internal async Task ExecuteUnitOfWorkAsync([InstantHandle]Func<IUnitOfWorkResolver, Task> action, TimeSpan transactionTimeout)
       {
-         using var run = new RunOfAUnitOfWork(@this);
+         var run = new RunOfAUnitOfWork(@this);
+         await using var _ = run.caf();
          await TransactionScopeBX.ExecuteAsync(async () => await action(run.UnitOfWorkInItsTransaction()).caf(), transactionTimeout).caf();
       }
 
@@ -63,14 +66,16 @@ public static class IScopeFactoryUnitOfWorkRunner
       /// the function's awaits and is left as it is.</summary>
       public async Task<TResult> ExecuteInIsolatedScopeAsync<TResult>([InstantHandle]Func<IScopeResolver, Task<TResult>> function)
       {
-         using var scope = @this.BeginScope();
+         var scope = @this.BeginScope();
+         await using var _ = scope.caf();
          return await function(scope.Resolver).caf();
       }
 
       ///<summary>Runs <paramref name="action"/> in a fresh <see cref="IScope"/> with no transaction of its own — see <see cref="ExecuteInIsolatedScopeAsync{TResult}"/>.</summary>
       public async Task ExecuteInIsolatedScopeAsync([InstantHandle]Func<IScopeResolver, Task> action)
       {
-         using var scope = @this.BeginScope();
+         var scope = @this.BeginScope();
+         await using var _ = scope.caf();
          await action(scope.Resolver).caf();
       }
 

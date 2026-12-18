@@ -36,6 +36,12 @@ public interface IContainerBuilder
 /// dispose. Then it throws their failures: one as itself, several as an <see cref="AggregateException"/> of them in the order<br/>
 /// they occurred. An instance registered through <see cref="SingletonRegistrationWithoutInstantiationSpec{TService}.Instance"/> is not disposed.
 /// </remarks>
+/// <remarks>
+/// <see cref="IDisposable.Dispose"/> calls each component's <see cref="IDisposable.Dispose"/> on the calling thread. If a<br/>
+/// component created through <see cref="IComponentRegistrar"/> implements only <see cref="IAsyncDisposable"/>, it throws<br/>
+/// <see cref="InvalidOperationException"/> before disposing anything. Use <see cref="IAsyncDisposable.DisposeAsync"/> then.<br/>
+/// Asynchronous disposal prefers each component's asynchronous method and may continue on another thread.
+/// </remarks>
 public interface IDependencyInjectionContainer : IDisposable, IAsyncDisposable
 {
    IRootResolver RootResolver { get; }
@@ -161,13 +167,11 @@ public interface IUnitOfWorkResolver : IScopeResolver
    void OnCompleted(Action action);
 }
 
-///<summary>
-/// <para>>When resolved through <see cref="Resolver"/>> all services registered as <see cref="Lifestyle.Scoped"/> will resolve as the same exact instance, separate from the instance returned by any other <see cref="IScopeResolver"/></para>
-/// <para>Dispose will dispose All <see cref="Lifestyle.Scoped"/> or <see cref="Lifestyle.TrackedTransient"/> services resolved through <see cref="Resolver"/>,<br/>
-/// in the reverse order of their creation, even when some of them fail to dispose. Then it throws their failures, as disposing an<br/>
-/// <see cref="IDependencyInjectionContainer"/> does.</para>
-/// </summary>
-public interface IScope : IDisposable
+///<summary>Owns the scoped components and tracked transients created through <see cref="Resolver"/>. Disposes them in reverse<br/>
+/// creation order, with the same choice of synchronous or asynchronous disposal and handling of failures as<br/>
+/// <see cref="IDependencyInjectionContainer"/>. If any needs asynchronous disposal, <see cref="IDisposable.Dispose"/> throws<br/>
+/// <see cref="InvalidOperationException"/> before disposing anything. Use <see cref="IAsyncDisposable.DisposeAsync"/> then.</summary>
+public interface IScope : IDisposable, IAsyncDisposable
 {
    IScopeResolver Resolver { get; }
 }

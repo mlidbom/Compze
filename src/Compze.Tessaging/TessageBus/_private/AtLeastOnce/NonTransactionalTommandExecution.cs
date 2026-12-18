@@ -27,7 +27,8 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
    {
       stopping.ThrowIfCancellationRequested();
       var tommand = _tommand;
-      using var scope = _runner.Scopes.BeginScope();
+      var scope = _runner.Scopes.BeginScope();
+      await using var _ = scope.caf();
       var lifetime = new TommandTryLifetime(_runner.Clock, _registration.CancelTryAfter, stopping);
       try
       {
