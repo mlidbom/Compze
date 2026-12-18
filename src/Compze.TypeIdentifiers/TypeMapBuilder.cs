@@ -121,9 +121,6 @@ public sealed class TypeMapBuilder
                                                                                                .Select(it => it.Key),
                                              stablePublicKeyTokens: _stablePublicKeyTokens));
 
-   /// <summary>The assemblies declared so far, either way, besides Compze.SystemBX's, which every builder declares.</summary>
-   internal IReadOnlyCollection<Assembly> DeclaredAssemblies => [.._declaredStrategies.Keys.Where(it => it != SystemBXAssemblyTypeMapper.Assembly)];
-
    /// <summary>Records <paramref name="strategy"/> as this assembly's, and reports whether it is new — a repeat of the
    /// same declaration is a no-op, a contradicting one throws.</summary>
    bool DeclareStrategyFor(Assembly assembly, AssemblyTypeIdentityStrategy strategy)

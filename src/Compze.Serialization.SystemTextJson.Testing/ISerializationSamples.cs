@@ -15,7 +15,7 @@ namespace Compze.Serialization.SystemTextJson.Testing;
 ///<remarks>A specification lists a value of each shape your stores keep, and asserts that every sample reads back:<br/>
 /// <code>
 /// [Fact] public void What_earlier_builds_stored_reads_back() =&gt;
-///    ISerializationSamples.In("SerializationSamples", types =&gt; types.MapTypesFromAssemblyContaining&lt;VocabNote&gt;())
+///    ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly], types =&gt; types.MapTypesFromAssemblyContaining&lt;VocabNote&gt;())
 ///                         .Snapshot&lt;VocabNote, VocabSnapshot&gt;("vocab", AVocabWithEveryMemberSet())
 ///                         .Tevent&lt;User&gt;(new UserRegistered(userId, "someone@example.com"))
 ///                         .Tessage(new RenameVocab(vocabId, "to eat"))
@@ -23,21 +23,14 @@ namespace Compze.Serialization.SystemTextJson.Testing;
 /// </code></remarks>
 public interface ISerializationSamples
 {
-   ///<summary>The samples kept in <paramref name="folder"/>, beside the specification's source file, of values of the types that<br/>
-   /// <paramref name="declareTypes"/> declares, as your endpoint declares them.</summary>
-   ///<param name="folder">The folder of the samples, relative to the folder of the specification's source file.</param>
-   ///<param name="declareTypes">Declares the assemblies whose types the samples hold: Compze's own are declared for you.</param>
-   ///<param name="specificationFile">Leave it out: the compiler gives the path of the calling source file.</param>
-   static ISerializationSamples In(string folder, Func<TypeMapBuilder, TypeMapBuilder> declareTypes, [CallerFilePath] string specificationFile = "") =>
-      new _private.SerializationSamples(_private.TheSamplesFolder.Of(folder, specificationFile), declareTypes(new TypeMapBuilder()).DeclaredAssemblies, declareTypes);
-
    ///<summary>The samples kept in <paramref name="folder"/>, beside the specification's source file, of the classes your stores keep in<br/>
-   /// <paramref name="assembliesOfTheStoredClasses"/>, which need declare no type ids: as those of a consumer that stores only snapshots.</summary>
+   /// <paramref name="assembliesOfTheStoredClasses"/>.</summary>
    ///<param name="folder">The folder of the samples, relative to the folder of the specification's source file.</param>
    ///<param name="assembliesOfTheStoredClasses">The assemblies whose classes your stores keep: <see cref="AssertEachReadsBack"/> requires a<br/>
    /// value listed of each.</param>
-   ///<param name="declareTypes">Declares, as your endpoint declares them, the assemblies of the types the samples hold with a type id, such as<br/>
-   /// a value behind an interface. Compze's own are declared for you.</param>
+   ///<param name="declareTypes">Declares, as your endpoint declares them, the assemblies of the types the samples hold with a type id: a<br/>
+   /// tevent, a tessage, a document, and a value behind an interface. Compze's own are declared for you. A consumer whose stored values hold<br/>
+   /// no type of its own with a type id, such as one that stores only snapshots, leaves it out.</param>
    ///<param name="specificationFile">Leave it out: the compiler gives the path of the calling source file.</param>
    static ISerializationSamples In(string folder,
                                    IEnumerable<Assembly> assembliesOfTheStoredClasses,
@@ -73,8 +66,7 @@ public interface ISerializationSamples
    /// sample holds with a value, with an equal value. Member order, formatting, members the sample doesn't hold or holds as null, members<br/>
    /// only today's build writes and members the type names as removed with<br/>
    /// <see cref="Compze.Abstractions.Serialization.RemovedMembersAttribute"/> make no difference.</remarks>
-   ///<remarks>The classes your stores keep are, in the assemblies the samples were made for, those <c>declareTypes</c> declares or those<br/>
-   /// named as the assemblies of the stored classes, the taggregates that are<br/>
+   ///<remarks>The classes your stores keep are, in the assemblies of the stored classes, the taggregates that are<br/>
    /// <see cref="ISnapshotable{TSelf,TSnapshot}"/>, the <see cref="IExactlyOnceTessage"/>s and the <see cref="ITaggregateTeventWithIdentity"/>s.</remarks>
    ///<remarks>A member holds no value when it holds null, <see cref="Compze.Abstractions.Option{T}.None"/>, or an array with no items: a sample<br/>
    /// guards only the members it holds values in. One sample of a class may leave a member without a value where another holds one.</remarks>

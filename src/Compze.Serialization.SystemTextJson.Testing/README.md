@@ -11,7 +11,7 @@ keeping its stored name, a type id mapping removed, or a member that no longer g
 public class What_earlier_builds_stored_reads_back
 {
    [Fact] public void Every_sample_reads_back_with_nothing_lost() =>
-      ISerializationSamples.In("SerializationSamples", types => types.MapTypesFromAssemblyContaining<VocabNote>())
+      ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly], types => types.MapTypesFromAssemblyContaining<VocabNote>())
                            .Snapshot<VocabNote, VocabSnapshot>("vocab", AVocabWithEveryMemberSet())
                            .Tevent<User>(new UserRegistered(userId, "someone@example.com"))
                            .Tessage(new RenameVocab(vocabId, "to eat"))
@@ -20,10 +20,11 @@ public class What_earlier_builds_stored_reads_back
 }
 ```
 
-- **The types:** declare the assemblies your endpoint declares to its type map. Compze's own are declared for you. A
-  consumer whose stored classes declare no type ids, such as one that stores only snapshots, names their assemblies
-  instead: `ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly])`, with the type
-  declarations, if any, only of the values that carry a type id.
+- **The assemblies of the stored classes:** the check fails for each class your stores keep in them with no value listed.
+- **The types:** declare, as your endpoint declares them to its type map, the assemblies of what the samples hold with a
+  type id: tevents, tessages, documents, and values behind an interface. Compze's own are declared for you. A consumer
+  whose stored values hold no type of its own with a type id, such as one that stores only snapshots, leaves it out:
+  `ISerializationSamples.In("SerializationSamples", [typeof(VocabNote).Assembly])`.
 - **`Snapshot<TTaggregate, TSnapshot>`:** a taggregate's snapshot, as a memory image state store keeps it, under the
   name the store keeps the class by: the one `FolderOf` or `ClassNamed` gives it.
 - **`Tevent<TTaggregate>`:** a tevent, as the tevent store keeps it, wrapped as that taggregate class wraps the tevents it
@@ -42,7 +43,7 @@ Give each value something in every member: the check fails for a member that no 
    a sample that doesn't read, such as one holding a member its type no longer has, and for each member a sample holds
    with a value that doesn't come back equal, such as one that is now computed. Member order, formatting, members held
    as null, members only today's build writes, and members the type names as removed make no difference.
-3. **Fails for each class your stores keep with no value listed,** in the assemblies you declare, or name: the taggregates
+3. **Fails for each class your stores keep with no value listed,** in the assemblies of the stored classes: the taggregates
    that are `ISnapshotable<TSelf, TSnapshot>`, the `IExactlyOnceTessage`s and the `ITaggregateTeventWithIdentity`s.
 4. **Fails for each member that no sample of its class holds a value in,** naming it: a member that holds null,
    `Option<T>.None` or an array with no items guards nothing. One sample may leave a member empty where another of the

@@ -86,6 +86,22 @@ recommendation of entry 14, with its three changes), and `Tevent<TTaggregate>` (
   with a small consumer domain of its own, a cat. The NCrunch path isn't specified: it reads a process-wide environment
   variable.
 
+## After the first release: two changes (0.68.0-alpha)
+
+Magnus's word on the topics [Compze wish: serialization samples without a type map](cloyt:topic?id=6508a0f9475944a1aa4ff3b9b5e7779b)
+and [Compze wish: serialization samples of a whole endpoint, from its own declarations](cloyt:topic?id=7108f821f7374fefa55f8f910922da77),
+2026-12-18, from JAStudio's and Cloyt's adoption:
+
+- **`In` takes the assemblies of the stored classes,** and the type declarations only of what the samples hold with a
+  type id. The type map no longer decides where the check looks for the stored classes: doing both jobs made a consumer
+  that stores only snapshots declare a type id strategy its production doesn't make. The old `In(folder, declareTypes)`
+  is removed, at compze-owner-rep's recommendation.
+- **A stored member no sample of its class holds a value in fails the check,** named: null, `Option<T>.None` and an
+  array with no items hold no value. Across the samples of a class, not per sample. It found, at once, a tevent listed
+  without its order id in Compze's own samples.
+- **No value generator, in Compze or in a consumer's specifications.** Magnus: "There is nothing wrong with 800 lines of
+  trivial code that is trivial to maintain that gives us good reliable test coverage." Values are set by hand.
+
 ## Compze's own stored formats
 
 Magnus approved on the topic, 2026-12-18 (entry 22, "yes"): Compze's own specifications keep samples of what Compze decides of
