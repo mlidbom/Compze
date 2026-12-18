@@ -548,6 +548,12 @@ Tevents handled a second:
 - **How sure:** one short round each, on a machine doing other work; two rounds of the same kind differed by up to a
   third in the first measurements.
 
+**With commits that wait for the disk, as production's,** the performance fact `ExactlyOnceThroughputPerformanceTests.
+TenAtOnce_publish_exactly_once_tevents_of_100_keys_through_to_a_remote_handler_that_takes_20_ms_in_order_per_key...` measured,
+5 runs on each engine, 10:57 on machine-manager's go: medians of 392 a second on MySQL, 815 on PostgreSQL and 885 on SQL
+Server, the runs within 353 to 472, 778 to 845 and 860 to 906. Its limits are two thirds of those: 260, 540 and 590. The
+measuring rounds above were removed from the branch once recorded.
+
 
 ## Part 2, delivery per key, as far as the measurements judge it
 

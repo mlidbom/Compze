@@ -1,4 +1,5 @@
 using Compze.Internals.Testing;
+using Compze.Must;
 using Compze.Internals.Testing.Performance;
 using Compze.Internals.SystemBX;
 using Compze.SystemBX;
@@ -70,6 +71,12 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
    [PCT] public async Task A_backlog_published_in_one_unit_of_work_goes_through_to_a_remote_handler_that_gives_up_its_handling_order_after_its_commit_at_480_a_second_on_MySql_600_on_PgSql_and_340_on_MsSql() =>
       await RunABacklogAsync(atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 480, pgSql: 600, msSql: 340));
 
+   //Order per key is what a receiver whose handlers take time gains most from: handled one at a time, a handler that takes 20 ms gets
+   //through about 40 a second. Its limits are about two thirds of the medians of 5 runs on Magnus's workstation, 2026-12-18, against
+   //its own servers, durable as production's: 392 on MySql, 815 on PgSql and 885 on MsSql.
+   [PCT] public async Task TenAtOnce_publish_exactly_once_tevents_of_100_keys_through_to_a_remote_handler_that_takes_20_ms_in_order_per_key_at_260_a_second_on_MySql_540_on_PgSql_and_590_on_MsSql() =>
+      await RunInOrderPerKeyAsync(atLeastASecond: TestEnv.SqlLayer.ValueFor(mySql: 260, pgSql: 540, msSql: 590));
+
    ///<summary>How long the timed tessages take at exactly the fact's limit.</summary>
    const double SecondsTheLimitAllows = 0.5;
 
@@ -130,8 +137,41 @@ public class ExactlyOnceThroughputPerformanceTests : UniversalTestBase
       //ncrunch: no coverage start
    }
 
+   ///<summary>How many keys the tevents of a round of order per key are about, each published by one of ten units of work at once.</summary>
+   const int KeysOfARoundInOrderPerKey = 100;
+
+   ///<summary>How long the Receiver's handler waits in a round of order per key, as a handler that waits for something outside its<br/>
+   /// process does.</summary>
+   static readonly TimeSpan HandlerWorkOfARoundInOrderPerKey = TimeSpan.FromMilliseconds(20);
+
+   KeyedSenderAndReceiver? _keyedSenderAndReceiver;
+
+   ///<summary>Times the tevents that the limit, <paramref name="atLeastASecond"/>, allows <see cref="SecondsTheLimitAllows"/> for, and at<br/>
+   /// least two of each key, over <see cref="KeysOfARoundInOrderPerKey"/> keys, to a Receiver that partitions its handling order by<br/>
+   /// key and whose handler waits <see cref="HandlerWorkOfARoundInOrderPerKey"/>, after a warmup of one tevent of each key. Each<br/>
+   /// key's tevents must reach the handler in the order they were published.</summary>
+   async Task RunInOrderPerKeyAsync(int atLeastASecond)
+   {
+      var tevents = (int)Math.Ceiling(Math.Max(2 * KeysOfARoundInOrderPerKey, atLeastASecond * SecondsTheLimitAllows) / KeysOfARoundInOrderPerKey) * KeysOfARoundInOrderPerKey;
+      var pair = _keyedSenderAndReceiver = new KeyedSenderAndReceiver();
+      await pair.StartAsync();
+
+      //ncrunch: no coverage end
+
+      await pair.PublishAndAwaitTheirHandlingAsync(KeysOfARoundInOrderPerKey, KeysOfARoundInOrderPerKey, HandlerWorkOfARoundInOrderPerKey); //Warmup
+
+      var summary = await TimeAsserter.ExecuteAsync(() => pair.PublishAndAwaitTheirHandlingAsync(tevents, KeysOfARoundInOrderPerKey, HandlerWorkOfARoundInOrderPerKey),
+                                                    maxTotal: TimeSpan.FromSeconds((double)tevents / atLeastASecond),
+                                                    description: $"{tevents} exactly-once tevents of {KeysOfARoundInOrderPerKey} keys, ten units of work at once, through to a handler that takes {HandlerWorkOfARoundInOrderPerKey.TotalMilliseconds} ms, in order per key");
+      TestContext.Current.TestOutputHelper!.WriteLine($"Exactly-once tevents handled a second in order per key: {tevents / summary.Total.TotalSeconds:F0}, {tevents} in {summary.Total.TotalMilliseconds:F0} ms, the limit {atLeastASecond} a second");
+      pair.HandledOutOfTheirKeysOrder.Must().Be(0);
+
+      //ncrunch: no coverage start
+   }
+
    protected override async Task DisposeAsyncInternal()
    {
       foreach(var senderAndReceiver in _sendersAndReceivers) await senderAndReceiver.DisposeAsync();
+      if(_keyedSenderAndReceiver != null) await _keyedSenderAndReceiver.DisposeAsync();
    }
 }

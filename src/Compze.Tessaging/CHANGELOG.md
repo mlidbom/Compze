@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   `null`. The endpoint handles a partition's tessages one at a time, in the order they arrived, and different partitions
   at the same time, up to 20 at once; one that keeps failing holds up only its own partition. A tessage the partitioner
   declines keeps its place among all the others. An endpoint that declares no partitioner handles as before.
+  - **What it gains, measured on a workstation with commits that wait for the disk:** with a handler that takes 20 ms, a
+    receiver handles 390 to 890 tevents of 100 keys a second, by the database, against about 40 one at a time.
 - **Remote-call deadlines follow the clock in each container.** For a caller with a custom clock, use
   `RemoteCallDeadline.Seconds(30, clock)`, `Minutes(minutes, clock)` or `new RemoteCallDeadline(duration, clock)`.
   The original overloads use system time. A deadline still starts when created, and every navigation step shares it.
