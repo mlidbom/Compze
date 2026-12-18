@@ -10,8 +10,10 @@ Nothing of it is built on main, and nothing is built beyond a prototype without 
   only as far as the measurements show what limits a sender and receiver pair once part 1 is in place.
 - **The prototype,** enough to measure, is on the branch `in-order-per-key-prototype`.
 - **The measurements** are under "What it gains, measured", and what they say of part 2 under "Part 2".
-- **The decisions are Magnus's,** each on a topic of its own, listed at the end. Decision 1, where the key comes from,
-  is settled.
+- **The decisions are Magnus's,** each on a topic of its own, listed at the end. Decisions 1 and 2 are settled: where
+  the key comes from, and that a declined tessage keeps its place among them all.
+- **Offline ordering partitions,** added 2026-12-15, are the increment after order per key, built on it: under "Offline
+  ordering partitions".
 
 ## The headline
 
@@ -561,6 +563,281 @@ Not designed here, and nothing above stands in their way.
 - **Several partitioners,** asked in the order declared, for an endpoint composed of modules.
 - **The partitioner seeing a tevent's publisher,** through its wrapper.
 
+## Offline ordering partitions
+
+Added 2026-12-15, on Magnus's yes on topic `22e016eb8fc74777a2a08731cc9d460d` ("Hmmm. This feels sort of like something
+we could implement elegant support in compze for....."), his idea: an ordering partition can be declared offline, and its
+tessages then wait in the inbox, rather than being tried and failing. The increment after order per key, built on it.
+
+### The need
+
+An ordering partition whose tessages can't be handled for a while, for a reason the application knows and that isn't a
+failure. Its tessages should wait in the inbox, untried, and be handled in order once the reason has passed, while the
+other partitions go on.
+
+The first consumer is Cloyt (topic `33bf7a3a482c4ee1a6db779950448986`, entries 12 to 23):
+
+- **Every message to an aigent would be one exactly-once tommand to Cloyt's endpoint,** which holds the aigent as a
+  taggregate, and the endpoint's partitioner would put it in the aigent's partition.
+- **The aigent's harness run,** which the tommand's handler gives the message to, can be paused or gone for days while
+  the endpoint runs.
+- **Today Cloyt keeps waiting messages in rows of its own,** and a worker of its own delivers them when the run comes
+  back.
+
+What the inbox would do with such a tommand without offline partitions: try it, fail, and try it again on the retry
+schedule until the endpoint's retry policy gives up, 5 minutes by default, and mark it failed. Under
+`RetryPolicy.RetryForever` it would be tried every minute for as long as the run is paused, each try a failed try in the
+log and the administration tevents.
+
+### The model
+
+- **An ordering partition is online or offline.** Every partition is online until the application takes it offline.
+- **The inbox handles none of an offline partition's tessages.** It admits, deduplicates and stores them as any other,
+  and keeps them out of its line, in admission order: no tries, no waits to be tried again, no failed tries, and none of
+  the 20 it handles at once.
+- **A try under way when its partition goes offline runs to its end.** If it fails, its failed try is recorded and the
+  tessage is kept, at the head of its partition's tessages, untried until the partition is back online.
+- **Brought back online, the partition's tessages take their places at the end of the line, in admission order,** as a
+  tessage retried by an administrator does. So they're handled in their own order, after the tessages the line holds
+  then.
+- **The time a tessage is kept doesn't count toward its failing time,** so its retry policy measures only the time it
+  was tried and waited to be tried again.
+- **The offline state is the application's.** Compze stores nothing of it. A partition goes offline and comes back when
+  the application says so. A new process of the endpoint starts with every partition online, and the application takes
+  offline what it holds offline as the endpoint starts, before it handles anything.
+
+### A declined tessage and an offline partition
+
+Under decision 2, B, a declined tessage waits for every tessage ahead of it that keeps its place. Kept in the line, an
+offline partition's tessages would hold up every declined tessage behind them, and through it everything behind that,
+for as long as the partition is offline. For Cloyt, where some aigent is nearly always paused, that is the endpoint's
+whole order, nearly always.
+
+- **Out of the line while offline (chosen: Magnus "agreed", 2026-12-15).** A declined tessage doesn't wait for an offline partition's tessages:
+  they aren't in the line. Brought back online, they take their places behind it. What it gives up: the order between an
+  offline partition's tessages and the declined tessages admitted while they were kept. Within the partition, the order
+  is kept.
+- **In the line, and waited for.** B kept whole. The cost: one offline partition holds up every declined tessage, and so
+  the endpoint's whole order, until it is back. An endpoint with offline partitions would have to decline nothing, which
+  nothing checks.
+
+Why out of the line:
+
+- **The point of taking a partition offline is that the endpoint goes on without it.** A hold of the whole order, for
+  days, by a pause the application chose, is what the feature is there to prevent, and it would show as nothing but an
+  endpoint that stopped handling.
+- **A tessage that leaves the line already comes back this way:** one marked failed and retried by an administrator
+  takes its place at the end of the line, out of order with what was ahead of it (under "Marked failed" above).
+- **The partition's own order,** the order the consumer asked for in declaring it, is kept by construction.
+
+The strongest argument for keeping them in the line: B promises a declined tessage its order with every tessage that
+keeps its place, and offline adds an exception a consumer must know. A declined `PriceListReplaced` would be handled
+before the older tevents of an order whose partition is offline, which would then be priced by the new list.
+
+### The guarantee, walked through
+
+Everything under "The guarantee, walked through" above holds. Offline changes which tessages are in the line, under the
+coordinator's lock, and nothing else.
+
+- **Exactly once, delivery and admission: unchanged.** An offline partition's tessages are admitted and stored as any
+  other. The claim, the handler's work and the mark that it succeeded commit as one when they are handled.
+- **In order within a partition, by construction.** A partition's tessages are either all in the line or all kept out of
+  it. Taking it offline and bringing it back move all of them, in admission order, in one turn under the coordinator's
+  lock. A tessage of it admitted while it is offline is kept behind them. A try under way when it goes offline is its
+  oldest, and if it fails it is kept at their head.
+- **A partition goes offline during a handling.** The try runs to its end: committed, the tessage is handled; failed, its
+  failed try is recorded and it is kept. The try isn't cancelled, which would make it fail for a reason not its own. So a
+  handler can still run just after the application has taken its partition offline, and must cope with that: for Cloyt,
+  a harness run that went away during the handoff, which it must cope with anyway.
+- **A partition comes online during a handling.** Of an offline partition, at most one tessage executes: the try under
+  way when it went offline. Brought back, its kept tessages take their places in the line, and the line's rule holds
+  them until that try has ended, as it holds an online partition's tessages behind a try under way.
+- **A tessage waiting to be tried again when its partition goes offline.** Its wait ends, its failing clock stops, and it
+  is kept at the head of its partition's tessages. Brought back, it is tried when its turn comes, with no further wait.
+- **A restart while a partition is offline.** Nothing of offline is stored. The recovery scan enqueues every unhandled
+  row in admission order, as today. The application takes its offline partitions offline in the endpoint's `WhenClaimed`
+  work, which runs before the endpoint handles anything, and their tessages leave the line then. A failed try recorded
+  before the restart stays recorded, with its failing time.
+  - **What a restart can change** is the order that offline gave up: after a restart with the partition back online, the
+    scan enqueues its tessages and the declined tessages admitted while they were kept in admission order.
+  - **An application that doesn't take a partition offline again at start** has its tessages tried. They fail, and are
+    retried as any failing tessage until the retry policy gives up: visibly, in the log and the administration tevents.
+- **A tessage the endpoint sends itself, in an offline partition.** It has its place from its sender's transaction, as
+  today, and is kept with its partition: withdrawn if its sender rolls back, and handled once its sender has committed
+  and its partition is back.
+- **Marked failed, and retried by an administrator.** A retried tessage of an offline partition is kept behind its
+  partition's kept tessages, where it would have taken its place at the end of the line.
+- **A stop, and replacement topologies.** A stop leaves the kept tessages unhandled, as any waiting tessage. The next
+  process of the endpoint, or the one it is handed over to, is told what is offline by the application's `WhenClaimed`
+  work. A successor endpoint has partitions of its own.
+- **Kept tessages aren't in flight.** The tessages-in-flight tracker, which a testing host waits on to find its
+  endpoints at rest, is told the inbox is done with them as they leave the line, and of them again as they come back, as
+  for a scheduled tevent publication waiting for its time.
+- **What rests on an incidental atomicity: nothing new.** Taking offline, bringing online, the line and the kept
+  tessages change only under the coordinator's lock.
+
+### Many tessages kept, for long
+
+Today the line holds every tessage it is to handle, with its body, and once the tessage has been read, the tessage too. A
+partition offline for days with many tessages would hold them all in memory for days.
+
+- **A build keeps a tessage out of the line without its body:** its id, its sender, its type and its place among its
+  partition's tessages. Brought back online, the partition's bodies are read again from their rows, in admission order.
+- **That costs a read of the partition's rows** when it comes back, which for Cloyt is an aigent's waiting messages.
+- **The recovery scan reads every unhandled row with its body, as today,** and the partitioner reads each tessage. Those
+  of an offline partition drop their bodies as they leave the line. A scan of a deep backlog costs what it costs today.
+
+### What it asks of the consumer
+
+- **To hold the offline state, and tell Compze each change,** at each start included.
+- **A tessage that brings a partition back online must not be in it,** or it is never handled. For Cloyt, the tommand
+  that resumes an aigent isn't partitioned by that aigent.
+- **Its handlers to cope with a partition taken offline during a try.**
+- **To take a partition offline only for what retrying soon won't mend:** nothing brings it back but the application.
+
+### Cloyt's two cases
+
+agentharness-facades named the two cases it judges the design by, on topic `22e016eb8fc74777a2a08731cc9d460d`, entry 6.
+Both hold with the design as it stands.
+
+**An aigent paused on Friday and resumed on Monday.**
+
+- **The partition is the delivery to the aigent's harness, not everything about the aigent.** The partitioner puts the
+  tommands that give an aigent a message in its delivery partition. Resume, End and the like are declined, or given
+  `HandlingOrder.None`, or a partition of their own.
+- **Friday's sender learns at once that Cloyt kept the message:** its send commits with its unit of work, whatever the
+  partition's state. Taking a partition offline changes nothing in delivery and admission.
+- **Monday's Resume runs while Friday's message is kept,** since it isn't in the delivery partition. Declined, it doesn't
+  wait for the kept tessages if Magnus answers decision 5 as recommended. Otherwise it must be `HandlingOrder.None` or in
+  a partition of its own, which never wait for another partition. Resume brings the delivery partition back online once
+  its unit of work has committed, and Friday's message is the first handled.
+- **End, with messages still kept:** the application brings the partition back online, and the handlers, finding the
+  aigent ended, settle each message by what Cloyt knows of it (agentharness-facades, entry 10): one never given to the
+  harness is refused; one whose receipt proves it was taken is settled without a notice; one given and whose receipt
+  stays inconclusive is told to its sender as one that may not have reached the aigent. Each is then handled, so none is
+  given again. Compze never settles a kept tessage any other way.
+
+**The harness takes A, and its answer is lost.**
+
+- **A's try fails, as a try whose outcome is unknown:** its handler's unit of work rolls back, A stays unhandled at the
+  head of its partition with its failed try recorded, and B waits behind it. Other partitions go on.
+- **Its next try asks the harness whether it took A** before giving it again: Cloyt's receipt check, which makes the
+  handoff idempotent, as with any outside work in a transactional handler.
+- **Nothing is held open between two tries:** no transaction, no handler, and, since Compze.Tessaging 0.52.3-alpha, none
+  of the 20 tries the inbox runs at once. Across a restart, the recovery scan enqueues A ahead of B, as their rows were
+  admitted.
+- **When the receipt can't be checked until the run comes back,** Cloyt takes the partition offline, in A's try or
+  elsewhere: A is kept at its partition's head, untried, with B behind it, until the partition is back.
+- **What keeps A ahead of B is A staying unhandled:** if the endpoint's retry policy gives up on A, A is marked failed
+  and B goes on. An endpoint for which that must never happen declares `RetryPolicy.RetryForever`, or takes the partition
+  offline before the policy gives up.
+- **A try holds a transaction while it runs,** the handoff included, until the handler's transaction times out. Compze's
+  handlers for outside work that run after a short committed claim, the non-transactional at-least-once ones, keep no
+  place in any order today, so they can't serve here. Cloyt's delivery step is such a handler today: the next section.
+
+### An at-least-once tommand keeping its place in its partition
+
+Not designed before agentharness-facades asked for it (entry 10): a handler whose outside work runs after a short
+committed claim, holding no transaction while it runs, that keeps its place at the head of its partition. So a harness
+call that stalls holds no transaction, and still holds up the tommands behind it.
+
+**What Cloyt has meanwhile,** on its waiting-messages branch at c91d0458b1: the fact
+`When_ordinary_messages_are_offered_to_an_aigent.two_offers_wait_while_paused_and_reach_the_resumed_conversation_once_in_order_after_handover`
+offers two messages to a paused aigent through Cloyt's tapi, hands the endpoint over, resumes the aigent, and reads from
+the Codex double's transcript that both reached it once, in order. Its builder confirms that an at-least-once tommand
+keeping its place at its partition's head would replace its own choice of the next row to deliver and its deferral
+timer. What stays Cloyt's: the offer's immediate outcome, the domain reason a message waits, and the harness's receipt.
+
+**What it is today.** A tommand of a non-transactional at-least-once handler (`RegisterNonTransactionalAtLeastOnceTommandHandlers`)
+never keeps a place in the order. Its try claims it in a unit of work that commits, runs the outside work with no
+transaction held, and records the outcome in another, as its registration's `TommandExecutionPolicy` says. Between two
+tries it leaves the line, as a scheduled tevent publication does, and takes a new place when it is due.
+
+**What keeping its place would take:**
+
+- **Its registration chooses whether it keeps its place,** with a `HandlingOrder` on its `TommandExecutionPolicy`, as a
+  transactional handler's registration does. `None` by default, as today: declaring a partitioner then changes no
+  existing at-least-once handler.
+- **The partitioner is asked about it,** so it takes every tessage that keeps its place: an `IAtLeastOnceTessage`, of
+  which `IExactlyOnceTessage` and `IAtLeastOnceTommand` are both kinds, in place of `IExactlyOnceTessage`.
+- **It holds its partition's place from its dispatch until it is handled or marked failed,** its waits between tries
+  included, as a transactional tessage does since Compze.Tessaging 0.52.3-alpha: it no longer leaves the line between
+  tries. A declined one holds the endpoint's order as a declined transactional one does.
+- **Its tries count against its registration's `MaximumConcurrentTries`,** and its waits against nothing, as today.
+
+**The guarantee, walked through:**
+
+- **In order within the partition: by the same rule of the line.** What changes is which tessages keep a place, not how
+  the line decides: a partition's tessage is dispatched only when none of its partition is ahead of it or executes.
+- **A harness call that stalls:** its registration's `CancelTryAfter` cancels the try, its failure is recorded, and its
+  retry policy decides. Meanwhile no transaction is held, and the tommands behind it in its partition wait.
+- **A restart during a try:** the tommand's inbox row is unhandled, so the recovery scan enqueues it in admission order,
+  ahead of the tommands behind it. The journal's claim left by the earlier process is superseded by the next try's
+  claim, as today, and the next try's `ITommandAttempt.PreviousAttemptWithoutOutcome` names the interrupted one: Cloyt's
+  handler checks its receipt first.
+- **Its partition goes offline during a try:** the outside work runs to its end; failed, the tommand is kept at its
+  partition's head, as a transactional one.
+- **What it can't give:** at-least-once outside work can run more than once, as today. The receipt check is what makes
+  Cloyt's handoff once.
+
+**The public API it would add:** a `HandlingOrder` on `TommandExecutionPolicy`, and the partitioner's parameter widened to
+`IAtLeastOnceTessage`. Decision 8.
+
+### The public API it would add
+
+As compiling code, with its full doc comments, on the branch `in-order-per-key-prototype`:
+`src/Compze.Tessaging/TessageBus/IOrderingPartitions.cs` (commit 20d343255). Not implemented there. In short:
+
+```csharp
+namespace Compze.Tessaging.TessageBus;
+
+///<summary>Takes the ordering partitions of an exactly-once endpoint offline and brings them back online. The endpoint's inbox
+/// keeps an offline partition's tessages, untried, and handles them in order once the partition is back online. In each
+/// process of the endpoint, every partition is online until taken offline. Resolved from the endpoint's container once the
+/// endpoint declares an ordering partitioner.</summary>
+public interface IOrderingPartitions
+{
+   ///<summary>From now on, the inbox tries none of <paramref name="partition"/>'s tessages until it is brought back online. A try
+   /// under way runs to its end.</summary>
+   void TakeOffline(OrderingPartitionId partition);
+
+   ///<summary>The inbox handles <paramref name="partition"/>'s tessages again, oldest first, behind the tessages its line holds
+   /// now.</summary>
+   void BringOnline(OrderingPartitionId partition);
+}
+```
+
+- **The application tells Compze, rather than Compze asking the application.** Compze then changes its line at the
+  moment the partition goes offline or comes back, under its lock, without calling application code there. A function
+  Compze asked at each dispatch would run under the inbox's lock, and could neither read a database nor take a lock of
+  the application's. The application keeps no copy of its state in memory for Compze to ask.
+- **It takes effect at once, also in a unit of work.** An application that changes its offline state in a unit of work
+  tells Compze once it has committed, with `IUnitOfWorkResolver.OnCommittedSuccessfully`. A try dispatched between the
+  commit and the call is a try under way as the partition goes offline.
+- **Telling it what it already holds changes nothing:** an application can tell Compze its state, as at a start, without
+  tracking what it told before.
+- **Nothing else changes:** `PartitionTheHandlingOrderBy` and `OrderingPartitionId` are as above.
+
+### Building it
+
+The increment after order per key's two, in the same minor version of Compze.Tessaging or the next:
+
+3. **Offline partitions:** the interface, the kept tessages without their bodies, the failing clock that stops while a
+   tessage is kept, and the documents: `HandlingOrder`'s, the ordering section of
+   [the tevent delivery model](../tevent-delivery-model.md), and the public page on delivery guarantees.
+
+The specifications, through the public API alone:
+
+- **An offline partition's tessage isn't tried,** and is handled once the partition is back online. Another partition's
+  tessages are handled meanwhile.
+- **A partition's tessages, those kept and those admitted while it is offline,** are handled in admission order.
+- **A declined tessage behind an offline partition's tessages is handled,** and they after it, once back online.
+- **A try under way as its partition goes offline:** committed, handled; failed, kept, and tried again once back, its
+  failing time not counting the time kept.
+- **A tessage waiting to be tried again as its partition goes offline** isn't tried until the partition is back.
+- **A restart with a partition taken offline in `WhenClaimed`:** its tessages aren't tried.
+- **A testing host's wait for its endpoints to be at rest** doesn't wait for kept tessages.
+
 ## Decisions for Magnus
 
 Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
@@ -568,9 +845,10 @@ Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
 1. **Where the key comes from:** settled, one partitioner that may decline, form 2. Magnus, on topic
    `239b86b159494c34bbd2c119f2d32b62` ("Order per key: one partitioner that may decline, your alternative?"),
    2026-12-14: "LGTM".
-2. **How partitioned and unpartitioned tessages interleave:** an unpartitioned tessage keeps its place among them all,
-   B. Recommended. Topic `5fd508ab534a43e88388f7257605075c` ("Order per key: does a tessage with no key wait for the
-   keyed ones?").
+2. **How partitioned and unpartitioned tessages interleave:** settled, an unpartitioned tessage keeps its place among
+   them all, B. Magnus approved it on topic `5fd508ab534a43e88388f7257605075c` ("Order per key: does a tessage with no
+   key wait for the keyed ones?"), 2026-12-14, and on 2026-12-16: "I do agree. Paused partitions being an exception, as
+   mentioned elsewhere": decision 5.
 3. **Whether to build it,** with the public API above: topic `228a46cef40249238acffe692cbc67fd` ("Order per key:
    measured, and whether to build it"). Recommended.
 4. **Whether delivering a pair's waiting tessages several at a time is worth a study,** by a haigent of
@@ -578,6 +856,13 @@ Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
    stream delivers one tessage at a time"). Recommended. The other limit found under part 2 is lifted: topic
    `ed4c248cd39c495080acfe5cb2438a3c` ("A handler that publishes before it works is handled one at a time, whatever its
    handling order"), released in Compze.Tessaging 0.53.0-alpha.
+5. **Offline partitions: does a declined tessage wait for an offline partition's tessages?** Settled: no, they're out
+   of the line while offline. Magnus, on topic `22e016eb8fc74777a2a08731cc9d460d`, 2026-12-15: "agreed".
+6. **Offline partitions: the public API,** `IOrderingPartitions`, the application telling Compze. Recommended. On the
+   same topic.
+7. **Offline partitions: whether to build them,** as the increment after order per key.
+8. **Whether an at-least-once tommand may keep its place in its partition,** as Cloyt's delivery step needs, with the
+   public API under "An at-least-once tommand keeping its place in its partition". Recommended.
 
 Found on the way, in today's code, each on a topic of its own:
 
