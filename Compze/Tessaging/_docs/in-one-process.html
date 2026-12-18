@@ -208,9 +208,13 @@ the engine throws at once: the stop would wait for that unit of work, which can'
 <li><strong>Observers that publish.</strong> An observer that publishes once the stop has begun is refused, and its failure reported.
 A dynamic observer whose publications must be done first is ended with <code>EndAsync</code> before the stop: see
 <a href="observing-tevents.html#dynamic-observers">dynamic observers</a>.</li>
-<li><strong>Disposing.</strong> Disposing a container that wasn't stopped stops the engine first, and so does disposing a generic host
-given the container through <code>MicrosoftServiceProviderFactory</code> or <code>CompzeAutofacServiceProviderFactory</code>. A unit of work
-that disposes the container it has published through rolls back, since nothing commits through a stopped engine.</li>
+<li><strong>Asynchronous disposal.</strong> With <code>await using</code>, disposal stops the engine first. So does a generic host given the
+container through <code>MicrosoftServiceProviderFactory</code> or <code>CompzeAutofacServiceProviderFactory</code>. A unit of work that
+disposes its container asynchronously after publishing through it rolls back.</li>
+<li><strong>Synchronous disposal.</strong> Once the container has created the engine, await <code>ILocalTessagingEngine.StopAsync</code>
+before disposing the container on the calling thread. If the stop hasn't finished or another component requires
+asynchronous disposal, the container throws <code>System.InvalidOperationException</code> and leaves everything intact.
+You can still await <code>IAsyncDisposable.DisposeAsync</code>.</li>
 <li><strong>A fatal failure stops it.</strong> A failure in the engine's own machinery that it can't go on from, such as the queue of
 an observer failing outside the observer's call, stops the engine at once. Publishing then fails with that failure as
 its cause, and <code>Stopped</code> faults with it. What happens to the process then is the application's to decide.</li>

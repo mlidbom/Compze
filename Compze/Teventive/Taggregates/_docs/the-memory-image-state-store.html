@@ -240,6 +240,9 @@ that wraps the store and locks around every read as well as around its units of 
 store directly.</p>
 <h2 id="its-limits">Its limits</h2>
 <ul>
+<li><strong>Dispose the container asynchronously.</strong> Once the container has created the store, synchronous disposal throws
+<code>System.InvalidOperationException</code> before releasing anything. Use <code>await using</code> or await
+<code>IAsyncDisposable.DisposeAsync</code>. This applies to stores kept in files, in tables and in memory alone.</li>
 <li><strong>One memory image at a time.</strong> Its first load takes the storage's lock, and holds it until the container is disposed.
 A second memory image's first load throws a <code>TimeoutException</code> that names the holder.
 <code>WaitingForAnotherMemoryImageToReleaseTheStorage(...)</code> has it wait for the holder instead. A batch holding the tables
