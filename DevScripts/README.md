@@ -121,8 +121,8 @@ $encrypted = [Security.Cryptography.ProtectedData]::Protect(
 
 C-Prepare-Release, C-SimulateRelease and the release checks
 (`.github/scripts/Invoke-ReleaseChecks.ps1`) are specified by scenarios: `.github/scripts/ReleaseScripts.Specifications`, which
-C-Test and CI run. Each builds a small throwaway repository with packages, versions, changelogs and release tags, runs a command
-on it, and asserts what it does. A change to these commands, or to the checks, gets its scenario there.
+C-Test and CI run. Each builds a small throwaway repository with packages, Compze's one version, changelogs and release tags,
+runs a command on it, and asserts what it does. A change to these commands, or to the checks, gets its scenario there.
 
 - **C-Pack** - Packs every package into the local `nupkgs/` feed that Compze's focused solutions restore from
   - Default: timestamped dev versions (`0.6.0-alpha.dev.20261110093000`), each a fresh NuGet cache entry
@@ -141,12 +141,14 @@ on it, and asserts what it does. A change to these commands, or to the checks, g
   - Default: the release at `HEAD`, searched in the main checkouts beside Compze's that reference one of the release's packages or a package that depends on one
   - `-Commit` (the release's commit, released already or not), `-Repositories` (the consumers to search), `-OutFile` (markdown)
 
-- **C-Prepare-Release** - Prepares the next release of every package whose changelog gained entries since its release: bumps its version (minor, or patch with `-Patch`), and splits its changelog's top section into the new version's section and the released one
-  - `-PackageId` to prepare only these packages
-  - With nothing to release, it says so
+- **C-Prepare-Release** - Prepares the next release, which publishes all of Compze's packages at one version: raises the version `CompzeVersion.props` sets above main's, and moves each package's changelog entries from its `## Unreleased` section into a section for the new version; a package with none gets the entry that it has no changes of its own
+  - `-Patch` to raise the patch version rather than the minor; `-Version` to raise to any version above every version released
+  - Running it again is safe: the entries `## Unreleased` gained since join the new section
+  - Refuses, changing nothing, when main has commits the checkout hasn't merged, when no changelog has entries, and when a changelog's section for a released version differs from what its release published: an entry there is in no release's notes
 
-- **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): which packages are new, and their changelog entries; it shows each new package's release notes
+- **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): every package at Compze's one version, which packages are new, and their changelog sections; it shows each new package's release notes
   - `-NoBuild`, `-NoPack`
+  - Refuses, before packing, a changelog's section for a released version that differs from what its release published, as C-Prepare-Release does, and entries left in `## Unreleased` while the version awaits its release
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
 
 - **C-Clear-NuGetCache** - Removes this repository's packages from Compze's restore folder (`~/.nuget/compze-packages` by default). Use it before restoring a focused solution when a local pack reused a version. Ordinary C-Pack gives each build a timestamped version.

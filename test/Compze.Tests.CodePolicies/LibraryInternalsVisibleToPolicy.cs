@@ -7,7 +7,7 @@ using Compze.xUnitBDD;
 namespace Compze.Tests.CodePolicies;
 
 ///<summary>Enforces what lets a Compze package require an exact version of each Compze package whose internals it uses
-/// (<c>dev_docs/WIP/exact-versions-on-internals.md</c>): a library that another library grants
+/// (<c>dev_docs/DONE/exact-versions-on-internals.md</c>): a library that another library grants
 /// <see cref="InternalsVisibleToAttribute"/> references that library directly.</summary>
 ///<remarks>Internals carry no compatibility promise, so a package that uses another's internals requires the exact version it was
 /// built against. Packing writes that exact version only for a library the package references directly, since NuGet writes dependencies

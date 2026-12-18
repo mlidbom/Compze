@@ -1,73 +1,73 @@
 ---
 name: releasing-compze-packages
 description: >-
-  Prepare a Compze release on its work branch, verify the release commit, publish its packages at merge to the
-  shared feed and nuget.org, and follow the release through compze.net. Use before preparing a release, changing
-  a package version, or shipping packages to a consumer.
+  Prepare a Compze release on its work branch, verify the release commit, publish all of Compze's packages at its one
+  version when the branch merges to main, to the shared feed and nuget.org, and follow the release through compze.net.
+  Use before preparing a release, changing Compze's version, or shipping packages to a consumer.
 ---
 
-# Release each package change when its branch merges to main
+# Release Compze when its branch merges to main
 
 Magnus gave standing approval on 2026-12-02, topic `b205074208c54f1289c06957e6bb53fe`.
 The haigent prepares and verifies the release on its branch. `compze-owner-rep` reviews the exact commit and gives the go
-for its fast-forward to main and release. A merge with no releasable packages publishes nothing.
+for its fast-forward to main and release. A merge that doesn't raise Compze's version publishes nothing.
 
-No step of any release waits for nuget.org. What is published is what either public feed has, nuget.org or the shared
-feed (`.github/scripts/lib/PublicFeeds.ps1`), and the preparation and the release's checks compare against that. The
-next release starts once the preceding one has finished publishing: its `shared-feed` and `github-releases` jobs have
-succeeded, so the shared feed serves its versions and their release tags exist. Its `nuget-org` job may still be
-running, or have failed: a failed `nuget-org` is rerun on its own, and holds nothing up. Until then Create Releases
-refuses to pack, and `C-Prepare-Release` and `C-SimulateRelease` refuse to run, by what the preceding release's run
-shows (`.github/scripts/lib/ReleaseRunsStillPublishing.ps1`): run before then, they would take its packages for the next
-release's own. So start the next release's preparation the moment the preceding one is on main: the tools stop it only
-at the one step that must wait. If it stops there, run `C-Wait-ForReleaseToFinishPublishing -RunId <preceding-run-id>`
-and resume preparation once it returns. Omitting `-RunId` follows the latest Create Releases run on main.
+No step of a release waits for nuget.org, nor for the release before it to finish publishing: the next release's
+preparation can start the moment the preceding one is on main.
+
+## One version for all of Compze's packages
+
+Every release publishes every Compze package, about 50, at one version, the one `CompzeVersion.props` sets, whatever
+changed (Magnus, 2026-12-18, topic `b31487ed146f4a018724239fe21d2bc7`). A consumer upgrades them together, all to one
+version. No project file states a version of its own. On main the version is the one last released. Compze.Utilities,
+Compze.DbPool and Compze.Build.FlexRef keep versions of their own: Compze takes theirs as
+`CompzePackagesFromOtherRepositories.props` sets them.
+
+**Raise the minor version when any package changes something a consumer meets, the patch version otherwise**
+(Magnus's rule, kept for one version on 2026-12-18, topic `cc6507e534f142f7a0886379d1036a4e`). "Breaking" is not the
+trigger: narrowing a member nobody outside the type could call, or moving types into `_internal` namespaces, is a patch.
+`C-Compare-PublicApi -SinceRelease` lists every public API change since each package's last release: with none, and no
+behavior a consumer meets changed, the release is a patch.
+
+## Changelog entries go in ## Unreleased
+
+Each package's `src/<PackageId>/CHANGELOG.md` has a `## Unreleased` section at its top, and each change gets its entry
+there as it is made. A new package's changelog starts with its title and that section. The sections below it are the
+released versions', each as its release published it: never add to one or edit it.
+
+When main has released since a branch added its entries, merging main conflicts in those changelogs, or puts the entries
+under the version main released: keep main's new section as it is, and the branch's entries in `## Unreleased` above it.
 
 ## Prepare after the last merge of main
 
-First find what changed without entries: `C-Get-PackagesChangedSinceTheirRelease` lists each package
-whose shipped files or shipped dependencies changed since its release tag, with whether its version is bumped and its
-changelog changed, and the packages its release releases as well (below). Its shipped dependencies are what its nuspec
-states, such as a version that `CompzePackagesFromOtherRepositories.props` sets, which changes no file of the package's
-own (`.github/scripts/lib/ShippedDependencies.ps1`). A package that changed needs its entries before the preparation,
-which takes only what changelogs gained.
+`C-Prepare-Release` prepares the release: `-Patch` for a patch, `-Version <version>` for any other version.
 
-- **A change that ships nothing a consumer sees** needs no release: comments only, or build settings that produce the
-  same result. Check it against `git diff <release tag> HEAD -- src/<PackageId>`, then acknowledge it:
-  `C-Acknowledge-UnreleasedChanges <PackageId>, ... -Reason '<why>'`. That records it in
-  `.github/scripts/AcknowledgedUnreleasedChanges.txt`, to commit with the release, and it lasts until the package is
-  next released. It only records: it prepares nothing. It covers changed files only: a changed dependency always
-  ships, so raising a version in `CompzePackagesFromOtherRepositories.props` releases each package that ships it.
-- **Otherwise `C-Prepare-Release` refuses,** changing nothing, as `C-SimulateRelease` and Create Releases do: a package
-  the release leaves at its released version must not have unacknowledged changes since its release tag. The refusal
-  names each package with its changed files and dependencies.
+- It raises `CompzeVersion.props` above main's version.
+- It moves each changelog's `## Unreleased` entries into a new section for the version, below an empty `## Unreleased`.
+  A package with none gets the entry "No changes of its own: every release publishes all of Compze's packages."
+- Running it again is safe: the entries `## Unreleased` gained since join the new section, and with another bump, or
+  after main has released meanwhile, the section is renamed for the new version.
 
-`C-Prepare-Release` prepares every package whose changelog gained entries since its release.
+It refuses, changing nothing, when main has commits the branch hasn't merged, when no changelog has entries, when the
+version isn't above every version released, and when a section of a released version differs from what its release
+published. That refusal names each entry the release didn't publish: move it to `## Unreleased`.
 
-- it bumps the versions, minor by default, patch with `-Patch`, and only the packages named with `-PackageId`; in a
-  release that mixes the two, `-PatchPackageId` names those that get a patch bump;
-- it splits each changelog's top section into the new version's section and the released one, restored from its tag;
-- it adds the line stating the Compze dependencies whose minimum version the release raises across a minor version,
-  which a consumer's upgrade brings along (`.github/scripts/lib/DependencyFloors.ps1` says why);
-- it also prepares each package at a released version that uses the internals of a package the release releases,
-  and so on for the packages that use its internals, whatever `-PackageId` names. Such a package requires the exact
-  version of each package whose internals it uses, so the release can't leave it behind
-  (`.github/scripts/lib/ExactVersionDependencies.ps1` says why). One that gained no entries gets a patch bump;
-- it adds the line naming the exact-version dependencies a version changed, to each section that needs one.
-
-Then run `C-SimulateRelease`, which checks it all as the release will. Each section also becomes its package's
-release notes on nuget.org.
+Then run `C-SimulateRelease`, which checks it all as the release will: every package at the one version, each changelog
+with a section for it, no released section changed, and no entry left in `## Unreleased`. Each section becomes its
+package's release notes.
 
 ## Check before the freeze, verify and merge under it
 
 `compze-owner-rep` releases one at a time: a haigent holds its freeze while it verifies and merges its release. Keep
-the freeze to one CI run, so the next release waits as little as possible.
+the freeze to one CI run, so the next release waits as little as possible. Until you hold the freeze, commit nothing on
+main, memories included: commit them on your branch.
 
 1. **Before asking for the freeze,** on a branch up to date with main: prepare the release (above), commit the
    preparation, and run the local checks, `C-SimulateRelease` and `C-Find-ConsumersTheReleaseMayBreak` (step 4). A
    wait for machine-manager here holds up no one.
-2. **Ask `compze-owner-rep` for the freeze.** Once you hold it, if main has moved since you prepared, merge it, prepare
-   again and commit; then start CI at once (step 3), and run the local checks again while it runs.
+2. **Ask `compze-owner-rep` for the freeze,** with the SHA, the version, the package count and your local checks. Once
+   you hold it, if main has moved since you prepared, merge it, run `C-Prepare-Release` again and commit; then start CI
+   at once (step 3), and run the local checks again while it runs.
 3. Push the branch, then run `C-Verify-ReleaseCommit -Branch <branch>` from its DevScripts module: the whole
    verification, run on GitHub alone. A Codex haigent asks its Claude peer to run the command. It starts full CI, waits
    for its run on the pushed SHA, and ends with one verdict: `Assert-CiPassedForCommit.ps1`'s, that the run ran the full
@@ -76,32 +76,32 @@ the freeze to one CI run, so the next release waits as little as possible.
    for that run again rather than starting another.
 4. `C-Find-ConsumersTheReleaseMayBreak -OutFile $env:TEMP\consumers-the-release-may-break.md` runs on the committed
    preparation, before the freeze or beside CI, never before CI under the freeze. It builds the release's packages at
-   their last releases and at the commit, and lists what the release removes or changes in their public API that can break a consumer's build, with each line of the consumers
-   on this machine that spells it: what compze-owner-rep tells each consumer is then checked against what the consumer
-   uses, not read from the changelogs alone.
-5. Send `compze-owner-rep` the SHA, packages, verification results and that report. On its go, fast-forward main in
+   their last releases and at the commit, and lists what the release removes or changes in their public API that can
+   break a consumer's build, with each line of the consumers on this machine that spells it: what compze-owner-rep tells
+   each consumer is then checked against what the consumer uses, not read from the changelogs alone.
+5. Send `compze-owner-rep` the SHA, the version, verification results and that report. On its go, fast-forward main in
    `C:\Dev\Compze` to that SHA and push main from there. First check that the checkout's main is origin/main, and push
    only if `git merge --ff-only` succeeded, never chained behind it: a refused fast-forward pushes whatever main held.
-   Record the UTC time of the successful push, and tell
-   `compze-owner-rep` at once: the freeze passes on at the push (Magnus, 2026-12-14). If main has advanced
-   away from the branch, integrate it, review the preparation against the new release tags, verify and get the go for
+   Record the UTC time of the successful push, and tell `compze-owner-rep` at once: the freeze passes on at the push
+   (Magnus, 2026-12-14). If main has advanced away from the branch, merge it, prepare again, verify and get the go for
    the new commit.
-6. For a package release, start Create Releases immediately with `gh workflow run publish-nuget.yml --ref main -f commit=<full-sha>`.
+6. For a release, start Create Releases immediately with `gh workflow run publish-nuget.yml --ref main -f commit=<full-sha>`.
    A Codex haigent has its Claude peer dispatch it. The workflow checks both the approved SHA and the release gate.
-   A package-free merge ends at the push to main.
+   A merge that doesn't raise the version ends at the push to main.
 
 ## Follow Create Releases
 
 - Run `C-Wait-ForReleaseToFinishPublishing -RunId <create-releases-run-id>`. When it returns,
   tell `compze-owner-rep` immediately so it can notify consumers.
-- The workflow builds Release, runs `C-Pack -CI -NoBuild`, selects the releasable packages and validates their changelogs,
-  dependency floors and exact versions. One artifact supplies the same nupkg bytes to the `shared-feed`,
-  `github-releases` and `nuget-org` jobs.
+- The workflow builds Release, runs `C-Pack -CI -NoBuild`, refuses a package packed at another version than Compze's,
+  selects the packages whose version has no release tag, and checks that each has its changelog section. One artifact
+  supplies the same nupkg bytes to the `shared-feed`, `github-releases` and `nuget-org` jobs.
 - `shared-feed`, which `gh run view` lists as `shared-feed / publish`, succeeds after an isolated NuGet restore from the
   public feed returns the original bytes of every version. Consumers' machines and CI can restore at this point.
   [Consumer configuration](../../../dev_docs/consumer-nuget-sources.md)
-- `github-releases` starts once `shared-feed` has succeeded, and creates each version's GitHub release at the built
-  commit, which tags the version. Once both jobs have succeeded, the release has finished publishing.
+- `github-releases` starts once `shared-feed` has succeeded, and creates each package's GitHub release at the built
+  commit, which tags its version, `<PackageId>/v<version>`. Once both jobs have succeeded, the release has finished
+  publishing.
 - `nuget-org` uses Trusted Publishing to push the versions to nuget.org, and nothing waits for it. On a partial failure,
   rerun the failed jobs of the same workflow run so they reuse its packed artifact: a rerun of `github-releases` leaves
   alone the releases it made, and a rerun of `nuget-org` skips the versions nuget.org already has. Since 2026-12-10

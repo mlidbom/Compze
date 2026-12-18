@@ -1,5 +1,11 @@
 # Exact versions of the Compze packages whose internals a package uses: the design
 
+> **Since 2026-12-18 only the packing stays.** Every release publishes all of Compze's packages at one version, so no
+> release can leave behind a package that uses the internals of one it releases. Deleted with one version: the
+> changelog line naming the exact versions a version changed, the release's checks of the exact versions, and the rule
+> that a release includes every package that uses the internals of one it releases. The target in
+> `Directory.Build.targets` that packs the exact versions stays. The rest of this document is the design as it was built.
+
 **Status:** built on branch exact-versions-on-internals, 2026-11-27, in the order of the last section. It answers topic 72
 of compze-agent-rep, where Magnus chose option 1 on 2026-11-27: a Compze package declares an exact version of each Compze
 dependency whose internals it uses, and only those. The decisions of section 7:
@@ -131,7 +137,7 @@ minimum version, as now, and `[0.9.0-alpha]` reads as an exact one.
 **The target,** for `Directory.Build.targets`, as proven under experimental names:
 
 ```xml
-<!-- Exact versions of the Compze packages whose internals this package uses: see dev_docs/WIP/exact-versions-on-internals.md -->
+<!-- Exact versions of the Compze packages whose internals this package uses: see dev_docs/DONE/exact-versions-on-internals.md -->
 <Target Name="CompzeGetInternalsVisibleToGrantees" Returns="@(_CompzeInternalsVisibleToGrantees)">
   <ItemGroup>
     <_CompzeInternalsVisibleToGrantees Include="$(MSBuildProjectFullPath)" Grantees=";@(InternalsVisibleTo);" />

@@ -113,7 +113,7 @@
        How: pack asks each referenced project for its version through NuGet's _GetProjectReferenceVersions target, and its
        pack task parses each item's ProjectVersion metadata as a version range. This target, after that one, puts each
        version of a project that grants this package InternalsVisibleTo in brackets. Neither the target, the item nor the
-       range parsing is documented NuGet behavior: see dev_docs/WIP/exact-versions-on-internals.md. It runs only in pack. -->
+       range parsing is documented NuGet behavior: see dev_docs/DONE/exact-versions-on-internals.md. It runs only in pack. -->
   <Target Name="CompzeRequireExactVersionsOfTheDependenciesWhoseInternalsThisPackageUses"
           AfterTargets="_GetProjectReferenceVersions"
           Condition="'@(_ProjectReferencesWithVersions)' != ''">
