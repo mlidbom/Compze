@@ -4,6 +4,10 @@ All notable changes to Compze.DependencyInjection.Microsoft will be documented i
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.66.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.65.0-alpha
 
 - **Breaking.** `MicrosoftContainer.Dispose` and synchronous disposal of its scopes now call

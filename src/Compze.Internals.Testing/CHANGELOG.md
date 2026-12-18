@@ -4,6 +4,12 @@ All notable changes to Compze.Internals.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.66.0-alpha
+
+- **Breaking: `TestEnv` reads `COMPZE_MACHINE_SLOWNESS` and `COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY`,** which were
+  `COMPOSABLE_MACHINE_SLOWNESS` and `COMPOSABLE_PERFORMANCE_TESTS_STRESS_TEST_ONLY`: rename them where you set them. It
+  reads the old names no more.
+
 ## 0.65.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
