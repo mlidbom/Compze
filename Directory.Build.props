@@ -40,6 +40,8 @@
     <UsePackageReference_Compze_Internals_Testing Condition="'$(UsePackageReference_Compze_Internals_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.Testing.csproj|'))">true</UsePackageReference_Compze_Internals_Testing>
     <!-- Compze.Serialization.SystemTextJson -->
     <UsePackageReference_Compze_Serialization_SystemTextJson Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Serialization.SystemTextJson.csproj|'))">true</UsePackageReference_Compze_Serialization_SystemTextJson>
+    <!-- Compze.Serialization.SystemTextJson.Testing -->
+    <UsePackageReference_Compze_Serialization_SystemTextJson_Testing Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Serialization.SystemTextJson.Testing.csproj|'))">true</UsePackageReference_Compze_Serialization_SystemTextJson_Testing>
     <!-- Compze.Sql.Common -->
     <UsePackageReference_Compze_Sql_Common Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Sql.Common.csproj|'))">true</UsePackageReference_Compze_Sql_Common>
     <!-- Compze.Sql.MicrosoftSql -->

@@ -23,7 +23,7 @@ class SystemTextJsonTeventStoreSerializer : ITeventStoreSerializer
         .Register(Singleton.For<ITeventStoreSerializer>()
                            .CreatedBy((ITypeMap typeMap) => new SystemTextJsonTeventStoreSerializer(typeMap)));
 
-   SystemTextJsonTeventStoreSerializer(ITypeMap typeMap) =>
+   internal SystemTextJsonTeventStoreSerializer(ITypeMap typeMap) =>
       _serializer = new CompzesSystemTextJsonSerializer(typeMap, IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql);
 
    public string Serialize(ITaggregateTevent<ITaggregateTeventWithIdentity> wrappedTevent) => _serializer.Serialize(wrappedTevent);

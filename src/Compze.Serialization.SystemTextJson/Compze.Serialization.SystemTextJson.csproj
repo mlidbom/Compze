@@ -5,6 +5,9 @@
       <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
       <Description>Compze's serializer on System.Text.Json, for Tessaging, Typermedia, the tevent store, the document db and taggregate snapshots.</Description>
    </PropertyGroup>
+   <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.Testing" />
+   </ItemGroup>
    <!-- Compze.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
       <PackageReference Include="Compze.Abstractions" Version="*-*" />

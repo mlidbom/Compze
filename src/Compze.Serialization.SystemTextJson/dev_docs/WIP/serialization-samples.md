@@ -144,6 +144,41 @@ deleting the sample, with a changelog entry telling consumers that their stored 
 stored tessages, such as `ScheduledTeventPublication`, can't be built through the public API: open whether they get
 samples, in an `*.InternalSpecifications` project.
 
+## compze-owner-rep's changes to the surface, weighed (2026-12-18)
+
+compze-owner-rep recommended the surface to Magnus with three changes and a smaller one (the topic's entry 14). Each goes
+to Magnus after his answer to decision 1, where it isn't already settled:
+
+1. **A package of its own:** agreed. See decision 5.
+2. **Fail for a stored type with no sample:** agreed, and wider than the type map's tessages and tevents. Coverage is
+   checked on the values listed, as a type with a value listed has a sample after its first run. Every concrete class
+   in the assemblies the consumer declares needs a value listed when it is:
+   - an `ISnapshotable<,>` taggregate: a snapshot. Snapshots are most of what consumers store today, and their types
+     are in no type map;
+   - an `IExactlyOnceTessage`: a tessage, as an inbox and an outbox keep it;
+   - an `ITaggregateTeventWithIdentity`: a tevent, as a tevent store keeps it, or a tessage. Its documentation says a
+     tevent store and Tessaging's delivery guarantees require it, so each such class is stored somewhere.
+
+   Documents can't be told from other types, so they aren't covered. Cost: a value of each class, about 30 exactly-once
+   tessage classes in Cloyt besides its snapshots.
+3. **NCrunch's copy of the source:** agreed that a sample written there is lost. NCrunch gives the original project's
+   path in the environment variable `NCrunch.OriginalProjectPath`, so the surface can read and write the samples in the
+   real checkout. But NCrunch runs the specification at each compile while a member is being typed, so it would write a
+   sample of each half-typed shape: each fails at once, as the finished code can't read it, and must be deleted by hand.
+   To recommend: under NCrunch, read the samples from the real checkout and write none, failing with what is missing and
+   that a run outside NCrunch writes it. The strongest reason for writing anyway: no second runner is needed.
+4. **No `TaggregateIdentifyingTevent.WrapIn` for the consumer:** the wrapping is the taggregate's, through its
+   `Taggregate.WrapperTeventImplementation`, which a derived taggregate class overrides (Cloyt and JAStudio don't use the
+   tevent store; JAStudio's notes override it). A sample wrapped otherwise has a type id no store holds. The ways to
+   hide it:
+   - `Tevent<TTaggregate>(ITaggregateTeventWithIdentity tevent)`: the surface finds the wrapper from the class, but the
+     property is an instance's, so it would read it from an instance built without its constructor: a hack;
+   - `TeventsOf(ITaggregate taggregate)`: every tevent a taggregate built in the specification has published, wrapped as
+     it wrapped them. Correct by construction, and one taggregate taken through its life covers all its tevent classes;
+     the consumer builds it with its container's `ITaggregateInstantiator`, as Compze's own specifications do.
+
+   To recommend: `TeventsOf`. `WrapIn` stays public for tevent migrations, which is what it is documented for.
+
 ## Not part of this
 
 - **`[SerializedAs]`,** Magnus's decision of 2026-11-16 to declare a stored name on the tevent interface's property:

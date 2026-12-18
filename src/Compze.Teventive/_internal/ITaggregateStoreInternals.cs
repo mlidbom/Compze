@@ -29,4 +29,7 @@ interface ITaggregateStoreInternals
    ///<summary>Gives this instance, just restored from a snapshot, the version of the instance the snapshot was taken of, so that<br/>
    /// the versions of its tevents continue from there.</summary>
    void ContinueVersion(int version);
+
+   ///<summary>The class whose generic type definition, closed over each tevent, wraps the tevents this instance publishes.</summary>
+   Type WrapperTeventImplementation { get; }
 }

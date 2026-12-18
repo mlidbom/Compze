@@ -19,7 +19,7 @@ class SystemTextJsonTaggregateSnapshotSerializer : ITaggregateSnapshotSerializer
         .Register(Singleton.For<ITaggregateSnapshotSerializer>()
                            .CreatedBy((ITypeMap typeMap) => new SystemTextJsonTaggregateSnapshotSerializer(typeMap)));
 
-   SystemTextJsonTaggregateSnapshotSerializer(ITypeMap typeMap) => _serializer = new CompzesSystemTextJsonSerializer(typeMap);
+   internal SystemTextJsonTaggregateSnapshotSerializer(ITypeMap typeMap) => _serializer = new CompzesSystemTextJsonSerializer(typeMap);
 
    public string Serialize(object snapshot, Type snapshotType) => _serializer.Serialize(snapshot, snapshotType);
    public object? Deserialize(Type snapshotType, string text) => _serializer.Deserialize(snapshotType, text);
