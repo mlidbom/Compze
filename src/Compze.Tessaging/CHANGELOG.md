@@ -4,7 +4,7 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.62.0-alpha
+## 0.63.0-alpha
 
 - **An application can take an ordering partition offline, and bring it back online:** `IOrderingPartitions`, in the
   container of an endpoint that declares an ordering partitioner, with `TakeOffline` and `BringOnline`. The endpoint
@@ -18,6 +18,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   tessages of its partition that arrive after it, until it is handled or marked failed, its waits between tries
   included. Its tries count against its registration's `MaximumConcurrentTries`, and its waits against nothing. One it
   declines keeps no place, as before.
+
+## 0.62.0-alpha
+
 - **An endpoint can keep its handling order for each key: its ordering partitioner.**
   `ExactlyOnceEndpointBuilder.PartitionTheHandlingOrderBy` declares a function that names the `OrderingPartitionId` of
   each tessage that keeps its place in the handling order, such as the order a tevent concerns, or declines it with
