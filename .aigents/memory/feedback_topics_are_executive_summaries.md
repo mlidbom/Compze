@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 48a648eb-5113-4cf1-8120-e79dce054e26
-  modified: 2026-12-02T04:27:35.677Z
+  modified: 2026-12-18T14:45:00.000Z
 ---
 
 On 2026-11-29 Magnus asked about two of compze-owner-rep's requests: "Theres a huge wall of text here. What is the executive summary?" (topic 21, faster no-op build), and "Please an executive summary instead of a doctorate" (topic 14, the SQLite design). Both requests copied the helpers' full reports: tables, every measurement, every check.
@@ -16,8 +16,10 @@ On 2026-11-29 Magnus asked about two of compze-owner-rep's requests: "Theres a h
 - A request is the decision and a recommendation in a headline, then 3–6 bullets: what it buys (one number), what it costs or risks, why it needs him.
 - Measurements, tables and verification details stay in the design document or the commit. Link the path.
 - When briefing a helper whose result goes to him, ask for a 5–8-line summary as well.
-- **The headline is the action or the question, in one short sentence:** "Add X to Compze? Go?" Context comes after, in
-  bullets. On 2026-12-02 he missed two of my questions: one was the last bullet of a status post ("I don't remember
+- **The headline is the recommendation, stated as one, in one short sentence:** "I recommend adding X to Compze."
+  Never a question that reveals only at its end that I recommend yes: Magnus, 2026-12-18, topic
+  4c97e1569f70407a9bf1d44beff0e5ef: "formulate it as a recommendation instead of as a question where you only tell me
+  at the very end that you recommand that I answer yes". Context comes after, in bullets. On 2026-12-02 he missed two of my questions: one was the last bullet of a status post ("I don't remember
   seeing this question"), the other sat at the end of a three-clause headline ("I don't see a suggested action in
   there"). A question never rides on a status post: it gets a post of its own.
 - **No table in a request, and no question made conditional on other topics.** 2026-12-14, the order-per-key study led
