@@ -501,6 +501,54 @@ The handler waiting 20 ms, and publishing an exactly-once tevent of its own to a
   before 20 ms of work, with `HandlingOrder.None`, is handled 714 times a second on PostgreSQL and 514 on MySQL, and one
   that publishes after it, 938 and 471 (branch `measure-the-outbox-written-at-prepare`).
 
+### Measured again on the build, 2026-12-18
+
+The build, on the branch `in-order-per-key` at 59dd441b3, measured by the same rounds, `OrderOfHandlingThroughputMeasurements`,
+over today's delivery: in batches, one statement for each batch, and the outbox numbered in rounds (Compze.Tessaging 0.56.0
+to 0.59.1). On Magnus's workstation, against its own database servers through its DbPool service, as C-Test runs the
+performance tests, which is without a wait for the disk at each commit. One round of each, of one to three seconds, on
+machine-manager's go, 10:50 to 10:53; Microsoft DI, named pipes.
+
+Tevents handled a second:
+
+| The handler waits | Order of handling | PostgreSQL | SQL Server | MySQL |
+|---|---|---|---|---|
+| 0 ms | `AsAdmitted` | 1,473 | 1,081 | 828 |
+| | `None` | 6,621 | 2,403 | 1,471 |
+| | per key, 100 keys | 9,223 | 6,902 | 3,105 |
+| | `AsAdmitted`, with a partitioner that declines all | 1,648 | 1,382 | 490 |
+| 5 ms | `AsAdmitted` | 166 | 172 | 115 |
+| | per key, 100 keys | 3,226 | 3,191 | 2,767 |
+| 20 ms | `AsAdmitted` | 40 | 42 | 39 |
+| | `None` | 921 | 939 | 595 |
+| | per key, 100 keys | 851 | 663 | 586 |
+| | per key, 20 keys | 952 | 938 | 886 |
+| | per key, 4 keys | 192 | 193 | 187 |
+| | per key, 1 key | 47 | 46 | 45 |
+| | per key, 100 keys, 1 in 100 declined | 782 | 801 | 661 |
+| | per key, 100 keys, 1 in 10 declined | 219 | 208 | 158 |
+| | per key, 100 keys, publishing before it waits | 741 | 831 | 804 |
+| | per key, 100 keys, publishing once it has waited | 915 | 847 | 822 |
+| | `None`, publishing before it waits | 658 | 679 | 248 |
+| | `AsAdmitted`, publishing before it waits | 43 | 46 | 31 |
+| 100 ms | `None` | 197 | 195 | 195 |
+| | per key, 100 keys | 197 | 196 | 191 |
+
+- **Every round held the order:** no tevent reached the handler before an earlier one of its key, and none ran beside
+  one the partitioner declined, where the order of handling promises it.
+- **With a handler that takes time, per key handles 15 to 22 times `AsAdmitted`:** at 20 ms, 586 to 851 a second against
+  39 to 42; at 5 ms, 2,767 to 3,226 against 115 to 172.
+- **The inbox's 20 at once is now the limit, not the pair's delivery:** at 20 ms, per key over 20 keys and `None` come
+  near the 1,000 a second that 20 at once allow, and at 100 ms all reach the 200.
+- **With a handler that does nothing, per key gains too now,** 3.7 to 6.4 times `AsAdmitted`, since delivery in batches
+  delivers faster than one at a time handles. These rounds lasted a quarter of a second to a second and a half, so their
+  figures are the least sure.
+- **A handler that publishes before it waits no longer costs order per key anything:** 741 to 831, against 47 to 49 before
+  Compze.Tessaging 0.53.0-alpha.
+- **How sure:** one short round each, on a machine doing other work; two rounds of the same kind differed by up to a
+  third in the first measurements.
+
+
 ## Part 2, delivery per key, as far as the measurements judge it
 
 Part 2 would give each key a delivery sequence of its own, so that publishing to different keys stops lining up on the
