@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.25.0-alpha
 
+- **A testing host whose disposal timed out now releases its registry and any root container it owns after the last
+  endpoint finishes disposal.** No retry is needed. A root supplied by the caller remains the caller's to dispose.
+
 - `TestingEndpointHost.AwaitEndpointsAtRestAsync(TimeSpan? timeout = null)` waits until no tessage is in flight in any of the host's endpoints, leaving them running. A test can check that something did not happen and then go on. The wait throws after 10 seconds by default.
 
 ## 0.24.11-alpha

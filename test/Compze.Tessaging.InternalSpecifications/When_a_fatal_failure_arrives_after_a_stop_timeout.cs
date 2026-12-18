@@ -65,8 +65,8 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
       await first.Finished.Task.WaitAsync(Patience);
       await InvokingAsync(() => running.WaitAsync(Patience)).Must().ThrowAsync<TessageOutcomeUnknownException>();
       await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(Patience)).Must().ThrowAsync<StoppedOnFatalFailureException>();
-      //The work has ended, so the host's disposal, retried, disposes the endpoint, which releases the lock, last.
-      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync(); //Throws nothing: StopAsync threw the timeout, and Stopped reported the fatal failure.
+      //Join the automatic release before starting the successor. IEndpoint.StopAsync and IEndpoint.Stopped already reported the failures.
+      await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
       await using var successorHost = CurrentTestsEndpointHost.Create(root);
       successorHost.RegisterEndpoint(new Owner(new HeldTuery()));
       await successorHost.StartAsync();
@@ -93,17 +93,19 @@ public class When_a_fatal_failure_arrives_after_a_stop_timeout
 
    sealed class Owner(HeldTuery tuery) : ExactlyOnceEndpointDeclaration<Owner>, IEndpointIdentity
    {
+      readonly HeldTuery _tuery = tuery;
       public static string Name => "OwnsLockDuringFatalStop";
       public static EndpointId Id { get; } = new(Guid.Parse("74a9d8b8-fea6-42cb-8fe1-9491677b296e"));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
-      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => tuery.Register(handle);
+      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => _tuery.Register(handle);
    }
 
    sealed class Sibling(HeldTuery tuery) : BestEffortEndpointDeclaration<Sibling>, IEndpointIdentity
    {
+      readonly HeldTuery _tuery = tuery;
       public static string Name => "OtherEndpointDuringFatalStop";
       public static EndpointId Id { get; } = new(Guid.Parse("5a03531e-c6fd-4292-a6af-db1e3be61be8"));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
-      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => tuery.Register(handle);
+      protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => _tuery.Register(handle);
    }
 }

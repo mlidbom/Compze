@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.25.2-alpha
 
+- **When a stop times out during host disposal, each endpoint releases its resources as soon as its work ends.**
+  The host reports the timeout. A later `EndpointHost.DisposeAsync` waits for the releases and reports any failures.
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.63.0-alpha (was 0.62.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.25.1-alpha

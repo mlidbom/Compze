@@ -202,11 +202,17 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
   failure, both `IEndpoint.Stopped` and `IEndpointHost.Stopped` fault at the end of the five-second join. If a fatal
   failure arrives after that join expires, both report it immediately. The exception includes the failure, the
   phase still running, and whether the endpoint still holds its process lock. Other hosted endpoints begin stopping.
-  Active work keeps its scopes. An exactly-once endpoint retains any process lock it still owns until its writers finish. If disposal times out,
-  retry it after the outstanding work ends. A failed writer join retains the process lock until exit.
-- **A failed stop is reported once.** `IEndpoint.Stopped` faults with what the stop failed on, and `StopAsync` throws it.
-  Disposal throws it only when disposal stopped the endpoint: a failure `StopAsync` already threw, or a fatal failure the
-  endpoint stopped on by itself, isn't thrown again. A host's disposal does the same for each of its endpoints.
+  Active work keeps its scopes. An exactly-once endpoint retains any process lock it still owns until its writers finish.
+  A failed writer join retains the process lock until exit.
+- **Disposal after a timeout.** If the stop still has work running when you dispose the endpoint or its host, disposal
+  throws the timeout. Once that work ends, the endpoint disposes its container on the thread pool, then releases its
+  process lock. The host releases its own resources after all its endpoints finish disposal. No retry is needed.
+  Calling `IAsyncDisposable.DisposeAsync` again waits for that release and reports any failure, which is also logged.
+  If components must be disposed on their owning thread, let `IEndpoint.StopAsync` finish before disposing on that
+  thread. A stop alone, even one that times out, leaves the container open.
+- **A failed stop.** `IEndpoint.Stopped` faults with what the stop failed on, and `IEndpoint.StopAsync` throws it.
+  Once the stop finishes, disposal throws the stop failure only if disposal started the stop. A host's disposal
+  does the same for each of its endpoints.
 - **One process at a time.** An exactly-once endpoint runs in one process at a time: starting it in a second process
   fails with `EndpointAlreadyRunningInAnotherProcessException`. The lock that ensures it dies with its process, so after
   a crash the endpoint can start again at once. Otherwise the endpoint holds it until it is disposed: its disposal

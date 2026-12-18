@@ -131,9 +131,12 @@ sealed partial class LocalTessagingEngine
    ///<summary>What a disposal throws of the failure the stop ended on (<see cref="StoppingFinished"/>). All of it when disposal started<br/>
    /// the stop. Otherwise the call that started it reported it, or <see cref="Stopped"/> did, for a fatal failure the engine stopped<br/>
    /// on by itself: disposal then throws only what the stop failed on after <see cref="Stopped"/> reported a fatal failure while<br/>
-   /// work was still running, which nothing else reports.</summary>
-   internal IEnumerable<Exception> WhatOnlyDisposalReportsOfTheStop()
+   /// work was still running, which nothing else reports. After a timeout, the disposal already threw what<br/>
+   /// <paramref name="timedOutAttempt"/> failed on. The release reports only later failures.</summary>
+   internal IEnumerable<Exception> WhatOnlyDisposalReportsOfTheStop(Task? timedOutAttempt = null)
    {
+      if(timedOutAttempt != null)
+         return FailuresIn(_stoppingFinished.Task).Except(FailuresIn(ReportedFatalFailureWithWorkStillRunning ? _stopped.Task : timedOutAttempt));
       if(_stopping._assert().NotNull().StartedBy == StopStarter.Disposal) return _stoppingFinished.Task.Exception?.InnerExceptions ?? [];
       if(!ReportedFatalFailureWithWorkStillRunning) return [];
       return [..FailuresIn(_stoppingFinished.Task).Except(FailuresIn(_stopped.Task))];

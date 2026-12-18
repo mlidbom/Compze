@@ -4,6 +4,7 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Threading;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints.BestEffort;
@@ -63,8 +64,7 @@ public abstract partial class Endpoint : IEndpoint
    /// a fatal failure. Its final exception also carries any failure from subsequent cleanup.</summary>
    internal Task StoppingFinished => _engine.StoppingFinished;
    internal bool ReportedFatalFailureWithWorkStillRunning => _engine.ReportedFatalFailureWithWorkStillRunning;
-   readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   int _disposalStarted;
+   TaskCompletionSource? _disposal;
    readonly TaskCompletionSource _containerDisposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
    int _containerDisposalStarted;
 
@@ -399,64 +399,77 @@ public abstract partial class Endpoint : IEndpoint
    /// endpoint within <paramref name="successorAnnouncesWithin"/>, unless the address is already retracted.</summary>
    private protected void ExpectASuccessorWithin(TimeSpan successorAnnouncesWithin) => _addressAnnouncement.ExpectASuccessorWithin(successorAnnouncesWithin);
 
-   ///<summary>Stops the endpoint as disposal does, the endpoint's own or its host's: a stop this starts is disposal's, so<br/>
-   /// disposal throws what that stop fails on (<see cref="ThrowWhatDisposalFailedOn"/>). In a unit of work that has published or sent<br/>
-   /// through the endpoint, which the stop would wait for, it throws at once, so the disposal disposes nothing: the endpoint owns its<br/>
-   /// container, and disposes none of it under work that still runs.</summary>
-   internal async Task StopForDisposalAsync()
-   {
-      _engine.AssertCanBeStoppedFrom(UnitOfWorkId.OfTheAmbientTransaction(), nameof(IAsyncDisposable.DisposeAsync), $"endpoint '{_configuration.Name}' ({Id})");
-      await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.Disposal, CancellationToken.None).caf();
-   }
-
    ///<summary>True once the endpoint has stopped on a fatal failure of its own machinery, which started its stop: no call reports<br/>
    /// what it stopped on, only <see cref="Stopped"/> does.</summary>
    internal bool StoppedOnItsOwnFatalFailure => _engine.StoppedOnItsOwnFatalFailure;
 
    private protected virtual string DescribeProcessLock(IReadOnlyList<Exception> reportedFailures) => "This endpoint has no process lock.";
 
-   public async ValueTask DisposeAsync()
+   ///<summary>Stops the endpoint and releases its resources. If the stop times out, the call throws and the release runs on<br/>
+   /// the thread pool once the stop finishes. A later call awaits that release and throws what it failed on.</summary>
+   public ValueTask DisposeAsync() => new(DisposeWithinStopTimeoutAsync(null));
+
+   ///<summary>The release once requested. Null if disposal was refused in a unit of work the stop must wait for.<br/>
+   /// An ordinary disposal reports its own failures. Only a release after a timeout reports them to later callers.</summary>
+   internal Task? Disposal => Volatile.Read(ref _disposal)?.Task;
+
+   ///<summary>The first disposal, by the owner or its host. The host needs the bounded attempt even when the owner<br/>
+   /// already requested disposal. On timeout it awaits the release separately, before disposing its own resources.</summary>
+   internal async Task DisposeWithinStopTimeoutAsync(Action<Task>? onTimeout)
    {
-      if(Volatile.Read(ref _disposalStarted) != 0)
+      if(!StoppingFinished.IsCompleted)
+         _engine.AssertCanBeStoppedFrom(UnitOfWorkId.OfTheAmbientTransaction(), nameof(IAsyncDisposable.DisposeAsync), $"endpoint '{_configuration.Name}' ({Id})");
+
+      if(Disposal is {} requested && (onTimeout == null || StoppingFinished.IsCompleted))
       {
-         await _disposed.Task.caf();
+         await requested.caf();
          return;
       }
+
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) disposing");
       //Completes synchronously when the caller stopped the endpoint first, so the container's disposal below begins on the
       //calling thread - what a caller whose components are bound to one thread stops first for (see IEndpoint.StopAsync).
-      var stopping = StopForDisposalAsync();
+      var stopping = _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.Disposal, CancellationToken.None);
       await stopping.caf(ConfigureAwaitOptions.SuppressThrowing);
-      if(!_engine.StoppingFinished.IsCompleted)
+      var disposal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      var previous = Interlocked.CompareExchange(ref _disposal, disposal, null);
+      if(!StoppingFinished.IsCompleted)
       {
-         //A bounded stop attempt can end before its work, and fails then. A later disposal can release the container on
-         //the caller's owning thread once the endpoint really stopped.
+         if(previous == null) _ = ReleaseAfterTimeoutAsync(disposal, stopping);
+         onTimeout?.Invoke((previous ?? disposal).Task);
          await stopping.caf();
          return;
       }
 
-      var releasing = ReleaseResourcesOnceAsync().AsTask();
-      await releasing.caf(ConfigureAwaitOptions.SuppressThrowing);
-      ThrowWhatDisposalFailedOn(releasing);
-   }
-
-   async ValueTask ReleaseResourcesOnceAsync()
-   {
-      if(Interlocked.Exchange(ref _disposalStarted, 1) != 0)
+      if(previous != null)
       {
-         await _disposed.Task.caf();
+         await previous.Task.caf();
          return;
       }
 
-      try
+      try { await ReleaseResourcesAsync().caf(); }
+      finally { disposal.SetResult(); }
+   }
+
+   async Task ReleaseAfterTimeoutAsync(TaskCompletionSource disposal, Task timedOutAttempt)
+   {
+      var release = Task.Run(() => TransactionScopeBX.SuppressAmbientAsync(async () =>
       {
-         await DisposeTheContainerOnceAsync(reportStep: static _ => {}).caf();
-      }
-      finally
-      {
-         _disposed.TrySetResult();
-         await _engine.StoppingOnTheFirstFatalFailure.caf();
-      }
+         await StoppingFinished.caf(ConfigureAwaitOptions.SuppressThrowing);
+         await ReleaseResourcesAsync(timedOutAttempt).caf();
+      }));
+      await release.caf(ConfigureAwaitOptions.SuppressThrowing);
+      disposal.SetFromTask(release);
+      if(disposal.Task.Exception is {} failure) _backgroundExceptionReporter.ReportException(failure.InnerExceptions.Single());
+      if(disposal.Task.IsCanceled) _backgroundExceptionReporter.ReportException(new TaskCanceledException(disposal.Task));
+   }
+
+   async Task ReleaseResourcesAsync(Task? timedOutAttempt = null)
+   {
+      var releasing = DisposeTheContainerOnceAsync(reportStep: static _ => {});
+      await releasing.caf(ConfigureAwaitOptions.SuppressThrowing);
+      await _engine.StoppingOnTheFirstFatalFailure.caf();
+      ThrowWhatDisposalFailedOn(releasing, timedOutAttempt);
    }
 
    ///<summary>Disposes the endpoint's container, then releases its process lock (<see cref="ReleaseTheProcessLockAsync"/>), telling<br/>
@@ -491,7 +504,7 @@ public abstract partial class Endpoint : IEndpoint
 
    void ThrowIfDisposed()
    {
-      if(Volatile.Read(ref _disposalStarted) != 0)
+      if(Disposal != null)
          throw new ObjectDisposedException(_configuration.Name, $"Endpoint '{_configuration.Name}' ({Id}) has been disposed.");
    }
 
@@ -499,10 +512,10 @@ public abstract partial class Endpoint : IEndpoint
    /// stop failed on (<see cref="LocalTessagingEngine.WhatOnlyDisposalReportsOfTheStop"/>), then the failure releasing its resources,<br/>
    /// <paramref name="releasing"/>'s, then the failures only disposal surfaces (<see cref="WhatOnlyDisposalSurfaces"/>). One failure<br/>
    /// is thrown as it is.</summary>
-   void ThrowWhatDisposalFailedOn(Task releasing)
+   void ThrowWhatDisposalFailedOn(Task releasing, Task? timedOutAttempt)
    {
       var failures = new FailureGatherer();
-      failures.Add(_engine.WhatOnlyDisposalReportsOfTheStop());
+      failures.Add(_engine.WhatOnlyDisposalReportsOfTheStop(timedOutAttempt));
       failures.Add(FailuresOf(releasing));
       if(WhatOnlyDisposalSurfaces() is {} onlyDisposalSurfaces) failures.Add(onlyDisposalSurfaces);
       failures.ThrowIfAny($"Endpoint '{_configuration.Name}' ({Id}) was disposed with several failures. Of what its stop failed on that no other call reported, the failure releasing its resources and the failures on background threads, these are the ones that occurred, in that order.");

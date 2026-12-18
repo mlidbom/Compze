@@ -19,7 +19,9 @@ namespace Compze.Tessaging.Endpoints;
 /// (see <see cref="IEndpoint"/>). What an endpoint's stop failed on is thrown only when the host's disposal stopped it. What an<br/>
 /// endpoint's <see cref="IEndpoint.StopAsync"/> threw isn't thrown again, whether the application called it or a host's <see cref="StartAsync"/><br/>
 /// that failed or was cancelled did, nor a fatal failure an endpoint stopped on by itself,<br/>
-/// which <see cref="Stopped"/> reports.</remarks>
+/// which <see cref="Stopped"/> reports. If an endpoint still has work running after its stop timed out, disposal reports<br/>
+/// the timeout. The endpoint releases its resources on the thread pool once its work ends. The host releases its own<br/>
+/// resources after every endpoint's disposal has ended. Disposing again awaits that release and reports any failures.</remarks>
 public interface IEndpointHost : IAsyncDisposable
 {
     ///<summary>Registers the endpoint an <see cref="IExactlyOnceEndpointDeclaration"/> declares, built in this host's<br/>

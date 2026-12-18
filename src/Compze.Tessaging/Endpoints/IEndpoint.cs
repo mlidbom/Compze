@@ -17,13 +17,16 @@ namespace Compze.Tessaging.Endpoints;
 /// container, then releases the lock. So another instance of the endpoint, in another process or in this one, claims it only<br/>
 /// once nothing of this one is left, such as a memory image state store holding its tables. To start the endpoint anew in the<br/>
 /// same process, dispose the instance that ran it first.</remarks>
-///<remarks>Each failure is thrown by the call that reports it, and not again. Disposal throws what the stop failed on only<br/>
-/// when disposal itself stopped the endpoint. A failure that <see cref="StopAsync"/> threw, or that <see cref="Stopped"/><br/>
+///<remarks>Once the stop finishes, disposal throws what the stop failed on only when disposal itself stopped the endpoint.<br/>
+/// A failure that <see cref="StopAsync"/> threw, or that <see cref="Stopped"/><br/>
 /// reported of a fatal failure the endpoint stopped on by itself, isn't thrown again when the endpoint is disposed. Disposal<br/>
 /// always throws what nothing else reports: a failure releasing the endpoint's resources, failures on background threads, a<br/>
 /// fatal failure reported after the endpoint stopped, and what the stop failed on after <see cref="Stopped"/> reported a fatal<br/>
-/// failure while work was still running. A disposal that finds the stop's work still running after the stop timed out throws<br/>
-/// that <see cref="TimeoutException"/>, having disposed nothing, and can be retried once the work ends.</remarks>
+/// failure while work was still running.</remarks>
+///<remarks>If disposal finds work still running after the stop timed out, it throws the <see cref="TimeoutException"/>.<br/>
+/// The endpoint keeps the work's resources alive and releases them on the thread pool once the stop finishes.<br/>
+/// A later <see cref="IAsyncDisposable.DisposeAsync"/> awaits that same release and throws what it failed on.<br/>
+/// The endpoint also logs the failure, since its owner may never dispose again.</remarks>
 public interface IEndpoint : IAsyncDisposable
 {
    ///<summary>Resolves services from the endpoint's container — the way application code outside a message handler reaches the endpoint's services.</summary>
@@ -97,7 +100,8 @@ public interface IEndpoint : IAsyncDisposable
    /// It exists for a caller whose components are bound to one thread — a UI thread owning windows, say. Stopping awaits work<br/>
    /// that resumes on thread-pool threads, so a disposal that has to stop first disposes the container on whichever thread<br/>
    /// that work resumed on. Stopping first, then disposing from the thread that owns those components, begins the<br/>
-   /// container's disposal on that thread instead, without awaiting anything before it.</remarks>
+   /// container's disposal on that thread instead, without awaiting anything before it. This requires the stop to have<br/>
+   /// finished. If disposal times out, even components bound to one thread are disposed on the thread pool.</remarks>
    ///<remarks>Once its inbox has drained, the stop closes the endpoint to every unit of work that would begin publishing a tevent<br/>
    /// or sending a tommand through it, and waits for those that began before to commit or roll back: what they commit is observed,<br/>
    /// and written before the endpoint gives up its process lock. From then on, such a unit of work is refused with an<br/>
@@ -114,7 +118,8 @@ public interface IEndpoint : IAsyncDisposable
    /// still owns resources five seconds later, the disposal of its container in a hand-over to another process included, the<br/>
    /// attempt throws <see cref="TimeoutException"/> naming the phase.<br/>
    /// A fatal failure faults <see cref="Stopped"/> at that point. Stopping continues while the work holds its scopes.<br/>
-   /// Disposal can be retried after that work ends if an earlier disposal timed out.</remarks>
+   /// A timeout here alone leaves the container open. If disposal is requested while that work still runs, the endpoint<br/>
+   /// releases its resources automatically once the work ends.</remarks>
    ///<param name="cancellationToken">Ends the graceful drain and requests cancellation of handlers.</param>
    ///<exception cref="InvalidOperationException">It was called in a unit of work that has published or sent through the endpoint,<br/>
    /// which the stop would wait for, and which can't end before the stop does. It throws at once, and the endpoint goes on<br/>

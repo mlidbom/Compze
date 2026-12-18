@@ -114,7 +114,7 @@ sealed partial class LocalTessagingEngine
          _ = ForceOnTheFirstFatalFailureAsync();
          var work = Task.Run(() => TransactionScopeBX.SuppressAmbientAsync(RunPhasesAsync));
          var grace = Task.WhenAny(work, _forced.Task).WaitAsync(Grace);
-         await ((Task)grace).caf(ConfigureAwaitOptions.SuppressThrowing);
+         await grace.caf(ConfigureAwaitOptions.SuppressThrowing);
 
          TimeoutException? timeout = null;
          if(!work.IsCompleted)
@@ -124,7 +124,8 @@ sealed partial class LocalTessagingEngine
             if(!work.IsCompleted)
             {
                _engine._wire?.OnTheFinalJoinExpired();
-               timeout = new TimeoutException($"{_engine.WhatItsStopStops} had not stopped {FinalJoin} after forced stop: it is still {_timeline.CurrentPhase}. It retains its resources until that work ends. {_timeline.Describe()}{_engine.ObservationDispatcher.DescribeTheObserversStillObserving()} Thread pool: {ThreadPool.DescribeState()}");
+               var release = _engine._wire == null ? "" : " If disposal has been requested, the endpoint releases its resources on the thread pool once that work ends.";
+               timeout = new TimeoutException($"{_engine.WhatItsStopStops} had not stopped {FinalJoin} after forced stop: it is still {_timeline.CurrentPhase}.{release} {_timeline.Describe()}{_engine.ObservationDispatcher.DescribeTheObserversStillObserving()} Thread pool: {ThreadPool.DescribeState()}");
                await FailTheAttemptWhileItRunsAsync(work, timeout).caf();
             }
          }
@@ -159,7 +160,7 @@ sealed partial class LocalTessagingEngine
          //On a thread of the pool, so that a disposal that blocks doesn't hold off the budget, and in no transaction, as the phases.
          var handingOver = Task.Run(() => TransactionScopeBX.SuppressAmbientAsync(() => wire.HandOverAsync(ReportPhase)));
          var withinItsTime = Task.WhenAny(handingOver, theFinalJoinEnds).WaitAsync(HandOverBudget);
-         await ((Task)withinItsTime).caf(ConfigureAwaitOptions.SuppressThrowing);
+         await withinItsTime.caf(ConfigureAwaitOptions.SuppressThrowing);
          List<Exception> failures = [];
          if(!handingOver.IsCompleted)
          {
