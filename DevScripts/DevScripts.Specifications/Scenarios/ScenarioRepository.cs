@@ -75,6 +75,15 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
 
    protected override string NewLine => "\n";
 
+   /// <summary>Commits a symlink with its target left as plain text in the checkout, as git does with <c>core.symlinks=false</c>.</summary>
+   public void CommitSymlinkCheckedOutAsPlainText(string path, string target)
+   {
+      WriteFile(path, target);
+      var blob = Git("hash-object", "-w", path).Output.Single();
+      Git("update-index", "--add", "--cacheinfo", $"120000,{blob},{path}");
+      Git("commit", "--quiet", "--message", "The shared rules symlink");
+   }
+
    /// <summary>Adds a library, a packable sproj, at <c>src/&lt;<paramref name="name"/>&gt;</c>, which <see cref="AllProjectsSolution"/> holds in <paramref name="solutionFolder"/>.</summary>
    public ScenarioSproj AddLibrary(string name, string solutionFolder = "/src/") => Add(new ScenarioSproj(this, name, "src", solutionFolder));
 
@@ -116,10 +125,11 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
 
    /// <summary>
    /// Runs a command of the repository's copy of DevScripts, such as <c>C-Rename-Project -Old Compze.Library -New Compze.Renamed</c>,<br/>
-   /// as a person runs it in PowerShell.
+   /// as a person runs it in PowerShell. A script in the scenario harness can supply <paramref name="standIns"/> for external commands.
    /// </summary>
-   public ScriptRun RunDevScriptsCommand(string commandLine) =>
-      new(RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine]));
+   public ScriptRun RunDevScriptsCommand(string commandLine, string? standIns = null) =>
+      new(RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine,
+                         ..standIns is null ? Array.Empty<string>() : ["-StandIns", Path.Combine(HarnessFolder, standIns)]]));
 
    void RunDevScriptsCommandThatMustSucceed(string commandLine)
    {

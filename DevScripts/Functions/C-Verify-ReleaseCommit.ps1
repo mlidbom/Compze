@@ -3,13 +3,12 @@ Function C-Verify-ReleaseCommit {
     .SYNOPSIS
     Verifies the pushed Compze commit a release is to be made from: full CI on it, and one verdict.
     .DESCRIPTION
-    Starts full CI on the branch's pushed commit, which builds and tests the whole pluggable-component matrix on Linux and
-    Windows, including a Release build. Nothing runs on this machine or on threadripper: CI covers it all.
+    Checks the pushed commit with the same gate as Create Releases (Assert-CiPassedForCommit.ps1). A full run that
+    passed covers the commit itself and descendants that differ only in files CI ignores. If none passed, waits for
+    a covering run in progress or starts full CI and checks that GitHub started it on the pushed commit.
 
-    Uses the run URL returned by gh workflow run, and checks that GitHub started that run on the branch's pushed commit.
-    Waits quietly, then reports the run URL, each job that didn't succeed, the release gate's verdict
-    (Assert-CiPassedForCommit.ps1, which Create Releases checks too), and the warnings CI's builds reported, of which a
-    release has none. Throws unless both pass.
+    Reports the verdict and reads the build logs of the run that passed. Throws unless the full matrix passed and
+    the builds reported no warnings.
 
     A server error from GitHub's API while waiting, such as an HTTP 502, doesn't end the wait unless it lasts for minutes.
     .PARAMETER Branch
@@ -29,38 +28,49 @@ Function C-Verify-ReleaseCommit {
 
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $true
-    . "$script:CompzeRoot/.github/scripts/lib/GitHubReads.ps1"
+    . "$script:CompzeRoot/.github/scripts/lib/CiCoverage.ps1"
     $repository = 'mlidbom/Compze'
-    if ($PSCmdlet.ParameterSetName -eq 'Resume') {
-        $url = "https://github.com/$repository/actions/runs/$RunId"
+    $remote = "https://github.com/$repository.git"
+    $resume = $PSCmdlet.ParameterSetName -eq 'Resume'
+    if ($resume) {
         $commit = InvokeGitHubRead 'api', "repos/$repository/actions/runs/$RunId", '--jq', '.head_sha'
-        git -C $script:CompzeRoot fetch --quiet --no-tags --no-write-fetch-head "https://github.com/$repository.git" $commit
     } else {
         if (!$Branch) { $Branch = git -C $script:CompzeRoot symbolic-ref --short HEAD }
-        $remote = "https://github.com/$repository.git"
         $pushedRef = git ls-remote --exit-code $remote "refs/heads/$Branch"
         $commit = ($pushedRef -split "`t")[0]
-        git -C $script:CompzeRoot fetch --quiet --no-tags --no-write-fetch-head $remote $commit
-
-        $dispatch = gh workflow run ci.yml --repo $repository --ref $Branch
-        $url = $dispatch | Where-Object { $_ -cmatch '^https://github\.com/mlidbom/Compze/actions/runs/[0-9]+$' }
-        if (!$url) { throw "GitHub accepted the CI dispatch on $Branch but gh returned no run URL. Output: $dispatch" }
-        $RunId = ([uri]$url).Segments[-1]
-        $runCommit = WaitForDispatchedCiRun $repository $RunId
-        if ($runCommit -ne $commit) { throw "$url started on $runCommit. Expected $commit on $Branch." }
     }
-    Write-Host "Verifying release commit $commit, by CI run $url"
+    git -C $script:CompzeRoot fetch --quiet --no-tags --no-write-fetch-head $remote $commit
 
-    WaitForCiRunToComplete $repository $RunId
-    $finished = InvokeGitHubRead 'run', 'view', $RunId, '--repo', $repository, '--json', 'jobs' | ConvertFrom-Json
-    foreach ($job in $finished.jobs) {
-        if ($job.conclusion -notin 'success', 'skipped') { Write-Host "  $($job.name): $($job.conclusion)" }
+    if (!$resume) {
+        $verification = GetCiVerification $repository $commit
+        if ($verification.StillRunning) {
+            $RunId = $verification.StillRunning.Id
+        } elseif (!$verification.PassedRun) {
+            Write-Host "No full run covering commit $commit has passed or is in progress. Starting CI on $Branch."
+            $RunId = StartFullCi $repository $Branch $commit
+        }
     }
-    & "$script:CompzeRoot/.github/scripts/Assert-CiPassedForCommit.ps1" -Repository $repository -CommitSha $commit
-    $ciPassed = $LASTEXITCODE -eq 0
-    $warningCount = ReportTheWarningsCiBuildsReported $repository $finished.jobs
-    if (!$ciPassed -or $warningCount) { throw "Release commit $commit failed its verification: see above." }
+    if ($RunId) {
+        Write-Host "Verifying release commit $commit, waiting for https://github.com/$repository/actions/runs/$RunId"
+        WaitForCiRunToComplete $repository $RunId
+        $verification = GetCiVerification $repository $commit
+    }
+
+    $verification.Report | ForEach-Object { Write-Host $_ }
+    if (!$verification.PassedRun) { throw "Release commit $commit failed its CI verification." }
+    $warningCount = ReportTheWarningsCiBuildsReported $repository $verification.Jobs
+    if ($warningCount) { throw "Release commit $commit failed verification because CI reported build warnings." }
     Write-Host "Release commit $commit is verified."
+}
+
+function StartFullCi([string]$repository, [string]$Branch, [string]$commit) {
+    $dispatch = gh workflow run ci.yml --repo $repository --ref $Branch
+    $url = $dispatch | Where-Object { $_ -cmatch '^https://github\.com/mlidbom/Compze/actions/runs/[0-9]+$' }
+    if (!$url) { throw "GitHub accepted the CI dispatch on $Branch but gh returned no run URL. Output: $dispatch" }
+    $RunId = ([uri]$url).Segments[-1]
+    $runCommit = WaitForDispatchedCiRun $repository $RunId
+    if ($runCommit -ne $commit) { throw "$url started on $runCommit. Expected $commit on $Branch." }
+    return [long]$RunId
 }
 
 # The commit the run tests, once GitHub's API has the run: in the run's first seconds, it answers 404.
@@ -90,15 +100,15 @@ function WaitForCiRunToComplete([string]$Repository, [long]$RunId) {
 
 # Writes how many warnings the builds of a CI run's jobs reported, and each of them once, with the path of the job's checkout
 # left out, and returns how many. Read from each job's log, where MSBuild writes each warning, and ends a build with how many it
-# reported, "    0 Warning(s)": a job that builds nothing, such as Choose the test jobs, has none. A skipped job, such as the
-# wait for the run it relies on in a run that tests, has no log, which GitHub answers with HTTP 404, and is left out. Throws
+# reported, "    0 Warning(s)": a job that builds nothing, such as Choose the test jobs, has none. GetCiVerification
+# leaves skipped jobs out because they have no logs. Throws
 # when no job's log has that count: the warnings would go unseen.
 function ReportTheWarningsCiBuildsReported([string]$Repository, [object[]]$Jobs) {
     $warnings = [Collections.Generic.SortedSet[string]]::new([StringComparer]::Ordinal)
     $builds = 0
     $warningsCounted = 0
-    foreach ($job in @($Jobs | Where-Object { $_.conclusion -ne 'skipped' })) {
-        $log = InvokeGitHubRead 'api', '--allow-escape-sequences', "repos/$Repository/actions/jobs/$($job.databaseId)/logs"
+    foreach ($job in $Jobs) {
+        $log = InvokeGitHubRead 'api', '--allow-escape-sequences', "repos/$Repository/actions/jobs/$($job.DatabaseId)/logs"
         foreach ($line in $log -split "`r?`n") {
             $text = $line -replace '^\d{4}-\d\d-\d\dT[\d:.]+Z ', ''
             if ($text -match '^\s+(\d+) Warning\(s\)$') {
@@ -113,7 +123,8 @@ function ReportTheWarningsCiBuildsReported([string]$Repository, [object[]]$Jobs)
     if ($warningsCounted -eq 0) {
         Write-Host "The $builds builds of CI reported no warnings."
     } else {
-        Write-Host "The $builds builds of CI reported $warningsCounted warnings, these $($warnings.Count) distinct:"
+        $noun = if ($warningsCounted -eq 1) { 'warning' } else { 'warnings' }
+        Write-Host "The $builds builds of CI reported $warningsCounted $noun, these $($warnings.Count) distinct:"
         foreach ($warning in $warnings) { Write-Host "  $warning" }
     }
     return $warningsCounted

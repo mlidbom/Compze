@@ -9,11 +9,9 @@ function C-Compare-PublicApi {
     API, and for a release's changelog. With SinceRelease, what a release changes: each package compared with its last
     release.
 
-    It builds the changed projects on both sides, each with the projects it references, in Debug, with the MSBuild nodes and
-    priority C-Build builds with, unless given -MaxCpuCount, has DocFX's metadata step
-    (the one that generates the website's API pages) describe each one's public API as a declaration per type and member,
-    and compares the declarations. A side
-    that is a commit rather than the working tree is checked out in a temporary worktree, which is removed afterwards.
+    For each revision it builds the selected csprojs and their dependencies together in Debug, with the node count and
+    priority of C-Build unless given -MaxCpuCount. DocFX's metadata step describes each public API as a declaration per
+    type and member. The command compares these declarations. Each commit gets a temporary worktree, removed afterwards.
 
     A type or member whose declaration changed, such as a constraint, a base type or a modifier, is listed as changed. A
     type's base types and interfaces are a set: the same ones in another order are no change. A
@@ -65,7 +63,7 @@ function C-Compare-PublicApi {
     Where to write the report, as markdown. Defaults to writing it to the output.
 
     .PARAMETER MaxCpuCount
-    How many MSBuild nodes each project's build uses: C-Build's -MaxCpuCount. By default 8, or one for each logical
+    How many MSBuild nodes each revision's build uses, as in C-Build. By default 8, or one for each logical
     processor on a machine with fewer. MSBuild keeps them for later builds unless the environment variable
     MSBUILDDISABLENODEREUSE is 1. DocFX's metadata step compiles the projects again in a process of its own, which this
     doesn't limit.

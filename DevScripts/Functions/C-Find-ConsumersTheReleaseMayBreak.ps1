@@ -10,9 +10,9 @@ function C-Find-ConsumersTheReleaseMayBreak {
     internal, when the announcement had said that Deskmancer needed no change.
 
     The release is the packages whose version at the commit is not one released before it: each released package is
-    compared with its last release, as C-Compare-PublicApi -SinceRelease compares it, which builds them, each with the
-    projects it references, at both commits, with -MaxCpuCount MSBuild nodes. A
-    package never released before can break nothing, and is only named.
+    compared with its last release, as C-Compare-PublicApi -SinceRelease compares it. Each revision builds once,
+    with all the selected csprojs and their dependencies together. A package never released before can break nothing
+    and is only listed.
 
     What can break a consumer's build:
     - a type removed, made internal included, or moved to another namespace or project, or renamed;
@@ -56,7 +56,7 @@ function C-Find-ConsumersTheReleaseMayBreak {
     Where to write the report, as Markdown. Defaults to writing it to the output.
 
     .PARAMETER MaxCpuCount
-    How many MSBuild nodes each package's build uses: C-Compare-PublicApi's -MaxCpuCount. By default 8, or one for each
+    How many MSBuild nodes each revision's build uses, as in C-Compare-PublicApi. By default 8, or one for each
     logical processor on a machine with fewer. MSBuild keeps them for later builds unless the environment variable
     MSBUILDDISABLENODEREUSE is 1.
 

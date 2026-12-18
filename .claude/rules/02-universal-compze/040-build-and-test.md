@@ -22,10 +22,9 @@ A change to a published page (`_docs/`) is checked with `C-Build-Website`, and, 
 
 ## Building on threadripper
 
-Follow the `running-on-threadripper` skill to send the commit and create its worktree. From each new Compze
-worktree there, run `sh .claude/attach-shared-claude-config.sessionstart-hook.sh` before importing the module
-and running `C-Build`. The hook attaches the shared catalog that the build verifies. If PowerShell cannot find
-`sh`, use Git for Windows' shell, `& "$env:ProgramFiles/Git/bin/sh.exe"`, with the same argument.
+Follow the `running-on-threadripper` skill to send the commit and create its worktree. Import the module and
+run `C-Build` there. A checkout without `.claude-shared` builds with a warning. A symlink under `.claude`
+checked out as a plain file still fails the build.
 
 ## Running tests
 

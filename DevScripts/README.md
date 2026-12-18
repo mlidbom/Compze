@@ -116,7 +116,7 @@ $encrypted = [Security.Cryptography.ProtectedData]::Protect(
 
 ### Packing & Releasing
 
-- `C-Verify-ReleaseCommit [-Branch <branch>]` verifies the pushed commit a release is to be made from: it starts full CI on the pushed branch, waits for that run, and reports the release gate's verdict on the pushed SHA and the warnings CI's builds reported, of which a release has none. `C-Verify-ReleaseCommit -RunId <id>` waits for a run already started, such as after an interrupted wait.
+- `C-Verify-ReleaseCommit [-Branch <branch>]` checks whether full CI already passed on the pushed commit or an ancestor that differs only in files CI ignores. Otherwise it waits for a covering run in progress or starts full CI. It reports the release gate's verdict on the pushed commit and checks that the covering run's builds reported no warnings. `C-Verify-ReleaseCommit -RunId <id>` resumes an interrupted wait.
 - `C-Wait-ForReleaseToFinishPublishing [-RunId <id>]` waits for Create Releases to publish to the shared feed and create the GitHub releases. The default is the latest run on main.
 
 C-Prepare-Release, C-SimulateRelease and the release checks

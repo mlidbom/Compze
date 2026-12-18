@@ -27,34 +27,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 
 . "$PSScriptRoot/lib/CiCoverage.ps1"
 
-$commitsTheSameToCi = @(GetCommitsTheSameToCiAs $CommitSha)
-$theCommit = $commitsTheSameToCi[0]
-
-function Describe([string]$Commit) {
-    if ($Commit -eq $theCommit) { return "commit $theCommit" }
-    return "commit $Commit, which is the same to CI as commit $theCommit"
-}
-
-$whyEachRunHasNotPassed = [System.Collections.Generic.List[string]]::new()
-foreach ($commit in $commitsTheSameToCi) {
-    foreach ($run in GetCiRunsOf $Repository $commit) {
-        $jobs = @(GetJobsOf $Repository $run)
-        $whyNot = WhyTheRunHasNotPassed $run $jobs
-        if ($null -eq $whyNot) {
-            $jobsThatRan = @($jobs | Where-Object { $_.Conclusion -ne 'skipped' })
-            $testJobCount = @($jobsThatRan | Where-Object { IsTestJob $_ }).Count
-            Write-Host "CI passed on $(Describe $commit): all $($jobsThatRan.Count) jobs that $($run.Url) ran succeeded, $testJobCount of them test jobs."
-            exit 0
-        }
-        $whyEachRunHasNotPassed.Add("  $($run.Url) ($($run.Branch)), of $(Describe $commit): $whyNot")
-    }
-}
-
-if ($whyEachRunHasNotPassed.Count -eq 0) {
-    Write-Host "No CI run covers commit $theCommit. Push it, wait for CI to pass, and release then."
-    exit 1
-}
-
-Write-Host "No CI run that covers commit $theCommit has passed, so this release stops here. The CI runs that cover it:"
-$whyEachRunHasNotPassed | ForEach-Object { Write-Host $_ }
+$verification = GetCiVerification $Repository $CommitSha
+$verification.Report | ForEach-Object { Write-Host $_ }
+if ($verification.PassedRun) { exit 0 }
 exit 1
