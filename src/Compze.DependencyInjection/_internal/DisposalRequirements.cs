@@ -9,9 +9,11 @@ sealed class DisposalRequirements
    internal void RequiresAsyncDisposal(IAsyncDisposable component) =>
       Interlocked.CompareExchange(ref _asyncOnlyComponent, component.GetType(), null);
 
+   internal Type? ComponentRequiringAsyncDisposal => Volatile.Read(ref _asyncOnlyComponent);
+
    internal void AssertCanDisposeSynchronously()
    {
-      if(Volatile.Read(ref _asyncOnlyComponent) is {} component)
+      if(ComponentRequiringAsyncDisposal is {} component)
          throw new InvalidOperationException($"Component '{component.FullName}' implements only {nameof(IAsyncDisposable)}. Use {nameof(IAsyncDisposable.DisposeAsync)} instead of {nameof(IDisposable.Dispose)}. Nothing has been disposed.");
    }
 }

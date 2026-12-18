@@ -50,6 +50,37 @@ public class When_a_component_requires_async_disposal
       last.DisposingThread.Must().Be(caller);
    }
 
+   [DependencyInjectionContainerMatrix]
+   public void synchronous_runners_keep_the_original_failure_when_the_scope_requires_async_disposal()
+   {
+      var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
+      builder.Registrar.Register(Scoped.For<AsyncOnly>().CreatedBy(() => new AsyncOnly()));
+      using var container = builder.Build();
+      var failure = new ApplicationException("The work failed.");
+      Invoking(() => container.ExecuteUnitOfWork(it =>
+      {
+         it.Resolve<AsyncOnly>();
+         throw failure;
+      })).Must().Throw<ApplicationException>().Which.Must().Be(failure);
+      Invoking(() => container.ExecuteInIsolatedScope(it =>
+      {
+         it.Resolve<AsyncOnly>();
+         throw failure;
+      })).Must().Throw<ApplicationException>().Which.Must().Be(failure);
+   }
+
+   [DependencyInjectionContainerMatrix]
+   public void a_refusal_after_successful_work_identifies_the_asynchronous_runner_to_use()
+   {
+      var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
+      builder.Registrar.Register(Scoped.For<AsyncOnly>().CreatedBy(() => new AsyncOnly()));
+      using var container = builder.Build();
+      Invoking(() => container.ExecuteUnitOfWork(it => it.Resolve<AsyncOnly>())).Must().Throw<InvalidOperationException>()
+         .Which.Message.Must().Contain("ExecuteUnitOfWorkAsync");
+      Invoking(() => container.ExecuteInIsolatedScope(it => it.Resolve<AsyncOnly>())).Must().Throw<InvalidOperationException>()
+         .Which.Message.Must().Contain("ExecuteInIsolatedScopeAsync");
+   }
+
    sealed class AsyncOnly : IAsyncDisposable
    {
       internal int Disposals { get; private set; }
