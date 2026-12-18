@@ -4,10 +4,14 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.25.3-alpha
+## 0.25.4-alpha
 
 - **When a stop times out during host disposal, each endpoint releases its resources as soon as its work ends.**
   The host reports the timeout. A later `EndpointHost.DisposeAsync` waits for the releases and reports any failures.
+- **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.63.2-alpha (was 0.63.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
+
+## 0.25.3-alpha
+
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Tessaging 0.63.1-alpha (was 0.63.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.
 
 ## 0.25.2-alpha
