@@ -125,6 +125,23 @@ partitioner gives up only the order between tessages of different partitions.</l
 <li><strong>A tessage whose handlers all give up their place,</strong> with <code>HandlingOrder.None</code>, is in no partition, and the
 partitioner isn't asked about it.</li>
 </ul>
+<h2 id="at-least-once-tommands">At-least-once tommands</h2>
+<p>The partitioner is asked about an at-least-once tommand of a
+<a href="nontransactional-tommand-handlers.html">nontransactional handler</a> too:</p>
+<ul>
+<li><strong>One it puts in a partition keeps its place there</strong> until it is handled or marked failed. The tessages of its
+partition that arrive after it wait for it, those of transactional handlers too. While it waits to be tried again,
+it keeps its place, and the outside work of the tommands behind it waits.</li>
+<li><strong>Its tries count against its registration's <code>MaximumConcurrentTries</code>,</strong> not the 20, and its waits between tries
+count against nothing.</li>
+<li><strong>One it declines keeps no place,</strong> as in an endpoint without a partitioner: it runs whatever arrived before it.</li>
+</ul>
+<p>So the outside work for one thing, such as handing an agent its messages, runs one tommand at a time, in the order the
+tommands arrived, with no transaction held while it runs.</p>
+<h2 id="taking-a-partition-offline">Taking a partition offline</h2>
+<p>When a partition's tessages can't be handled for a while, for a reason the application knows, the application can take
+the partition offline: the endpoint keeps its tessages, untried, until it is back online. See
+<a href="offline-ordering-partitions.html">Offline ordering partitions</a>.</p>
 <h2 id="the-partitions-id">The partition's id</h2>
 <p>The partitioner answers an <code>OrderingPartitionId</code>, made from what the tessage concerns:</p>
 <ul>
@@ -141,7 +158,7 @@ again after a restart. A new deployment of the endpoint may partition differentl
 <li><strong>It doesn't throw.</strong> It decides the order the endpoint handles its tessages in, so one that throws is broken: the
 endpoint stops, on a fatal failure that <code>IEndpoint.Stopped</code> reports. Fix it, and start the endpoint again. A tessage
 whose body the endpoint can't read, as after a deployment that changed its class, isn't given to the partitioner: it
-keeps its place among all the others, and is marked failed at its first try.</li>
+keeps the place of one declined, and is marked failed at its first try.</li>
 </ul>
 <h2 id="choosing-the-partition">Choosing the partition</h2>
 <p>Name the partition after the widest thing whose tessages must stay in order for any of the endpoint's handlers. If one

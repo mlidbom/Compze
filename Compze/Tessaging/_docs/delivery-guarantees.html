@@ -134,8 +134,9 @@ leaves the endpoint that publishes it.</li>
 <p>Every way delivers a remote tevent on commit: a tevent whose publisher's transaction rolls back reaches no other
 endpoint.</p>
 <p>A nontransactional at-least-once tommand uses the same durable admission stream as exactly-once tessages.
-Its outside work gives up its place in handling order. Later ordered tessages can finish while it runs, and its
-committed result takes its place in the output streams when the completion commits.
+Its outside work gives up its place in handling order, unless the endpoint's ordering partitioner puts it in a partition
+(<a href="ordering-partitions.html">Ordering partitions</a>). Later ordered tessages can finish while it runs, and its committed result
+takes its place in the output streams when the completion commits.
 <a href="nontransactional-tommand-handlers.html">Nontransactional tommand handlers</a></p>
 <h2 id="exactly-once-delivery">Exactly-once delivery</h2>
 <p>An exactly-once tevent or tommand is written to the sending endpoint's outbox within the sender's transaction, so it is
@@ -154,7 +155,9 @@ another has committed, what it sends comes after what the other sent. Two transa
 that neither could see the other's work, may come in either order, but in the same order to every endpoint they both
 send to. Transactions that send to the same endpoint don't wait for each other to commit. An endpoint handles its
 exactly-once tessages one at a time, in the order they arrived, unless their handlers give up their place in that order
-(below), or the endpoint keeps the order for each key instead: see <a href="ordering-partitions.html">Ordering partitions</a>.</li>
+(below), or the endpoint keeps the order for each key instead: see <a href="ordering-partitions.html">Ordering partitions</a>. An
+application can take a key's partition offline, and its tessages then wait, untried, until it is back online: see
+<a href="offline-ordering-partitions.html">Offline ordering partitions</a>.</li>
 <li><strong>A failing handler is retried, for 5 minutes unless the endpoint declares otherwise.</strong> When a handler throws, its
 transaction rolls back and the tessage is tried again: a few times at once, then with a delay that grows from a second
 up to a minute. The tessages behind it that keep their place in the order wait. When its handling has failed

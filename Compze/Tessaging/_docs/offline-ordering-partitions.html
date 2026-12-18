@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Offline ordering partitions | Compze </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Offline ordering partitions | Compze ">
+      
+      
+      <link rel="icon" href="../../../favicon.ico">
+      <link rel="stylesheet" href="../../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../../public/main.css">
+      <meta name="docfx:navrel" content="../../../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/offline-ordering-partitions.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../../index.html">
+            <img id="logo" class="svg" src="../../../logo.jpg" alt="Compze">
+            Compze
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="offline-ordering-partitions">Offline ordering partitions</h1>
+
+<p>An <a href="ordering-partitions.html">ordering partition</a> can be taken offline. The endpoint then keeps its tessages, untried,
+until the application brings it back online, and handles its other partitions' tessages meanwhile. It is for tessages
+that can't be handled for a while, for a reason the application knows and that retrying soon won't mend: such as the
+messages for a recipient who is away.</p>
+<pre><code class="lang-csharp">class DeliveryEndpoint : ExactlyOnceEndpointDeclaration&lt;DeliveryEndpoint&gt;, IEndpointIdentity
+{
+   public static string Name =&gt; &quot;Delivery&quot;;
+   public static EndpointId Id { get; } = new(Guid.Parse(&quot;5A1C7E39-2B84-4D6F-9E03-C8F47B2D15A6&quot;));
+
+   //Each recipient's messages are handled one at a time, in order. The tevents about where a recipient is are declined: they
+   //are in no partition, so they are handled while the recipient's partition is offline.
+   protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =&gt; endpoint
+      .PartitionTheHandlingOrderBy(tessage =&gt; tessage is IMessageTevent message ? message.RecipientId : null)
+      //Compze holds nothing of which partitions are offline: the application takes them offline as the endpoint starts.
+      .WhenClaimed((resolver, _) =&gt;
+      {
+         var partitions = resolver.Resolve&lt;IOrderingPartitions&gt;();
+         foreach(var recipient in resolver.Resolve&lt;IRecipientsAway&gt;().All()) partitions.TakeOffline(recipient);
+         return Task.CompletedTask;
+      });
+
+   protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar registrar) =&gt; registrar
+      .ForTevent((IRecipientTevent.WentAway away, IUnitOfWorkResolver unitOfWork) =&gt;
+         unitOfWork.OnCommittedSuccessfully(() =&gt; unitOfWork.Resolve&lt;IOrderingPartitions&gt;().TakeOffline(away.RecipientId)))
+      .ForTevent((IRecipientTevent.CameBack back, IUnitOfWorkResolver unitOfWork) =&gt;
+         unitOfWork.OnCommittedSuccessfully(() =&gt; unitOfWork.Resolve&lt;IOrderingPartitions&gt;().BringOnline(back.RecipientId)));
+
+   protected override void RegisterComponents(IComponentRegistrar registrar) =&gt; registrar
+      .RequireMappedTypesFromAssemblyContaining&lt;RegisterAccount&gt;();
+}
+</code></pre>
+<ul>
+<li><strong><code>IOrderingPartitions</code></strong> takes a partition offline with <code>TakeOffline</code>, and brings it back with <code>BringOnline</code>. An
+endpoint that declares an ordering partitioner has it in its container. Both take effect at once, and telling it what
+it already holds changes nothing.</li>
+<li><strong>While a partition is offline,</strong> the endpoint admits and stores its tessages as any other, and keeps them in their
+order. It doesn't try them: they have no failed tries, and take none of the 20 places of the tessages it handles at
+once.</li>
+<li><strong>A try under way runs to its end.</strong> If it fails, the tessage is kept ahead of the others. A tessage waiting to be
+tried again stops waiting, and is kept.</li>
+<li><strong>Back online, its tessages are handled in their order,</strong> behind the tessages the endpoint is about to handle then.
+So a tessage the partitioner declined that arrived while the partition was offline is handled before them.</li>
+<li><strong>The time a tessage is kept doesn't count toward its failing time:</strong> the endpoint's <code>RetryPolicy</code> measures only the
+time it was tried and waited to be tried again.</li>
+<li><strong>An at-least-once tommand in an offline partition is kept too.</strong> Back online, it is tried once the time its
+registration's retry policy set for its next try has come.</li>
+</ul>
+<h2 id="what-the-application-does">What the application does</h2>
+<ul>
+<li><strong>It holds which partitions are offline.</strong> Compze stores none of it. In each process of the endpoint, every partition
+is online until taken offline, so the application takes offline what it holds offline in its <code>WhenClaimed</code> work,
+which runs before the endpoint handles anything.</li>
+<li><strong>In a unit of work, it tells Compze once the unit of work has committed,</strong> with <code>OnCommittedSuccessfully</code>, as above.</li>
+<li><strong>A tessage that brings a partition back online must not be in it,</strong> or it is never handled.</li>
+<li><strong>Its handlers cope with a partition taken offline during a try,</strong> which runs to its end.</li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/mlidbom/Compze/blob/main/src/Websites/Website/Compze/Tessaging/_docs/offline-ordering-partitions.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

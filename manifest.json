@@ -146,6 +146,16 @@
     },
     {
       "type": "Conceptual",
+      "source_relative_path": "Compze/Tessaging/_docs/offline-ordering-partitions.md",
+      "output": {
+        ".html": {
+          "relative_path": "Compze/Tessaging/_docs/offline-ordering-partitions.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
       "source_relative_path": "Compze/Tessaging/_docs/on-one-machine.md",
       "output": {
         ".html": {

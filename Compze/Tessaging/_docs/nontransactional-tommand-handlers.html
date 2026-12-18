@@ -118,7 +118,9 @@ static TommandHandlerResult Delete(DeleteWorktree tommand, IGitWorktrees worktre
 <p>The inbox commits a claim, then invokes the method in a fresh dependency scope. While the method runs, the
 inbox holds no transaction, pooled connection, row lock or ordinary handler slot for it. A synchronous method
 runs on a dedicated thread. An asynchronous method returns <code>Task&lt;TommandHandlerResult&gt;</code>. Ordinary tessages
-continue through their original ordered streams while the step runs.</p>
+continue through their original ordered streams while the step runs. An endpoint that partitions its handling order
+runs the tommands its partitioner puts in a partition one at a time, in order: see
+<a href="ordering-partitions.html">Ordering partitions</a>.</p>
 <p>An outside action can happen before a crash that leaves no committed result. Make the action safe to repeat or
 reconcile it against an external receipt using the original tommand identity. The enclosing operation can send
 each next step from an exactly-once handler of the previous result. <a href="tommand-attempts.html">Tommand attempts</a>
