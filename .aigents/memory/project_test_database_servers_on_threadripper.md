@@ -17,8 +17,8 @@ To use threadripper's service, set `$env:CompzeDbPoolService='192.168.0.11:7531'
 the explicit address into the test programs' `*.runtimeconfig.json`. To return to local databases, remove the variable
 and rebuild. `C-Test -NoBuild` uses the address in the existing build.
 
-On 2026-12-16 the workstation's three `COMPOSABLE_*_DATABASE_POOL_MASTER_CONNECTIONSTRING` user variables still pointed
-at threadripper. They are separate from DbPool client selection. Compze's PostgreSQL loading benchmark and SQL Server DDL
+The workstation's three `COMPZE_*_DATABASE_POOL_MASTER_CONNECTIONSTRING` user variables point at threadripper, as they
+did on 2026-12-16 (named `COMPOSABLE_…` until 2026-12-18). They are separate from DbPool client selection. Compze's PostgreSQL loading benchmark and SQL Server DDL
 exploration read their respective variables directly. CI's service startup reads all three from its own environment.
 
 **History.** Magnus moved this machine's test database load to threadripper on 2026-11-17. The three server combinations
