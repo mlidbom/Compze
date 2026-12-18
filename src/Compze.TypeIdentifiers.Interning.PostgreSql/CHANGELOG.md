@@ -4,6 +4,11 @@ All notable changes to Compze.TypeIdentifiers.Interning.PostgreSql will be docum
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Every Compze package now releases at one version:** each release publishes all of them, at the same version.
+  Upgrade them together, all to one version.
+
 ## 0.7.1-alpha
 
 - The first sighting of each type spelling and fname is dated by the container's registered `TimeProvider`.

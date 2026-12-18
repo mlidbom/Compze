@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.MemoryImageStateStore.MicrosoftSql will 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Every Compze package now releases at one version:** each release publishes all of them, at the same version.
+  Upgrade them together, all to one version.
+
 ## 0.7.39-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.22.1-alpha (was 0.22.0-alpha), Compze.Sql.MicrosoftSql 0.14.1-alpha (was 0.14.0-alpha), Compze.Teventive.MemoryImageStateStore 0.28.0-alpha (was 0.27.1-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

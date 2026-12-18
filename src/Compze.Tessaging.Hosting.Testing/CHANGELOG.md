@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Every Compze package now releases at one version:** each release publishes all of them, at the same version.
+  Upgrade them together, all to one version.
+
 ## 0.25.0-alpha
 
 - `TestingEndpointHost.AwaitEndpointsAtRestAsync(TimeSpan? timeout = null)` waits until no tessage is in flight in any of the host's endpoints, leaving them running. A test can check that something did not happen and then go on. The wait throws after 10 seconds by default.

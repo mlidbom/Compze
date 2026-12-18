@@ -4,6 +4,11 @@ All notable changes to Compze.Internals.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Every Compze package now releases at one version:** each release publishes all of them, at the same version.
+  Upgrade them together, all to one version.
+
 ## 0.13.1-alpha
 
 - Uses Compze.Threading 0.30.0 and Compze.Threading.Interprocess 0.30.0-alpha together.

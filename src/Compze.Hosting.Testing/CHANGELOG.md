@@ -4,6 +4,11 @@ All notable changes to Compze.Hosting.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Every Compze package now releases at one version:** each release publishes all of them, at the same version.
+  Upgrade them together, all to one version.
+
 ## 0.6.2-alpha
 
 - **The README no longer names `SqliteTestDatabases()` and `SqliteMemoryTestDatabases()`:** Compze dropped SQLite, and Compze.Sql.Sqlite.Testing is discontinued.

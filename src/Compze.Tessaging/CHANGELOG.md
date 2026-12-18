@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## Unreleased
+
+- **Every Compze package now releases at one version:** each release publishes all of them, at the same version.
+  Upgrade them together, all to one version.
+
 ## 0.63.0-alpha
 
 - **An application can take an ordering partition offline, and bring it back online:** `IOrderingPartitions`, in the
