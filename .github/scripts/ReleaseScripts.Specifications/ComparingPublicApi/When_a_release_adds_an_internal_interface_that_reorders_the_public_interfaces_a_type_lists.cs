@@ -3,19 +3,17 @@ using Compze.xUnitBDD;
 using ReleaseScripts.Specifications.Scenarios;
 using ScriptScenarios;
 
-namespace ReleaseScripts.Specifications.ConsumersTheReleaseMayBreak;
+namespace ReleaseScripts.Specifications.ComparingPublicApi;
 
 /// <summary>
-/// <c>C-Find-ConsumersTheReleaseMayBreak</c> runs on the commit of a release of Compze.Library at Compze's one version 1.1.0, last<br/>
-/// released as 1.0.0, with a consumer repository that names its class Registry. Registry implements the public IRegistryAndAnnouncer,<br/>
-/// which derives from the public IRegistry and IAnnouncer, and the internal ICancellableRegistry. The release adds the internal<br/>
-/// ITellingAnnouncer to what it implements, which changes the order DocFX lists the public interfaces it implements in, as<br/>
-/// Compze.Hosting's InterprocessEndpointRegistry's did: the same interfaces, in another order.
+/// <c>C-Compare-PublicApi -SinceRelease</c> runs on the commit of a release of Compze.Library at Compze's one version 1.1.0, last<br/>
+/// released as 1.0.0. Its class Registry implements the public IRegistryAndAnnouncer, which derives from the public IRegistry and<br/>
+/// IAnnouncer, and the internal ICancellableRegistry. The release adds the internal ITellingAnnouncer to what it implements, which<br/>
+/// changes the order DocFX lists the public interfaces it implements in, as Compze.Hosting's InterprocessEndpointRegistry's did: the<br/>
+/// same interfaces, in another order.
 /// </summary>
 public class When_a_release_adds_an_internal_interface_that_reorders_the_public_interfaces_a_type_lists : ScenarioSpecification<ScenarioRepository, ScriptRun>
 {
-   ConsumerRepository _consumer = null!;
-
    public When_a_release_adds_an_internal_interface_that_reorders_the_public_interfaces_a_type_lists() => Given(repository =>
    {
       var library = repository.AddPackage("Compze.Library");
@@ -30,22 +28,16 @@ public class When_a_release_adds_an_internal_interface_that_reorders_the_public_
       repository.Commit("Add the library");
       repository.Release(library);
 
-      _consumer = repository.AddConsumerRepository();
-      var app = _consumer.AddProject("App/App.csproj");
-      app.ReferencePackage(library.Id, library.Version);
-      _consumer.WriteFile("App/Registries.cs", "using Compze.Library;", "static class Registries", "{", "   public static Registry? Current { get; set; }", "}");
-      _consumer.Commit("Use the library");
-
       library.WriteSourceFile("Registry.cs", "namespace Compze.Library;", "public class Registry : IRegistryAndAnnouncer, ICancellableRegistry, ITellingAnnouncer;");
       repository.SetVersion("1.1.0");
       repository.Commit("Prepare the release");
    });
 
    protected override ScriptRun Run(ScenarioRepository repository) =>
-      repository.RunDevScriptsCommand($"C-Find-ConsumersTheReleaseMayBreak -Repositories '{_consumer.Root}'");
+      repository.RunDevScriptsCommand("C-Compare-PublicApi -SinceRelease -Head HEAD");
 
    [XF] public void it_succeeds() => Outcome.ExitCode.Must().Be(0);
 
-   [XF] public void it_finds_nothing_in_the_library_that_can_break_a_consumers_build() =>
-      Outcome.PrintedText.Must().Contain("Nothing that can break a consumer's build, since `Compze.Library/v1.0.0`.");
+   [XF] public void it_reports_no_change_to_the_librarys_public_API() =>
+      Outcome.PrintedText.Must().Contain("Changed files, but not their public API: Compze.Library.");
 }

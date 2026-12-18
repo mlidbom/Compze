@@ -137,10 +137,6 @@ runs a command on it, and asserts what it does. A change to these commands, or t
   - DocFX skips the members of C# 14 extension blocks: they are read from the built assemblies, and listed under their static class as `extension(<receiver>) <member>`
   - DocFX is the version `.config/dotnet-tools.json` names, which it restores
 
-- **C-Find-ConsumersTheReleaseMayBreak** - Lists what a release removes or changes in its packages' public API that can break a consumer's build, as `C-Compare-PublicApi -SinceRelease` compares them, and each line of the consumers on this machine that spells its simple name. For checking what a release's announcement tells each consumer against what the consumer uses
-  - Default: the release at `HEAD`, searched in the main checkouts beside Compze's that reference one of the release's packages or a package that depends on one
-  - `-Commit` (the release's commit, released already or not), `-Repositories` (the consumers to search), `-OutFile` (markdown)
-
 - **C-Prepare-Release** - Prepares the next release, which publishes all of Compze's packages at one version: raises the version `CompzeVersion.props` sets above main's, and moves each package's changelog entries, files of their own under `src/<PackageId>/changelog-entries`, into a section for the new version at the top of its changelog; a package with none gets the entry that it has no changes of its own
   - `-Patch` to raise the patch version rather than the minor; `-Version` to raise to any version above every version released
   - Running it again is safe: the entries added since join the new section

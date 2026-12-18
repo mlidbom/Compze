@@ -42,8 +42,7 @@ function C-Compare-PublicApi {
     - The constructor C# gives a class that declares none, marked "(implicit)". The same assembly read finds the
       public and protected parameterless constructors. Those that DocFX lists keep their declared signatures.
 
-    The work is done by Internals/Get-PublicApiComparison.ps1, which C-Find-ConsumersTheReleaseMayBreak reads the changes
-    from too.
+    The work is done by Internals/Get-PublicApiComparison.ps1.
 
     .PARAMETER Base
     What to compare against. The merge-base of it and Head is used, as git diff Base...Head does. Defaults to main.
@@ -144,7 +143,7 @@ function C-Compare-PublicApi {
             }
             if ($project.RemovedTypes.Count -gt 0) {
                 $report.Add(''); $report.Add('### Removed types'); $report.Add('')
-                foreach ($removed in $project.RemovedTypes) { $report.Add("- ``$($removed.Type.FullName)``: ``$($removed.Type.Declaration)``") }
+                foreach ($type in $project.RemovedTypes) { $report.Add("- ``$($type.FullName)``: ``$($type.Declaration)``") }
             }
             if ($project.Moves.Count -gt 0) {
                 $report.Add(''); $report.Add('### Moved and renamed types')

@@ -65,12 +65,11 @@ the freeze to one CI run, so the next release waits as little as possible. Until
 main, memories included: commit them on your branch.
 
 1. **Before asking for the freeze,** on a branch up to date with main: prepare the release (above), commit the
-   preparation, and run the local checks, `C-SimulateRelease` and `C-Find-ConsumersTheReleaseMayBreak` (step 4). A
-   wait for machine-manager here holds up no one.
-2. **Ask `compze-owner-rep` for the freeze,** with the SHA, the version, the package count and your local checks. Once
+   preparation, and run the local check, `C-SimulateRelease`. A wait for machine-manager here holds up no one.
+2. **Ask `compze-owner-rep` for the freeze,** with the SHA, the version, the package count and your local check. Once
    you hold it, if main has moved since you prepared, prepare again on it: revert your preparation commit, which brings
    your entry files back, merge main, run `C-Prepare-Release` and commit. Then verify the pushed commit at once and run the
-   local checks again while it runs. Merged over a preparation, a release main made meanwhile would conflict with it in
+   local check again while it runs. Merged over a preparation, a release main made meanwhile would conflict with it in
    every changelog.
 3. Push the branch, then run `C-Verify-ReleaseCommit -Branch <branch>` from its DevScripts module: the whole
    verification, run on GitHub alone. A Codex haigent asks its Claude peer to run the command. It uses full CI that
@@ -79,18 +78,13 @@ main, memories included: commit them on your branch.
    including Release on Linux, and no warnings in the covering run's builds. Investigate failures
    with the diagnosing-ci-flakiness skill. If the wait itself is interrupted, `C-Verify-ReleaseCommit -RunId <id>` waits
    for that run again rather than starting another.
-4. `C-Find-ConsumersTheReleaseMayBreak -OutFile $env:TEMP\consumers-the-release-may-break.md` runs on the committed
-   preparation, before the freeze or beside CI, never before CI under the freeze. It builds the release's packages at
-   their last releases and at the commit, and lists what the release removes or changes in their public API that can
-   break a consumer's build, with each line of the consumers on this machine that spells it: what compze-owner-rep tells
-   each consumer is then checked against what the consumer uses, not read from the changelogs alone.
-5. Send `compze-owner-rep` the SHA, the version, verification results and that report. On its go, fast-forward main in
+4. Send `compze-owner-rep` the SHA, the version and verification results. On its go, fast-forward main in
    `C:\Dev\Compze` to that SHA and push main from there. First check that the checkout's main is origin/main, and push
    only if `git merge --ff-only` succeeded, never chained behind it: a refused fast-forward pushes whatever main held.
    Record the UTC time of the successful push, and tell `compze-owner-rep` at once: the freeze passes on at the push
    (Magnus, 2026-12-14). If main has advanced away from the branch, prepare again on it, as in step 2, verify and get the
    go for the new commit.
-6. For a release, start Create Releases immediately with `gh workflow run publish-nuget.yml --ref main -f commit=<full-sha>`.
+5. For a release, start Create Releases immediately with `gh workflow run publish-nuget.yml --ref main -f commit=<full-sha>`.
    A Codex haigent has its Claude peer dispatch it. The workflow checks both the approved SHA and the release gate.
    A merge that doesn't raise the version ends at the push to main.
 
