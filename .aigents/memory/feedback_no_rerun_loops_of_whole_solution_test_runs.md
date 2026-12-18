@@ -17,7 +17,7 @@ time. Builds are capped at 8 nodes with -lowPriority by the DevScripts since 202
   security?") haigents run no full suite on threadripper or here, before a release or otherwise. Filtered local runs are
   fine.
 - **Before any other heavy run here,** look at what loads the machine:
-  `machine-stalls load-by-session` names the sessions keeping the processors busy.
+  `kymo load-by-session` names the sessions keeping the processors busy.
 
 **Why:** Magnus, 2026-11-29 ~02:25, forwarded by tooling-with-magnus: the machine sat at 85–94% for four hours, and
 Compze's builds and tests were the largest single source (17–29% of all processor time). That night: 260 dotnet test
