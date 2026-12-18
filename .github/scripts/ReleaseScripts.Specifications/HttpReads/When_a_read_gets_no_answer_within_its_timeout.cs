@@ -19,6 +19,8 @@ public abstract class When_a_read_gets_no_answer_within_its_timeout : ScenarioSp
    {
       private protected override int ReadsAnsweredLate => 1;
 
+      [XF] public void it_reads_twice() => Outcome.ReadsTheServerGot.Must().Be(2);
+
       [XF] public void it_returns_the_answer_to_the_second_read() => Outcome.Returned.Must().Be("answer to read 2");
 
       [XF] public void it_warns_once_that_the_read_of_the_url_timed_out_and_tries_again_in_5_s() =>

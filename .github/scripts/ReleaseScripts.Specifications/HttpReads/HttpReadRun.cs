@@ -1,18 +1,18 @@
 using System.Globalization;
-using ReleaseScripts.Specifications.Scenarios;
 using ScriptScenarios;
 
 namespace ReleaseScripts.Specifications.HttpReads;
 
 /// <summary>
-/// One run of the release scripts' <c>lib/HttpReads.ps1</c>'s <c>InvokeHttpRead</c>, reading a <see cref="LateAnsweringServer"/> with a<br/>
-/// timeout of <see cref="TimeoutOfEachRead"/> for each try: what it warned, what it returned or the error it failed with, and how many<br/>
-/// reads the server got. Run by <c>Invoke-HttpReadWithoutPausing.ps1</c>, which skips the pauses between the tries.
+/// One run of <c>InvokeHttpRead</c> in <c>HttpReads.ps1</c> against a <see cref="LateAnsweringServer"/>.<br/>
+/// Records the warnings, the result or error, and how many reads reached the server.<br/>
+/// <c>Invoke-HttpReadWithoutPausing.ps1</c> skips the pauses between tries and gives only the reads the server<br/>
+/// answers late a timeout of <see cref="TimeoutOfALateRead"/>.
 /// </summary>
 public sealed class HttpReadRun
 {
-   /// <summary>The timeout each try of the read is given: as short as <c>-TimeoutSec</c> takes, where the release scripts give 30 s or more.</summary>
-   internal static readonly TimeSpan TimeoutOfEachRead = TimeSpan.FromSeconds(1);
+   /// <summary>Only a read meant to time out gets this short deadline. The whole scenario has a minute.</summary>
+   internal static readonly TimeSpan TimeoutOfALateRead = TimeSpan.FromSeconds(1);
 
    static readonly string FolderOfTheseSpecifications = Path.Combine(AppContext.BaseDirectory, "HttpReads");
    static readonly string HttpReadsScript = Path.Combine(AppContext.BaseDirectory, "ScenarioRepositoryFiles", ".github", "scripts", "lib", "HttpReads.ps1");
@@ -54,7 +54,8 @@ public sealed class HttpReadRun
                               ["-NoProfile", "-NonInteractive", "-File", Path.Combine(FolderOfTheseSpecifications, "Invoke-HttpReadWithoutPausing.ps1"),
                                "-HttpReads", HttpReadsScript,
                                "-Uri", server.Address.ToString(),
-                               "-TimeoutSec", ((int)TimeoutOfEachRead.TotalSeconds).ToString(CultureInfo.InvariantCulture)],
+                               "-ReadsAnsweredLate", readsAnsweredLate.ToString(CultureInfo.InvariantCulture),
+                               "-TimeoutSec", ((int)TimeoutOfALateRead.TotalSeconds).ToString(CultureInfo.InvariantCulture)],
                               FolderOfTheseSpecifications,
                               TimeSpan.FromMinutes(1));
       return new HttpReadRun(server.Address, run, server.ReadsGot);
