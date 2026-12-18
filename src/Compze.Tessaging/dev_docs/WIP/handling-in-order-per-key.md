@@ -366,6 +366,34 @@ One thing found on the way, which partitions would have made matter more, and wh
   place among them again before its next try, ahead of the tessages in the line. A waiting tessage still holds its place
   in the order, and with partitions its partition, and nothing else.
 
+### As built, 2026-12-18
+
+On the branch `in-order-per-key`, in `Inbox.HandlerExecutionEngine.Coordinator.Line`:
+
+- **A queue for each place:** the tessages that keep no place, the endpoint's order, and one for each ordering
+  partition, each in the order of the tessages' places in the line. The heads of the partitions' queues are kept in that
+  order too, all of them, and those of the partitions none of whose tessages executes. So the next tessage is the first
+  that may be tried of those keeping no place, the head of the endpoint's order once nothing that keeps a place executes
+  and no partition's tessage is ahead of it, or the first head of a partition at rest once nothing of the endpoint's
+  order executes or is ahead of it: found among heads, not by walking the line.
+- **The endpoint's own tessages wait apart** while their sender hasn't committed, and while an own tessage ahead of them
+  that they must stay in order with waits apart; then they take their place in their queue, at the place they took in
+  the line. No other stream waits for them, as before.
+  - **Before, a narrow difference:** the walk passed over an own tessage whose sender hadn't committed, but not over an own
+    tessage held behind it. In the window between one own unit of work's commit in the database and its completion
+    event, the next own unit of work can commit and take its place: the walk then held another stream's tessages
+    behind it, and the line now doesn't. Both order the endpoint's stream to itself by commit, and neither breaks a
+    pair's order.
+- **A tessage's place is found before the coordinator's lock is taken,** for an arriving tessage, a retried one and one
+  the endpoint sends itself: the partitioner reads the tessage from its body without keeping it
+  (`TransportTessage.InComing.ReadApplicationTessageWithoutKeepingIt`), so a deep line holds bodies only.
+
+Observed on the way, and not the line's: on MySQL, while a unit of work that sent the endpoint a tommand is held in its
+commit, another endpoint's tommand to the endpoint can wait for it, in the database. Its first delivery waits on the gap
+lock that the held unit of work holds on the endpoint's own stream's admission row, and later ones intermittently.
+PostgreSQL and SQL Server don't wait. A specification of increment 1 that held such a commit was dropped for it. In
+production the wait is one commit's.
+
 ## What it asks of the consumer
 
 - **To name the partition well:** the widest thing whose tessages must stay in order for any handler of the endpoint.
@@ -522,7 +550,6 @@ public readonly struct OrderingPartitionId : IEquatable<OrderingPartitionId>
    public static OrderingPartitionId FromEntityId(EntityId id);
    public static OrderingPartitionId Named(string name);
    public static implicit operator OrderingPartitionId(Guid id);
-   public static implicit operator OrderingPartitionId(EntityId id);
 }
 ```
 
@@ -538,9 +565,13 @@ public sealed class ExactlyOnceEndpointBuilder
   the declaration, beside `RetryPolicy`, can come when someone misses it.
 - **A value type of its own for the partition's id,** rather than any object with equality: an object without value
   equality would put every tessage in a partition of its own, and give up the order silently.
-- **The conversions from `Guid` and `EntityId`** let the arms of the `switch` above return a taggregate's id as it is.
-  `FromGuid` and `FromEntityId` are the same by sname, as .NET's design rules ask of a conversion. `Named` is for a thing
-  with no `Guid` for an id, and for a partition that is no one thing's.
+- **The conversion from `Guid`** lets the arms of the `switch` above return an id as it is. `FromGuid` is the same by
+  sname, as .NET's design rules ask of a conversion. `Named` is for a thing with no `Guid` for an id, and for a partition
+  that is no one thing's.
+- **No conversion from `EntityId`,** found as the build began (2026-12-18): `EntityId` is a class, so in
+  `tessage switch { IOrderTevent it => it.TaggregateId, _ => null }` the switch's type is `EntityId`, and the `null`
+  that declines would convert into the partition of a missing id, and throw. `FromEntityId` stays, and an `EntityId`'s
+  `Value` converts as a `Guid`.
 - **`HandlingOrder`'s documentation changes,** not its members: `AsAdmitted` is in order within the tessage's ordering
   partition, which is the endpoint's whole order unless a partitioner names another.
 - **Nothing is spent where no partitioner is declared:** no tessage is read early, and the dispatch decision is
