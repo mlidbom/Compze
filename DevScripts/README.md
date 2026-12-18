@@ -143,12 +143,10 @@ on it, and asserts what it does. A change to these commands, or to the checks, g
 
 - **C-Prepare-Release** - Prepares the next release of every package whose changelog gained entries since its release: bumps its version (minor, or patch with `-Patch`), and splits its changelog's top section into the new version's section and the released one
   - `-PackageId` to prepare only these packages
-  - Refuses, changing nothing, while a Create Releases run hasn't finished publishing: its shared-feed and github-releases jobs take minutes, and until they're done the preparation would take that release's versions for its own (`.github/scripts/lib/ReleaseRunsStillPublishing.ps1`). So the next release's preparation can start the moment the preceding one is on main
   - With nothing to release, it says so
 
 - **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): which packages are new, and their changelog entries; it shows each new package's release notes
   - `-NoBuild`, `-NoPack`
-  - Refuses, before anything else, while a Create Releases run hasn't finished publishing, as C-Prepare-Release and the release itself do
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
 
 - **C-Clear-NuGetCache** - Removes this repository's packages from Compze's restore folder (`~/.nuget/compze-packages` by default). Use it before restoring a focused solution when a local pack reused a version. Ordinary C-Pack gives each build a timestamped version.

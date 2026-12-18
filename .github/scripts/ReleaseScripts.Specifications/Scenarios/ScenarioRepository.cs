@@ -121,8 +121,8 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 
    /// <summary>
    /// Runs a command of the repository's copy of DevScripts, such as <c>C-Prepare-Release -Patch</c>, as a person runs it in<br/>
-   /// PowerShell, but with the stand-ins of <c>DevScriptsStandIns.ps1</c>: it neither asks GitHub whether a release is still<br/>
-   /// publishing nor builds, as <c>C-Pack</c> packs as <c>Pack-ScenarioPackages.ps1</c> does.
+   /// PowerShell, but with the stand-in of <c>DevScriptsStandIns.ps1</c>: it builds nothing, as <c>C-Pack</c> packs as<br/>
+   /// <c>Pack-ScenarioPackages.ps1</c> does.
    /// </summary>
    public ScriptRun RunDevScriptsCommand(string commandLine) =>
       new(RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine, "-StandIns", Path.Combine(HarnessFolder, "DevScriptsStandIns.ps1")]));

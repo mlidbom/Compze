@@ -22,8 +22,10 @@ function C-Prepare-Release {
       an entry there is in no release's notes (Assert-ReleasedChangelogSectionsAreAsReleased);
     - when a package has no changelog;
     - when no changelog has entries: a release's notes say what it changes;
-    - when the version isn't higher than every version a release has published of a Compze package, as -Version may be;
-    - while a Create Releases run hasn't finished publishing (.github/scripts/lib/ReleaseRunsStillPublishing.ps1).
+    - when the version isn't higher than every version a release has published of a Compze package, as -Version may be.
+
+    It needs no release before it to have finished publishing: the version it raises to is above main's, whether main's
+    release has its tags yet or not.
 
     Returns the version before and after, and the packages with changes of their own: those whose changelog had entries.
     Review the changes with git diff, then run C-SimulateRelease, which checks them as the release will.
@@ -92,7 +94,6 @@ function C-Prepare-Release {
         return $entries.Count -gt 0
     }
 
-    Assert-NoReleaseIsPublishing 'C-Prepare-Release'
     Update-CompzeReleaseTags
     git -C $script:CompzeRoot merge-base --is-ancestor origin/main HEAD
     if ($LASTEXITCODE -ne 0) { throw "C-Prepare-Release refuses, and changed nothing: main has commits this checkout hasn't merged, and the release must come after main's. Merge origin/main, then prepare." }

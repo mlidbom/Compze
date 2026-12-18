@@ -2,7 +2,7 @@
 # one destination, as one of the workflow's jobs:
 # - GitHubReleases: the github-releases job, once the shared feed serves the versions. Creates each version's GitHub
 #   release at the built commit, with its nupkg and snupkg, which tags the version. With its tags made, the release has
-#   finished publishing, and the next release can start (Assert-NoEarlierReleaseIsPublishing.ps1).
+#   finished publishing.
 # - NuGetOrg: the nuget-org job. Pushes each nupkg to nuget.org. Nothing waits for it: consumers restore from the shared
 #   feed, so a failed nuget-org job is rerun on its own, and holds no other release up.
 # Each is safe to rerun: a version that already has its GitHub release, published with its assets, is left as it is

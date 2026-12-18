@@ -18,7 +18,7 @@ function C-Wait-ForReleaseToFinishPublishing {
 
     $ErrorActionPreference = 'Stop'
     $PSNativeCommandUseErrorActionPreference = $true
-    . "$script:CompzeRoot/.github/scripts/lib/ReleaseRunsStillPublishing.ps1"
+    . "$script:CompzeRoot/.github/scripts/lib/CreateReleasesRuns.ps1"
     $repository = 'mlidbom/Compze'
     $elapsed = [Diagnostics.Stopwatch]::StartNew()
     try {
