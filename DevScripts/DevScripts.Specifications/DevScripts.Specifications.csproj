@@ -30,6 +30,7 @@
    <ItemGroup>
       <!-- The scenarios, and DevScripts with the files its commands read, which each scenario's repository gets. -->
       <ProjectReference Include="..\ScriptScenarios\ScriptScenarios.csproj" />
+      <None Include="../../.github/scripts/lib/SolutionStructure.ps1" Link="ScenarioRepositoryFiles/.github/scripts/lib/SolutionStructure.ps1" CopyToOutputDirectory="PreserveNewest" />
       <!-- Offline builds in the split and merge scenarios use the packages restored by this build. -->
       <None Include="../../build/CompzeRestorePackages.props" Link="ScenarioRepositoryFiles/Directory.Build.props" CopyToOutputDirectory="PreserveNewest" />
    </ItemGroup>

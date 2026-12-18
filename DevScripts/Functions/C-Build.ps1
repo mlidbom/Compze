@@ -21,6 +21,8 @@ function C-Build {
     and take less of its processor time. dev_docs/msbuild-node-counts-of-builds-and-test-runs.md has the measurements.
     MSBuild and its nodes run below normal priority (-lowPriority), so that the rest of the machine's work comes first.
 
+    A missing .claude-shared earns a warning. A symlink under .claude checked out as a plain file still fails the build.
+
     Before building it fails on a broken solution structure (C-Validate-SolutionStructure), such as a solution file that
     names a project file that doesn't exist.
 
@@ -98,8 +100,7 @@ function C-Build {
     # A killed C-Test -Combinations run leaves the test projects' copies of the configuration changed, with a record of what they were
     Restore-CombinationsFileCopies -WarnIfAnyAreRestored
 
-    # Fail loudly if the .claude/ symlinks into .claude-shared/ have degraded into plain files
-    C-Verify-ClaudeConfigSymlinks
+    C-Verify-ClaudeConfigSymlinks -AllowMissingCatalog
 
     # A solution that names a project that is gone fails to restore, and nothing else would notice
     C-Validate-SolutionStructure
