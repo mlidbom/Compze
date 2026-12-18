@@ -2,7 +2,7 @@
 function Get-PublicApiComparison {
     <#
     .SYNOPSIS
-    The public API changes between two sides, project by project, as objects: what C-Compare-PublicApi reports, and C-Find-ConsumersTheReleaseMayBreak reads
+    The public API changes between two sides, project by project, as objects: what C-Compare-PublicApi reports
 
     .DESCRIPTION
     C-Compare-PublicApi's help says how the sides are compared, and what each change means. This function compares them,

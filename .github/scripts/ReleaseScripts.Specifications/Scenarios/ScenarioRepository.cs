@@ -8,9 +8,8 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// The small throwaway git repository a scenario builds, laid out as Compze's: Compze's one version, packages under <c>src</c>, each<br/>
 /// with its project file and its changelog, release tags, and a copy of Compze's release scripts and DevScripts, which work on the<br/>
 /// repository they are in. Its main branch is checked out, and its remote <c>origin</c> has the main branch it last released. What the<br/>
-/// scripts would read of GitHub's API comes from the scenario's own <see cref="GitHubStandIn"/>. A scenario may add a repository that<br/>
-/// uses Compze's packages (<see cref="AddConsumerRepository"/>). <see cref="Dispose"/> cleans up the scenario's folder and the socket<br/>
-/// through which gh reaches <see cref="GitHubStandIn"/>.
+/// scripts would read of GitHub's API comes from the scenario's own <see cref="GitHubStandIn"/>. <see cref="Dispose"/> cleans up the<br/>
+/// scenario's folder and the socket through which gh reaches <see cref="GitHubStandIn"/>.
 /// </summary>
 public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 {
@@ -20,7 +19,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// <summary>The folder, in the repository, of what the scenarios add to run the scripts: not Compze's, and not committed.</summary>
    const string HarnessFolder = "scenario-harness";
 
-   /// <summary>Long enough for <c>C-Find-ConsumersTheReleaseMayBreak</c> to build the packages at two commits.</summary>
+   /// <summary>Long enough for <c>C-Compare-PublicApi -SinceRelease</c> to build the packages at two commits.</summary>
    static readonly TimeSpan ScriptTimeout = TimeSpan.FromMinutes(5);
 
    static readonly string FilesFromCompze = Path.Combine(AppContext.BaseDirectory, "ScenarioRepositoryFiles");
@@ -80,9 +79,6 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
       Git("push", "--quiet", "origin", "HEAD:main");
       Git("reset", "--quiet", "--hard", "HEAD~1");
    }
-
-   /// <summary>Adds a repository that uses Compze's packages, as Deskmancer does.</summary>
-   public ConsumerRepository AddConsumerRepository() => new(Path.Combine(_scenarioFolder, "Consumer"));
 
    /// <summary>Adds a run of Compze's CI workflow of the commit checked out, still running, as GitHub lists it: started after every CI run added before it.</summary>
    public ScenarioCiRun AddCiRun() => _gitHub.AddCiRun(CompzeOnGitHub, HeadCommit());
