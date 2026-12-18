@@ -4,7 +4,10 @@
 
 A design study, begun 2026-12-14 by the haigent in-order-per-key-design-study, on Magnus's yes on topic
 `9440928fd3fc4df0834eaab63c62f6ed` ("In order per taggregateID [or some other grouping id] instead of globally?").
-Nothing of it is built on main, and nothing is built beyond a prototype without Magnus's go on the design.
+
+- **Being built,** on Magnus's go of 2026-12-18 on topic `88986a06c0a94320bd915bbd98e7f6d6` ("Overall status here?"),
+  with him, on topic `0a9047cd0d184e0986e4ffe23bd6c921` ("Order per key: building it"), on the branch
+  `in-order-per-key`. The guarantee is walked through again on that day's main, under "The guarantee, walked through".
 
 - **Scope:** part 1 of the answer on that topic, handling per key at the receiver. Part 2, delivery per key, is judged
   only as far as the measurements show what limits a sender and receiver pair once part 1 is in place.
@@ -305,6 +308,31 @@ coordinator's lock, over the line and the set of executing tessages, which chang
 - **What rests on an incidental atomicity: nothing new.** The decision and the state it reads are under the one lock
   that every change of the line takes. There is no second place where a partition's order is kept, and so none to get
   out of step.
+
+### Again, on main of 2026-12-18
+
+Walked again before building, on main at Compze.Tessaging 0.59.1-alpha, since what came after the study changed how
+tessages arrive. Each change leaves the line's order built as it was, and so the walk above stands:
+
+- **Delivery in batches (0.56.0) and one statement for each batch (0.59.1).** A batch is registered in its sender's turn
+  (`Inbox.RegistrationOfArrivingTessages.TurnsOfTheSenders`): saved in one transaction, then each new tessage of it takes
+  its place in the line, in stream order, before the sender's next request is registered. So a sender's tessages enter
+  the line in admission order, as one at a time did.
+- **Numbering the outbox in rounds (0.59.0)** changes the order in which a sender's concurrent units of work reach a
+  receiver, not how the receiver admits them or orders its line. Order per key keeps whatever order the pair's stream
+  admits.
+- **The tommands an endpoint sends itself (0.53.0, 0.54.1)** take their places in the line as their unit of work
+  prepares to commit, or just before an asynchronous one commits, while it holds the lock of the endpoint's stream to
+  itself (`Inbox.AdmissionsOfAUnitOfWork`). So their line order is still their commit order. One thing for the build:
+  the place is taken under the coordinator's lock, so the tessage's partition must be found before that lock is taken,
+  as for an arriving tessage, and not by the partitioner run under it.
+- **A tessage waiting to be tried again (0.52.3)** keeps its place, and with it its partition, among the executing
+  tessages, and one due to be tried again goes before the line. Neither changes what may be dispatched next.
+- **A tessage the endpoint can't deserialize (0.57.1).** The partitioner can't be asked about it, so it keeps its place
+  in the endpoint's order, the careful place, and is marked failed at its first try, as today. Under
+  `RetryPolicy.RetryForever` it is tried again, and holds the endpoint's order meanwhile, as it does today.
+- **A hand-over to a successor (0.58.0)** is a replacement topology of the same endpoint: one process at a time
+  dispatches, as above.
 
 ## The mechanism
 
