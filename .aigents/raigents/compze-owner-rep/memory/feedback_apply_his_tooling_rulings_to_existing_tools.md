@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-18T18:22:55.866Z
+  modified: 2026-12-18T18:45:28.036Z
 ---
 
 On 2026-12-18, on topic f1e02dc5971044fb92d4e5c264ea817a, Magnus was angry to find C-Find-ConsumersTheReleaseMayBreak
@@ -21,3 +21,8 @@ ruling costs the same as one built after.
 **How to apply:** when Magnus rules against a kind of tool, list the existing tools of that kind and recommend removing
 them in the same turn. Before recommending work on any release or check tool, weigh it against that ruling first: what
 it caught, how often, and what it costs. "Development tools are mine" never exempts a tool from his rulings.
+
+**Since then:** he removed the role line that made development tools mine, and the rule 110 that held them as Claude's,
+Hyper-V grant included. A new tool, check, gate or machine setup goes to him first, with what it brings and what it
+costs: "Just ask me and odds are 95% I say yes. As long as you are not creating some science fiction experiment that is
+absurdly complex and costs many times as much as it brings benefit" (same topic, 2026-12-18).
