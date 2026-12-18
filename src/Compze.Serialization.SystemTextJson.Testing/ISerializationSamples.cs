@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive;
@@ -28,7 +29,21 @@ public interface ISerializationSamples
    ///<param name="declareTypes">Declares the assemblies whose types the samples hold: Compze's own are declared for you.</param>
    ///<param name="specificationFile">Leave it out: the compiler gives the path of the calling source file.</param>
    static ISerializationSamples In(string folder, Func<TypeMapBuilder, TypeMapBuilder> declareTypes, [CallerFilePath] string specificationFile = "") =>
-      new _private.SerializationSamples(_private.TheSamplesFolder.Of(folder, specificationFile), declareTypes);
+      new _private.SerializationSamples(_private.TheSamplesFolder.Of(folder, specificationFile), declareTypes(new TypeMapBuilder()).DeclaredAssemblies, declareTypes);
+
+   ///<summary>The samples kept in <paramref name="folder"/>, beside the specification's source file, of the classes your stores keep in<br/>
+   /// <paramref name="assembliesOfTheStoredClasses"/>, which need declare no type ids: as those of a consumer that stores only snapshots.</summary>
+   ///<param name="folder">The folder of the samples, relative to the folder of the specification's source file.</param>
+   ///<param name="assembliesOfTheStoredClasses">The assemblies whose classes your stores keep: <see cref="AssertEachReadsBack"/> requires a<br/>
+   /// value listed of each.</param>
+   ///<param name="declareTypes">Declares, as your endpoint declares them, the assemblies of the types the samples hold with a type id, such as<br/>
+   /// a value behind an interface. Compze's own are declared for you.</param>
+   ///<param name="specificationFile">Leave it out: the compiler gives the path of the calling source file.</param>
+   static ISerializationSamples In(string folder,
+                                   IEnumerable<Assembly> assembliesOfTheStoredClasses,
+                                   Func<TypeMapBuilder, TypeMapBuilder>? declareTypes = null,
+                                   [CallerFilePath] string specificationFile = "") =>
+      new _private.SerializationSamples(_private.TheSamplesFolder.Of(folder, specificationFile), [..assembliesOfTheStoredClasses], declareTypes ?? (types => types));
 
    ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store keeps it<br/>
    /// in the folder or the table of the class it calls <paramref name="storedAs"/>: the name that <c>TaggregateFilesBuilder.FolderOf</c><br/>
@@ -58,7 +73,8 @@ public interface ISerializationSamples
    /// sample holds with a value, with an equal value. Member order, formatting, members the sample doesn't hold or holds as null, members<br/>
    /// only today's build writes and members the type names as removed with<br/>
    /// <see cref="Compze.Abstractions.Serialization.RemovedMembersAttribute"/> make no difference.</remarks>
-   ///<remarks>The classes your stores keep are, in the assemblies <c>declareTypes</c> declares, the taggregates that are<br/>
+   ///<remarks>The classes your stores keep are, in the assemblies the samples were made for, those <c>declareTypes</c> declares or those<br/>
+   /// named as the assemblies of the stored classes, the taggregates that are<br/>
    /// <see cref="ISnapshotable{TSelf,TSnapshot}"/>, the <see cref="IExactlyOnceTessage"/>s and the <see cref="ITaggregateTeventWithIdentity"/>s.</remarks>
    ///<remarks>A sample is never written over: one that no longer reads back is fixed in the code, or deleted on purpose.</remarks>
    void AssertEachReadsBack();

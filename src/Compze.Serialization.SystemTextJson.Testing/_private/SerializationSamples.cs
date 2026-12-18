@@ -16,15 +16,15 @@ sealed class SerializationSamples : ISerializationSamples
 {
    readonly DirectoryInfo _folder;
    readonly ITypeMap _typeMap;
-   readonly IReadOnlyCollection<Assembly> _assembliesDeclared;
+   readonly IReadOnlyCollection<Assembly> _assembliesOfTheStoredClasses;
    readonly StoredValues _storedValues;
    readonly List<ListedValue> _listed = [];
    readonly Dictionary<string, Type> _snapshotTypesByStoredName = [];
 
-   internal SerializationSamples(DirectoryInfo folder, Func<TypeMapBuilder, TypeMapBuilder> declareTypes)
+   internal SerializationSamples(DirectoryInfo folder, IReadOnlyCollection<Assembly> assembliesOfTheStoredClasses, Func<TypeMapBuilder, TypeMapBuilder> declareTypes)
    {
       _folder = folder;
-      _assembliesDeclared = declareTypes(new TypeMapBuilder()).DeclaredAssemblies;
+      _assembliesOfTheStoredClasses = assembliesOfTheStoredClasses;
       _typeMap = StoredValues.RequireWhatTheStoresRequire(declareTypes(new TypeMapBuilder())).Build();
       _storedValues = new StoredValues(_typeMap);
    }
@@ -58,7 +58,7 @@ sealed class SerializationSamples : ISerializationSamples
 
       var findings = new Findings(_folder);
       foreach(var sample in kept.Concat(newlyKept)) ReadBack(sample, findings);
-      foreach(var unlisted in ClassesTheStoresKeep.In(_assembliesDeclared).Except(_listed.Select(it => it.Class)).OrderBy(it => it.FullName, StringComparer.Ordinal))
+      foreach(var unlisted in ClassesTheStoresKeep.In(_assembliesOfTheStoredClasses).Except(_listed.Select(it => it.Class)).OrderBy(it => it.FullName, StringComparer.Ordinal))
          findings.NoValueListedOf(unlisted);
       foreach(var sample in newlyKept) findings.Kept(sample);
 

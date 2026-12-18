@@ -13,8 +13,11 @@ public class Given_the_serialization_samples_of_a_consumers_stores : IDisposable
    static readonly EntityId Tom = new(Guid.Parse("6b0c1d39-31cf-4d6f-9b5e-2c8a51c7e0a4"));
    readonly TemporaryDirectory _folder = new();
 
+   ///<summary>The folder the samples are kept in.</summary>
+   protected DirectoryInfo SamplesFolder => _folder.Directory;
+
    ///<summary>The samples in the folder, of the types of the consumer's domain.</summary>
-   protected ISerializationSamples TheSamples() => ISerializationSamples.In(_folder.Directory.FullName, types => types.MapTypesFromAssemblyContaining<FeedTheCat>());
+   protected ISerializationSamples TheSamples() => ISerializationSamples.In(SamplesFolder.FullName, types => types.MapTypesFromAssemblyContaining<FeedTheCat>());
 
    ///<summary>The consumer's specification: lists a value of each class its stores keep, a cat's snapshot stored as <paramref name="catsStoredAs"/>,<br/>
    /// with what <paramref name="listMore"/> lists, and checks the samples.</summary>
