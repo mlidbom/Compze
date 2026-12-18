@@ -56,7 +56,8 @@ Each decision goes to Magnus on the topic as a recommendation he can answer yes 
 
 ### 1. Whose stored types get samples: consumers' too, through a public testing surface
 
-**Recommended; put to Magnus 2026-12-18.**
+**Recommended; put to Magnus 2026-12-18, and again beside the surface's code (decision 5), which he asked to see
+first.**
 
 - **Consumers' types are where stored members are renamed:** Cloyt's and JAStudio's taggregates, their snapshots and
   their tessages. Compze's own stored formats change seldom, and the same surface covers them, from Compze's own
@@ -108,22 +109,27 @@ it for the samples makes that one cheap later; not recommended now, as Magnus cl
 
 ### 4. Where samples live (to come)
 
-Recommendation, not yet put: in the consumer's specification project, in a folder beside the specification that checks
-them, found from its source file, and checked in. One file for each sample, named by its type's sname when it was written
-and a short hash of its shape, so that two branches adding samples of the same type don't collide. The file holds the
-type id, the kind of value, the type's name when it was written, for whoever reads it, and the stored JSON.
+Recommendation, shown in decision 5's code: in the consumer's specification project, in a folder beside the
+specification that checks them, found from its source file, and checked in. One file for each sample, named by what it
+is stored as and a short hash of its shape, so that two branches adding samples of the same type don't collide. The
+file holds the kind of value, what it is stored as (a snapshot's class name, or a type id), the type's name when it was
+written, for whoever reads it, and the stored JSON.
 
-### 5. The public surface (to come)
+### 5. The public surface
 
-Its code goes to Magnus as compiling interfaces with their doc comments, on this branch, before it is built. Open
-questions for it:
+**Proposed to Magnus 2026-12-18, at his request, as code with decision 1:** `ISerializationSamples`, in
+`src/Compze.Serialization.SystemTextJson/Testing/ISerializationSamples.cs`, and a consumer's specification using it in
+`test/Compze.Tests.Integration/CQRS/SerializationSamples/What_earlier_builds_stored_reads_back.cs`. Not built: its
+factory throws. The calls in it:
 
 - **Where:** a `Testing` namespace in Compze.Serialization.SystemTextJson, as `Compze.Teventive.MemoryImageStateStore.Testing`
-  is in its package, or a package of its own.
-- **How it gets the consumer's types:** a type map the consumer builds, with Compze's own assemblies added as the
-  serializers' registrars add them, or the container of the consumer's endpoint.
-- **Requires a type id for every sampled type,** so that renaming it stays free. A snapshot type is written without a
-  `$type` and may have no mapping today; some of Cloyt's have one.
+  is in its package: the serializers are there, and a consumer already references it.
+- **The consumer's types:** declared to a `TypeMapBuilder`, as its endpoint declares them; Compze's own assemblies are
+  added as the serializers' registrars add them.
+- **A snapshot's samples are known by the name its class is stored under,** `TaggregateFilesBuilder.FolderOf` or
+  `TaggregateRowsBuilder.ClassNamed`, as the store knows its files and rows, and are read as the class's snapshot type of
+  the day. A snapshot type needs no type id: they have none today, as the store writes no `$type` at a snapshot's root.
+  The other kinds are known by their type id, as their rows are.
 
 ### 6. Compze's own stored formats (to come)
 
