@@ -74,21 +74,9 @@ partial class Inbox
             ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
             internal EndpointId Sender { get; }
 
-            ///<summary>Whether the tessage keeps its place in the order the inbox handles tessages in, as its handlers' registrations<br/>
-            /// chose (<see cref="HandlingOrder"/>).</summary>
-            internal bool KeepsItsPlaceInTheOrder { get; }
-
-            ///<summary>True for a tessage the endpoint sent itself, which took its place in the line as it was admitted, in its<br/>
-            /// sender's transaction. False for one the recovery scan enqueued, whatever sent it: such tessages are in the line<br/>
-            /// before any the endpoint sends itself in this process.</summary>
-            internal bool IsSentByTheEndpointToItself { get; }
-
-            ///<summary>True while the transaction of the sender of a tessage the endpoint sent itself hasn't committed: the tessage<br/>
-            /// has its place in the line, and neither it nor any tessage the endpoint sent itself behind it may be handled yet.</summary>
-            internal bool AwaitsItsSendersCommit { get; private set; }
-
-            ///<summary>The sender of this tessage, which the endpoint sent itself, committed: the tessage may be handled.</summary>
-            internal void ItsSenderCommitted() => AwaitsItsSendersCommit = false;
+            ///<summary>The tessage's place in the order the inbox handles tessages in, as its handlers' registrations chose<br/>
+            /// (<see cref="HandlingOrder"/>): none, or its place in the endpoint's order.</summary>
+            internal PlaceInTheHandlingOrder Place { get; }
 
             public void Execute() => _taskRunner.Run($"Handling inbox tessage {TessageId}", ExecuteCoreAsync,
                                                      afterReportingFailure: () => _coordinator.StopDispatchingAfterAFatalFailure(this));
@@ -337,16 +325,14 @@ partial class Inbox
             FailingTessage AsFailingTessage() =>
                new(TessageId, Sender, TransportTessage.TessageTypeId.Type, TransportTessage.DeserializedApplicationTessage, _failuresSoFar.FailedTries, _failuresSoFar.FailingTime);
 
-            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, InboxHandlingChoices inboxHandling, bool sentByTheEndpointToItself, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, NonTransactionalTommandRegistration? nonTransactionalHandler, CancellationToken stopping)
+            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, InboxHandlingChoices inboxHandling, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, NonTransactionalTommandRegistration? nonTransactionalHandler, CancellationToken stopping)
             {
                TessageId = transportTessage.TessageId;
                TransportTessage = transportTessage;
                Sender = sender;
                NonTransactionalHandler = nonTransactionalHandler;
-               KeepsItsPlaceInTheOrder = nonTransactionalHandler == null && inboxHandling.Order == HandlingOrder.AsAdmitted;
+               Place = nonTransactionalHandler == null && inboxHandling.Order == HandlingOrder.AsAdmitted ? PlaceInTheHandlingOrder.InTheEndpointsOrder : PlaceInTheHandlingOrder.None;
                _transactionTimeout = inboxHandling.TransactionTimeout;
-               IsSentByTheEndpointToItself = sentByTheEndpointToItself;
-               AwaitsItsSendersCommit = sentByTheEndpointToItself;
                _failuresSoFar = failuresSoFar;
                _coordinator = coordinator;
                _taskRunner = taskRunner;
