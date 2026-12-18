@@ -3,6 +3,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting._private;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
+using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -149,50 +150,71 @@ public class EndpointHost : IEndpointHost
    }
 
    bool _disposed;
-   internal bool DisposalDeferred { get; private set; }
+   Task? _releaseAfterTimeout;
 #pragma warning disable CA2213 // No OS wait handle is requested. Repeated disposal can still enter the gate.
    readonly SemaphoreSlim _disposalGate = new(1, 1);
 #pragma warning restore CA2213
 
-   protected virtual async ValueTask DisposeAsync(bool disposing)
+   protected virtual ValueTask DisposeAsync(bool disposing) => new(DisposeEndpointsAndHostAsync());
+
+   internal async Task DisposeEndpointsAndHostAsync(Func<Task>? beforeStopping = null)
    {
       await _disposalGate.WaitAsync().caf();
       try
       {
+         if(_releaseAfterTimeout != null)
+         {
+            await _releaseAfterTimeout.caf();
+            return;
+         }
          if(_disposed) return;
          this.Log().Info("Disposing");
          _isStarted = false;
-         var deferred = 0;
-         try { await Task.WhenAll(_endpoints.Select(DisposeEndpointAsync)).WithAggregateExceptionsAsync().caf(); }
-         finally
-         {
-            DisposalDeferred = deferred != 0;
-            if(!DisposalDeferred)
-            {
-               _disposed = true;
-               if(_stoppingTheOtherEndpointsOnAFatalFailure == null) _stopped.TrySetResult();
-               else await _stoppingTheOtherEndpointsOnAFatalFailure.caf();
-            }
-         }
 
-         async Task DisposeEndpointAsync(Endpoint endpoint)
+         var failures = new FailureGatherer();
+         if(beforeStopping != null) await failures.RunAsync(beforeStopping).caf();
+         var deferred = new Task?[_endpoints.Count];
+         var attempts = Task.WhenAll(_endpoints.Select((endpoint, index) => endpoint.DisposeWithinStopTimeoutAsync(release => deferred[index] = release)));
+         await failures.RunAsync(attempts.WithAggregateExceptionsAsync).caf();
+
+         //A disposal refused in a unit of work leaves that endpoint running. Its owner must retry outside the unit of work.
+         if(_endpoints.Where((_, index) => deferred[index] == null).All(it => it.Disposal is { IsCompleted: true }))
          {
-            //A stop this starts is the host's disposal's, so the endpoint's disposal below throws what it fails on. A stop
-            //started before, by the endpoint's own StopAsync, by the host's start that failed or by a fatal failure, was reported
-            //there or by its Stopped task.
-            var stop = endpoint.StopForDisposalAsync();
-            await stop.caf(ConfigureAwaitOptions.SuppressThrowing);
-            if(!endpoint.StoppingFinished.IsCompleted)
+            _disposed = true;
+            if(deferred.Any(it => it != null))
             {
-               //This endpoint still owns its resources. Dispose the other endpoints and let the caller retry.
-               Interlocked.Exchange(ref deferred, 1);
-               await stop.caf();
+               _releaseAfterTimeout = ReleaseAfterTimeoutAsync(deferred.OfType<Task>());
+               _ = ReportFailureAsync(_releaseAfterTimeout);
             }
-            await endpoint.DisposeAsync().caf();
+            else await failures.RunAsync(FinishDisposalAsync).caf();
          }
+         failures.ThrowIfAny("Several failures disposing the endpoint host.");
       }
       finally { _disposalGate.Release(); }
    }
+
+   Task ReleaseAfterTimeoutAsync(IEnumerable<Task> releases) =>
+      Task.Run(() => TransactionScopeBX.SuppressAmbientAsync(() =>
+         FailureGatherer.RunEachAsync("Several failures releasing the endpoint host after a stop timed out.",
+                                      () => Task.WhenAll(releases).WithAggregateExceptionsAsync(),
+                                      FinishDisposalAsync)));
+
+   async Task ReportFailureAsync(Task release)
+   {
+      await release.caf(ConfigureAwaitOptions.SuppressThrowing);
+      if(release.Exception is {} failure) this.Log().Error(failure, "Failed to release the endpoint host after a stop timed out.");
+      if(release.IsCanceled) this.Log().Error(new TaskCanceledException(release), "Release of the endpoint host was cancelled.");
+   }
+
+   async Task FinishDisposalAsync()
+   {
+      if(_stoppingTheOtherEndpointsOnAFatalFailure == null) _stopped.TrySetResult();
+      else await _stoppingTheOtherEndpointsOnAFatalFailure.caf();
+      await ReleaseHostResourcesAsync().caf();
+   }
+
+   ///<summary>Releases what the host owns once every endpoint's disposal has ended, including those that timed out.</summary>
+   internal virtual Task ReleaseHostResourcesAsync() => Task.CompletedTask;
 
    public async ValueTask DisposeAsync() => await DisposeAsync(true).WithAggregateExceptionsAsync().caf();
 }

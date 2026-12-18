@@ -30,6 +30,9 @@ namespace Compze.Tessaging.Hosting.Testing;
 /// endpoint that stops on a fatal failure of its own: the host throws that failure as it is disposed, unless the test awaited the
 /// stop with <see cref="AwaitFatalStopOfAsync"/>.
 ///</summary>
+///<remarks>When disposal reports a stop timeout, the host keeps its endpoint registry and any root container it owns<br/>
+/// until every endpoint finishes disposal. It then releases both automatically. If you supplied a root container,<br/>
+/// await a second <see cref="EndpointHost.DisposeAsync()"/> before disposing that root yourself.</remarks>
 public class TestingEndpointHost : EndpointHost
 {
    static readonly WaitTimeout EndpointsAtRestTimeout = WaitTimeout.Seconds(10);
@@ -222,61 +225,16 @@ public class TestingEndpointHost : EndpointHost
                                                                      .Select(it => it.Stopped.Exception!.InnerExceptions.Single())
                                                                      .ToList());
 
-   bool _disposed;
-#pragma warning disable CA2213 // The late disposal after a timed-out attempt must still be able to enter this gate.
-   readonly SemaphoreSlim _rootDisposalGate = new(1, 1);
-#pragma warning restore CA2213
+   protected override ValueTask DisposeAsync(bool disposing) => new(DisposeEndpointsAndHostAsync(WaitForEndpointsUnlessAStopTimedOutAsync));
+
+   Task WaitForEndpointsUnlessAStopTimedOutAsync() =>
+      Endpoints.OfType<Endpoint>().Any(it => it.WaitingAfterStopTimeout) ? Task.CompletedTask : AwaitEndpointsAtRestAsync();
 
 #pragma warning disable CA1031 // We want to catch all exceptions and throw an aggregate if there are multiple
-   protected override async ValueTask DisposeAsync(bool disposing) => await DisposeAsync(disposing, waitForEndpointsToBeAtRest: true).caf();
-
-   async ValueTask DisposeAsync(bool disposing, bool waitForEndpointsToBeAtRest)
+   internal override async Task ReleaseHostResourcesAsync()
    {
-      await _rootDisposalGate.WaitAsync().caf();
-      try { await DisposeHostAndRootAsync(disposing, waitForEndpointsToBeAtRest).caf(); }
-      finally { _rootDisposalGate.Release(); }
-   }
-
-   async Task DisposeHostAndRootAsync(bool disposing, bool waitForEndpointsToBeAtRest)
-   {
-      if(_disposed) return;
-      _disposed = true;
-
-      List<Exception> unobservedExceptions = [];
-      if(waitForEndpointsToBeAtRest && !DisposalDeferred && !Endpoints.OfType<Endpoint>().Any(endpoint => endpoint.WaitingAfterStopTimeout))
-      {
-         try
-         {
-            await AwaitEndpointsAtRestAsync().caf();
-         }
-         catch(Exception e)
-         {
-            unobservedExceptions.Add(e);
-         }
-      }
-
-      try
-      {
-         await base.DisposeAsync(disposing).caf();
-      }
-      catch(AggregateException aggregateException)
-      {
-         unobservedExceptions.AddRange(aggregateException.Flatten().InnerExceptions);
-      }
-      catch(Exception e)
-      {
-         unobservedExceptions.Add(e);
-      }
-
-      if(DisposalDeferred)
-      {
-         _disposed = false;
-         throw new AggregateException("Endpoint disposal is waiting for its stopping work to finish.", unobservedExceptions);
-      }
-
       //After the endpoints have stopped: a stopping endpoint's inbox drains, and a try still running then may mark its tessage failed.
-      unobservedExceptions.AddRange(_tessagesInFlightTracker.ExceptionsOfTheHandlingFailuresNotAwaited());
-      unobservedExceptions.AddRange(FailuresOfTheFatalStopsNoTestAwaited());
+      List<Exception> unobservedExceptions = [.._tessagesInFlightTracker.ExceptionsOfTheHandlingFailuresNotAwaited(), ..FailuresOfTheFatalStopsNoTestAwaited()];
 
       if(_ownsRootContainer)
       {
@@ -315,5 +273,5 @@ public class TestingEndpointHost : EndpointHost
 #pragma warning restore CA1031
 
    ///<summary>Disposes without first waiting for the endpoints to come to rest — for tests that deliberately leave work in flight, such as queued tessages that must never be delivered.</summary>
-   public async Task DisposeWithoutWaitingForEndpointsToBeAtRestAsync() => await DisposeAsync(true, waitForEndpointsToBeAtRest: false).caf();
+   public Task DisposeWithoutWaitingForEndpointsToBeAtRestAsync() => DisposeEndpointsAndHostAsync();
 }

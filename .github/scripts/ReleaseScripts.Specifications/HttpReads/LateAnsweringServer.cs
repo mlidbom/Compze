@@ -12,8 +12,8 @@ namespace ReleaseScripts.Specifications.HttpReads;
 /// </summary>
 sealed class LateAnsweringServer : IDisposable
 {
-   /// <summary>How long after a read the server answers it when it answers late: well after <see cref="HttpReadRun.TimeoutOfEachRead"/>.</summary>
-   static readonly TimeSpan Lateness = HttpReadRun.TimeoutOfEachRead * 3;
+   /// <summary>How long after a read the server answers it when it answers late: well after <see cref="HttpReadRun.TimeoutOfALateRead"/>.</summary>
+   static readonly TimeSpan Lateness = HttpReadRun.TimeoutOfALateRead * 3;
 
    readonly WebApplication _server;
    int _readsGot;
