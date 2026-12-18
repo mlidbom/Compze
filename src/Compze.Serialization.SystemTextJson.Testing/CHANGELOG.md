@@ -4,6 +4,13 @@ All notable changes to Compze.Serialization.SystemTextJson.Testing will be docum
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.68.1-alpha
+
+- **A stored member holds a value when any sample holds a value in it for its type, wherever the type sits.** The check
+  of members that no sample holds a value in judged each member by its path, so a type held in two places, such as an
+  image's text that a real image never has where the same type's text is filled elsewhere, had to be given a value it
+  can't have. Values of collections and dictionaries behind an interface are now followed to their types too.
+
 ## 0.68.0-alpha
 
 - **Breaking: `ISerializationSamples.In` takes the assemblies of the stored classes,** and the type declarations only of
