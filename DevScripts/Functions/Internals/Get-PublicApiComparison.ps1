@@ -28,16 +28,15 @@ function Get-PublicApiComparison {
     One object:
     - Description: what was compared with what, as a sentence.
     - Releases: with SinceRelease, each project's last release tag, $null for one never released, by project.
-    - Projects: one object for each project that changed: Project; AddedTypes and RemovedTypes, each a Type and its Members;
-      Moves, the types moved or renamed into it, each with its Base and Head type, the Evidence that pairs them, its
-      Changes, and its MembersNow, every member it has on the head side; ChangedTypes, each a Type, on the head side, its
-      Changes, and its MembersNow; ProjectsMovedTo, the projects that its types
+    - Projects: one object for each project that changed: Project; AddedTypes, each a Type and its Members; RemovedTypes;
+      Moves, the types moved or renamed into it, each with its Base and Head type, the Evidence that pairs them, and its
+      Changes; ChangedTypes, each a Type, on the head side, and its Changes; ProjectsMovedTo, the projects that its types
       moved to; and Counts, of AddedMembers, RemovedMembers, ChangedMembers and ChangedTypes in the types on both sides.
       Changes are a type's: its Declaration, $null when it didn't change, or its Before and Now; and its Members, each a
       Change, removed, changed or added, with its Before and Now.
     - Unchanged: the projects compared whose public API didn't change.
     Each type and member is an object of DocFX's: Uid, Kind, Parent, FullName, Assembly, Namespace, SourcePath, Declaration,
-    IsExtensionMember and IsExtensionBlockMember. The built assembly supplies implicit constructors and members of C# 14
+    and IsExtensionBlockMember. The built assembly supplies implicit constructors and members of C# 14
     extension blocks, which DocFX skips. None when no project is to be compared: then Projects and Unchanged are empty.
     #>
     [CmdletBinding(DefaultParameterSetName = 'AgainstBase')]
@@ -237,7 +236,7 @@ function Get-PublicApiComparison {
     }
 
     function NewItem([string]$uid) {
-        [pscustomobject]@{ Uid = $uid; Kind = ''; Parent = ''; FullName = ''; Assembly = ''; Namespace = ''; SourcePath = ''; Declaration = ''; IsExtensionMember = $false; IsExtensionBlockMember = $false }
+        [pscustomobject]@{ Uid = $uid; Kind = ''; Parent = ''; FullName = ''; Assembly = ''; Namespace = ''; SourcePath = ''; Declaration = ''; IsExtensionBlockMember = $false }
     }
 
     # DocFX lists declared constructors. Keep those declarations and add a missing parameterless constructor
@@ -261,7 +260,7 @@ function Get-PublicApiComparison {
             }
             $member = NewItem $uid
             $member.Kind = $kind; $member.Parent = $classUid; $member.Assembly = $assembly; $member.Namespace = $api[$classUid].Namespace
-            $member.Declaration = $declaration; $member.IsExtensionMember = $isExtension; $member.IsExtensionBlockMember = $isExtension
+            $member.Declaration = $declaration; $member.IsExtensionBlockMember = $isExtension
             $api[$member.Uid] = $member
         }
     }
@@ -299,7 +298,6 @@ function Get-PublicApiComparison {
             if ($line -match '^  \S') { $inSource = $line -eq '  source:' }
             elseif ($inSource -and $line -match '^    path: (.+)$') { $item.SourcePath = Unquote $Matches[1]; continue }
             if ($line -match '^  type: (.+)$') { $item.Kind = $Matches[1] }
-            elseif ($line -eq '  isExtensionMethod: true') { $item.IsExtensionMember = $true }
             elseif ($line -match '^  parent: (.+)$') { $item.Parent = Unquote $Matches[1] }
             elseif ($line -match '^  fullName: (.+)$') { $item.FullName = Unquote $Matches[1] }
             elseif ($line -match '^  namespace: (.+)$') { $item.Namespace = Unquote $Matches[1] }
@@ -595,17 +593,16 @@ function Get-PublicApiComparison {
         foreach ($project in $projectNames) {
             $addedTypes = @($headTypes.Values | Where-Object { $_.Assembly -eq $project -and -not $baseTypes.ContainsKey($_.Uid) -and -not $paired["head|$($_.Uid)"] } | Sort-Object FullName |
                 ForEach-Object { [pscustomobject]@{ Type = $_; Members = @(MembersOf $headMembers $_.Uid | Sort-Object Declaration) } })
-            $removedTypes = @($baseTypes.Values | Where-Object { $_.Assembly -eq $project -and -not $headTypes.ContainsKey($_.Uid) -and -not $paired["base|$($_.Uid)"] } | Sort-Object FullName |
-                ForEach-Object { [pscustomobject]@{ Type = $_; Members = @(MembersOf $baseMembers $_.Uid | Sort-Object Declaration) } })
+            $removedTypes = @($baseTypes.Values | Where-Object { $_.Assembly -eq $project -and -not $headTypes.ContainsKey($_.Uid) -and -not $paired["base|$($_.Uid)"] } | Sort-Object FullName)
             $keptTypeUids = @($headTypes.Values | Where-Object { $_.Assembly -eq $project -and $baseTypes.ContainsKey($_.Uid) -and $baseTypes[$_.Uid].Assembly -eq $project } | ForEach-Object Uid | Sort-Object)
             $projectsMovedTo = @($pairs | Where-Object { $_.Base.Assembly -eq $project -and $_.Head.Assembly -ne $project } | ForEach-Object { $_.Head.Assembly })
 
             $changedTypes = @(foreach ($typeUid in $keptTypeUids) {
                 $changes = TypeChanges $baseTypes[$typeUid] $headTypes[$typeUid] $baseMembers $headMembers $headSideNames
-                if (-not $changes.IsEmpty) { [pscustomobject]@{ Type = $headTypes[$typeUid]; Changes = $changes; MembersNow = @(MembersOf $headMembers $typeUid) } }
+                if (-not $changes.IsEmpty) { [pscustomobject]@{ Type = $headTypes[$typeUid]; Changes = $changes } }
             })
             $moves = @($pairs | Where-Object { $_.Head.Assembly -eq $project } | Sort-Object { $_.Head.FullName } | ForEach-Object {
-                [pscustomobject]@{ Base = $_.Base; Head = $_.Head; Evidence = $_.Evidence; Changes = (TypeChanges $_.Base $_.Head $baseMembers $headMembers $headSideNames); MembersNow = @(MembersOf $headMembers $_.Head.Uid) }
+                [pscustomobject]@{ Base = $_.Base; Head = $_.Head; Evidence = $_.Evidence; Changes = (TypeChanges $_.Base $_.Head $baseMembers $headMembers $headSideNames) }
             })
 
             if ($addedTypes.Count + $removedTypes.Count + $changedTypes.Count + $moves.Count + $projectsMovedTo.Count -eq 0) { $unchanged.Add($project); continue }
