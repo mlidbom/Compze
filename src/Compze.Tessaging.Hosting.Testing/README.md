@@ -28,6 +28,20 @@ Add the SQL layer and serializer of each persistence feature the declaration use
 
 The builder overload builds and owns the root. Give the host an already built container to keep the root and its databases across host restarts. Dispose it after the last host. Normal host disposal waits for tessages in flight and surfaces background failures. Use `DisposeWithoutWaitingForEndpointsToBeAtRestAsync()` for a test deliberately leaving work in flight. To wait for discovery among the host's endpoints, call `AwaitEndpointsHaveMetEachOtherAsync()` after starting.
 
+## Check that something did not happen
+
+When there is a specific outcome to await, awaiting it is the stronger test. To check that an offline ordering partition's handler was never tried, there is no such outcome. After sending the tommand, wait for the endpoints to come to rest, check the handler's try count, then bring the partition back online in the same host.
+
+```csharp
+await host.AwaitEndpointsAtRestAsync();
+```
+
+`TestingEndpointHost.AwaitEndpointsAtRestAsync` waits until no tessage is in flight in any endpoint of the host, including delivery, handling and queued tevent observations. It leaves the host running. If the timeout passes first (10 seconds by default), it throws an exception describing the outstanding work.
+
+- An inbox stops counting a tessage it keeps while its ordering partition is offline. Bringing the partition back online puts it in flight again.
+- A tessage that keeps its place in the handling order stays in flight while it waits for another try. One set aside until its next try is due counts again when it rejoins the line.
+- The endpoints stay at rest only while nothing else publishes or brings work back into flight.
+
 ## Await the failure a test expects
 
 Disposing the host rethrows each failure of a tessage's handling that an endpoint marked failed. A test that means a tessage's handling to fail awaits that failure, which both specifies that it fails and keeps the host from rethrowing it:

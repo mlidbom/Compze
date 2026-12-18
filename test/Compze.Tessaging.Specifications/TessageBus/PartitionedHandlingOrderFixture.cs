@@ -38,6 +38,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
                                                                   .Build();
 
    TestingEndpointHost? _host;
+   protected TestingEndpointHost Host => _host!;
    ExactlyOnceEndpoint _endpoint = null!;
    readonly ConcurrentQueue<int> _handled = new();
    readonly ConcurrentDictionary<int, int> _tries = new();
@@ -120,10 +121,6 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
       await host.DisposeWithoutWaitingForEndpointsToBeAtRestAsync();
    }
 
-   ///<summary>Disposes the endpoint's host, which first waits for its endpoints to be at rest, with no tessage in flight:<br/>
-   /// <see cref="StartTheEndpointAgainAsync"/> starts it again.</summary>
-   protected async Task DisposeTheHostAsync() => await TakeTheHost().DisposeAsync();
-
    ///<summary>Starts the stopped endpoint again in a new host, over the same databases.</summary>
    protected async Task StartTheEndpointAgainAsync() => await StartTheEndpointAsync();
 
@@ -156,7 +153,7 @@ public abstract class PartitionedHandlingOrderFixture : UniversalTestBase
 
    TestingEndpointHost TakeTheHost()
    {
-      var host = _host!;
+      var host = Host;
       _host = null;
       return host;
    }

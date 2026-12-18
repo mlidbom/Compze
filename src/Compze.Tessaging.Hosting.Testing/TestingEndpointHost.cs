@@ -152,6 +152,22 @@ public class TestingEndpointHost : EndpointHost
       }
    }
 
+   ///<summary>Waits until no tessage is in flight in any endpoint of this host, leaving the endpoints running.<br/>
+   /// Use it to check that something did not happen, when there is no outcome to await. Where there is one, awaiting<br/>
+   /// that specific outcome is the stronger test.</summary>
+   ///<remarks>The wait includes delivery, handling and queued tevent observations. An inbox stops counting a tessage it<br/>
+   /// keeps while its ordering partition is offline, and counts it again when the partition comes back online.<br/>
+   /// A tessage waiting to be tried again stays in flight if it keeps its place in the handling order. One set aside<br/>
+   /// until its next try is due counts again only when it rejoins the line.<br/>
+   /// The endpoints stay at rest only while nothing else publishes or brings work back into flight.</remarks>
+   ///<param name="timeout">How long to wait before throwing an exception describing the work still in flight.<br/>
+   /// Defaults to the same 10 seconds as the wait when disposing the host.</param>
+   public Task AwaitEndpointsAtRestAsync(TimeSpan? timeout = null)
+   {
+      //review-naming: TestingEndpointHost.AwaitEndpointsAtRestAsync matches TestingEndpointHost.DisposeWithoutWaitingForEndpointsToBeAtRestAsync.
+      return _tessagesInFlightTracker.AwaitNoTessagesInFlightAsync(timeout is {} duration ? new WaitTimeout(duration) : EndpointsAtRestTimeout);
+   }
+
    ///<summary>Awaits an endpoint of this host marking failed a tessage of type <typeparamref name="TTessage"/>, or of a type<br/>
    /// assignable to it, and returns that failure: the endpoint that marked it, and what its handling failed with. Disposing the<br/>
    /// host then doesn't rethrow it. For a test that means a tessage's handling to fail: awaiting its failure both specifies<br/>
@@ -228,7 +244,7 @@ public class TestingEndpointHost : EndpointHost
       {
          try
          {
-            await _tessagesInFlightTracker.AwaitNoTessagesInFlightAsync(EndpointsAtRestTimeout).caf();
+            await AwaitEndpointsAtRestAsync().caf();
          }
          catch(Exception e)
          {

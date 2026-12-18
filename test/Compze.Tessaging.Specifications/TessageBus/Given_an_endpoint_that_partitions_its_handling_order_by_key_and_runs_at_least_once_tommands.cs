@@ -1,5 +1,6 @@
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
+using static Compze.Must.MustActions;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -10,6 +11,42 @@ namespace Compze.Tessaging.Specifications.TessageBus;
 /// again, and across the endpoint's restarts.</summary>
 public abstract class Given_an_endpoint_that_partitions_its_handling_order_by_key_and_runs_at_least_once_tommands : PartitionedHandlingOrderFixture
 {
+   public class when_a_tommand_with_a_key_waits_to_be_tried_again : Given_an_endpoint_that_partitions_its_handling_order_by_key_and_runs_at_least_once_tommands
+   {
+      Exception _timeout = null!;
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         FailTheFirstTriesOf(1, howMany: 1);
+         await base.InitializeAsyncInternal();
+         await SendInOneUnitOfWorkAsync(new KeyedOutsideStep(1, "A"));
+         await AwaitARecordedFailedTryAsync();
+         _timeout = (await InvokingAsync(() => Host.AwaitEndpointsAtRestAsync(TimeSpan.FromMilliseconds(100))).Must().ThrowAsync<Exception>()).Which;
+         MoveTheClockToWhenAFailedTommandIsTriedAgain();
+         await AwaitHandledCountAsync(1);
+      }
+
+      [PCT] public void it_keeps_its_place_so_the_wait_for_rest_times_out() => _timeout.Message.Must().Contain("timed out");
+   }
+
+   public class when_a_tommand_with_no_key_waits_to_be_tried_again : Given_an_endpoint_that_partitions_its_handling_order_by_key_and_runs_at_least_once_tommands
+   {
+      int _triesAtRest;
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         FailTheFirstTriesOf(1, howMany: 1);
+         await base.InitializeAsyncInternal();
+         await SendInOneUnitOfWorkAsync(new KeyedOutsideStep(1, key: null));
+         await Host.AwaitEndpointsAtRestAsync();
+         _triesAtRest = TriesOf(1);
+         MoveTheClockToWhenAFailedTommandIsTriedAgain();
+         await AwaitHandledCountAsync(1);
+      }
+
+      [PCT] public void the_endpoint_comes_to_rest_after_the_first_try_before_the_second_is_due() => _triesAtRest.Must().Be(1);
+   }
+
    public class when_a_tommands_first_try_fails_and_a_tommand_of_its_key_and_one_of_another_key_are_sent_after_it
       : Given_an_endpoint_that_partitions_its_handling_order_by_key_and_runs_at_least_once_tommands
    {
