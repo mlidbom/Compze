@@ -58,6 +58,7 @@ dotnet add package Compze.Serialization.SystemTextJson
 | [Compze.Tessaging](https://www.nuget.org/packages/Compze.Tessaging/) | The endpoints whose serializer parameter this package fills |
 | [Compze.Teventive.TeventStore](https://www.nuget.org/packages/Compze.Teventive.TeventStore/) | The tevent store whose serializer this package provides |
 | [Compze.DocumentDb](https://www.nuget.org/packages/Compze.DocumentDb/) | The document db whose serializer this package provides |
+| [Compze.Serialization.SystemTextJson.Testing](https://www.nuget.org/packages/Compze.Serialization.SystemTextJson.Testing/) | Serialization samples: what your stores wrote, kept in files and read back by every later build, so that a change that would keep a new build from reading it fails a specification |
 
 ## License
 

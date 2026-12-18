@@ -50,134 +50,59 @@ read back by a specification.
 - **A subscriber skips members it doesn't know** in a tevent from another endpoint, so a publisher's rename is lost
   there without a word. A sample is always read strictly, so the publisher's own samples catch it.
 
-## The design, one decision at a time
+## Decided, and built
 
-Each decision goes to Magnus on the topic as a recommendation he can answer yes or no. Its state is recorded here.
+Magnus approved on the topic, 2026-12-18: consumers get the surface (entry 15, "OK" to compze-owner-rep's
+recommendation of entry 14, with its three changes), and `Tevent<TTaggregate>` (entry 17, "LGTM").
 
-### 1. Whose stored types get samples: consumers' too, through a public testing surface
+- **The surface:** `ISerializationSamples`, in a package of its own, Compze.Serialization.SystemTextJson.Testing, so that
+  no production consumer of the serializer ships a testing API. It reaches the stores' serializers through
+  `InternalsVisibleTo` from Compze.Serialization.SystemTextJson, whose `_internal` `StoredValues` writes and reads each
+  kind of value with the store's own serializer, and finds what a read loses (`LossesOfAReadBack`).
+- **How a sample is made:** from values a specification lists. A value whose shape no sample of its type has is kept as
+  a new sample, and the run that keeps one fails, listing it, so that it is committed. A sample is never written over.
+  - The shape is the paths of the members holding a value, with the `$type`s: a member holding null guards nothing.
+  - A file is named by what it is stored as, or its type's sname, and a hash of its kind, what it is stored as and its
+    shape. A file changed by hand keeps its name, so a sample of its old shape takes the next free number.
+- **What the check counts as a loss:** a member the sample holds with a value that doesn't come back equal when read and
+  written again; numbers by value, `$type`s by the type they resolve to. Member order, formatting, members held as null,
+  members only today's build writes and members the type names as removed are no loss.
+- **Snapshots are known by the name their class is stored under,** as `FolderOf` and `ClassNamed` name it, and read as
+  the snapshot type listed under that name: a snapshot type needs no type id. The other kinds are known by their type id.
+- **A tevent is wrapped as its taggregate class publishes it,** `Tevent<TTaggregate>`. The class declares its wrapper
+  with the protected virtual instance property `Taggregate.WrapperTeventImplementation`, so Teventive reads it from an
+  instance made without running a constructor (`TeventsAsTheirTaggregateClassPublishesThem`, marked `hack:`). That gives
+  what publishing uses for every override that returns a type, as every override in Compze, Cloyt and JAStudio does.
+- **A class the stores keep with no value listed fails the check,** compze-owner-rep's change 2, widened, my call:
+  every concrete class, in the assemblies the consumer declares, that is an `ISnapshotable<,>` taggregate (snapshots
+  are most of what consumers store, and their types are in no type map), an `IExactlyOnceTessage`, or an
+  `ITaggregateTeventWithIdentity`, which a tevent store and Tessaging's delivery guarantees require. Documents can't be
+  told from other types, so they aren't covered.
+- **Under NCrunch,** compze-owner-rep's change 3: the samples are read and written in the checkout NCrunch copied, found
+  through its environment variable `NCrunch.OriginalProjectPath`. A risk, to watch: NCrunch runs the specification at
+  each compile, so a member half typed can leave a sample of its shape, which the finished code fails to read and which
+  is deleted by hand. Not seen yet; if it bites, NCrunch could read the samples and write none.
+- **Specifications:** `test/Compze.Serialization.SystemTextJson.Testing.Specifications`, through the public surface alone,
+  with a small consumer domain of its own, a cat. The NCrunch path isn't specified: it reads a process-wide environment
+  variable.
 
-**Recommended; put to Magnus 2026-12-18, and again beside the surface's code (decision 5), which he asked to see
-first.**
+## Open
 
-- **Consumers' types are where stored members are renamed:** Cloyt's and JAStudio's taggregates, their snapshots and
-  their tessages. Compze's own stored formats change seldom, and the same surface covers them, from Compze's own
-  specifications (decision 6).
-- **It has to be public:** a consumer can't read a sample as Compze's stores read it without Compze's internal
-  serializers. The alternative, samples of Compze's own types only, needs no public API and protects no consumer's data.
-- **A consumer's samples also check each Compze upgrade:** they were written by its earlier builds, with the Compze it
-  had then, and are read by the Compze it upgrades to. A change in Compze that breaks its stored data fails its own
-  specifications.
+- **Compze's own stored formats:** to put to Magnus. Recommended: Compze's specifications keep samples, through the same
+  surface, of test types built on Compze's base classes and values: the tevent store's wrapper, the tessage and tevent
+  base classes, `EntityId` and the collections of Compze.SystemBX. A change to how Compze stores them then fails before
+  it ships; a deliberate one deletes the sample, with a changelog entry telling consumers that their stored data no
+  longer reads. Compze's internal stored tessages, such as `ScheduledTeventPublication`, can't be built through the
+  public API: open whether they get samples in an `*.InternalSpecifications` project.
 
-### 2. How a sample is made (to come)
+## Weighed and not chosen
 
-Recommendation, not yet put:
-
-- **From values a specification lists,** such as a snapshot of each taggregate class, filled as a realistic one is: the
-  consumer knows its domain, and builds such values in its specifications already.
-- **Written once:** for each value, the surface writes what the store would write of it, and keeps it as a new sample
-  when no sample of that type has its shape: the same members, nested the same way, with the same `$type`s. A type that
-  gains a member gets a new sample beside its old ones; a value whose shape a sample has adds nothing.
-- **Never written over:** an old sample is changed only by deleting it, by hand, which shows in the commit.
-- **The run that writes a sample fails,** listing what it wrote, so that no sample is left uncommitted: the next run
-  passes. CI, with a fresh checkout, fails for any sample a change didn't commit.
-
-Weighed and not recommended:
-
-- **Taken from real stored data,** such as a row of each type from a database or a file of JAStudio's corpus. Realistic,
-  but it may hold private data, and it needs a way to read a real store, which is the closed check of topic
-  [A check that a new build reads everything an endpoint stores](cloyt:topic?id=a463da1523f24081bec1942f6cc649f2).
-- **Generated from each type's members,** with a made-up value for each. Nothing for the consumer to write, but
-  constructors that check their arguments, polymorphic members and ids make it brittle, and made-up values check little.
-
-### 3. What the specification checks (to come)
-
-Recommendation, not yet put. For each sample:
-
-1. Its type, named by its type id, still resolves through the consumer's type map.
-2. Its stored JSON reads, with the reader of its kind, strictly.
-3. What was read, written again, holds everything the sample held: each member the sample holds with a value comes back
-   with an equal value, nested members and the items of arrays included, arrays in order, numbers by their value and
-   `$type`s by the type they resolve to.
-
-**No difference:** member order, formatting, members the sample doesn't hold or holds as null, members only the new
-build writes, and members the type names as removed with `[RemovedMembers]`. Every sample is checked, and the failure
-lists every sample that failed, each with the member, what was stored and what came back.
-
-The same check, run over every row of a real database instead of over samples, is the check of the closed topic
-[A check that a new build reads everything an endpoint stores](cloyt:topic?id=a463da1523f24081bec1942f6cc649f2). Building
-it for the samples makes that one cheap later; not recommended now, as Magnus closed it.
-
-### 4. Where samples live (to come)
-
-Recommendation, shown in decision 5's code: in the consumer's specification project, in a folder beside the
-specification that checks them, found from its source file, and checked in. One file for each sample, named by what it
-is stored as and a short hash of its shape, so that two branches adding samples of the same type don't collide. The
-file holds the kind of value, what it is stored as (a snapshot's class name, or a type id), the type's name when it was
-written, for whoever reads it, and the stored JSON.
-
-### 5. The public surface
-
-**Proposed to Magnus 2026-12-18, at his request, as code with decision 1:** `ISerializationSamples`, in
-`src/Compze.Serialization.SystemTextJson/Testing/ISerializationSamples.cs`, and a consumer's specification using it in
-`test/Compze.Tests.Integration/CQRS/SerializationSamples/What_earlier_builds_stored_reads_back.cs`. Not built: its
-factory throws. The calls in it:
-
-- **Where:** proposed as a `Testing` namespace in Compze.Serialization.SystemTextJson, as
-  `Compze.Teventive.MemoryImageStateStore.Testing` is in its package. To be recommended with the next decision instead, on
-  compze-owner-rep's point: a package of its own, Compze.Serialization.SystemTextJson.Testing, as Compze.Tessaging.Hosting.Testing
-  and Compze.Sql.Testing are, so that no production consumer of the serializer ships a testing API. It reaches the
-  serializers through `InternalsVisibleTo`, which Compze uses between its libraries. The memory image state store's
-  namespace has a reason this lacks: its file system in memory is a part of the store.
-- **The consumer's types:** declared to a `TypeMapBuilder`, as its endpoint declares them; Compze's own assemblies are
-  added as the serializers' registrars add them.
-- **A snapshot's samples are known by the name its class is stored under,** `TaggregateFilesBuilder.FolderOf` or
-  `TaggregateRowsBuilder.ClassNamed`, as the store knows its files and rows, and are read as the class's snapshot type of
-  the day. A snapshot type needs no type id: they have none today, as the store writes no `$type` at a snapshot's root.
-  The other kinds are known by their type id, as their rows are.
-
-### 6. Compze's own stored formats (to come)
-
-Recommendation, not yet put: Compze's specifications use the same surface, with values of test types built on Compze's
-base classes and values: the tevent store's wrapper, the tessage and tevent base classes, `EntityId` and the collections
-of Compze.SystemBX. A change to how Compze stores them then fails before it ships, and a deliberate one is made by
-deleting the sample, with a changelog entry telling consumers that their stored data no longer reads. Compze's internal
-stored tessages, such as `ScheduledTeventPublication`, can't be built through the public API: open whether they get
-samples, in an `*.InternalSpecifications` project.
-
-## compze-owner-rep's changes to the surface, weighed (2026-12-18)
-
-compze-owner-rep recommended the surface to Magnus with three changes and a smaller one (the topic's entry 14). Each goes
-to Magnus after his answer to decision 1, where it isn't already settled:
-
-1. **A package of its own:** agreed. See decision 5.
-2. **Fail for a stored type with no sample:** agreed, and wider than the type map's tessages and tevents. Coverage is
-   checked on the values listed, as a type with a value listed has a sample after its first run. Every concrete class
-   in the assemblies the consumer declares needs a value listed when it is:
-   - an `ISnapshotable<,>` taggregate: a snapshot. Snapshots are most of what consumers store today, and their types
-     are in no type map;
-   - an `IExactlyOnceTessage`: a tessage, as an inbox and an outbox keep it;
-   - an `ITaggregateTeventWithIdentity`: a tevent, as a tevent store keeps it, or a tessage. Its documentation says a
-     tevent store and Tessaging's delivery guarantees require it, so each such class is stored somewhere.
-
-   Documents can't be told from other types, so they aren't covered. Cost: a value of each class, about 30 exactly-once
-   tessage classes in Cloyt besides its snapshots.
-3. **NCrunch's copy of the source:** agreed that a sample written there is lost. NCrunch gives the original project's
-   path in the environment variable `NCrunch.OriginalProjectPath`, so the surface can read and write the samples in the
-   real checkout. But NCrunch runs the specification at each compile while a member is being typed, so it would write a
-   sample of each half-typed shape: each fails at once, as the finished code can't read it, and must be deleted by hand.
-   To recommend: under NCrunch, read the samples from the real checkout and write none, failing with what is missing and
-   that a run outside NCrunch writes it. The strongest reason for writing anyway: no second runner is needed.
-4. **No `TaggregateIdentifyingTevent.WrapIn` for the consumer:** the wrapping is the taggregate's, through its
-   `Taggregate.WrapperTeventImplementation`, which a derived taggregate class overrides (Cloyt and JAStudio don't use the
-   tevent store; JAStudio's notes override it). A sample wrapped otherwise has a type id no store holds. The ways to
-   hide it:
-   - `Tevent<TTaggregate>(ITaggregateTeventWithIdentity tevent)`: the surface finds the wrapper from the class, but the
-     property is an instance's, so it would read it from an instance built without its constructor: a hack;
-   - `TeventsOf(ITaggregate taggregate)`: every tevent a taggregate built in the specification has published, wrapped as
-     it wrapped them. Correct by construction, and one taggregate taken through its life covers all its tevent classes;
-     the consumer builds it with its container's `ITaggregateInstantiator`, as Compze's own specifications do.
-
-   To recommend: `TeventsOf`. `WrapIn` stays public for tevent migrations, which is what it is documented for.
+- **Samples taken from real stored data,** a row of each type from a database or a file of JAStudio's corpus: realistic,
+  but it may hold private data, and needs a way to read a real store.
+- **Samples generated from each type's members,** with made-up values: constructors that check their arguments,
+  polymorphic members and ids make it brittle, and made-up values check little.
+- **`TeventsOf(ITaggregate)`,** every tevent a taggregate built in the specification published: correct by construction,
+  but a taggregate keeps none of the tevents it has handed out, and building one needs a container.
 
 ## Not part of this
 
@@ -185,5 +110,5 @@ to Magnus after his answer to decision 1, where it isn't already settled:
   samples don't need it. A failing sample's message names what keeps a stored name today, `[JsonPropertyName]` on the
   class's property, and `[RemovedMembers]`.
 - **The check against a real database** of topic
-  [A check that a new build reads everything an endpoint stores](cloyt:topic?id=a463da1523f24081bec1942f6cc649f2), closed:
-  see decision 3.
+  [A check that a new build reads everything an endpoint stores](cloyt:topic?id=a463da1523f24081bec1942f6cc649f2), closed.
+  `StoredValues.WhatReadingBackLoses` is the check it would run over every row: building it would be cheap now.
