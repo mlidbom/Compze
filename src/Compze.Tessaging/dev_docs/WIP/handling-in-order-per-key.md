@@ -379,11 +379,10 @@ On the branch `in-order-per-key`, in `Inbox.HandlerExecutionEngine.Coordinator.L
 - **The endpoint's own tessages wait apart** while their sender hasn't committed, and while an own tessage ahead of them
   that they must stay in order with waits apart; then they take their place in their queue, at the place they took in
   the line. No other stream waits for them, as before.
-  - **Before, a narrow difference:** the walk passed over an own tessage whose sender hadn't committed, but not over an own
-    tessage held behind it. In the window between one own unit of work's commit in the database and its completion
-    event, the next own unit of work can commit and take its place: the walk then held another stream's tessages
-    behind it, and the line now doesn't. Both order the endpoint's stream to itself by commit, and neither breaks a
-    pair's order.
+  - **The prototype differed here, narrowly:** its walk passed over an own tessage whose sender hadn't committed, but
+    counted an own tessage held behind it as ahead of everything behind. In the window between one own unit of work's
+    commit in the database and its completion event, the next own unit of work can commit and take its place, and the
+    prototype then held other streams' tessages behind that one. Main's walk didn't, and the line doesn't.
 - **A tessage's place is found before the coordinator's lock is taken,** for an arriving tessage, a retried one and one
   the endpoint sends itself: the partitioner reads the tessage from its body without keeping it
   (`TransportTessage.InComing.ReadApplicationTessageWithoutKeepingIt`), so a deep line holds bodies only.
