@@ -1,0 +1,43 @@
+{
+  "Kind": "Snapshot",
+  "StoredAs": "order",
+  "WrittenAs": "Compze.StoredFormats.Specifications.TheStoredTypes.OrderSnapshot",
+  "Stored": {
+    "Id": "4c2f8a1e-7b3d-4e9a-8f6c-1d5b2a9e0c37",
+    "Note": {
+      "$type": "73ca5e78-3e66-4c9f-8031-06dc9f7a903a[[System.String, System.Private.CoreLib]], 0",
+      "Value": "Leave it at the door"
+    },
+    "Coupon": {
+      "$type": "ccf75945-5fbc-43dc-95a2-6206c7d80070[[System.String, System.Private.CoreLib]], 0"
+    },
+    "Tags": [
+      "gift",
+      "express"
+    ],
+    "QuantitiesByProduct": {
+      "2a6d9f3b-8c1e-4b7a-9d2f-5e8c0b3a7f16": 2
+    },
+    "Lines": [
+      {
+        "$type": "b9d058e1-dcf9-4657-9a1e-e4f38da826d0, 0",
+        "Product": "2a6d9f3b-8c1e-4b7a-9d2f-5e8c0b3a7f16",
+        "Quantity": 2
+      }
+    ],
+    "GiftWrapped": {
+      "$type": "System.String[], System.Private.CoreLib",
+      "$values": [
+        "box"
+      ]
+    },
+    "Reference": {
+      "$type": "b9d058e1-dcf9-4657-9a1e-e4f38da826d0, 0",
+      "Product": "9e1b7c4a-2f8d-4a6e-b3c5-7d0f1e2a8b94",
+      "Quantity": 1
+    },
+    "PlacedAt": "2026-12-18T19:30:00+01:00",
+    "Total": 12.50,
+    "Status": 1
+  }
+}

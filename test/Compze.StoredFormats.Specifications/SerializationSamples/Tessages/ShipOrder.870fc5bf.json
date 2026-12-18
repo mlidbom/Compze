@@ -1,0 +1,13 @@
+{
+  "Kind": "Tessage",
+  "StoredAs": "1ae007dc-3e4e-4e6f-8871-cc7ca27cfd24, 0",
+  "WrittenAs": "Compze.StoredFormats.Specifications.TheStoredTypes.ShipOrder",
+  "Stored": {
+    "Order": "4c2f8a1e-7b3d-4e9a-8f6c-1d5b2a9e0c37",
+    "Carrier": {
+      "$type": "73ca5e78-3e66-4c9f-8031-06dc9f7a903a[[System.String, System.Private.CoreLib]], 0",
+      "Value": "Posten"
+    },
+    "Id": "01a28a69-c8c5-7189-b324-859d41600b0c"
+  }
+}

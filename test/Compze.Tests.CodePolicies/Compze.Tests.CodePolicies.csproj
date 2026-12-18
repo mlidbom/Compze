@@ -20,6 +20,7 @@
       <ProjectReference Include="..\Compze.Serialization.SystemTextJson.InternalSpecifications\Compze.Serialization.SystemTextJson.InternalSpecifications.csproj" />
       <ProjectReference Include="..\Compze.Serialization.SystemTextJson.Testing.Specifications\Compze.Serialization.SystemTextJson.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Sql.InternalSpecifications\Compze.Sql.InternalSpecifications.csproj" />
+      <ProjectReference Include="..\Compze.StoredFormats.Specifications\Compze.StoredFormats.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.InternalSpecifications\Compze.Tessaging.InternalSpecifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.Specifications\Compze.Tessaging.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Tests.AcrossMachines.Lab\Compze.Tests.AcrossMachines.Lab.csproj" />

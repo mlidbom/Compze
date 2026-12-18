@@ -1,0 +1,10 @@
+{
+  "Kind": "Tevent",
+  "StoredAs": "bf14d056-5ad9-4117-b164-017cc02ef388[[f7380755-c209-4f46-b30c-a760d6b5cfc2, 0]], 0",
+  "WrittenAs": "Compze.StoredFormats.Specifications.TheStoredTypes.OrderTevent<Compze.StoredFormats.Specifications.TheStoredTypes.OrderTevent.Placed>",
+  "Stored": {
+    "Tevent": {
+      "Customer": "9e1b7c4a-2f8d-4a6e-b3c5-7d0f1e2a8b94"
+    }
+  }
+}

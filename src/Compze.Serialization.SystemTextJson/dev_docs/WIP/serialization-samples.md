@@ -86,14 +86,18 @@ recommendation of entry 14, with its three changes), and `Tevent<TTaggregate>` (
   with a small consumer domain of its own, a cat. The NCrunch path isn't specified: it reads a process-wide environment
   variable.
 
-## Open
+## Compze's own stored formats
 
-- **Compze's own stored formats:** to put to Magnus. Recommended: Compze's specifications keep samples, through the same
-  surface, of test types built on Compze's base classes and values: the tevent store's wrapper, the tessage and tevent
-  base classes, `EntityId` and the collections of Compze.SystemBX. A change to how Compze stores them then fails before
-  it ships; a deliberate one deletes the sample, with a changelog entry telling consumers that their stored data no
-  longer reads. Compze's internal stored tessages, such as `ScheduledTeventPublication`, can't be built through the
-  public API: open whether they get samples in an `*.InternalSpecifications` project.
+Magnus approved on the topic, 2026-12-18 (entry 22, "yes"): Compze's own specifications keep samples of what Compze decides of
+its consumers' stored data. `test/Compze.StoredFormats.Specifications` lists, through the same surface, values of an order
+built on Compze's base classes and values: the tevent store's wrapper, the members of `TaggregateTevent`,
+`TaggregateTeventWithIdentity` and `Remotable.ExactlyOnce.Tommand`, `EntityId`, `Option<T>` both ways, Compze.SystemBX's
+`ImmutableValueEqualityList<T>`, a dictionary keyed by `EntityId`, values behind an interface and behind `object`, and an
+array behind a collection interface. Its samples are checked in beside it.
+
+- **A change to one of these forms on purpose** deletes the samples it no longer reads, with a changelog entry that tells
+  consumers that what their stores hold no longer reads.
+- **Left out:** Compze's internal stored tessages, such as `ScheduledTeventPublication`, which the public API can't build.
 
 ## Weighed and not chosen
 

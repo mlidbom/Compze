@@ -1,0 +1,9 @@
+{
+  "Kind": "Document",
+  "StoredAs": "86c9778c-d5f1-4fed-937d-711ccc201341, 0",
+  "WrittenAs": "Compze.StoredFormats.Specifications.TheStoredTypes.OrderSummary",
+  "Stored": {
+    "Order": "4c2f8a1e-7b3d-4e9a-8f6c-1d5b2a9e0c37",
+    "Total": 12.50
+  }
+}
