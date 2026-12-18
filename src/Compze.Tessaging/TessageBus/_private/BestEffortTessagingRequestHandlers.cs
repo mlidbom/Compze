@@ -3,6 +3,8 @@ using Compze.TypeIdentifiers;
 using Compze.DependencyInjection;
 using Compze.Threading.Tasks;
 using Compze.DependencyInjection.Abstractions;
+using Compze.Tessaging.Endpoints;
+using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.TessageBus._private.TessageHandling.Dispatching;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging.TessageBus._internal;
@@ -30,12 +32,17 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
          Singleton.ForSet<ITransportRequestHandlerContribution>()
-                  .CreatedBy((BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, DeliveringPublisherInstances deliveringPublisherInstances, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
-                                => new BestEffortTessagingRequestHandlers(bestEffortTeventDirectDispatcher, deliveringPublisherInstances, serializer, typeMap, receivedTessageTypes)));
+                  .CreatedBy((BestEffortTeventDirectDispatcher dispatcher, DeliveringPublisherInstances deliveringPublisherInstances,
+                              ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes,
+                              ITessagesInFlightTracker tracker, EndpointConfiguration configuration)
+                                => new BestEffortTessagingRequestHandlers(dispatcher, deliveringPublisherInstances, serializer, typeMap,
+                                                                          receivedTessageTypes, tracker, configuration.Id)));
 
    public IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> RequestHandlers { get; }
 
-   BestEffortTessagingRequestHandlers(BestEffortTeventDirectDispatcher bestEffortTeventDirectDispatcher, DeliveringPublisherInstances deliveringPublisherInstances, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
+   BestEffortTessagingRequestHandlers(BestEffortTeventDirectDispatcher dispatcher, DeliveringPublisherInstances deliveringPublisherInstances,
+                                     ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes,
+                                     ITessagesInFlightTracker tracker, EndpointId endpointId)
    {
       RequestHandlers = new Dictionary<TransportRequestKind, TransportRequestHandler>
       {
@@ -52,8 +59,15 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
          var tevent = new TransportTessage.InComing(request.Body, request.PayloadTypeIdString, request.TessageId, typeMap, serializer);
          var publisher = request.Publisher._assert().NotNull();
          var sender = request.SenderPresence._assert().NotNull();
-         if(!await deliveringPublisherInstances.HandleInTurnAsync(publisher, sender, () => bestEffortTeventDirectDispatcher.DispatchAsync(tevent, endpointForcedStop)).caf())
-            bestEffortTeventDirectDispatcher.Dropped(tevent);
+         tracker.EnqueuedForHandling(tevent, endpointId, handlingsStep: null);
+         try
+         {
+            await deliveringPublisherInstances.HandleInTurnAsync(publisher, sender, () => dispatcher.DispatchAsync(tevent, endpointForcedStop)).caf();
+         }
+         finally
+         {
+            tracker.DoneWith(tevent, endpointId, exception: null);
+         }
          return "";
       }
    }

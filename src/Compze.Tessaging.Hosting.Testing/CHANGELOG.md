@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.25.0-alpha
 
+- Fixed a timeout in `TestingEndpointHost.AwaitEndpointsAtRestAsync` and disposal after sending a best-effort tevent to another host. The sender now counts delivery until the transport acknowledges it or the sender drops it.
+- A receiving testing host now counts a best-effort tevent from another host while handling it. Previously it could report rest too soon and throw `System.Collections.Generic.KeyNotFoundException` when handling ended.
 - `TestingEndpointHost.AwaitEndpointsAtRestAsync(TimeSpan? timeout = null)` waits until no tessage is in flight in any of the host's endpoints, leaving them running. A test can check that something did not happen and then go on. The wait throws after 10 seconds by default.
 
 ## 0.24.11-alpha

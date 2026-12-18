@@ -38,6 +38,7 @@ await host.AwaitEndpointsAtRestAsync();
 
 `TestingEndpointHost.AwaitEndpointsAtRestAsync` waits until no tessage is in flight in any endpoint of the host, including delivery, handling and queued tevent observations. It leaves the host running. If the timeout passes first (10 seconds by default), it throws an exception describing the outstanding work.
 
+- For a best-effort tevent, the publisher's host waits for the transport acknowledgement or a drop. The subscriber acknowledges after handling. Its host counts the tevent from arrival through handling or dismissal, even if the connection ends meanwhile. A host running both endpoints waits for both.
 - An inbox stops counting a tessage it keeps while its ordering partition is offline. Bringing the partition back online puts it in flight again.
 - A tessage that keeps its place in the handling order stays in flight while it waits for another try. One set aside until its next try is due counts again when it rejoins the line.
 - The endpoints stay at rest only while nothing else publishes or brings work back into flight.

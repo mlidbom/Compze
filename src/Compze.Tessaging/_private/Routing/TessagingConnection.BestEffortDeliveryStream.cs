@@ -84,7 +84,7 @@ partial class TessagingConnection
 
          this.Log().Info($"Delivery to not-queued-for endpoint {_connection.EndpointInformation.Id} stopped with {neverSent.Count} tessage(s) still queued: they are dropped rather than kept for the peer's return - the composition declared this endpoint keeps nothing for it.");
          foreach(var dropped in neverSent)
-            _connection._tessagesInFlightTracker.DroppedBeforeDelivery(dropped, _connection.EndpointInformation.Id);
+            _connection._tessagesInFlightTracker.BestEffortDeliveryEnded(dropped, _connection.EndpointInformation.Id);
       }
 
       ///<summary>Joins the actual send loop. The router bounds a connection drop and the endpoint bounds a stop attempt.</summary>
@@ -110,9 +110,7 @@ partial class TessagingConnection
 
                try
                {
-#pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the wait holds no thread-pool thread.
-                  _connection._transportMessagePoster.PostAsync(pending, _connection.RemoteAddress, cancellationToken: _connection._cancellationSource.Token).GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
+                  Post(pending);
                   this.Log().Debug($"Delivered best-effort tessage {pending.TessageId} to endpoint {_connection.EndpointInformation.Id}");
                }
                //The peer isn't there, or answered with a failure of its own: the failure policies below are the best-effort tier's
@@ -135,6 +133,20 @@ partial class TessagingConnection
          this.Log().Info($"Stopped best-effort delivery loop for endpoint {_connection.EndpointInformation.Id}");
       }
 
+      void Post(TransportTessage.OutGoing pending)
+      {
+         try
+         {
+#pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the wait holds no thread-pool thread.
+            _connection._transportMessagePoster.PostAsync(pending, _connection.RemoteAddress, cancellationToken: _connection._cancellationSource.Token).GetAwaiter().GetResult();
+#pragma warning restore VSTHRD002
+         }
+         finally
+         {
+            _connection._tessagesInFlightTracker.BestEffortDeliveryEnded(pending, _connection.EndpointInformation.Id);
+         }
+      }
+
       ///<summary>The failure policy of a peer the composition declared not-queued-for (<c>DoNotQueueTeventsFor</c>): the failed<br/>
       /// tessage and everything queued behind it are dropped together, so the subscriber's gap is one clean boundary — never a<br/>
       /// silent mid-stream skip — and the loop keeps attempting whatever is published afterwards. No pause, no probe: the<br/>
@@ -144,9 +156,8 @@ partial class TessagingConnection
          var droppedBehindFailed = _peerQueue.DequeueAll();
          this.Log().Warning(exception, $"Best-effort delivery to not-queued-for endpoint {_connection.EndpointInformation.Id} failed: dropping the queued stream whole - the failed tessage {failedTessage.TessageId} plus {droppedBehindFailed.Count} tessage(s) queued behind it. The subscriber resumes from tessages published after this point.");
 
-         _connection._tessagesInFlightTracker.DroppedBeforeDelivery(failedTessage, _connection.EndpointInformation.Id);
          foreach(var dropped in droppedBehindFailed)
-            _connection._tessagesInFlightTracker.DroppedBeforeDelivery(dropped, _connection.EndpointInformation.Id);
+            _connection._tessagesInFlightTracker.BestEffortDeliveryEnded(dropped, _connection.EndpointInformation.Id);
          _attachment!.NotifyDeliveryStartedOrResumed();
       }
 
@@ -158,7 +169,6 @@ partial class TessagingConnection
       void DropTheInFlightTessageAndPauseUntilThePeerAnswersAProbe(TransportTessage.OutGoing inFlightAtFailure, Exception exception)
       {
          this.Log().Warning(exception, $"Best-effort delivery to endpoint {_connection.EndpointInformation.Id} failed: the in-flight tessage {inFlightAtFailure.TessageId} is dropped - without receiver dedup a re-send could duplicate it - and the stream pauses with the remainder queued, resuming when the peer is reachable again.");
-         _connection._tessagesInFlightTracker.DroppedBeforeDelivery(inFlightAtFailure, _connection.EndpointInformation.Id);
 
          _consecutiveProbeFailures = 0;
          var failedProbes = IFailuresReportedOncePerRun.New(probeFailure => this.Log().Warning(probeFailure, $"Probe of endpoint {_connection.EndpointInformation.Id} failed; best-effort delivery stays paused, probing again, backing off, and the log reports again only a failure that differs, and the probe the peer answers."));
