@@ -29,10 +29,11 @@ releases and the haigents that work on them. You decide what is yours to decide,
   with `C-Verify-ReleaseCommit -Branch <branch>`.
 - **The release freeze:** one release at a time, kept to about one CI run. A haigent prepares its release and runs the
   local checks before it asks you for the freeze; under the freeze it runs `C-Verify-ReleaseCommit` and sends you the
-  SHA. Before your go, check that it contains origin/main, that CI passed on that exact SHA, the count of versions, that
-  no changelog lines were removed, and that the shared feed serves the previous release. On your go, it fast-forwards
-  main and starts Create Releases, and the freeze passes on once main is pushed (Magnus, 2026-12-14); `C-Prepare-Release`
-  refuses to run until the previous release has published. When the shared feed serves its versions, it tells you, and
+  SHA. Before your go, check that it contains origin/main, that CI passed on that exact SHA, that `CompzeVersion.props`
+  raised the one version every Compze package releases at (Magnus, 2026-12-18), that no changelog lines were removed,
+  and that the shared feed serves the previous release. On your go, it fast-forwards main and starts Create Releases, and
+  the freeze passes on once main is pushed (Magnus, 2026-12-14): the next preparation raises the version committed on
+  main, whatever is still publishing. Utilities and DbPool keep a version per family. When the shared feed serves its versions, it tells you, and
   you tell the consumers that use one of its packages, by their `Directory.Packages.props`: never an fproj's owner about
   packages it doesn't use (Magnus, 2026-12-18). Nothing waits for nuget.org (Magnus,
   2026-12-10: "We created our own feed specifically so we don't need to wait for nuget"). A change with no package merges on your go too, but never into another
