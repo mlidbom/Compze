@@ -122,8 +122,12 @@ written, for whoever reads it, and the stored JSON.
 `test/Compze.Tests.Integration/CQRS/SerializationSamples/What_earlier_builds_stored_reads_back.cs`. Not built: its
 factory throws. The calls in it:
 
-- **Where:** a `Testing` namespace in Compze.Serialization.SystemTextJson, as `Compze.Teventive.MemoryImageStateStore.Testing`
-  is in its package: the serializers are there, and a consumer already references it.
+- **Where:** proposed as a `Testing` namespace in Compze.Serialization.SystemTextJson, as
+  `Compze.Teventive.MemoryImageStateStore.Testing` is in its package. To be recommended with the next decision instead, on
+  compze-owner-rep's point: a package of its own, Compze.Serialization.SystemTextJson.Testing, as Compze.Tessaging.Hosting.Testing
+  and Compze.Sql.Testing are, so that no production consumer of the serializer ships a testing API. It reaches the
+  serializers through `InternalsVisibleTo`, which Compze uses between its libraries. The memory image state store's
+  namespace has a reason this lacks: its file system in memory is a part of the store.
 - **The consumer's types:** declared to a `TypeMapBuilder`, as its endpoint declares them; Compze's own assemblies are
   added as the serializers' registrars add them.
 - **A snapshot's samples are known by the name its class is stored under,** `TaggregateFilesBuilder.FolderOf` or
