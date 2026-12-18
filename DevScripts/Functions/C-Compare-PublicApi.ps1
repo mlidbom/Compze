@@ -39,7 +39,8 @@ function C-Compare-PublicApi {
     - The members of C# 14 extension blocks, which DocFX skips. They are read from the built assemblies, and listed under
       the static class that declares them, declared as extension(<receiver>) <member>, without their nullable
       annotations and constraints.
-    - The constructor C# gives a class that declares none, marked "(implicit)".
+    - The constructor C# gives a class that declares none, marked "(implicit)". The same assembly read finds the
+      public and protected parameterless constructors. Those that DocFX lists keep their declared signatures.
 
     The work is done by Internals/Get-PublicApiComparison.ps1, which C-Find-ConsumersTheReleaseMayBreak reads the changes
     from too.

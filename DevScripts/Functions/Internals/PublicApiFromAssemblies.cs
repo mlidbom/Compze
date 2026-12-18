@@ -3,13 +3,11 @@
 // UseAppHost: dotnet starts this DLL through its installed host. A scenario's temporary folder can put a generated executable past Windows' path limit.
 // PublishAot: not published, so it needs no NativeAOT, whose packs a file-based program restores by default: two runs restoring them at
 // once, on an empty package cache, fail on each other's files.
-// The public members of the C# 14 extension blocks of compiled libraries, which DocFX's metadata step skips: C-Compare-PublicApi
-// compares them as it compares the declarations DocFX gives the rest of the public API.
+// C-Compare-PublicApi supplements DocFX's declarations with extension block members and the parameterless constructors
+// the compiler supplies. The caller has DocFX's declarations and knows which constructors it already listed.
 // Arguments: <assembly path>...
-// Writes one line per member, tab-separated: the assembly's name, the uid of the static class that declares the block, as
-// DocFX writes a type's uid, the member's key, unique in the class, its kind, Method or Property, and its declaration, such as
-// extension(IScopeFactory @this) TResult ExecuteUnitOfWork<TResult>(Func<IScopeResolver, TResult> func).
-// Run with: dotnet run --file ExtensionBlockMembers.cs -- <assembly paths>
+// Each line gives the assembly, the declaring type's DocFX uid, the member's key, its kind and its declaration, tab-separated.
+// Run with: dotnet run --file PublicApiFromAssemblies.cs -- <assembly paths>
 
 using System.Collections.Immutable;
 using System.Reflection;
@@ -17,16 +15,58 @@ using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 
 foreach(var assemblyPath in args)
-   foreach(var member in ExtensionBlocks.MembersIn(assemblyPath))
-      Console.Out.WriteLine(string.Join('\t', member.Assembly, member.ClassUid, member.Key, member.Kind, member.Declaration));
-
-sealed class ExtensionBlockMember
 {
-   public required string Assembly { get; init; }
+   using var peReader = new PEReader(File.OpenRead(assemblyPath));
+   var reader = peReader.GetMetadataReader();
+   var assembly = reader.GetString(reader.GetAssemblyDefinition().Name);
+   foreach(var member in ParameterlessConstructors.In(reader).Concat(ExtensionBlocks.MembersIn(reader)))
+      Console.Out.WriteLine(string.Join('\t', assembly, member.ClassUid, member.Key, member.Kind, member.Declaration));
+}
+
+sealed class ApiMember
+{
    public required string ClassUid { get; init; }
    public required string Key { get; init; }
    public required string Kind { get; init; }
    public required string Declaration { get; init; }
+}
+
+/// <summary>
+/// Candidates for an implicit constructor. A class that declares only private or internal constructors has no
+/// public or protected parameterless constructor in the assembly, even though its DocFX page lists no constructors.
+/// </summary>
+static class ParameterlessConstructors
+{
+   public static IEnumerable<ApiMember> In(MetadataReader reader)
+   {
+      foreach(var handle in reader.TypeDefinitions)
+      {
+         var type = reader.GetTypeDefinition(handle);
+         foreach(var methodHandle in type.GetMethods())
+         {
+            var method = reader.GetMethodDefinition(methodHandle);
+            if(!reader.StringComparer.Equals(method.Name, ".ctor") || method.GetParameters().Count != 0) continue;
+            var access = method.Attributes & MethodAttributes.MemberAccessMask;
+            if(access is not (MethodAttributes.Public or MethodAttributes.Family)) continue;
+            var visibility = access == MethodAttributes.Public ? "public" : "protected";
+            var name = reader.GetString(type.Name).Split('`')[0];
+            yield return new ApiMember
+            {
+               ClassUid = DocfxUid(reader, type), Key = "#ctor", Kind = "Constructor",
+               Declaration = $"{visibility} {name}() (implicit)"
+            };
+         }
+      }
+   }
+
+   /// <summary>DocFX keeps each type's own generic arity and separates nested types with a dot.</summary>
+   static string DocfxUid(MetadataReader reader, TypeDefinition type)
+   {
+      var declaring = type.GetDeclaringType();
+      var prefix = declaring.IsNil ? reader.GetString(type.Namespace) : DocfxUid(reader, reader.GetTypeDefinition(declaring));
+      var name = reader.GetString(type.Name);
+      return prefix.Length == 0 ? name : $"{prefix}.{name}";
+   }
 }
 
 ///<summary>
@@ -36,12 +76,8 @@ sealed class ExtensionBlockMember
 ///</summary>
 static class ExtensionBlocks
 {
-   public static List<ExtensionBlockMember> MembersIn(string assemblyPath)
+   public static IEnumerable<ApiMember> MembersIn(MetadataReader reader)
    {
-      var members = new List<ExtensionBlockMember>();
-      using var peReader = new PEReader(File.OpenRead(assemblyPath));
-      var reader = peReader.GetMetadataReader();
-      var assembly = reader.GetString(reader.GetAssemblyDefinition().Name);
       var names = new TypeNames();
       foreach(var classHandle in reader.TypeDefinitions)
       {
@@ -65,12 +101,12 @@ static class ExtensionBlocks
                var typeParameters = context.MethodParameters.Length > 0 ? $"<{string.Join(", ", context.MethodParameters)}>" : "";
                var parameters = Parameters(reader, names, method, signature.ParameterTypes);
                var isStatic = (method.Attributes & MethodAttributes.Static) != 0;
-               members.Add(new ExtensionBlockMember
+               yield return new ApiMember
                {
-                  Assembly = assembly, ClassUid = classUid, Kind = "Method",
+                  ClassUid = classUid, Kind = "Method",
                   Key = $"{receiver.Type}|{(isStatic ? "static " : "")}{name}``{context.MethodParameters.Length}({string.Join(",", signature.ParameterTypes)})",
                   Declaration = $"{receiver.Declaration} {(isStatic ? "static " : "")}{signature.ReturnType} {name}{typeParameters}({parameters})"
-               });
+               };
             }
 
             foreach(var propertyHandle in grouping.GetProperties())
@@ -85,16 +121,15 @@ static class ExtensionBlocks
                var signature = property.DecodeSignature(names, new GenericNames(receiver.TypeParameters, []));
                var name = reader.GetString(property.Name);
                var isStatic = (reader.GetMethodDefinition(publicAccessors[0].handle).Attributes & MethodAttributes.Static) != 0;
-               members.Add(new ExtensionBlockMember
+               yield return new ApiMember
                {
-                  Assembly = assembly, ClassUid = classUid, Kind = "Property",
+                  ClassUid = classUid, Kind = "Property",
                   Key = $"{receiver.Type}|{(isStatic ? "static " : "")}{name}",
                   Declaration = $"{receiver.Declaration} {(isStatic ? "static " : "")}{signature.ReturnType} {name} {{ {string.Join(" ", publicAccessors.Select(it => it.text))} }}"
-               });
+               };
             }
          }
       }
-      return members;
    }
 
    ///<summary>
