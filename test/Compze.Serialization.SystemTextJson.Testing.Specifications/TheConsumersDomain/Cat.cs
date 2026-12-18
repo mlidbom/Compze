@@ -36,7 +36,7 @@ sealed class Cat : Animal, ISnapshotable<Cat, CatSnapshot>
 
    public Cat(TaggregateDependencies dependencies) : base(dependencies) {}
 
-   public CatSnapshot TakeSnapshot() => new(Id, Name, nickname: null, collar: Option.None, toys: [], livesLeft: 9);
+   public CatSnapshot TakeSnapshot() => new(Id, Name, nickname: null, collar: Option.None, toys: [], favourite: null, livesLeft: 9);
 
    public void RestoreFrom(CatSnapshot snapshot)
    {

@@ -58,7 +58,7 @@ public interface ISerializationSamples
    ISerializationSamples Document(object document);
 
    ///<summary>Asserts that every sample in the folder reads back with nothing lost, that a value is listed of every class your stores<br/>
-   /// keep, and that every member today's build writes of a class listed holds a value in a sample of the class. First keeps a new sample of each value listed whose shape no sample of its type has: the same members holding values, nested<br/>
+   /// keep, and that every member today's build writes of a value listed holds a value in some sample. First keeps a new sample of each value listed whose shape no sample of its type has: the same members holding values, nested<br/>
    /// the same way, holding values of the same types. It then fails, listing the new samples, so that they are committed with the change<br/>
    /// that made them.</summary>
    ///<remarks>A sample reads back when its type is still known, by its type id or, for a snapshot, by its class's name; when it reads as<br/>
@@ -68,8 +68,9 @@ public interface ISerializationSamples
    /// <see cref="Compze.Abstractions.Serialization.RemovedMembersAttribute"/> make no difference.</remarks>
    ///<remarks>The classes your stores keep are, in the assemblies of the stored classes, the taggregates that are<br/>
    /// <see cref="ISnapshotable{TSelf,TSnapshot}"/>, the <see cref="IExactlyOnceTessage"/>s and the <see cref="ITaggregateTeventWithIdentity"/>s.</remarks>
-   ///<remarks>A member holds no value when it holds null, <see cref="Compze.Abstractions.Option{T}.None"/>, or an array with no items: a sample<br/>
-   /// guards only the members it holds values in. One sample of a class may leave a member without a value where another holds one.</remarks>
+   ///<remarks>A member holds no value when it holds null, <see cref="Compze.Abstractions.Option{T}.None"/>, or a collection with no items: a<br/>
+   /// sample guards only the members it holds values in. A member is its type's, which stores it under its name wherever the type sits: a<br/>
+   /// value in it in any sample guards it, so one sample may leave it without a value where another holds one.</remarks>
    ///<remarks>A sample is never written over: one that no longer reads back is fixed in the code, or deleted on purpose.</remarks>
    void AssertEachReadsBack();
 }

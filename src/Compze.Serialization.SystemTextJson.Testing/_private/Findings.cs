@@ -27,8 +27,8 @@ sealed class Findings
 
    internal void NoValueListedOf(Type @class) => _notListed.Add(@class.FullName!);
 
-   internal void NoSampleHoldsAValueIn(Sample listed, IReadOnlyList<string> members) =>
-      _holdingNoValue.Add($"{listed.Kind} {(listed.Kind == StoredValueKind.Snapshot ? $"stored as {listed.StoredAs}" : $"written as a {listed.WrittenAs}")}: {string.Join(", ", members)}");
+   internal void NoSampleHoldsAValueIn(StoredMember member, Sample listed) =>
+      _holdingNoValue.Add($"{member.OfItsType}: at {member.Path} of the {listed.Kind} {(listed.Kind == StoredValueKind.Snapshot ? $"stored as {listed.StoredAs}" : $"written as a {listed.WrittenAs}")}");
 
    internal void Kept(Sample sample) => _kept.Add(sample.ToString());
 

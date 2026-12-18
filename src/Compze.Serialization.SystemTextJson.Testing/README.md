@@ -45,10 +45,10 @@ Give each value something in every member: the check fails for a member that no 
    as null, members only today's build writes, and members the type names as removed make no difference.
 3. **Fails for each class your stores keep with no value listed,** in the assemblies of the stored classes: the taggregates
    that are `ISnapshotable<TSelf, TSnapshot>`, the `IExactlyOnceTessage`s and the `ITaggregateTeventWithIdentity`s.
-4. **Fails for each member that no sample of its class holds a value in,** naming it: a member that holds null,
-   `Option<T>.None` or an array with no items guards nothing. One sample may leave a member empty where another of the
-   same class fills it, such as an `Option<T>` holding none in one and a value in another. A member added later fails
-   the check until the value you list fills it.
+4. **Fails for each member that no sample holds a value in,** naming it: a member that holds null, `Option<T>.None` or
+   a collection with no items guards nothing. A member is its type's wherever the type sits, so one sample may leave it
+   empty where another fills it, such as an `Option<T>` holding none in one and a value in another, or a type held in two
+   places whose member is filled in one. A member added later fails the check until a value you list fills it.
 
 ## When a sample fails
 

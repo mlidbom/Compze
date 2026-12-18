@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Compze.Abstractions.Serialization;
-using Compze.TypeIdentifiers;
 
 namespace Compze.Serialization.SystemTextJson._private;
 
@@ -16,18 +15,11 @@ namespace Compze.Serialization.SystemTextJson._private;
 /// type it is read as are the same.</remarks>
 sealed class LossesOfAReadBack
 {
-   const string TypeIdPropertyName = "$type";
-   const string ItemsPropertyName = "$values";
    static readonly JsonSerializerOptions ReadableInMessages = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-   readonly ITypeMap _typeMap;
-   readonly JsonSerializerOptions _contracts;
+   readonly TypesInStoredJson _types;
 
-   internal LossesOfAReadBack(ITypeMap typeMap)
-   {
-      _typeMap = typeMap;
-      _contracts = CompzesJsonSerializerOptions.For(typeMap);
-   }
+   internal LossesOfAReadBack(TypesInStoredJson types) => _types = types;
 
    ///<summary>A line for each member of <paramref name="stored"/>, JSON of a <paramref name="type"/>, that <paramref name="rewritten"/> lost.</summary>
    internal IReadOnlyList<string> Between(Type type, string stored, string rewritten)
@@ -47,7 +39,7 @@ sealed class LossesOfAReadBack
             CompareObjects(declared, storedObject, rewritten, path, losses);
             return;
          case JsonArray storedArray:
-            CompareArrays(ItemTypeOf(declared), storedArray, rewritten, path, losses);
+            CompareArrays(_types.ItemTypeOf(declared), storedArray, rewritten, path, losses);
             return;
          default:
             if(!SameValue(stored.AsValue(), rewritten)) losses.Add(Lost(path, stored, rewritten));
@@ -63,19 +55,18 @@ sealed class LossesOfAReadBack
          return;
       }
 
-      var type = TypeIdIn(stored) ?? declared;
-      if(type != (TypeIdIn(rewrittenObject) ?? declared))
-         losses.Add($"{PathOf(path, TypeIdPropertyName)}: stored as a {type.FullName}, read back as a {(TypeIdIn(rewrittenObject) ?? declared).FullName}");
+      var type = _types.TypeOf(stored, declared);
+      if(type != _types.TypeOf(rewrittenObject, declared))
+         losses.Add($"{PathOf(path, TypesInStoredJson.TypeIdPropertyName)}: stored as a {type.FullName}, read back as a {_types.TypeOf(rewrittenObject, declared).FullName}");
 
-      var contract = _contracts.GetTypeInfo(type);
-      var removed = contract.Kind == JsonTypeInfoKind.Object ? RemovedMembersAttribute.NamesRemovedFrom(type) : new HashSet<string>();
+      var removed = _types.KindOf(type) == JsonTypeInfoKind.Object ? RemovedMembersAttribute.NamesRemovedFrom(type) : new HashSet<string>();
       foreach(var (member, value) in stored)
       {
-         if(value is null || member == TypeIdPropertyName || removed.Contains(member)) continue;
+         if(value is null || member == TypesInStoredJson.TypeIdPropertyName || removed.Contains(member)) continue;
 
          var memberPath = PathOf(path, member);
          if(!rewrittenObject.TryGetPropertyValue(member, out var rewrittenValue)) losses.Add(Lost(memberPath, value, rewritten: null));
-         else Compare(TypeOfMember(contract, member), value, rewrittenValue, memberPath, losses);
+         else Compare(_types.TypeOfMember(type, member), value, rewrittenValue, memberPath, losses);
       }
    }
 
@@ -90,26 +81,6 @@ sealed class LossesOfAReadBack
       for(var index = 0; index < stored.Count; index++)
          Compare(itemType, stored[index], rewrittenArray[index], $"{path}[{index}]", losses);
    }
-
-   ///<summary>The type the <c>$type</c> of <paramref name="json"/> resolves to, or null where it has none.</summary>
-   Type? TypeIdIn(JsonObject json) =>
-      json.TryGetPropertyValue(TypeIdPropertyName, out var typeId) && typeId is JsonValue value && value.TryGetValue<string>(out var persisted)
-         ? _typeMap.GetId(persisted).Type
-         : null;
-
-   ///<summary>The type of <paramref name="member"/> in an object of <paramref name="contract"/>: a property's type, a dictionary's values' type,<br/>
-   /// for the items a collection's <c>$type</c> is written beside, the collection itself, and otherwise <see cref="object"/>, which tells<br/>
-   /// nothing of what is nested in it.</summary>
-   static Type TypeOfMember(JsonTypeInfo contract, string member) =>
-      contract.Kind switch
-      {
-         JsonTypeInfoKind.Object => contract.Properties.FirstOrDefault(it => it.Name == member)?.PropertyType ?? typeof(object),
-         JsonTypeInfoKind.Dictionary => contract.ElementType!,
-         JsonTypeInfoKind.Enumerable when member == ItemsPropertyName => contract.Type,
-         _ => typeof(object)
-      };
-
-   Type ItemTypeOf(Type collection) => _contracts.GetTypeInfo(collection) is { Kind: JsonTypeInfoKind.Enumerable, ElementType: {} itemType } ? itemType : typeof(object);
 
    static bool SameValue(JsonValue stored, JsonNode? rewritten) =>
       rewritten is JsonValue rewrittenValue

@@ -1,7 +1,6 @@
 using Compze.Contracts;
 using System.Text.Json;
 using System.Reflection;
-using Compze.Abstractions;
 using Compze.Serialization.SystemTextJson._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive;
@@ -58,35 +57,28 @@ sealed class SerializationSamples : ISerializationSamples
       var newlyKept = KeepASampleOfEachListedValueOfANewShape(kept);
 
       var findings = new Findings(_folder);
-      foreach(var sample in kept.Concat(newlyKept)) ReadBack(sample, findings);
+      var readBack = kept.Concat(newlyKept).Where(it => ReadsBack(it, findings)).ToList();
       foreach(var unlisted in ClassesTheStoresKeep.In(_assembliesOfTheStoredClasses).Except(_listed.Select(it => it.Class)).OrderBy(it => it.FullName, StringComparer.Ordinal))
          findings.NoValueListedOf(unlisted);
-      foreach(var (listed, members) in MembersNoSampleHoldsAValueIn(kept.Concat(newlyKept))) findings.NoSampleHoldsAValueIn(listed, members);
+      foreach(var (member, listed) in MembersNoSampleHoldsAValueIn(readBack)) findings.NoSampleHoldsAValueIn(member, listed);
       foreach(var sample in newlyKept) findings.Kept(sample);
 
       findings.AssertThereAreNone();
    }
 
-   ///<summary>For the values listed of each class, the members today's build writes of them that no sample of the class holds a value in,<br/>
-   /// kept or listed: a value listed must fill each, for a sample to guard it.</summary>
-   IEnumerable<(Sample Listed, IReadOnlyList<string> Members)> MembersNoSampleHoldsAValueIn(IEnumerable<Sample> kept)
+   ///<summary>Each member today's build writes of the values listed that no sample holds a value in, with a value listed that writes it: a<br/>
+   /// value listed must fill it, for a sample to guard it. A member is of its type wherever the type sits, so a value in it anywhere guards it.</summary>
+   IEnumerable<(StoredMember Member, Sample Listed)> MembersNoSampleHoldsAValueIn(IEnumerable<Sample> readBack)
    {
-      var samplesOfEachClass = kept.Concat(_listed.Select(it => it.Sample)).ToLookup(it => (it.Kind, it.StoredAs));
-      foreach(var listedOfAClass in _listed.Select(it => it.Sample).GroupBy(it => (it.Kind, it.StoredAs)))
-      {
-         var holdingAValue = samplesOfEachClass[listedOfAClass.Key].SelectMany(it => MembersOf(it).HoldingAValue).ToHashSet(StringComparer.Ordinal);
-         var holdingNone = listedOfAClass.SelectMany(it => MembersOf(it).Written).Distinct(StringComparer.Ordinal)
-                                         .Where(it => !holdingAValue.Contains(it))
-                                         .Order(StringComparer.Ordinal)
-                                         .ToList();
-         if(holdingNone.Count > 0) yield return (listedOfAClass.First(), holdingNone);
-      }
+      var listed = _listed.Select(it => it.Sample).ToList();
+      var holdingAValue = readBack.Concat(listed).SelectMany(MembersOf).Where(it => it.HoldsAValue).Select(it => it.OfItsType).ToHashSet(StringComparer.Ordinal);
+      return listed.SelectMany(sample => MembersOf(sample).Select(member => (member, sample)))
+                   .Where(it => !holdingAValue.Contains(it.member.OfItsType))
+                   .DistinctBy(it => it.member.OfItsType)
+                   .OrderBy(it => it.member.OfItsType, StringComparer.Ordinal);
    }
 
-   StoredMembers MembersOf(Sample sample) => StoredMembers.Of(sample.Json, IsTheTypeIdOfANone);
-
-   bool IsTheTypeIdOfANone(string persisted) =>
-      _typeMap.TryGetId(persisted, out var typeId) && typeId.Type is { IsGenericType: true } type && type.GetGenericTypeDefinition() == typeof(Option<>.None);
+   IReadOnlyList<StoredMember> MembersOf(Sample sample) => _storedValues.MembersIn(TypeOf(sample)!, sample.Json);
 
    ///<summary>Keeps a sample of each listed value whose shape no sample of its type has, kept or listed before it, and returns them.</summary>
    IReadOnlyList<Sample> KeepASampleOfEachListedValueOfANewShape(IEnumerable<Sample> kept)
@@ -96,26 +88,30 @@ sealed class SerializationSamples : ISerializationSamples
                        .Select(it => Sample.KeptIn(it.Sample.KeepIn(_folder, it.FileName)))];
    }
 
-   ///<summary>Reads <paramref name="sample"/> back, as today's build would read what it holds, noting in <paramref name="findings"/> what doesn't.</summary>
-   void ReadBack(Sample sample, Findings findings)
+   ///<summary>Whether <paramref name="sample"/> reads back, as today's build would read what it holds, noting in <paramref name="findings"/><br/>
+   /// what doesn't: a sample that reads may still lose a value.</summary>
+   bool ReadsBack(Sample sample, Findings findings)
    {
       if(TypeOf(sample) is not {} type)
       {
          findings.TypeNotKnown(sample);
-         return;
+         return false;
       }
 
       try
       {
          foreach(var loss in _storedValues.WhatReadingBackLoses(sample.Kind, type, sample.Json)) findings.Lost(sample, loss);
+         return true;
       }
       catch(JsonException memberOrValueThatDoesNotFitTheType)
       {
          findings.DoesNotRead(sample, memberOrValueThatDoesNotFitTheType);
+         return false;
       }
       catch(InvalidOperationException typeIdThatMapsToNoType)
       {
          findings.DoesNotRead(sample, typeIdThatMapsToNoType);
+         return false;
       }
    }
 

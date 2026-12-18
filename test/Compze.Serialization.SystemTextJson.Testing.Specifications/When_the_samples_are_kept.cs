@@ -83,7 +83,7 @@ public class When_the_samples_are_kept : Given_the_serialization_samples_of_a_co
       readonly string _failure;
 
       public and_a_value_of_a_shape_no_sample_has_is_listed() =>
-         _failure = TheFailureOfTheCheck(listMore: it => it.Snapshot<Cat, CatSnapshot>("cat", new CatSnapshot(new(Guid.NewGuid()), "Felix", nickname: null, collar: "blue", toys: [], livesLeft: 7)));
+         _failure = TheFailureOfTheCheck(listMore: it => it.Snapshot<Cat, CatSnapshot>("cat", new CatSnapshot(new(Guid.NewGuid()), "Felix", nickname: null, collar: "blue", toys: [new Toy("yarn", squeak: "eek")], favourite: new Toy("bone", squeak: "eek"), livesLeft: 7)));
 
       [XF] public void it_keeps_a_sample_of_it_beside_the_one_kept() => TheSamplesKept().Count(it => it == "Snapshots/cat").Must().Be(2);
 

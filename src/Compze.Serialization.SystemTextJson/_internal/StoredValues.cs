@@ -21,6 +21,7 @@ sealed class StoredValues
    readonly SystemTextJsonTessagingSerializer _tessages;
    readonly SystemTextJsonDocumentDbSerializer _documents;
    readonly LossesOfAReadBack _losses;
+   readonly MembersOfStoredJson _members;
 
    ///<summary>The values of the types <paramref name="typeMap"/> maps, which must map what the stores' serializers require mapped.</summary>
    internal StoredValues(ITypeMap typeMap)
@@ -29,7 +30,9 @@ sealed class StoredValues
       _tevents = new SystemTextJsonTeventStoreSerializer(typeMap);
       _tessages = new SystemTextJsonTessagingSerializer(typeMap);
       _documents = new SystemTextJsonDocumentDbSerializer(typeMap);
-      _losses = new LossesOfAReadBack(typeMap);
+      var types = new TypesInStoredJson(typeMap);
+      _losses = new LossesOfAReadBack(types);
+      _members = new MembersOfStoredJson(types);
    }
 
    ///<summary>The assemblies whose types the stores' serializers require mapped, as their registrars require them.</summary>
@@ -67,6 +70,10 @@ sealed class StoredValues
    /// their own types.</remarks>
    internal IReadOnlyList<string> WhatReadingBackLoses(StoredValueKind kind, Type type, string json) =>
       _losses.Between(type, stored: json, rewritten: ReadAndWriteAgain(kind, type, json));
+
+   ///<summary>Each member <paramref name="json"/>, kept as a <paramref name="type"/>, holds, of the type it is a member of, wherever that type<br/>
+   /// sits in it, and whether it holds a value there.</summary>
+   internal IReadOnlyList<StoredMember> MembersIn(Type type, string json) => _members.In(type, json);
 
    string ReadAndWriteAgain(StoredValueKind kind, Type type, string json) =>
       kind switch

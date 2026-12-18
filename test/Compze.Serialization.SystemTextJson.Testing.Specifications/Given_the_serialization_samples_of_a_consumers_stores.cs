@@ -20,7 +20,7 @@ public class Given_the_serialization_samples_of_a_consumers_stores : IDisposable
    protected ISerializationSamples TheSamples() => ISerializationSamples.In(SamplesFolder.FullName, [typeof(FeedTheCat).Assembly], types => types.MapTypesFromAssemblyContaining<FeedTheCat>());
 
    ///<summary>A snapshot of Tom, with a value in every member.</summary>
-   private protected static CatSnapshot TomsSnapshot { get; } = new(Tom, "Tom", nickname: "Tommy", collar: "red", toys: ["ball"], livesLeft: 9);
+   private protected static CatSnapshot TomsSnapshot { get; } = new(Tom, "Tom", nickname: "Tommy", collar: "red", toys: [new Toy("ball", squeak: "eek")], favourite: new Toy("mouse", squeak: "squeak"), livesLeft: 9);
 
    ///<summary>The consumer's specification: lists a value of each class its stores keep, <paramref name="cat"/>, or by default<br/>
    /// <see cref="TomsSnapshot"/>, stored as <paramref name="catsStoredAs"/>, with what <paramref name="listMore"/> lists, and checks the samples.</summary>
