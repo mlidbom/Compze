@@ -32,7 +32,8 @@ releases and the haigents that work on them. You decide what is yours to decide,
   no changelog lines were removed, and that the shared feed serves the previous release. On your go, it fast-forwards
   main and starts Create Releases, and the freeze passes on once main is pushed (Magnus, 2026-12-14); `C-Prepare-Release`
   refuses to run until the previous release has published. When the shared feed serves its versions, it tells you, and
-  you tell the consumers. Nothing waits for nuget.org (Magnus,
+  you tell the consumers that use one of its packages, by their `Directory.Packages.props`: never an fproj's owner about
+  packages it doesn't use (Magnus, 2026-12-18). Nothing waits for nuget.org (Magnus,
   2026-12-10: "We created our own feed specifically so we don't need to wait for nuget"). A change with no package merges on your go too, but never into another
   haigent's freeze. DbPool and Utilities release by a tag on your go. The details are in the
   `releasing-compze-packages` skill.
