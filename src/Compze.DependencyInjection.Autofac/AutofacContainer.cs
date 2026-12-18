@@ -29,7 +29,7 @@ public sealed class AutofacContainer : DependencyInjectionContainer, IRootResolv
    {
       var lifetimeScope = _container.BeginLifetimeScope();
       var scopeResolver = lifetimeScope.Resolve<ScopeResolver>();
-      return new Scope<ILifetimeScope>(scopeResolver, lifetimeScope, lifetimeScope.Resolve<DisposalRequirements>());
+      return new Scope<ILifetimeScope>(scopeResolver, lifetimeScope, lifetimeScope.Resolve<DisposalRequirements>(), StopsThatPrecedeDisposal);
    }
 
    IContainer IAutofacContainerInternals.Container => _container;

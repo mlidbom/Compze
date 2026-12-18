@@ -103,6 +103,12 @@ For a unit of work or an isolated scope that might resolve such a component, use
 `IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWorkAsync` or `IScopeFactoryUnitOfWorkRunner.ExecuteInIsolatedScopeAsync`.
 They await disposal after the work ends, even if it fails.
 
+The synchronous unit of work checks its scope before commit. If the scope needs asynchronous disposal the
+transaction rolls back, and the runner throws. A completion callback that first requests an async-only component
+fails at resolution. An already committed transaction stays committed. The runner starts asynchronous cleanup
+of a rejected scope or factory result. The container awaits any pending cleanup when disposed asynchronously,
+refuses synchronous disposal while it is pending and reports any cleanup failures on disposal.
+
 Synchronous disposal calls `IDisposable.Dispose` in reverse creation order on the calling thread, including for
 components implementing both interfaces. If an owned Compze component needs asynchronous disposal, the call throws
 `System.InvalidOperationException` before releasing anything. You can still call `IAsyncDisposable.DisposeAsync`.

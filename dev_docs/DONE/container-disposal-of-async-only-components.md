@@ -16,7 +16,10 @@ registrar follow the underlying provider's rules.
 - Autofac still interleaves Compze releases with native ones. The lifetime scope that owns a release records the
   requirement. Neither adapter takes a second ownership of the instance.
 - Asynchronous units of work and isolated scopes await disposal. Use those forms when the scope can own async-only
-  components. A synchronous unit of work cannot return its scope to the caller for a retry.
+  components. A synchronous unit of work checks before commit so a refusal rolls back. The
+  scope then refuses any new async-only component at resolution. A component that only the result of a factory
+  revealed as async-only is disposed before its dependencies. The root awaits outstanding cleanup when disposed
+  asynchronously. Either disposal path reports failures, and completed successes are forgotten.
 - A plain container that created its Tessaging engine requires its stop to have finished, even when idle.
   Await `ILocalTessagingEngine.StopAsync` first for caller-thread disposal, or await container disposal to stop
   and drain. A fatal timeout can precede actual completion, so the check uses `LocalTessagingEngine.StoppingFinished`.

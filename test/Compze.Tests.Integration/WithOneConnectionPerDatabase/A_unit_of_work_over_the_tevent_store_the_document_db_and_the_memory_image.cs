@@ -58,6 +58,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
    static IDependencyInjectionContainer TheComposition()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
+      builder.Registrar.Register(Scoped.For<AsyncOnly>().CreatedBy(() => new AsyncOnly()));
       builder.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()
              .RequireIntegrationTestTypeMappings()
              .CurrentTestsStandaloneStorage(DomainDatabase)
@@ -74,6 +75,11 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
    {
       if(_theApplication != null) await _theApplication.DisposeAsync();
       await _composition.DisposeAsync();
+   }
+
+   sealed class AsyncOnly : IAsyncDisposable
+   {
+      public ValueTask DisposeAsync() => ValueTask.CompletedTask;
    }
 
    void InAUnitOfWork(Action<IUnitOfWorkResolver> work) => TheApplication.ScopeFactory.ExecuteUnitOfWork(work);
@@ -102,6 +108,17 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
    /// transaction.</summary>
    public class on_an_empty_domain_database : A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory_image
    {
+      [PCT] public void refusing_synchronous_disposal_rolls_back_the_dog_the_user_and_the_vocab()
+      {
+         Invoking(() => InAUnitOfWork(unitOfWork =>
+         {
+            SaveTheDogAddTheUserAndAddTheVocab(unitOfWork);
+            unitOfWork.Resolve<AsyncOnly>();
+         })).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("ExecuteUnitOfWorkAsync");
+
+         WhatTheStoresHold().Must().Be(((string?)null, (string?)null, (string?)null));
+      }
+
       [PCT] public void a_synchronous_one_saves_a_dog_adds_a_user_and_adds_a_vocab()
       {
          InAUnitOfWork(SaveTheDogAddTheUserAndAddTheVocab);

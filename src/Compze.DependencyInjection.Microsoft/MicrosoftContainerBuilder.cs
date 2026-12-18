@@ -47,7 +47,10 @@ public sealed class MicrosoftContainerBuilder : ContainerBuilder, IMicrosoftBuil
             IServiceResolver resolver = registration.Lifestyle == Lifestyle.Scoped
                                            ? provider.GetRequiredService<ScopeResolver>()
                                            : GuardedServiceResolver(provider);
-            var component = registration.InstantiationSpec.RunFactoryMethod(resolver);
+            var factory = registration.InstantiationSpec;
+            if(factory.FactoryDeclaresAsyncOnlyComponent)
+               provider.GetRequiredService<MicrosoftContainer>().RequirementsOf(provider).AssertCanCreate(factory.FactoryMethodReturnType);
+            var component = factory.RunFactoryMethod(resolver);
             if(component is IAsyncDisposable asyncOnly and not IDisposable)
                provider.GetRequiredService<MicrosoftContainer>().RequirementsOf(provider).RequiresAsyncDisposal(asyncOnly);
             return component;

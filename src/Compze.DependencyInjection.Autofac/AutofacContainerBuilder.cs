@@ -1,5 +1,6 @@
 using Autofac;
 using Autofac.Builder;
+using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Autofac._private;
 using Compze.Internals.SystemBX.LinqBX;
@@ -45,14 +46,14 @@ public sealed class AutofacContainerBuilder : ContainerBuilder, IAutofacBuilderI
                                                                        .ExternallyOwned());
                } else
                {
-                  RegisterComponentThatCompzeDisposes(componentContext => registration.InstantiationSpec.RunFactoryMethod(LifetimeStableResolver(componentContext, componentSetServiceTypes, singularServiceTypes)))
+                  RegisterComponentThatCompzeDisposes(registration.InstantiationSpec, componentContext => registration.InstantiationSpec.RunFactoryMethod(LifetimeStableResolver(componentContext, componentSetServiceTypes, singularServiceTypes)))
                     .As(serviceTypes)
                     .SingleInstance();
                }
 
                break;
             case Lifestyle.Scoped:
-               RegisterComponentThatCompzeDisposes(componentContext =>
+               RegisterComponentThatCompzeDisposes(registration.InstantiationSpec, componentContext =>
                   {
                      if(!Options.AllowScopedResolutionFromRoot)
                      {
@@ -70,7 +71,7 @@ public sealed class AutofacContainerBuilder : ContainerBuilder, IAutofacBuilderI
                  .InstancePerLifetimeScope();
                break;
             case Lifestyle.TrackedTransient:
-               RegisterComponentThatCompzeDisposes(componentContext => registration.InstantiationSpec.RunFactoryMethod(LifetimeStableResolver(componentContext, componentSetServiceTypes, singularServiceTypes)))
+               RegisterComponentThatCompzeDisposes(registration.InstantiationSpec, componentContext => registration.InstantiationSpec.RunFactoryMethod(LifetimeStableResolver(componentContext, componentSetServiceTypes, singularServiceTypes)))
                  .As(serviceTypes)
                  .InstancePerDependency();
                break;
@@ -84,9 +85,11 @@ public sealed class AutofacContainerBuilder : ContainerBuilder, IAutofacBuilderI
    /// Registers a component that <paramref name="createComponent"/> creates, and that Compze, not Autofac, disposes when its lifetime<br/>
    /// scope is disposed: through the scope's <see cref="ComponentDisposal"/>, which disposes them all even when some fail to dispose.
    ///</summary>
-   IRegistrationBuilder<object, SimpleActivatorData, SingleRegistrationStyle> RegisterComponentThatCompzeDisposes(Func<IComponentContext, object> createComponent) =>
+   IRegistrationBuilder<object, SimpleActivatorData, SingleRegistrationStyle> RegisterComponentThatCompzeDisposes(InstantiationSpec factory, Func<IComponentContext, object> createComponent) =>
       _containerBuilder.Register(componentContext =>
                         {
+                           if(factory.FactoryDeclaresAsyncOnlyComponent)
+                              componentContext.Resolve<DisposalRequirements>().AssertCanCreate(factory.FactoryMethodReturnType);
                            var component = createComponent(componentContext);
                            ComponentDisposal.DisposeWithItsLifetimeScope(component, componentContext);
                            return component;

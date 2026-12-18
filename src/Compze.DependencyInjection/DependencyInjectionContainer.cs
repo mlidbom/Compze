@@ -119,7 +119,7 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
    protected abstract ContainerBuilder CreateConcreteBuilder();
 
    ///<summary>The stops this container runs as the first step of its disposal: set by the <see cref="ContainerBuilder"/> that built it.</summary>
-   internal StopsThatPrecedeDisposal StopsThatPrecedeDisposal { private get; set; } = null!;
+   internal StopsThatPrecedeDisposal StopsThatPrecedeDisposal { get; set; } = null!;
 
    internal DisposalRequirements DisposalRequirements { get; init; } = new();
 

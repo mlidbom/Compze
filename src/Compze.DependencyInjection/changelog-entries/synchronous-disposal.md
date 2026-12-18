@@ -4,6 +4,8 @@
   `IAsyncDisposable.DisposeAsync`. For components that implement both interfaces, synchronous disposal calls
   `IDisposable.Dispose` on the calling thread.
 - Use `IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWorkAsync` or `IScopeFactoryUnitOfWorkRunner.ExecuteInIsolatedScopeAsync`
-  for work that may create an async-only component in its scope. The synchronous runner cannot release that scope.
-  It preserves the original error if the work fails and throws after completion otherwise. A transaction can already
-  have committed when disposal is refused.
+  for work that may create an async-only component in its scope. The synchronous unit of work refuses before
+  commit and rolls back. A failure of the work itself takes precedence. A transaction completion callback that
+  first requests such a component fails at resolution and cannot undo a commit. Cleanup can finish in the
+  background. Asynchronous container disposal awaits it. Synchronous container disposal refuses while it is
+  pending. Both report cleanup failures.

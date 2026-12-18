@@ -40,7 +40,9 @@ public interface IContainerBuilder
 /// <see cref="IDisposable.Dispose"/> calls each component's <see cref="IDisposable.Dispose"/> on the calling thread. If a<br/>
 /// component created through <see cref="IComponentRegistrar"/> implements only <see cref="IAsyncDisposable"/>, it throws<br/>
 /// <see cref="InvalidOperationException"/> before disposing anything. Use <see cref="IAsyncDisposable.DisposeAsync"/> then.<br/>
-/// Asynchronous disposal prefers each component's asynchronous method and may continue on another thread.
+/// Asynchronous disposal prefers each component's asynchronous method and may continue on another thread.<br/>
+/// It also awaits cleanup of scopes refused by synchronous runners. Synchronous disposal throws before releasing<br/>
+/// anything if that cleanup is pending. Both forms report failures of the cleanup.
 /// </remarks>
 public interface IDependencyInjectionContainer : IDisposable, IAsyncDisposable
 {
