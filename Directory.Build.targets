@@ -103,39 +103,23 @@
       <IsTestProject>false</IsTestProject>
     </PropertyGroup>
   </Target>
-  <!-- Exact versions of the Compze packages whose internals a package uses. Internals carry no compatibility promise, so a
-       package that uses another's internals requires the exact version it was built against, [x.y.z], and NuGet warns
-       (NU1608) or refuses (NU1107) a pairing that no commit built. Its other dependencies keep their minimum versions.
-       A package uses the internals of a project it references directly that grants it InternalsVisibleTo: the code policy
-       LibraryInternalsVisibleToPolicy keeps every grant between libraries on a direct reference. Nothing checks the packed
-       ranges: were NuGet to change what this target relies on, the exact versions would silently become minimum versions,
-       which only a consumer that mixes versions of Compze's packages, all released at one version, would meet.
+  <!-- Every Compze package requires each Compze package it depends on at exactly its own version, [x.y.z]: every release
+       publishes all of them at one version, and NuGet refuses (NU1107) a consumer's mix of versions that no release built
+       together (Magnus, 2026-12-18, topic 8894a612a1464beda7969de9d18f8947). Its dependencies on the packages of other
+       repositories, such as Compze.Threading, keep their minimum versions: they are package references.
        How: pack asks each referenced project for its version through NuGet's _GetProjectReferenceVersions target, and its
        pack task parses each item's ProjectVersion metadata as a version range. This target, after that one, puts each
-       version of a project that grants this package InternalsVisibleTo in brackets. Neither the target, the item nor the
-       range parsing is documented NuGet behavior: see dev_docs/DONE/exact-versions-on-internals.md. It runs only in pack. -->
-  <Target Name="CompzeRequireExactVersionsOfTheDependenciesWhoseInternalsThisPackageUses"
+       version in brackets. Neither the target, the item nor the range parsing is documented NuGet behavior: see
+       dev_docs/DONE/exact-versions-on-internals.md. Nothing checks the packed ranges: were NuGet to change what this target
+       relies on, the exact versions would silently become minimum versions. It runs only in pack. -->
+  <Target Name="CompzeRequireTheExactVersionsOfTheCompzePackagesThisPackageDependsOn"
           AfterTargets="_GetProjectReferenceVersions"
           Condition="'@(_ProjectReferencesWithVersions)' != ''">
-    <MSBuild Projects="@(_ProjectReferencesWithVersions)" Targets="CompzeInternalsVisibleToGrantees">
-      <Output TaskParameter="TargetOutputs" ItemName="_CompzeReferencedProjectGrantees" />
-    </MSBuild>
     <ItemGroup>
-      <_CompzeReferencedProjectsNotGrantingThisPackage Include="@(_CompzeReferencedProjectGrantees)"
-                                                       Condition="!$([System.String]::Copy('%(Grantees)').Contains(';$(AssemblyName);'))" />
-      <_CompzeReferencedProjectsGrantingThisPackage Include="@(_ProjectReferencesWithVersions)"
-                                                    Exclude="@(_CompzeReferencedProjectsNotGrantingThisPackage)" />
-      <_ProjectReferencesWithVersions Remove="@(_CompzeReferencedProjectsGrantingThisPackage)" />
-      <_ProjectReferencesWithVersions Include="@(_CompzeReferencedProjectsGrantingThisPackage)"
-                                      ProjectVersion="[%(_CompzeReferencedProjectsGrantingThisPackage.ProjectVersion)]" />
-    </ItemGroup>
-  </Target>
-  <!-- The assemblies this project grants InternalsVisibleTo, as ;-separated names in the Grantees metadata of one item, the
-       project itself: for CompzeRequireExactVersionsOfTheDependenciesWhoseInternalsThisPackageUses, which a packed project
-       runs on each project it references. -->
-  <Target Name="CompzeInternalsVisibleToGrantees" Returns="@(_CompzeInternalsVisibleToGrantees)">
-    <ItemGroup>
-      <_CompzeInternalsVisibleToGrantees Include="$(MSBuildProjectFullPath)" Grantees=";@(InternalsVisibleTo);" />
+      <_CompzeProjectReferencesWithExactVersions Include="@(_ProjectReferencesWithVersions)"
+                                                 ProjectVersion="[%(_ProjectReferencesWithVersions.ProjectVersion)]" />
+      <_ProjectReferencesWithVersions Remove="@(_ProjectReferencesWithVersions)" />
+      <_ProjectReferencesWithVersions Include="@(_CompzeProjectReferencesWithExactVersions)" />
     </ItemGroup>
   </Target>
 </Project>
