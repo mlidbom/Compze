@@ -38,8 +38,7 @@ sealed class Sample
    internal FileInfo? File { get; }
 
    ///<summary>What this sample guards: the shape of values of what it is stored as, of its kind. Two samples that guard the same are one too many.</summary>
-   internal string WhatItGuards => _whatItGuards ??= $"{Kind}\n{StoredAs}\n{StoredShape.Of(Json)}";
-   string? _whatItGuards;
+   internal string WhatItGuards => field ??= $"{Kind}\n{StoredAs}\n{StoredShape.Of(Json)}";
 
    ///<summary>A sample of a value a store wrote as <paramref name="json"/>, not yet kept in a file.</summary>
    internal static Sample Of(StoredValueKind kind, string storedAs, string writtenAs, string json) => new(kind, storedAs, writtenAs, json, file: null);
@@ -62,7 +61,7 @@ sealed class Sample
    /// the name of a sample of another shape: that one takes the name with the next free number.</remarks>
    internal FileInfo KeepIn(DirectoryInfo folder, string name)
    {
-      var file = AFreeFile(System.IO.Directory.CreateDirectory(Path.Combine(folder.FullName, $"{Kind}s")), $"{name}.{HashOfWhatItIsStoredAsAndItsShape()}");
+      var file = AFreeFile(Directory.CreateDirectory(Path.Combine(folder.FullName, $"{Kind}s")), $"{name}.{HashOfWhatItIsStoredAsAndItsShape()}");
       System.IO.File.WriteAllText(file.FullName, Content(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
       return file;
 

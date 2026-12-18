@@ -1,8 +1,10 @@
+using Compze.Abstractions;
 using Compze.Serialization.SystemTextJson._private;
 using Compze.Serialization.SystemTextJson._private.DocumentDb;
 using Compze.Serialization.SystemTextJson._private.TaggregateSnapshots;
 using Compze.Serialization.SystemTextJson._private.Tessaging;
 using Compze.Serialization.SystemTextJson._private.TeventStore;
+using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive._internal;
 using Compze.Teventive.Taggregates.Tevents;
@@ -35,9 +37,9 @@ sealed class StoredValues
    {
       //refactor: The assemblies the RegisterWith of each store's serializer requires of a container, repeated here by hand. One list,
       //   which both declare, would keep them in step.
-      return types.MapTypesFromAssemblyContaining<Compze.Abstractions.EntityId>()
+      return types.MapTypesFromAssemblyContaining<EntityId>()
                   .MapTypesFromAssemblyContaining<IExactlyOnceTevent>()
-                  .MapTypesFromAssemblyContaining<Compze.Tessaging.TessageBus._internal.ITessagingSerializer>()
+                  .MapTypesFromAssemblyContaining<ITessagingSerializer>()
                   .MapTypesFromAssemblyContaining<ITaggregateTevent>();
    }
 

@@ -31,6 +31,6 @@ static class TheSamplesFolder
          projectFolderOfTheCopy = projectFolderOfTheCopy.Parent;
 
       State.Assert(projectFolderOfTheCopy is not null, $"NCrunch copied the project {originalProject}, but no folder holding {folderOfTheCopy} holds its project file {projectFile}.");
-      return Path.Combine(Path.GetDirectoryName(originalProject)!, Path.GetRelativePath(projectFolderOfTheCopy!.FullName, folderOfTheCopy));
+      return Path.Combine(Path.GetDirectoryName(originalProject)!, Path.GetRelativePath(projectFolderOfTheCopy.FullName, folderOfTheCopy));
    }
 }

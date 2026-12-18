@@ -1,4 +1,3 @@
-using Compze.Abstractions;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -34,7 +33,7 @@ sealed class Cat : Animal, ISnapshotable<Cat, CatSnapshot>
 
    protected override Type WrapperTeventImplementation => typeof(CatTevent<>);
 
-   Cat(TaggregateDependencies dependencies) : base(dependencies) {}
+   public Cat(TaggregateDependencies dependencies) : base(dependencies) {}
 
    public CatSnapshot TakeSnapshot() => new(Id, Name, nickname: null, toys: [], livesLeft: 9);
 

@@ -1,12 +1,13 @@
 using System.Text.Json.Serialization;
 using Compze.Abstractions;
 using Compze.Abstractions.Serialization;
+using JetBrains.Annotations;
 
 namespace Compze.Serialization.SystemTextJson.Testing.Specifications.TheConsumersDomain;
 
 ///<summary>A <see cref="Cat"/>'s whole state, as a memory image state store keeps it. It no longer has the colour it once stored, keeps<br/>
 /// <see cref="LivesLeft"/> under the name it had when it was stored, and computes <see cref="NameLength"/>, which it once stored.</summary>
-[RemovedMembers("Colour")]
+[RemovedMembers("Colour"), UsedImplicitly(ImplicitUseTargetFlags.WithMembers)] //Its members are read and written by Compze's serializer.
 sealed class CatSnapshot(EntityId id, string name, string? nickname, IReadOnlyList<string> toys, int livesLeft)
 {
    public EntityId Id { get; } = id;
