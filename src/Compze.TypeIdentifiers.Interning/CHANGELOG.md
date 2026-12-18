@@ -4,12 +4,6 @@ All notable changes to Compze.TypeIdentifiers.Interning will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.64.0-alpha
-
-- **Every Compze package now releases at one version, and requires the Compze packages it depends on at exactly that
-  version:** each release publishes all of them. Upgrade them together, all to one version: NuGet refuses a mix of
-  versions.
-
 ## 0.5.11-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.TypeIdentifiers 0.14.0-alpha (was 0.13.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

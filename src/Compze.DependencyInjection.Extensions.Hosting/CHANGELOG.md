@@ -4,12 +4,6 @@ All notable changes to Compze.DependencyInjection.Extensions.Hosting will be doc
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.64.0-alpha
-
-- **Every Compze package now releases at one version, and requires the Compze packages it depends on at exactly that
-  version:** each release publishes all of them. Upgrade them together, all to one version: NuGet refuses a mix of
-  versions.
-
 ## 0.6.0-alpha
 
 - **Depends on Compze.DependencyInjection,** for the service provider that Compze.DependencyInjection.Microsoft.Extensions.Hosting's and Compze.DependencyInjection.Autofac.Extensions.Hosting's factories hand a host, which disposes the container. Nothing else a consumer of this package sees changed.

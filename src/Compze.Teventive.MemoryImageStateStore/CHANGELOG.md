@@ -4,12 +4,6 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.64.0-alpha
-
-- **Every Compze package now releases at one version, and requires the Compze packages it depends on at exactly that
-  version:** each release publishes all of them. Upgrade them together, all to one version: NuGet refuses a mix of
-  versions.
-
 ## 0.28.0-alpha
 
 - **Breaking change in the testing API.** The in-memory file system uses the creating container's `TimeProvider`.

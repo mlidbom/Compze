@@ -4,12 +4,6 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.64.0-alpha
-
-- **Every Compze package now releases at one version, and requires the Compze packages it depends on at exactly that
-  version:** each release publishes all of them. Upgrade them together, all to one version: NuGet refuses a mix of
-  versions.
-
 ## 0.25.1-alpha
 
 - Fixed a timeout in `TestingEndpointHost.AwaitEndpointsAtRestAsync` and disposal after sending a best-effort tevent to another host. The sender now counts delivery until the transport acknowledges it or the sender drops it.

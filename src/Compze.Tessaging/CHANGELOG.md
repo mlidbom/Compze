@@ -4,12 +4,6 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.64.0-alpha
-
-- **Every Compze package now releases at one version, and requires the Compze packages it depends on at exactly that
-  version:** each release publishes all of them. Upgrade them together, all to one version: NuGet refuses a mix of
-  versions.
-
 ## 0.63.1-alpha
 
 - Fixed best-effort delivery tracking across hosts. A testing host could keep counting a tevent after successful delivery to another host and time out waiting for rest.
