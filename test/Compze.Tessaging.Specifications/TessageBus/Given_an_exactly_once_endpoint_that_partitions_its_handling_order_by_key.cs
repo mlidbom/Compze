@@ -101,7 +101,7 @@ public abstract class Given_an_exactly_once_endpoint_that_partitions_its_handlin
    //Several tries can fail before the wait looks.
    protected async Task AwaitAFailedTryAsync() => await FailedTriesGate.AwaitAsync(it => it.Passed >= 1, timeout: HandlingTimeout);
 
-   OrderingPartitionId? OrderingPartitionOf(IExactlyOnceTessage tessage)
+   OrderingPartitionId? OrderingPartitionOf(IAtLeastOnceTessage tessage)
    {
       _typesThePartitionerWasAskedAbout.Enqueue(tessage.GetType());
       return tessage switch

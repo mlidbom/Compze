@@ -8,10 +8,10 @@ namespace Compze.Tessaging.TessageBus._private.Inbox;
 /// place in the handling order keeps it in. See <see cref="ExactlyOnceEndpointBuilder.PartitionTheHandlingOrderBy"/>.</summary>
 sealed class OrderingPartitioner
 {
-   readonly Func<IExactlyOnceTessage, OrderingPartitionId?>? _orderingPartitionOf;
+   readonly Func<IAtLeastOnceTessage, OrderingPartitionId?>? _orderingPartitionOf;
 
    ///<param name="orderingPartitionOf">The function the endpoint declared, or null when it declared none.</param>
-   internal OrderingPartitioner(Func<IExactlyOnceTessage, OrderingPartitionId?>? orderingPartitionOf) => _orderingPartitionOf = orderingPartitionOf;
+   internal OrderingPartitioner(Func<IAtLeastOnceTessage, OrderingPartitionId?>? orderingPartitionOf) => _orderingPartitionOf = orderingPartitionOf;
 
    ///<summary>Where <paramref name="tessage"/>, which keeps its place in the handling order, keeps it: in the ordering partition the<br/>
    /// endpoint's partitioner names for it, or else in the endpoint's order.</summary>
@@ -25,7 +25,7 @@ sealed class OrderingPartitioner
 
       try
       {
-         return _orderingPartitionOf((IExactlyOnceTessage)tessage.ReadApplicationTessageWithoutKeepingIt()) is {} partition
+         return _orderingPartitionOf((IAtLeastOnceTessage)tessage.ReadApplicationTessageWithoutKeepingIt()) is {} partition
                    ? PlaceInTheHandlingOrder.InTheOrderingPartition(partition)
                    : PlaceInTheHandlingOrder.InTheEndpointsOrder;
       }

@@ -811,16 +811,19 @@ never keeps a place in the order. Its try claims it in a unit of work that commi
 transaction held, and records the outcome in another, as its registration's `TommandExecutionPolicy` says. Between two
 tries it leaves the line, as a scheduled tevent publication does, and takes a new place when it is due.
 
-**What keeping its place would take:**
+**What keeping its place takes,** as Magnus decided on topic `85f24bb89994470ab93e194ac1776c7f` ("Order per key: may an
+at-least-once tommand keep its place in its partition?"), 2026-12-18:
 
-- **Its registration chooses whether it keeps its place,** with a `HandlingOrder` on its `TommandExecutionPolicy`, as a
-  transactional handler's registration does. `None` by default, as today: declaring a partitioner then changes no
-  existing at-least-once handler.
-- **The partitioner is asked about it,** so it takes every tessage that keeps its place: an `IAtLeastOnceTessage`, of
-  which `IExactlyOnceTessage` and `IAtLeastOnceTommand` are both kinds, in place of `IExactlyOnceTessage`.
+- **No change to its registration.** The partitioner is asked about it too, and if it names a partition, the tommand
+  keeps its place in it. Magnus: "If the partitioner returns an id for these tommands they should just respect it?"
+- **One it declines keeps no place, as today,** not the endpoint's whole order, which would hold up every endpoint's
+  at-least-once work the day it declared a partitioner. So declining means the endpoint's order for a transactional
+  handler's tessage, and no order for an at-least-once handler's. Magnus: "agreed".
+- **The partitioner takes every tessage that keeps its place:** an `IAtLeastOnceTessage`, of which `IExactlyOnceTessage`
+  and `IAtLeastOnceTommand` are both kinds. In the first release already, so that it doesn't change in the second.
 - **It holds its partition's place from its dispatch until it is handled or marked failed,** its waits between tries
   included, as a transactional tessage does since Compze.Tessaging 0.52.3-alpha: it no longer leaves the line between
-  tries. A declined one holds the endpoint's order as a declined transactional one does.
+  tries. In the second release, with offline partitions.
 - **Its tries count against its registration's `MaximumConcurrentTries`,** and its waits against nothing, as today.
 
 **The guarantee, walked through:**
@@ -838,8 +841,7 @@ tries it leaves the line, as a scheduled tevent publication does, and takes a ne
 - **What it can't give:** at-least-once outside work can run more than once, as today. The receipt check is what makes
   Cloyt's handoff once.
 
-**The public API it would add:** a `HandlingOrder` on `TommandExecutionPolicy`, and the partitioner's parameter widened to
-`IAtLeastOnceTessage`. Decision 8.
+**The public API it adds:** the partitioner's parameter widened to `IAtLeastOnceTessage`. Decision 8, settled.
 
 ### The public API it would add
 
@@ -919,8 +921,9 @@ Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
 6. **Offline partitions: the public API,** `IOrderingPartitions`, the application telling Compze. Recommended. On the
    same topic.
 7. **Offline partitions: whether to build them,** as the increment after order per key.
-8. **Whether an at-least-once tommand may keep its place in its partition,** as Cloyt's delivery step needs, with the
-   public API under "An at-least-once tommand keeping its place in its partition". Recommended.
+8. **Whether an at-least-once tommand may keep its place in its partition:** settled, yes, when the partitioner names
+   one, with no change to its registration; one it declines keeps no place. Magnus, on topic
+   `85f24bb89994470ab93e194ac1776c7f`, 2026-12-18.
 
 Found on the way, in today's code, each on a topic of its own:
 

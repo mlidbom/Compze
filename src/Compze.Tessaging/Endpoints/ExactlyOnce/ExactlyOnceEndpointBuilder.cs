@@ -30,7 +30,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    DirectoryInfo? _folderOfTheTommandRunnerLocks;
    DirectoryInfo? _folderOfTheTommandRunnerLocksOfTests;
    WaitTimeout? _handOverWaitingAtMost;
-   Func<IExactlyOnceTessage, OrderingPartitionId?>? _orderingPartitionOf;
+   Func<IAtLeastOnceTessage, OrderingPartitionId?>? _orderingPartitionOf;
    readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenClaimed = [];
    readonly List<Func<IRootResolver, CancellationToken, Task>> _workWhenAskedToHandOver = [];
 
@@ -69,7 +69,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// once for each tessage, as the tessage takes its place in the handling order. Should it throw, the tessage keeps its place<br/>
    /// among all the others, and each try of its handling fails with what was thrown. Handlers of different ordering partitions<br/>
    /// run at the same time, so what they share in memory needs locking.</remarks>
-   public ExactlyOnceEndpointBuilder PartitionTheHandlingOrderBy(Func<IExactlyOnceTessage, OrderingPartitionId?> orderingPartitionOf)
+   public ExactlyOnceEndpointBuilder PartitionTheHandlingOrderBy(Func<IAtLeastOnceTessage, OrderingPartitionId?> orderingPartitionOf)
    {
       //review-naming: PartitionTheHandlingOrderBy, and its parameter orderingPartitionOf: put to Magnus on topic
       //   7d123507fdf24e51ba7681154c449938 ("Order per key: the public API's snames").
