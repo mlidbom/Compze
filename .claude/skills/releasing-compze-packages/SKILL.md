@@ -69,13 +69,14 @@ main, memories included: commit them on your branch.
    wait for machine-manager here holds up no one.
 2. **Ask `compze-owner-rep` for the freeze,** with the SHA, the version, the package count and your local checks. Once
    you hold it, if main has moved since you prepared, prepare again on it: revert your preparation commit, which brings
-   your entry files back, merge main, run `C-Prepare-Release` and commit. Then start CI at once (step 3), and run the
+   your entry files back, merge main, run `C-Prepare-Release` and commit. Then verify the pushed commit at once and run the
    local checks again while it runs. Merged over a preparation, a release main made meanwhile would conflict with it in
    every changelog.
 3. Push the branch, then run `C-Verify-ReleaseCommit -Branch <branch>` from its DevScripts module: the whole
-   verification, run on GitHub alone. A Codex haigent asks its Claude peer to run the command. It starts full CI, waits
-   for its run on the pushed SHA, and ends with one verdict: `Assert-CiPassedForCommit.ps1`'s, that the run ran the full
-   test matrix, including Release on Linux, and every job passed; and no warnings in CI's builds. Investigate failures
+   verification, run on GitHub alone. A Codex haigent asks its Claude peer to run the command. It uses full CI that
+   passed on the pushed commit or an ancestor that differs only in files CI ignores. Otherwise it waits for a covering
+   run in progress or starts full CI. Verification requires the same full matrix as `Assert-CiPassedForCommit.ps1`,
+   including Release on Linux, and no warnings in the covering run's builds. Investigate failures
    with the diagnosing-ci-flakiness skill. If the wait itself is interrupted, `C-Verify-ReleaseCommit -RunId <id>` waits
    for that run again rather than starting another.
 4. `C-Find-ConsumersTheReleaseMayBreak -OutFile $env:TEMP\consumers-the-release-may-break.md` runs on the committed

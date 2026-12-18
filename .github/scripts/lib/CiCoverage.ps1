@@ -10,6 +10,7 @@
 #   - The CI workflow tests a commit only when no earlier CI run covers it (Find-EarlierCiRunCoveringCommit.ps1), and waits
 #     for such a run that is still running (Wait-ForTheCiRunItReliesOn.ps1).
 #   - The release gate accepts a commit when a CI run that covers it has passed (Assert-CiPassedForCommit.ps1).
+#     C-Verify-ReleaseCommit asks the same question before starting CI and checks the warnings of the run that passed.
 #
 # Only a run of the full matrix covers anything. A run started by hand may test part of it (lib/CiTestJobs.ps1), and such a
 # partial run counts for neither: it never passes, whatever it tested. It is told two ways. Its title starts with
@@ -94,10 +95,10 @@ function CiRunFromLine([string]$Line) {
 
 function GetJobsOf([string]$Repository, $Run) {
     $lines = @(InvokeGitHubRead 'api', "repos/$Repository/actions/runs/$($Run.Id)/jobs?per_page=100", '--paginate',
-                   '--jq', '.jobs[] | [.name, (.conclusion // "")] | @tsv')
+                   '--jq', '.jobs[] | [.name, (.conclusion // ""), .id] | @tsv')
     foreach ($line in $lines) {
         $fields = $line -split "`t"
-        [PSCustomObject]@{ Name = $fields[0]; Conclusion = $fields[1] }
+        [PSCustomObject]@{ Name = $fields[0]; Conclusion = $fields[1]; DatabaseId = $fields[2] }
     }
 }
 
@@ -145,4 +146,41 @@ function WhyTheRunHasNotPassed($Run, $Jobs) {
         return "$($jobsThatDidNotSucceed.Count) of its $($Jobs.Count) jobs did not succeed: $listed"
     }
     return $null
+}
+
+# The release gate's verdict, including the jobs whose build logs C-Verify-ReleaseCommit must check.
+# A full run still in progress is worth waiting for only when no run has passed yet.
+function GetCiVerification([string]$Repository, [string]$CommitSha) {
+    $commitsTheSameToCi = @(GetCommitsTheSameToCiAs $CommitSha)
+    $theCommit = $commitsTheSameToCi[0]
+    $stillRunning = $null
+    $whyEachRunHasNotPassed = [System.Collections.Generic.List[string]]::new()
+    foreach ($commit in $commitsTheSameToCi) {
+        $description = "commit $commit"
+        if ($commit -ne $theCommit) { $description += ", which is the same to CI as commit $theCommit" }
+        foreach ($run in GetCiRunsOf $Repository $commit) {
+            $jobs = @(if (-not (IsStillRunning $run)) { GetJobsOf $Repository $run })
+            $whyNot = WhyTheRunHasNotPassed $run $jobs
+            if ($null -eq $whyNot) {
+                $jobsThatRan = @($jobs | Where-Object { $_.Conclusion -ne 'skipped' })
+                $testJobCount = @($jobsThatRan | Where-Object { IsTestJob $_ }).Count
+                return [pscustomobject]@{
+                    PassedRun = $run
+                    Jobs = $jobsThatRan
+                    StillRunning = $null
+                    Report = "CI passed on $description`: all $($jobsThatRan.Count) jobs that $($run.Url) ran succeeded, $testJobCount of them test jobs."
+                }
+            }
+            if (!$stillRunning -and (IsStillRunning $run) -and !(WasStartedAsAPartialRun $run)) { $stillRunning = $run }
+            $whyEachRunHasNotPassed.Add("  $($run.Url) ($($run.Branch)), of $description`: $whyNot")
+        }
+    }
+
+    $report = if ($whyEachRunHasNotPassed.Count -eq 0) {
+        "No CI run covers commit $theCommit."
+    } else {
+        "No CI run that covers commit $theCommit has passed."
+        $whyEachRunHasNotPassed
+    }
+    [pscustomobject]@{ PassedRun = $null; Jobs = @(); StillRunning = $stillRunning; Report = $report }
 }

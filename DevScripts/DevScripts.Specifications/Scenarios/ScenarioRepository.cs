@@ -125,10 +125,11 @@ public sealed class ScenarioRepository : ScenarioGitRepository, IDisposable
 
    /// <summary>
    /// Runs a command of the repository's copy of DevScripts, such as <c>C-Rename-Project -Old Compze.Library -New Compze.Renamed</c>,<br/>
-   /// as a person runs it in PowerShell.
+   /// as a person runs it in PowerShell. A script in the scenario harness can supply <paramref name="standIns"/> for external commands.
    /// </summary>
-   public ScriptRun RunDevScriptsCommand(string commandLine) =>
-      new(RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine]));
+   public ScriptRun RunDevScriptsCommand(string commandLine, string? standIns = null) =>
+      new(RunPowerShell(["-File", Path.Combine(HarnessFolder, "Invoke-DevScriptsCommand.ps1"), "-CommandLine", commandLine,
+                         ..standIns is null ? Array.Empty<string>() : ["-StandIns", Path.Combine(HarnessFolder, standIns)]]));
 
    void RunDevScriptsCommandThatMustSucceed(string commandLine)
    {
