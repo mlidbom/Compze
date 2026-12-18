@@ -37,7 +37,7 @@ partial class Inbox
          readonly RetryPolicy _retryPolicy = retryPolicy;
          readonly AdministrationTeventDispatcher _administrationTevents = administrationTevents;
          readonly EndpointId _endpointId = endpointId;
-         readonly IAwaitableThreadShared<NonThreadsafeImplementation> _implementation = IAwaitableThreadShared.New(new NonThreadsafeImplementation(globalStateTracker, endpointId, clock));
+         readonly IAwaitableThreadShared<NonThreadsafeImplementation> _implementation = IAwaitableThreadShared.New(new NonThreadsafeImplementation(globalStateTracker, endpointId, clock, roster.NonTransactionalRegistrations));
 
          ///<summary>Cancelled when handling stops: it ends the wait for the next dispatchable tessage, and every wait of a<br/>
          /// tessage to be tried again.</summary>
@@ -226,10 +226,17 @@ partial class Inbox
             State.Assert(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type) || registration != null,
                          $"Endpoint {_endpointId} owes handling of {type}, but has no compatible nontransactional registration. Restore its handler and restart this endpoint on its store.");
             var inboxHandling = InboxHandlingOf(tessage);
-            var place = registration == null && inboxHandling.Order == HandlingOrder.AsAdmitted ? _orderingPartitioner.PlaceOf(tessage) : PlaceInTheHandlingOrder.None;
-            return new HandlerExecutionTask(tessage, sender, failuresSoFar, inboxHandling, place, this, _taskRunner, _tessageStorage,
+            return new HandlerExecutionTask(tessage, sender, failuresSoFar, inboxHandling, PlaceInTheHandlingOrderOf(tessage, registration, inboxHandling), this, _taskRunner, _tessageStorage,
                _scopeFactory, _executor, _retryPolicy, _administrationTevents, registration, _stopping.Token);
          }
+
+         ///<summary>Where <paramref name="tessage"/> keeps its place in the handling order: an at-least-once tommand, of the<br/>
+         /// non-transactional <paramref name="registration"/>, only in the ordering partition the partitioner names for it; any other,<br/>
+         /// unless its handlers all gave up their place, in the ordering partition named for it or else in the endpoint's order.</summary>
+         PlaceInTheHandlingOrder PlaceInTheHandlingOrderOf(TransportTessage.InComing tessage, NonTransactionalTommandRegistration? registration, InboxHandlingChoices inboxHandling) =>
+            registration != null ? _orderingPartitioner.PlaceOf(tessage, inNoOrderingPartition: PlaceInTheHandlingOrder.None)
+            : inboxHandling.Order == HandlingOrder.AsAdmitted ? _orderingPartitioner.PlaceOf(tessage, inNoOrderingPartition: PlaceInTheHandlingOrder.InTheEndpointsOrder)
+            : PlaceInTheHandlingOrder.None;
 
          //Refactor: Switching should not be necessary. See also inbox.
          InboxHandlingChoices InboxHandlingOf(TransportTessage.InComing tessage) =>
@@ -254,22 +261,19 @@ partial class Inbox
          void TryAgainWhenDue(HandlerExecutionTask execution)
             => _implementation.Update(it => it.TryAgainWhenDue(execution));
 
-         ///<summary>An executing tessage begins to wait to be tried again: until its next try it is none of the tries the inbox runs at<br/>
-         /// once, though it keeps its place in the handling order.</summary>
-         void StartedWaitingToBeTriedAgain() => _implementation.Update(implementation => implementation.StartedWaitingToBeTriedAgain());
+         ///<summary><paramref name="executing"/> begins to wait to be tried again: until its next try it is none of the tries the inbox<br/>
+         /// runs at once, though it keeps its place in the handling order.</summary>
+         void StartedWaitingToBeTriedAgain(HandlerExecutionTask executing) => _implementation.Update(implementation => implementation.StartedWaitingToBeTriedAgain(executing));
 
-         ///<summary>A tessage waiting to be tried again has waited long enough: from now on it waits only for room among the tries the<br/>
-         /// inbox runs at once (<see cref="BeginItsNextTryOnceThereIsRoomAsync"/>), and no tessage is dispatched from the line before it.</summary>
-         void BecameDueToBeTriedAgain() => _implementation.Update(implementation => implementation.BecameDueToBeTriedAgain());
+         ///<summary><paramref name="executing"/>, waiting to be tried again, has waited long enough: from now on it waits only for room<br/>
+         /// among the tries of its kind (<see cref="BeginItsNextTryOnceThereIsRoomAsync"/>), and no tessage of its kind is dispatched<br/>
+         /// from the line before it.</summary>
+         void BecameDueToBeTriedAgain(HandlerExecutionTask executing) => _implementation.Update(implementation => implementation.BecameDueToBeTriedAgain(executing));
 
-         ///<summary>Completes once the inbox has room for another transactional try, having taken that room for the next try of the<br/>
-         /// tessage due to be tried again that awaits it. Throws an <see cref="OperationCanceledException"/> once handling has stopped.</summary>
-         async Task BeginItsNextTryOnceThereIsRoomAsync() =>
-            await _implementation.UpdateWhenAsync(implementation => implementation.HasRoomForAnotherTransactionalTry, implementation => implementation.BeginsItsNextTry(), _stopping.Token).caf();
-
-         ///<summary>A tessage's wait to be tried again ended without its next try, as handling stopped: <paramref name="wasDue"/> says<br/>
-         /// whether it had waited long enough, and waited only for room.</summary>
-         void GaveUpWaitingToBeTriedAgain(bool wasDue) => _implementation.Update(implementation => implementation.GaveUpWaitingToBeTriedAgain(wasDue));
+         ///<summary>Completes once the inbox has room for another try of <paramref name="executing"/>'s kind, having taken that room for<br/>
+         /// its next try. Throws an <see cref="OperationCanceledException"/> once handling has stopped.</summary>
+         async Task BeginItsNextTryOnceThereIsRoomAsync(HandlerExecutionTask executing) =>
+            await _implementation.UpdateWhenAsync(implementation => implementation.HasRoomFor(executing), implementation => implementation.BeginsItsNextTry(executing), _stopping.Token).caf();
 
          ///<summary>From now on, work waiting for its time is woken into the ready line when it comes due by the<br/>
          /// <see cref="InboxClock"/>.</summary>
@@ -284,46 +288,54 @@ partial class Inbox
             _stopping.Dispose();
          }
 
-         public class NonThreadsafeImplementation(ITessagesInFlightTracker globalStateTracker, EndpointId endpointId, InboxClock clock) : IDisposable
+         public class NonThreadsafeImplementation : IDisposable
          {
             ///<summary>The most transactional tries the inbox runs at once. A tessage waiting to be tried again is none of them, though it<br/>
             /// executes still, and keeps its place in the handling order.</summary>
             const int MostTransactionalTriesRunningAtOnce = 20;
-            readonly ITessagesInFlightTracker _globalStateTracker = globalStateTracker;
-            readonly EndpointId _endpointId = endpointId;
-            readonly WorkAwaitingItsTime _workAwaitingItsTime = new(clock);
+            readonly ITessagesInFlightTracker _globalStateTracker;
+            readonly EndpointId _endpointId;
+            readonly WorkAwaitingItsTime _workAwaitingItsTime;
 
             readonly Line _line = new();
-            readonly HashSet<HandlerExecutionTask> _executing = [];
+
+            ///<summary>The executing tessages, each with what it does: runs a try, or waits to be tried again.</summary>
+            readonly Dictionary<HandlerExecutionTask, WhatItDoes> _executing = [];
             bool _dispatchingStopped;
-            bool _nonTransactionalTriesStopped;
-            int _runningNonTransactionalTries;
-            readonly Dictionary<NonTransactionalTommandRegistration, int> _triesByRegistration = [];
 
-            internal void StopDispatchingNonTransactionalTries() => _nonTransactionalTriesStopped = true;
-            int OrdinaryExecutions => ExecutingCount - _runningNonTransactionalTries;
+            readonly TriesOfAKind _transactionalTries = new(MostTransactionalTriesRunningAtOnce);
+            readonly IReadOnlyDictionary<NonTransactionalTommandRegistration, TriesOfAKind> _triesOfEachNonTransactionalRegistration;
 
-            ///<summary>How many executing tessages wait to be tried again: from the failed try that their retry schedule gives a wait<br/>
-            /// after, until their next try begins. None of them is one of the tries that run.</summary>
-            int _waitingToBeTriedAgainCount;
+            ///<summary>Whether a tessage waiting in the line may be tried now: it is a <see cref="Line.FirstDispatchable"/> condition, made once.</summary>
+            readonly Func<HandlerExecutionTask, bool> _mayBeTriedNow;
 
-            ///<summary>How many of the tessages waiting to be tried again have waited long enough, and wait only for room among the<br/>
-            /// tries that run. While there is one, no tessage is dispatched from the line: a tessage due to be tried again goes first.</summary>
-            int _dueToBeTriedAgainCount;
+            internal NonThreadsafeImplementation(ITessagesInFlightTracker globalStateTracker, EndpointId endpointId, InboxClock clock, IReadOnlyCollection<NonTransactionalTommandRegistration> nonTransactionalRegistrations)
+            {
+               _globalStateTracker = globalStateTracker;
+               _endpointId = endpointId;
+               _workAwaitingItsTime = new WorkAwaitingItsTime(clock);
+               _triesOfEachNonTransactionalRegistration = nonTransactionalRegistrations.ToDictionary(it => it, it => new TriesOfAKind(it.MaximumConcurrentTries));
+               _mayBeTriedNow = MayBeTriedNow;
+            }
 
-            ///<summary>The transactional tries that run now: the executing tessages, less those waiting to be tried again.</summary>
-            int RunningTransactionalTries => OrdinaryExecutions - _waitingToBeTriedAgainCount;
+            internal void StopDispatchingNonTransactionalTries()
+            {
+               foreach(var tries in _triesOfEachNonTransactionalRegistration.Values) tries.Stop();
+            }
 
-            internal bool HasRoomForAnotherTransactionalTry => RunningTransactionalTries < MostTransactionalTriesRunningAtOnce;
+            ///<summary>The tries of <paramref name="execution"/>'s kind: the transactional tries, or those of its non-transactional registration.</summary>
+            TriesOfAKind TriesOf(HandlerExecutionTask execution) =>
+               execution.NonTransactionalHandler is {} registration ? _triesOfEachNonTransactionalRegistration[registration] : _transactionalTries;
 
-            ///<summary>Whether the inbox has room to run a try of <paramref name="execution"/>, which waits in the line.</summary>
-            bool HasRoomFor(HandlerExecutionTask execution)
-               => execution.NonTransactionalHandler is {} registration
-                     ? !_nonTransactionalTriesStopped && _triesByRegistration.GetValueOrDefault(registration) < registration.MaximumConcurrentTries
-                     : HasRoomForAnotherTransactionalTry;
+            ///<summary>Whether the inbox has room to run a try of <paramref name="execution"/>, among the tries of its kind.</summary>
+            internal bool HasRoomFor(HandlerExecutionTask execution) => TriesOf(execution).HaveRoom;
 
-            ///<summary>Whether <paramref name="waitingInTheLine"/> must leave the room there is to a tessage due to be tried again.</summary>
-            bool ATessageDueToBeTriedAgainGoesBefore(HandlerExecutionTask waitingInTheLine) => waitingInTheLine.NonTransactionalHandler == null && _dueToBeTriedAgainCount > 0;
+            ///<summary>Whether a try of <paramref name="waitingInTheLine"/> may begin now: there is room for it among the tries of its kind,<br/>
+            /// and no tessage due to be tried again waits for that room, which goes first.</summary>
+            bool MayBeTriedNow(HandlerExecutionTask waitingInTheLine) => TriesOf(waitingInTheLine).HaveRoomForATessageFromTheLine;
+
+            ///<summary>True while no try runs, of any kind.</summary>
+            bool NoTryRuns => _transactionalTries.NoneRun && _triesOfEachNonTransactionalRegistration.Values.All(it => it.NoneRun);
 
             AdmissionOfTessagesSentToItself _admissionOfTessagesSentToItself = AdmissionOfTessagesSentToItself.NotYetOpen;
             bool _tessagesSentToItselfTakeAPlaceInTheLine = true;
@@ -337,13 +349,12 @@ partial class Inbox
             ///<summary>False once the endpoint has begun to stop: a tessage it sends itself then waits for its next start.</summary>
             internal bool TakesTessagesSentToItselfIntoTheLine => _tessagesSentToItselfTakeAPlaceInTheLine && !_dispatchingStopped;
 
-            ///<summary>True when nothing more will be handled before stopping: every executing tessage, if any, waits to be<br/>
-            /// tried again, and no waiting tessage can be dispatched until one of them is. A tessage that keeps its place in the<br/>
-            /// order and waits to be tried again holds up the waiting tessages that keep theirs. A waiting tessage whose sender<br/>
+            ///<summary>True when nothing more will be handled before stopping: no try runs, so every executing tessage, if any, waits<br/>
+            /// to be tried again, and no waiting tessage can be dispatched until one of them is. A tessage that keeps its place in the<br/>
+            /// order and waits to be tried again holds up the waiting tessages it must stay in order with. A waiting tessage whose sender<br/>
             /// hasn't committed counts as one that can be dispatched: its sender's end makes it ready, or withdraws it.</summary>
             internal bool IsDrained => !_handlingHasStarted
-                                    || ExecutingCount == _waitingToBeTriedAgainCount
-                                       && _line.NothingCanBeDispatchedUntilAnExecutingTessageIsDone(HasRoomFor, HasRoomForAnotherTransactionalTry);
+                                    || NoTryRuns && _line.NothingCanBeDispatchedUntilAnExecutingTessageIsDone(HasRoomFor);
 
             ///<summary>False until the endpoint starts handling (<see cref="StartHandling"/>): nothing is dispatched until then. A recovered<br/>
             /// handler can send the endpoint a tommand or schedule a tevent, so handling starts only once the admission of the tessages the<br/>
@@ -370,8 +381,7 @@ partial class Inbox
             ///<summary>The first tessage in the line that may be dispatched now: one the inbox has room to try, which no tessage due to be<br/>
             /// tried again goes before, and which no tessage it must stay in order with holds up (<see cref="Line"/>).</summary>
             internal HandlerExecutionTask? FirstDispatchableTessage() =>
-               !_handlingHasStarted || _dispatchingStopped ? null : _line.FirstDispatchable(it => HasRoomFor(it) && !ATessageDueToBeTriedAgainGoesBefore(it),
-                                                                                         HasRoomForAnotherTransactionalTry && _dueToBeTriedAgainCount == 0);
+               !_handlingHasStarted || _dispatchingStopped ? null : _line.FirstDispatchable(_mayBeTriedNow);
 
             ///<summary>Takes <paramref name="tessage"/> into the line, to be handled: in flight, for the tessages-in-flight tracker,<br/>
             /// until the endpoint is done with it.</summary>
@@ -475,7 +485,7 @@ partial class Inbox
                return true;
             }
 
-            bool Holds(TessageId tessageId) => _line.Holds(tessageId) || _executing.Any(it => it.TessageId == tessageId);
+            bool Holds(TessageId tessageId) => _line.Holds(tessageId) || _executing.Keys.Any(it => it.TessageId == tessageId);
 
             internal void EndChangingAFailedMark() => AFailedMarkIsChanging = false;
 
@@ -511,21 +521,29 @@ partial class Inbox
 
             internal void RecordedFailedTry(HandlerExecutionTask executing, Exception exception) => _globalStateTracker.FailedTry(executing.TransportTessage, _endpointId, exception);
 
-            internal void StartedWaitingToBeTriedAgain() => _waitingToBeTriedAgainCount++;
-
-            internal void BecameDueToBeTriedAgain() => _dueToBeTriedAgainCount++;
-
-            ///<summary>A tessage due to be tried again takes its place among the tries that run.</summary>
-            internal void BeginsItsNextTry()
+            internal void StartedWaitingToBeTriedAgain(HandlerExecutionTask executing)
             {
-               _dueToBeTriedAgainCount--;
-               _waitingToBeTriedAgainCount--;
+               Changes(executing, from: WhatItDoes.RunsATry, to: WhatItDoes.WaitsToBeTriedAgain);
+               TriesOf(executing).OneEnded();
             }
 
-            internal void GaveUpWaitingToBeTriedAgain(bool wasDue)
+            internal void BecameDueToBeTriedAgain(HandlerExecutionTask executing)
             {
-               if(wasDue) _dueToBeTriedAgainCount--;
-               _waitingToBeTriedAgainCount--;
+               Changes(executing, from: WhatItDoes.WaitsToBeTriedAgain, to: WhatItDoes.IsDueToBeTriedAgain);
+               TriesOf(executing).ATessageBecameDueToBeTriedAgain();
+            }
+
+            ///<summary><paramref name="executing"/>, due to be tried again, takes its place among the tries of its kind that run.</summary>
+            internal void BeginsItsNextTry(HandlerExecutionTask executing)
+            {
+               Changes(executing, from: WhatItDoes.IsDueToBeTriedAgain, to: WhatItDoes.RunsATry);
+               TriesOf(executing).ATessageDueToBeTriedAgainBegan();
+            }
+
+            void Changes(HandlerExecutionTask executing, WhatItDoes from, WhatItDoes to)
+            {
+               State.Assert(_executing[executing] == from, $"Tessage {executing.TessageId} was to change from {from} to {to}, but it {_executing[executing]}.");
+               _executing[executing] = to;
             }
 
             internal void Succeeded(HandlerExecutionTask queuedTessageInformation) => DoneWith(queuedTessageInformation, exception: null);
@@ -533,24 +551,25 @@ partial class Inbox
             internal void Failed(HandlerExecutionTask queuedTessageInformation, Exception exception) => DoneWith(queuedTessageInformation, exception);
 
             ///<summary>The tessage's execution ended without it being handled or marked failed: the tessages-in-flight tracker<br/>
-            /// is not told it is done, since it isn't.</summary>
-            internal void LeftUnhandledAtStop(HandlerExecutionTask queuedTessageInformation) => StopExecuting(queuedTessageInformation);
+            /// is not told it is done, since it isn't. It still holds up the tessages it must stay in order with<br/>
+            /// (<see cref="Line.LeftUnhandledAtStop"/>).</summary>
+            internal void LeftUnhandledAtStop(HandlerExecutionTask executing)
+            {
+               EndExecution(executing);
+               _line.LeftUnhandledAtStop(executing);
+            }
 
             internal void EndExecutionAfterAFatalFailure(HandlerExecutionTask execution)
             {
                //Publishing the terminal administration tevent can fail after Failed has already released the execution.
-               if(_executing.Contains(execution)) StopExecuting(execution);
+               if(_executing.ContainsKey(execution)) StopExecuting(execution);
             }
 
             void Dispatching(HandlerExecutionTask dispatchable)
             {
                this.Log().Debug($"Dispatching {dispatchable.TransportTessage.TessageTypeEnum} tessage {dispatchable.TessageId} (executing: {ExecutingCount + 1}, waiting: {_line.Count})");
-               _executing.Add(dispatchable);
-               if(dispatchable.NonTransactionalHandler is {} registration)
-               {
-                  _triesByRegistration[registration] = _triesByRegistration.GetValueOrDefault(registration) + 1;
-                  _runningNonTransactionalTries++;
-               }
+               _executing.Add(dispatchable, WhatItDoes.RunsATry);
+               TriesOf(dispatchable).OneBegan();
                _line.Dispatching(dispatchable);
             }
 
@@ -563,13 +582,31 @@ partial class Inbox
 
             void StopExecuting(HandlerExecutionTask executing)
             {
-               State.Assert(_executing.Remove(executing));
-               if(executing.NonTransactionalHandler is {} registration)
-               {
-                  _triesByRegistration[registration]--;
-                  _runningNonTransactionalTries--;
-               }
+               EndExecution(executing);
                _line.StoppedExecuting(executing);
+            }
+
+            ///<summary>Takes <paramref name="executing"/> out of the executing tessages, and out of the room of its kind of tries that<br/>
+            /// it held, whatever it was doing.</summary>
+            void EndExecution(HandlerExecutionTask executing)
+            {
+               State.Assert(_executing.Remove(executing, out var whatItDid), $"Tessage {executing.TessageId} ended an execution it didn't have.");
+               if(whatItDid == WhatItDoes.RunsATry) TriesOf(executing).OneEnded();
+               else if(whatItDid == WhatItDoes.IsDueToBeTriedAgain) TriesOf(executing).ATessageDueToBeTriedAgainStoppedWaiting();
+            }
+
+            ///<summary>What an executing tessage does.</summary>
+            enum WhatItDoes
+            {
+               ///<summary>Runs a try: it is one of the tries of its kind that run.</summary>
+               RunsATry,
+
+               ///<summary>Waits for the time it is to be tried again: none of the tries that run.</summary>
+               WaitsToBeTriedAgain,
+
+               ///<summary>Has waited long enough to be tried again, and waits for room among the tries of its kind: before any tessage<br/>
+               /// of its kind in the line.</summary>
+               IsDueToBeTriedAgain
             }
          }
       }

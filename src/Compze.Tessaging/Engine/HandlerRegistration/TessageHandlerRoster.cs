@@ -148,6 +148,7 @@ public class TessageHandlerRoster
 
    internal NonTransactionalTommandRegistration? NonTransactionalHandlerFor(Type type) => _nonTransactionalTommands.GetValueOrDefault(type);
    internal bool HasNonTransactionalHandlers => _nonTransactionalTommands.Count > 0;
+   internal IReadOnlyCollection<NonTransactionalTommandRegistration> NonTransactionalRegistrations => [.._nonTransactionalTommands.Values.Distinct()];
 
    ///<summary>Whether the handler of the tommand type <paramref name="tommandType"/> is deferred: it never runs in its sender's<br/>
    /// unit of work, since the endpoint's inbox runs it in one of its own once the sender has committed — see<br/>

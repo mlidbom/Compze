@@ -37,7 +37,9 @@ The registration types are in `Compze.Tessaging.TessageBus.AtLeastOnce`. The bui
 The inbox commits a claim, then invokes the method in a fresh dependency scope. While the method runs, the
 inbox holds no transaction, pooled connection, row lock or ordinary handler slot for it. A synchronous method
 runs on a dedicated thread. An asynchronous method returns `Task<TommandHandlerResult>`. Ordinary tessages
-continue through their original ordered streams while the step runs.
+continue through their original ordered streams while the step runs. An endpoint that partitions its handling order
+runs the tommands its partitioner puts in a partition one at a time, in order: see
+[Ordering partitions](ordering-partitions.md).
 
 An outside action can happen before a crash that leaves no committed result. Make the action safe to repeat or
 reconcile it against an external receipt using the original tommand identity. The enclosing operation can send

@@ -104,6 +104,16 @@ public class KeyedStep : Remotable.ExactlyOnce.Tommand, INumberedTessage
    }
 }
 
+///<summary>An at-least-once tommand of the ordering partitions' specifications, for a step outside the domain database: numbered in<br/>
+/// the order the specification sends it, with the key of the thing it concerns, which the endpoint's ordering partitioner names its<br/>
+/// partition by, or no key, which it declines.</summary>
+public sealed class KeyedOutsideStep(int number, string? key) : IAtLeastOnceTommand, INumberedTessage
+{
+   public int Number { get; } = number;
+   public string? Key { get; } = key;
+   public TessageId Id { get; } = TessageId.New();
+}
+
 ///<summary>An exactly-once tommand whose handler, which isn't deferred, gives up its place in the handling order.</summary>
 public class TommandGivingUpItsPlace : Remotable.ExactlyOnce.Tommand, INumberedTessage
 {

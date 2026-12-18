@@ -63,13 +63,18 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
    /// that keeps its place in the handling order one at a time (<see cref="HandlingOrder.AsAdmitted"/>).</summary>
    ///<remarks>A tessage it declines keeps its place among all the others: it is handled once every tessage admitted before it<br/>
    /// that keeps its place is, alone, and those admitted after it wait for it. So declaring a partitioner gives up only the order<br/>
-   /// between tessages of different ordering partitions. It is asked only about tessages that keep their place: not about one<br/>
-   /// whose handlers all gave it up (<see cref="HandlingOrder.None"/>).</remarks>
+   /// between tessages of different ordering partitions. It isn't asked about a tessage whose handlers all gave up their place<br/>
+   /// (<see cref="HandlingOrder.None"/>).</remarks>
+   ///<remarks>It is asked about an at-least-once tommand of a non-transactional handler too<br/>
+   /// (<see cref="RegisterNonTransactionalAtLeastOnceTommandHandlers"/>). One it puts in a partition keeps its place<br/>
+   /// there until it is handled or marked failed, its waits between tries included: the tessages of its partition admitted<br/>
+   /// after it wait for it. Its tries count against its registration's <see cref="TommandExecutionPolicy{TTommand}.MaximumConcurrentTries"/>,<br/>
+   /// and its waits against nothing. One it declines keeps no place, as without a partitioner.</remarks>
    ///<remarks><paramref name="orderingPartitionOf"/> gets a tommand, or a tevent without its publisher's wrapper. It must answer the<br/>
    /// same for the same tessage for as long as the process runs, read nothing but the tessage, and not throw: the inbox calls it<br/>
    /// once for each tessage, as the tessage takes its place in the handling order. Should it throw, it is broken, and the endpoint<br/>
    /// stops, on a fatal failure (<see cref="IEndpoint.Stopped"/>). A tessage whose body the endpoint can't read isn't given to it:<br/>
-   /// it keeps its place among all the others, and is marked failed at its first try. Handlers of different ordering partitions<br/>
+   /// it keeps the place of one declined, and is marked failed at its first try. Handlers of different ordering partitions<br/>
    /// run at the same time, so what they share in memory needs locking.</remarks>
    public ExactlyOnceEndpointBuilder PartitionTheHandlingOrderBy(Func<IAtLeastOnceTessage, OrderingPartitionId?> orderingPartitionOf)
    {

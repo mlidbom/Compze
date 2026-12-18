@@ -23,6 +23,21 @@ in that order's partition:
 - **A tessage whose handlers all give up their place,** with `HandlingOrder.None`, is in no partition, and the
   partitioner isn't asked about it.
 
+## At-least-once tommands
+
+The partitioner is asked about an at-least-once tommand of a
+[nontransactional handler](nontransactional-tommand-handlers.md) too:
+
+- **One it puts in a partition keeps its place there** until it is handled or marked failed. The tessages of its
+  partition that arrive after it wait for it, those of transactional handlers too. While it waits to be tried again,
+  it keeps its place, and the outside work of the tommands behind it waits.
+- **Its tries count against its registration's `MaximumConcurrentTries`,** not the 20, and its waits between tries
+  count against nothing.
+- **One it declines keeps no place,** as in an endpoint without a partitioner: it runs whatever arrived before it.
+
+So the outside work for one thing, such as handing an agent its messages, runs one tommand at a time, in the order the
+tommands arrived, with no transaction held while it runs.
+
 ## The partition's id
 
 The partitioner answers an `OrderingPartitionId`, made from what the tessage concerns:
@@ -40,7 +55,7 @@ The partitioner answers an `OrderingPartitionId`, made from what the tessage con
 - **It doesn't throw.** It decides the order the endpoint handles its tessages in, so one that throws is broken: the
   endpoint stops, on a fatal failure that `IEndpoint.Stopped` reports. Fix it, and start the endpoint again. A tessage
   whose body the endpoint can't read, as after a deployment that changed its class, isn't given to the partitioner: it
-  keeps its place among all the others, and is marked failed at its first try.
+  keeps the place of one declined, and is marked failed at its first try.
 
 ## Choosing the partition
 

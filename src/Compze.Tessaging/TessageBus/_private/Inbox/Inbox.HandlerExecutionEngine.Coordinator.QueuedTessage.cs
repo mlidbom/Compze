@@ -26,8 +26,8 @@ partial class Inbox
          ///<summary>The handling of one received tessage: tried, and tried again while it fails, for as long as the endpoint's<br/>
          /// <see cref="RetryPolicy"/> allow, and then marked failed. A tessage whose body the endpoint can't deserialize is marked failed<br/>
          /// at its first try, unless the policy never gives up (<see cref="RetryPolicy.GivesUpOnAFailureNoTryCanMend"/>). Until it is<br/>
-         /// handled or marked failed, a tessage that keeps its place in the order (<see cref="HandlingOrder.AsAdmitted"/>) holds up<br/>
-         /// every other tessage that keeps its place.</summary>
+         /// handled or marked failed, a tessage that keeps its place in the order (<see cref="Place"/>) holds up the tessages it must<br/>
+         /// stay in order with. An at-least-once tommand is tried as its non-transactional registration decides.</summary>
          ///<remarks>A failed try counts once recorded. A failure to record it or mark the tessage failed stops dispatch
          /// before this execution leaves its place. The next start reads the committed rows in admission order.</remarks>
          // ReSharper disable once MemberCanBePrivate.Local Resharper is just confused....
@@ -76,7 +76,7 @@ partial class Inbox
 
             ///<summary>The tessage's place in the order the inbox handles tessages in: none when its handlers' registrations gave it up<br/>
             /// (<see cref="HandlingOrder"/>), or else in the ordering partition the endpoint's partitioner names for it, or in the<br/>
-            /// endpoint's order.</summary>
+            /// endpoint's order. An at-least-once tommand keeps its place only in an ordering partition.</summary>
             internal PlaceInTheHandlingOrder Place { get; }
 
             public void Execute() => _taskRunner.Run($"Handling inbox tessage {TessageId}", ExecuteCoreAsync,
@@ -86,7 +86,7 @@ partial class Inbox
             {
                if(NonTransactionalHandler is {} registration)
                {
-                  await RunNonTransactionalTryAsync(registration).caf();
+                  await RunNonTransactionalTriesAsync(registration).caf();
                   return;
                }
                _failingClockStartedAt = _coordinator._clock.Timestamp();
@@ -101,23 +101,38 @@ partial class Inbox
                }
             }
 
-            async Task RunNonTransactionalTryAsync(NonTransactionalTommandRegistration registration)
+            ///<summary>Runs the tries of an at-least-once tommand, as its non-transactional <paramref name="registration"/> decides them.<br/>
+            /// One that keeps its place in an ordering partition waits in it to be tried again. One that keeps no place leaves the line<br/>
+            /// to wait, and takes a place at its end once it is due. Its tries are cancelled as the endpoint's stop begins, and a wait<br/>
+            /// ends as handling stops.</summary>
+            async Task RunNonTransactionalTriesAsync(NonTransactionalTommandRegistration registration)
             {
-               var stopping = _coordinator._stopTries.Token;
-               Step.Began("running its non-transactional handler");
+               var stopTries = _coordinator._stopTries.Token;
                try
                {
-                  var outcome = await _coordinator._tommandRunner!.ExecuteAsync(TransportTessage, Sender, registration, stopping).caf();
-                  if(outcome.RetryAt is {} retryAt)
+                  while(true)
                   {
-                     EarliestHandlingTimeUtc = retryAt;
-                     Step.Began("waiting in the inbox's line to be tried again");
-                     _coordinator.TryAgainWhenDue(this);
+                     Step.Began("running its non-transactional handler");
+                     var outcome = await _coordinator._tommandRunner!.ExecuteAsync(TransportTessage, Sender, registration, stopTries).caf();
+                     if(outcome.RetryAt is not {} retryAt)
+                     {
+                        if(outcome.TerminalFailure is {} failure) _coordinator.Failed(this, failure);
+                        else _coordinator.Succeeded(this);
+                        return;
+                     }
+
+                     if(!Place.KeepsAPlace)
+                     {
+                        EarliestHandlingTimeUtc = retryAt;
+                        Step.Began("waiting in the inbox's line to be tried again");
+                        _coordinator.TryAgainWhenDue(this);
+                        return;
+                     }
+
+                     await WaitBeforeTryingAgainAsync(retryAt - _coordinator.UtcNow).caf();
                   }
-                  else if(outcome.TerminalFailure is {} failure) _coordinator.Failed(this, failure);
-                  else _coordinator.Succeeded(this);
                }
-               catch(OperationCanceledException) when(stopping.IsCancellationRequested)
+               catch(OperationCanceledException) when(stopTries.IsCancellationRequested || _stopping.IsCancellationRequested)
                {
                   _coordinator.LeftUnhandledAtStop(this);
                }
@@ -271,29 +286,20 @@ partial class Inbox
 
             ///<summary>Waits <paramref name="delay"/> before the next try. Meanwhile the tessage is none of the tries the inbox runs at<br/>
             /// once, so that a failing tessage, which mostly waits, keeps no other from being handled. It keeps its place in the handling<br/>
-            /// order all the while. Once it has waited, it takes its place among the running tries again, ahead of the tessages in the<br/>
-            /// line, waiting for room if as many tries run as the inbox runs at once.</summary>
+            /// order all the while. Once it has waited, it takes its place among the running tries of its kind again, ahead of the<br/>
+            /// tessages in the line, waiting for room if as many of them run as the inbox runs at once. Should the wait end otherwise, as<br/>
+            /// handling stops, the end of this execution gives back what it held (<see cref="LeftUnhandledAtStop"/>).</summary>
             async Task WaitBeforeTryingAgainAsync(TimeSpan delay)
             {
                //Tried again at once: it stays one of the tries the inbox runs at once.
-               if(delay == TimeSpan.Zero) return;
+               if(delay <= TimeSpan.Zero) return;
 
-               _coordinator.StartedWaitingToBeTriedAgain();
-               var isDue = false;
-               try
-               {
-                  Step.Began("waiting to be tried again");
-                  await _coordinator._clock.DelayAsync(delay, _stopping).caf();
-                  _coordinator.BecameDueToBeTriedAgain();
-                  isDue = true;
-                  Step.Began("waiting for room among the tries the inbox runs at once, to be tried again");
-                  await _coordinator.BeginItsNextTryOnceThereIsRoomAsync().caf();
-               }
-               catch
-               {
-                  _coordinator.GaveUpWaitingToBeTriedAgain(isDue);
-                  throw;
-               }
+               _coordinator.StartedWaitingToBeTriedAgain(this);
+               Step.Began("waiting to be tried again");
+               await _coordinator._clock.DelayAsync(delay, _stopping).caf();
+               _coordinator.BecameDueToBeTriedAgain(this);
+               Step.Began("waiting for room among the tries the inbox runs at once, to be tried again");
+               await _coordinator.BeginItsNextTryOnceThereIsRoomAsync(this).caf();
             }
 
             ///<summary>Marks the tessage failed, <paramref name="why"/> as the log tells it, and releases its place in one turn, so an<br/>

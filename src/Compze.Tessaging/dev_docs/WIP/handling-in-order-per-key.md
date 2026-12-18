@@ -868,10 +868,28 @@ the Codex double's transcript that both reached it once, in order. Its builder c
 keeping its place at its partition's head would replace its own choice of the next row to deliver and its deferral
 timer. What stays Cloyt's: the offer's immediate outcome, the domain reason a message waits, and the harness's receipt.
 
-**What it is today.** A tommand of a non-transactional at-least-once handler (`RegisterNonTransactionalAtLeastOnceTommandHandlers`)
-never keeps a place in the order. Its try claims it in a unit of work that commits, runs the outside work with no
+**Built, as increment 3,** on topic `e3325bac7f0d4b6e98d484c30eb4542d`, for release 2. The specifications are in
+`Given_an_endpoint_that_partitions_its_handling_order_by_key_and_runs_at_least_once_tommands`.
+
+**What it was before.** A tommand of a non-transactional at-least-once handler (`RegisterNonTransactionalAtLeastOnceTommandHandlers`)
+never kept a place in the order. Its try claims it in a unit of work that commits, runs the outside work with no
 transaction held, and records the outcome in another, as its registration's `TommandExecutionPolicy` says. Between two
-tries it leaves the line, as a scheduled tevent publication does, and takes a new place when it is due.
+tries it left the line, as a scheduled tevent publication does, and took a new place when it was due. One the
+partitioner declines still does.
+
+**How the inbox does it:**
+
+- **The room for tries is kept for each kind of try,** `Coordinator.TriesOfAKind`: the transactional tries, 20 at once,
+  and each non-transactional registration's, its `MaximumConcurrentTries`. A tessage waiting to be tried again holds
+  none, and once due it goes before the tessages of its kind in the line. Each executing tessage records what it does,
+  so ending its execution gives back what it held, however it ends.
+- **The line asks one question of every tessage,** whether it may be tried now. The heads of the partitions at rest are
+  grouped by kind of try, since the answer is the same for a whole kind: the first that may be tried is found among the
+  groups' firsts, however many partitions wait for room.
+- **A tessage left unhandled at the stop holds its place for the rest of the process.** Found while building it: a
+  non-transactional try is cancelled as the stop begins, while the inbox still handles what it can before stopping. Had
+  the cancelled tommand given back its place, a step of its partition behind it would have been handled before it.
+  Transactional tries were never cancelled before dispatch stopped, so nothing else changes.
 
 **What keeping its place takes,** as Magnus decided on topic `85f24bb89994470ab93e194ac1776c7f` ("Order per key: may an
 at-least-once tommand keep its place in its partition?"), 2026-12-18:
@@ -980,9 +998,10 @@ Each on a topic of its own, linked to topic `9440928fd3fc4df0834eaab63c62f6ed`.
    handling order"), released in Compze.Tessaging 0.53.0-alpha.
 5. **Offline partitions: does a declined tessage wait for an offline partition's tessages?** Settled: no, they're out
    of the line while offline. Magnus, on topic `22e016eb8fc74777a2a08731cc9d460d`, 2026-12-15: "agreed".
-6. **Offline partitions: the public API,** `IOrderingPartitions`, the application telling Compze. Recommended. On the
-   same topic.
-7. **Offline partitions: whether to build them,** as the increment after order per key.
+6. **Offline partitions: the public API:** settled, `IOrderingPartitions` with `TakeOffline` and `BringOnline`, the
+   application telling Compze. Magnus, on the same topic, 2026-12-18: "OK".
+7. **Offline partitions: whether to build them:** settled, in a second release, which this aigent runs. Magnus, on topic
+   `2e4164eda6a94ac899f31f055b84c554`, 2026-12-18: "Separate releases… You'll run the second release too though right?"
 8. **Whether an at-least-once tommand may keep its place in its partition:** settled, yes, when the partitioner names
    one, with no change to its registration; one it declines keeps no place. Magnus, on topic
    `85f24bb89994470ab93e194ac1776c7f`, 2026-12-18.

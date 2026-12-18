@@ -27,8 +27,9 @@ Every way delivers a remote tevent on commit: a tevent whose publisher's transac
 endpoint.
 
 A nontransactional at-least-once tommand uses the same durable admission stream as exactly-once tessages.
-Its outside work gives up its place in handling order. Later ordered tessages can finish while it runs, and its
-committed result takes its place in the output streams when the completion commits.
+Its outside work gives up its place in handling order, unless the endpoint's ordering partitioner puts it in a partition
+([Ordering partitions](ordering-partitions.md)). Later ordered tessages can finish while it runs, and its committed result
+takes its place in the output streams when the completion commits.
 [Nontransactional tommand handlers](nontransactional-tommand-handlers.md)
 
 ## Exactly-once delivery

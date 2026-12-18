@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.62.0-alpha
 
+- **An at-least-once tommand keeps its place in the ordering partition its endpoint's partitioner names for it.** The
+  partitioner is asked about the tommands of nontransactional handlers too. One it puts in a partition holds up the
+  tessages of its partition that arrive after it, until it is handled or marked failed, its waits between tries
+  included. Its tries count against its registration's `MaximumConcurrentTries`, and its waits against nothing. One it
+  declines keeps no place, as before.
 - **An endpoint can keep its handling order for each key: its ordering partitioner.**
   `ExactlyOnceEndpointBuilder.PartitionTheHandlingOrderBy` declares a function that names the `OrderingPartitionId` of
   each tessage that keeps its place in the handling order, such as the order a tevent concerns, or declines it with
