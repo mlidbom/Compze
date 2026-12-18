@@ -247,6 +247,7 @@ public sealed class ExactlyOnceEndpointBuilder : EndpointBuilder
                .UnitOfWorkTommandSender()
                .IndependentTommandSender()
                .ExactlyOnceTessagingRequestHandlers();
+      if(_orderingPartitionOf != null) Registrar.OrderingPartitions();
    }
 
    internal ExactlyOnceEndpoint Build() =>

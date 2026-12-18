@@ -58,6 +58,12 @@ partial class Inbox
       ///<summary>Starts dispatching what the line holds — see <see cref="Coordinator.StartHandling"/>.</summary>
       internal void StartHandling() => _coordinator.StartHandling();
 
+      ///<summary>From now on, tries none of <paramref name="partition"/>'s tessages — see <see cref="Coordinator.TakeOffline"/>.</summary>
+      internal void TakeOffline(OrderingPartitionId partition) => _coordinator.TakeOffline(partition);
+
+      ///<summary>Handles <paramref name="partition"/>'s tessages again — see <see cref="Coordinator.BringOnline"/>.</summary>
+      internal void BringOnline(OrderingPartitionId partition) => _coordinator.BringOnline(partition);
+
       ///<summary>Begins admitting a tessage the endpoint sends itself — see <see cref="Coordinator.BeginAdmittingATessageSentToItself"/>.</summary>
       internal Coordinator.AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself(string whatItAdmits, Transaction sendersTransaction) =>
          _coordinator.BeginAdmittingATessageSentToItself(whatItAdmits, sendersTransaction);

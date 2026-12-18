@@ -12,6 +12,8 @@
   href: delivery-guarantees.md
 - name: Ordering partitions
   href: ordering-partitions.md
+- name: Offline ordering partitions
+  href: offline-ordering-partitions.md
 - name: Scheduled tevents
   href: scheduled-tevents.md
 - name: Nontransactional tommand handlers

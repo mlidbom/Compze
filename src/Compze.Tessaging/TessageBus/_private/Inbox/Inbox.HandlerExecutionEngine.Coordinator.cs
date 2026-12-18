@@ -261,19 +261,32 @@ partial class Inbox
          void TryAgainWhenDue(HandlerExecutionTask execution)
             => _implementation.Update(it => it.TryAgainWhenDue(execution));
 
+         ///<summary>Keeps <paramref name="executing"/>, whose try failed, out of the line if its ordering partition is offline — see<br/>
+         /// <see cref="NonThreadsafeImplementation.KeptAsItsPartitionIsOffline"/>.</summary>
+         bool KeptAsItsPartitionIsOffline(HandlerExecutionTask executing) => _implementation.Update(implementation => implementation.KeptAsItsPartitionIsOffline(executing));
+
          ///<summary><paramref name="executing"/> begins to wait to be tried again: until its next try it is none of the tries the inbox<br/>
-         /// runs at once, though it keeps its place in the handling order.</summary>
-         void StartedWaitingToBeTriedAgain(HandlerExecutionTask executing) => _implementation.Update(implementation => implementation.StartedWaitingToBeTriedAgain(executing));
+         /// runs at once, though it keeps its place in the handling order. False when, its ordering partition offline, it was kept instead.</summary>
+         bool StartedWaitingToBeTriedAgain(HandlerExecutionTask executing) => _implementation.Update(implementation => implementation.StartedWaitingToBeTriedAgain(executing));
 
          ///<summary><paramref name="executing"/>, waiting to be tried again, has waited long enough: from now on it waits only for room<br/>
          /// among the tries of its kind (<see cref="BeginItsNextTryOnceThereIsRoomAsync"/>), and no tessage of its kind is dispatched<br/>
-         /// from the line before it.</summary>
-         void BecameDueToBeTriedAgain(HandlerExecutionTask executing) => _implementation.Update(implementation => implementation.BecameDueToBeTriedAgain(executing));
+         /// from the line before it. False when, its ordering partition offline, it was kept instead.</summary>
+         bool BecameDueToBeTriedAgain(HandlerExecutionTask executing) => _implementation.Update(implementation => implementation.BecameDueToBeTriedAgain(executing));
 
          ///<summary>Completes once the inbox has room for another try of <paramref name="executing"/>'s kind, having taken that room for<br/>
-         /// its next try. Throws an <see cref="OperationCanceledException"/> once handling has stopped.</summary>
-         async Task BeginItsNextTryOnceThereIsRoomAsync(HandlerExecutionTask executing) =>
-            await _implementation.UpdateWhenAsync(implementation => implementation.HasRoomFor(executing), implementation => implementation.BeginsItsNextTry(executing), _stopping.Token).caf();
+         /// its next try, or once its ordering partition is offline, having kept it: false then. Throws an<br/>
+         /// <see cref="OperationCanceledException"/> once handling has stopped.</summary>
+         async Task<bool> BeginItsNextTryOnceThereIsRoomAsync(HandlerExecutionTask executing) =>
+            await _implementation.UpdateWhenAsync(implementation => implementation.HasRoomFor(executing) || implementation.IsOfAnOfflineOrderingPartition(executing),
+                                                  implementation => implementation.BeginsItsNextTry(executing), _stopping.Token).caf();
+
+         ///<summary>From now on, the inbox tries none of <paramref name="partition"/>'s tessages, until it is brought back online — see<br/>
+         /// <see cref="NonThreadsafeImplementation.TakeOffline"/>.</summary>
+         internal void TakeOffline(OrderingPartitionId partition) => _implementation.Update(implementation => implementation.TakeOffline(partition));
+
+         ///<summary>Takes <paramref name="partition"/>'s kept tessages back into the line, at its end, in their order.</summary>
+         internal void BringOnline(OrderingPartitionId partition) => _implementation.Update(implementation => implementation.BringOnline(partition));
 
          ///<summary>From now on, work waiting for its time is woken into the ready line when it comes due by the<br/>
          /// <see cref="InboxClock"/>.</summary>
@@ -297,7 +310,9 @@ partial class Inbox
             readonly EndpointId _endpointId;
             readonly WorkAwaitingItsTime _workAwaitingItsTime;
 
-            readonly Line _line = new();
+            ///<summary>The line, which tells the tessages-in-flight tracker of the tessages it keeps out of it: a kept tessage isn't in<br/>
+            /// flight, as one waiting for its time isn't, until its ordering partition is back online.</summary>
+            readonly Line _line;
 
             ///<summary>The executing tessages, each with what it does: runs a try, or waits to be tried again.</summary>
             readonly Dictionary<HandlerExecutionTask, WhatItDoes> _executing = [];
@@ -314,8 +329,38 @@ partial class Inbox
                _globalStateTracker = globalStateTracker;
                _endpointId = endpointId;
                _workAwaitingItsTime = new WorkAwaitingItsTime(clock);
+               _line = new Line(kept: it => _globalStateTracker.DoneWith(it.TransportTessage, _endpointId, exception: null),
+                                takenBackIn: it =>
+                                {
+                                   it.Step.Began("waiting for its turn in the inbox's line, its ordering partition back online");
+                                   _globalStateTracker.EnqueuedForHandling(it.TransportTessage, _endpointId, it.Step);
+                                });
                _triesOfEachNonTransactionalRegistration = nonTransactionalRegistrations.ToDictionary(it => it, it => new TriesOfAKind(it.MaximumConcurrentTries));
                _mayBeTriedNow = MayBeTriedNow;
+            }
+
+            ///<summary>From now on, the inbox tries none of <paramref name="partition"/>'s tessages: the line keeps them out of it, and a<br/>
+            /// tessage of it waiting to be tried again ends its wait, to be kept. A try under way runs to its end.</summary>
+            internal void TakeOffline(OrderingPartitionId partition)
+            {
+               _line.TakeOffline(partition);
+               foreach(var (executing, whatItDoes) in _executing)
+                  if(whatItDoes == WhatItDoes.WaitsToBeTriedAgain && executing.Place.OrderingPartition == partition) executing.ItsPartitionWentOffline();
+            }
+
+            internal void BringOnline(OrderingPartitionId partition) => _line.BringOnline(partition);
+
+            ///<summary>Keeps <paramref name="executing"/>, which wasn't handled, out of the line if its ordering partition is offline: its<br/>
+            /// execution then ends, and its failing clock stops until it is dispatched again.</summary>
+            ///<returns>Whether it was kept.</returns>
+            internal bool KeptAsItsPartitionIsOffline(HandlerExecutionTask executing)
+            {
+               if(!_line.IsOfAnOfflineOrderingPartition(executing)) return false;
+
+               EndExecution(executing);
+               executing.WasKept();
+               _line.Keep(executing);
+               return true;
             }
 
             internal void StopDispatchingNonTransactionalTries()
@@ -329,6 +374,8 @@ partial class Inbox
 
             ///<summary>Whether the inbox has room to run a try of <paramref name="execution"/>, among the tries of its kind.</summary>
             internal bool HasRoomFor(HandlerExecutionTask execution) => TriesOf(execution).HaveRoom;
+
+            internal bool IsOfAnOfflineOrderingPartition(HandlerExecutionTask tessage) => _line.IsOfAnOfflineOrderingPartition(tessage);
 
             ///<summary>Whether a try of <paramref name="waitingInTheLine"/> may begin now: there is room for it among the tries of its kind,<br/>
             /// and no tessage due to be tried again waits for that room, which goes first.</summary>
@@ -490,7 +537,7 @@ partial class Inbox
             internal void EndChangingAFailedMark() => AFailedMarkIsChanging = false;
 
             ///<summary>The sender of a tessage the endpoint sent itself committed: the tessage, if it took a place in the line, may<br/>
-            /// be handled, and is in flight until it is.</summary>
+            /// be handled, and is in flight until it is, or until the line keeps it out, as its ordering partition is offline.</summary>
             internal void AdmissionOfATessageSentToItselfCommitted(AdmissionOfATessageSentToItself admission, HandlerExecutionTask? placeInTheLine)
             {
                State.Assert(_admissionsOfTessagesSentToItselfInProgress.Remove(admission));
@@ -499,8 +546,8 @@ partial class Inbox
                   _line.Leave(placeInTheLine);
                else
                {
-                  _line.ItsSenderCommitted(placeInTheLine);
                   _globalStateTracker.EnqueuedForHandling(placeInTheLine.TransportTessage, _endpointId, placeInTheLine.Step);
+                  _line.ItsSenderCommitted(placeInTheLine);
                }
             }
 
@@ -521,23 +568,35 @@ partial class Inbox
 
             internal void RecordedFailedTry(HandlerExecutionTask executing, Exception exception) => _globalStateTracker.FailedTry(executing.TransportTessage, _endpointId, exception);
 
-            internal void StartedWaitingToBeTriedAgain(HandlerExecutionTask executing)
+            ///<returns>False when, its ordering partition offline, it was kept instead (<see cref="KeptAsItsPartitionIsOffline"/>).</returns>
+            internal bool StartedWaitingToBeTriedAgain(HandlerExecutionTask executing)
             {
+               if(KeptAsItsPartitionIsOffline(executing)) return false;
+
                Changes(executing, from: WhatItDoes.RunsATry, to: WhatItDoes.WaitsToBeTriedAgain);
                TriesOf(executing).OneEnded();
+               return true;
             }
 
-            internal void BecameDueToBeTriedAgain(HandlerExecutionTask executing)
+            ///<returns>False when, its ordering partition offline, it was kept instead (<see cref="KeptAsItsPartitionIsOffline"/>).</returns>
+            internal bool BecameDueToBeTriedAgain(HandlerExecutionTask executing)
             {
+               if(KeptAsItsPartitionIsOffline(executing)) return false;
+
                Changes(executing, from: WhatItDoes.WaitsToBeTriedAgain, to: WhatItDoes.IsDueToBeTriedAgain);
                TriesOf(executing).ATessageBecameDueToBeTriedAgain();
+               return true;
             }
 
             ///<summary><paramref name="executing"/>, due to be tried again, takes its place among the tries of its kind that run.</summary>
-            internal void BeginsItsNextTry(HandlerExecutionTask executing)
+            ///<returns>False when, its ordering partition offline, it was kept instead (<see cref="KeptAsItsPartitionIsOffline"/>).</returns>
+            internal bool BeginsItsNextTry(HandlerExecutionTask executing)
             {
+               if(KeptAsItsPartitionIsOffline(executing)) return false;
+
                Changes(executing, from: WhatItDoes.IsDueToBeTriedAgain, to: WhatItDoes.RunsATry);
                TriesOf(executing).ATessageDueToBeTriedAgainBegan();
+               return true;
             }
 
             void Changes(HandlerExecutionTask executing, WhatItDoes from, WhatItDoes to)

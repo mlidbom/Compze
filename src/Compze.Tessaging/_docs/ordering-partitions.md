@@ -38,6 +38,12 @@ The partitioner is asked about an at-least-once tommand of a
 So the outside work for one thing, such as handing an agent its messages, runs one tommand at a time, in the order the
 tommands arrived, with no transaction held while it runs.
 
+## Taking a partition offline
+
+When a partition's tessages can't be handled for a while, for a reason the application knows, the application can take
+the partition offline: the endpoint keeps its tessages, untried, until it is back online. See
+[Offline ordering partitions](offline-ordering-partitions.md).
+
 ## The partition's id
 
 The partitioner answers an `OrderingPartitionId`, made from what the tessage concerns:

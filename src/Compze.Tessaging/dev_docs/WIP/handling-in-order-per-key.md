@@ -5,9 +5,13 @@
 A design study, begun 2026-12-14 by the haigent in-order-per-key-design-study, on Magnus's yes on topic
 `9440928fd3fc4df0834eaab63c62f6ed` ("In order per taggregateID [or some other grouping id] instead of globally?").
 
-- **Being built,** on Magnus's go of 2026-12-18 on topic `88986a06c0a94320bd915bbd98e7f6d6` ("Overall status here?"),
+- **Built,** on Magnus's go of 2026-12-18 on topic `88986a06c0a94320bd915bbd98e7f6d6` ("Overall status here?"),
   with him, on topic `0a9047cd0d184e0986e4ffe23bd6c921` ("Order per key: building it"), on the branch
   `in-order-per-key`. The guarantee is walked through again on that day's main, under "The guarantee, walked through".
+  - **Release 1,** order per key: Compze.Tessaging 0.62.0-alpha, 2026-12-18.
+  - **Release 2,** on topic `67c188e57983492dbe7e41290747e4c0`: increment 3, an at-least-once tommand keeping its place
+    in its partition (topic `e3325bac7f0d4b6e98d484c30eb4542d`), and increment 4, offline partitions (topic
+    `ab7345889d314b21baf8366d47d37fdb`), both built, under their sections.
 
 - **Scope:** part 1 of the answer on that topic, handling per key at the receiver. Part 2, delivery per key, is judged
   only as far as the measurements show what limits a sender and receiver pair once part 1 is in place.
@@ -960,11 +964,23 @@ public interface IOrderingPartitions
 
 ### Building it
 
-The increment after order per key's two, in the same minor version of Compze.Tessaging or the next:
+Built as increment 4, on topic `ab7345889d314b21baf8366d47d37fdb`, for release 2. The specifications are in
+`Given_an_endpoint_that_takes_ordering_partitions_offline`.
 
-3. **Offline partitions:** the interface, the kept tessages without their bodies, the failing clock that stops while a
-   tessage is kept, and the documents: `HandlingOrder`'s, the ordering section of
-   [the tevent delivery model](../tevent-delivery-model.md), and the public page on delivery guarantees.
+- **The line keeps an offline partition's tessages out of it,** `Line.KeptTessages`: the one whose try was under way as
+  the partition went offline, if it wasn't handled, and behind it the rest in the order of their places. Every way a
+  tessage readies in the line checks its partition, so one admitted while its partition is offline, or one the endpoint
+  sent itself whose sender commits then, is kept at once. The line tells the tessages-in-flight tracker of each tessage
+  it keeps and takes back.
+- **An executing tessage finds out at each step of its wait,** under the coordinator's lock: as its failed try ends, as
+  it starts to wait, as it becomes due, and as it would begin its next try. Taking its partition offline ends a wait
+  for its time. So no step can run on a stale reading of whether the partition is offline.
+- **Its failing clock stops when it is kept** (`HandlerExecutionTask.WasKept`), and starts again at its next dispatch.
+- **Not built: the kept tessages without their bodies.** A kept tessage holds its body, as a waiting one does. For
+  Cloyt, an aigent's waiting messages, that is little. Should an endpoint keep many tessages for long, the body can be
+  dropped and read again as its partition comes back, at the cost of a read of the partition's rows.
+- **An at-least-once tommand kept and brought back waits for the time its registration's retry policy set,** which its
+  journal holds, rather than being tried at once as a transactional tessage is.
 
 The specifications, through the public API alone:
 

@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## 0.62.0-alpha
 
+- **An application can take an ordering partition offline, and bring it back online:** `IOrderingPartitions`, in the
+  container of an endpoint that declares an ordering partitioner, with `TakeOffline` and `BringOnline`. The endpoint
+  keeps an offline partition's tessages, untried, in their order, and handles the other partitions' meanwhile. A try
+  under way runs to its end, and a tessage waiting to be tried again stops waiting. Back online, the partition's
+  tessages are handled in their order, behind what the endpoint is about to handle then. The time a tessage is kept
+  doesn't count toward its failing time. Compze stores nothing of it: the application takes offline what it holds
+  offline as the endpoint starts, in its `WhenClaimed` work.
 - **An at-least-once tommand keeps its place in the ordering partition its endpoint's partitioner names for it.** The
   partitioner is asked about the tommands of nontransactional handlers too. One it puts in a partition holds up the
   tessages of its partition that arrive after it, until it is handled or marked failed, its waits between tries

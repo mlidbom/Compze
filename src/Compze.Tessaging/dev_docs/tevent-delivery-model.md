@@ -411,7 +411,9 @@ Per rung:
   partitioner declined ([handling in order per key](WIP/handling-in-order-per-key.md)). It keeps the endpoint's own
   tessages apart, behind one of them whose sender hasn't committed and that they must stay in order with, and no
   other stream waits for them; the drain waits for what gave up its place too, also
-  while a tessage that keeps its place waits to be tried again.
+  while a tessage that keeps its place waits to be tried again. It keeps the tessages of an ordering partition the
+  application took offline out of it, in their order, and takes them back in, at its end, once the partition is back
+  online: kept, they aren't in flight, and no other tessage waits for them.
 - **The handling transaction's timeout: a handler's registration may choose it.** Every unit of work's
   transaction times out after `TransactionScopeCe.DefaultTimeout`, 45 seconds, a backstop for a wedged thread.
   Every handler verb the inbox serves takes a `transactionTimeout`, which the inbox's unit of work for the

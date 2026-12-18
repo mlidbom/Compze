@@ -18,8 +18,21 @@ partial class Inbox
          /// line. The tessages the endpoint sends itself wait apart until they are ready: while their sender hasn't<br/>
          /// committed, and while an own tessage ahead of them that they must stay in order with waits apart, since the endpoint's stream<br/>
          /// to itself is handled in the order its senders committed. Other streams don't wait for them.</remarks>
+         ///<remarks>The line keeps the tessages of an offline ordering partition out of it, in their order, and takes them back in, at its<br/>
+         /// end, as the partition comes back online (<see cref="TakeOffline"/>, <see cref="BringOnline"/>).</remarks>
          sealed class Line
          {
+            ///<param name="kept">Told of each tessage the line keeps out of it, as its ordering partition is offline.</param>
+            ///<param name="takenBackIn">Told of each kept tessage the line takes back in, as its ordering partition comes back online.</param>
+            internal Line(Action<HandlerExecutionTask> kept, Action<HandlerExecutionTask> takenBackIn)
+            {
+               _kept = kept;
+               _takenBackIn = takenBackIn;
+            }
+
+            readonly Action<HandlerExecutionTask> _kept;
+            readonly Action<HandlerExecutionTask> _takenBackIn;
+
             ///<summary>How many places in the line have been taken: the next one taken is this one.</summary>
             long _placesTaken;
 
@@ -45,9 +58,51 @@ partial class Inbox
             ///<summary>The places held out of the line: by the executing tessages, and by those left unhandled as the endpoint stopped.</summary>
             readonly PlacesInTheHandlingOrder _placesHeld = new();
 
+            ///<summary>The offline ordering partitions, each with the tessages the line keeps out of it until it is back online.</summary>
+            readonly Dictionary<OrderingPartitionId, KeptTessages> _offlineOrderingPartitions = [];
+
             internal int Count => _waiting.Count;
 
-            internal bool Holds(TessageId tessageId) => _waiting.Keys.Any(it => it.TessageId == tessageId);
+            ///<summary>Whether the line holds the tessage <paramref name="tessageId"/>: waiting in it, or kept out of it.</summary>
+            internal bool Holds(TessageId tessageId) => _waiting.Keys.Any(it => it.TessageId == tessageId) || _offlineOrderingPartitions.Values.Any(it => it.Holds(tessageId));
+
+            internal bool IsOfAnOfflineOrderingPartition(HandlerExecutionTask tessage) =>
+               tessage.Place.OrderingPartition is {} partition && _offlineOrderingPartitions.ContainsKey(partition);
+
+            ///<summary>From now on, the line keeps <paramref name="partition"/>'s tessages out of it, those waiting in it now included,<br/>
+            /// in their order, until it is back online (<see cref="BringOnline"/>). Changes nothing when it is offline already.</summary>
+            internal void TakeOffline(OrderingPartitionId partition)
+            {
+               if(!_offlineOrderingPartitions.TryAdd(partition, new KeptTessages())) return;
+               if(!_inOrderingPartitions.TryGetValue(partition, out var waiting)) return;
+
+               var leaving = waiting.ToList();
+               ChangingTheOrderingPartition(partition, waiting.Clear);
+               leaving.ForEach(KeepOutOfTheLine);
+            }
+
+            ///<summary>Takes <paramref name="partition"/>'s kept tessages back into the line, at its end, in their order. Changes nothing<br/>
+            /// when it is online.</summary>
+            internal void BringOnline(OrderingPartitionId partition)
+            {
+               if(!_offlineOrderingPartitions.Remove(partition, out var kept)) return;
+
+               foreach(var tessage in kept.InTheirOrder)
+               {
+                  TakeAPlace(tessage);
+                  _takenBackIn(tessage);
+               }
+            }
+
+            ///<summary><paramref name="executing"/>, of an offline ordering partition, executes no longer, unhandled: its try failed, or its<br/>
+            /// wait to be tried again ended, as its partition went offline. It gives back its place, and is kept ahead of the tessages<br/>
+            /// its partition admitted after it.</summary>
+            internal void Keep(HandlerExecutionTask executing)
+            {
+               StoppedExecuting(executing);
+               _offlineOrderingPartitions[executing.Place.OrderingPartition!.Value].KeepTheOneWhoseTryWasUnderWay(executing);
+               _kept(executing);
+            }
 
             ///<summary>Takes <paramref name="tessage"/> into the line, at its end, ready to be dispatched in its turn.</summary>
             internal void TakeAPlace(HandlerExecutionTask tessage) => Ready(Enter(tessage, awaitsItsSendersCommit: false));
@@ -135,8 +190,18 @@ partial class Inbox
             void Ready(Waiting waiting)
             {
                var place = waiting.Tessage.Place;
-               if(place.OrderingPartition is {} partition) ChangingTheOrderingPartition(partition, () => State.Assert(TheWaitingTessagesOf(partition).Add(waiting)));
+               if(IsOfAnOfflineOrderingPartition(waiting.Tessage)) KeepOutOfTheLine(waiting);
+               else if(place.OrderingPartition is {} partition) ChangingTheOrderingPartition(partition, () => State.Assert(TheWaitingTessagesOf(partition).Add(waiting)));
                else State.Assert((place.KeepsAPlace ? _inTheEndpointsOrder : _keepingNoPlace).Add(waiting));
+            }
+
+            ///<summary>Keeps <paramref name="waiting"/>, of an offline ordering partition, out of the line, in its order among its<br/>
+            /// partition's kept tessages.</summary>
+            void KeepOutOfTheLine(Waiting waiting)
+            {
+               State.Assert(_waiting.Remove(waiting.Tessage), $"Tessage {waiting.Tessage.TessageId} was kept out of a line that didn't hold it.");
+               _offlineOrderingPartitions[waiting.Tessage.Place.OrderingPartition!.Value].Keep(waiting);
+               _kept(waiting.Tessage);
             }
 
             SortedSet<Waiting> TheWaitingTessagesOf(OrderingPartitionId partition)
@@ -200,6 +265,30 @@ partial class Inbox
                      Ready(waiting);
                   }
                   else placesStillApartAhead.Include(waiting.Tessage.Place);
+               }
+            }
+
+            ///<summary>The tessages of an offline ordering partition, which the line keeps out of it until the partition is back online:<br/>
+            /// the one whose try was under way as the partition went offline, if it wasn't handled, and behind it those that waited in<br/>
+            /// the line, or have taken their places since, in the order of their places.</summary>
+            sealed class KeptTessages
+            {
+               HandlerExecutionTask? _theOneWhoseTryWasUnderWay;
+               readonly SortedSet<Waiting> _fromTheLine = new(Waiting.InTheOrderOfTheirPlaces);
+
+               internal IReadOnlyList<HandlerExecutionTask> InTheirOrder =>
+                  [.. _theOneWhoseTryWasUnderWay is {} first ? [first] : Array.Empty<HandlerExecutionTask>(), .. _fromTheLine.Select(it => it.Tessage)];
+
+               internal bool Holds(TessageId tessageId) => _theOneWhoseTryWasUnderWay?.TessageId == tessageId || _fromTheLine.Any(it => it.Tessage.TessageId == tessageId);
+
+               internal void Keep(Waiting waiting) => State.Assert(_fromTheLine.Add(waiting));
+
+               ///<summary>Keeps <paramref name="tessage"/> ahead of the others: of a partition, only the one tessage whose try was under way<br/>
+               /// as it went offline executes, until it is kept.</summary>
+               internal void KeepTheOneWhoseTryWasUnderWay(HandlerExecutionTask tessage)
+               {
+                  State.Assert(_theOneWhoseTryWasUnderWay == null, $"Tessage {tessage.TessageId} was kept as the one whose try was under way as its partition went offline, but tessage {_theOneWhoseTryWasUnderWay?.TessageId} was kept so already.");
+                  _theOneWhoseTryWasUnderWay = tessage;
                }
             }
 

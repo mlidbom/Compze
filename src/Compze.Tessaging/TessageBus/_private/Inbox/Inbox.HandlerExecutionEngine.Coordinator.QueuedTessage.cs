@@ -56,7 +56,15 @@ partial class Inbox
             ///<summary>When the time that counts toward the failing time of <see cref="_failuresSoFar"/> began: when this<br/>
             /// execution began or when its last failed try was recorded. A timestamp of the <see cref="InboxClock"/>.</summary>
             long _failingClockStartedAt;
-            TimeSpan _retryDelayBeforeThisTry;
+
+            ///<summary>The failing time since the last recorded failed try that this execution's failing clock doesn't measure: a<br/>
+            /// scheduled publication's wait for its time out of the line, or what the tessage failed for before it was kept, as its<br/>
+            /// ordering partition went offline. The time it was kept doesn't count.</summary>
+            TimeSpan _failingTimeOffThisExecutionsClock;
+
+            ///<summary>Completed as the tessage's ordering partition goes offline while it waits for its time to be tried again: a new<br/>
+            /// one for each wait.</summary>
+            TaskCompletionSource _itsPartitionWentOffline = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
             ///<summary>True once the next try is the one made as the tessage's retries run out: after it fails, the tessage is<br/>
             /// marked failed, however close to the limit the clock then reads. A wait can end a little early or late by the<br/>
@@ -81,6 +89,18 @@ partial class Inbox
 
             public void Execute() => _taskRunner.Run($"Handling inbox tessage {TessageId}", ExecuteCoreAsync,
                                                      afterReportingFailure: () => _coordinator.StopDispatchingAfterAFatalFailure(this));
+
+            ///<summary>The tessage's ordering partition went offline while it waits to be tried again: its wait ends, so that it is<br/>
+            /// kept. Called under the coordinator's lock, so it doesn't run what awaits the wait.</summary>
+            internal void ItsPartitionWentOffline() => _itsPartitionWentOffline.TrySetResult();
+
+            ///<summary>The tessage, which wasn't handled, was kept as its ordering partition went offline: its execution has ended, and<br/>
+            /// its failing clock stops until it is dispatched again. Called under the coordinator's lock, which its next dispatch takes.</summary>
+            internal void WasKept()
+            {
+               _failingTimeOffThisExecutionsClock += _coordinator._clock.ElapsedSince(_failingClockStartedAt);
+               Step.Began("kept out of the inbox's line, as its ordering partition is offline");
+            }
 
             async Task ExecuteCoreAsync()
             {
@@ -129,7 +149,7 @@ partial class Inbox
                         return;
                      }
 
-                     await WaitBeforeTryingAgainAsync(retryAt - _coordinator.UtcNow).caf();
+                     if(!await WaitBeforeTryingAgainAsync(retryAt - _coordinator.UtcNow).caf()) return;
                   }
                }
                catch(OperationCanceledException) when(stopTries.IsCancellationRequested || _stopping.IsCancellationRequested)
@@ -176,7 +196,7 @@ partial class Inbox
                   var delay = DelayBeforeTryingAgain(failure);
                   if(EarliestHandlingTimeUtc is {} earliest)
                   {
-                     _retryDelayBeforeThisTry = delay;
+                     _failingTimeOffThisExecutionsClock = delay;
                      //A clock rewind during a failed try can put even an immediate retry before the original deadline.
                      var retryAt = _coordinator.UtcNow + delay;
                      EarliestHandlingTimeUtc = retryAt > earliest ? retryAt : earliest;
@@ -184,7 +204,7 @@ partial class Inbox
                      _coordinator.TryAgainWhenDue(this);
                      return;
                   }
-                  await WaitBeforeTryingAgainAsync(delay).caf();
+                  if(!await WaitBeforeTryingAgainAsync(delay).caf()) return;
                }
             }
 
@@ -257,14 +277,14 @@ partial class Inbox
             /// acknowledgement failed. A storage exception stops the endpoint with this tessage still at the head.</summary>
             async Task<bool> TryRecordFailedTryAsync(Exception failure)
             {
-               var failuresSoFar = _failuresSoFar.AndAFailedTryAfterFailingFor(_failuresSoFar.FailingTime + _retryDelayBeforeThisTry + _coordinator._clock.ElapsedSince(_failingClockStartedAt));
+               var failuresSoFar = _failuresSoFar.AndAFailedTryAfterFailingFor(_failuresSoFar.FailingTime + _failingTimeOffThisExecutionsClock + _coordinator._clock.ElapsedSince(_failingClockStartedAt));
                var details = HandlingFailure.Of(failure);
                _stopping.ThrowIfCancellationRequested();
                Step.Began("recording a failed try of its handling");
                if(!await _tessageStorage.TryRecordFailedTryAsync(TransportTessage, details, failuresSoFar.FailingTime, _stopping).caf()) return false;
 
                _failuresSoFar = failuresSoFar;
-               _retryDelayBeforeThisTry = TimeSpan.Zero;
+               _failingTimeOffThisExecutionsClock = TimeSpan.Zero;
                _failingClockStartedAt = _coordinator._clock.Timestamp();
                _coordinator.RecordedFailedTry(this, failure);
                _administrationTevents.PublishTessageTryFailed(AsFailingTessage(), failure);
@@ -289,19 +309,26 @@ partial class Inbox
             /// order all the while. Once it has waited, it takes its place among the running tries of its kind again, ahead of the<br/>
             /// tessages in the line, waiting for room if as many of them run as the inbox runs at once. Should the wait end otherwise, as<br/>
             /// handling stops, the end of this execution gives back what it held (<see cref="LeftUnhandledAtStop"/>).</summary>
-            async Task WaitBeforeTryingAgainAsync(TimeSpan delay)
+            ///<returns>False when the tessage was kept instead, as its ordering partition is offline: its execution has ended. Its<br/>
+            /// wait ends as its partition goes offline. Should the partition be back online by then, it is tried again with no<br/>
+            /// further wait.</returns>
+            async Task<bool> WaitBeforeTryingAgainAsync(TimeSpan delay)
             {
                //Tried again at once: it stays one of the tries the inbox runs at once.
-               if(delay <= TimeSpan.Zero) return;
+               if(delay <= TimeSpan.Zero) return !_coordinator.KeptAsItsPartitionIsOffline(this);
 
+               _itsPartitionWentOffline = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                //Set before its room is given up, by the clock as it was then: nothing that runs in the room meanwhile can delay its time.
                var waitingForItsTime = _coordinator._clock.DelayAsync(delay, _stopping);
-               _coordinator.StartedWaitingToBeTriedAgain(this);
+               if(!_coordinator.StartedWaitingToBeTriedAgain(this)) return false;
+
                Step.Began("waiting to be tried again");
-               await waitingForItsTime.caf();
-               _coordinator.BecameDueToBeTriedAgain(this);
+               await Task.WhenAny(waitingForItsTime, _itsPartitionWentOffline.Task).caf();
+               _stopping.ThrowIfCancellationRequested();
+               if(!_coordinator.BecameDueToBeTriedAgain(this)) return false;
+
                Step.Began("waiting for room among the tries the inbox runs at once, to be tried again");
-               await _coordinator.BeginItsNextTryOnceThereIsRoomAsync(this).caf();
+               return await _coordinator.BeginItsNextTryOnceThereIsRoomAsync(this).caf();
             }
 
             ///<summary>Marks the tessage failed, <paramref name="why"/> as the log tells it, and releases its place in one turn, so an<br/>

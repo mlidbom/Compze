@@ -50,7 +50,9 @@ handles it in a transaction that also records that it was handled, so its handle
   that neither could see the other's work, may come in either order, but in the same order to every endpoint they both
   send to. Transactions that send to the same endpoint don't wait for each other to commit. An endpoint handles its
   exactly-once tessages one at a time, in the order they arrived, unless their handlers give up their place in that order
-  (below), or the endpoint keeps the order for each key instead: see [Ordering partitions](ordering-partitions.md).
+  (below), or the endpoint keeps the order for each key instead: see [Ordering partitions](ordering-partitions.md). An
+  application can take a key's partition offline, and its tessages then wait, untried, until it is back online: see
+  [Offline ordering partitions](offline-ordering-partitions.md).
 - **A failing handler is retried, for 5 minutes unless the endpoint declares otherwise.** When a handler throws, its
   transaction rolls back and the tessage is tried again: a few times at once, then with a delay that grows from a second
   up to a minute. The tessages behind it that keep their place in the order wait. When its handling has failed

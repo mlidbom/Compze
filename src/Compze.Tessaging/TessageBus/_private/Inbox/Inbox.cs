@@ -30,6 +30,10 @@ static class InboxRegistrar
 {
    public static IComponentRegistrar Inbox(this IComponentRegistrar registrar)
       => registrar.Register(_private.Inbox.Inbox.RegisterWith);
+
+   ///<summary>Registers the <see cref="IOrderingPartitions"/> of an endpoint that declares an ordering partitioner.</summary>
+   public static IComponentRegistrar OrderingPartitions(this IComponentRegistrar registrar)
+      => registrar.Register(Singleton.For<IOrderingPartitions>().CreatedBy((Inbox.HandlerExecutionEngine handling) => new OrderingPartitions(handling)));
 }
 
 #pragma warning disable CA1724 // Type name intentionally matches namespace concept
