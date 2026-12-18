@@ -32,8 +32,10 @@
     <Project Path="test/Compze.Tests.Performance.Internals/Compze.Tests.Performance.Internals.csproj" />
     <Project Path="test/Compze.Tests.ScratchPad/Compze.Tests.ScratchPad.csproj" />
     <Project Path="test/Compze.Tests.Unit/Compze.Tests.Unit.csproj" />
+    <Project Path="test/Compze.Serialization.SystemTextJson.Testing.Specifications/Compze.Serialization.SystemTextJson.Testing.Specifications.csproj" />
   </Folder>
   <Project Path="src/Compze.Abstractions/Compze.Abstractions.csproj" />
   <Project Path="src/Compze.DocumentDb/Compze.DocumentDb.csproj" />
   <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
+  <Project Path="src/Compze.Serialization.SystemTextJson.Testing/Compze.Serialization.SystemTextJson.Testing.csproj" />
 </Solution>

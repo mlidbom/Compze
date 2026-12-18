@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Description>Serialization samples for a consumer's specifications: the JSON Compze's stores wrote of its types, kept in files and read back by every later build, so that a change that would keep a new build from reading what an earlier build stored fails before it ships.</Description>
+   </PropertyGroup>
+   <!-- Compze.Serialization.SystemTextJson — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">
+      <PackageReference Include="Compze.Serialization.SystemTextJson" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
+      <ProjectReference Include="..\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
+   </ItemGroup>
+   <!-- Compze.Tessaging.Abstractions — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">
+      <PackageReference Include="Compze.Tessaging.Abstractions" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' != 'true'">
+      <ProjectReference Include="..\Compze.Tessaging.Abstractions\Compze.Tessaging.Abstractions.csproj" />
+   </ItemGroup>
+   <!-- Compze.Teventive — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
+      <PackageReference Include="Compze.Teventive" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
+      <ProjectReference Include="..\Compze.Teventive\Compze.Teventive.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers\Compze.TypeIdentifiers.csproj" />
+   </ItemGroup>
+</Project>

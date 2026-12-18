@@ -1,0 +1,114 @@
+# Serialization samples: what earlier builds stored, read back by a specification
+
+Design, put to Magnus one decision at a time on the topic
+[Stored tevents' safety: the round-trip check, and serialization samples?](cloyt:topic?id=f3036d785ce38427232745c11e2b23cd),
+in the pow [stored-tevents-read-back-from-samples](pow:bf7fcbfc8d39f50bad845241eee0f7f1).
+
+## The goal
+
+A change that would stop a new build from reading what an earlier build stored fails a specification before it ships.
+The means Magnus approved: **serialization samples**, checked-in JSON of each stored type as earlier builds wrote it,
+read back by a specification.
+
+## What is stored today, and how it is read (2026-12-18)
+
+- **Neither consumer uses the tevent store.** Cloyt's hub and JAStudio keep their taggregates in the memory image state
+  store, as snapshots: Cloyt in tables, JAStudio in JSON files, its corpus. Cloyt's endpoints also keep tessages in
+  their inboxes and outboxes, which an upgrade may find waiting.
+- **Every kind of stored value is read by a strict reader of Compze.Serialization.SystemTextJson:**
+
+  | Stored value | Written as | Read |
+  |---|---|---|
+  | taggregate snapshot | the snapshot type of its taggregate's class | strictly |
+  | tevent in the tevent store | the wrapper `TaggregateTevent<TTevent>`, without what `TaggregateTevent` and `TaggregateTeventWithIdentity` declare, which the store keeps in columns | strictly |
+  | document | its own type | strictly |
+  | tessage in an inbox or outbox | its own type | strictly, but a subscriber reads a tevent from another endpoint skipping members it doesn't know |
+
+  The readers of snapshots, documents and tessages have the same rules today; the tevent store's reader adds its own.
+  See `which-readers-skip-unknown-members.md` beside this document.
+- **So samples cover every kind of stored value, not only tevents,** snapshots first by what is stored today. The goal
+  is what an earlier build stored, whatever its kind.
+
+## What already stops a bad read, and what doesn't
+
+- **A strict read refuses a stored member the type has no member for,** naming the member and
+  `Compze.Abstractions.Serialization.RemovedMembersAttribute`. A stored member renamed without keeping its stored name
+  (`[JsonPropertyName]` today) is therefore no longer lost without a word: it fails the first read of old data, in
+  production. A sample moves that failure to a specification.
+- **The same holds for type ids.** A stored `$type`, or the type of a row, whose mapping was removed or given another
+  GUID, no longer resolves. A sample that names its type by its type id catches it.
+- **The analyzer sees only today's code, and only tevent classes:** CompzeTeventive0016 reports a tevent class's
+  property that Compze's serializer writes and can't read back, being computed, or not written, being implemented
+  explicitly. It can't know what an earlier build stored.
+- **What a strict read lets through, losing data:**
+  - a stored member that is now a computed property: Compze's serializer writes it and never reads it
+    (`DomainTypesAsTheyAre`), so the stored value is dropped without a word;
+  - a setter or a constructor that changes or drops what it is given;
+  - a converter that no longer reads what an earlier one wrote as it was.
+
+  Only writing back what was read, and comparing it with what was stored, catches these.
+- **A subscriber skips members it doesn't know** in a tevent from another endpoint, so a publisher's rename is lost
+  there without a word. A sample is always read strictly, so the publisher's own samples catch it.
+
+## Decided, and built
+
+Magnus approved on the topic, 2026-12-18: consumers get the surface (entry 15, "OK" to compze-owner-rep's
+recommendation of entry 14, with its three changes), and `Tevent<TTaggregate>` (entry 17, "LGTM").
+
+- **The surface:** `ISerializationSamples`, in a package of its own, Compze.Serialization.SystemTextJson.Testing, so that
+  no production consumer of the serializer ships a testing API. It reaches the stores' serializers through
+  `InternalsVisibleTo` from Compze.Serialization.SystemTextJson, whose `_internal` `StoredValues` writes and reads each
+  kind of value with the store's own serializer, and finds what a read loses (`LossesOfAReadBack`).
+- **How a sample is made:** from values a specification lists. A value whose shape no sample of its type has is kept as
+  a new sample, and the run that keeps one fails, listing it, so that it is committed. A sample is never written over.
+  - The shape is the paths of the members holding a value, with the `$type`s: a member holding null guards nothing.
+  - A file is named by what it is stored as, or its type's sname, and a hash of its kind, what it is stored as and its
+    shape. A file changed by hand keeps its name, so a sample of its old shape takes the next free number.
+- **What the check counts as a loss:** a member the sample holds with a value that doesn't come back equal when read and
+  written again; numbers by value, `$type`s by the type they resolve to. Member order, formatting, members held as null,
+  members only today's build writes and members the type names as removed are no loss.
+- **Snapshots are known by the name their class is stored under,** as `FolderOf` and `ClassNamed` name it, and read as
+  the snapshot type listed under that name: a snapshot type needs no type id. The other kinds are known by their type id.
+- **A tevent is wrapped as its taggregate class publishes it,** `Tevent<TTaggregate>`. The class declares its wrapper
+  with the protected virtual instance property `Taggregate.WrapperTeventImplementation`, so Teventive reads it from an
+  instance made without running a constructor (`TeventsAsTheirTaggregateClassPublishesThem`, marked `hack:`). That gives
+  what publishing uses for every override that returns a type, as every override in Compze, Cloyt and JAStudio does.
+- **A class the stores keep with no value listed fails the check,** compze-owner-rep's change 2, widened, my call:
+  every concrete class, in the assemblies the consumer declares, that is an `ISnapshotable<,>` taggregate (snapshots
+  are most of what consumers store, and their types are in no type map), an `IExactlyOnceTessage`, or an
+  `ITaggregateTeventWithIdentity`, which a tevent store and Tessaging's delivery guarantees require. Documents can't be
+  told from other types, so they aren't covered.
+- **Under NCrunch,** compze-owner-rep's change 3: the samples are read and written in the checkout NCrunch copied, found
+  through its environment variable `NCrunch.OriginalProjectPath`. A risk, to watch: NCrunch runs the specification at
+  each compile, so a member half typed can leave a sample of its shape, which the finished code fails to read and which
+  is deleted by hand. Not seen yet; if it bites, NCrunch could read the samples and write none.
+- **Specifications:** `test/Compze.Serialization.SystemTextJson.Testing.Specifications`, through the public surface alone,
+  with a small consumer domain of its own, a cat. The NCrunch path isn't specified: it reads a process-wide environment
+  variable.
+
+## Open
+
+- **Compze's own stored formats:** to put to Magnus. Recommended: Compze's specifications keep samples, through the same
+  surface, of test types built on Compze's base classes and values: the tevent store's wrapper, the tessage and tevent
+  base classes, `EntityId` and the collections of Compze.SystemBX. A change to how Compze stores them then fails before
+  it ships; a deliberate one deletes the sample, with a changelog entry telling consumers that their stored data no
+  longer reads. Compze's internal stored tessages, such as `ScheduledTeventPublication`, can't be built through the
+  public API: open whether they get samples in an `*.InternalSpecifications` project.
+
+## Weighed and not chosen
+
+- **Samples taken from real stored data,** a row of each type from a database or a file of JAStudio's corpus: realistic,
+  but it may hold private data, and needs a way to read a real store.
+- **Samples generated from each type's members,** with made-up values: constructors that check their arguments,
+  polymorphic members and ids make it brittle, and made-up values check little.
+- **`TeventsOf(ITaggregate)`,** every tevent a taggregate built in the specification published: correct by construction,
+  but a taggregate keeps none of the tevents it has handed out, and building one needs a container.
+
+## Not part of this
+
+- **`[SerializedAs]`,** Magnus's decision of 2026-11-16 to declare a stored name on the tevent interface's property:
+  samples don't need it. A failing sample's message names what keeps a stored name today, `[JsonPropertyName]` on the
+  class's property, and `[RemovedMembers]`.
+- **The check against a real database** of topic
+  [A check that a new build reads everything an endpoint stores](cloyt:topic?id=a463da1523f24081bec1942f6cc649f2), closed.
+  `StoredValues.WhatReadingBackLoses` is the check it would run over every row: building it would be cheap now.

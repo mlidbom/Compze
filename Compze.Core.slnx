@@ -103,9 +103,11 @@
    </Folder>
    <Folder Name="/Compze.Internals/Serialization/">
       <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
+      <Project Path="src/Compze.Serialization.SystemTextJson.Testing/Compze.Serialization.SystemTextJson.Testing.csproj" />
    </Folder>
    <Folder Name="/Compze.Internals/Serialization/Specifications/">
       <Project Path="test/Compze.Serialization.SystemTextJson.InternalSpecifications/Compze.Serialization.SystemTextJson.InternalSpecifications.csproj" />
+      <Project Path="test/Compze.Serialization.SystemTextJson.Testing.Specifications/Compze.Serialization.SystemTextJson.Testing.Specifications.csproj" />
    </Folder>
    <Folder Name="/Compze.Internals/Sql/">
       <Project Path="src/Compze.Sql.Common/Compze.Sql.Common.csproj" />

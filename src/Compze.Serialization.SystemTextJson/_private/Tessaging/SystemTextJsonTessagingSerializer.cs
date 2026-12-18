@@ -21,7 +21,7 @@ class SystemTextJsonTessagingSerializer : ITessagingSerializer
         .Register(Singleton.For<ITessagingSerializer>()
                            .CreatedBy((ITypeMap typeMap) => new SystemTextJsonTessagingSerializer(typeMap)));
 
-   SystemTextJsonTessagingSerializer(ITypeMap typeMap)
+   internal SystemTextJsonTessagingSerializer(ITypeMap typeMap)
    {
       _serializer = new CompzesSystemTextJsonSerializer(typeMap);
       _receivedTeventReader = CompzesSystemTextJsonSerializer.SkippingUnknownMembers(typeMap);

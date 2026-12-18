@@ -18,6 +18,7 @@
       <ProjectReference Include="..\Compze.Internals.Testing.Specifications\Compze.Internals.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Internals.SystemBX.Tests\Compze.Internals.SystemBX.Tests.csproj" />
       <ProjectReference Include="..\Compze.Serialization.SystemTextJson.InternalSpecifications\Compze.Serialization.SystemTextJson.InternalSpecifications.csproj" />
+      <ProjectReference Include="..\Compze.Serialization.SystemTextJson.Testing.Specifications\Compze.Serialization.SystemTextJson.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Sql.InternalSpecifications\Compze.Sql.InternalSpecifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.InternalSpecifications\Compze.Tessaging.InternalSpecifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.Specifications\Compze.Tessaging.Specifications.csproj" />
@@ -105,6 +106,13 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
+   </ItemGroup>
+   <!-- Compze.Serialization.SystemTextJson.Testing — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson_Testing)' == 'true'">
+      <PackageReference Include="Compze.Serialization.SystemTextJson.Testing" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson_Testing)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Serialization.SystemTextJson.Testing\Compze.Serialization.SystemTextJson.Testing.csproj" />
    </ItemGroup>
    <!-- Compze.Sql.Common — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">

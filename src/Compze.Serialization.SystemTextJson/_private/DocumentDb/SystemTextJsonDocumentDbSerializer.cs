@@ -13,7 +13,7 @@ class SystemTextJsonDocumentDbSerializer : IDocumentDbSerializer
       => registrar.Register(Singleton.For<IDocumentDbSerializer>()
                                      .CreatedBy((ITypeMap typeMap) => new SystemTextJsonDocumentDbSerializer(typeMap)));
 
-   SystemTextJsonDocumentDbSerializer(ITypeMap typeMap) => _serializer = new CompzesSystemTextJsonSerializer(typeMap);
+   internal SystemTextJsonDocumentDbSerializer(ITypeMap typeMap) => _serializer = new CompzesSystemTextJsonSerializer(typeMap);
 
    public string Serialize(object instance) => _serializer.Serialize(instance);
    public object Deserialize(Type type, string json) => _serializer.Deserialize(type, json);
