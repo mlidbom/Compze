@@ -124,6 +124,9 @@ store directly.
 
 ## Its limits
 
+- **Dispose the container asynchronously.** Once the container has created the store, synchronous disposal throws
+  `System.InvalidOperationException` before releasing anything. Use `await using` or await
+  `IAsyncDisposable.DisposeAsync`. This applies to stores kept in files, in tables and in memory alone.
 - **One memory image at a time.** Its first load takes the storage's lock, and holds it until the container is disposed.
   A second memory image's first load throws a `TimeoutException` that names the holder.
   `WaitingForAnotherMemoryImageToReleaseTheStorage(...)` has it wait for the holder instead. A batch holding the tables
@@ -160,4 +163,3 @@ store writes it anew whenever a start finds it out of date.
   of its snapshot, takes from the cache each snapshot it holds with that hash, and reads only the other rows. The
   database computes the hash whenever a row is written, so a row that changed by any means, such as a restored backup or
   a change by hand, is read, never taken from the cache as it was.
-

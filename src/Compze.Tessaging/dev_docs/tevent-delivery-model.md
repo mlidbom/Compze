@@ -262,8 +262,9 @@ The observation contract — the fine print a subscriber accepts by dropping to 
   (production logs loud; the testing host's disposal rethrows), not swallowed, not redelivered.
 - **Never discarded.** The testing host's at-rest wait covers the observation queues — a test cannot pass
   with observation work in flight — and an endpoint's disposal drains them (after listening stops, while the
-  container still serves the observers their scopes). A plain container's disposal stops its engine first, while it
-  still begins scopes, and a generic host given it through Compze's service provider factories disposes it that way.
+  container still serves the observers their scopes). A plain container's asynchronous disposal stops its engine first,
+  while it still begins scopes. Synchronous disposal requires that stop to have finished already.
+  A generic host given the container through Compze's service provider factories disposes it asynchronously.
   Only the underlying container's service provider, disposed directly, bypasses that: the queues are then dropped, and
   the disposal throws, saying how many observations.
 

@@ -65,7 +65,9 @@ Synchronous waits on a task in library code, outside tests, that remain:
 
 - **The tessaging delivery streams,** `TessagingConnection.BestEffortDeliveryStream` and `.ExactlyOnceDeliveryStream`:
   seven. Not yet checked whether they run on threads of their own, where blocking costs no pool thread.
-- **The DI containers' synchronous disposals:** covered by `container-disposal-of-async-only-components.md`.
+
+Fixed 2026-12-18. See [container-disposal-of-async-only-components.md](../DONE/container-disposal-of-async-only-components.md)
+for synchronous refusal, asynchronous cleanup and the delivery streams' shutdown.
 
 And a synchronous wait for a taggregate (found 2026-11-26 by the helper async-local-navigators, measured on SQLite in
 memory, on Windows): **a unit of work that awaits while it holds a memory image state store taggregate, with others

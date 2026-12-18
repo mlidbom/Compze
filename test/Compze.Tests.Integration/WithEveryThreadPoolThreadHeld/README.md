@@ -35,7 +35,7 @@ servers. “passes” means on both operating systems. SQLite covers SQLite in m
 | | the first unit of work, saving to the document db | passes | passes since 2026-12-03; stalled before | passes | passes |
 | `The_memory_image_state_store_kept_in_tables` | first load, creating the tables; first load and first read of the next memory image, taking the tables' lock | passes | passes | passes | passes |
 | | get, bulk read, index lookup, add, get for update and change, delete, load again, write every taggregate anew | passes | passes | passes | passes |
-| | dispose the memory image | passes | stalls, skipped | stalls, skipped | stalls, skipped |
+| | refuse synchronous disposal of the memory image | — | covered | covered | covered |
 | `The_interner` | intern a type, creating the tables; link a new spelling; get a type by its id; intern it again | passes | passes | passes | passes |
 | `The_local_typermedia_navigators`, with synchronous handlers | the session's and the independent navigator's tuery and tommand | passes | passes | passes | passes |
 | `The_local_typermedia_navigators`, with handlers registered in their asynchronous forms, which await | the same, each refused at once | passes since 2026-12-03; stalled before | the same | the same | the same |
@@ -55,8 +55,9 @@ The stack each timeout named, and the topic each skip names:
 - **Document db writes on PostgreSQL**, fixed 2026-12-03 in Compze.DocumentDb.PostgreSql: each write was one command of two
   statements, whose second Npgsql sends from the thread pool. Compze's PostgreSQL connections now refuse such a synchronous
   command at once, naming it. Topic `0d90b1f6553f49d4ba45313bb623533c`.
-- **Disposing a memory image kept in tables:** `DatabaseProcessLockSession.Dispose` waits for the keepalive loop of the
-  tables' lock, which ends on a pool thread. Topic `8b02c60da62a484099be31acc26b5128`.
+- **Disposing a memory image kept in tables** used to wait for the keepalive loop on a pool thread.
+  The synchronous call now refuses immediately. The container awaits the loop on asynchronous disposal.
+  [Synchronous Dispose that waits for asynchronous teardown: do the 2026-11-14 decision now](cloyt:topic?id=8b02c60da62a484099be31acc26b5128).
 - **Handlers that await, called synchronously,** fixed 2026-12-03 in Compze.Tessaging: `LocalTypermediaNavigatorSession.Execute`
   and `UnitOfWorkTeventPublisher.Publish` waited for the handler's task, and a synchronous `Get` or `Post` of a type the
   endpoint serves itself waited for the asynchronous loopback. A synchronous call now runs only handlers registered in their

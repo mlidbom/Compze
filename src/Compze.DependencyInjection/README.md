@@ -96,6 +96,21 @@ container.ExecuteUnitOfWork(unitOfWork =>
 container.ExecuteInIsolatedScope(scope => scope.Resolve<IUserReader>().Find(userId));
 ```
 
+### Disposing containers and scopes
+
+Use `await using` for containers and scopes that may own components implementing only `System.IAsyncDisposable`.
+For a unit of work or an isolated scope that might resolve such a component, use
+`IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWorkAsync` or `IScopeFactoryUnitOfWorkRunner.ExecuteInIsolatedScopeAsync`.
+They await disposal after the work ends, even if it fails.
+
+Synchronous disposal calls `IDisposable.Dispose` in reverse creation order on the calling thread, including for
+components implementing both interfaces. If an owned Compze component needs asynchronous disposal, the call throws
+`System.InvalidOperationException` before releasing anything. You can still call `IAsyncDisposable.DisposeAsync`.
+It prefers asynchronous disposal and can continue on a different thread.
+
+The check covers components created through `Abstractions.IComponentRegistrar`. Services registered directly with
+the underlying provider follow that provider's disposal rules. Use asynchronous disposal if they can require it.
+
 ## Installation
 
 ```shell

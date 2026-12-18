@@ -45,7 +45,7 @@ what turns load into a stall: that other work needs a thread to finish, and the 
 |---|---|
 | `Execute`'s wait on the handler's task | waiting, for the handler's whole run. `ExecuteAsync` doesn't |
 | The executor, the handlers, the unit-of-work envelope | no |
-| Disposing the scope, through `using` | only for a scoped component that disposes asynchronously: `TODO/container-disposal-of-async-only-components.md` |
+| Disposing the scope, through `using` | no, it now refuses an async-only component before disposal. See [container-disposal-of-async-only-components.md](DONE/container-disposal-of-async-only-components.md) |
 | A taggregate store's first use in a unit of work | the memory image state store loads on first use, and waits while a reload runs |
 | `GetForUpdate`'s lock | **waiting on another unit of work.** `GetForUpdateAsync` doesn't |
 | A taggregate's method publishing a tevent | synchronous by design: the tevent store writes it, and participation handlers run inline. `UnitOfWorkTeventPublisher.Publish` waits for handlers that await |

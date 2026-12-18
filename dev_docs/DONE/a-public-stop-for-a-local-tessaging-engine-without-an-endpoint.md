@@ -1,7 +1,8 @@
 # A public stop for a LocalTessagingEngine without an endpoint
 
-Agreed with Magnus 2026-11-14. Mostly done the same day, for Deskmancer, in Compze.Tessaging 0.8.0-alpha: what remains
-is the last item of the task.
+Agreed on 2026-11-14. The public stop shipped with Compze.Tessaging 0.8.0-alpha. Endpoints now drive
+the same stop through their engine. See [one-lifecycle-for-the-engine.md](../../src/Compze.Tessaging/dev_docs/DONE/one-lifecycle-for-the-engine.md)
+and [container-disposal-of-async-only-components.md](container-disposal-of-async-only-components.md).
 
 ## The problem
 
@@ -34,5 +35,4 @@ is the last item of the task.
   - a publish afterwards throws;
   - a container disposed synchronously after the stop disposes its components on the calling thread. Without the stop,
     it fails with the Microsoft adapter, as Deskmancer's test host did.
-- **Remaining: have `Endpoint` stop its engine through the same stop,** so there is one way to do it. Today
-  `IEndpoint.StopAsync` calls the dispatcher's drain itself, and a publish after an endpoint's stop isn't refused.
+- **Done.** Both endpoint and plain-container shutdown stop the engine before releasing its resources.
