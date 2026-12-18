@@ -74,8 +74,9 @@ partial class Inbox
             ///<summary>The endpoint that sent the tessage: the endpoint itself, for a tessage it sent itself.</summary>
             internal EndpointId Sender { get; }
 
-            ///<summary>The tessage's place in the order the inbox handles tessages in, as its handlers' registrations chose<br/>
-            /// (<see cref="HandlingOrder"/>): none, or its place in the endpoint's order.</summary>
+            ///<summary>The tessage's place in the order the inbox handles tessages in: none when its handlers' registrations gave it up<br/>
+            /// (<see cref="HandlingOrder"/>), or else in the ordering partition the endpoint's partitioner names for it, or in the<br/>
+            /// endpoint's order.</summary>
             internal PlaceInTheHandlingOrder Place { get; }
 
             public void Execute() => _taskRunner.Run($"Handling inbox tessage {TessageId}", ExecuteCoreAsync,
@@ -209,6 +210,9 @@ partial class Inbox
             ///<returns>Null when the tessage was handled, or was not this execution's to handle; otherwise what the try failed with.</returns>
             async Task<Exception?> TryHandleAsync()
             {
+               //Its ordering partition wasn't found, so it kept its place in the endpoint's order, and its tries fail with why.
+               if(Place.FailureToFindItsOrderingPartition is {} failureToFindItsOrderingPartition) return failureToFindItsOrderingPartition;
+
                var claimed = true;
                try
                {
@@ -325,13 +329,13 @@ partial class Inbox
             FailingTessage AsFailingTessage() =>
                new(TessageId, Sender, TransportTessage.TessageTypeId.Type, TransportTessage.DeserializedApplicationTessage, _failuresSoFar.FailedTries, _failuresSoFar.FailingTime);
 
-            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, InboxHandlingChoices inboxHandling, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, NonTransactionalTommandRegistration? nonTransactionalHandler, CancellationToken stopping)
+            internal HandlerExecutionTask(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar, InboxHandlingChoices inboxHandling, PlaceInTheHandlingOrder place, Coordinator coordinator, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, NonTransactionalTommandRegistration? nonTransactionalHandler, CancellationToken stopping)
             {
                TessageId = transportTessage.TessageId;
                TransportTessage = transportTessage;
                Sender = sender;
                NonTransactionalHandler = nonTransactionalHandler;
-               Place = nonTransactionalHandler == null && inboxHandling.Order == HandlingOrder.AsAdmitted ? PlaceInTheHandlingOrder.InTheEndpointsOrder : PlaceInTheHandlingOrder.None;
+               Place = place;
                _transactionTimeout = inboxHandling.TransactionTimeout;
                _failuresSoFar = failuresSoFar;
                _coordinator = coordinator;

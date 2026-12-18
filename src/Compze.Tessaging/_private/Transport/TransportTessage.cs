@@ -38,23 +38,33 @@ static class TransportTessage
       {
          if(_tessage == null)
          {
-            var deserialized = TessageTypeEnum is TransportTessageType.ExactlyOnceTevent or TransportTessageType.BestEffortTevent
-                                  ? _serializer.DeserializeReceivedTevent(_tessageType, Body)
-                                  : _serializer.DeserializeTessage(_tessageType, Body);
-
-            if(deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper)
-            {
-               var tevent = wrapper.Tevent;
-               State.Assert(TessageId == tevent.Id);
-               _wrappedTevent = tevent;
-            } else if(deserialized is ITessageWithIdentity identified)
-            {
-               State.Assert(TessageId == identified.Id);
-            }
+            var deserialized = Deserialized();
+            if(deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper) _wrappedTevent = wrapper.Tevent;
             _tessage = deserialized;
          }
 
          return _tessage;
+      }
+
+      ///<summary>The application tessage, unwrapped for an exactly-once tevent, read from the body without keeping it, unless it was<br/>
+      /// kept already: for one question about it, such as the inbox's ordering partitioner's, about a tessage that may wait long<br/>
+      /// before it is handled.</summary>
+      internal ITessage ReadApplicationTessageWithoutKeepingIt()
+      {
+         if(DeserializedApplicationTessage is {} kept) return kept;
+         var deserialized = Deserialized();
+         return deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper ? wrapper.Tevent : deserialized;
+      }
+
+      ITessage Deserialized()
+      {
+         var deserialized = TessageTypeEnum is TransportTessageType.ExactlyOnceTevent or TransportTessageType.BestEffortTevent
+                               ? _serializer.DeserializeReceivedTevent(_tessageType, Body)
+                               : _serializer.DeserializeTessage(_tessageType, Body);
+
+         if(deserialized is IPublisherTevent<IExactlyOnceTevent> wrapper) State.Assert(TessageId == wrapper.Tevent.Id);
+         else if(deserialized is ITessageWithIdentity identified) State.Assert(TessageId == identified.Id);
+         return deserialized;
       }
 
       internal InComing(string body, string persistedTypeString, TessageId tessageId, ITypeMap typeMap, ITessagingSerializer serializer, DeliveryStreamPosition? deliveryStreamPosition = null)

@@ -57,6 +57,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<TessageBus.StepGivingUpItsPlace>("085b5d1b-3d83-4072-8517-66c8d44bdd0a")
             .Map<TessageBus.StepKeepingItsPlace>("cb47dbf4-2fab-4f73-80e8-a098b6065f83")
             .Map<TessageBus.TommandGivingUpItsPlace>("fae88462-9233-4f6a-b448-b106d49f7d75")
+            .Map<TessageBus.KeyedStep>("845d7a3a-e2d1-49c4-bd86-dbb6338390aa")
             .Map<TessageBus.IHandlingOrderTevent>("eee7c760-22ea-49ef-ac58-d3356f579184")
             .Map<TessageBus.IHandlingOrderTevent.WhoseHandlersAllGiveUpTheirPlace>("15f99cbf-77d1-4234-9d2f-edff852829d1")
             .Map<TessageBus.TeventWhoseHandlersAllGiveUpTheirPlace>("5e55310c-b25a-4214-bce1-5a9fcabea642")

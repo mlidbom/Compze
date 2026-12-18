@@ -69,6 +69,24 @@ public class StepKeepingItsPlace : Remotable.ExactlyOnce.Tommand, INumberedTessa
    public int Number { get; set; }
 }
 
+///<summary>A step of the ordering partitions' specifications: numbered in the order the specification sends it, with the key of<br/>
+/// the thing it concerns, which the endpoint's ordering partitioner names its partition by, or no key, which it declines.</summary>
+public class KeyedStep : Remotable.ExactlyOnce.Tommand, INumberedTessage
+{
+   // ReSharper disable once UnusedMember.Global Used by the serializer.
+   public KeyedStep() {}
+   public KeyedStep(int number, string? key)
+   {
+      Number = number;
+      Key = key;
+   }
+
+   // ReSharper disable PropertyCanBeMadeInitOnly.Global serialization...
+   public int Number { get; set; }
+   public string? Key { get; set; }
+   // ReSharper restore PropertyCanBeMadeInitOnly.Global
+}
+
 ///<summary>An exactly-once tommand whose handler, which isn't deferred, gives up its place in the handling order.</summary>
 public class TommandGivingUpItsPlace : Remotable.ExactlyOnce.Tommand, INumberedTessage
 {

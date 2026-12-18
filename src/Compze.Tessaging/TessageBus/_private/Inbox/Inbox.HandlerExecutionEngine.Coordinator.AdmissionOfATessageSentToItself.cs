@@ -34,15 +34,20 @@ partial class Inbox
 
             ///<summary>Takes the tessage's place at the end of the line, not yet ready to handle. Called once its row is<br/>
             /// written, before its sender's transaction ends.</summary>
-            internal void TakeAPlaceInTheLine(TransportTessage.InComing tessage) => _coordinator._implementation.Update(implementation =>
+            internal void TakeAPlaceInTheLine(TransportTessage.InComing tessage)
             {
-               State.Assert(!_itsSenderCommitted, $"The transaction that sent tessage {tessage.TessageId} to the endpoint itself committed before the send had ended: a send must be awaited before its unit of work ends.");
-               //Its sender's transaction ended without committing, as when it timed out, and its row rolled back with it.
-               if(_hasEnded) return;
-               if(!implementation.TakesTessagesSentToItselfIntoTheLine) return;
-               _placeInTheLine = _coordinator.NewHandlerExecutionTask(tessage, sender: _coordinator._endpointId, HandlingFailuresSoFar.None);
-               implementation.EnqueueAwaitingItsSendersCommit(_placeInTheLine);
-            });
+               //Made before the lock is taken: finding the tessage's ordering partition reads it from its body, and asks the endpoint's partitioner.
+               var execution = _coordinator.NewHandlerExecutionTask(tessage, sender: _coordinator._endpointId, HandlingFailuresSoFar.None);
+               _coordinator._implementation.Update(implementation =>
+               {
+                  State.Assert(!_itsSenderCommitted, $"The transaction that sent tessage {tessage.TessageId} to the endpoint itself committed before the send had ended: a send must be awaited before its unit of work ends.");
+                  //Its sender's transaction ended without committing, as when it timed out, and its row rolled back with it.
+                  if(_hasEnded) return;
+                  if(!implementation.TakesTessagesSentToItselfIntoTheLine) return;
+                  _placeInTheLine = execution;
+                  implementation.EnqueueAwaitingItsSendersCommit(_placeInTheLine);
+               });
+            }
 
             ///<summary>Ends this admission as <paramref name="sendersTransaction"/> ends, however it does. Should registering for that end<br/>
             /// fail, the admission is withdrawn at once, and the failure thrown: an admission is in progress only while its sender's<br/>

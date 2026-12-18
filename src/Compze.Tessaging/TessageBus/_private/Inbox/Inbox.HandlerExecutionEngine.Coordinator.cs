@@ -26,10 +26,11 @@ partial class Inbox
    {
       //refactor: Consider moving all tessage type specific responsibilities into the tessage class or other class. Probably create more subtypes so that no type checking is required. See also inbox.
       // ReSharper disable once ArrangeTypeMemberModifiers ReSharper is confused: a nested class is private without it, and the engine hands out an AdmissionOfATessageSentToItself.
-      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerRoster roster, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId, InboxClock clock) : IDisposable
+      internal partial class Coordinator(ITessagesInFlightTracker globalStateTracker, ITaskRunner taskRunner, ITessageStorage tessageStorage, IScopeFactory scopeFactory, TessageHandlerExecutor executor, TessageHandlerRoster roster, OrderingPartitioner orderingPartitioner, RetryPolicy retryPolicy, AdministrationTeventDispatcher administrationTevents, EndpointId endpointId, InboxClock clock) : IDisposable
       {
          readonly ITaskRunner _taskRunner = taskRunner;
          readonly TessageHandlerRoster _roster = roster;
+         readonly OrderingPartitioner _orderingPartitioner = orderingPartitioner;
          readonly ITessageStorage _tessageStorage = tessageStorage;
          readonly IScopeFactory _scopeFactory = scopeFactory;
          readonly TessageHandlerExecutor _executor = executor;
@@ -125,11 +126,13 @@ partial class Inbox
             return token.Register(() => _ = StopDispatchingAsync());
          }
 
-         internal void EnqueueTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _implementation.Update(implementation =>
+         internal void EnqueueTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar)
          {
             this.Log().Debug($"Enqueueing {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
-            implementation.EnqueueForHandling(NewHandlerExecutionTask(tessage, sender, failuresSoFar));
-         });
+            //Made before the lock is taken: finding the tessage's ordering partition reads it from its body, and asks the endpoint's partitioner.
+            var execution = NewHandlerExecutionTask(tessage, sender, failuresSoFar);
+            _implementation.Update(implementation => implementation.EnqueueForHandling(execution));
+         }
 
          ///<summary>Opens the admission of the tessages the endpoint sends itself: once the recovery scan has enqueued what the<br/>
          /// endpoint's previous process left unhandled, which must have its place in the line first, being older.</summary>
@@ -208,12 +211,13 @@ partial class Inbox
 
          ///<summary>Enqueues a retried tessage behind every tessage enqueued before it, as at its arrival. Its failing time is<br/>
          /// zero, as the retry recorded it, so that its retry policy starts over.</summary>
-         internal void EnqueueRetriedTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _implementation.Update(implementation =>
+         internal void EnqueueRetriedTessageTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar)
          {
             this.Log().Debug($"Enqueueing retried {tessage.TessageTypeEnum} tessage {tessage.TessageId}");
             State.Assert(failuresSoFar.FailingTime == TimeSpan.Zero, $"Retried tessage {tessage.TessageId} was enqueued with the failing time {failuresSoFar.FailingTime}: a retry starts its retry policy over.");
-            implementation.EnqueueForHandling(NewHandlerExecutionTask(tessage, sender, failuresSoFar));
-         });
+            var execution = NewHandlerExecutionTask(tessage, sender, failuresSoFar);
+            _implementation.Update(implementation => implementation.EnqueueForHandling(execution));
+         }
 
          HandlerExecutionTask NewHandlerExecutionTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar)
          {
@@ -221,7 +225,9 @@ partial class Inbox
             var registration = _roster.NonTransactionalHandlerFor(type);
             State.Assert(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type) || registration != null,
                          $"Endpoint {_endpointId} owes handling of {type}, but has no compatible nontransactional registration. Restore its handler and restart this endpoint on its store.");
-            return new HandlerExecutionTask(tessage, sender, failuresSoFar, InboxHandlingOf(tessage), this, _taskRunner, _tessageStorage,
+            var inboxHandling = InboxHandlingOf(tessage);
+            var place = registration == null && inboxHandling.Order == HandlingOrder.AsAdmitted ? _orderingPartitioner.PlaceOf(tessage) : PlaceInTheHandlingOrder.None;
+            return new HandlerExecutionTask(tessage, sender, failuresSoFar, inboxHandling, place, this, _taskRunner, _tessageStorage,
                _scopeFactory, _executor, _retryPolicy, _administrationTevents, registration, _stopping.Token);
          }
 
@@ -337,7 +343,7 @@ partial class Inbox
             /// hasn't committed counts as one that can be dispatched: its sender's end makes it ready, or withdraws it.</summary>
             internal bool IsDrained => !_handlingHasStarted
                                     || ExecutingCount == _waitingToBeTriedAgainCount
-                                       && _line.NothingCanBeDispatchedUntilAnExecutingTessageIsDone(HasRoomFor);
+                                       && _line.NothingCanBeDispatchedUntilAnExecutingTessageIsDone(HasRoomFor, HasRoomForAnotherTransactionalTry);
 
             ///<summary>False until the endpoint starts handling (<see cref="StartHandling"/>): nothing is dispatched until then. A recovered<br/>
             /// handler can send the endpoint a tommand or schedule a tevent, so handling starts only once the admission of the tessages the<br/>
@@ -364,7 +370,8 @@ partial class Inbox
             ///<summary>The first tessage in the line that may be dispatched now: one the inbox has room to try, which no tessage due to be<br/>
             /// tried again goes before, and which no tessage it must stay in order with holds up (<see cref="Line"/>).</summary>
             internal HandlerExecutionTask? FirstDispatchableTessage() =>
-               !_handlingHasStarted || _dispatchingStopped ? null : _line.FirstDispatchable(it => HasRoomFor(it) && !ATessageDueToBeTriedAgainGoesBefore(it));
+               !_handlingHasStarted || _dispatchingStopped ? null : _line.FirstDispatchable(it => HasRoomFor(it) && !ATessageDueToBeTriedAgainGoesBefore(it),
+                                                                                         HasRoomForAnotherTransactionalTry && _dueToBeTriedAgainCount == 0);
 
             ///<summary>Takes <paramref name="tessage"/> into the line, to be handled: in flight, for the tessages-in-flight tracker,<br/>
             /// until the endpoint is done with it.</summary>

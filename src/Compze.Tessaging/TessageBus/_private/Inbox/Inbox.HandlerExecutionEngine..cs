@@ -21,6 +21,7 @@ partial class Inbox
       ITessagesInFlightTracker globalStateTracker,
       TessageHandlerExecutor executor,
       TessageHandlerRoster roster,
+      OrderingPartitioner orderingPartitioner,
       IScopeFactory scopeFactory,
       ITessageStorage storage,
       ITaskRunner taskRunner,
@@ -31,7 +32,7 @@ partial class Inbox
       Task? _awaitDispatchableTessageLoop;
       bool _disposed;
 
-      readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, roster, retryPolicy, administrationTevents, endpointId, clock);
+      readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, roster, orderingPartitioner, retryPolicy, administrationTevents, endpointId, clock);
       readonly ITaskRunner _taskRunner = taskRunner;
 
       ///<summary>Enqueues a tessage <paramref name="sender"/> sent, for handling, behind every tessage enqueued before it.<br/>
