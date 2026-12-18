@@ -230,6 +230,7 @@ function Get-PublicApiComparison {
 
     function ItemsInFolder([string]$folder) {
         $items = @{}
+        #todo: A base with no declarations throws here because DocFX writes no api folder. Distinguish an empty API from a failed extraction.
         Get-ChildItem $folder -Filter '*.yml' | Where-Object Name -ne 'toc.yml' |
             ForEach-Object { foreach ($item in (ItemsOf $_.FullName)) { $items[$item.Uid] = $item } }
         $items
