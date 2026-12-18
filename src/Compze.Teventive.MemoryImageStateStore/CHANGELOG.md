@@ -4,11 +4,6 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
-
-- **Every Compze package now releases at one version:** each release publishes all of them, at the same version.
-  Upgrade them together, all to one version.
-
 ## 0.28.0-alpha
 
 - **Breaking change in the testing API.** The in-memory file system uses the creating container's `TimeProvider`.

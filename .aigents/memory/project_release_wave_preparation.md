@@ -8,7 +8,8 @@ metadata:
 ---
 
 **Since 2026-12-18 every Compze release publishes all of its packages at one version** (`CompzeVersion.props`), and
-`C-Prepare-Release` moves each changelog's `## Unreleased` entries into the new version's section. The skill
+each change's changelog entry is a file of its own, `src/<PackageId>/changelog-entries/<name>.md`, which
+`C-Prepare-Release` moves into the new version's section. The skill
 `releasing-compze-packages` holds the procedure and Magnus's bump rule. Before that, each package had its own version,
 entries went into the top section, the released version's, and preparing split it; a package left behind could break a
 consumer. None of that applies any more, nor the lockstep releases of Compze.Internals.Logging and its Serilog backend.

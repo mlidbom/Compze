@@ -4,11 +4,6 @@ All notable changes to Compze.Teventive.TeventStore.MySql will be documented in 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
-
-- **Every Compze package now releases at one version:** each release publishes all of them, at the same version.
-  Upgrade them together, all to one version.
-
 ## 0.10.1-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.Sql.Common 0.22.1-alpha (was 0.22.0-alpha), Compze.Sql.MySql 0.13.16-alpha (was 0.13.15-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

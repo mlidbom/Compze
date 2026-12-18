@@ -37,7 +37,7 @@ public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<Scenar
 
       [XF] public void it_shows_the_version_the_release_publishes() => Outcome.PrintedText.Must().Contain(ScriptRun.Lines("New packages to release:", "  Compze.Library v1.1.0"));
 
-      /// <summary>After the preparation, the changelog's <c>## Unreleased</c> section gains an entry, as when a merge of main brings one.</summary>
+      /// <summary>After the preparation, a changelog entry is added, as when a merge of main brings one.</summary>
       public class and_an_entry_is_added_after_the_preparation : and_the_release_is_the_one_C_Prepare_Release_prepared
       {
          public and_an_entry_is_added_after_the_preparation() => Given(repository =>
@@ -49,8 +49,8 @@ public abstract class When_C_SimulateRelease_runs : ScenarioSpecification<Scenar
          [XF] public void it_fails() => Outcome.ExitCode.Must().Be(1);
 
          [XF] public void it_refuses_naming_the_entry_and_saying_to_prepare_again() =>
-            Outcome.PrintedText.Must().Contain(ScriptRun.Lines("C-SimulateRelease refuses: these changelogs have entries in their ## Unreleased sections, which would be in no release's notes. Run C-Prepare-Release, which moves them into the section of the version being released.",
-                                                               "  src/Compze.Library/CHANGELOG.md:",
+            Outcome.PrintedText.Must().Contain(ScriptRun.Lines("C-SimulateRelease refuses: these changelog entries await a release, and would be in no release's notes. Run C-Prepare-Release, which moves them into the section of the version being released.",
+                                                               "  src/Compze.Library/changelog-entries/0001.md:",
                                                                "    - Adds a farewell."));
       }
    }

@@ -5,9 +5,9 @@ using ReleaseScripts.Specifications.Scenarios;
 namespace ReleaseScripts.Specifications.ReleasePreparation;
 
 /// <summary>
-/// Compze.Library and Compze.Application are released at Compze's one version, 1.0.0. Then Compze.Library's code changes, and its<br/>
-/// changelog's <c>## Unreleased</c> section gains the entry that describes the change, as entries are added during development.<br/>
-/// C-Prepare-Release prepares the release.
+/// Compze.Library and Compze.Application are released at Compze's one version, 1.0.0. Then Compze.Library's code changes, and the<br/>
+/// changelog entry that describes the change is added, a file of its own under <c>src/Compze.Library/changelog-entries</c>, as entries<br/>
+/// are added during development. C-Prepare-Release prepares the release.
 /// </summary>
 public class When_a_changelog_gained_an_entry_since_the_release : ReleasePreparationSpecification
 {
@@ -28,10 +28,8 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
 
    [XF] public void Compzes_version_is_raised_to_the_next_minor_version() => Outcome.Version.Must().Be("1.1.0");
 
-   [XF] public void the_entry_moves_into_a_section_for_the_new_version_below_an_empty_Unreleased_section() =>
+   [XF] public void the_entry_moves_into_a_section_for_the_new_version_at_the_top_of_the_changelog() =>
       Outcome.ChangelogOf(LibraryId).Must().Be(Lines("# Compze.Library",
-                                                     "",
-                                                     "## Unreleased",
                                                      "",
                                                      "## 1.1.0",
                                                      "",
@@ -42,10 +40,10 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
                                                      "- The first release.",
                                                      ""));
 
+   [XF] public void the_file_of_the_entry_is_deleted() => Outcome.ChangedFiles.Must().Contain(" D src/Compze.Library/changelog-entries/0001.md");
+
    [XF] public void the_package_with_no_entry_gets_a_section_that_says_it_has_no_changes_of_its_own() =>
       Outcome.ChangelogOf(ApplicationId).Must().Be(Lines("# Compze.Application",
-                                                         "",
-                                                         "## Unreleased",
                                                          "",
                                                          "## 1.1.0",
                                                          "",
@@ -94,10 +92,10 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
       [XF] public void it_succeeds_changing_no_file() => new { Outcome.Run.ExitCode, Outcome.ChangedFiles }.Must().Satisfy(it => it.ExitCode == 0 && it.ChangedFiles.Count == 0);
    }
 
-   /// <summary>The preparation's changes are committed, then the <c>## Unreleased</c> section gains another entry, and C-Prepare-Release runs again.</summary>
-   public class and_the_Unreleased_section_gains_an_entry_after_the_preparation : When_a_changelog_gained_an_entry_since_the_release
+   /// <summary>The preparation's changes are committed, then another changelog entry is added, and C-Prepare-Release runs again.</summary>
+   public class and_an_entry_is_added_after_the_preparation : When_a_changelog_gained_an_entry_since_the_release
    {
-      public and_the_Unreleased_section_gains_an_entry_after_the_preparation() => Given(repository =>
+      public and_an_entry_is_added_after_the_preparation() => Given(repository =>
       {
          repository.PrepareTheRelease();
          repository.Commit("Prepare the release");
@@ -108,7 +106,7 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
       [XF] public void the_version_stays_the_one_prepared() => Outcome.Version.Must().Be("1.1.0");
 
       [XF] public void the_new_entry_joins_the_section_for_the_new_version() =>
-         Outcome.ChangelogOf(LibraryId).Must().Contain(Lines("## Unreleased", "", "## 1.1.0", "", "- Adds a greeting.", "- Adds a farewell.", "", "## 1.0.0"));
+         Outcome.ChangelogOf(LibraryId).Must().Contain(Lines("## 1.1.0", "", "- Adds a greeting.", "- Adds a farewell.", "", "## 1.0.0"));
    }
 
    /// <summary>Main has a commit that this checkout hasn't merged, as when another branch merges meanwhile.</summary>
@@ -125,8 +123,8 @@ public class When_a_changelog_gained_an_entry_since_the_release : ReleasePrepara
    }
 
    /// <summary>
-   /// The released 1.0.0 section of Compze.Library's changelog gains an entry, as a merge of main can leave the entry a branch added to<br/>
-   /// <c>## Unreleased</c> once main has released.
+   /// The released 1.0.0 section of Compze.Library's changelog gains an entry, as merging main could leave an entry written into the<br/>
+   /// changelog's top section before entries were files of their own.
    /// </summary>
    public class and_a_released_section_gained_an_entry : When_a_changelog_gained_an_entry_since_the_release
    {

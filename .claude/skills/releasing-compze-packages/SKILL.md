@@ -29,32 +29,34 @@ trigger: narrowing a member nobody outside the type could call, or moving types 
 `C-Compare-PublicApi -SinceRelease` lists every public API change since each package's last release: with none, and no
 behavior a consumer meets changed, the release is a patch.
 
-## Changelog entries go in ## Unreleased
+## Changelog entries are files of their own
 
-Each package's `src/<PackageId>/CHANGELOG.md` has a `## Unreleased` section at its top, and each change gets its entry
-there as it is made. A new package's changelog starts with its title and that section. The sections below it are the
-released versions', each as its release published it: never add to one or edit it.
+Each change gets its changelog entry as it is made, in a file of its own, `src/<PackageId>/changelog-entries/<any
+name>.md`: one entry or more, each a Markdown list item, as in the changelog. Two branches never change the same file, so
+entries merge without conflicts, and none lands in a released section (Magnus, 2026-12-18, topic
+`b347eb9ea84144e3996b65b4944bce72`). The release moves them into its section, in the order of their file names.
 
-When main has released since a branch added its entries, merging main conflicts in those changelogs, or puts the entries
-under the version main released: keep main's new section as it is, and the branch's entries in `## Unreleased` above it.
+`src/<PackageId>/CHANGELOG.md` holds only the released versions' sections, each as its release published it, and the
+prepared one: never add to one or edit it. A new package gets its changelog, its title and preamble with no section, and
+an entry file such as `- The first release.`
 
 ## Prepare after the last merge of main
 
 `C-Prepare-Release` prepares the release: `-Patch` for a patch, `-Version <version>` for any other version.
 
 - It raises `CompzeVersion.props` above main's version.
-- It moves each changelog's `## Unreleased` entries into a new section for the version, below an empty `## Unreleased`.
-  A package with none gets the entry "No changes of its own: every release publishes all of Compze's packages."
-- Running it again is safe: the entries `## Unreleased` gained since join the new section, and with another bump, or
-  after main has released meanwhile, the section is renamed for the new version.
+- It gives each changelog a section for the version at its top, holding the package's entry files, which it deletes. A
+  package with none gets the entry "No changes of its own: every release publishes all of Compze's packages."
+- Running it again is safe: the entries added since join the new section, and with another bump, or after main has
+  released meanwhile, the section is renamed for the new version.
 
 It refuses, changing nothing, when main has commits the branch hasn't merged, when no changelog has entries, when the
 version isn't above every version released, and when a section of a released version differs from what its release
-published. That refusal names each entry the release didn't publish: move it to `## Unreleased`.
+published. That refusal names each entry the release didn't publish: move it to an entry file.
 
 Then run `C-SimulateRelease`, which checks it all as the release will: every package at the one version, each changelog
-with a section for it, no released section changed, and no entry left in `## Unreleased`. Each section becomes its
-package's release notes.
+with a section for it, no released section changed, and no entry file left. Each section becomes its package's release
+notes.
 
 ## Check before the freeze, verify and merge under it
 
@@ -66,8 +68,10 @@ main, memories included: commit them on your branch.
    preparation, and run the local checks, `C-SimulateRelease` and `C-Find-ConsumersTheReleaseMayBreak` (step 4). A
    wait for machine-manager here holds up no one.
 2. **Ask `compze-owner-rep` for the freeze,** with the SHA, the version, the package count and your local checks. Once
-   you hold it, if main has moved since you prepared, merge it, run `C-Prepare-Release` again and commit; then start CI
-   at once (step 3), and run the local checks again while it runs.
+   you hold it, if main has moved since you prepared, prepare again on it: revert your preparation commit, which brings
+   your entry files back, merge main, run `C-Prepare-Release` and commit. Then start CI at once (step 3), and run the
+   local checks again while it runs. Merged over a preparation, a release main made meanwhile would conflict with it in
+   every changelog.
 3. Push the branch, then run `C-Verify-ReleaseCommit -Branch <branch>` from its DevScripts module: the whole
    verification, run on GitHub alone. A Codex haigent asks its Claude peer to run the command. It starts full CI, waits
    for its run on the pushed SHA, and ends with one verdict: `Assert-CiPassedForCommit.ps1`'s, that the run ran the full
@@ -83,8 +87,8 @@ main, memories included: commit them on your branch.
    `C:\Dev\Compze` to that SHA and push main from there. First check that the checkout's main is origin/main, and push
    only if `git merge --ff-only` succeeded, never chained behind it: a refused fast-forward pushes whatever main held.
    Record the UTC time of the successful push, and tell `compze-owner-rep` at once: the freeze passes on at the push
-   (Magnus, 2026-12-14). If main has advanced away from the branch, merge it, prepare again, verify and get the go for
-   the new commit.
+   (Magnus, 2026-12-14). If main has advanced away from the branch, prepare again on it, as in step 2, verify and get the
+   go for the new commit.
 6. For a release, start Create Releases immediately with `gh workflow run publish-nuget.yml --ref main -f commit=<full-sha>`.
    A Codex haigent has its Claude peer dispatch it. The workflow checks both the approved SHA and the release gate.
    A merge that doesn't raise the version ends at the push to main.

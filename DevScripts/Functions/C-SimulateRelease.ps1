@@ -13,8 +13,9 @@ function C-SimulateRelease {
     It refuses before packing, changing nothing:
     - while a changelog's section for a released version differs from what its release published, as C-Prepare-Release
       refuses (Assert-ReleasedChangelogSectionsAreAsReleased);
-    - while the version awaits its release and a changelog has entries in its ## Unreleased section, which would be in no
-      release's notes: run C-Prepare-Release again, which moves them into the version's section.
+    - while the version awaits its release and a package has changelog entries in files of their own, under
+      src/<PackageId>/changelog-entries, which would be in no release's notes: run C-Prepare-Release again, which moves
+      them into the version's section.
 
     Which packages a release publishes, those whose version has no release tag, is read from the local git tags, so the run
     first fetches every remote's tags (git fetch --all --tags). If the fetch fails, as offline, the run goes on with a

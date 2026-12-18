@@ -4,11 +4,6 @@ All notable changes to Compze.DependencyInjection.Autofac will be documented in 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## Unreleased
-
-- **Every Compze package now releases at one version:** each release publishes all of them, at the same version.
-  Upgrade them together, all to one version.
-
 ## 0.16.1-alpha
 
 - Uses Compze.Threading 0.30.0, which supports choosing a clock for condition waits.

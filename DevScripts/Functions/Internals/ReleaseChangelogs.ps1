@@ -1,10 +1,14 @@
 # A package's changelog, src/<PackageId>/CHANGELOG.md, as the release preparation and its checks read and write it: its
-# preamble, the title and the text above the first section; its ## Unreleased section, which gains an entry with each
-# change during development; and the section of each version released, or prepared for release, newest first. A version's
-# section is what its release says it changed: the text of its GitHub release and its package's release notes
-# (.github/scripts/lib/Changelogs.ps1).
+# preamble, the title and the text above the first section, and the section of each version released, or prepared for
+# release, newest first. A version's section is what its release says it changed: the text of its GitHub release and its
+# package's release notes (.github/scripts/lib/Changelogs.ps1).
+#
+# The entries that await the next release are files of their own, src/<PackageId>/changelog-entries/<any name>.md, each
+# with one entry or more: two branches never change the same file, so their entries merge without conflicts, and none
+# lands in a released section. Preparing a release moves them into its section, in the order of their file names
+# (Magnus, 2026-12-18, topic b347eb9ea84144e3996b65b4944bce72).
 
-$script:UnreleasedHeading = '## Unreleased'
+$script:ChangelogEntriesFolder = 'changelog-entries'
 
 # The entry of a package with no changes of its own in a release: every release publishes all of Compze's packages.
 $script:NoChangesOfItsOwnEntry = "- No changes of its own: every release publishes all of Compze's packages."
@@ -17,46 +21,52 @@ function Read-ReleaseChangelog([string]$Path) {
 }
 
 function ConvertFrom-ReleaseChangelogLines([string[]]$Lines, [string]$Source) {
-    # The changelog of the lines: its Preamble lines, its Unreleased entries, and its versions' Sections, each with its
-    # Version, its Heading and its Entries. An entry is a line of a section, its blank lines at either end left out. A
-    # changelog with no ## Unreleased section has no Unreleased entries. $Source names the changelog in a refusal.
+    # The changelog of the lines: its Preamble lines, and its versions' Sections, each with its Version, its Heading and its
+    # Entries, its lines without the blank lines at either end. Refuses a section whose heading names no version: the
+    # entries that await a release are files of their own. $Source names the changelog in a refusal.
     $headingIndexes = @(for ($index = 0; $index -lt $Lines.Count; $index++) { if ($Lines[$index] -match '^## ') { $index } })
     $preambleEnd = if ($headingIndexes.Count -gt 0) { $headingIndexes[0] } else { $Lines.Count }
     $sections = @(for ($position = 0; $position -lt $headingIndexes.Count; $position++) {
         $headingIndex = $headingIndexes[$position]
         $endIndex = if ($position + 1 -lt $headingIndexes.Count) { $headingIndexes[$position + 1] } else { $Lines.Count }
         $heading = $Lines[$headingIndex].TrimEnd()
+        $version = ($heading.Substring(3).Trim() -split '\s+')[0].Trim('[', ']')
+        if (-not (ConvertTo-ChangelogVersion $version)) { throw "$Source has a section '$heading', which names no version. A section is a release's: the entries that await the next release are files of their own, under the package's $script:ChangelogEntriesFolder folder." }
         [PSCustomObject]@{
-            Version = ($heading.Substring(3).Trim() -split '\s+')[0]
+            Version = $version
             Heading = $heading
             Entries = @(Get-ChangelogEntries @(if ($endIndex - 1 -gt $headingIndex) { $Lines[($headingIndex + 1)..($endIndex - 1)] }))
         }
     })
-    $unreleased = @($sections | Where-Object { $_.Heading -eq $script:UnreleasedHeading })
-    if ($unreleased.Count -gt 1) { throw "$Source has more than one '$script:UnreleasedHeading' section." }
-    if ($unreleased.Count -eq 1 -and $sections[0].Heading -ne $script:UnreleasedHeading) { throw "$Source has its '$script:UnreleasedHeading' section below a version's: it goes at the top." }
     [PSCustomObject]@{
-        Preamble   = @(Get-ChangelogEntries @(if ($preambleEnd -gt 0) { $Lines[0..($preambleEnd - 1)] }))
-        Unreleased = @(if ($unreleased.Count -eq 1) { $unreleased[0].Entries })
-        Sections   = @($sections | Where-Object { $_.Heading -ne $script:UnreleasedHeading })
+        Preamble = @(Get-ChangelogEntries @(if ($preambleEnd -gt 0) { $Lines[0..($preambleEnd - 1)] }))
+        Sections = $sections
     }
 }
 
 function Write-ReleaseChangelog($Changelog) {
-    # Writes the changelog as Read-ReleaseChangelog read it, with its ## Unreleased section at the top: a blank line after
-    # each heading and after each section.
-    $lines = @($Changelog.Preamble) + @('') + @(Format-ChangelogSection $script:UnreleasedHeading $Changelog.Unreleased) +
-             @($Changelog.Sections | ForEach-Object { Format-ChangelogSection $_.Heading $_.Entries })
+    # Writes the changelog as Read-ReleaseChangelog read it: a blank line after each heading and after each section.
+    $lines = @($Changelog.Preamble) + @('') + @($Changelog.Sections | ForEach-Object { $_.Heading; ''; if (@($_.Entries).Count -gt 0) { $_.Entries; '' } })
     Write-ReleaseTextFile $Changelog.File $lines
 }
 
-function Format-ChangelogSection([string]$Heading, [string[]]$Entries) {
-    $Heading
-    ''
-    if (@($Entries).Count -gt 0) {
-        $Entries
-        ''
-    }
+function Get-ChangelogEntryFiles([string]$PackageFolder) {
+    # The files of the entries that await the package's next release, in the order of their names.
+    $folder = Join-Path $PackageFolder $script:ChangelogEntriesFolder
+    if (-not (Test-Path -LiteralPath $folder)) { return }
+    Get-ChildItem -LiteralPath $folder -File -Filter '*.md' | Sort-Object Name
+}
+
+function Read-ChangelogEntryFile($File) {
+    # The entries of a file under a package's changelog-entries folder: its lines, without the blank lines at either end.
+    Get-ChangelogEntries @((Read-ReleaseTextFile $File.FullName).Lines)
+}
+
+function ConvertTo-ChangelogVersion([string]$Version) {
+    # The version a changelog's heading names, as a semantic version; $null when it names none.
+    $semanticVersion = $null
+    if ([System.Management.Automation.SemanticVersion]::TryParse($Version, [ref]$semanticVersion)) { return $semanticVersion }
+    return $null
 }
 
 function Get-ChangelogEntries([string[]]$Lines) {

@@ -141,14 +141,14 @@ runs a command on it, and asserts what it does. A change to these commands, or t
   - Default: the release at `HEAD`, searched in the main checkouts beside Compze's that reference one of the release's packages or a package that depends on one
   - `-Commit` (the release's commit, released already or not), `-Repositories` (the consumers to search), `-OutFile` (markdown)
 
-- **C-Prepare-Release** - Prepares the next release, which publishes all of Compze's packages at one version: raises the version `CompzeVersion.props` sets above main's, and moves each package's changelog entries from its `## Unreleased` section into a section for the new version; a package with none gets the entry that it has no changes of its own
+- **C-Prepare-Release** - Prepares the next release, which publishes all of Compze's packages at one version: raises the version `CompzeVersion.props` sets above main's, and moves each package's changelog entries, files of their own under `src/<PackageId>/changelog-entries`, into a section for the new version at the top of its changelog; a package with none gets the entry that it has no changes of its own
   - `-Patch` to raise the patch version rather than the minor; `-Version` to raise to any version above every version released
-  - Running it again is safe: the entries `## Unreleased` gained since join the new section
+  - Running it again is safe: the entries added since join the new section
   - Refuses, changing nothing, when main has commits the checkout hasn't merged, when no changelog has entries, and when a changelog's section for a released version differs from what its release published: an entry there is in no release's notes
 
 - **C-SimulateRelease** - Packs with real versions and runs the release's checks, as Create Releases runs them before publishing (`.github/scripts/Invoke-ReleaseChecks.ps1`): every package at Compze's one version, which packages are new, and their changelog sections; it shows each new package's release notes
   - `-NoBuild`, `-NoPack`
-  - Refuses, before packing, a changelog's section for a released version that differs from what its release published, as C-Prepare-Release does, and entries left in `## Unreleased` while the version awaits its release
+  - Refuses, before packing, a changelog's section for a released version that differs from what its release published, as C-Prepare-Release does, and entry files left while the version awaits its release
   - The real release is the Create Releases workflow (`.github/workflows/publish-nuget.yml`), run by hand only after a CI run that covers the commit has passed: see `.claude/rules/02-universal-compze/100-releasing.md`
 
 - **C-Clear-NuGetCache** - Removes this repository's packages from Compze's restore folder (`~/.nuget/compze-packages` by default). Use it before restoring a focused solution when a local pack reused a version. Ordinary C-Pack gives each build a timestamped version.

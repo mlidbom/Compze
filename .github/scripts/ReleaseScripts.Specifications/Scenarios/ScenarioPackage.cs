@@ -12,8 +12,6 @@ namespace ReleaseScripts.Specifications.Scenarios;
 /// </summary>
 public sealed partial class ScenarioPackage
 {
-   const string UnreleasedHeading = "## Unreleased";
-
    readonly ReleaseRepository _repository;
 
    internal ScenarioPackage(ReleaseRepository repository, string id, string? versionOfItsOwn)
@@ -29,15 +27,7 @@ public sealed partial class ScenarioPackage
                                "  </PropertyGroup>",
                                "</Project>"
                             ]);
-      _repository.WriteFile(Changelog,
-                            [
-                               $"# {id}",
-                               "",
-                               ..versionOfItsOwn is null ? [UnreleasedHeading, ""] : Array.Empty<string>(),
-                               $"## {versionOfItsOwn ?? repository.Version}",
-                               "",
-                               "- The first release."
-                            ]);
+      _repository.WriteFile(Changelog, $"# {id}", "", $"## {versionOfItsOwn ?? repository.Version}", "", "- The first release.");
       ChangeCode();
    }
 
@@ -68,18 +58,26 @@ public sealed partial class ScenarioPackage
    /// <summary>Writes <paramref name="lines"/> to the source file <paramref name="fileName"/> in the package's project folder: code of the package's, such as its public API.</summary>
    public void WriteSourceFile(string fileName, params string[] lines) => _repository.WriteFile($"{ProjectFolder}/{fileName}", lines);
 
-   /// <summary>Adds an entry to the top section of the package's changelog, its <c>## Unreleased</c> section if it has one, the last entry in it.</summary>
-   public void AddChangelogEntry(string entry) => AddEntryToSection(ChangelogLines().FindIndex(IsAHeading), entry);
+   /// <summary>
+   /// Adds a changelog entry that awaits the package's next release, as a file of its own under <c>changelog-entries</c>, named to come<br/>
+   /// after those added before it.
+   /// </summary>
+   public void AddChangelogEntry(string entry)
+   {
+      var entriesFolder = Path.Combine(_repository.Root, ProjectFolder, "changelog-entries");
+      var entriesBefore = Directory.Exists(entriesFolder) ? Directory.GetFiles(entriesFolder, "*.md").Length : 0;
+      _repository.WriteFile($"{ProjectFolder}/changelog-entries/{entriesBefore + 1:D4}.md", entry);
+   }
 
    /// <summary>Adds an entry to the section of <paramref name="version"/> in the package's changelog, the last entry in it.</summary>
    public void AddChangelogEntryUnder(string version, string entry) =>
       AddEntryToSection(ChangelogLines().FindIndex(line => line == $"## {version}"), entry);
 
-   /// <summary>Adds a section for <paramref name="version"/>, holding <paramref name="entries"/>, above the changelog's top section for a version.</summary>
+   /// <summary>Adds a section for <paramref name="version"/>, holding <paramref name="entries"/>, above the changelog's top section.</summary>
    public void AddChangelogSection(string version, params string[] entries)
    {
       var lines = ChangelogLines();
-      lines.InsertRange(lines.FindIndex(line => IsAHeading(line) && line != UnreleasedHeading), [$"## {version}", "", ..entries, ""]);
+      lines.InsertRange(lines.FindIndex(IsAHeading), [$"## {version}", "", ..entries, ""]);
       _repository.WriteFile(Changelog, [..lines]);
    }
 

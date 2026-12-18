@@ -27,10 +27,7 @@ public abstract partial class ReleaseRepository : ScenarioGitRepository
    public void SetVersion(string version) =>
       WriteFile(CompzeVersionFile, "<Project>", "  <PropertyGroup>", $"    <Version>{version}</Version>", "  </PropertyGroup>", "</Project>");
 
-   /// <summary>
-   /// Adds a package under <c>src</c> at Compze's one <see cref="Version"/>, with a changelog whose sections are an empty<br/>
-   /// <c>## Unreleased</c>, and that version's.
-   /// </summary>
+   /// <summary>Adds a package under <c>src</c> at Compze's one <see cref="Version"/>, with a changelog whose one section is that version's.</summary>
    public ScenarioPackage AddPackage(string id) => Add(new ScenarioPackage(this, id, versionOfItsOwn: null));
 
    /// <summary>
