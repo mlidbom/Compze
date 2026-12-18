@@ -77,6 +77,7 @@ function C-Find-ConsumersTheReleaseMayBreak {
     )
 
     $ErrorActionPreference = 'Stop'
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/CompzeVersion.ps1")
 
     # The files a use of a type or member can be in.
     $sourcePathspecs = @('*.cs', '*.xaml', '*.axaml', '*.razor', '*.cshtml')
@@ -85,15 +86,15 @@ function C-Find-ConsumersTheReleaseMayBreak {
     # under src that its project file references, as a project or as a package.
     function PackagesAt([string]$commit) {
         $projects = @(git -C $script:CompzeRoot ls-tree --name-only $commit src/ | ForEach-Object { ($_ -split '/')[1] })
-        $projectFiles = Read-CompzeFilesAtRevision -Revision $commit -Path @($projects | ForEach-Object { "src/$_/$_.csproj" })
+        $projectFiles = Read-CompzeFilesAtRevision -Revision $commit -Path @(@($projects | ForEach-Object { "src/$_/$_.csproj" }) + $script:CompzeVersionFile)
+        $compzeVersion = ReadCompzeVersion ($projectFiles[$script:CompzeVersionFile] -join "`n")
         foreach ($project in $projects) {
             $lines = $projectFiles["src/$project/$project.csproj"]
             if (-not $lines) { continue }
             $text = $lines -join "`n"
             $references = @([regex]::Matches($text, '(?:Include="(?:[^"]*[\\/])?(Compze\.[A-Za-z0-9.]+?)(?:\.csproj)?")') | ForEach-Object { $_.Groups[1].Value } |
                 Where-Object { $_ -ne $project -and $projects -contains $_ } | Sort-Object -Unique)
-            $version = if ($text -match '<Version>([^<]+)</Version>' -and $Matches[1] -ne '0.0.0-not-published-to-nuget') { $Matches[1] } else { $null }
-            [pscustomobject]@{ PackageId = $project; Version = $version; References = $references }
+            [pscustomobject]@{ PackageId = $project; Version = (GetPublishedVersionOfProject $text $compzeVersion); References = $references }
         }
     }
 

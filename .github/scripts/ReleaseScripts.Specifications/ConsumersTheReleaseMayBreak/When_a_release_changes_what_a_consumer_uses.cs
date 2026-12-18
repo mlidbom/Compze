@@ -6,8 +6,8 @@ using ScriptScenarios;
 namespace ReleaseScripts.Specifications.ConsumersTheReleaseMayBreak;
 
 /// <summary>
-/// <c>C-Find-ConsumersTheReleaseMayBreak</c> runs on the commit of a release of three packages, with a consumer repository that uses two<br/>
-/// of them:
+/// <c>C-Find-ConsumersTheReleaseMayBreak</c> runs on the commit of a release of three packages, each at a version of its own, as before<br/>
+/// Compze's one version, with a consumer repository that uses two of them:
 /// <list type="bullet">
 /// <item>Compze.Tenancy 2.1.0, last released as 2.0.0, which makes Tenant internal, a type the consumer names.</item>
 /// <item>Compze.Library 1.1.0, last released as 1.0.0 at a later commit than Compze.Tenancy, which makes Registrar internal, a type a class<br/>
@@ -23,12 +23,12 @@ public class When_a_release_changes_what_a_consumer_uses : ScenarioSpecification
 
    public When_a_release_changes_what_a_consumer_uses() => Given(repository =>
    {
-      var tenancy = repository.AddPackage("Compze.Tenancy", "2.0.0");
+      var tenancy = repository.AddPackageWithAVersionOfItsOwn("Compze.Tenancy", "2.0.0");
       tenancy.WriteSourceFile("Tenant.cs", "namespace Compze.Tenancy;", "public class Tenant;");
       repository.Commit("Add tenancy");
       repository.Release(tenancy);
 
-      var library = repository.AddPackage("Compze.Library");
+      var library = repository.AddPackageWithAVersionOfItsOwn("Compze.Library");
       library.WriteSourceFile("Registrar.cs", "namespace Compze.Library;", "public class Registrar;");
       library.WriteSourceFile("IGreeter.cs", "namespace Compze.Library;", "public interface IGreeter", "{", "   string Greet();", "}");
       library.WriteSourceFile("GreeterCE.cs",
@@ -82,7 +82,7 @@ public class When_a_release_changes_what_a_consumer_uses : ScenarioSpecification
       library.WriteSourceFile("GreeterFormatting.cs", "namespace Compze.Library;", "internal static class GreeterFormatting;");
       library.WriteSourceFile("Greetings.cs", "namespace Compze.Library;", "public static class Greetings", "{", "   public static string Hello() => \"Hello\";", "}");
       library.SetVersion("1.1.0");
-      repository.AddPackage("Compze.Newcomer", "0.1.0");
+      repository.AddPackageWithAVersionOfItsOwn("Compze.Newcomer", "0.1.0");
       repository.Commit("Prepare the release");
    });
 

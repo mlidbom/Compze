@@ -1,0 +1,22 @@
+using Compze.Must;
+using Compze.xUnitBDD;
+
+namespace ReleaseScripts.Specifications.ReleasePreparation;
+
+/// <summary>Compze.Library is released at Compze's one version, 1.0.0, and its changelog's <c>## Unreleased</c> section is empty. C-Prepare-Release runs.</summary>
+public class When_no_changelog_gained_an_entry_since_the_release : ReleasePreparationSpecification
+{
+   public When_no_changelog_gained_an_entry_since_the_release() => Given(repository =>
+   {
+      repository.AddPackage(LibraryId);
+      repository.Commit("Add the library");
+      repository.ReleaseTheVersion();
+   });
+
+   [XF] public void the_preparation_fails() => Outcome.Run.ExitCode.Must().Be(1);
+
+   [XF] public void it_refuses_saying_that_a_release_says_what_it_changes() =>
+      Printed.Must().Contain("C-Prepare-Release refuses, and changed nothing: no changelog has entries in its ## Unreleased section, and a release's notes say what it changes.");
+
+   [XF] public void it_changes_no_file() => Outcome.ChangedFiles.Must().BeEmpty();
+}

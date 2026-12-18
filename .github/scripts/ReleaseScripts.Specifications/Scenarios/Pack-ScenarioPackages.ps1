@@ -1,25 +1,18 @@
-# Packs a scenario repository's packages as C-Pack -CI packs Compze's: a nupkg for each package under src whose version
-# releases publish, at the version its project file states, named <PackageId>.<Version>.nupkg. Each holds what the release
-# scripts read of a package: its manifest, with its id and its version.
+# Packs a scenario repository's packages as C-Pack -CI packs Compze's: a nupkg for each package under src that releases
+# publish, at Compze's one version, or at the version its project file states (.github/scripts/lib/CompzeVersion.ps1),
+# named <PackageId>.<Version>.nupkg. Each holds what the release scripts read of a package: its manifest, with its id and
+# its version.
 #
 # The release scripts' specifications run it in place of C-Pack (ScenarioRepository).
 
 param(
     [Parameter(Mandatory)][string]$RepositoryRoot,
-    [Parameter(Mandatory)][string]$OutputDirectory,
-    # Pack only these packages, separated by commas. All of them when left out.
-    [string]$PackageId
+    [Parameter(Mandatory)][string]$OutputDirectory
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$packagesToPack = @(if ($PackageId) { $PackageId -split ',' })
-
-function StatedVersion([xml]$Project) {
-    $version = $Project.SelectSingleNode('//Version')
-    if ($version) { return $version.InnerText.Trim() }
-    return $null
-}
+. (Join-Path $RepositoryRoot '.github/scripts/lib/CompzeVersion.ps1')
 
 function ManifestOf([string]$Package, [string]$Version) {
     return @(
@@ -47,11 +40,6 @@ function WriteNupkg([string]$Path, [string]$Package, [string]$Manifest) {
 
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 Get-ChildItem -LiteralPath $OutputDirectory -Filter '*.nupkg' | Remove-Item
-foreach ($folder in Get-ChildItem -LiteralPath (Join-Path $RepositoryRoot 'src') -Directory) {
-    $projectFile = Join-Path $folder.FullName "$($folder.Name).csproj"
-    if (-not (Test-Path -LiteralPath $projectFile)) { continue }
-    if ($packagesToPack.Count -gt 0 -and $packagesToPack -notcontains $folder.Name) { continue }
-    $version = StatedVersion ([xml][System.IO.File]::ReadAllText($projectFile))
-    if (-not $version -or $version -eq '0.0.0-not-published-to-nuget') { continue }
-    WriteNupkg (Join-Path $OutputDirectory "$($folder.Name).$version.nupkg") $folder.Name (ManifestOf $folder.Name $version)
+foreach ($package in @(GetCompzePackages $RepositoryRoot)) {
+    WriteNupkg (Join-Path $OutputDirectory "$($package.PackageId).$($package.Version).nupkg") $package.PackageId (ManifestOf $package.PackageId $package.Version)
 }

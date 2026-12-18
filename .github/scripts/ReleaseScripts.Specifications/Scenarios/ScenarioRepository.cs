@@ -5,11 +5,12 @@ using ScriptScenarios;
 namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>
-/// The small throwaway git repository a scenario builds, laid out as Compze's: packages under <c>src</c>, each with its project file,<br/>
-/// its version and its changelog, release tags, and a copy of Compze's release scripts and DevScripts, which work on the repository<br/>
-/// they are in. What they would read of GitHub's API comes from the scenario's own <see cref="GitHubStandIn"/>. A scenario may add a repository that uses<br/>
-/// Compze's packages (<see cref="AddConsumerRepository"/>). <see cref="Dispose"/> cleans up the scenario's folder and the<br/>
-/// socket through which gh reaches <see cref="GitHubStandIn"/>.
+/// The small throwaway git repository a scenario builds, laid out as Compze's: Compze's one version, packages under <c>src</c>, each<br/>
+/// with its project file and its changelog, release tags, and a copy of Compze's release scripts and DevScripts, which work on the<br/>
+/// repository they are in. Its main branch is checked out, and its remote <c>origin</c> has the main branch it last released. What the<br/>
+/// scripts would read of GitHub's API comes from the scenario's own <see cref="GitHubStandIn"/>. A scenario may add a repository that<br/>
+/// uses Compze's packages (<see cref="AddConsumerRepository"/>). <see cref="Dispose"/> cleans up the scenario's folder and the socket<br/>
+/// through which gh reaches <see cref="GitHubStandIn"/>.
 /// </summary>
 public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 {
@@ -48,20 +49,36 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
 
       WriteFile("Directory.Build.props", "<Project>", "</Project>");
       WriteFile("Directory.Build.targets", "<Project>", "</Project>");
+      // As Compze's: every project under src has Compze's one version.
+      WriteFile("src/Directory.Build.props", "<Project>", $"""  <Import Project="..\{CompzeVersionFile}" />""", "</Project>");
+      SetVersion("1.0.0");
       Commit("The repository");
+      var origin = Path.Combine(scenarioFolder, "origin.git");
+      ProgramRun.Of("git", ["init", "--quiet", "--bare", "--initial-branch=main", origin], scenarioFolder, TimeSpan.FromMinutes(1)).Succeeded("git init --bare");
+      Git("remote", "add", "origin", origin);
+      Git("push", "--quiet", "origin", "main");
    }
 
    /// <summary>
-   /// Releases the packages at the commit checked out, as Create Releases does once the shared feed serves them: tags each version,<br/>
-   /// <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>.
+   /// Releases the packages at the commit checked out, as a merge to main and Create Releases do: pushes it to <c>origin</c>'s main, and<br/>
+   /// tags each package's version, <c>&lt;PackageId&gt;/v&lt;Version&gt;</c>, as Create Releases does once the shared feed serves them.
    /// </summary>
    public void Release(params ScenarioPackage[] packages)
    {
-      foreach(var package in packages)
-      {
-         AssertIsCommitted(package);
-         Git("tag", package.ReleaseTag);
-      }
+      foreach(var package in packages) AssertIsCommitted(package);
+      Git("push", "--quiet", "origin", "HEAD:main");
+      foreach(var package in packages) Git("tag", package.ReleaseTag);
+   }
+
+   /// <summary>Releases every package at Compze's one version, <see cref="ReleaseRepository.Version"/>, as <see cref="Release"/> does.</summary>
+   public void ReleaseTheVersion() => Release([..Packages.Where(package => !package.HasAVersionOfItsOwn)]);
+
+   /// <summary>Main gains a commit on <c>origin</c> that the commit checked out lacks, as when another branch merges meanwhile.</summary>
+   public void MainGainsACommitThisCheckoutLacks()
+   {
+      Git("commit", "--quiet", "--allow-empty", "--message", "Another branch's change");
+      Git("push", "--quiet", "origin", "HEAD:main");
+      Git("reset", "--quiet", "--hard", "HEAD~1");
    }
 
    /// <summary>Adds a repository that uses Compze's packages, as Deskmancer does.</summary>

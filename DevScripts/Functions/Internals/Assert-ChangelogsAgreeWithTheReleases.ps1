@@ -1,0 +1,82 @@
+# NOTE: Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.
+
+function Assert-ReleasedChangelogSectionsAreAsReleased([string]$Command) {
+    # Refuses, for $Command, while a package's changelog has a section, for a version that has the package's release tag,
+    # whose entries differ from those that release published: an entry under a released version is in no release's notes.
+    #
+    # It happens on merging main. A branch adds its entry to ## Unreleased, and main then releases, which moves the entries
+    # of main's ## Unreleased into the released version's section: git can then merge the branch's entry into that section,
+    # seeing no conflict (topic c51a3462ba9746eca6de8deae231842c).
+    #
+    # Compared with the changelog at the package's newest release tag, which holds every earlier released section as it was
+    # released, since preparing a release changes no released section: one read for each package, where the tag of each
+    # section would be one for each version ever released.
+
+    # The helpers come first: PowerShell knows a function only once its definition has run.
+    function ReleasedEntriesAtItsOwnTag([string]$packageId, [string]$path, [string]$version) {
+        $lines = Read-CompzeFileAtRevision -Revision "$packageId/v$version" -Path $path
+        $section = @((ConvertFrom-ReleaseChangelogLines @($lines) "$path at $packageId/v$version").Sections | Where-Object Version -eq $version) | Select-Object -First 1
+        if ($section) { $section.Entries }
+    }
+
+    function FormatChangedSection($package, $section, [string[]]$releasedEntries) {
+        "  $($package.Path), its $($section.Version) section, released as $($package.PackageId)/v$($section.Version):"
+        foreach ($entry in @($section.Entries | Where-Object { $releasedEntries -cnotcontains $_ })) { "    not released: $entry" }
+        foreach ($entry in @($releasedEntries | Where-Object { @($section.Entries) -cnotcontains $_ })) { "    released, and no longer there: $entry" }
+    }
+
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/CompzeVersion.ps1")
+    $packages = @(GetCompzePackages $script:CompzeRoot | Where-Object { Test-Path -LiteralPath (Join-Path $script:CompzeRoot $_.Changelog) })
+    $tagsOfEachPackage = @{}
+    $commitOfEachTag = @{}
+    foreach ($line in @(git -C $script:CompzeRoot for-each-ref 'refs/tags/*/v*' --format='%(refname:short) %(objectname) %(*objectname)')) {
+        $tag, $object, $dereferenced = $line -split ' '
+        $packageId, $version = $tag -split '/v', 2
+        if (-not $tagsOfEachPackage.ContainsKey($packageId)) { $tagsOfEachPackage[$packageId] = @() }
+        $tagsOfEachPackage[$packageId] += $version
+        $commitOfEachTag[$tag] = if ($dereferenced) { $dereferenced } else { $object }
+    }
+
+    $released = @(foreach ($package in $packages) {
+        $versions = @($tagsOfEachPackage[$package.PackageId] | Where-Object { $_ })
+        if ($versions.Count -eq 0) { continue }
+        $path = $package.Changelog
+        $changelog = Read-ReleaseChangelog (Join-Path $script:CompzeRoot $path)
+        $sections = @($changelog.Sections | Where-Object { $versions -contains $_.Version })
+        if ($sections.Count -eq 0) { continue }
+        $newestTag = "$($package.PackageId)/v$(@($versions | Sort-Object { [semver]$_ }) | Select-Object -Last 1)"
+        [PSCustomObject]@{ Path = $path; PackageId = $package.PackageId; Sections = $sections; NewestTag = $newestTag; Commit = $commitOfEachTag[$newestTag] }
+    })
+
+    # The packages released together share the commit of their newest tags: one git process reads all their changelogs.
+    $changed = @(foreach ($group in @($released | Group-Object Commit)) {
+        $changelogsAtTheCommit = Read-CompzeFilesAtRevision -Revision $group.Name -Path @($group.Group | ForEach-Object Path)
+        foreach ($package in $group.Group) {
+            $atTheTag = ConvertFrom-ReleaseChangelogLines @($changelogsAtTheCommit[$package.Path]) "$($package.Path) at $($package.NewestTag)"
+            foreach ($section in $package.Sections) {
+                $releasedSection = @($atTheTag.Sections | Where-Object Version -eq $section.Version) | Select-Object -First 1
+                $releasedEntries = if ($releasedSection) { @($releasedSection.Entries) } else { @(ReleasedEntriesAtItsOwnTag $package.PackageId $package.Path $section.Version) }
+                if ((@($section.Entries) -join "`n") -ceq ($releasedEntries -join "`n")) { continue }
+                FormatChangedSection $package $section $releasedEntries
+            }
+        }
+    })
+    if ($changed.Count -eq 0) { return }
+    throw "$Command refuses, and changed nothing: these sections of the changelogs differ from what their release published. An entry under a released version is in no release's notes: move each entry the release didn't publish to the changelog's $script:UnreleasedHeading section, and restore the rest.`n$($changed -join "`n")"
+
+}
+
+function Assert-NoChangelogEntryAwaitsPreparation([string]$Command) {
+    # Refuses, for $Command, while a package's changelog has entries in its ## Unreleased section: they describe changes
+    # the release publishes, and a release publishes only its version's sections as its release notes. C-Prepare-Release
+    # moves them there; entries that main brought in after the preparation stay behind until it runs again.
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/CompzeVersion.ps1")
+    $waiting = @(foreach ($package in @(GetCompzePackages $script:CompzeRoot)) {
+        $path = $package.Changelog
+        if (-not (Test-Path -LiteralPath (Join-Path $script:CompzeRoot $path))) { continue }
+        $entries = @((Read-ReleaseChangelog (Join-Path $script:CompzeRoot $path)).Unreleased)
+        if ($entries.Count -gt 0) { "  ${path}:"; $entries | ForEach-Object { "    $_" } }
+    })
+    if ($waiting.Count -eq 0) { return }
+    throw "$Command refuses: these changelogs have entries in their $script:UnreleasedHeading sections, which would be in no release's notes. Run C-Prepare-Release, which moves them into the section of the version being released.`n$($waiting -join "`n")"
+}

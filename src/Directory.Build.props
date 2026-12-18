@@ -1,6 +1,8 @@
 <Project>
   <!-- Import root-level Directory.Build.props (JetBrains.Annotations + FlexRef infrastructure) -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..'))" />
+  <!-- Compze's one version, at which every package is released -->
+  <Import Project="..\CompzeVersion.props" />
   <!-- Enable package validation for all projects -->
   <Import Project="msbuild\EnablePackageValidation.props" />
   <!-- Ensure test configuration file exists before build -->

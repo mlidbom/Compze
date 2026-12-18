@@ -1,6 +1,16 @@
+# Which of the packed packages a release publishes. Needs CompzeVersion.ps1, GitTagging.ps1, Changelogs.ps1 and
+# ReleaseDetails.ps1 dot-sourced too.
+
 function GetPublishablePackages($Packages) {
-    # Convention: packages with version 0.0.0-not-published-to-nuget are packable for local consumption only — never publish to NuGet
-    return @($Packages | Where-Object { $_.Version -ne '0.0.0-not-published-to-nuget' })
+    # The packages releases publish: all but those packable for local use only.
+    return @($Packages | Where-Object { $_.Version -ne $script:LocalOnlyPackageVersion })
+}
+
+function GetPackagesNotAtCompzesVersion($PublishablePackages, [string]$CompzeVersion) {
+    # Why each package that isn't at Compze's one version can't be released, one message per package.
+    foreach ($package in @($PublishablePackages | Where-Object { $_.Version -ne $CompzeVersion })) {
+        "$($package.PackageName) is packed at $($package.Version): every Compze package is released at Compze's one version, $CompzeVersion, which $script:CompzeVersionFile sets. Does its project file state a <Version> of its own?"
+    }
 }
 
 function GetPackagesToRelease($PublishablePackages) {

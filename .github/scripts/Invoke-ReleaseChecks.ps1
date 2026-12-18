@@ -7,9 +7,11 @@
 # its release notes
 #
 # Sequence:
-#   1. Detect which packages are new by checking for existing git tags ({PackageName}/v{Version})
-#   2. Validate that every new package has a CHANGELOG.md entry for its version
-#   3. Show each new package's release: its tag, at the commit built, and its changelog section, its release notes. With
+#   1. Refuse when a package isn't at Compze's one version, which CompzeVersion.props sets (lib/CompzeVersion.ps1): every
+#      release publishes all of Compze's packages, at one version
+#   2. Detect which packages are new by checking for existing git tags ({PackageName}/v{Version})
+#   3. Validate that every new package has a CHANGELOG.md entry for its version
+#   4. Show each new package's release: its tag, at the commit built, and its changelog section, its release notes. With
 #      -StageDirectory, copy each new package's nupkg and snupkg there, with release.json, which names the commit built and
 #      the new packages with their release notes.
 #
@@ -29,6 +31,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $scriptDir = $PSScriptRoot
+. "$scriptDir/lib/CompzeVersion.ps1"
 . "$scriptDir/lib/GitTagging.ps1"
 . "$scriptDir/lib/NupkgParsing.ps1"
 . "$scriptDir/lib/Changelogs.ps1"
@@ -56,6 +59,12 @@ $nupkgsPath = "nupkgs"
 # and under Set-StrictMode the later `.Count` access throws on $null. Forcing array context keeps
 # `.Count` valid whether 0, 1, or many packages match.
 $allPackages = @(GetPublishablePackages @(GetPackagesFromNupkgFiles $nupkgsPath))
+$packagesNotAtCompzesVersion = @(GetPackagesNotAtCompzesVersion $allPackages (ReadCompzeVersion (Get-Content -Raw $CompzeVersionFile)))
+if ($packagesNotAtCompzesVersion.Count -gt 0) {
+    Write-Host "`n::error::Packages at another version than Compze's:" -ForegroundColor Red
+    foreach ($message in $packagesNotAtCompzesVersion) { Write-Host "  - $message" -ForegroundColor Red }
+    exit 1
+}
 $newPackages = @(GetPackagesToRelease $allPackages)
 
 if ($newPackages.Count -eq 0) {

@@ -52,6 +52,7 @@ function Get-PublicApiComparison {
     )
 
     $ErrorActionPreference = 'Stop'
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/CompzeVersion.ps1")
 
     # The helpers come first: PowerShell knows a function only once its definition has run.
 
@@ -111,10 +112,10 @@ function Get-PublicApiComparison {
         else { @(Get-ChildItem (Join-Path $script:CompzeSrcRoot '*') -Directory | ForEach-Object Name) }
     }
 
-    # Whether the project is a package that releases publish: its project file states a version, other than the one of
-    # the packages that are never published.
+    # Whether the project is a package that releases publish (.github/scripts/lib/CompzeVersion.ps1).
     function IsPublishedPackage([string]$project) {
-        (SourceAtHead "src/$project/$project.csproj") -match '<Version>([^<]+)</Version>' -and $Matches[1] -ne '0.0.0-not-published-to-nuget'
+        $projectFile = SourceAtHead "src/$project/$project.csproj"
+        $projectFile -and (GetPublishedVersionOfProject $projectFile (ReadCompzeVersion (SourceAtHead $script:CompzeVersionFile)))
     }
 
     function MatchingProjects([string[]]$names) {

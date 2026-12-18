@@ -13,7 +13,11 @@ function C-SimulateRelease {
 
     It refuses, before anything else, while a Create Releases run's pack, shared-feed or
     github-releases job is unfinished (.github/scripts/lib/ReleaseRunsStillPublishing.ps1),
-    as the release itself refuses.
+    as the release itself refuses. Then, before packing, as C-Prepare-Release refuses, while
+    a changelog's section for a released version differs from what its release published
+    (Assert-ReleasedChangelogSectionsAreAsReleased), and while the version awaits its release
+    and a changelog has entries in its ## Unreleased section, which would be in no release's
+    notes: run C-Prepare-Release again, which moves them into the version's section.
 
     Release detection is driven entirely by local git tags, so the run first fetches every
     remote's tags (git fetch --all --tags). Without this, a clone
@@ -51,8 +55,12 @@ function C-SimulateRelease {
         [ValidateRange(1, [int]::MaxValue)][int]$MaxCpuCount = $script:DefaultMaxCpuCount
     )
 
+    . (Join-Path $script:CompzeRoot ".github/scripts/lib/CompzeVersion.ps1")
     Assert-NoReleaseIsPublishing 'C-SimulateRelease'
     Update-CompzeReleaseTags
+    Assert-ReleasedChangelogSectionsAreAsReleased 'C-SimulateRelease'
+    $version = ReadCompzeVersion ([System.IO.File]::ReadAllText((Join-Path $script:CompzeRoot $script:CompzeVersionFile)))
+    if (-not @(git -C $script:CompzeRoot tag --list "*/v$version")) { Assert-NoChangelogEntryAwaitsPreparation 'C-SimulateRelease' }
 
     if (-not $NoPack) {
         C-Pack -CI -NoBuild:$NoBuild -MaxCpuCount $MaxCpuCount

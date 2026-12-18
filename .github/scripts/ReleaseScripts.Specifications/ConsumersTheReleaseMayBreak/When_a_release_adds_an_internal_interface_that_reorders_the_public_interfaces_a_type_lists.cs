@@ -6,11 +6,11 @@ using ScriptScenarios;
 namespace ReleaseScripts.Specifications.ConsumersTheReleaseMayBreak;
 
 /// <summary>
-/// <c>C-Find-ConsumersTheReleaseMayBreak</c> runs on the commit of a release of Compze.Library 1.1.0, last released as 1.0.0, with a<br/>
-/// consumer repository that names its class Registry. Registry implements the public IRegistryAndAnnouncer, which derives from the<br/>
-/// public IRegistry and IAnnouncer, and the internal ICancellableRegistry. The release adds the internal ITellingAnnouncer to what it<br/>
-/// implements, which changes the order DocFX lists the public interfaces it implements in, as Compze.Hosting's<br/>
-/// InterprocessEndpointRegistry's did: the same interfaces, in another order.
+/// <c>C-Find-ConsumersTheReleaseMayBreak</c> runs on the commit of a release of Compze.Library at Compze's one version 1.1.0, last<br/>
+/// released as 1.0.0, with a consumer repository that names its class Registry. Registry implements the public IRegistryAndAnnouncer,<br/>
+/// which derives from the public IRegistry and IAnnouncer, and the internal ICancellableRegistry. The release adds the internal<br/>
+/// ITellingAnnouncer to what it implements, which changes the order DocFX lists the public interfaces it implements in, as<br/>
+/// Compze.Hosting's InterprocessEndpointRegistry's did: the same interfaces, in another order.
 /// </summary>
 public class When_a_release_adds_an_internal_interface_that_reorders_the_public_interfaces_a_type_lists : ScenarioSpecification<ScenarioRepository, ScriptRun>
 {
@@ -37,7 +37,7 @@ public class When_a_release_adds_an_internal_interface_that_reorders_the_public_
       _consumer.Commit("Use the library");
 
       library.WriteSourceFile("Registry.cs", "namespace Compze.Library;", "public class Registry : IRegistryAndAnnouncer, ICancellableRegistry, ITellingAnnouncer;");
-      library.SetVersion("1.1.0");
+      repository.SetVersion("1.1.0");
       repository.Commit("Prepare the release");
    });
 

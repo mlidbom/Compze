@@ -7,7 +7,7 @@
 function script:Assert-NoReleaseIsPublishing([string]$Command) { }
 function script:C-Pack {
     param([switch]$CI, [switch]$NoBuild, [int]$MaxCpuCount)
-    if (-not $CI) { throw 'The scenarios pack as C-Pack -CI does, at the versions the project files state, only.' }
+    if (-not $CI) { throw 'The scenarios pack as C-Pack -CI does, at the versions releases publish, only.' }
     & (Join-Path $script:CompzeRoot 'scenario-harness/Pack-ScenarioPackages.ps1') -RepositoryRoot $script:CompzeRoot -OutputDirectory (Join-Path $script:CompzeRoot 'nupkgs')
     $global:LASTEXITCODE = 0
 }
