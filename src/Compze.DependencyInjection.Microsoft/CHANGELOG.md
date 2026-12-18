@@ -4,6 +4,12 @@ All notable changes to Compze.DependencyInjection.Microsoft will be documented i
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.65.0-alpha
+
+- **Breaking.** `MicrosoftContainer.Dispose` and synchronous disposal of its scopes now call
+  `IDisposable.Dispose` on the caller's thread. An owned async-only Compze component causes
+  `System.InvalidOperationException` before disposal. Use `await using` or `IAsyncDisposable.DisposeAsync`.
+
 ## 0.64.0-alpha
 
 - **Every Compze package now releases at one version, and requires the Compze packages it depends on at exactly that
