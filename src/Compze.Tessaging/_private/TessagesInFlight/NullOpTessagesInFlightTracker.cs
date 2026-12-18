@@ -15,10 +15,10 @@ class NullOpTessagesInFlightTracker : ITessagesInFlightTracker
    public void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) {}
    public void QueuedForExactlyOnceDelivery(TransportTessage.OutGoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamsStep) {}
    public void ExactlyOnceDeliveryCompleted(TransportTessage.OutGoing transportTessage, EndpointId receiverId) {}
-   public void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId, TessageHolderStep handlingsStep) {}
+   public void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingsStep) {}
    public void DoneWith(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception? exception) {}
    public void FailedTry(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception exception) {}
-   public void DroppedBeforeDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) {}
+   public void BestEffortDeliveryEnded(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId) {}
    public void TeventObservationQueued(Type wrapperTeventType) {}
    public void TeventObservationDispatched(Type wrapperTeventType) {}
 }

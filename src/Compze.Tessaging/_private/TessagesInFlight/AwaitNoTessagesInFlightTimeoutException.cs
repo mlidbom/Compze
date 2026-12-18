@@ -32,8 +32,9 @@ class AwaitNoTessagesInFlightTimeoutException(AwaitingConditionTimeoutException 
                         --- TessageId: {tessage.TessageId} ---
                         Type: {tessage.TypeName}
                         """);
+         var tier = tessage.IsBestEffort ? "best-effort" : "exactly-once";
          foreach(var (receiverId, holding) in tessage.ReceiversItIsBeingDeliveredTo)
-            sb.AppendLine(CultureInfo.InvariantCulture, $"Held by its sender's exactly-once delivery stream to {receiverId}, {holding.DescribedFor(tessage.TessageId)}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"Held by its sender's {tier} delivery stream to {receiverId}, {holding.DescribedFor(tessage.TessageId)}");
          foreach(var (endpointId, holding) in tessage.EndpointsThatAreToHandleIt)
             sb.AppendLine(CultureInfo.InvariantCulture, $"To be handled by {endpointId}, {holding.DescribedFor(tessage.TessageId)}");
          sb.AppendLine(CultureInfo.InvariantCulture,

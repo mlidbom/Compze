@@ -15,7 +15,8 @@ namespace Compze.Tessaging._internal.TessagesInFlight;
 /// it, which is until its receiver acknowledged it and the sender marked it as received, and while an endpoint's inbox is to<br/>
 /// handle it. The sender never answers for the receiver's handling: a receiver that already admitted the tessage, as when<br/>
 /// the sender's previous process ended before it marked the tessage as received, acknowledges the redelivery as a duplicate,<br/>
-/// and handles nothing. A best-effort tevent is in flight from its queueing until its subscriber handled it, or it was dropped.</remarks>
+/// and handles nothing. A best-effort sender counts delivery until the post ends or the tevent is dropped. Its subscriber<br/>
+/// counts handling from arrival until it has handled or dropped the tevent, even when it reports to a different tracker.</remarks>
 interface ITessagesInFlightTracker
 {
     ///<summary>Completes when nothing is in flight, holding no thread while it waits; throws when <paramref name="timeoutOverride"/>, or 10 seconds, passes first.</summary>
@@ -35,9 +36,13 @@ interface ITessagesInFlightTracker
     ///<summary>The round that <see cref="OutboxNumberingDue"/> counted has run, or the numbering stopped before it did.</summary>
     void OutboxNumberingRan();
 
-    ///<summary>The best-effort tier queued <paramref name="transportTessage"/> for <paramref name="remoteEndpointId"/>: in flight<br/>
-    /// until that endpoint has handled it (<see cref="DoneWith"/>), or the tier dropped it (<see cref="DroppedBeforeDelivery"/>).</summary>
+    ///<summary>The sender queued <paramref name="transportTessage"/> for best-effort delivery to <paramref name="remoteEndpointId"/>.<br/>
+    /// It stays in flight until <see cref="BestEffortDeliveryEnded"/>.</summary>
     void QueuedForBestEffortDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId);
+
+    ///<summary>The sender finished posting <paramref name="transportTessage"/> to <paramref name="remoteEndpointId"/> or dropped it.<br/>
+    /// A failed post can leave the subscriber still handling the tevent.</summary>
+    void BestEffortDeliveryEnded(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId);
 
     ///<summary>The sender's exactly-once delivery stream to <paramref name="receiverId"/> took <paramref name="transportTessage"/><br/>
     /// into its queue: in flight until the stream is done with it (<see cref="ExactlyOnceDeliveryCompleted"/>). The stream tells what<br/>
@@ -49,26 +54,20 @@ interface ITessagesInFlightTracker
     /// marking fail, the stream reports that failure, and the sender's next process delivers the tessage again.</summary>
     void ExactlyOnceDeliveryCompleted(TransportTessage.OutGoing transportTessage, EndpointId receiverId);
 
-    ///<summary>The endpoint <paramref name="handlingEndpointId"/>'s inbox is to handle <paramref name="tessage"/>: in flight<br/>
-    /// until it is done with it (<see cref="DoneWith"/>). Reported as the tessage is taken into the inbox's line: at its<br/>
-    /// admission, by the recovery scan, at a retry of a tessage marked failed, and, for a tessage the endpoint sent itself, as<br/>
-    /// its sender commits. The inbox tells what it is doing with the tessage through <paramref name="handlingsStep"/>, which the<br/>
-    /// at-rest wait's timeout shows.</summary>
-    void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId, TessageHolderStep handlingsStep);
+    ///<summary>The endpoint <paramref name="handlingEndpointId"/> took <paramref name="tessage"/> for handling until <see cref="DoneWith"/>.<br/>
+    /// A best-effort subscriber reports it on arrival, before it waits its turn. An inbox reports it when it joins the line<br/>
+    /// on admission, recovery or a retry of a tessage marked failed. For a tessage sent to the same endpoint, the sender<br/>
+    /// reports it on commit. The inbox supplies <paramref name="handlingsStep"/> for the wait's timeout message.</summary>
+    void EnqueuedForHandling(TransportTessage.InComing tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingsStep);
 
-    ///<summary>The endpoint <paramref name="handlingEndpointId"/> is done with <paramref name="tessage"/>: it handled it, or<br/>
-    /// marked it failed with <paramref name="exception"/>.</summary>
+    ///<summary>The endpoint <paramref name="handlingEndpointId"/> handled <paramref name="tessage"/>, dropped a best-effort tevent<br/>
+    /// or marked a tessage failed with <paramref name="exception"/>.</summary>
     void DoneWith(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception? exception);
 
     ///<summary>A try of <paramref name="tessage"/>'s handling in <paramref name="handlingEndpointId"/> failed with<br/>
     /// <paramref name="exception"/>, and the tessage is tried again or marked failed: still in flight. The at-rest wait's<br/>
     /// timeout shows each tessage's last failed try, so a test whose handler keeps failing says why it didn't come to rest.</summary>
     void FailedTry(TransportTessage.InComing tessage, EndpointId handlingEndpointId, Exception exception);
-
-    ///<summary>A queued tessage was dropped without being handled by <paramref name="remoteEndpointId"/> — on the best-effort tier,<br/>
-    /// the one tessage in flight at a delivery failure (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>).<br/>
-    /// Nothing further will happen with it, so it is no longer in flight to that endpoint.</summary>
-    void DroppedBeforeDelivery(TransportTessage.OutGoing transportTessage, EndpointId remoteEndpointId);
 
     ///<summary>A tevent was queued on one observer's dispatch queue — observation work now in flight until the matching<br/>
     /// <see cref="TeventObservationDispatched"/>. Reported per matching observer: a tevent three observers observe is three<br/>

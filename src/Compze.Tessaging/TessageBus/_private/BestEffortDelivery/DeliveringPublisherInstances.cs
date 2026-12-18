@@ -50,10 +50,10 @@ sealed class DeliveringPublisherInstances : IDisposable
    }
 
    ///<summary>Handles a best-effort tevent that <paramref name="publisher"/> published, received over the connections whose<br/>
-   /// presence is <paramref name="sender"/>, with <paramref name="handle"/> once its turn comes. False when it is dropped instead,<br/>
-   /// unhandled: it came from an older instance than the delivering one, or the previous instance already had its tevent, or<br/>
+   /// presence is <paramref name="sender"/>, with <paramref name="handle"/> once its turn comes. Drops it instead when<br/>
+   /// it came from an older instance than the delivering one, or the previous instance already had its tevent, or<br/>
    /// this endpoint stopped while the tevent waited.</summary>
-   internal async Task<bool> HandleInTurnAsync(EndpointInstance publisher, IClientInstancePresence sender, Func<Task> handle)
+   internal async Task HandleInTurnAsync(EndpointInstance publisher, IClientInstancePresence sender, Func<Task> handle)
    {
       var itsPublisher = _monitor.Update(() =>
       {
@@ -63,11 +63,10 @@ sealed class DeliveringPublisherInstances : IDisposable
       });
       bool handling;
       try { handling = await _monitor.UpdateWhenAsync(() => itsPublisher.CanDecideOnATeventOf(publisher), () => itsPublisher.TakesATeventOf(publisher), _stopping.Token).caf(); }
-      catch(OperationCanceledException) when(_stopping.IsCancellationRequested) { return false; }
-      if(!handling) return false;
+      catch(OperationCanceledException) when(_stopping.IsCancellationRequested) { return; }
+      if(!handling) return;
       try { await handle().caf(); }
       finally { _monitor.Update(itsPublisher.HandledATevent); }
-      return true;
    }
 
    ///<summary>Accepts <paramref name="notice"/>, received over the connections whose presence is <paramref name="sender"/>: a start<br/>

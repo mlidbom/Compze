@@ -66,7 +66,7 @@ partial class BestEffortTeventDeliveryLeg
             {
                _leg._tessagesInFlightTracker.QueuedForBestEffortDelivery(publication.Envelope, queue.PeerId);
                if(queue.TakeAPlace(publication.Envelope) is {} place) _places.Add((queue, place));
-               else _leg._tessagesInFlightTracker.DroppedBeforeDelivery(publication.Envelope, queue.PeerId);
+               else _leg._tessagesInFlightTracker.BestEffortDeliveryEnded(publication.Envelope, queue.PeerId);
             }
       }
 
@@ -87,7 +87,7 @@ partial class BestEffortTeventDeliveryLeg
          {
             foreach(var (queue, place) in _places)
                foreach(var withdrawn in queue.Withdraw(place))
-                  _leg._tessagesInFlightTracker.DroppedBeforeDelivery(withdrawn, queue.PeerId);
+                  _leg._tessagesInFlightTracker.BestEffortDeliveryEnded(withdrawn, queue.PeerId);
             foreach(var publication in _publications)
                while(publication.ReservationsYetToTakeTheirPlaces.TryDequeue(out var queue))
                   queue.ReleaseReservation();
