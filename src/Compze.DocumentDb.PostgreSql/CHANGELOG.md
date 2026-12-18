@@ -4,6 +4,12 @@ All notable changes to Compze.DocumentDb.PostgreSql will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.64.0-alpha
+
+- **Every Compze package now releases at one version, and requires the Compze packages it depends on at exactly that
+  version:** each release publishes all of them. Upgrade them together, all to one version: NuGet refuses a mix of
+  versions.
+
 ## 0.7.1-alpha
 
 - **Requires exact versions of the Compze packages whose internals it uses:** Compze.DocumentDb 0.15.1-alpha (was 0.15.0-alpha), Compze.Sql.Common 0.22.1-alpha (was 0.22.0-alpha), Compze.Sql.PostgreSql 0.14.1-alpha (was 0.14.0-alpha). Upgrading to this version upgrades each package listed here to exactly that version, so their changelogs apply to this upgrade as well.

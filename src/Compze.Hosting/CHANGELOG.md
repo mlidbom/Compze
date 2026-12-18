@@ -4,6 +4,12 @@ All notable changes to Compze.Hosting will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.64.0-alpha
+
+- **Every Compze package now releases at one version, and requires the Compze packages it depends on at exactly that
+  version:** each release publishes all of them. Upgrade them together, all to one version: NuGet refuses a mix of
+  versions.
+
 ## 0.25.4-alpha
 
 - **When a stop times out during host disposal, each endpoint releases its resources as soon as its work ends.**

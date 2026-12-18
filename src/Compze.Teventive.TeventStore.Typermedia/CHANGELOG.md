@@ -4,6 +4,12 @@ All notable changes to Compze.Teventive.TeventStore.Typermedia will be documente
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.64.0-alpha
+
+- **Every Compze package now releases at one version, and requires the Compze packages it depends on at exactly that
+  version:** each release publishes all of them. Upgrade them together, all to one version: NuGet refuses a mix of
+  versions.
+
 ## 0.11.1-alpha
 
 - **Built against Compze.Teventive's gets for update that take a cancellation token:** `TueryApi.GetForUpdate` calls `ITaggregateStoreUpdater.GetForUpdate`, whose signature changed, so this version requires the Compze.Teventive that has it. Nothing a consumer of this package sees changed.
