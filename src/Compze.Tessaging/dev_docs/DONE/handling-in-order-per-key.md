@@ -84,7 +84,7 @@ where the endpoint's inbox handles the tessage:
 - **`None`:** the tessage gives up its place. It is handled as soon as the inbox has capacity, up to 20 at once, at the
   same time as anything else. A tevent gives up its place only when every handler it runs gives it up.
 
-Nothing lies between. [Durable multi-step work on one endpoint](../DONE/durable-multi-step-work-on-one-endpoint.md),
+Nothing lies between. [Durable multi-step work on one endpoint](durable-multi-step-work-on-one-endpoint.md),
 where `HandlingOrder` was designed, named the gap: "By a key the tessage gives, such as the taggregate it concerns: the
 most expressive, with `AsAdmitted` and `None` as its two extremes. No consumer needs it yet."
 

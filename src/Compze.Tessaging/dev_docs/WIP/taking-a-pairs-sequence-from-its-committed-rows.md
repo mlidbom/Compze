@@ -323,7 +323,7 @@ bound first, and doesn't number past it.
   exclusive one. Rejected: a lock through the commit is still taken, and each engine's mark is a construction of its own.
 - **A database sequence for each pair, taken without a lock:** a row that commits late has a number below rows already
   delivered, and the receiver takes it for a duplicate. Rejected: it loses tessages.
-- **A counter for each key,** part 2 of [handling in order per key](handling-in-order-per-key.md): units of work that publish
+- **A counter for each key,** part 2 of [handling in order per key](../DONE/handling-in-order-per-key.md): units of work that publish
   under one key would still commit one at a time. This design lifts the limit for every key at once.
 - **Reading the database's own commit order,** from PostgreSQL's logical decoding, MySQL's binary log or SQL Server's change
   tracking: exact commit order with no lock, at the price of engine-specific replication features, their configuration

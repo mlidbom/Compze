@@ -7,7 +7,7 @@ A design study, begun 2026-12-14 by the haigent in-order-per-key-design-study, o
 a time"). Magnus said go on building it on topic `872c58eabf324e46ab959e76e564a287`, 2026-12-14, and it is built on the
 branch `delivering-a-pairs-waiting-tessages-in-batches`, for one Tessaging release: see "How it is built", below.
 
-- **Where it came from:** the study of [handling in order per key](handling-in-order-per-key.md) found that once
+- **Where it came from:** the study of [handling in order per key](../DONE/handling-in-order-per-key.md) found that once
   handling is not one at a time, a sender and receiver pair is limited by its delivery stream, which delivers one
   tessage at a time.
 - **The prototype,** enough to measure and to run the delivery specifications on, is on the branch
@@ -238,7 +238,7 @@ command for its admissions, would make a batch's exchange cost little more than 
 at `Outbox.TessageStorage.MarkAsReceivedAsync` and at the inbox's registration say so.
 
 Lifting that limit means taking the sequence number some other way: a counter for each key, as part 2 of
-[handling in order per key](handling-in-order-per-key.md) would have it, or a sequence assigned after the commit. Neither
+[handling in order per key](../DONE/handling-in-order-per-key.md) would have it, or a sequence assigned after the commit. Neither
 is designed. Both touch what the guarantee rests on, so each would be a study of its own.
 
 ## Through the mark a refusal carries (0.54)
