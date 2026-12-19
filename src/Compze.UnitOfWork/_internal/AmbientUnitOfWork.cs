@@ -8,8 +8,6 @@ namespace Compze.UnitOfWork._internal;
 
 ///<summary>The unit of work that began each ambient transaction, found from the transaction alone: so that code deep in a unit of<br/>
 /// work, such as a taggregate store reached through a reference a caller holds, works in its scope without being handed it.</summary>
-///<remarks>Only a unit of work that began its transaction is kept: one that joined an ambient transaction has a scope that ends<br/>
-/// before the transaction commits, so work deferred to the commit can't run in it.</remarks>
 ///<remarks>A unit of work is kept for as long as it runs, until after its transaction has committed or rolled back. That is longer<br/>
 /// than its transaction lasts when the transaction aborts before the unit of work ends, as when the unit of work outlives the<br/>
 /// transaction's timeout, so the unit of work is still found from the transaction then: what it does next can be told that its<br/>

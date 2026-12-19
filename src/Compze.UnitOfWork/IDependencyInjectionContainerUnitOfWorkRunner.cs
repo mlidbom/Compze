@@ -11,13 +11,13 @@ public static class IDependencyInjectionContainerUnitOfWorkRunner
    //   IDependencyInjectionContainerCE, which Compze.DependencyInjection already has.
    extension(IDependencyInjectionContainer @this)
    {
-      ///<summary>Runs <paramref name="function"/> as its own unit of work, in a scope of this container: see
-      /// <see cref="IScopeFactoryUnitOfWorkRunner"/>'s <c>ExecuteUnitOfWork</c>.</summary>
+      ///<summary>Runs <paramref name="function"/> in a fresh scope of this container. Start it outside any transaction.<br/>
+      /// See <see cref="IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWork{TResult}(IScopeFactory,Func{IUnitOfWorkResolver,TResult})"/>.</summary>
       public TResult ExecuteUnitOfWork<TResult>([InstantHandle] Func<IUnitOfWorkResolver, TResult> function) =>
          @this.ScopeFactory.ExecuteUnitOfWork(function);
 
-      ///<summary>Runs <paramref name="action"/> as its own unit of work, in a scope of this container: see
-      /// <see cref="IScopeFactoryUnitOfWorkRunner"/>'s <c>ExecuteUnitOfWork</c>.</summary>
+      ///<summary>Runs <paramref name="action"/> in a fresh scope of this container. Start it outside any transaction.<br/>
+      /// See <see cref="IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWork(IScopeFactory,Action{IUnitOfWorkResolver})"/>.</summary>
       public void ExecuteUnitOfWork([InstantHandle] Action<IUnitOfWorkResolver> action) =>
          @this.ScopeFactory.ExecuteUnitOfWork(action);
    }

@@ -25,8 +25,13 @@ await container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
     await unitOfWork.Resolve<IUserRepository>().SaveAsync(user));
 ```
 
-An ambient transaction, when the caller has one, is joined rather than replaced. For work that changes nothing, such as a
-query, use Compze.DependencyInjection's `ExecuteInIsolatedScope`: a scope with no transaction of its own.
+Start the unit of work **outside any transaction**. Both runners throw `System.InvalidOperationException` before
+running your work if a transaction is already open, even at `IsolationLevel.ReadCommitted`. The unit of work owns
+the commit so success means the transaction committed and completion callbacks run while its scope is still open.
+To do more work in the same unit of work, pass its `UnitOfWork.IUnitOfWorkResolver` on to that code.
+
+For work that changes nothing, such as a query, use Compze.DependencyInjection's `IScopeFactoryCE.ExecuteInIsolatedScope`
+for a scope with no transaction of its own.
 
 ### Core abstractions
 

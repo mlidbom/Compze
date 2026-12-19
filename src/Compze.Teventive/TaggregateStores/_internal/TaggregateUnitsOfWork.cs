@@ -37,7 +37,8 @@ sealed class TaggregateUnitsOfWork
 
       var unitOfWork = AmbientUnitOfWork.Of(ambientTransaction);
       State.Assert(unitOfWork != null,
-                   () => "Taggregates are changed in an ambient transaction that no ExecuteUnitOfWork began: it was begun elsewhere, such as by a TransactionScope of the caller's own, which a unit of work run inside it joins instead of beginning a transaction of its own. The taggregates' tevents are dispatched in the scope of the unit of work that began the transaction, which lives until the transaction completes, so the transaction must be one that ExecuteUnitOfWork began.");
+                   () => "Taggregates are changed in an ambient transaction that no ExecuteUnitOfWork began. " +
+                         "Start the unit of work outside any transaction so its scope stays open for tevent dispatch through commit.");
       return Begin(key, unitOfWork, ambientTransaction);
    }
 

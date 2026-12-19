@@ -11,12 +11,11 @@ namespace Compze.Teventive.TaggregateStores;
 /// changes before this one commits, and another unit of work that gets the same taggregate for update waits until this one completes.<br/>
 /// The tevents published on the unit of work's taggregates are dispatched as each publish cascade ends, so participation handlers run<br/>
 /// synchronously, inside the unit of work's transaction. When it commits, its changes are what <see cref="ITaggregateStoreReader"/> gets.</summary>
-///<remarks><b>It needs a unit of work that <see cref="IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWork(IScopeFactory,Action{IUnitOfWorkResolver})"/><br/>
-/// began:</b> one called with no ambient transaction, or one nested in such a unit of work. <see cref="GetForUpdate{TTaggregate}"/>,<br/>
-/// <see cref="TryGetForUpdate{TTaggregate}"/> and <see cref="Create{TTaggregate}"/> throw outside a transaction, and inside one that something else<br/>
-/// began, such as a <see cref="System.Transactions.TransactionScope"/> of the caller's own, an <c>ExecuteUnitOfWork</c> inside it<br/>
-/// included. The tevents are dispatched in the scope of the unit of work that began the transaction, which lives until the<br/>
-/// transaction completes, and only <c>ExecuteUnitOfWork</c> records which one that is. The reads need no unit of work.</remarks>
+///<remarks>Start the unit of work outside any transaction with<br/>
+/// <see cref="IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWork(IScopeFactory,Action{IUnitOfWorkResolver})"/> or its async form.<br/>
+/// <see cref="GetForUpdate{TTaggregate}"/>, <see cref="TryGetForUpdate{TTaggregate}"/> and <see cref="Create{TTaggregate}"/> throw<br/>
+/// unless a Compze unit of work owns the transaction. Its scope stays open for tevent dispatch through commit.<br/>
+/// Reads through <see cref="ITaggregateStoreReader"/> need no unit of work.</remarks>
 ///<remarks><b>A publish that fails rolls the unit of work back,</b> even when the code that published catches the exception: an applier,<br/>
 /// a participation handler or an invariant of the taggregate that throws leaves its state untrustworthy, so the unit of work refuses<br/>
 /// to commit, and rolls back.</remarks>
