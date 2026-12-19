@@ -100,28 +100,16 @@ These are published as NuGet packages (since other Compze packages depend on the
 ### Core
 Core was designed around minimizing project count to avoid overloading Visual Studio. FlexRef + partial solutions solve that problem far better. **Done since**: Core has been dissolved — the taggregate/tevent interfaces live in Teventive and `Compze.Abstractions`, tommand/tuery routing in Tessaging and Typermedia.
 
-### Sql
-> The SQL plumbing that Compze's stores are built on, for building Compze components, and the domain database
-> declarations that applications call. Moving to the fproj Compze.Internals (2026-12-19).
-
-- `src/Compze.Internals.Sql.Common` — shared SQL infrastructure
-- `src/Compze.Internals.Sql.MicrosoftSql`, `.MySql`, `.PostgreSql` — each engine's plumbing
-- `src/Compze.Sql.MicrosoftSql`, `.MySql`, `.PostgreSql` — the domain database declarations
-- `src/Compze.Sql.Testing` and each engine's `.Testing` — test databases from a DbPool
-- **Dependencies**: Contracts, DependencyInjection, DbPool, Threading, the type identifiers' interner
+### Sql and Logging: the fproj Compze.Internals
+> For building Compze components: the SQL plumbing Compze's stores are built on, the domain database declarations that
+> applications call, their test databases, and Compze's logging. Their own fproj since 2026-12-19, `mlidbom/Compze.Internals`;
+> Compze takes their packages at `CompzeInternalsVersion`.
 
 ### Serialization
 > Serialization implementations. Internal — pluggable implementation detail.
 
 - `src/Compze.Serialization.Newtonsoft` — Newtonsoft.Json serialization
 - **Dependencies**: Abstractions, Newtonsoft.Json
-
-### Logging
-> Logging abstractions and Serilog implementation. Internal — the overall design is not yet settled for general use.
-
-- `src/Compze.Internals.Logging` — abstractions
-- `src/Compze.Internals.Logging.Serilog` — Serilog implementation
-- **Dependencies**: Contracts, Functional, SystemCE, ThreadingCE
 
 ---
 

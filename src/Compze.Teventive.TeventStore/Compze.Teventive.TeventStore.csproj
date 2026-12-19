@@ -21,19 +21,15 @@
    <ItemGroup>
       <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="$(CompzeTypeIdentifiersVersion)" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsVersion)" />
+   </ItemGroup>
    <!-- Compze.DocumentDb — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
       <PackageReference Include="Compze.DocumentDb" Version="*-*" />
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' != 'true'">
       <ProjectReference Include="..\Compze.DocumentDb\Compze.DocumentDb.csproj" />
-   </ItemGroup>
-   <!-- Compze.Internals.Logging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
-      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
-      <ProjectReference Include="..\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
    </ItemGroup>
    <!-- Compze.Internals.SystemBX — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">

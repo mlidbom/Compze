@@ -26,6 +26,7 @@ have released against the new one.
 | Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |
 | Compze.DependencyInjection | mlidbom/Compze.DependencyInjection | Compze.DependencyInjection, its Autofac and Microsoft adapters and their hosting adapters | as its own fproj decides |
 | Compze.TypeIdentifiers | mlidbom/Compze.TypeIdentifiers | Compze.TypeIdentifiers, its DI registration, its analyzer and code fix, the type-id interner with its SQL layers, and the interner's copies of Compze.Sql | as its own fproj decides |
+| Compze.Internals | mlidbom/Compze.Internals | Compze.Internals.Sql.Common and its SQL layers, Compze.Sql.MicrosoftSql, .MySql and .PostgreSql with their testing packages and Compze.Sql.Testing, Compze.Internals.Logging and its Serilog backend | as its own fproj decides |
 
 DevScripts' `Get-PackageIdsPublishedFromOtherRepositories` lists their packages, for the commands that reason about
 Compze's packages from nuget.org's side or the NuGet cache's.
@@ -75,7 +76,7 @@ until it moves to a release of the type identifiers' own fproj. `C-Export-Projec
 history and release tags into [mlidbom/Compze.TypeIdentifiers](https://github.com/mlidbom/Compze.TypeIdentifiers), and its own
 fproj does the rest: build, CI and publishing. Compze's "Type ids" page stays on compze.net, in the website's own `docs/`.
 
-### Compze.Internals, moving
+### Compze.Internals
 
 A new fproj, Compze.Internals, for building Compze components: Magnus, 2026-12-19, on topic
 [The meaning of Compze.Internals](cloyt:topic?id=8271c264b5fc4a2c81b6fd0a7743e072), "It is not that it is unstable, or that it
@@ -90,13 +91,19 @@ a prohibition. It takes, in this order:
 2. **Compze.Internals.Logging,** with its Serilog backend: topic
    [Compze.Internals is the new fproj](cloyt:topic?id=031beb28ecbd44209e430d48c849868e).
 
+Compze released them a last time, at its own 0.75.0-alpha, and takes them at that version, `CompzeInternalsVersion`, until it
+moves to a release of Compze.Internals' own, whose first must be above 0.75.0-alpha. `C-Export-ProjectsWithHistory` copied the
+15 projects, with their history and release tags, into [mlidbom/Compze.Internals](https://github.com/mlidbom/Compze.Internals),
+on Magnus's go on topic [Go to create mlidbom/Compze.Internals and move Compze's SQL code into it?](cloyt:topic?id=1a8ad0033d2a4a56b3c3a93d1d9f668d),
+and its own fproj does the rest: build, CI and publishing.
+
 ## What stays in Compze
 
 - **Compze.Internals.SystemBX:** Compze's own small conveniences that the BCL lacks. It grows with Compze's daily work, so
   it stays with it (Magnus: "our kitchen sink missing BCL convenience methods project"). A library that moves out takes
   copies of the few helpers it uses.
 - **Compze.UnitOfWork and serialization:** they serve Compze's frameworks, and change with them. Compze's SQL plumbing and
-  Compze.Internals.Logging stayed under this heading until they were decided to move: see "Compze.Internals, moving".
+  Compze.Internals.Logging stayed under this heading until they were decided to move: see "Compze.Internals".
 
 ## How a move is made
 

@@ -1,10 +1,6 @@
 <SolutionConfiguration>
   <Settings>
     <AllowParallelTestExecution>True</AllowParallelTestExecution>
-    <CustomBuildProperties>
-      <Value>UsePackageReference_Compze_Internals_Logging = true</Value>
-      <Value>UsePackageReference_Compze_Internals_Logging_Serilog = true</Value>
-    </CustomBuildProperties>
     <HotSpotsExclusionList />
     <HotSpotsLineExclusionList />
     <PipelineOptimisationPriority>Throughput</PipelineOptimisationPriority>

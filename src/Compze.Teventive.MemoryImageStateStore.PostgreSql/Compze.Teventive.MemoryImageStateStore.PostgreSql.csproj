@@ -7,19 +7,9 @@
    <ItemGroup>
       <PackageReference Include="Npgsql" Version="9.0.4" />
    </ItemGroup>
-   <!-- Compze.Internals.Sql.Common — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_Common)' == 'true'">
-      <PackageReference Include="Compze.Internals.Sql.Common" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_Common)' != 'true'">
-      <ProjectReference Include="..\Compze.Internals.Sql.Common\Compze.Internals.Sql.Common.csproj" />
-   </ItemGroup>
-   <!-- Compze.Internals.Sql.PostgreSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_PostgreSql)' == 'true'">
-      <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_PostgreSql)' != 'true'">
-      <ProjectReference Include="..\Compze.Internals.Sql.PostgreSql\Compze.Internals.Sql.PostgreSql.csproj" />
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.Sql.Common" Version="$(CompzeInternalsVersion)" />
+      <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="$(CompzeInternalsVersion)" />
    </ItemGroup>
    <!-- Compze.Teventive.MemoryImageStateStore — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' == 'true'">

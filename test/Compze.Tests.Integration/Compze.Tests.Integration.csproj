@@ -51,6 +51,9 @@
       <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="$(CompzeTypeIdentifiersVersion)" />
       <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsVersion)" />
+   </ItemGroup>
    <!-- Compze.Hosting — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">
       <PackageReference Include="Compze.Hosting" Version="*-*" />
@@ -64,13 +67,6 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting_Testing)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Hosting.Testing\Compze.Hosting.Testing.csproj" />
-   </ItemGroup>
-   <!-- Compze.Internals.Logging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
-      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
    </ItemGroup>
    <!-- Compze.Internals.SystemBX — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">

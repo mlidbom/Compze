@@ -29,12 +29,8 @@
    <ItemGroup>
       <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
-   <!-- Compze.Internals.Logging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
-      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsVersion)" />
    </ItemGroup>
    <!-- Compze.Internals.SystemBX — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">

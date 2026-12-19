@@ -18,7 +18,8 @@ public static class TestingPackageDependenciesPolicy
 
    static bool IsADbPoolProvider(string package) =>
       package.StartsWith(DbPoolPrefix, StringComparison.OrdinalIgnoreCase) && !DbPoolPackagesThatAreNoProviders.Contains(package, StringComparer.OrdinalIgnoreCase);
-   const string SqlPrefix = "Compze.Sql.";
+   ///<summary>The prefixes of the SQL packages, each followed by an engine, such as <c>PostgreSql</c>, or by <c>Common</c>, which is no engine's.</summary>
+   static readonly string[] SqlPrefixes = ["Compze.Sql.", "Compze.Internals.Sql."];
    static readonly string[] HostingTestingPackages = ["Compze.Hosting.Testing", "Compze.Tessaging.Hosting.Testing"];
 
    static readonly HashSet<string> OtherImplementations = new(StringComparer.OrdinalIgnoreCase)
@@ -44,8 +45,9 @@ public static class TestingPackageDependenciesPolicy
    static string? SqlEngineOf(string package)
    {
       if(IsADbPoolProvider(package)) return package[DbPoolPrefix.Length..];
-      if(package.StartsWith(SqlPrefix, StringComparison.OrdinalIgnoreCase) && !package.Equals("Compze.Internals.Sql.Common", StringComparison.OrdinalIgnoreCase))
-         return package[SqlPrefix.Length..];
+      foreach(var prefix in SqlPrefixes)
+         if(package.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !package.Equals(prefix + "Common", StringComparison.OrdinalIgnoreCase))
+            return package[prefix.Length..];
       return EngineByDriver.GetValueOrDefault(package);
    }
 

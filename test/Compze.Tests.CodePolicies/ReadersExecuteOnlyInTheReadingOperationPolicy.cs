@@ -6,9 +6,9 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tests.CodePolicies;
 
-///<summary>Holds Compze's libraries to executing a query's reader in one place: the reading operation of Compze.Internals.Sql.Common's connections,<br/>
-/// <c>ICompzeDbConnection.UseReader</c> and <c>UseReaderAsync</c>, which the pools and every other read go through. A statement runs<br/>
-/// through <c>UseCommand</c>, and reads nothing.</summary>
+///<summary>Holds Compze's libraries to executing no query's reader of their own: every read goes through the reading operation of<br/>
+/// Compze.Internals.Sql.Common's connections, <c>ICompzeDbConnection.UseReader</c> and <c>UseReaderAsync</c>, in the fproj Compze.Internals,<br/>
+/// which polices its own side. A statement runs through <c>UseCommand</c>, and reads nothing.</summary>
 ///<remarks>Why: the reading operation is where a query is timed until its result begins to arrive, apart from however long its caller<br/>
 /// takes to read it, such as a memory image reloading every row; a statement is timed whole. A reader executed inside <c>UseCommand</c><br/>
 /// would be timed through its whole read.</remarks>
@@ -20,18 +20,8 @@ public static class ReadersExecuteOnlyInTheReadingOperationPolicy
    {
       CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
       ExecutionsOfAReaderIn(AppDomain.CurrentDomain.AllCompzeLibraryTypes())
-        .Where(execution => !WhereAReaderMayExecute.Contains(execution.WrittenIn))
         .Select(execution => execution.ToString())
         .Must().SequenceEqual([]);
-   }
-
-   ///<summary>Each member <see cref="WhereAReaderMayExecute"/> names still executes a reader: one renamed or removed leaves no exception<br/>
-   /// behind for another member of its name.</summary>
-   [XF] public static void Each_member_where_a_reader_may_execute_executes_one()
-   {
-      CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
-      var whereReadersExecute = ExecutionsOfAReaderIn(AppDomain.CurrentDomain.AllCompzeLibraryTypes()).Select(execution => execution.WrittenIn).ToHashSet(StringComparer.Ordinal);
-      WhereAReaderMayExecute.Where(member => !whereReadersExecute.Contains(member)).Must().SequenceEqual([]);
    }
 
    ///<summary>What the policy reaches: each way to execute a reader, wherever the compiler puts the code that calls it. Without this, a<br/>
@@ -48,19 +38,6 @@ public static class ReadersExecuteOnlyInTheReadingOperationPolicy
             $"{member}.{nameof(CodeThatExecutesEachKindOfReader.ExecutesAReaderOfADriversCommand)} calls SqlCommand.ExecuteReader()"
          ]);
    }
-
-   ///<summary>The members a reader may execute in, as <see cref="MethodBaseBX"/> names the member a body was written in.</summary>
-   static readonly IReadOnlySet<string> WhereAReaderMayExecute = new HashSet<string>(StringComparer.Ordinal)
-   {
-      //The reading operation itself.
-      "Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseReader",
-      "Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseReaderAsync",
-      //Reads a scalar through a reader, so that a cancellation can interrupt the batch once SQL Server has sent a first result: a statement,
-      //which UseCommand times whole, as it does every scalar.
-      "Compze.Internals.Sql.MicrosoftSql.Commands.SqlCommandBX.ExecuteCancellableScalarAsync",
-      //Compze.Internals.Sql.PostgreSql's command, whose override of how Npgsql executes a reader checks the command, then executes it as Npgsql does.
-      "Compze.Internals.Sql.PostgreSql._private.CompzeNpgsqlCommand.ExecuteDbDataReader"
-   };
 
    ///<summary>The names of a command's methods that execute a reader: <see cref="DbCommand"/>'s, and those a driver's command declares of its<br/>
    /// own, such as SqlClient's <c>BeginExecuteReader</c>.</summary>

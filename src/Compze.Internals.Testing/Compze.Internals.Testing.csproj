@@ -15,12 +15,8 @@
       <PackageReference Include="Compze.Threading.Interprocess" Version="$(CompzeThreadingInterprocessVersion)" />
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
    </ItemGroup>
-   <!-- Compze.Internals.Logging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
-      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
-      <ProjectReference Include="..\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsVersion)" />
    </ItemGroup>
    <!-- Compze.Internals.SystemBX — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">

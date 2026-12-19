@@ -23,6 +23,9 @@
     <CompzeDependencyInjectionVersion>0.69.2-alpha</CompzeDependencyInjectionVersion>
     <!-- mlidbom/Compze.TypeIdentifiers: one version for all its packages, those Compze released last at its own. -->
     <CompzeTypeIdentifiersVersion>0.70.1-alpha</CompzeTypeIdentifiersVersion>
+    <!-- mlidbom/Compze.Internals: one version for the SQL plumbing, the domain database declarations, their testing packages
+         and Logging, those Compze released last at its own. -->
+    <CompzeInternalsVersion>0.74.0-alpha</CompzeInternalsVersion>
   </PropertyGroup>
   <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released
        with, so that a newer release of those raises no floor of Compze's packages; a consumer that upgrades runs them against

@@ -127,13 +127,6 @@
   <Folder Name="/Compze.Internals/">
     <Project Path="src/Compze.Internals.Testing/Compze.Internals.Testing.csproj" />
   </Folder>
-  <Folder Name="/Compze.Internals/Logging/">
-    <Project Path="src/Compze.Internals.Logging.Serilog/Compze.Internals.Logging.Serilog.csproj" />
-    <Project Path="src/Compze.Internals.Logging/Compze.Internals.Logging.csproj" />
-  </Folder>
-  <Folder Name="/Compze.Internals/Logging/Specifications/">
-    <Project Path="test/Compze.Internals.Logging.Specifications/Compze.Internals.Logging.Specifications.csproj" />
-  </Folder>
   <Folder Name="/Compze.Internals/Serialization/">
     <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
     <Project Path="src/Compze.Serialization.SystemTextJson.Testing/Compze.Serialization.SystemTextJson.Testing.csproj" />
@@ -142,22 +135,6 @@
     <Project Path="test/Compze.Serialization.SystemTextJson.InternalSpecifications/Compze.Serialization.SystemTextJson.InternalSpecifications.csproj" />
     <Project Path="test/Compze.Serialization.SystemTextJson.Testing.Specifications/Compze.Serialization.SystemTextJson.Testing.Specifications.csproj" />
     <Project Path="test/Compze.StoredFormats.Specifications/Compze.StoredFormats.Specifications.csproj" />
-  </Folder>
-  <Folder Name="/Compze.Internals/Sql/">
-    <Project Path="src/Compze.Internals.Sql.Common/Compze.Internals.Sql.Common.csproj" />
-    <Project Path="src/Compze.Sql.Testing/Compze.Sql.Testing.csproj" />
-    <Project Path="src/Compze.Internals.Sql.MicrosoftSql/Compze.Internals.Sql.MicrosoftSql.csproj" />
-    <Project Path="src/Compze.Sql.MicrosoftSql.Testing/Compze.Sql.MicrosoftSql.Testing.csproj" />
-    <Project Path="src/Compze.Sql.MicrosoftSql/Compze.Sql.MicrosoftSql.csproj" />
-    <Project Path="src/Compze.Internals.Sql.MySql/Compze.Internals.Sql.MySql.csproj" />
-    <Project Path="src/Compze.Sql.MySql.Testing/Compze.Sql.MySql.Testing.csproj" />
-    <Project Path="src/Compze.Sql.MySql/Compze.Sql.MySql.csproj" />
-    <Project Path="src/Compze.Internals.Sql.PostgreSql/Compze.Internals.Sql.PostgreSql.csproj" />
-    <Project Path="src/Compze.Sql.PostgreSql.Testing/Compze.Sql.PostgreSql.Testing.csproj" />
-    <Project Path="src/Compze.Sql.PostgreSql/Compze.Sql.PostgreSql.csproj" />
-  </Folder>
-  <Folder Name="/Compze.Internals/Sql/Specifications/">
-    <Project Path="test/Compze.Sql.InternalSpecifications/Compze.Sql.InternalSpecifications.csproj" />
   </Folder>
   <Folder Name="/Compze.Internals/SystemBX/">
     <Project Path="src/Compze.Internals.SystemBX/Compze.Internals.SystemBX.csproj" />
