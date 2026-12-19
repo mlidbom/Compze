@@ -12,6 +12,8 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -37,7 +39,7 @@ public class Given_a_memory_image_state_store_holding_a_committed_vocab : Univer
       InUnitOfWork(updater => StoredVocab.Create(updater, _committedVocab, "taberu"));
    }
 
-   protected override async Task DisposeAsyncInternal() => await _store.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _store.StopTheEngineAndDisposeAsync();
 
    ITaggregateStoreReader Reader => _store.RootResolver.Resolve<ITaggregateStoreReader>();
 

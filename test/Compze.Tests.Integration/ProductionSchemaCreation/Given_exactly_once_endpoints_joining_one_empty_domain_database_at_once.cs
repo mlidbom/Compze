@@ -1,5 +1,4 @@
 using Compze.Abstractions;
-using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
@@ -14,6 +13,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Sql.Testing;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

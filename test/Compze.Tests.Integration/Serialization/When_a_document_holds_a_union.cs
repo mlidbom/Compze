@@ -7,6 +7,7 @@ using Compze.Tests.Common;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Sql.DocumentDb;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Serialization;
 

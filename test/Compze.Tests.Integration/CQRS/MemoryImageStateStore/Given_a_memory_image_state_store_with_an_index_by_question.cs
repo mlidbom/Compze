@@ -12,6 +12,8 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -61,7 +63,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
       return result;
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    public class after_three_units_of_work_each_add_a_vocab_with_the_same_question : Given_a_memory_image_state_store_with_an_index_by_question
    {

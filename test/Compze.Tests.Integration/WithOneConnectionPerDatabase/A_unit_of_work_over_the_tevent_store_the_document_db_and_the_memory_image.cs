@@ -17,6 +17,8 @@ using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using static Compze.Must.MustActions;
 using Dog = Compze.Tests.Common.Sql.DocumentDb.Dog;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -51,7 +53,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
    /// memory image hasn't loaded yet.</summary>
    async Task StartTheApplicationAgainAsync()
    {
-      if(_theApplication != null) await _theApplication.DisposeAsync();
+      if(_theApplication != null) await _theApplication.StopTheEngineAndDisposeAsync();
       _theApplication = _composition.CloneAndBuild();
    }
 
@@ -73,7 +75,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_theApplication != null) await _theApplication.DisposeAsync();
+      if(_theApplication != null) await _theApplication.StopTheEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 
@@ -114,7 +116,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
          {
             SaveTheDogAddTheUserAndAddTheVocab(unitOfWork);
             unitOfWork.Resolve<AsyncOnly>();
-         })).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("ExecuteUnitOfWorkAsync");
+         })).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(nameof(AsyncOnly));
 
          WhatTheStoresHold().Must().Be(((string?)null, (string?)null, (string?)null));
       }
@@ -212,7 +214,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
 
          protected override async Task DisposeAsyncInternal()
          {
-            await _anotherStart.DisposeAsync();
+            await _anotherStart.StopTheEngineAndDisposeAsync();
             await base.DisposeAsyncInternal();
          }
 

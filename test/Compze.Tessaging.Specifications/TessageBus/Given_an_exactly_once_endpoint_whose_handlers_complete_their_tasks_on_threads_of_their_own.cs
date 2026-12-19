@@ -1,4 +1,3 @@
-using Compze.Threading.Tasks;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -12,6 +11,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

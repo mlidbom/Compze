@@ -1,5 +1,4 @@
 using Compze.Abstractions;
-using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
@@ -10,6 +9,7 @@ using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Teventive.TaggregateStores;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -41,7 +41,7 @@ public class Given_a_tevent_store_whose_participation_handler_changes_a_new_user
       _userRegistered = _container.ExecuteUnitOfWork(unitOfWork => User.Register(unitOfWork.TaggregateStoreUpdater(), "registered@example.com", "password", _userId));
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    [PCT] public void the_handler_got_the_very_user_being_registered() => _userTheHandlerGot.Must().ReferenceEqual(_userRegistered);
 

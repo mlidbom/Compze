@@ -5,6 +5,7 @@ using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging.TessageTypes;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Typermedia._private;
 

@@ -46,19 +46,15 @@
    <ItemGroup>
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
+   </ItemGroup>
    <!-- Compze.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
       <PackageReference Include="Compze.Abstractions" Version="*-*" />
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
       <ProjectReference Include="..\Compze.Abstractions\Compze.Abstractions.csproj" />
-   </ItemGroup>
-   <!-- Compze.DependencyInjection — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-      <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-      <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
    </ItemGroup>
    <!-- Compze.Internals.SystemBX — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
@@ -80,5 +76,12 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true'">
       <ProjectReference Include="..\Compze.TypeIdentifiers\Compze.TypeIdentifiers.csproj" />
+   </ItemGroup>
+   <!-- Compze.UnitOfWork — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_UnitOfWork)' == 'true'">
+      <PackageReference Include="Compze.UnitOfWork" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_UnitOfWork)' != 'true'">
+      <ProjectReference Include="..\Compze.UnitOfWork\Compze.UnitOfWork.csproj" />
    </ItemGroup>
 </Project>

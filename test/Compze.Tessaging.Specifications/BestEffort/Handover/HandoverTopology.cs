@@ -10,6 +10,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Typermedia;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.Matrix;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.BestEffort.Handover;
 

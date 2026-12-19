@@ -11,6 +11,8 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -41,7 +43,7 @@ public class Given_a_memory_image_state_store_whose_index_key_function_reads_mor
 
    IReadOnlyList<EntityId> IdsFiledUnder(string key) => [.._container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>().Lookup(key).Select(it => it.Id)];
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    public class when_the_prefix_changes_and_a_unit_of_work_then_changes_the_vocab : Given_a_memory_image_state_store_whose_index_key_function_reads_more_than_the_vocabs_state
    {

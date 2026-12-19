@@ -14,6 +14,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Serialization;
 

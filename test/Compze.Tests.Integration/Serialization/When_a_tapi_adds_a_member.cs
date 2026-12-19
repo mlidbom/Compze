@@ -12,6 +12,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 using static Compze.Tests.Integration.Serialization.RunTapi;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Serialization;
 

@@ -1,6 +1,6 @@
-using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 

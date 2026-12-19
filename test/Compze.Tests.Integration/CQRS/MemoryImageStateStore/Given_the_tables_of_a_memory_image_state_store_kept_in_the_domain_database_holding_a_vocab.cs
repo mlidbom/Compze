@@ -20,6 +20,8 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -86,7 +88,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
    protected async Task DisposeTheMemoryImageAsync(IDependencyInjectionContainer memoryImage)
    {
       _memoryImages.Remove(memoryImage);
-      await memoryImage.DisposeAsync();
+      await memoryImage.StopTheEngineAndDisposeAsync();
    }
 
    protected IReservedDatabase TheDatabase => _composition.Resolve<IDbPool>().DatabaseFor(DomainDatabase);
@@ -115,8 +117,8 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var memoryImage in _memoryImages) await memoryImage.DisposeAsync();
-      await _theBatches.DisposeAsync();
+      foreach(var memoryImage in _memoryImages) await memoryImage.StopTheEngineAndDisposeAsync();
+      await _theBatches.StopTheEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 

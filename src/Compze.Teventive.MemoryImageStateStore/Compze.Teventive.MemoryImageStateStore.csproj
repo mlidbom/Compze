@@ -19,6 +19,9 @@
       <PackageReference Include="Compze.Threading.Interprocess" Version="$(CompzeThreadingInterprocessVersion)" />
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
+   </ItemGroup>
    <!-- Compze.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
       <PackageReference Include="Compze.Abstractions" Version="*-*" />
@@ -26,12 +29,12 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
       <ProjectReference Include="..\Compze.Abstractions\Compze.Abstractions.csproj" />
    </ItemGroup>
-   <!-- Compze.DependencyInjection — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-      <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
+   <!-- Compze.Internals.Logging — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
+      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
    </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-      <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
    </ItemGroup>
    <!-- Compze.Internals.SystemBX — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">

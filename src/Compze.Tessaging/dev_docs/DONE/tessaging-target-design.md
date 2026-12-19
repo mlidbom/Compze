@@ -139,7 +139,7 @@ Application code never touches the engine directly; it injects the doors:
   tueries and tommands in the caller's session, or independently.
 
 The UnitOfWork/Independent axis is the
-[the unit of work](../../../../src/Compze.DependencyInjection/dev_docs/unit-of-work.md): the prefix
+[the unit of work](../../../../src/Compze.UnitOfWork/dev_docs/unit-of-work.md): the prefix
 names the weakest context the whole surface requires, and Independent doors assert no ambient transaction.
 
 Every published tevent gets in-boundary participation — delivery to this engine's subscribed handlers,

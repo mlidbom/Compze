@@ -25,7 +25,7 @@ public class When_navigating_a_TryGetDocument_tuery : UniversalTestBase
 
    IIndependentLocalTypermediaNavigator Navigator => _container.RootResolver.Resolve<IIndependentLocalTypermediaNavigator>();
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    [PCT] public void a_stored_document_is_returned_as_Some_with_its_data()
    {

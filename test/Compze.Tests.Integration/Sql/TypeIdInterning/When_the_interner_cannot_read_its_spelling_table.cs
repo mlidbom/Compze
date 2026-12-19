@@ -11,10 +11,8 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.Interning;
-using Microsoft.Data.SqlClient;
-using MySqlConnector;
-using Npgsql;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Sql.TypeIdInterning;
 

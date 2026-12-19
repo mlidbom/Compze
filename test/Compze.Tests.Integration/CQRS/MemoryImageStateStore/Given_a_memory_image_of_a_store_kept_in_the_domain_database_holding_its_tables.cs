@@ -21,6 +21,8 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -78,8 +80,17 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
    ///<summary>Disposes the first memory image, as its process does as it ends, which releases the tables.</summary>
    protected async Task DisposeTheFirstAsync()
    {
-      await TheFirst.DisposeAsync();
+      await TheFirst.StopTheEngineAndDisposeAsync();
       _theFirstIsDisposed = true;
+   }
+
+   ///<summary>Disposes the first memory image while a unit of work of it still runs, as a host whose stop of the engine timed out<br/>
+   /// disposes its container: the engine, which hasn't stopped, refuses, and the container disposes the store, which releases the<br/>
+   /// tables, all the same.</summary>
+   protected async Task DisposeTheFirstWhileItsEngineRunsAsync()
+   {
+      _theFirstIsDisposed = true;
+      (await InvokingAsync(() => TheFirst.DisposeAsync().AsTask()).Must().ThrowAsync<Exception>()).Which.ToString().Must().Contain("was disposed before it had stopped");
    }
 
    protected static string TheHolderAsItRecordsItself => $"held for the memory image state store kept in the domain database's tables, by process {Environment.ProcessId} (";
@@ -89,8 +100,8 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
 
    protected override async Task DisposeAsyncInternal()
    {
-      await TheSecond.DisposeAsync();
-      if(!_theFirstIsDisposed) await TheFirst.DisposeAsync();
+      await TheSecond.StopTheEngineAndDisposeAsync();
+      if(!_theFirstIsDisposed) await TheFirst.StopTheEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 
@@ -169,10 +180,12 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
            .Must().Throw<TransactionAbortedException>().Which.ToString().Must().Contain("lost its lock");
          Invoking(() => TheFirst.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage())
            .Must().Throw<Exception>().Which.ToString().Must().Contain("lost its lock");
-         await TheSecond.DisposeAsync();
-         await using var fresh = _composition.CloneAndBuild();
-         ReaderOf(fresh).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
-         ReaderOf(fresh).TryGet<StoredVocab>(otherId, out _).Must().BeFalse();
+         await TheSecond.StopTheEngineAndDisposeAsync();
+         await _composition.CloneAndBuild().UseThenStopTheEngineAndDisposeAsync(fresh =>
+         {
+            ReaderOf(fresh).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
+            ReaderOf(fresh).TryGet<StoredVocab>(otherId, out _).Must().BeFalse();
+         });
       }
    }
 
@@ -211,7 +224,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
       }
 
       ///<summary>A unit of work of the first changes the vocab's meaning, and the first is disposed before the unit of work commits, as a host<br/>
-      /// may dispose its container while work still runs. The second then holds the tables, and a unit of work of it changes the meaning too,<br/>
+      /// whose stop of the engine timed out disposes its container while work still runs. The second then holds the tables, and a unit of work of it changes the meaning too,<br/>
       /// before the first's unit of work commits.</summary>
       public class and_a_unit_of_work_of_the_first_changing_the_vocab_commits_after_the_first_is_disposed_and_the_second_has_changed_it : and_the_second_is_declared_to_wait_for_nothing
       {
@@ -224,7 +237,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
             _theFirstsCommitFailure = (await InvokingAsync(() => TheFirst.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
             {
                (await unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdateAsync<StoredVocab>(VocabId)).ChangeMeaning("to eat");
-               await DisposeTheFirstAsync();
+               await DisposeTheFirstWhileItsEngineRunsAsync();
                TransactionScopeBX.SuppressAmbient(() => InUnitOfWorkOf(TheSecond, theSeconds => theSeconds.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to drink")));
             })).Must().ThrowAsync<TransactionAbortedException>()).Which;
             _aReloadOfTheSecond = TheSecond.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();

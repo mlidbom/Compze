@@ -6,6 +6,7 @@ using Compze.Tests.Integration.Sql.DocumentDb;
 using Compze.TypeIdentifiers;
 using static Compze.Must.MustActions;
 using static Compze.Tests.Integration.Serialization.RunTapi;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Serialization;
 

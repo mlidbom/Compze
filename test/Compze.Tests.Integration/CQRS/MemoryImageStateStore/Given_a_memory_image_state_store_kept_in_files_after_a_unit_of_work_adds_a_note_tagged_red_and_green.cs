@@ -11,6 +11,8 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -48,7 +50,7 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
    async Task StartAnotherStoreAsync()
    {
       _containers.Remove(_store);
-      await _store.DisposeAsync();
+      await _store.StopTheEngineAndDisposeAsync();
       _store = StartAStore();
    }
 
@@ -66,7 +68,7 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var container in _containers) await container.DisposeAsync();
+      foreach(var container in _containers) await container.StopTheEngineAndDisposeAsync();
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 

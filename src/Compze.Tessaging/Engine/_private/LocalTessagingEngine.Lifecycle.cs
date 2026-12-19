@@ -1,10 +1,10 @@
 using Compze.Contracts;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Threading;
 using Compze.Threading.Tasks;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine._private;
 
@@ -79,12 +79,16 @@ sealed partial class LocalTessagingEngine
       finally { await force.DisposeAsync().caf(); }
    }
 
-   ///<summary>The unit of work a disposal runs in, if any, as when its owner disposes a container or an endpoint while that work still<br/>
-   /// runs: a stop the disposal starts can't wait for it, since it ends only after the disposal. If it has published or sent through<br/>
+   ///<summary>The unit of work an endpoint's disposal runs in, if any, as when its owner disposes it while that work still runs: a<br/>
+   /// stop the disposal starts can't wait for it, since it ends only after the disposal. If it has published or sent through<br/>
    /// the engine, its commit is refused (<see cref="RefusalOfTheCommitOfTheUnitOfWorkTheStopRunsIn"/>), so it rolls back: nothing<br/>
    /// commits through the engine after its stop has begun.</summary>
    UnitOfWorkId? TheUnitOfWorkTheDisposalRunsIn()
    {
+      //refactor: since a plain container's disposal no longer starts the engine's stop, the only disposal that does is an endpoint's,
+      //   and Endpoint.DisposeWithinStopTimeoutAsync first asserts that the unit of work it runs in hasn't published or sent through the
+      //   engine. So RefusalOfTheCommitOfTheUnitOfWorkTheStopRunsIn looks unreachable, and the stop's exclusion of the unit of work it
+      //   runs in, in AdmissionOfUnitsOfWork.CloseAsync and TeventObservationDispatcher.StopAsync, may be too. Verify, and remove them.
       var unitOfWork = UnitOfWorkId.OfTheAmbientTransaction();
       if(Admission.HasAdmitted(unitOfWork)) new RefusalOfTheCommitOfTheUnitOfWorkTheStopRunsIn(WhatItsStopStops).EnsureEnlistedInAnyAmbientTransaction();
       return unitOfWork;
@@ -147,8 +151,26 @@ sealed partial class LocalTessagingEngine
    ///<summary>The fatal failures reported after the stop surfaced those before it, which only a disposal reports.</summary>
    internal IEnumerable<Exception> FatalFailuresTheStopDidNotSurface => _fatalFailures.Reported.Skip(_fatalFailuresSurfacedByStopping);
 
-   ///<summary>Disposed by its container: it no longer stops on a fatal failure.</summary>
-   public void Dispose() => _disposed.TrySetResult();
+   ///<summary>Disposed by its container: it no longer stops on a fatal failure. Its observers run in scopes of the container, so it<br/>
+   /// must have stopped first: else it throws an <see cref="InvalidOperationException"/>. The hand-over a stop runs disposes the<br/>
+   /// endpoint's container within the stop, once the stop's phases have ended. In a plain container, it then throws what only a<br/>
+   /// disposal reports of the stop: an endpoint's own disposal reports that. Disposing it again does nothing, as when a container<br/>
+   /// tracks it once for each service type it serves.</summary>
+   public void Dispose()
+   {
+      if(!_disposed.TrySetResult()) return;
+      State.Assert(StoppingFinished.IsCompleted || HasAHandOverBegun,
+                   $"{WhatItsStopStops} was disposed before it had stopped: its observers run in scopes of its container, which can't begin them once its disposal has begun. Stop it first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}, then dispose its container.");
+      if(_wire == null) ThrowWhatOnlyDisposalReportsOfTheStop();
+   }
+
+   void ThrowWhatOnlyDisposalReportsOfTheStop()
+   {
+      var failures = new FailureGatherer();
+      failures.Add(WhatOnlyDisposalReportsOfTheStop());
+      failures.Add(FatalFailuresTheStopDidNotSurface);
+      failures.ThrowIfAny($"{WhatItsStopStops} was disposed with several failures of its stop that no other call reported.");
+   }
 
    ///<summary>Refuses the commit of the unit of work a disposal's stop runs in, which has published or sent through the engine: it is<br/>
    /// enlisted in that unit of work's transaction, whose commit asks it, before the transaction's databases commit, whether the<br/>

@@ -6,6 +6,7 @@ using Compze.Threading.Tasks;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.TessageTypes;
 using JetBrains.Annotations;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Typermedia._private;
 

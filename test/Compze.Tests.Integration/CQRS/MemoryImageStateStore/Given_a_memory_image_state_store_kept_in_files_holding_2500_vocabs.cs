@@ -14,6 +14,8 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -118,7 +120,7 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
 
    void Reload() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
-   protected override async Task DisposeAsyncInternal() => await _store.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _store.StopTheEngineAndDisposeAsync();
 
    public class loading_on_four_threads : Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs
    {

@@ -16,6 +16,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -47,7 +48,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_container != null) await _container.DisposeAsync();
+      if(_container != null) await _container.StopTheEngineAndDisposeAsync();
    }
 
    ITaggregateStoreReader Reader => Container.RootResolver.Resolve<ITaggregateStoreReader>();

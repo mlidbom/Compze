@@ -4,12 +4,8 @@
       <Description>Dependency-injection composition for Compze.TypeIdentifiers: each component declares which assemblies' type mappings it requires, and the container composes one immutable ITypeMap from every declaration. Keeps the type-identity core itself dependency-free.</Description>
       <PackageTags>type-identity;type-mapping;dependency-injection;composition</PackageTags>
    </PropertyGroup>
-   <!-- Compze.DependencyInjection — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-      <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-      <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+   <ItemGroup>
+      <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
    <!-- Compze.TypeIdentifiers — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' == 'true'">

@@ -13,6 +13,8 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
@@ -90,7 +92,7 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _container.DisposeAsync();
+      await _container.StopTheEngineAndDisposeAsync();
       _folder.Delete(recursive: true);
    }
 }

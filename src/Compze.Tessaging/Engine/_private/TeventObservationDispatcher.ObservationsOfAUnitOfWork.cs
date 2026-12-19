@@ -1,7 +1,7 @@
 using Compze.Contracts;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging._private.CommitOrder;
 using Compze.Tessaging.TessageTypes;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine._private;
 

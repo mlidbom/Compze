@@ -17,6 +17,8 @@ using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -63,16 +65,25 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
    ///<summary>Disposes the first memory image, as its process does as it ends, which releases the folder.</summary>
    protected async Task DisposeTheFirstAsync()
    {
-      await TheFirst.DisposeAsync();
+      await TheFirst.StopTheEngineAndDisposeAsync();
       _theFirstIsDisposed = true;
+   }
+
+   ///<summary>Disposes the first memory image while a unit of work of it still runs, as a host whose stop of the engine timed out<br/>
+   /// disposes its container: the engine, which hasn't stopped, refuses, and the container disposes the store, which releases the<br/>
+   /// folder, all the same.</summary>
+   protected async Task DisposeTheFirstWhileItsEngineRunsAsync()
+   {
+      _theFirstIsDisposed = true;
+      (await InvokingAsync(() => TheFirst.DisposeAsync().AsTask()).Must().ThrowAsync<Exception>()).Which.ToString().Must().Contain("was disposed before it had stopped");
    }
 
    protected string TheHolderAsItRecordsItself => $"held for the memory image state store kept in {Folder}, by process {Environment.ProcessId} (";
 
    protected override async Task DisposeAsyncInternal()
    {
-      await TheSecond.DisposeAsync();
-      if(!_theFirstIsDisposed) await TheFirst.DisposeAsync();
+      await TheSecond.StopTheEngineAndDisposeAsync();
+      if(!_theFirstIsDisposed) await TheFirst.StopTheEngineAndDisposeAsync();
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 
@@ -108,7 +119,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
       }
 
       ///<summary>A unit of work of the first changes the vocab's meaning, and the first is disposed before the unit of work commits, as a host<br/>
-      /// may dispose its container while work still runs. The second then holds the folder, and a unit of work of it changes the meaning too,<br/>
+      /// whose stop of the engine timed out disposes its container while work still runs. The second then holds the folder, and a unit of work of it changes the meaning too,<br/>
       /// before the first's unit of work commits.</summary>
       public class and_a_unit_of_work_of_the_first_changing_the_vocab_commits_after_the_first_is_disposed_and_the_second_has_changed_it : and_the_second_is_declared_to_wait_for_nothing
       {
@@ -121,7 +132,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
             _theFirstsCommitFailure = (await InvokingAsync(() => TheFirst.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
             {
                (await unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdateAsync<StoredVocab>(VocabId)).ChangeMeaning("to eat");
-               await DisposeTheFirstAsync();
+               await DisposeTheFirstWhileItsEngineRunsAsync();
                TransactionScopeBX.SuppressAmbient(() => InUnitOfWorkOf(TheSecond, theSeconds => theSeconds.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to drink")));
             })).Must().ThrowAsync<TransactionAbortedException>()).Which;
             _aReloadOfTheSecond = TheSecond.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();

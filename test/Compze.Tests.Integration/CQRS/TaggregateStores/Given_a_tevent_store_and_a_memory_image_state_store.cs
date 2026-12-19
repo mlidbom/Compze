@@ -15,6 +15,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -42,7 +43,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)).Taggregate(dependencies => new TestTaggregate(dependencies)),
                                                              databaseName: TheDatabase);
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    ITaggregateStoreReader Reader => _container.RootResolver.Resolve<ITaggregateStoreReader>();
 

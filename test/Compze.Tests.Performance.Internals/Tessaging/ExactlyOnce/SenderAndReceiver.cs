@@ -9,6 +9,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Threading;
 using Compze.Threading.Testing;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce;
 

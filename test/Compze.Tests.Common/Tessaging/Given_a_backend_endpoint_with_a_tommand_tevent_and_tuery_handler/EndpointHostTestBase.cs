@@ -3,18 +3,17 @@ using System.Collections.Concurrent;
 using Compze.DependencyInjection;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
-using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Hosting.Testing;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemBX.LinqBX;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tests.Infrastructure;
-using Compze.Teventive.TeventStore.Typermedia;
 using Compze.Underscore;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.Tessaging.Typermedia;
+using Compze.UnitOfWork;
 
 // ReSharper disable ClassNeverInstantiated.Global
 

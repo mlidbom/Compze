@@ -17,6 +17,7 @@ using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Endpoints;
 

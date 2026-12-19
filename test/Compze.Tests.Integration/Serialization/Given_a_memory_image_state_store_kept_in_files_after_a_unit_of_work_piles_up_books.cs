@@ -3,7 +3,6 @@ using System.Collections.ObjectModel;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Engine.Wiring;
@@ -12,9 +11,10 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.XUnit;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -57,7 +57,7 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _store.DisposeAsync();
+      await _store.StopTheEngineAndDisposeAsync();
       _folder.Dispose();
    }
 
@@ -163,7 +163,7 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await _store.DisposeAsync();
+         await _store.StopTheEngineAndDisposeAsync();
          _store = StartAStore();
       }
 

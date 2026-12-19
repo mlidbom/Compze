@@ -1,5 +1,5 @@
-using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageTypes;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.TessageBus;
 

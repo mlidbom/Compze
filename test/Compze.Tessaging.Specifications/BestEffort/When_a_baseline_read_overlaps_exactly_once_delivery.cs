@@ -13,6 +13,7 @@ using Compze.Tessaging.Specifications.ExactlyOnce;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 

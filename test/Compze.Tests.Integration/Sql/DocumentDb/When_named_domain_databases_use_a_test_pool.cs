@@ -13,6 +13,7 @@ using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Sql.DocumentDb;
 

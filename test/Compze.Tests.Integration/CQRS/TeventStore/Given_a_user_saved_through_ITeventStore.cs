@@ -5,7 +5,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Teventive;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore;
 using Compze.Teventive.TeventStore.Abstractions;
@@ -14,6 +13,7 @@ using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -35,7 +35,7 @@ public class Given_a_user_saved_through_ITeventStore : UniversalTestBase
       SaveTheUsersNewTeventsThroughITeventStore();
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    ///<summary>Saves the tevents the user has published since the last save, in a transaction that doesn't read the user.</summary>
    void SaveTheUsersNewTeventsThroughITeventStore() =>

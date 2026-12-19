@@ -1,7 +1,6 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.DocumentDb;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tests.Common;
@@ -12,6 +11,7 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
 using Xunit;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -40,7 +40,7 @@ public class The_document_db : UniversalTestBase
       CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "registered@example.com", "password", _userId);
    });
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    string NameOfTheDogASynchronousReadGets() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Dog>(_dog.Id).Name));

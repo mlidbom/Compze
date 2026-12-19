@@ -11,6 +11,7 @@ using Compze.Tests.Common.Tessaging.Given_a_backend_endpoint_with_a_tommand_teve
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 // ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

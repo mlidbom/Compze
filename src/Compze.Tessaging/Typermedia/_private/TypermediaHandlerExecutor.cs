@@ -6,6 +6,7 @@ using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading.Tasks;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Typermedia._private;
 

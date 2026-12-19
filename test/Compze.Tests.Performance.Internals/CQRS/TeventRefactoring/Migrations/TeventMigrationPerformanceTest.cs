@@ -17,6 +17,8 @@ using Compze.Internals.SystemBX.LinqBX;
 using Compze.Contracts;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations.Tevents;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Performance.Internals.CQRS.TeventRefactoring.Migrations;
 
@@ -50,7 +52,7 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
    protected override async Task DisposeAsyncInternal()
    {
       if(_container != null)
-         await _container.DisposeAsync();
+         await _container.StopTheEngineAndDisposeAsync();
    }
 
    async Task AssertUncachedAndCachedTaggregateLoadTimes(TimeSpan maxUncachedLoadTime, TimeSpan maxCachedLoadTime, IReadOnlyList<ITeventMigration> migrations)
@@ -63,22 +65,22 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
          description: "Uncached loading",
          maxTotal: maxUncachedLoadTime,
          setup: () => clonedContainer = _container!.CloneAndBuild(),
-         tearDownAsync: async Task () => await clonedContainer._assert().NotNull().DisposeAsync(),
+         tearDownAsync: async Task () => await clonedContainer._assert().NotNull().StopTheEngineAndDisposeAsync(),
          action: () =>
          {
             LoadWithClonedContainer(clonedContainer!);
             return Task.CompletedTask;
          });
 
-      await using(clonedContainer = _container!.CloneAndBuild())
+      await _container!.CloneAndBuild().UseThenStopTheEngineAndDisposeAsync(cachingContainer =>
       {
-         LoadWithClonedContainer(clonedContainer); //Warm up cache
+         LoadWithClonedContainer(cachingContainer); //Warm up cache
 
          TimeAsserter.Execute(
             description: "Cached loading",
             maxTotal: maxCachedLoadTime,
-            action: () => LoadWithClonedContainer(clonedContainer));
-      }
+            action: () => LoadWithClonedContainer(cachingContainer));
+      });
 
       return;
 

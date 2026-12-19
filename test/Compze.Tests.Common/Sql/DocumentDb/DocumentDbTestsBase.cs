@@ -7,6 +7,7 @@ using Compze.Tests.Infrastructure;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using JetBrains.Annotations;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Common.Sql.DocumentDb;
 
@@ -22,7 +23,7 @@ public abstract class DocumentDbTestsBase : UniversalTestBase
 
    protected IDependencyInjectionContainer Container { get; }
 
-   protected override async Task DisposeAsyncInternal() => await Container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await Container.StopTheEngineAndDisposeAsync();
 
 
    protected void UseInTransactionalScope([InstantHandle] Action<IDocumentDbReader, IDocumentDbUpdater> useSession) =>

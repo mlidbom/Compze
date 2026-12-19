@@ -11,6 +11,8 @@ using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Routing;
 using JetBrains.Annotations;
+using Compze.UnitOfWork;
+using Compze.UnitOfWork._internal;
 
 namespace Compze.Tessaging.TessageBus._private;
 

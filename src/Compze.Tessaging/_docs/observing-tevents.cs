@@ -7,6 +7,7 @@ using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Documentation.DeclaringTessageTypes;
+using Compze.UnitOfWork;
 
 #pragma warning disable // Documentation example code: deliberately illustrative, not production code.
 

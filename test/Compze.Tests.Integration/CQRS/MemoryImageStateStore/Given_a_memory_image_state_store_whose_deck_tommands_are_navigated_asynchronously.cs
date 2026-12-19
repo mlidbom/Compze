@@ -11,6 +11,8 @@ using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -53,7 +55,7 @@ public class Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_
 
    protected int CardsOfTheDeck => _container.RootResolver.Resolve<ITaggregateStoreReader>().Get<StoredDeck>(DeckId).Cards.InCreationOrder.Count;
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    public class after_one_tommand_whose_handler_awaits_while_it_holds_the_deck_adds_a_card : Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_asynchronously
    {

@@ -13,6 +13,7 @@ using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using JetBrains.Annotations;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -32,7 +33,7 @@ public class When_a_users_email_change_is_read_back_from_the_tevent_stores_datab
       _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Create<UserChangingItsEmailWithAnyTevent>().Register("registered@example.com", "password", _userId));
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    ///<summary>The user's email as read back from the database, after a unit of work changes it with <paramref name="emailChange"/>.</summary>
    string TheEmailReadBackAfter(UserTevent emailChange)

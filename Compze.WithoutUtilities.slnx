@@ -22,6 +22,7 @@
     <Project Path="src/Compze.Teventive.TeventStore.Abstractions/Compze.Teventive.TeventStore.Abstractions.csproj" />
     <Project Path="src/Compze.Teventive.TeventStore/Compze.Teventive.TeventStore.csproj" />
     <Project Path="src/Compze.Tessaging/Compze.Tessaging.csproj" />
+    <Project Path="src/Compze.UnitOfWork/Compze.UnitOfWork.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="test/Compze.Tests.CodePolicies/Compze.Tests.CodePolicies.csproj" />

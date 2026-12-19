@@ -1,4 +1,3 @@
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Abstractions;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Microsoft.Extensions.Time.Testing;
@@ -12,6 +11,9 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations.Tevents;
 using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
+using Compze.UnitOfWork;
+using Compze.DependencyInjection.Abstractions;
+using Compze.Tests.Common.Wiring;
 
 // ReSharper disable AccessToDisposedClosure
 // ReSharper disable AccessToModifiedClosure
@@ -256,7 +258,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       var emptyMigrationsArray = Array.Empty<ITeventMigration>();
       IReadOnlyList<ITeventMigration> migrations = emptyMigrationsArray;
 
-      List<IAsyncDisposable> toDispose = [];
+      List<IDependencyInjectionContainer> toDispose = [];
       try
       {
          var container = CreateContainerForTeventStoreType(() => migrations, new FakeTimeProvider());
@@ -314,7 +316,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.DisposeAsync().AsTask()));
+         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
       }
    }
 
@@ -324,7 +326,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       var emptyMigrationsArray = Array.Empty<ITeventMigration>();
       IReadOnlyList<ITeventMigration> migrations = emptyMigrationsArray;
 
-      List<IAsyncDisposable> toDispose = [];
+      List<IDependencyInjectionContainer> toDispose = [];
       try
       {
          var container = CreateContainerForTeventStoreType(() => migrations, new FakeTimeProvider());
@@ -389,7 +391,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.DisposeAsync().AsTask()));
+         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
       }
    }
 
@@ -398,7 +400,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
    {
       IReadOnlyList<ITeventMigration> migrations = [];
 
-      List<IAsyncDisposable> toDispose = [];
+      List<IDependencyInjectionContainer> toDispose = [];
       try
       {
          var container = CreateContainerForTeventStoreType(() => migrations, new FakeTimeProvider());
@@ -432,7 +434,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.DisposeAsync().AsTask()));
+         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
       }
    }
 
@@ -443,7 +445,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       var secondMigration = EnumerableBX.Create(Before<E1>.Insert<E3>()).ToArray();
       IReadOnlyList<ITeventMigration> migrations = new List<ITeventMigration>();
 
-      List<IAsyncDisposable> toDispose = [];
+      List<IDependencyInjectionContainer> toDispose = [];
       try
       {
          var container = CreateContainerForTeventStoreType(() => migrations, new FakeTimeProvider());
@@ -474,7 +476,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.DisposeAsync().AsTask()));
+         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
       }
    }
 
@@ -485,7 +487,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       var secondMigration = EnumerableBX.Create(After<E1>.Insert<E3>()).ToArray();
       IReadOnlyList<ITeventMigration> migrations = new List<ITeventMigration>();
 
-      List<IAsyncDisposable> toDispose = [];
+      List<IDependencyInjectionContainer> toDispose = [];
       try
       {
          var container = CreateContainerForTeventStoreType(() => migrations, new FakeTimeProvider());
@@ -516,7 +518,7 @@ public class TeventMigrationTest : TeventMigrationTestBase
       }
       finally
       {
-         await Task.WhenAll(toDispose.Select(it => it.DisposeAsync().AsTask()));
+         await Task.WhenAll(toDispose.Select(it => it.StopTheEngineAndDisposeAsync()));
       }
    }
 
@@ -537,29 +539,32 @@ public class TeventMigrationTest : TeventMigrationTestBase
       IReadOnlyList<ITeventMigration> migrations = new List<ITeventMigration>();
 
       // ReSharper disable once AccessToModifiedClosure this is exactly what we wish to achieve here...
-      var container = CreateContainerForTeventStoreType(() => migrations, new FakeTimeProvider());
-      await using var locator = container;
+      await using var container = CreateContainerForTeventStoreType(() => migrations, new FakeTimeProvider());
+      await using var otherProcessContainer = container.CloneAndBuild();
+      try
+      {
+         var id = EntityId.New();
 
-      var otherProcessContainer = container.CloneAndBuild();
-      await using var processContainer = otherProcessContainer;
+         otherProcessContainer.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableBX.OfTypes<Ec1, E1, E2, E3, E4>()));
+         migrations = actualMigrations;
+         otherProcessContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id));
 
-      var id = EntityId.New();
+         var test = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id));
+         test.Count.Must().BeGreaterThan(0);
 
-      otherProcessContainer.ExecuteUnitOfWork(unitOfWork => TestTaggregate.FromTevents(unitOfWork.TaggregateStoreUpdater(), id, EnumerableBX.OfTypes<Ec1, E1, E2, E3, E4>()));
-      migrations = actualMigrations;
-      otherProcessContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id));
+         container.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations());
 
-      var test = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id));
-      test.Count.Must().BeGreaterThan(0);
+         otherProcessContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).Publish(new E3()));
 
-      container.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations());
+         var firstProcessHistory = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id).Tevents().ToList());
+         var secondProcessHistory = otherProcessContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id).Tevents().ToList());
 
-      otherProcessContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<TestTaggregate>(id).Publish(new E3()));
-
-      var firstProcessHistory = container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id).Tevents().ToList());
-      var secondProcessHistory = otherProcessContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().GetTaggregateHistory(id).Tevents().ToList());
-
-      AssertStreamsAreIdenticalExceptForEventIds(firstProcessHistory, secondProcessHistory, "Both process histories should be identical");
+         AssertStreamsAreIdenticalExceptForEventIds(firstProcessHistory, secondProcessHistory, "Both process histories should be identical");
+      }
+      finally
+      {
+         await Task.WhenAll(otherProcessContainer.StopTheEngineAsync(), container.StopTheEngineAsync());
+      }
    }
 }
 

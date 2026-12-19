@@ -18,10 +18,10 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
-using Compze.Teventive;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions;
+using Compze.UnitOfWork;
 
 // ReSharper disable AccessToDisposedClosure
 
@@ -49,7 +49,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)));
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    protected void UseInTransactionalScope([InstantHandle] Action<ITaggregateStoreUpdater> useSession)
       => _container.ExecuteUnitOfWork(unitOfWork => useSession(unitOfWork.TaggregateStoreUpdater()));
@@ -385,18 +385,23 @@ public class TeventStoreUpdaterTest : UniversalTestBase
       async Task<User> ChangeAnotherUsersEmailInOtherInstance()
       {
          var clonedContainer = _container.CloneAndBuild();
-         await using var container = clonedContainer;
-         return clonedContainer.ExecuteUnitOfWork(unitOfWork =>
+         try
          {
-            // ReSharper disable once AccessToDisposedClosure
-            var session = unitOfWork.TaggregateStoreUpdater();
-            var another = User.Register(session,
-                                        "email@email.se",
-                                        "password",
-                                        EntityId.New());
-            another.ChangeEmail("otheruser@email.new");
-            return another;
-         });
+            return clonedContainer.ExecuteUnitOfWork(unitOfWork =>
+            {
+               var session = unitOfWork.TaggregateStoreUpdater();
+               var another = User.Register(session,
+                                           "email@email.se",
+                                           "password",
+                                           EntityId.New());
+               another.ChangeEmail("otheruser@email.new");
+               return another;
+            });
+         }
+         finally
+         {
+            await clonedContainer.StopTheEngineAndDisposeAsync();
+         }
       }
    }
 

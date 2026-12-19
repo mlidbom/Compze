@@ -1,7 +1,6 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemBX.LinqBX;
 using Compze.Must;
 using Compze.Tests.Common;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations;
@@ -12,6 +11,8 @@ using Compze.Tests.Integration.CQRS.TeventRefactoring.Migrations;
 using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
 using Xunit;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -33,7 +34,7 @@ public class The_tevent_store_with_a_migration_that_replaces_a_stored_tevent : T
       _migrations = [Replace<E1>.With<E5>()];
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    [PCT] public void a_synchronous_persisting_of_the_migrations_stores_the_E5_in_place_of_the_E1() =>
       EveryThreadPoolThreadHeld.Run(() =>

@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using System.Transactions;
-using Compze.DependencyInjection._internal;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Contracts;
 using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.UnitOfWork;
+using Compze.UnitOfWork._internal;
 
 namespace Compze.Teventive.TaggregateStores._internal;
 

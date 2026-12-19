@@ -3,7 +3,7 @@
   "isRoot": true,
   "tools": {
     "compze.build.flexref": {
-      "version": "0.8.8",
+      "version": "0.8.9",
       "commands": [
         "flexref"
       ],

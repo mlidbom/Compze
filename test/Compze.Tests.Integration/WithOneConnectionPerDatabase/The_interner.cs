@@ -15,6 +15,7 @@ using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.Interning;
 using static Compze.Must.MustActions;
 using Dog = Compze.Tests.Common.Sql.DocumentDb.Dog;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

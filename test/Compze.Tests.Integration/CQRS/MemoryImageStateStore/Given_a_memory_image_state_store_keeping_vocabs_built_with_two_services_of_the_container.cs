@@ -12,6 +12,8 @@ using Compze.Teventive.MemoryImageStateStore.Testing;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -47,7 +49,7 @@ public class Given_a_memory_image_state_store_keeping_vocabs_built_with_two_serv
       ReferenceEquals(vocab.Dictionary, _container.RootResolver.Resolve<VocabDictionary>())
    && ReferenceEquals(vocab.Readings, _container.RootResolver.Resolve<VocabReadings>());
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    public class when_a_unit_of_work_changes_the_vocab : Given_a_memory_image_state_store_keeping_vocabs_built_with_two_services_of_the_container
    {

@@ -133,22 +133,6 @@
       <Build Project="false" />
     </Project>
   </Folder>
-  <Folder Name="/Compze.DependencyInjection/">
-    <Project Path="src/Compze.DependencyInjection.Extensions.Hosting/Compze.DependencyInjection.Extensions.Hosting.csproj" />
-    <Project Path="src/Compze.DependencyInjection/Compze.DependencyInjection.csproj" />
-  </Folder>
-  <Folder Name="/Compze.DependencyInjection/Containers/">
-    <Project Path="src/Compze.DependencyInjection.Autofac.Extensions.Hosting/Compze.DependencyInjection.Autofac.Extensions.Hosting.csproj" />
-    <Project Path="src/Compze.DependencyInjection.Autofac/Compze.DependencyInjection.Autofac.csproj" />
-    <Project Path="src/Compze.DependencyInjection.Microsoft.Extensions.Hosting/Compze.DependencyInjection.Microsoft.Extensions.Hosting.csproj" />
-    <Project Path="src/Compze.DependencyInjection.Microsoft/Compze.DependencyInjection.Microsoft.csproj" />
-  </Folder>
-  <Folder Name="/Compze.DependencyInjection/Specifications/">
-    <Project Path="test/Compze.DependencyInjection.MsDiCompliance/Compze.DependencyInjection.MsDiCompliance.csproj">
-      <BuildType Solution="docs|*" Project="Release" />
-    </Project>
-    <Project Path="test/Compze.DependencyInjection.Specifications/Compze.DependencyInjection.Specifications.csproj" />
-  </Folder>
   <Folder Name="/Compze.DocumentDb/SqlLayers/">
     <Project Path="src/Compze.DocumentDb.MicrosoftSql/Compze.DocumentDb.MicrosoftSql.csproj" />
     <Project Path="src/Compze.DocumentDb.MySql/Compze.DocumentDb.MySql.csproj" />
@@ -195,6 +179,12 @@
   </Folder>
   <Folder Name="/Compze.Internals/SystemBX/Tests/">
     <Project Path="test/Compze.Internals.SystemBX.Tests/Compze.Internals.SystemBX.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Compze.UnitOfWork/">
+    <Project Path="src/Compze.UnitOfWork/Compze.UnitOfWork.csproj" />
+  </Folder>
+  <Folder Name="/Compze.UnitOfWork/Specifications/">
+    <Project Path="test/Compze.UnitOfWork.Specifications/Compze.UnitOfWork.Specifications.csproj" />
   </Folder>
   <Folder Name="/Compze.Tessaging/">
     <Project Path="src/Compze.Tessaging.Abstractions/Compze.Tessaging.Abstractions.csproj" />

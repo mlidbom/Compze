@@ -1,4 +1,3 @@
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Abstractions;
 using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using Compze.Tests.Common;
@@ -11,6 +10,7 @@ using Compze.DocumentDb.Exceptions;
 using Compze.Must;
 
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 // ReSharper disable AccessToDisposedClosure
 

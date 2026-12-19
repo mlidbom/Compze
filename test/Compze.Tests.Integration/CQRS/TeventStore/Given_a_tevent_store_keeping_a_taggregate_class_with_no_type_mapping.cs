@@ -11,6 +11,7 @@ using Compze.Tests.Common;
 using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -27,7 +28,7 @@ public class Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mappin
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new UserWithNoTypeMapping(dependencies)));
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    public class after_a_unit_of_work_creates_one : Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mapping
    {

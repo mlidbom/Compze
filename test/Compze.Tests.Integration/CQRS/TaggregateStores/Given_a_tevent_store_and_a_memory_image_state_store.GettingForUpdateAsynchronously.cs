@@ -1,5 +1,4 @@
 using Compze.Abstractions;
-using Compze.DependencyInjection;
 using Compze.Must;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Common;
@@ -7,6 +6,7 @@ using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

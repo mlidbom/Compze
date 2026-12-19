@@ -24,6 +24,7 @@ have released against the new one.
 | Compze.Utilities | mlidbom/Compze.Utilities | release families, each at a version of its own, tag `<family>/v<version>` | per family |
 | Compze.Build.FlexRef | mlidbom/Compze.Build.FlexRef | Compze.Build.FlexRef | tag `v<version>` |
 | Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |
+| Compze.DependencyInjection | mlidbom/Compze.DependencyInjection | Compze.DependencyInjection, its Autofac and Microsoft adapters and their hosting adapters | as its own fproj decides |
 
 DevScripts' `Get-PackageIdsPublishedFromOtherRepositories` lists their packages, for the commands that reason about
 Compze's packages from nuget.org's side or the NuGet cache's.
@@ -47,12 +48,24 @@ releases nothing of Compze's. The Threading family's newer releases can't reach 
 stay: Threading.Interprocess requires exactly its own family's Threading, and reaches the tests through Compze's packages
 and DbPool's. Compze moves to a newer family as a release of its own.
 
+### Compze.DependencyInjection
+
+DI's six packages, Compze.DependencyInjection with its Autofac and Microsoft adapters and their hosting adapters, moved to
+a repository of their own on 2026-12-19: Magnus decided on topic
+[DI blocker: where DI goes](cloyt:topic?id=722e999019d54eb2a682b7298b19924b), after a release family in Compze.Utilities
+was weighed. The unit of work, which isn't DI, left it for Compze.UnitOfWork first, and stays in Compze.
+`dev_docs/dependency-injection-coupling-inventory.md` is the mapping the move followed, with a topic per blocker.
+
+Compze released DI's packages a last time, at its own 0.69.0-alpha, and takes them at that version, until it moves to a
+release of DI's own fproj. `C-Export-ProjectsWithHistory` copied the projects with their history and release tags into
+`C:\Dev\Compze.DependencyInjection`, and DI's own fproj does the rest: its GitHub repository, build, CI and publishing.
+
 ## What stays in Compze
 
 - **Compze.Internals.SystemBX:** Compze's own small conveniences that the BCL lacks. It grows with Compze's daily work, so
   it stays with it (Magnus: "our kitchen sink missing BCL convenience methods project"). A library that moves out takes
   copies of the few helpers it uses.
-- **Compze.Internals.Logging, Compze.DependencyInjection, Compze's SQL plumbing and serialization:** they serve Compze's
+- **Compze.Internals.Logging, Compze.UnitOfWork, Compze's SQL plumbing and serialization:** they serve Compze's
   frameworks, and change with them.
 
 ## How a move is made

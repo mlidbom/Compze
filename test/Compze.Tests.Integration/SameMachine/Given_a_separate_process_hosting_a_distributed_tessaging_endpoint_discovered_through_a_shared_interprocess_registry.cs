@@ -18,6 +18,7 @@ using EndpointHostProcessProgram = Compze.Tests.SameMachine.EndpointHostProcess.
 
 using Compze.TypeIdentifiers.DependencyInjection;
 using Compze.Tests.Infrastructure.FileSystem;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.SameMachine;
 

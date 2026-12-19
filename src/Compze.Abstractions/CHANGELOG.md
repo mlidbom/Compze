@@ -4,6 +4,11 @@ All notable changes to Compze.Abstractions will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.69.0-alpha
+
+- **No longer depends on Compze.DependencyInjection,** which it never used. A project that got Compze.DependencyInjection
+  only through Compze.Abstractions references it directly.
+
 ## 0.68.1-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

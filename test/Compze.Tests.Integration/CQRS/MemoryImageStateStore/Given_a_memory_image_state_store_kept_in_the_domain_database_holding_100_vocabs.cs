@@ -11,6 +11,8 @@ using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -61,7 +63,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_holdin
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _theMemoryImage.DisposeAsync();
+      await _theMemoryImage.StopTheEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 
@@ -70,7 +72,7 @@ public class Given_a_memory_image_state_store_kept_in_the_domain_database_holdin
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await _theMemoryImage.DisposeAsync();
+         await _theMemoryImage.StopTheEngineAndDisposeAsync();
          _theMemoryImage = _composition.CloneAndBuild();
          RestoringThreadsOf(_theMemoryImage).BeginRecording(eachWaitsForOneOnAnotherThread: true);
          _theMemoryImage.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();

@@ -8,6 +8,7 @@ using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.MemoryImageStateStore.Testing;
 using Compze.Teventive.TaggregateStores;
 using Compze.TypeIdentifiers.DependencyInjection;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Benchmarks.Serialization;
 
@@ -43,7 +44,7 @@ public class SnapshotSerializationThroughTheStoreBenchmarks
       _theNotesFiles = [..files.Paths.Select(path => new KeyValuePair<string, string>(path, files.ReadAllText(path)))];
    }
 
-   [GlobalCleanup] public Task DisposeTheStoreAsync() => _storeHoldingTheNotes.DisposeAsync().AsTask();
+   [GlobalCleanup] public Task DisposeTheStoreAsync() => _storeHoldingTheNotes.StopTheEngineAndDisposeAsync();
 
    [IterationSetup(Target = nameof(LoadEveryNoteCold))]
    public void ComposeAFreshStoreOverTheNotesFiles()
@@ -53,7 +54,7 @@ public class SnapshotSerializationThroughTheStoreBenchmarks
       foreach(var (path, text) in _theNotesFiles) files.WriteAllText(path, text);
    }
 
-   [IterationCleanup(Target = nameof(LoadEveryNoteCold))] public Task DisposeTheFreshStoreAsync() => _freshStore.DisposeAsync().AsTask();
+   [IterationCleanup(Target = nameof(LoadEveryNoteCold))] public Task DisposeTheFreshStoreAsync() => _freshStore.StopTheEngineAndDisposeAsync();
 
    [Benchmark] public ChangesFoundInStorage LoadEveryNoteCold() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 

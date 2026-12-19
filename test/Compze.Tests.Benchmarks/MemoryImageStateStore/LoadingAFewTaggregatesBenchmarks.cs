@@ -9,6 +9,7 @@ using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Benchmarks.Serialization;
 using Compze.TypeIdentifiers.DependencyInjection;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Benchmarks.MemoryImageStateStore;
 
@@ -37,15 +38,14 @@ public class LoadingAFewTaggregatesBenchmarks
    public async Task WriteTheNotesFilesAndComposeTheStoreAsync()
    {
       if(TheNotesFolder.Exists) TheNotesFolder.Delete(recursive: true);
-      await using(var writer = AStore(loadingOnThreads: 1))
+      var writer = AStore(loadingOnThreads: 1);
+      writer.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+      writer.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
-         writer.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
-         writer.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
-         {
-            var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
-            foreach(var note in Enumerable.Range(0, Notes)) Note.Create(taggregates, NoteContents.ShapedLikeJAStudios(note, conditions: 0));
-         });
-      }
+         var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
+         foreach(var note in Enumerable.Range(0, Notes)) Note.Create(taggregates, NoteContents.ShapedLikeJAStudios(note, conditions: 0));
+      });
+      await writer.StopTheEngineAndDisposeAsync();
 
       _store = AStore(Threads);
    }
@@ -53,7 +53,7 @@ public class LoadingAFewTaggregatesBenchmarks
    [GlobalCleanup]
    public async Task DisposeTheStoreAndDeleteTheNotesFilesAsync()
    {
-      await _store.DisposeAsync();
+      await _store.StopTheEngineAndDisposeAsync();
       TheNotesFolder.Delete(recursive: true);
    }
 

@@ -1,5 +1,4 @@
 using Compze.Abstractions;
-using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DocumentDb.Wiring;
@@ -15,10 +14,10 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.TypeIdentifiers.DependencyInjection;
 using Xunit;
 using static Compze.Hosting.Testing.Wiring.DummyConfigurationParameterProviderRegistrar;
 using Compze.Sql.Testing;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -53,7 +52,7 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
       _container.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(DomainDatabase).Reserve();
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    [PCT] public void a_synchronous_first_unit_of_work_creates_the_schema_and_adds_a_user_to_the_tevent_store() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork => CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "first@example.com", "password", EntityId.New()).Email),

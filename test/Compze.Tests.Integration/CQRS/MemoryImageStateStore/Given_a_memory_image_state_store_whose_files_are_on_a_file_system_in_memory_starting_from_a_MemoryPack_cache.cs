@@ -14,6 +14,8 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Microsoft.Extensions.Time.Testing;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -80,7 +82,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    ///<summary>Closes the store started last, as a process does as it ends.</summary>
    async Task CloseTheStoreAsync()
    {
-      await _store.DisposeAsync();
+      await _store.StopTheEngineAndDisposeAsync();
       _containers.Remove(_store);
    }
 
@@ -118,7 +120,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var container in _containers) await container.DisposeAsync();
+      foreach(var container in _containers) await container.StopTheEngineAndDisposeAsync();
    }
 
    public class after_a_unit_of_work_adds_a_vocab_and_the_store_reloads_reading_its_file : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache

@@ -1,7 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Compze.Abstractions;
-using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.UnitOfWork;
 
 namespace Compze.Teventive.TaggregateStores;
 

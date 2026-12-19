@@ -11,6 +11,7 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using Compze.Threading;
 using Compze.Threading.Testing;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 

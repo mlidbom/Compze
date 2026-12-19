@@ -6,12 +6,8 @@
       <!-- The across-machines lab's program, run by hand and by the C-VM-* commands, not a test assembly - the test runner must not try to execute it. -->
       <IsTestProject>false</IsTestProject>
    </PropertyGroup>
-   <!-- Compze.DependencyInjection.Microsoft — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' == 'true'">
-      <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection_Microsoft)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.DependencyInjection.Microsoft\Compze.DependencyInjection.Microsoft.csproj" />
+   <ItemGroup>
+      <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
    <!-- Compze.Hosting — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">

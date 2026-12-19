@@ -6,15 +6,13 @@ namespace Compze.Tessaging.Engine;
 /// the object its lifecycle is driven through. Resolve it from the container to stop the engine before disposing the container,<br/>
 /// to learn when it has stopped, or to wait for its observers.</summary>
 ///<remarks>The engine's one piece of background work is dispatching committed tevents to their observers, off the publishing<br/>
-/// thread. Once the engine has been created, synchronous container disposal throws <see cref="InvalidOperationException"/><br/>
-/// before disposing anything until the engine has stopped. Await <see cref="StopAsync"/> first to dispose synchronous<br/>
-/// components on the calling thread. Alternatively, <see cref="IAsyncDisposable.DisposeAsync"/> on the container stops<br/>
-/// the engine while observers can still begin scopes, then disposes components, possibly on another thread.<br/>
+/// thread, in scopes of the container. So once the engine has been created, the application stops it, with <see cref="StopAsync"/>,<br/>
+/// before it disposes the container: the container's disposal doesn't stop the engine. Disposing the container before the engine<br/>
+/// has stopped throws an <see cref="InvalidOperationException"/>, and drops what the observers had yet to observe, saying how many<br/>
+/// observations were dropped. The container still disposes its other components.<br/>
 /// An endpoint composition has no <see cref="ILocalTessagingEngine"/>: an endpoint's own stop stops its engine.</remarks>
-///<remarks>A generic host given the container through <c>MicrosoftServiceProviderFactory</c> or <c>CompzeAutofacServiceProviderFactory</c><br/>
-/// disposes the container the same way when it is disposed. Only the service provider of the container that underlies Compze's,<br/>
-/// disposed directly, bypasses the container's disposal and so its stop: what the observers had yet to observe is then dropped, and<br/>
-/// the disposal throws an <see cref="InvalidOperationException"/> that says how many observations were dropped.</remarks>
+///<remarks>An application run by a generic host stops the engine as the host stops, such as in a hosted service of its own whose<br/>
+/// <c>StopAsync</c> awaits <see cref="StopAsync"/>: the host stops its hosted services before it disposes the container.</remarks>
 ///<remarks>A failure in the engine's own machinery that it can't go on from, not an observer's failure but such as the queue of an<br/>
 /// observer failing outside the observer's call, stops the engine at once, and <see cref="Stopped"/> faults with it. What happens to<br/>
 /// the process then is the application's to decide.</remarks>

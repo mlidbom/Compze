@@ -11,6 +11,8 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -60,7 +62,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
    ///<summary>Every file and its text, sorted by path.</summary>
    IReadOnlyList<(string Path, string Text)> EveryFileAndItsText => [..Files.Paths.Order(StringComparer.OrdinalIgnoreCase).Select(it => (it, Files.ReadAllText(it)))];
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    public class when_the_store_reloads_files_that_no_other_program_has_changed : Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_serializations_are_watched
    {

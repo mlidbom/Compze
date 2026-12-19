@@ -14,6 +14,8 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -60,7 +62,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    static string SerializedVocab(EntityId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
 
-   protected override async Task DisposeAsyncInternal() => await _store.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _store.StopTheEngineAndDisposeAsync();
 
    public class when_a_reload_cannot_file_a_vocab_in_its_second_index() : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory(
       store => store.Index<StoredVocab, string>(it => [it.Question]).Index<StoredVocab, char>(it => [it.Question[0]]))

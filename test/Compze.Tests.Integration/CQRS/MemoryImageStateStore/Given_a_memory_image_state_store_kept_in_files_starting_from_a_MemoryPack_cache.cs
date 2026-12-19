@@ -13,6 +13,8 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -49,7 +51,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
    {
       if(_store != null)
       {
-         await _store.DisposeAsync();
+         await _store.StopTheEngineAndDisposeAsync();
          _containers.Remove(_store);
       }
 
@@ -88,7 +90,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var container in _containers) await container.DisposeAsync();
+      foreach(var container in _containers) await container.StopTheEngineAndDisposeAsync();
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 

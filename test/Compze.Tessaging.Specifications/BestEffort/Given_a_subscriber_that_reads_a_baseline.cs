@@ -3,6 +3,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.XUnit;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 
