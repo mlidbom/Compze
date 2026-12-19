@@ -10,6 +10,10 @@
       <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.3" />
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
+   </ItemGroup>
    <!-- Compze.Sql.Common — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
       <PackageReference Include="Compze.Sql.Common" Version="*-*" />
@@ -30,19 +34,5 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' != 'true'">
       <ProjectReference Include="..\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />
-   </ItemGroup>
-   <!-- Compze.TypeIdentifiers.Interning — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' == 'true'">
-      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' != 'true'">
-      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning\Compze.TypeIdentifiers.Interning.csproj" />
-   </ItemGroup>
-   <!-- Compze.TypeIdentifiers.Interning.MicrosoftSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MicrosoftSql)' == 'true'">
-      <PackageReference Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MicrosoftSql)' != 'true'">
-      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.MicrosoftSql\Compze.TypeIdentifiers.Interning.MicrosoftSql.csproj" />
    </ItemGroup>
 </Project>

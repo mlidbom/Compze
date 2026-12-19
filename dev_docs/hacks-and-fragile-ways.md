@@ -93,7 +93,7 @@ that command. A listener created and disposed around each cancelled command did 
 beside it until 2026-12-07.
 
 **Also used by:** the type-id interner's copy of Compze.Sql, in `Compze.TypeIdentifiers.Sql.MicrosoftSql`'s
-`SqlExceptions.MsSql.IsCommandCancellation`, since 0.70.0-alpha: the copy leaves Compze with the type identifiers. An
+`SqlExceptions.MsSql.IsCommandCancellation`, since 0.70.0-alpha, which lives in mlidbom/Compze.TypeIdentifiers since 2026-12-19. An
 upgrade of SqlClient that breaks one breaks the other, so check both.
 
 ### Cancelling SQL Server commands during SqlClient startup

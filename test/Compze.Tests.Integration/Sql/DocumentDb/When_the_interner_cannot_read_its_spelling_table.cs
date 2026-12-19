@@ -17,7 +17,8 @@ using Compze.UnitOfWork;
 namespace Compze.Tests.Integration.Sql.DocumentDb;
 
 ///<summary>The document db over a type-id interner that can't read its spelling table: a document of a type the interner can't look up<br/>
-/// reads as missing, and can be written. Compze.TypeIdentifiers.Interning.Specifications specify the interner's own answers then.</summary>
+/// reads as missing, and can be written. Compze.TypeIdentifiers.Interning.Specifications, in mlidbom/Compze.TypeIdentifiers, specify<br/>
+/// the interner's own answers then.</summary>
 public class When_the_interner_cannot_read_its_spelling_table
 {
    [PCT] public void a_document_of_a_type_it_cannot_look_up_reads_as_missing_and_can_be_written()

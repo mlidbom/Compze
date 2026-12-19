@@ -25,6 +25,7 @@ have released against the new one.
 | Compze.Build.FlexRef | mlidbom/Compze.Build.FlexRef | Compze.Build.FlexRef | tag `v<version>` |
 | Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |
 | Compze.DependencyInjection | mlidbom/Compze.DependencyInjection | Compze.DependencyInjection, its Autofac and Microsoft adapters and their hosting adapters | as its own fproj decides |
+| Compze.TypeIdentifiers | mlidbom/Compze.TypeIdentifiers | Compze.TypeIdentifiers, its DI registration, its analyzer and code fix, the type-id interner with its SQL layers, and the interner's copies of Compze.Sql | as its own fproj decides |
 
 DevScripts' `Get-PackageIdsPublishedFromOtherRepositories` lists their packages, for the commands that reason about
 Compze's packages from nuget.org's side or the NuGet cache's.
@@ -59,6 +60,20 @@ was weighed. The unit of work, which isn't DI, left it for Compze.UnitOfWork fir
 Compze released DI's packages a last time, at its own 0.69.0-alpha, and takes them at that version, until it moves to a
 release of DI's own fproj. `C-Export-ProjectsWithHistory` copied the projects with their history and release tags into
 `C:\Dev\Compze.DependencyInjection`, and DI's own fproj does the rest: its GitHub repository, build, CI and publishing.
+
+### Compze.TypeIdentifiers
+
+The type identifiers' ten packages moved to a repository of their own on 2026-12-19: Compze.TypeIdentifiers, with its analyzer
+and code fix, Compze.TypeIdentifiers.DependencyInjection, the type-id interner, Compze.TypeIdentifiers.Interning, with its SQL
+layers for SQL Server, MySQL and PostgreSQL, and Compze.TypeIdentifiers.Sql.*, the interner's own copies of Compze.Sql. Magnus
+decided on topic [What would it take to get the type identifiers code into its own fproj?](cloyt:topic?id=16863a3ba4f14064aec104b00d6130ae)
+that the whole family moves, the interner and its SQL layers included. `dev_docs/type-identifiers-coupling-inventory.md` is the
+mapping the move followed, with a topic per blocker.
+
+Compze released the family's packages a last time, at its own 0.70.0-alpha, and takes them at that version, `CompzeTypeIdentifiersVersion`,
+until it moves to a release of the type identifiers' own fproj. `C-Export-ProjectsWithHistory` copied the projects with their
+history and release tags into [mlidbom/Compze.TypeIdentifiers](https://github.com/mlidbom/Compze.TypeIdentifiers), and its own
+fproj does the rest: build, CI and publishing. Compze's "Type ids" page stays on compze.net, in the website's own `docs/`.
 
 ## What stays in Compze
 

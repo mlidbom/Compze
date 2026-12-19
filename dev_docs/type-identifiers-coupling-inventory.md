@@ -4,9 +4,11 @@
 its complexity. Compze.DependencyInjection is an fproj of its own, Compze no longer uses any of the core's internals, and
 the interning backends run on copies of Compze.Sql of their own, given their database by Compze. No sproj of the family
 uses any other sproj of Compze's since `76d42991d`, and the interner's specifications live in the family since
-`0bc490135`. What is left is the move itself, which the new fproj's head makes: Magnus created the repository on
-2026-12-19, and its head sets up the rest. The real cost isn't in the code: the core still changes
-together with Compze's serializer and stores, and each such change would become two releases.
+`0bc490135`. **Moved on 2026-12-19:** exported with its history into
+[mlidbom/Compze.TypeIdentifiers](https://github.com/mlidbom/Compze.TypeIdentifiers), and deleted from Compze, which takes
+the family's packages at 0.70.0-alpha, the last version Compze released of them. The new fproj's head sets up the rest. The
+real cost isn't in the code: the core still changes together with Compze's serializer and stores, and each such change
+becomes two releases.
 
 Asked on topic
 [What would it take to get the type identifiers code into its own fproj?](cloyt:topic?id=16863a3ba4f14064aec104b00d6130ae),
@@ -161,9 +163,11 @@ interner can't read its spelling table, `Sql/DocumentDb/When_the_interner_cannot
   Compze.Utilities has Compze.Utilities.Tests.CodePolicies.
 - **Compze.Tests.Infrastructure.ConsumerProjects,** 333 lines, which compiles consumer code for the analyzer's
   specifications, is shared with Compze.Teventive.Specifications. The new fproj takes a copy.
-- **The website's "Type ids" page** is `src/Compze.TypeIdentifiers/_docs/`: `type-ids.md`, `type-ids.cs` and `toc.yml`.
+- **The website's "Type ids" page** was `src/Compze.TypeIdentifiers/_docs/`: `type-ids.md`, `type-ids.cs` and `toc.yml`.
   It is written as Compze's documentation ("Compze stores and sends the type of a value by the type's type id"), and the
-  website builds from Compze's checkout. The page moves to a folder that stays in Compze.
+  website builds from Compze's checkout. It moved to the website's own `src/Websites/Website/docs/`, so its address is
+  now `https://compze.net/docs/type-ids.html`. The analyzer of 0.70.0-alpha still links to the old address,
+  `TypeIdAnalyzer.ThePageOnTypeIds`: the new fproj's next release points it at the new one.
 - **Releases:** the packages are released with all of Compze's at one version, and the release scripts count a change to
   the analyzer or the code fix as a change to Compze.TypeIdentifiers' package. The new fproj gets its own version, build,
   CI and publishing: the shared feed through its own deploy key, nuget.org through a Trusted Publishing policy. Compze
@@ -201,7 +205,8 @@ As in [the library extraction plan](strategic/library-extraction-plan.md)'s "How
      (`0bc490135`), on topic
      [Type identifiers blocker: the interning specs without Compze's test infrastructure](cloyt:topic?id=5bc03ad017cd42ebba33b71f3b569eec).
      Its `EachDatabaseTheory` reads Compze's combinations file while it lives in Compze's repository.
-2. **`C-Export-ProjectsWithHistory`:** every sproj of the family, with its specifications.
+2. **`C-Export-ProjectsWithHistory`:** every sproj of the family, with its specifications, and a copy of
+   Compze.Tests.Infrastructure.ConsumerProjects. Done on 2026-12-19: 336 commits and 244 release tags.
 3. **The new repository,** [mlidbom/Compze.TypeIdentifiers](https://github.com/mlidbom/Compze.TypeIdentifiers), created on
    2026-12-19 with only GitHub's README, checked out at `C:\Dev\Compze.TypeIdentifiers`: build, CI with the three database
    servers, publishing, the shared catalog, code policies and the ConsumerProjects copy; then its first release. Magnus:
@@ -210,4 +215,4 @@ As in [the library extraction plan](strategic/library-extraction-plan.md)'s "How
    Exported into that checkout, the history keeps the README commit and a merge commit; exported into a new folder and
    force-pushed over the README commit, it starts as DI's and DbPool's do.
 4. **`C-Replace-ProjectsWithPackages` in Compze:** the docs page to its new folder, and the analyzer's project references
-   out of `Directory.Build.targets`.
+   out of `Directory.Build.targets`. Done on 2026-12-19, with the packages at `CompzeTypeIdentifiersVersion`, 0.70.0-alpha.

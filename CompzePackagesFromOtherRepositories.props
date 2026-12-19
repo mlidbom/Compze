@@ -21,6 +21,8 @@
     <CompzeThreadingTestingVersion>0.29.0-alpha</CompzeThreadingTestingVersion>
     <!-- mlidbom/Compze.DependencyInjection: one version for all its packages, those Compze released last at its own. -->
     <CompzeDependencyInjectionVersion>0.69.1-alpha</CompzeDependencyInjectionVersion>
+    <!-- mlidbom/Compze.TypeIdentifiers: one version for all its packages, those Compze released last at its own. -->
+    <CompzeTypeIdentifiersVersion>0.70.0-alpha</CompzeTypeIdentifiersVersion>
   </PropertyGroup>
   <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released
        with, so that a newer release of those raises no floor of Compze's packages; a consumer that upgrades runs them against

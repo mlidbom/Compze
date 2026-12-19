@@ -119,7 +119,7 @@ handles its other partitions' tessages. [Offline ordering partitions](~/Compze/T
 
 ### Type id
 The GUID by which Compze stores and sends a type, which the type's assembly maps it to in its type mapper: a type renamed or
-moved keeps it, so what was stored and sent before still reads as that type. [Type ids](~/Compze/TypeIdentifiers/_docs/type-ids.md)
+moved keeps it, so what was stored and sent before still reads as that type. [Type ids](~/docs/type-ids.md)
 
 ### Scheduled tevent
 A plain exactly-once tevent an endpoint commits to publish once its UTC clock reaches a specified time. The

@@ -7,7 +7,7 @@
 - name: Typermedia
   href: Compze/Tessaging/Typermedia/_docs/
 - name: Type ids
-  href: Compze/TypeIdentifiers/_docs/
+  href: docs/type-ids.md
 #- name: Hypermedia APIs
 #  href: paradigms/hypermedia-apis/
 - name: News

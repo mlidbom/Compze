@@ -34,11 +34,6 @@
       <ProjectReference Include="..\..\src\Compze.Tessaging.Abstractions.Analyzers\Compze.Tessaging.Abstractions.Analyzers.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.Analyzers\Compze.Teventive.Analyzers.csproj" />
       <ProjectReference Include="..\..\src\Compze.Teventive.CodeFixes\Compze.Teventive.CodeFixes.csproj" />
-      <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.Analyzers\Compze.TypeIdentifiers.Analyzers.csproj" />
-      <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.CodeFixes\Compze.TypeIdentifiers.CodeFixes.csproj" />
-      <ProjectReference Include="..\Compze.TypeIdentifiers.InternalSpecifications\Compze.TypeIdentifiers.InternalSpecifications.csproj" />
-      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.Specifications\Compze.TypeIdentifiers.Interning.Specifications.csproj" />
-      <ProjectReference Include="..\Compze.TypeIdentifiers.Specifications\Compze.TypeIdentifiers.Specifications.csproj" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />

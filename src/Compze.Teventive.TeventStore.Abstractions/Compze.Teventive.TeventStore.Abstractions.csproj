@@ -21,6 +21,9 @@
    <ItemGroup>
       <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.TypeIdentifiers" Version="$(CompzeTypeIdentifiersVersion)" />
+   </ItemGroup>
    <!-- Compze.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
       <PackageReference Include="Compze.Abstractions" Version="*-*" />
@@ -41,12 +44,5 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
       <ProjectReference Include="..\Compze.Teventive\Compze.Teventive.csproj" />
-   </ItemGroup>
-   <!-- Compze.TypeIdentifiers — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' == 'true'">
-      <PackageReference Include="Compze.TypeIdentifiers" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true'">
-      <ProjectReference Include="..\Compze.TypeIdentifiers\Compze.TypeIdentifiers.csproj" />
    </ItemGroup>
 </Project>

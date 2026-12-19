@@ -26,6 +26,7 @@ function Get-PackageIdsPublishedFromOtherRepositories {
         'https://github.com/mlidbom/Compze.Build.FlexRef'                      = @('Compze.Build.FlexRef')
         'https://github.com/mlidbom/Compze.Build.InternalizedSourceReferences' = @('Compze.Build.InternalizedSourceReferences')
         'https://github.com/mlidbom/Compze.DependencyInjection'                = @('Compze.DependencyInjection', 'Compze.DependencyInjection.Autofac', 'Compze.DependencyInjection.Autofac.Extensions.Hosting', 'Compze.DependencyInjection.Extensions.Hosting', 'Compze.DependencyInjection.Microsoft', 'Compze.DependencyInjection.Microsoft.Extensions.Hosting')
+        'https://github.com/mlidbom/Compze.TypeIdentifiers'                    = @('Compze.TypeIdentifiers', 'Compze.TypeIdentifiers.DependencyInjection', 'Compze.TypeIdentifiers.Interning', 'Compze.TypeIdentifiers.Interning.MicrosoftSql', 'Compze.TypeIdentifiers.Interning.MySql', 'Compze.TypeIdentifiers.Interning.PostgreSql', 'Compze.TypeIdentifiers.Sql.Common', 'Compze.TypeIdentifiers.Sql.MicrosoftSql', 'Compze.TypeIdentifiers.Sql.MySql', 'Compze.TypeIdentifiers.Sql.PostgreSql')
     }
     return @($packageIdsByRepository.Values | ForEach-Object { $_ })
 }
