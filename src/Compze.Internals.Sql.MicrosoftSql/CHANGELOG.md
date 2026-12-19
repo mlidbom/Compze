@@ -5,6 +5,17 @@ documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.73.0-alpha
+
+- What Compze's SQL backends use is public, for implementing storage for Compze components: the connection pools and their
+  connections, the command helpers, the schema contributions, the database process locks and their registrations. It moved out
+  of the `_internal` namespaces, into `Connections`, `Commands`, `Schema`, `ProcessLocks`, `TestPools` and `Wiring`. The
+  package grants its internals to no Compze backend any more.
+- **Breaking: renamed back to Compze.Internals.Sql.MicrosoftSql, from Compze.Sql.MicrosoftSql.** Internals marks a package for building
+  Compze components, as this one is for their storage. Its namespaces are `Compze.Internals.Sql.MicrosoftSql.*`. The domain
+  database declarations, `MsSqlDomainDatabase(...)`, stayed in Compze.Sql.MicrosoftSql, which applications reference and which
+  references this package.
+
 ## 0.72.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

@@ -4,6 +4,16 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.73.0-alpha
+
+- A unit of work that holds a database connection and then writes the store's files is refused, as before, by a message that
+  names the store's folder and `AcceptingNonAtomicCommitsWithADatabase()`, and says the transaction holds another durable
+  resource, such as a database connection. When the connection joins after the files, the refusal is the connection's: the
+  transaction holds a durable resource already.
+- **A store kept in the domain database's tables measures its first load's wait for another memory image to release them
+  on the container's clock,** the `TimeProvider` registered in it, rather than in real time. A test that registers a
+  `FakeTimeProvider` and doesn't advance it no longer sees that wait time out.
+
 ## 0.72.0-alpha
 
 - Requires Compze.DependencyInjection 0.69.2-alpha, up from 0.69.1-alpha, so a synchronous scope can finish

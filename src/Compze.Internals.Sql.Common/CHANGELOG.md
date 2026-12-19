@@ -5,6 +5,26 @@ documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.73.0-alpha
+
+- A database process lock's take measures its wait on the clock of the locks' container, the `TimeProvider` registered
+  in it, rather than in real time, and still tries for the lock every 100 milliseconds in real time. A test whose
+  container registers a `FakeTimeProvider` that it doesn't advance no longer times out waiting for a lock another
+  process holds: its take waits until the lock is let go of, or the test advances the clock.
+- What Compze's SQL backends use is public, for implementing storage for Compze components: the connection pools and their
+  connections, the command helpers, the schema contributions, the database process locks and their registrations. It moved out
+  of the `_internal` namespaces, into `Connections`, `Commands`, `Schema`, `ProcessLocks`, `TestPools` and `Wiring`. The
+  package grants its internals to no Compze backend any more.
+- **Breaking: renamed back to Compze.Internals.Sql.Common, from Compze.Sql.Common,** whose last release is 0.72.0-alpha.
+  Internals marks a package for building Compze components, as this one is for their storage. Its namespaces are
+  `Compze.Internals.Sql.Common.*`. Applications declare their domain database with Compze.Sql.MicrosoftSql, .MySql or
+  .PostgreSql, which reference it.
+- `SqlWarnings.WriteTo` says where Compze.Sql writes its warnings, for the whole process: of a database call that took two
+  seconds or more, and of a database process lock whose session ended before its hold released it. Nowhere until something
+  sets it: Compze's SQL backends point it at Compze's log as they register. The package no longer depends on
+  Compze.Internals.Logging.
+- No longer depends on Compze.Internals.SystemBX: it has its own copies of the helpers it used.
+
 ## 0.72.0-alpha
 
 - Requires Compze.DependencyInjection 0.69.2-alpha, up from 0.69.1-alpha, so a synchronous scope can finish

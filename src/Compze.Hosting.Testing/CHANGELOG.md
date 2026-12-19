@@ -4,6 +4,11 @@ All notable changes to Compze.Hosting.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.73.0-alpha
+
+- **Breaking.** `DummyConfigurationParameterProvider()` is gone, with `IConfigurationParameterProvider`. The package no longer
+  depends on Compze.Abstractions.
+
 ## 0.72.0-alpha
 
 - Requires Compze.DependencyInjection 0.69.2-alpha, up from 0.69.1-alpha, so a synchronous scope can finish

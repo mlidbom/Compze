@@ -5,6 +5,15 @@ documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.73.0-alpha
+
+- **Breaking.** `DurableResource` and `DurableResourcesOfTransactions` are gone. A database connection of Compze's and a memory
+  image state store's files are still refused together in one transaction: .NET refuses a transaction's second durable
+  participant.
+- **Breaking.** `IThrowOnReentrancyAsyncLock`, `TransactionBX.NoTransactionEscalationScope` and
+  `TransactionBX.AllowDistributedTransactions` are gone: only Compze.Sql used them, and it has them now. A Compze database
+  connection refuses a distributed transaction's two-phase commit whatever the process allows.
+
 ## 0.72.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

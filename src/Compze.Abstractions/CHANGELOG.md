@@ -4,6 +4,11 @@ All notable changes to Compze.Abstractions will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.73.0-alpha
+
+- **Breaking.** `IConfigurationParameterProvider` is gone. The SQL domain database declarations by a connection string's
+  name, such as `PgSqlDomainDatabase("Accounts")`, read .NET's `IConfiguration` instead.
+
 ## 0.72.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
