@@ -154,10 +154,11 @@ sealed partial class LocalTessagingEngine
    ///<summary>Disposed by its container: it no longer stops on a fatal failure. Its observers run in scopes of the container, so it<br/>
    /// must have stopped first: else it throws an <see cref="InvalidOperationException"/>. The hand-over a stop runs disposes the<br/>
    /// endpoint's container within the stop, once the stop's phases have ended. In a plain container, it then throws what only a<br/>
-   /// disposal reports of the stop: an endpoint's own disposal reports that.</summary>
+   /// disposal reports of the stop: an endpoint's own disposal reports that. Disposing it again does nothing, as when a container<br/>
+   /// tracks it once for each service type it serves.</summary>
    public void Dispose()
    {
-      _disposed.TrySetResult();
+      if(!_disposed.TrySetResult()) return;
       State.Assert(StoppingFinished.IsCompleted || HasAHandOverBegun,
                    $"{WhatItsStopStops} was disposed before it had stopped: its observers run in scopes of its container, which can't begin them once its disposal has begun. Stop it first, with {nameof(ILocalTessagingEngine)}.{nameof(ILocalTessagingEngine.StopAsync)}, then dispose its container.");
       if(_wire == null) ThrowWhatOnlyDisposalReportsOfTheStop();
