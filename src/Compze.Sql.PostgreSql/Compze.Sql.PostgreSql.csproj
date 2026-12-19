@@ -3,7 +3,7 @@
       <Nullable>enable</Nullable>
       <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
       <NoWarn>CS1591</NoWarn>
-      <Description>PostgreSQL support for the Compze framework: declares the PgSql domain database that Compze endpoints join. Also carries the PostgreSQL plumbing the Compze.*.PostgreSql feature backends share.</Description>
+      <Description>For implementing storage for Compze components on PostgreSQL: declares the PgSql domain database that Compze components store their data in, with the PostgreSQL plumbing they share. Not a general-purpose SQL library.</Description>
    </PropertyGroup>
    <ItemGroup>
       <InternalsVisibleTo Include="Compze.Sql.PostgreSql.Testing" />
