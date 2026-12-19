@@ -1,6 +1,6 @@
 ---
 name: compze-internals-is-its-own-fproj
-description: "Since 2026-12-19 the SQL plumbing (Compze.Internals.Sql.*), the domain database declarations (thin Compze.Sql.* and their testing packages) and Compze.Internals.Logging are the fproj Compze.Internals at mlidbom/Compze.Internals, owned by internals-head; Compze takes their packages at CompzeInternalsVersion (0.75.0-alpha)"
+description: "Since 2026-12-19 the SQL plumbing (Compze.Internals.Sql.*), the domain database declarations (thin Compze.Sql.* and their testing packages), Compze.Internals.Logging and Compze's serializer, Compze.Internals.Serialization, are the fproj Compze.Internals at mlidbom/Compze.Internals, owned by internals-head; Compze takes them in three version lines, Sql, Logging and Serialization"
 metadata:
   type: project
 ---
@@ -22,10 +22,15 @@ Internals means "intended for building Compze components", "a disclaimer, not a 
 8271c264b5fc4a2c81b6fd0a7743e072). He chose not to reword the rule that defines Internals, and called Compze.Internals.SystemBX
 and Compze.Internals.Testing "different beasts" he wants to think about (topic d9b417ccb5d34cc8a47eafbe9e75d84f).
 
+**The serializer followed the same day:** Compze.Internals.Serialization and its specifications, on topic
+bf9f7a24874f42aaa8792a01640df4b9. Compze's components each build their own serializer on its public `ICompzeSerializer`, and
+no application declares a serializer any more. Compze published it last at 0.77.0-alpha; there it has a version line of its
+own, Serialization, whose next release is 0.78.0-alpha.
+
 **How to apply, from Compze's side:**
-- **Compze takes their packages at one explicit version,** `CompzeInternalsVersion` in `CompzePackagesFromOtherRepositories.props`:
-  0.75.0-alpha, the last release Compze made of them. The new fproj's first release is above it. Adopting a newer one is a
-  Compze change.
+- **Compze takes their packages at one explicit version per line,** in `CompzePackagesFromOtherRepositories.props`:
+  `CompzeInternalsSqlVersion`, `CompzeInternalsLoggingVersion` and `CompzeInternalsSerializationVersion`. Adopting a newer one
+  is a Compze change.
 - **Work on those packages belongs to internals-head.** A bug or a wish found from Compze goes to it; never change them from
   Compze.
 - **Compze's specifications follow their commands** through the `DiagnosticListener` `Compze.Sql.Specifications`, event
