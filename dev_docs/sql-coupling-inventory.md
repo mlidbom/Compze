@@ -53,19 +53,40 @@ Compze.DbPool and Compze.TypeIdentifiers.Interning's SQL layers.
 
 | Sproj used | What | What a move takes |
 |---|---|---|
-| Compze.Internals.Logging | 13 members: `CompzeLogger.For`, `ILogger.Info` and `ILogger.Warning`, in `LongDatabaseWaits.cs` (slow statements and opens), `DatabaseProcessLockSession.cs` (a lock's session ended before its release) and `DbCommandBX.LogCommand` | Drop the log lines, as the interner's copies did; or a logging seam; or the logger moves upstream |
+| Compze.Internals.Logging | 13 members: `CompzeLogger.For`, `ILogger.Info` and `ILogger.Warning`, in `LongDatabaseWaits.cs` (slow statements and opens), `DatabaseProcessLockSession.cs` (a lock's session ended before its release) and `DbCommandBX.LogCommand` | Drop the log lines, as the interner's copies did, or a seam: see below |
 | Compze.Internals.SystemBX | 11 members: `EnumerableBX.ForEach`, `IThrowOnReentrancyAsyncLock`, `TransactionScopeBX.Execute` and `SuppressAmbientAsync`, `TransactionBX.NoTransactionEscalationScope` and `OnCompleted`, `DateTimeBX.ToUniversalTimeSafely` | Copies, as DI's and the interner's took |
 | | `DurableResourcesOfTransactions.TakesPart` and `DurableResource.ThatCanShareItsTransaction` | **Not a copy:** see below |
-| Compze.Abstractions | `IConfigurationParameterProvider.GetString`, in the three `…DomainDatabase(connectionStringName)` overloads | The overload stays in Compze; or the interface moves upstream |
+| Compze.Abstractions | `IConfigurationParameterProvider.GetString`, in the three `…DomainDatabase(connectionStringName)` overloads | The interface moves with its only reader, or .NET's configuration takes its place: see below |
 
 ### The durable-resource registry can't be copied
 
 `Compze.Internals.SystemBX.TransactionsBX.DurableResourcesOfTransactions` is one static, process-wide record of the durable
 resources in each transaction. Compze.Sql's connection pool records each connection there; the memory image state store
 records its files there, as a resource that refuses to share its transaction
-(`Compze.Teventive.MemoryImageStateStore._private.Files.FilesAsADurableParticipant`). A copy in Compze.Sql would split the
-record in two, and the refusal of a unit of work that writes both the files and a database would stop, silently. The
-registry needs one home that both can reach: Compze.Sql itself, public, or a package upstream of both.
+(`Compze.Teventive.MemoryImageStateStore._private.Files.FilesAsADurableParticipant`). So a unit of work that writes both is
+refused with a message that names the store's folder, the database connection, and
+`TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase`, the declaration that allows it.
+
+A copy in Compze.Sql would split the record in two. The unit of work would still be refused, in either order: both take
+part as durable participants, and .NET refuses a second one rather than make the transaction distributed. But the refusal
+would be .NET's own, "Implicit distributed transactions have not been enabled", or Compze.Sql's
+`DurableResourceAlreadyInTheTransactionException`, neither naming the files or the declaration; the specifications in
+`Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files.cs` would fail. The registry needs one home that both
+can reach.
+
+### The logger can't be copied either
+
+`Compze.Internals.Logging.CompzeLogger.Backend` is set once per process, by the host, such as to Serilog. A copy's lines
+would go to the copy's default, standard error, not to Compze's log. So Compze.Sql's log lines are dropped, or written
+through a seam that Compze connects to its log. They are the warnings of `LongDatabaseWaits`, of a database call of two
+seconds or more, which the `diagnosing-ci-flakiness` skill reads, and the warning of a lock whose session ended before its
+release. `DbCommandBX.LogCommand` has no callers.
+
+### The configuration interface has no other reader
+
+`Compze.Abstractions.Configuration.IConfigurationParameterProvider` is read in Compze's libraries only by Compze.Sql's three
+declarations by a connection string's name. Compze.Hosting.Testing registers a provider that throws, for tests whose
+components must never read configuration, and some of Compze's tests register providers of their own.
 
 ## What Compze uses of Compze.Sql
 
