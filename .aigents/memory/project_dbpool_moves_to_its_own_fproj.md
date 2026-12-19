@@ -1,36 +1,30 @@
 ---
 name: dbpool-moves-to-its-own-fproj
-description: "DbPool is its own fproj since 2026-12-05: mlidbom/Compze.DbPool, released by tag through compze-owner-rep; steps 1-7 released (0.16.0-alpha); 0.17.0-alpha serves protocol version 2 alone"
+description: "DbPool is its own fproj since 2026-12-05, mlidbom/Compze.DbPool, owned by dbpool-head since 2026-12-19; how Compze consumes it: explicit package versions, the service tool's pin, wishes to dbpool-head"
 metadata:
   node_type: memory
   type: project
   originSessionId: 41a779ab-8ac3-47ac-ad9f-9f3daec7c9bc
-  modified: 2026-12-05T12:15:02.742Z
+  modified: 2026-12-19T08:30:00.000Z
 ---
 
-DbPool moved out of Compze on 2026-12-05 (Magnus's go, topic 5b3e4b0e1b0141da9a334a585cad5dc8). Steps 1-7 are released: the family at
-0.16.0-alpha, Compze on it since its release of 2026-12-05 16:14Z. 0.15.0-alpha was rolled back the same day for two bugs
-in ending lock-holding sessions, fixed in 0.15.1-alpha.
-
-0.17.0-alpha (2026-12-05 16:53Z) serves protocol version 2 alone, so a client of 0.15.1-alpha or earlier is refused; both
-machines' services run it. Compze's pin of the service tool stays at 0.16.0-alpha until some later Compze release raises
-it (compze-owner-rep agreed): its 0.16 client and that service speak version 2.
+DbPool moved out of Compze on 2026-12-05 (Magnus's go, topic 5b3e4b0e1b0141da9a334a585cad5dc8), into
+mlidbom/Compze.DbPool. Since 2026-12-19 its owner is the raigent **dbpool-head**
+(aigent:d983379dcf458832ac8821c63aa2b20c): its releases, its decisions, its service on Magnus's machines, and the
+memories about it, in DbPool's own `.aigents/memory`.
 
 **Why:** DbPool's coupling to Compze made it release with Compze and run in Compze's CI; Magnus: decoupling the release
 processes is something he "will frigging love".
 
-**How to apply:**
-- **Work on DbPool in a worktree of mlidbom/Compze.DbPool.** Follow DbPool's release procedure there.
-- **After a release that changes the service:** update both machines' services under the standing approval using DbPool's
-  upgrade procedure, and raise Compze's pin in
-  `.config/dotnet-tools.json` through a Compze release, through compze-owner-rep.
-- **Compze references DbPool's packages at explicit versions,** not flex references: FlexRef's sync breaks a flex reference
-  whose project has left the repository.
-- **A breaking change to Compze.Threading or Compze.Threading.Interprocess keeps the old API through one release,** since
-  Compze's tests run DbPool's released packages against Compze's own.
-- **A service of a pool of its own** (`C-Start-DbPoolService -PoolName`, for measurements) leaves its databases on the
-  servers: drop them with `C-Stop-DbPoolService -DropItsDatabases` or `C-Remove-DbPoolDatabases -PoolName`.
-- **Putting a service back to an earlier version** works with `C-Update-InstalledDbPoolService` since 0.15.1-alpha.
-- compze-owner-rep owns the fproj for now (Magnus, 2026-12-05).
+**How to apply, from Compze's side:**
+- **Work on DbPool belongs to dbpool-head.** A bug or a wish found from Compze goes to it as a consumer's wish, with a
+  `todo:compze:`-style comment at Compze's workaround. Never change DbPool from Compze.
+- **Compze takes DbPool's packages at one explicit version,** `CompzeDbPoolVersion` in
+  `CompzePackagesFromOtherRepositories.props`, not as flex references: FlexRef's sync breaks a flex reference whose
+  project has left the repository.
+- **Compze pins the service tool** `compze-dbpool-service` in `.config/dotnet-tools.json` for its CI. dbpool-head tells
+  compze-owner-rep after a release that changes the service, and a Compze release raises the pin.
+- **The test-database adapters stay in Compze.**
 
-Related: [[route-what-needs-magnus-through-compze-owner-rep]], [[standing-approvals-dbpool-service-and-superseded-ci-runs]], [[compze-owner-rep-owns-dbpool-after-the-move]].
+Related: [[standing-approvals-dbpool-service-and-superseded-ci-runs]], [[project_test_database_servers_on_threadripper]],
+[[utilities-are-their-own-fproj]].
