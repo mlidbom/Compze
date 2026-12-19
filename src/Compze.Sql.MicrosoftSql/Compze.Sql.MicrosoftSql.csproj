@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Description>Declares the SQL Server domain database that a container's Compze components store their data in, by a connection string's name or by its connection string: MsSqlDomainDatabase(...).</Description>
+   </PropertyGroup>
+   <!-- Compze.Internals.Sql.MicrosoftSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_MicrosoftSql)' == 'true'">
+      <PackageReference Include="Compze.Internals.Sql.MicrosoftSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_MicrosoftSql)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.Sql.MicrosoftSql\Compze.Internals.Sql.MicrosoftSql.csproj" />
+   </ItemGroup>
+</Project>

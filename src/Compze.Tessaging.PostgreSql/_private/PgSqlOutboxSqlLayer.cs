@@ -1,9 +1,9 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Internals.SystemBX.LinqBX;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.PostgreSql.Commands;
-using Compze.Sql.PostgreSql.Connections;
-using Compze.Sql.PostgreSql.Schema;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.PostgreSql.Commands;
+using Compze.Internals.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.PostgreSql.Schema;
 using Npgsql;
 using NpgsqlTypes;
 using Compze.Threading.Tasks;

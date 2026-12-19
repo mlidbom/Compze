@@ -1,10 +1,10 @@
 using Compze.Internals.Logging;
-using Compze.Sql.Common;
+using Compze.Internals.Sql.Common;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.PostgreSql.Connections;
-using Compze.Sql.PostgreSql.Schema;
-using Compze.Sql.PostgreSql.Wiring;
+using Compze.Internals.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.PostgreSql.Schema;
+using Compze.Internals.Sql.PostgreSql.Wiring;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Compze.TypeIdentifiers.Interning;
 using Layer = Compze.Teventive.TeventStore.PostgreSql._private.PgSqlTeventStoreSqlLayer;

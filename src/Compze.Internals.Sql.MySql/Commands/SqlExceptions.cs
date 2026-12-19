@@ -1,7 +1,7 @@
-using Compze.Sql.Common._internal;
+using Compze.Internals.Sql.Common._internal;
 using MySqlConnector;
 
-namespace Compze.Sql.MySql.Commands;
+namespace Compze.Internals.Sql.MySql.Commands;
 
 //We will most likely want to make higher level policy based on this information, so let's start concentrating it here rather than spreading it everywhere.
 public static class SqlExceptions

@@ -1,9 +1,9 @@
-using Compze.Sql.PostgreSql.Connections;
-using Compze.Sql.PostgreSql.Schema;
+using Compze.Internals.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.PostgreSql.Schema;
 using Compze.TypeIdentifiers.Interning.PostgreSql;
 using Npgsql;
 
-namespace Compze.Sql.PostgreSql._private;
+namespace Compze.Internals.Sql.PostgreSql._private;
 
 ///<summary>The endpoint's domain database as the type-id interner's database: it opens the interner's connections from the source of the<br/>
 /// database's own, with the interner's settings, so that the interner reaches whichever database the declaration gave the endpoint,<br/>

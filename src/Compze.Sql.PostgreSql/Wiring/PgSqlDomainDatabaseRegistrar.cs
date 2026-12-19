@@ -1,13 +1,14 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.Contracts;
 using Compze.DependencyInjection;
-using Compze.Sql.Common._internal;
-using Compze.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.Common._internal;
+using Compze.Internals.Sql.PostgreSql.Connections;
 using Npgsql;
 using Microsoft.Extensions.Configuration;
 
 namespace Compze.Sql.PostgreSql.Wiring;
 
+///<summary>Declares the PostgreSQL domain database that a container's Compze components store their data in: <see cref="PgSqlDomainDatabase(IComponentRegistrar, string)"/>.</summary>
 public static class PgSqlDomainDatabaseRegistrar
 {
    ///<summary>Declares the domain database this endpoint joins: the PostgreSQL database that the connection string named <paramref name="connectionStringName"/><br/>

@@ -1,6 +1,6 @@
 using Compze.SystemBX;
 
-namespace Compze.Sql.PostgreSql._private;
+namespace Compze.Internals.Sql.PostgreSql._private;
 
 ///<summary>The text of a PostgreSQL command, as far as telling how many statements it holds: a semicolon ends a statement, except<br/>
 /// inside a string, a quoted identifier, a dollar-quoted string or a comment.</summary>

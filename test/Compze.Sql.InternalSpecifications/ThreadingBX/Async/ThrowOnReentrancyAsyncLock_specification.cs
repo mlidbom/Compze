@@ -1,6 +1,6 @@
 using Compze.Threading.Tasks;
 using Compze.Contracts.Exceptions;
-using Compze.Sql.Common._private.SystemBX.ThreadingBX.Async;
+using Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async;
 using Compze.Must;
 using Compze.Threading;
 using Compze.Threading.Testing;

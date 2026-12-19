@@ -1,11 +1,11 @@
 using System.Diagnostics;
 using System.Net.Sockets;
-using Compze.Sql.Common._private;
+using Compze.Internals.Sql.Common._private;
 using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;
 
-namespace Compze.Sql.Common._internal;
+namespace Compze.Internals.Sql.Common._internal;
 
 ///<summary>Where a <see cref="DatabaseServerConnectionPool{TConnection,TCommand,TReader}"/> gets the connections to its database: a connection string the<br/>
 /// application configured, or a test database pool, which opens the connections to a database it lends and never tells its connection string.</summary>

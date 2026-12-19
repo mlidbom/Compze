@@ -1,8 +1,8 @@
 using Compze.Contracts.Exceptions;
 using Compze.DependencyInjection;
 using Compze.Must;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.PostgreSql.Connections;
 using Xunit;
 using Compze.Sql.InternalSpecifications.TestInfrastructure;
 using static Compze.Must.MustActions;

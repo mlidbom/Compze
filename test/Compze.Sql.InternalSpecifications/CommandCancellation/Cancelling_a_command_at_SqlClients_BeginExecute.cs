@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics.Tracing;
 using Compze.DependencyInjection;
 using Compze.Must;
-using Compze.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
 using Xunit;
 using Compze.Sql.InternalSpecifications.TestInfrastructure;
 using static Compze.Must.MustActions;

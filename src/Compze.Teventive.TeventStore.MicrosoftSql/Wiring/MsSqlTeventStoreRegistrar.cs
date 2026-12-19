@@ -1,10 +1,10 @@
 using Compze.Internals.Logging;
-using Compze.Sql.Common;
+using Compze.Internals.Sql.Common;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Sql.MicrosoftSql.Schema;
-using Compze.Sql.MicrosoftSql.Wiring;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Schema;
+using Compze.Internals.Sql.MicrosoftSql.Wiring;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Compze.TypeIdentifiers.Interning;
 using Layer = Compze.Teventive.TeventStore.MicrosoftSql._private.MsSqlTeventStoreSqlLayer;

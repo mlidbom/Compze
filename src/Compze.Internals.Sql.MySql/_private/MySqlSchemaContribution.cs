@@ -1,8 +1,8 @@
-using Compze.Sql.MySql.Connections;
-using Compze.Sql.MySql.Schema;
-using Compze.Sql.MySql.Wiring;
+using Compze.Internals.Sql.MySql.Connections;
+using Compze.Internals.Sql.MySql.Schema;
+using Compze.Internals.Sql.MySql.Wiring;
 
-namespace Compze.Sql.MySql._private;
+namespace Compze.Internals.Sql.MySql._private;
 
 ///<summary>One feature backend's part of the schema of the database behind the endpoint's <see cref="IMySqlConnectionPool"/>:<br/>
 /// the SQL that creates the backend's tables. Each backend's registration contributes its own — through<br/>

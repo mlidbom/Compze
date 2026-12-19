@@ -1,9 +1,9 @@
 using Compze.Threading;
-using Compze.Sql.Common._internal;
-using Compze.Sql.PostgreSql._private;
-using Compze.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.Common._internal;
+using Compze.Internals.Sql.PostgreSql._private;
+using Compze.Internals.Sql.PostgreSql.Connections;
 
-namespace Compze.Sql.PostgreSql.Schema;
+namespace Compze.Internals.Sql.PostgreSql.Schema;
 
 ///<summary>Runs the supplied schema-creation statements against its database, outside any transaction — exactly once, on first touch.</summary>
 ///<remarks>For the domain database an endpoint joins the statements arrive as <see cref="PgSqlSchemaContribution"/>s, each feature backend's registration<br/>

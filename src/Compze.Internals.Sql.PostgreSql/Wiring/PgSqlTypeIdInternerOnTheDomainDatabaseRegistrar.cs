@@ -1,13 +1,13 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.PostgreSql._private;
-using Compze.Sql.PostgreSql.Connections;
-using Compze.Sql.PostgreSql.Schema;
+using Compze.Internals.Sql.PostgreSql._private;
+using Compze.Internals.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.PostgreSql.Schema;
 using Compze.TypeIdentifiers.Interning;
 using Compze.TypeIdentifiers.Interning.PostgreSql;
 using Compze.TypeIdentifiers.Interning.PostgreSql.Wiring;
 
-namespace Compze.Sql.PostgreSql.Wiring;
+namespace Compze.Internals.Sql.PostgreSql.Wiring;
 
 public static class PgSqlTypeIdInternerOnTheDomainDatabaseRegistrar
 {

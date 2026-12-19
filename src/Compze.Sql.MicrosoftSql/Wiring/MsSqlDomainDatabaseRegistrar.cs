@@ -1,13 +1,14 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.Contracts;
 using Compze.DependencyInjection;
-using Compze.Sql.Common._internal;
-using Compze.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.Common._internal;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 
 namespace Compze.Sql.MicrosoftSql.Wiring;
 
+///<summary>Declares the SQL Server domain database that a container's Compze components store their data in: <see cref="MsSqlDomainDatabase(IComponentRegistrar, string)"/>.</summary>
 public static class MsSqlDomainDatabaseRegistrar
 {
    ///<summary>Declares the domain database this endpoint joins: the SQL Server database that the connection string named <paramref name="connectionStringName"/><br/>

@@ -33,6 +33,13 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
    </ItemGroup>
+   <!-- Compze.Sql.PostgreSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' == 'true'">
+      <PackageReference Include="Compze.Sql.PostgreSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Sql.PostgreSql\Compze.Sql.PostgreSql.csproj" />
+   </ItemGroup>
    <!-- Compze.Teventive.MemoryImageStateStore — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' == 'true'">
       <PackageReference Include="Compze.Teventive.MemoryImageStateStore" Version="*-*" />

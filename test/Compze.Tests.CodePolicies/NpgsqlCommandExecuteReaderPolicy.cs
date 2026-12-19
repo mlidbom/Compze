@@ -8,7 +8,7 @@ using Npgsql;
 namespace Compze.Tests.CodePolicies;
 
 ///<summary>Keeps every synchronous PostgreSQL command of Compze's libraries within reach of the check that refuses one of more than one<br/>
-/// statement: Compze.Sql.PostgreSql's command, which overrides each synchronous way to run a command but<br/>
+/// statement: Compze.Internals.Sql.PostgreSql's command, which overrides each synchronous way to run a command but<br/>
 /// <see cref="NpgsqlCommand.ExecuteReader(CommandBehavior)"/>, which Npgsql doesn't let it override. A library calls<br/>
 /// <see cref="System.Data.Common.DbCommand.ExecuteReader()"/> instead, which reaches the overridden<br/>
 /// <c>ExecuteDbDataReader</c>.</summary>

@@ -1,11 +1,11 @@
 using Compze.Threading.Tasks;
-using Compze.Sql.Common._internal;
-using Compze.Sql.Common.Connections;
-using Compze.Sql.MySql._private;
-using Compze.Sql.MySql.Commands;
+using Compze.Internals.Sql.Common._internal;
+using Compze.Internals.Sql.Common.Connections;
+using Compze.Internals.Sql.MySql._private;
+using Compze.Internals.Sql.MySql.Commands;
 using MySqlConnector;
 
-namespace Compze.Sql.MySql.Connections;
+namespace Compze.Internals.Sql.MySql.Connections;
 
 public interface IMySqlConnectionPool : IDbConnectionPool<ICompzeMySqlConnection, MySqlCommand, MySqlDataReader>
 {

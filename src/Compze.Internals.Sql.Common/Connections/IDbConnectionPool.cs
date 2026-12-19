@@ -1,6 +1,6 @@
 using Compze.Threading.Tasks;
 
-namespace Compze.Sql.Common.Connections;
+namespace Compze.Internals.Sql.Common.Connections;
 
 ///<summary>Where Compze's code gets its connections to one database, and runs its statements and queries on them: see<br/>
 /// <see cref="ICompzeDbConnection{TCommand,TReader}"/>, whose operations it runs each on a connection of its own, or on its<br/>

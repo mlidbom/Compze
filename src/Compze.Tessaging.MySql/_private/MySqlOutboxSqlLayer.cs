@@ -1,10 +1,10 @@
 using Compze.Tessaging.Endpoints;
 using MySqlConnector;
 using Compze.Internals.SystemBX.LinqBX;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.MySql.Commands;
-using Compze.Sql.MySql.Connections;
-using Compze.Sql.MySql.Schema;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.MySql.Commands;
+using Compze.Internals.Sql.MySql.Connections;
+using Compze.Internals.Sql.MySql.Schema;
 using Compze.Threading.Tasks;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.TypeIdentifiers.Interning;

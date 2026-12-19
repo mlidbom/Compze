@@ -1,15 +1,15 @@
-using Compze.Sql.Common._internal;
+using Compze.Internals.Sql.Common._internal;
 using System.Transactions;
 using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Threading.Tasks;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
-using Compze.Sql.Common._private.SystemBX.TransactionsBX;
-using Compze.Sql.Common.Connections;
+using Compze.Internals.Sql.Common._private.SystemBX.TransactionsBX;
+using Compze.Internals.Sql.Common.Connections;
 
 // ReSharper disable StaticMemberInGenericType
 
-namespace Compze.Sql.Common._private;
+namespace Compze.Internals.Sql.Common._private;
 
 ///<summary>Every operation under one transaction runs on ONE shared connection, and a connection does exactly one thing at a<br/>
 /// time. Outside a transaction each operation opens its own fresh connection; inside a transaction it runs on the transaction's<br/>

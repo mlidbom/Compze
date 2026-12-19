@@ -1,9 +1,9 @@
-using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Sql.MicrosoftSql.Schema;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Schema;
 using Compze.TypeIdentifiers.Interning.MicrosoftSql;
 using Microsoft.Data.SqlClient;
 
-namespace Compze.Sql.MicrosoftSql._private;
+namespace Compze.Internals.Sql.MicrosoftSql._private;
 
 ///<summary>The endpoint's domain database as the type-id interner's database: it opens the interner's connections from the source of the<br/>
 /// database's own, with the interner's settings, so that the interner reaches whichever database the declaration gave the endpoint,<br/>

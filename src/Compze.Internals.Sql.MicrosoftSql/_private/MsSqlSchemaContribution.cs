@@ -1,8 +1,8 @@
-using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Sql.MicrosoftSql.Schema;
-using Compze.Sql.MicrosoftSql.Wiring;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Schema;
+using Compze.Internals.Sql.MicrosoftSql.Wiring;
 
-namespace Compze.Sql.MicrosoftSql._private;
+namespace Compze.Internals.Sql.MicrosoftSql._private;
 
 ///<summary>One feature backend's part of the schema of the database behind the endpoint's <see cref="IMsSqlConnectionPool"/>:<br/>
 /// the SQL that creates the backend's tables. Each backend's registration contributes its own — through<br/>

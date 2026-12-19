@@ -1,7 +1,7 @@
 using System.Data;
 using Microsoft.Data.SqlClient;
 
-namespace Compze.Sql.MicrosoftSql.Commands;
+namespace Compze.Internals.Sql.MicrosoftSql.Commands;
 
 public static class SqlCommandParameterExtensions
 {

@@ -1,13 +1,13 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.MicrosoftSql._private;
-using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Sql.MicrosoftSql.Schema;
+using Compze.Internals.Sql.MicrosoftSql._private;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Schema;
 using Compze.TypeIdentifiers.Interning;
 using Compze.TypeIdentifiers.Interning.MicrosoftSql;
 using Compze.TypeIdentifiers.Interning.MicrosoftSql.Wiring;
 
-namespace Compze.Sql.MicrosoftSql.Wiring;
+namespace Compze.Internals.Sql.MicrosoftSql.Wiring;
 
 public static class MsSqlTypeIdInternerOnTheDomainDatabaseRegistrar
 {

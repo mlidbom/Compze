@@ -3,9 +3,10 @@
       <Nullable>enable</Nullable>
       <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
       <NoWarn>CS1591</NoWarn>
-      <Description>For implementing storage for Compze components on MySQL: declares the MySql domain database that Compze components store their data in, with the MySQL plumbing they share. Not a general-purpose SQL library.</Description>
+      <Description>For implementing storage for Compze components on MySQL: the connection pool, connections, commands, schema and process locks that Compze components share in the MySql domain database, which Compze.Sql.MySql declares. Not a general-purpose SQL library.</Description>
    </PropertyGroup>
    <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Sql.MySql" />
       <InternalsVisibleTo Include="Compze.Sql.MySql.Testing" />
       <InternalsVisibleTo Include="Compze.Sql.InternalSpecifications" />
    </ItemGroup>

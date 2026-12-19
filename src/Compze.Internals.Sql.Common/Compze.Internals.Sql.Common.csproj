@@ -3,12 +3,15 @@
       <Nullable>enable</Nullable>
       <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
       <NoWarn>CS1591</NoWarn>
-      <Description>For implementing storage for Compze components: the SQL plumbing that the SQL Server, MySQL and PostgreSQL packages of Compze.Sql share. Not a general-purpose SQL library.</Description>
+      <Description>For implementing storage for Compze components: the SQL plumbing that the SQL Server, MySQL and PostgreSQL packages of Compze.Internals.Sql share. Not a general-purpose SQL library.</Description>
    </PropertyGroup>
    <ItemGroup>
       <InternalsVisibleTo Include="Compze.Internals.Sql.MicrosoftSql" />
       <InternalsVisibleTo Include="Compze.Internals.Sql.MySql" />
       <InternalsVisibleTo Include="Compze.Internals.Sql.PostgreSql" />
+      <InternalsVisibleTo Include="Compze.Sql.MicrosoftSql" />
+      <InternalsVisibleTo Include="Compze.Sql.MySql" />
+      <InternalsVisibleTo Include="Compze.Sql.PostgreSql" />
       <InternalsVisibleTo Include="Compze.Sql.InternalSpecifications" />
       <InternalsVisibleTo Include="Compze.Sql.Testing" />
    </ItemGroup>

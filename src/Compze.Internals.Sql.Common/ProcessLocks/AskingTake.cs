@@ -1,4 +1,4 @@
-namespace Compze.Sql.Common.ProcessLocks;
+namespace Compze.Internals.Sql.Common.ProcessLocks;
 
 ///<summary>How a take that asks the lock's holder to let go of it, <see cref="IDatabaseProcessLocks.TryTakeAskingItsHolderAsync"/>, ended: with<br/>
 /// the lock held (<see cref="Hold"/>), or refused, either once it had asked the holder for <see cref="TimeItAsked"/>, or without ever asking, as<br/>

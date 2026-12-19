@@ -2,7 +2,7 @@ using Compze.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Threading;
 
-namespace Compze.Sql.Common._private.SystemBX.ThreadingBX.Async;
+namespace Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async;
 
 ///<summary>A lock that may be held across awaits, which synchronous and asynchronous code take alike, and which throws at once when<br/>
 /// it is taken from inside its own hold: on the async flow that holds it, or in work started inside the hold while the hold lasts.<br/>

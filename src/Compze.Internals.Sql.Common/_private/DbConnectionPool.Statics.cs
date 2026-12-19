@@ -1,8 +1,8 @@
 using System.Runtime.CompilerServices;
-using Compze.Sql.Common._internal;
-using Compze.Sql.Common.Connections;
+using Compze.Internals.Sql.Common._internal;
+using Compze.Internals.Sql.Common.Connections;
 
-namespace Compze.Sql.Common._private;
+namespace Compze.Internals.Sql.Common._private;
 
 partial class DbConnectionPool<TConnection, TCommand, TReader>
    where TConnection : IPoolableConnection, ICompzeDbConnection<TCommand, TReader>

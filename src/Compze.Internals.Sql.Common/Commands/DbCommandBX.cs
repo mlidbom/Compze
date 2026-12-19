@@ -2,7 +2,7 @@ using System.Diagnostics;
 using Compze.Contracts;
 using Compze.Threading.Tasks;
 
-namespace Compze.Sql.Common.Commands;
+namespace Compze.Internals.Sql.Common.Commands;
 
 public static class DbCommandBX
 {

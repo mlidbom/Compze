@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <Description>Declares the PostgreSQL domain database that a container's Compze components store their data in, by a connection string's name or by its connection string: PgSqlDomainDatabase(...).</Description>
+   </PropertyGroup>
+   <!-- Compze.Internals.Sql.PostgreSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_PostgreSql)' == 'true'">
+      <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_PostgreSql)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.Sql.PostgreSql\Compze.Internals.Sql.PostgreSql.csproj" />
+   </ItemGroup>
+</Project>

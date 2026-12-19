@@ -1,9 +1,9 @@
 using System.Transactions;
-using Compze.Sql.Common._private.SystemBX.ThreadingBX.Async;
+using Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async;
 using Compze.Threading.Tasks;
-using Compze.Sql.Common._private.SystemBX.TransactionsBX;
+using Compze.Internals.Sql.Common._private.SystemBX.TransactionsBX;
 
-namespace Compze.Sql.Common._private;
+namespace Compze.Internals.Sql.Common._private;
 
 partial class DbConnectionPool<TConnection, TCommand, TReader>
 {

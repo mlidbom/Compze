@@ -1,8 +1,8 @@
-using Compze.Sql.Common._private.SystemBX.TransactionsBX;
-using Compze.Sql.Common.Connections;
+using Compze.Internals.Sql.Common._private.SystemBX.TransactionsBX;
+using Compze.Internals.Sql.Common.Connections;
 using Compze.Threading;
 
-namespace Compze.Sql.Common._internal;
+namespace Compze.Internals.Sql.Common._internal;
 
 ///<summary>A lock of the database server's that a database session holds until it releases it or ends, such as SQL Server's application<br/>
 /// lock owned by its session: <see cref="Holding{TResult}"/> runs work holding it, on a session from a driver pool of the lock's own, which it<br/>

@@ -1,6 +1,6 @@
-using Compze.Sql.Common._internal;
+using Compze.Internals.Sql.Common._internal;
 
-namespace Compze.Sql.Common.Connections;
+namespace Compze.Internals.Sql.Common.Connections;
 
 public interface IPoolableConnection : IDisposable, IAsyncDisposable
 {

@@ -1,12 +1,12 @@
-using Compze.Sql.Common._internal;
+using Compze.Internals.Sql.Common._internal;
 using System.Transactions;
 using Compze.Contracts;
-using Compze.Sql.Common.Connections;
+using Compze.Internals.Sql.Common.Connections;
 using Compze.Threading.Tasks;
-using Compze.Sql.PostgreSql._private;
+using Compze.Internals.Sql.PostgreSql._private;
 using Npgsql;
 
-namespace Compze.Sql.PostgreSql.Connections;
+namespace Compze.Internals.Sql.PostgreSql.Connections;
 
 public interface ICompzeNpgsqlConnection : IPoolableConnection, ICompzeDbConnection<NpgsqlCommand, NpgsqlDataReader>
 {

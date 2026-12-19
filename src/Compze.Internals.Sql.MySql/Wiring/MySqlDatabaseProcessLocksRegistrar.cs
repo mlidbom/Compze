@@ -1,10 +1,10 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.Common.ProcessLocks;
-using Compze.Sql.MySql.Connections;
-using Compze.Sql.MySql.Schema;
+using Compze.Internals.Sql.Common.ProcessLocks;
+using Compze.Internals.Sql.MySql.Connections;
+using Compze.Internals.Sql.MySql.Schema;
 
-namespace Compze.Sql.MySql.Wiring;
+namespace Compze.Internals.Sql.MySql.Wiring;
 
 public static class MySqlDatabaseProcessLocksRegistrar
 {

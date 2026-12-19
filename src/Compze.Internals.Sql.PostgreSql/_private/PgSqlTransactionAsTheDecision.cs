@@ -1,9 +1,9 @@
 using System.Transactions;
 using Compze.Threading.Tasks;
-using Compze.Sql.Common._internal;
+using Compze.Internals.Sql.Common._internal;
 using Npgsql;
 
-namespace Compze.Sql.PostgreSql._private;
+namespace Compze.Internals.Sql.PostgreSql._private;
 
 ///<summary>The transaction a PostgreSQL connection begins in its database to take part in an ambient transaction, as that transaction's<br/>
 /// decision (<see cref="DatabaseTransactionAsTheDecision"/>), at the ambient transaction's isolation level.</summary>

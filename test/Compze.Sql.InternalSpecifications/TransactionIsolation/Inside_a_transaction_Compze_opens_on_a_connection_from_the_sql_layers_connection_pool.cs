@@ -1,9 +1,9 @@
 using Compze.DependencyInjection;
 using Compze.Must;
 using System.Diagnostics;
-using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Sql.MySql.Connections;
-using Compze.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.MySql.Connections;
+using Compze.Internals.Sql.PostgreSql.Connections;
 using Compze.Sql.InternalSpecifications.TestInfrastructure;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

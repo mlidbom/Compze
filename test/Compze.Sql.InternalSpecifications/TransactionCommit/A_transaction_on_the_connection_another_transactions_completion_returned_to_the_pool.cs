@@ -6,7 +6,7 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.xUnitMatrix;
 using Compze.Sql.InternalSpecifications.TestInfrastructure;
-using Compze.Sql.Common._private.SystemBX.TransactionsBX;
+using Compze.Internals.Sql.Common._private.SystemBX.TransactionsBX;
 using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

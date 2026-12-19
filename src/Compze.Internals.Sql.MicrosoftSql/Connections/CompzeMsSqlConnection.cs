@@ -1,10 +1,10 @@
 using Compze.Contracts;
-using Compze.Sql.Common._internal;
-using Compze.Sql.Common.Connections;
+using Compze.Internals.Sql.Common._internal;
+using Compze.Internals.Sql.Common.Connections;
 using Compze.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 
-namespace Compze.Sql.MicrosoftSql.Connections;
+namespace Compze.Internals.Sql.MicrosoftSql.Connections;
 
 public interface ICompzeMsSqlConnection : IPoolableConnection, ICompzeDbConnection<SqlCommand, SqlDataReader>
 {

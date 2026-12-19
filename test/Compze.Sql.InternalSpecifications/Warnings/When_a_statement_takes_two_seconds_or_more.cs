@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using Compze.Must;
-using Compze.Sql.Common;
+using Compze.Internals.Sql.Common;
 using Compze.Threading.ResourceAccess;
 using Compze.Sql.InternalSpecifications.TestInfrastructure;
 

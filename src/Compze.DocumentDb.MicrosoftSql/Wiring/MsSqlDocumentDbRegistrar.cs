@@ -1,8 +1,8 @@
 using Compze.Internals.Logging;
-using Compze.Sql.Common;
+using Compze.Internals.Sql.Common;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DocumentDb.Wiring;
-using Compze.Sql.MicrosoftSql.Wiring;
+using Compze.Internals.Sql.MicrosoftSql.Wiring;
 using Layer = Compze.DocumentDb.MicrosoftSql._private.MsSqlDocumentDbSqlLayer;
 using Compze.TypeIdentifiers.Interning;
 

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Transactions;
 
-namespace Compze.Sql.Common._internal;
+namespace Compze.Internals.Sql.Common._internal;
 
 ///<summary>A transaction one of Compze's connections begins in its database to take part in the ambient <see cref="Transaction"/>, as<br/>
 /// that transaction's decision: the database commits once every other participant has prepared, before any is told the outcome, and<br/>

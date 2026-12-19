@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Compze.Threading;
 
-namespace Compze.Sql.Common._private.SystemBX.ThreadingBX.Async;
+namespace Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async;
 
 sealed class AsyncLockTimeoutException : Exception
 {

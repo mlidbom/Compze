@@ -1,7 +1,7 @@
 using System.Transactions;
-using Compze.Sql.Common.Connections;
+using Compze.Internals.Sql.Common.Connections;
 using Compze.Threading.Tasks;
-using Compze.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.PostgreSql.Connections;
 using JetBrains.Annotations;
 using Npgsql;
 

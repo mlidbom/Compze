@@ -1,4 +1,4 @@
-namespace Compze.Sql.Common._internal;
+namespace Compze.Internals.Sql.Common._internal;
 
 ///<summary>Settings of a driver's connection string, as the driver's connection string builder <typeparamref name="TSettings"/> writes them:<br/>
 /// what a <see cref="ConnectionSource{TConnection,TSettings}"/>'s connections open with. Two are equal when they write the same.</summary>

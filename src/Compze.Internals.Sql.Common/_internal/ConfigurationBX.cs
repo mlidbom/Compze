@@ -1,7 +1,7 @@
 using Compze.Contracts;
 using Microsoft.Extensions.Configuration;
 
-namespace Compze.Sql.Common._internal;
+namespace Compze.Internals.Sql.Common._internal;
 
 static class ConfigurationBX
 {

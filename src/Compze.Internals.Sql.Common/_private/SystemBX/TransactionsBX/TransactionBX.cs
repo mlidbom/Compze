@@ -1,6 +1,6 @@
 using System.Transactions;
 
-namespace Compze.Sql.Common._private.SystemBX.TransactionsBX;
+namespace Compze.Internals.Sql.Common._private.SystemBX.TransactionsBX;
 
 static class TransactionBX
 {

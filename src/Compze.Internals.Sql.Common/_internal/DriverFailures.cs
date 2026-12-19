@@ -1,4 +1,4 @@
-namespace Compze.Sql.Common._internal;
+namespace Compze.Internals.Sql.Common._internal;
 
 ///<summary>Finds the database driver's own failures in a failure that the code between the driver and its caller may have wrapped,<br/>
 /// such as Compze's own components do: what an engine's classification of its failures by error code reads.</summary>

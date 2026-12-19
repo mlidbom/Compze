@@ -1,6 +1,6 @@
 using System.Data.Common;
 using Compze.DbPool;
-using Compze.Sql.Common._internal;
+using Compze.Internals.Sql.Common._internal;
 
 namespace Compze.Sql.Testing._private;
 

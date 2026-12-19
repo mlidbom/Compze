@@ -1,7 +1,7 @@
 using System.Transactions;
 using Compze.Threading.Tasks;
 
-namespace Compze.Sql.Common._private.SystemBX.TransactionsBX;
+namespace Compze.Internals.Sql.Common._private.SystemBX.TransactionsBX;
 
 static class TransactionScopeBX
 {

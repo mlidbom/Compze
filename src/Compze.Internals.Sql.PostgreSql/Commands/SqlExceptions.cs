@@ -1,8 +1,8 @@
-using Compze.Sql.Common._internal;
+using Compze.Internals.Sql.Common._internal;
 using Compze.SystemBX;
 using Npgsql;
 
-namespace Compze.Sql.PostgreSql.Commands;
+namespace Compze.Internals.Sql.PostgreSql.Commands;
 
 //We will most likely want to make higher level policy based on this information, so let's start concentrating it here rather than spreading it everywhere.
 public static class SqlExceptions

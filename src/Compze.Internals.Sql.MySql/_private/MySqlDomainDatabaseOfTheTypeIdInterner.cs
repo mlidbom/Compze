@@ -1,9 +1,9 @@
-using Compze.Sql.MySql.Connections;
-using Compze.Sql.MySql.Schema;
+using Compze.Internals.Sql.MySql.Connections;
+using Compze.Internals.Sql.MySql.Schema;
 using Compze.TypeIdentifiers.Interning.MySql;
 using MySqlConnector;
 
-namespace Compze.Sql.MySql._private;
+namespace Compze.Internals.Sql.MySql._private;
 
 ///<summary>The endpoint's domain database as the type-id interner's database: it opens the interner's connections from the source of the<br/>
 /// database's own, with the interner's settings, so that the interner reaches whichever database the declaration gave the endpoint,<br/>

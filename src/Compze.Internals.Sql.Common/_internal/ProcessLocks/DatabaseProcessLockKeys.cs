@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
-using Compze.Sql.Common.ProcessLocks;
+using Compze.Internals.Sql.Common.ProcessLocks;
 
-namespace Compze.Sql.Common._internal.ProcessLocks;
+namespace Compze.Internals.Sql.Common._internal.ProcessLocks;
 
 ///<summary>Derives the keys by which each database engine knows a lock of <see cref="IDatabaseProcessLocks"/> from the one identity that must<br/>
 /// scope it: the database and the lock's name. Hashing makes the keys fit every engine's constraints, PostgreSQL's advisory locks keying<br/>

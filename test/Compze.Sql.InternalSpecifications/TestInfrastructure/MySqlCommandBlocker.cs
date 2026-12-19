@@ -10,7 +10,7 @@ namespace Compze.Sql.InternalSpecifications.TestInfrastructure;
 /// session of its own holds: lets a specification act while the command is under way on the server. Disposing it closes the session<br/>
 /// holding the lock, which lets the command go on.</summary>
 ///<remarks>It finds the command through the <see cref="DiagnosticListener"/> that Compze.Sql's<br/>
-/// <see cref="Compze.Sql.Common.Commands.DbCommandBX.SetCommandText{TCommand}"/> writes to as it sets a command's SQL, and appends the<br/>
+/// <see cref="Compze.Internals.Sql.Common.Commands.DbCommandBX.SetCommandText{TCommand}"/> writes to as it sets a command's SQL, and appends the<br/>
 /// wait for the lock to it.</remarks>
 sealed class MySqlCommandBlocker : IAsyncDisposable, IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>
 {

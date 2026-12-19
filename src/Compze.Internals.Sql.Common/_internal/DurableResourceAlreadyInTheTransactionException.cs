@@ -1,4 +1,4 @@
-namespace Compze.Sql.Common._internal;
+namespace Compze.Internals.Sql.Common._internal;
 
 ///<summary>Thrown when one of Compze's database connections is opened, or first used, in a transaction that holds a durable resource<br/>
 /// already, such as another database's connection or a consumer's own resource manager: a connection takes part in its transaction<br/>

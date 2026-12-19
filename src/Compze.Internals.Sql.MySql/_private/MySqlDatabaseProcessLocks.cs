@@ -1,12 +1,12 @@
 using System.Data.Common;
-using Compze.Sql.Common._internal.ProcessLocks;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.MySql.Connections;
-using Compze.Sql.MySql.Schema;
+using Compze.Internals.Sql.Common._internal.ProcessLocks;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.MySql.Connections;
+using Compze.Internals.Sql.MySql.Schema;
 using MySqlConnector;
-using Holders = Compze.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHolderSchemaStrings;
+using Holders = Compze.Internals.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHolderSchemaStrings;
 
-namespace Compze.Sql.MySql._private;
+namespace Compze.Internals.Sql.MySql._private;
 
 ///<summary>The process locks of a MySQL database: each a named lock (<c>GET_LOCK</c>), owned by the session that takes it. MySQL's lock names are<br/>
 /// server-wide and at most 64 characters long, so each is hashed from the database's name and the lock's.</summary>

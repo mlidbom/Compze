@@ -1,10 +1,10 @@
 using System.Data;
-using Compze.Sql.Common._internal.ProcessLocks;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.Common.ProcessLocks;
+using Compze.Internals.Sql.Common._internal.ProcessLocks;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.Common.ProcessLocks;
 using Compze.Threading.Tasks;
 
-namespace Compze.Sql.Common._private.ProcessLocks;
+namespace Compze.Internals.Sql.Common._private.ProcessLocks;
 
 ///<summary>A held lock of a database server's <see cref="IDatabaseProcessLocks"/> in the form of the database session that holds it: the<br/>
 /// servers' session-scoped locks are held until their session releases them or ends, so holding the lock is keeping this session, and<br/>

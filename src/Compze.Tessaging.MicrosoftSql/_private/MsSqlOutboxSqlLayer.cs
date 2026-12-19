@@ -1,10 +1,10 @@
 using Compze.Tessaging.Endpoints;
 using Microsoft.Data.SqlClient;
 using Compze.Internals.SystemBX.LinqBX;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.MicrosoftSql.Commands;
-using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Sql.MicrosoftSql.Schema;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.MicrosoftSql.Commands;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Schema;
 using Compze.Threading.Tasks;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.TypeIdentifiers.Interning;

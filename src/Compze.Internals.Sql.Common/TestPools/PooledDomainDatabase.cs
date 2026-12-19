@@ -1,6 +1,6 @@
-using Compze.Sql.Common._internal;
+using Compze.Internals.Sql.Common._internal;
 
-namespace Compze.Sql.Common.TestPools;
+namespace Compze.Internals.Sql.Common.TestPools;
 
 ///<summary>A container's domain database drawn from a test database pool: the database reserved for its name, in the pool of the root<br/>
 /// container. Only the pool's branch of a domain database declaration registers it, so what registers after the declaration can tell<br/>

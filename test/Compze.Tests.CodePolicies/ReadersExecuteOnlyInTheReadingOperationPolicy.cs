@@ -6,7 +6,7 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tests.CodePolicies;
 
-///<summary>Holds Compze's libraries to executing a query's reader in one place: the reading operation of Compze.Sql.Common's connections,<br/>
+///<summary>Holds Compze's libraries to executing a query's reader in one place: the reading operation of Compze.Internals.Sql.Common's connections,<br/>
 /// <c>ICompzeDbConnection.UseReader</c> and <c>UseReaderAsync</c>, which the pools and every other read go through. A statement runs<br/>
 /// through <c>UseCommand</c>, and reads nothing.</summary>
 ///<remarks>Why: the reading operation is where a query is timed until its result begins to arrive, apart from however long its caller<br/>
@@ -53,13 +53,13 @@ public static class ReadersExecuteOnlyInTheReadingOperationPolicy
    static readonly IReadOnlySet<string> WhereAReaderMayExecute = new HashSet<string>(StringComparer.Ordinal)
    {
       //The reading operation itself.
-      "Compze.Sql.Common.Connections.ICompzeDbConnection`2.UseReader",
-      "Compze.Sql.Common.Connections.ICompzeDbConnection`2.UseReaderAsync",
+      "Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseReader",
+      "Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseReaderAsync",
       //Reads a scalar through a reader, so that a cancellation can interrupt the batch once SQL Server has sent a first result: a statement,
       //which UseCommand times whole, as it does every scalar.
-      "Compze.Sql.MicrosoftSql.Commands.SqlCommandBX.ExecuteCancellableScalarAsync",
-      //Compze.Sql.PostgreSql's command, whose override of how Npgsql executes a reader checks the command, then executes it as Npgsql does.
-      "Compze.Sql.PostgreSql._private.CompzeNpgsqlCommand.ExecuteDbDataReader"
+      "Compze.Internals.Sql.MicrosoftSql.Commands.SqlCommandBX.ExecuteCancellableScalarAsync",
+      //Compze.Internals.Sql.PostgreSql's command, whose override of how Npgsql executes a reader checks the command, then executes it as Npgsql does.
+      "Compze.Internals.Sql.PostgreSql._private.CompzeNpgsqlCommand.ExecuteDbDataReader"
    };
 
    ///<summary>The names of a command's methods that execute a reader: <see cref="DbCommand"/>'s, and those a driver's command declares of its<br/>

@@ -1,9 +1,9 @@
 using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DocumentDb.Exceptions;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.MySql.Commands;
-using Compze.Sql.MySql.Connections;
-using Compze.Sql.MySql.Schema;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.MySql.Commands;
+using Compze.Internals.Sql.MySql.Connections;
+using Compze.Internals.Sql.MySql.Schema;
 using MySqlConnector;
 using Schema = Compze.DocumentDb._internal.SqlLayer.IDocumentDbSqlLayer.DocumentTableSchemaStrings;
 

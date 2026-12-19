@@ -1,4 +1,4 @@
-namespace Compze.Sql.Common._private.SystemBX.TransactionsBX;
+namespace Compze.Internals.Sql.Common._private.SystemBX.TransactionsBX;
 
 ///<summary>Thrown by <see cref="TransactionBX.NoTransactionEscalationScope"/> when an operation escalates the ambient<br/>
 /// transaction to a distributed (MSDTC) transaction.</summary>

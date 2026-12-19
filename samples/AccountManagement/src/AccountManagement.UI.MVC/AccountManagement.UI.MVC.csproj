@@ -49,13 +49,6 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
       <ProjectReference Include="..\..\..\..\src\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
    </ItemGroup>
-   <!-- Compze.Internals.Sql.MicrosoftSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_MicrosoftSql)' == 'true'">
-      <PackageReference Include="Compze.Internals.Sql.MicrosoftSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Sql_MicrosoftSql)' != 'true'">
-      <ProjectReference Include="..\..\..\..\src\Compze.Internals.Sql.MicrosoftSql\Compze.Internals.Sql.MicrosoftSql.csproj" />
-   </ItemGroup>
    <!-- Compze.Internals.SystemBX — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
       <PackageReference Include="Compze.Internals.SystemBX" Version="*-*" />
@@ -69,6 +62,13 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
       <ProjectReference Include="..\..\..\..\src\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
+   </ItemGroup>
+   <!-- Compze.Sql.MicrosoftSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MicrosoftSql)' == 'true'">
+      <PackageReference Include="Compze.Sql.MicrosoftSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MicrosoftSql)' != 'true'">
+      <ProjectReference Include="..\..\..\..\src\Compze.Sql.MicrosoftSql\Compze.Sql.MicrosoftSql.csproj" />
    </ItemGroup>
    <!-- Compze.Tessaging — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">

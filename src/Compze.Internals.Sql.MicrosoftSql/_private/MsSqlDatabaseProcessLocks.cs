@@ -1,13 +1,13 @@
 using System.Data.Common;
-using Compze.Sql.Common._internal.ProcessLocks;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.MicrosoftSql.Commands;
-using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Sql.MicrosoftSql.Schema;
+using Compze.Internals.Sql.Common._internal.ProcessLocks;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.MicrosoftSql.Commands;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Schema;
 using Microsoft.Data.SqlClient;
-using Holders = Compze.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHolderSchemaStrings;
+using Holders = Compze.Internals.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHolderSchemaStrings;
 
-namespace Compze.Sql.MicrosoftSql._private;
+namespace Compze.Internals.Sql.MicrosoftSql._private;
 
 ///<summary>The process locks of a SQL Server database: each an application lock (<c>sp_getapplock</c>) owned by the session that takes it. An<br/>
 /// application lock's resource is scoped to the database it is taken in, so the lock's name alone names it.</summary>

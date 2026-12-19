@@ -1,9 +1,9 @@
-using Compze.Sql.Common._internal;
-using Compze.Sql.Common.Connections;
-using Compze.Sql.PostgreSql._private;
+using Compze.Internals.Sql.Common._internal;
+using Compze.Internals.Sql.Common.Connections;
+using Compze.Internals.Sql.PostgreSql._private;
 using Npgsql;
 
-namespace Compze.Sql.PostgreSql.Connections;
+namespace Compze.Internals.Sql.PostgreSql.Connections;
 
 public interface IPgSqlConnectionPool : IDbConnectionPool<ICompzeNpgsqlConnection, NpgsqlCommand, NpgsqlDataReader>
 {

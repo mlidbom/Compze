@@ -1,11 +1,11 @@
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.Common.TestPools;
+using Compze.Internals.Sql.Common.TestPools;
 using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Threading.ResourceAccess;
 
-namespace Compze.Sql.Common._internal;
+namespace Compze.Internals.Sql.Common._internal;
 
 ///<summary>The root test container's databases from a test database pool, for its named domain databases: the<br/>
 /// <see cref="ConnectionSource{TConnection,TSettings}"/> of the database reserved for each name, which the root and its clones share. Its SQL<br/>

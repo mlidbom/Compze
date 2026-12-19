@@ -1,12 +1,12 @@
 using System.Data.Common;
-using Compze.Sql.Common._internal.ProcessLocks;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.PostgreSql.Connections;
-using Compze.Sql.PostgreSql.Schema;
+using Compze.Internals.Sql.Common._internal.ProcessLocks;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.PostgreSql.Schema;
 using Npgsql;
-using Holders = Compze.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHolderSchemaStrings;
+using Holders = Compze.Internals.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHolderSchemaStrings;
 
-namespace Compze.Sql.PostgreSql._private;
+namespace Compze.Internals.Sql.PostgreSql._private;
 
 ///<summary>The process locks of a PostgreSQL database: each a session-scoped advisory lock, keyed by a 64-bit integer. The database's name<br/>
 /// is part of what the key is hashed from, so that locks of the same name in two databases of one server never collide, however the<br/>

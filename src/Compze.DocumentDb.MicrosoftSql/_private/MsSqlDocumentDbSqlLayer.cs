@@ -2,10 +2,10 @@ using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DocumentDb.Exceptions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.MicrosoftSql.Commands;
-using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Sql.MicrosoftSql.Schema;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.MicrosoftSql.Commands;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Schema;
 using Microsoft.Data.SqlClient;
 using Schema = Compze.DocumentDb._internal.SqlLayer.IDocumentDbSqlLayer.DocumentTableSchemaStrings;
 

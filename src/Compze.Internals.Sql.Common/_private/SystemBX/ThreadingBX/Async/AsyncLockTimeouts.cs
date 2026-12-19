@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Compze.Threading;
 
-namespace Compze.Sql.Common._private.SystemBX.ThreadingBX.Async;
+namespace Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async;
 
 ///<summary>The takers of an async lock that timed out, each with its <see cref="AsyncLockTimeoutException"/>, waiting for the stack<br/>
 /// trace of the holder as it releases the lock: what <see cref="IThrowOnReentrancyAsyncLock"/> reports of an in-memory deadlock.</summary>

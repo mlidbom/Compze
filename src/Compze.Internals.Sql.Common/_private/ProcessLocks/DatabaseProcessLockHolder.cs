@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using Compze.Contracts;
-using Compze.Sql.Common._internal.ProcessLocks;
-using Compze.Sql.Common.ProcessLocks;
+using Compze.Internals.Sql.Common._internal.ProcessLocks;
+using Compze.Internals.Sql.Common.ProcessLocks;
 
-namespace Compze.Sql.Common._private.ProcessLocks;
+namespace Compze.Internals.Sql.Common._private.ProcessLocks;
 
 ///<summary>How the holder of a lock of <see cref="IDatabaseProcessLocks"/> describes itself, in the holder record that<br/>
 /// <see cref="IDatabaseProcessLocks.HolderOf"/> reads: what it holds the lock for, which process it is, on which machine, and since when.<br/>

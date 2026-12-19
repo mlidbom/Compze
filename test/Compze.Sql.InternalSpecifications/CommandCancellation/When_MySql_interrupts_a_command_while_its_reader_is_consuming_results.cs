@@ -1,7 +1,7 @@
 using Compze.DependencyInjection;
 using Compze.Must;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.MySql.Connections;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.MySql.Connections;
 using MySqlConnector;
 using Xunit;
 using Compze.Sql.InternalSpecifications.TestInfrastructure;

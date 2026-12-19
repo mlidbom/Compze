@@ -1,6 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.Must;
-using Compze.Sql.Common.ProcessLocks;
+using Compze.Internals.Sql.Common.ProcessLocks;
 using Compze.Threading;
 using Xunit;
 using Compze.Sql.InternalSpecifications.TestInfrastructure;

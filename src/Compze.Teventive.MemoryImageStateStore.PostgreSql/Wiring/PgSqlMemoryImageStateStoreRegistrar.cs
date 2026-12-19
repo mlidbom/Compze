@@ -1,11 +1,11 @@
 using Compze.Internals.Logging;
-using Compze.Sql.Common;
+using Compze.Internals.Sql.Common;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.Common.ProcessLocks;
-using Compze.Sql.PostgreSql.Connections;
-using Compze.Sql.PostgreSql.Schema;
-using Compze.Sql.PostgreSql.Wiring;
+using Compze.Internals.Sql.Common.ProcessLocks;
+using Compze.Internals.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.PostgreSql.Schema;
+using Compze.Internals.Sql.PostgreSql.Wiring;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 using Layer = Compze.Teventive.MemoryImageStateStore.PostgreSql._private.PgSqlMemoryImageStateStoreSqlLayer;
 

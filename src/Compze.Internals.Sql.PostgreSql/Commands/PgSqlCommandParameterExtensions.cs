@@ -3,7 +3,7 @@ using Compze.SystemBX;
 using Npgsql;
 using NpgsqlTypes;
 
-namespace Compze.Sql.PostgreSql.Commands;
+namespace Compze.Internals.Sql.PostgreSql.Commands;
 
 public static class NpgsqlCommandParameterExtensions
 {

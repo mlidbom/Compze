@@ -1,13 +1,13 @@
 using System.Globalization;
-using Compze.Sql.Common._private.SystemBX.TransactionsBX;
+using Compze.Internals.Sql.Common._private.SystemBX.TransactionsBX;
 using Compze.Threading.Tasks;
-using Compze.Sql.Common._private.ProcessLocks;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.Common.ProcessLocks;
+using Compze.Internals.Sql.Common._private.ProcessLocks;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.Common.ProcessLocks;
 using Compze.Threading;
-using Holders = Compze.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHolderSchemaStrings;
+using Holders = Compze.Internals.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHolderSchemaStrings;
 
-namespace Compze.Sql.Common._internal.ProcessLocks;
+namespace Compze.Internals.Sql.Common._internal.ProcessLocks;
 
 ///<summary>The <see cref="IDatabaseProcessLocks"/> of a database on a server, SQL Server, PostgreSQL or MySQL: each lock is a session-scoped lock<br/>
 /// of the server's own, held by a database session that the hold keeps (<see cref="DatabaseProcessLockSession"/>). What each engine does<br/>

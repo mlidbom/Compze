@@ -1,6 +1,6 @@
 using Compze.Contracts;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.MicrosoftSql.Commands;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.MicrosoftSql.Commands;
 using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.MicrosoftSql._private;

@@ -1,10 +1,10 @@
 using System.Globalization;
 using Compze.Threading;
-using Compze.Sql.Common._internal;
-using Compze.Sql.MySql._private;
-using Compze.Sql.MySql.Connections;
+using Compze.Internals.Sql.Common._internal;
+using Compze.Internals.Sql.MySql._private;
+using Compze.Internals.Sql.MySql.Connections;
 
-namespace Compze.Sql.MySql.Schema;
+namespace Compze.Internals.Sql.MySql.Schema;
 
 ///<summary>Runs the supplied schema-creation scripts against its database as a single suppressed-transaction batch — exactly once, on first touch.</summary>
 ///<remarks>For the domain database an endpoint joins the scripts arrive as <see cref="MySqlSchemaContribution"/>s, each feature backend's registration<br/>

@@ -1,7 +1,7 @@
 using System.Data;
 using Compze.DependencyInjection;
 using Compze.Must;
-using Compze.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
 using Microsoft.Data.SqlClient.Server;
 using Xunit;
 using Compze.Sql.InternalSpecifications.TestInfrastructure;

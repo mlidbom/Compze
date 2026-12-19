@@ -4,7 +4,7 @@ using static Compze.Contracts.Contract;
 using Compze.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 
-namespace Compze.Sql.MicrosoftSql.Commands;
+namespace Compze.Internals.Sql.MicrosoftSql.Commands;
 
 public static class SqlCommandBX
 {

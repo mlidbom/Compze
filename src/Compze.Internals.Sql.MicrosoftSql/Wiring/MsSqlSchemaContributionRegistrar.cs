@@ -1,10 +1,10 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.Common.TestPools;
-using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Sql.MicrosoftSql.Schema;
+using Compze.Internals.Sql.Common.TestPools;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Schema;
 
-namespace Compze.Sql.MicrosoftSql.Wiring;
+namespace Compze.Internals.Sql.MicrosoftSql.Wiring;
 
 public static class MsSqlSchemaContributionRegistrar
 {

@@ -1,9 +1,9 @@
 using System.Transactions;
 using Compze.Threading.Tasks;
-using Compze.Sql.Common._internal;
+using Compze.Internals.Sql.Common._internal;
 using MySqlConnector;
 
-namespace Compze.Sql.MySql._private;
+namespace Compze.Internals.Sql.MySql._private;
 
 ///<summary>The transaction a MySQL connection begins in its database to take part in an ambient transaction, as that transaction's<br/>
 /// decision (<see cref="DatabaseTransactionAsTheDecision"/>), at the ambient transaction's isolation level.</summary>

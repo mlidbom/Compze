@@ -2,7 +2,7 @@ using System.Data;
 using Compze.Contracts;
 using Npgsql;
 
-namespace Compze.Sql.PostgreSql._private;
+namespace Compze.Internals.Sql.PostgreSql._private;
 
 ///<summary>The command of Compze's PostgreSQL connections: Npgsql's, which refuses to run a text of more than one statement synchronously,<br/>
 /// failing at once and naming the command.</summary>

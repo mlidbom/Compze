@@ -1,10 +1,10 @@
-using Compze.Sql.Common._internal;
-using Compze.Sql.Common.Connections;
-using Compze.Sql.MicrosoftSql.Commands;
+using Compze.Internals.Sql.Common._internal;
+using Compze.Internals.Sql.Common.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Commands;
 using Microsoft.Data.SqlClient;
 using Compze.Threading.Tasks;
 
-namespace Compze.Sql.MicrosoftSql.Connections;
+namespace Compze.Internals.Sql.MicrosoftSql.Connections;
 
 public interface IMsSqlConnectionPool : IDbConnectionPool<ICompzeMsSqlConnection, SqlCommand, SqlDataReader>
 {

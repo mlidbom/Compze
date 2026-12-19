@@ -1,8 +1,8 @@
-using Compze.Sql.PostgreSql.Connections;
-using Compze.Sql.PostgreSql.Schema;
-using Compze.Sql.PostgreSql.Wiring;
+using Compze.Internals.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.PostgreSql.Schema;
+using Compze.Internals.Sql.PostgreSql.Wiring;
 
-namespace Compze.Sql.PostgreSql._private;
+namespace Compze.Internals.Sql.PostgreSql._private;
 
 ///<summary>One feature backend's part of the schema of the database behind the endpoint's <see cref="IPgSqlConnectionPool"/>:<br/>
 /// the statements that create the backend's tables. Each backend's registration contributes its own — through<br/>

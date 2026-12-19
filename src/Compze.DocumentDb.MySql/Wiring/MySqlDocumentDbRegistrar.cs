@@ -1,11 +1,11 @@
 using Compze.Internals.Logging;
-using Compze.Sql.Common;
+using Compze.Internals.Sql.Common;
 using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.MySql.Connections;
-using Compze.Sql.MySql.Schema;
-using Compze.Sql.MySql.Wiring;
+using Compze.Internals.Sql.MySql.Connections;
+using Compze.Internals.Sql.MySql.Schema;
+using Compze.Internals.Sql.MySql.Wiring;
 using Layer = Compze.DocumentDb.MySql._private.MySqlDocumentDbSqlLayer;
 
 namespace Compze.DocumentDb.MySql.Wiring;

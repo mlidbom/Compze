@@ -1,8 +1,8 @@
 using Compze.Contracts;
-using Compze.Sql.Common._private;
-using Compze.Sql.Common.Connections;
+using Compze.Internals.Sql.Common._private;
+using Compze.Internals.Sql.Common.Connections;
 
-namespace Compze.Sql.Common._internal;
+namespace Compze.Internals.Sql.Common._internal;
 
 ///<summary>A container's access to the driver pools on one server database, whose connections its <see cref="ConnectionSource"/> opens.<br/>
 /// Containers using the same source share the driver's physical connections and <see cref="DbConnectionPool{TConnection,TCommand,TReader}"/>'s<br/>

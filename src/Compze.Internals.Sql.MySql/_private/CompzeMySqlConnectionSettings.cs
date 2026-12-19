@@ -1,6 +1,6 @@
 using MySqlConnector;
 
-namespace Compze.Sql.MySql._private;
+namespace Compze.Internals.Sql.MySql._private;
 
 ///<summary>The settings every Compze connection to MySQL opens with, besides those of its database's connection source.</summary>
 static class CompzeMySqlConnectionSettings

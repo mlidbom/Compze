@@ -1,5 +1,5 @@
 using Compze.Must;
-using Compze.Sql.PostgreSql._private;
+using Compze.Internals.Sql.PostgreSql._private;
 using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

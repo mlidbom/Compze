@@ -1,7 +1,7 @@
-using Compze.Sql.Common._internal.ProcessLocks;
+using Compze.Internals.Sql.Common._internal.ProcessLocks;
 using Compze.Threading;
 
-namespace Compze.Sql.Common.ProcessLocks;
+namespace Compze.Internals.Sql.Common.ProcessLocks;
 
 ///<summary>The process locks of one database: locks named within the database, each of which one holder at a time holds, whichever<br/>
 /// process, on whichever machine, it is in. What a feature takes when its data in the database must be used by one process at a time,<br/>

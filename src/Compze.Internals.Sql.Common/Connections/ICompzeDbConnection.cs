@@ -1,9 +1,9 @@
 using System.Diagnostics;
-using Compze.Sql.Common._private;
-using Compze.Sql.Common.Commands;
+using Compze.Internals.Sql.Common._private;
+using Compze.Internals.Sql.Common.Commands;
 using Compze.Threading.Tasks;
 
-namespace Compze.Sql.Common.Connections;
+namespace Compze.Internals.Sql.Common.Connections;
 
 ///<summary>A connection to a database through a driver whose commands are <typeparamref name="TCommand"/>s and whose readers of a query's<br/>
 /// result are <typeparamref name="TReader"/>s. It runs statements with <see cref="UseCommand(Action{TCommand})"/> and its siblings, and<br/>

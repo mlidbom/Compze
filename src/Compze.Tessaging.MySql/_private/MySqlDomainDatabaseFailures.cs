@@ -1,4 +1,4 @@
-using Compze.Sql.MySql.Commands;
+using Compze.Internals.Sql.MySql.Commands;
 using Compze.Tessaging._internal.SqlLayer;
 
 namespace Compze.Tessaging.MySql._private;

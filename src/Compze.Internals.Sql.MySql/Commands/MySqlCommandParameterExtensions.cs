@@ -1,7 +1,7 @@
 using System.Data;
 using MySqlConnector;
 
-namespace Compze.Sql.MySql.Commands;
+namespace Compze.Internals.Sql.MySql.Commands;
 
 public static class MySqlCommandParameterExtensions
 {

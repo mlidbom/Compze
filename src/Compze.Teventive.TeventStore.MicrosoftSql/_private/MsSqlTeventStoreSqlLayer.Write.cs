@@ -1,12 +1,12 @@
 using System.Data;
-using Compze.Sql.Common.Commands;
+using Compze.Internals.Sql.Common.Commands;
 using Compze.SystemBX;
 using Compze.Tessaging;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Microsoft.Data.SqlClient;
 using ReadOrder = Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions.ReadOrder;
 using Tevent = Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.TeventTableSchemaStrings;
-using Compze.Sql.MicrosoftSql.Commands;
+using Compze.Internals.Sql.MicrosoftSql.Commands;
 
 namespace Compze.Teventive.TeventStore.MicrosoftSql._private;
 

@@ -1,5 +1,5 @@
-using Compze.Sql.Common.Commands;
-using Compze.Sql.PostgreSql.Commands;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.PostgreSql.Commands;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Threading.Tasks;

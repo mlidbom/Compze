@@ -1,9 +1,9 @@
 using Compze.Threading;
-using Compze.Sql.Common._internal;
-using Compze.Sql.MicrosoftSql._private;
-using Compze.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.Common._internal;
+using Compze.Internals.Sql.MicrosoftSql._private;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
 
-namespace Compze.Sql.MicrosoftSql.Schema;
+namespace Compze.Internals.Sql.MicrosoftSql.Schema;
 
 ///<summary>Runs the supplied schema-creation scripts against its database as a single suppressed-transaction batch — exactly once, on first touch.</summary>
 ///<remarks>For the domain database an endpoint joins the scripts arrive as <see cref="MsSqlSchemaContribution"/>s, each feature backend's registration<br/>

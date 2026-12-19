@@ -1,10 +1,10 @@
 using System.Data.Common;
 using Compze.Abstractions;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.Common.ProcessLocks;
-using Compze.Sql.MicrosoftSql.Commands;
-using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Sql.MicrosoftSql.Schema;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.Common.ProcessLocks;
+using Compze.Internals.Sql.MicrosoftSql.Commands;
+using Compze.Internals.Sql.MicrosoftSql.Connections;
+using Compze.Internals.Sql.MicrosoftSql.Schema;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 using Compze.Threading;
 using Compze.Threading.Tasks;

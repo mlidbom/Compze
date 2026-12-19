@@ -2,7 +2,7 @@ using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Threading.Tasks;
 using Compze.Threading.ResourceAccess;
 
-namespace Compze.Sql.Common._internal;
+namespace Compze.Internals.Sql.Common._internal;
 
 ///<summary>The <see cref="ConnectionSource"/> of a connection string the application configured, for its own database: the one source of each<br/>
 /// connection string in this process, <see cref="For"/>.</summary>

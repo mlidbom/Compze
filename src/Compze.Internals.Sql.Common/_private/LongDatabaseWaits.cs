@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 
-namespace Compze.Sql.Common._private;
+namespace Compze.Internals.Sql.Common._private;
 
 ///<summary>Says in a warning, through <see cref="SqlWarnings"/>, when a call to the database took long: a connection's open, a statement, or a query until its<br/>
 /// result began to arrive. It names what the call waited for, such as the statement, and how long it took.</summary>

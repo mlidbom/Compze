@@ -1,4 +1,4 @@
-namespace Compze.Sql.Common;
+namespace Compze.Internals.Sql.Common;
 
 ///<summary>Where Compze.Sql writes its warnings, for every connection in the process: of a database call that took two seconds or more,<br/>
 /// and of a database process lock whose session ended before its hold released it. Nowhere until the host says where, with<br/>

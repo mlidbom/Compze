@@ -1,9 +1,9 @@
 using System.Runtime.CompilerServices;
-using Compze.Sql.Common._internal;
+using Compze.Internals.Sql.Common._internal;
 using Compze.Threading.Tasks;
 using Npgsql;
 
-namespace Compze.Sql.PostgreSql._private;
+namespace Compze.Internals.Sql.PostgreSql._private;
 
 ///<summary>The gate Compze's connections to one PostgreSQL database pass before opening, which admits as many at once as Npgsql's pool<br/>
 /// for the connection string holds connections, its <c>Max Pool Size</c>. A connection takes a place as it opens, and gives it back once<br/>

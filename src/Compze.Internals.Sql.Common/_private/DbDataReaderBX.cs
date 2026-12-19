@@ -1,6 +1,6 @@
 using Compze.Threading.Tasks;
 
-namespace Compze.Sql.Common._private;
+namespace Compze.Internals.Sql.Common._private;
 
 static class DbDataReaderBX
 {

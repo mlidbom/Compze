@@ -44,7 +44,7 @@ public static class TestingPackageDependenciesPolicy
    static string? SqlEngineOf(string package)
    {
       if(IsADbPoolProvider(package)) return package[DbPoolPrefix.Length..];
-      if(package.StartsWith(SqlPrefix, StringComparison.OrdinalIgnoreCase) && !package.Equals("Compze.Sql.Common", StringComparison.OrdinalIgnoreCase))
+      if(package.StartsWith(SqlPrefix, StringComparison.OrdinalIgnoreCase) && !package.Equals("Compze.Internals.Sql.Common", StringComparison.OrdinalIgnoreCase))
          return package[SqlPrefix.Length..];
       return EngineByDriver.GetValueOrDefault(package);
    }

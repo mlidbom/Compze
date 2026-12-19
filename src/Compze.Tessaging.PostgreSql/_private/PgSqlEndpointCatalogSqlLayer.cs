@@ -1,11 +1,11 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Threading.Tasks;
 using Compze.Tessaging._internal.SqlLayer;
-using Compze.Sql.Common.Commands;
-using Compze.Sql.Common.ProcessLocks;
-using Compze.Sql.PostgreSql.Commands;
-using Compze.Sql.PostgreSql.Connections;
-using Compze.Sql.PostgreSql.Schema;
+using Compze.Internals.Sql.Common.Commands;
+using Compze.Internals.Sql.Common.ProcessLocks;
+using Compze.Internals.Sql.PostgreSql.Commands;
+using Compze.Internals.Sql.PostgreSql.Connections;
+using Compze.Internals.Sql.PostgreSql.Schema;
 using Compze.Threading;
 using Npgsql;
 using Catalog = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.EndpointCatalogDatabaseSchemaStrings;
