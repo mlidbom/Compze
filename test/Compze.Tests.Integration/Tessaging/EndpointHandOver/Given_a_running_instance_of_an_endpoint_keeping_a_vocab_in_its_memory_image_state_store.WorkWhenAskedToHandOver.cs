@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Compze.Must;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tests.Infrastructure;
@@ -126,31 +125,41 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
       }
 
       ///<summary>The first's work when asked to hand over waits until its cancellation token is cancelled, then ends without throwing. Another<br/>
-      /// instance that hands over, waiting two seconds, starts, and once the first has stopped, a third instance that hands over starts.</summary>
+      /// instance that hands over, waiting two seconds, starts, and once the first's work runs, its clock is advanced past those two seconds.<br/>
+      /// Once the first has stopped, a third instance that hands over starts.</summary>
       public class when_another_instance_that_hands_over_waiting_two_seconds_starts_and_the_firsts_work_when_asked_to_hand_over_waits_for_its_token_to_be_cancelled : that_hands_over_between_processes
       {
+         static readonly TimeSpan TheSecondsWait = TimeSpan.FromSeconds(2);
+
          readonly VocabKeeperInstance _theSecond;
          readonly VocabKeeperInstance _theThird;
-         readonly Stopwatch _sinceTheSecondsStartBegan = new();
+         readonly TaskCompletionSource _theFirstsWorkRuns = new(TaskCreationOptions.RunContinuationsAsynchronously);
+         DateTimeOffset _theSecondsStartBegan;
          TimeSpan? _theWorksTokenCancelledAfter;
          EndpointAlreadyRunningInAnotherProcessException _theSecondsRefusal = null!;
 
          public when_another_instance_that_hands_over_waiting_two_seconds_starts_and_the_firsts_work_when_asked_to_hand_over_waits_for_its_token_to_be_cancelled()
          {
-            _theSecond = AnotherInstance(WaitTimeout.Seconds(2));
+            _theSecond = AnotherInstance(new WaitTimeout(TheSecondsWait));
             _theThird = AnotherInstance(WaitTimeout.Seconds(30));
             TheFirst.WorkWhenAskedToHandOver = async cancellationToken =>
             {
+               _theFirstsWorkRuns.SetResult();
                await UntilCancelledAsync(cancellationToken);
-               _theWorksTokenCancelledAfter = _sinceTheSecondsStartBegan.Elapsed;
+               _theWorksTokenCancelledAfter = _theSecond.Clock.GetUtcNow() - _theSecondsStartBegan;
             };
          }
 
+         ///<summary>The two seconds are measured on the second's clock, which times its wait, and not on a stopwatch: a clock that follows real<br/>
+         /// time a tick at a time ends a wait up to a tick short of a stopwatch's time.</summary>
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _sinceTheSecondsStartBegan.Start();
-            _theSecondsRefusal = (await InvokingAsync(() => _theSecond.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>()).Which;
+            _theSecondsStartBegan = _theSecond.Clock.GetUtcNow();
+            var theSecondsStart = InvokingAsync(() => _theSecond.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+            await _theFirstsWorkRuns.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            await _theSecond.Clock.AdvanceUntilCompletedAsync(theSecondsStart, TheSecondsWait);
+            _theSecondsRefusal = (await theSecondsStart).Which;
             await TheFirst.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(10));
             await _theThird.Endpoint.StartAsync();
          }
