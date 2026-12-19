@@ -24,8 +24,8 @@ removed rather than made public: a component that needs a stop throws when dispo
   release comes after it. Adopting a newer DI release is a Compze change.
 - **Work on DI belongs to di-head.** A bug or a wish found from Compze goes to it, with a `todo:compze:`-style comment at
   Compze's workaround. Never change DI from Compze.
-- **Stayed in Compze:** Compze.UnitOfWork (the unit of work, a consumer of DI), Compze.TypeIdentifiers.DependencyInjection,
-  and the DI container dimension of the test matrix, which runs Compze's suite on both containers through the packages.
+- **Stayed in Compze:** Compze.UnitOfWork (the unit of work, a consumer of DI) and the DI container dimension
+  of the test matrix, which runs Compze's suite on both containers through the packages.
 - `dev_docs/dependency-injection-coupling-inventory.md` is the analysis the move followed.
 
 Related: [[dbpool-moves-to-its-own-fproj]], [[utilities-are-their-own-fproj]].
