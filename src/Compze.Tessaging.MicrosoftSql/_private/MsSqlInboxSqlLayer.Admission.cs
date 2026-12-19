@@ -1,9 +1,10 @@
 using System.Text.Json;
 using Compze.Tessaging._private.SqlLayer;
 using Compze.Sql.Common._internal;
-using Compze.Sql.MicrosoftSql._internal;
 using Compze.Threading.Tasks;
 using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Sql.Common.Commands;
+using Compze.Sql.MicrosoftSql.Commands;
 using Compze.Tessaging._internal.SqlLayer;
 using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
 using Admissions = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxDeliveryStreamAdmissionsSchemaStrings;

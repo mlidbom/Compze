@@ -1,7 +1,10 @@
 using Compze.Sql.Common._internal;
 using System.Data.Common;
 using Compze.Sql.Common._internal.ProcessLocks;
-using Compze.Sql.MicrosoftSql._internal;
+using Compze.Sql.Common.Commands;
+using Compze.Sql.MicrosoftSql.Commands;
+using Compze.Sql.MicrosoftSql.Connections;
+using Compze.Sql.MicrosoftSql.Schema;
 using Microsoft.Data.SqlClient;
 using Holders = Compze.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHolderSchemaStrings;
 

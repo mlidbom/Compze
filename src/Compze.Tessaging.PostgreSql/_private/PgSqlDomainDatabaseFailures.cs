@@ -1,4 +1,4 @@
-using Compze.Sql.PostgreSql._internal;
+using Compze.Sql.PostgreSql.Commands;
 using Compze.Tessaging._internal.SqlLayer;
 
 namespace Compze.Tessaging.PostgreSql._private;

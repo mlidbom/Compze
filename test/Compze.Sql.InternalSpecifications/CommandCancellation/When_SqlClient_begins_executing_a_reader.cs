@@ -3,7 +3,8 @@ using System.Globalization;
 using Compze.DependencyInjection;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Sql.MicrosoftSql._internal;
+using Compze.Sql.Common.Connections;
+using Compze.Sql.MicrosoftSql.Connections;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
@@ -33,7 +34,7 @@ public class When_SqlClient_begins_executing_a_reader : UniversalTestBase
       (await InvokingAsync(() => reading).Must().ThrowAsync<OperationCanceledException>()).Which.CancellationToken.Must().Be(cancellation.Token);
    }
 
-   ///<summary>As <see cref="Compze.Sql.Common._internal.Abstractions.ICompzeDbConnection{TCommand,TReader}"/> executes every reader: SqlClient's<br/>
+   ///<summary>As <see cref="ICompzeDbConnection{TCommand,TReader}"/> executes every reader: SqlClient's<br/>
    /// <see cref="DbCommand.ExecuteReaderAsync(CancellationToken)"/> rethrows its failure from a continuation of its own.</summary>
    [PCT] public async Task cancellation_reaches_the_caller_with_its_token_when_the_reader_is_executed_through_DbCommand()
    {

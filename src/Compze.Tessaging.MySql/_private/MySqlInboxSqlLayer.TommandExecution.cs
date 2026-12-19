@@ -1,6 +1,7 @@
 using Compze.Contracts;
 using Compze.Sql.Common._internal;
-using Compze.Sql.MySql._internal;
+using Compze.Sql.Common.Commands;
+using Compze.Sql.MySql.Commands;
 using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.MySql._private;

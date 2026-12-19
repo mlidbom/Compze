@@ -1,5 +1,6 @@
 using Compze.Sql.Common._internal;
-using Compze.Sql.MicrosoftSql._internal;
+using Compze.Sql.Common.Commands;
+using Compze.Sql.MicrosoftSql.Commands;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Threading.Tasks;

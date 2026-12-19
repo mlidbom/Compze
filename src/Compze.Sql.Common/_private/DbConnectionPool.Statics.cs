@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Compze.Sql.Common._internal;
+using Compze.Sql.Common.Connections;
 
 namespace Compze.Sql.Common._private;
 

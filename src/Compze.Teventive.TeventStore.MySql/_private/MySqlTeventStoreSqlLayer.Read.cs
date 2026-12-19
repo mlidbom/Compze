@@ -1,12 +1,14 @@
 using Compze.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Sql.Common._internal;
+using Compze.Sql.Common.Commands;
 using Compze.Tessaging;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Compze.TypeIdentifiers.Interning;
 using MySqlConnector;
 using Tevent = Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.TeventTableSchemaStrings;
-using Compze.Sql.MySql._internal;
+using Compze.Sql.MySql.Commands;
+using Compze.Sql.MySql.Schema;
 
 namespace Compze.Teventive.TeventStore.MySql._private;
 

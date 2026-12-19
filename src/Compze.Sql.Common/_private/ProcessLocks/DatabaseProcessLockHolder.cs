@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Compze.Contracts;
 using Compze.Sql.Common._internal.ProcessLocks;
+using Compze.Sql.Common.ProcessLocks;
 
 namespace Compze.Sql.Common._private.ProcessLocks;
 

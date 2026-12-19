@@ -1,7 +1,10 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Sql.Common._internal;
-using Compze.Sql.MySql._internal;
 using Compze.Internals.SystemBX.LinqBX;
+using Compze.Sql.Common.Commands;
+using Compze.Sql.MySql.Commands;
+using Compze.Sql.MySql.Connections;
+using Compze.Sql.MySql.Schema;
 using Compze.Threading.Tasks;
 using Compze.Tessaging._internal.SqlLayer;
 using PeersSchema = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.PeersDatabaseSchemaStrings;

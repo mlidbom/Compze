@@ -1,4 +1,5 @@
-using Compze.Sql.MySql._internal;
+using Compze.Sql.MySql.Connections;
+using Compze.Sql.MySql.Schema;
 using Compze.TypeIdentifiers.Interning.MySql;
 using MySqlConnector;
 

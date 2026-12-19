@@ -1,3 +1,5 @@
+using Compze.Sql.Common.ProcessLocks;
+
 namespace Compze.Sql.Common._internal.ProcessLocks;
 
 ///<summary>The table in which the holder of each of a database's <see cref="IDatabaseProcessLocks"/> records itself: a row for each lock<br/>

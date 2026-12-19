@@ -1,5 +1,6 @@
 using Compze.Contracts;
 using Compze.Sql.Common._private;
+using Compze.Sql.Common.Connections;
 
 namespace Compze.Sql.Common._internal;
 

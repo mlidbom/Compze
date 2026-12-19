@@ -2,6 +2,7 @@ using Compze.DependencyInjection;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.Common._internal.ProcessLocks;
+using Compze.Sql.Common.ProcessLocks;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;

@@ -7,9 +7,9 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading.ResourceAccess;
 using static Compze.Must.MustActions;
-using MsSqlExceptions = Compze.Sql.MicrosoftSql._internal.SqlExceptions;
-using MySqlExceptions = Compze.Sql.MySql._internal.SqlExceptions;
-using PgSqlExceptions = Compze.Sql.PostgreSql._internal.SqlExceptions;
+using MsSqlExceptions = Compze.Sql.MicrosoftSql.Commands.SqlExceptions;
+using MySqlExceptions = Compze.Sql.MySql.Commands.SqlExceptions;
+using PgSqlExceptions = Compze.Sql.PostgreSql.Commands.SqlExceptions;
 using System.Diagnostics;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

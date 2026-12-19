@@ -1,5 +1,7 @@
 using Compze.Sql.Common._internal;
-using Compze.Sql.PostgreSql._internal;
+using Compze.Sql.Common.Commands;
+using Compze.Sql.PostgreSql.Commands;
+using Compze.Sql.PostgreSql.Connections;
 using Compze.SystemBX;
 using Compze.Tessaging;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;

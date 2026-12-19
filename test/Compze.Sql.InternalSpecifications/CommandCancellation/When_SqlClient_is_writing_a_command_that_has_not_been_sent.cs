@@ -3,7 +3,7 @@ using Compze.DependencyInjection;
 using Compze.Internals.Testing;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Must;
-using Compze.Sql.MicrosoftSql._internal;
+using Compze.Sql.MicrosoftSql.Connections;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Microsoft.Data.SqlClient.Server;

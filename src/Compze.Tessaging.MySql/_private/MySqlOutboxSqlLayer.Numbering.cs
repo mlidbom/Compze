@@ -1,5 +1,6 @@
 using Compze.Sql.Common._internal;
-using Compze.Sql.MySql._internal;
+using Compze.Sql.Common.Commands;
+using Compze.Sql.MySql.Commands;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Threading.Tasks;

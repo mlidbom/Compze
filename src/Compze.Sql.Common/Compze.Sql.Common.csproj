@@ -11,18 +11,6 @@
       <InternalsVisibleTo Include="Compze.Sql.PostgreSql" />
       <InternalsVisibleTo Include="Compze.Sql.InternalSpecifications" />
       <InternalsVisibleTo Include="Compze.Sql.Testing" />
-      <InternalsVisibleTo Include="Compze.DocumentDb.MicrosoftSql" />
-      <InternalsVisibleTo Include="Compze.DocumentDb.MySql" />
-      <InternalsVisibleTo Include="Compze.DocumentDb.PostgreSql" />
-      <InternalsVisibleTo Include="Compze.Tessaging.MicrosoftSql" />
-      <InternalsVisibleTo Include="Compze.Tessaging.MySql" />
-      <InternalsVisibleTo Include="Compze.Tessaging.PostgreSql" />
-      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MicrosoftSql" />
-      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MySql" />
-      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.PostgreSql" />
-      <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MicrosoftSql" />
-      <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MySql" />
-      <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />

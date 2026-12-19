@@ -1,10 +1,12 @@
-using Compze.Sql.MySql._internal;
+using Compze.Sql.MySql.Connections;
+using Compze.Sql.MySql.Schema;
+using Compze.Sql.MySql.Wiring;
 
 namespace Compze.Sql.MySql._private;
 
 ///<summary>One feature backend's part of the schema of the database behind the endpoint's <see cref="IMySqlConnectionPool"/>:<br/>
 /// the SQL that creates the backend's tables. Each backend's registration contributes its own — through<br/>
-/// <see cref="Wiring._internal.MySqlSchemaContributionRegistrar.MySqlSchemaContribution"/>, as a component set member — and the<br/>
+/// <see cref="MySqlSchemaContributionRegistrar.MySqlSchemaContribution"/>, as a component set member — and the<br/>
 /// <see cref="MySqlSqlLayerSchemaManager"/> resolves the whole set and creates every contributed schema in a single batch<br/>
 /// before the database's first use. So no composing layer ever needs to know which backends need what schemas.</summary>
 sealed class MySqlSchemaContribution(string schemaCreationSql)

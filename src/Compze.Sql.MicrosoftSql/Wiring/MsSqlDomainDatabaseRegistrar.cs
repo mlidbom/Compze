@@ -2,7 +2,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.Sql.Common._internal;
-using Compze.Sql.MicrosoftSql._internal;
+using Compze.Sql.MicrosoftSql.Connections;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 

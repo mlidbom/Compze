@@ -3,8 +3,10 @@ using Compze.Sql.Common;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Sql.Common._internal.ProcessLocks;
-using Compze.Sql.MySql._internal;
-using Compze.Sql.MySql.Wiring._internal;
+using Compze.Sql.Common.ProcessLocks;
+using Compze.Sql.MySql.Connections;
+using Compze.Sql.MySql.Schema;
+using Compze.Sql.MySql.Wiring;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 using Layer = Compze.Teventive.MemoryImageStateStore.MySql._private.MySqlMemoryImageStateStoreSqlLayer;
 

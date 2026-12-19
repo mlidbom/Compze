@@ -2,7 +2,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.Sql.Common._internal;
-using Compze.Sql.MySql._internal;
+using Compze.Sql.MySql.Connections;
 using MySqlConnector;
 using Microsoft.Extensions.Configuration;
 

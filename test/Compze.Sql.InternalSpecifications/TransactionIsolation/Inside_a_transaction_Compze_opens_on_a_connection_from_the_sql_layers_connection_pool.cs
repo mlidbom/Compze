@@ -3,12 +3,12 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Sql.MicrosoftSql._internal;
-using Compze.Sql.MySql._internal;
-using Compze.Sql.PostgreSql._internal;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using System.Diagnostics;
+using Compze.Sql.MicrosoftSql.Connections;
+using Compze.Sql.MySql.Connections;
+using Compze.Sql.PostgreSql.Connections;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

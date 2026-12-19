@@ -1,7 +1,9 @@
 using Compze.Sql.Common._internal;
 using System.Data.Common;
 using Compze.Sql.Common._internal.ProcessLocks;
-using Compze.Sql.MySql._internal;
+using Compze.Sql.Common.Commands;
+using Compze.Sql.MySql.Connections;
+using Compze.Sql.MySql.Schema;
 using MySqlConnector;
 using Holders = Compze.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHolderSchemaStrings;
 

@@ -3,13 +3,15 @@ using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Threading.Tasks;
 using Compze.Sql.Common._internal;
+using Compze.Sql.Common.Commands;
 using Compze.Tessaging;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Compze.TypeIdentifiers.Interning;
 using Npgsql;
 using NpgsqlTypes;
 using Tevent = Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.TeventTableSchemaStrings;
-using Compze.Sql.PostgreSql._internal;
+using Compze.Sql.PostgreSql.Commands;
+using Compze.Sql.PostgreSql.Schema;
 
 namespace Compze.Teventive.TeventStore.PostgreSql._private;
 

@@ -3,9 +3,10 @@ using Compze.Sql.Common;
 using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.MySql._internal;
+using Compze.Sql.MySql.Connections;
+using Compze.Sql.MySql.Schema;
+using Compze.Sql.MySql.Wiring;
 using Layer = Compze.DocumentDb.MySql._private.MySqlDocumentDbSqlLayer;
-using Compze.Sql.MySql.Wiring._internal;
 
 namespace Compze.DocumentDb.MySql.Wiring;
 

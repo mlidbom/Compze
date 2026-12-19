@@ -1,4 +1,5 @@
-using Compze.Sql.PostgreSql._internal;
+using Compze.Sql.PostgreSql.Connections;
+using Compze.Sql.PostgreSql.Schema;
 using Compze.TypeIdentifiers.Interning.PostgreSql;
 using Npgsql;
 

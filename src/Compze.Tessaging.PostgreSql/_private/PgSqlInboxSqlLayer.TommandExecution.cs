@@ -1,6 +1,7 @@
 using Compze.Contracts;
 using Compze.Sql.Common._internal;
-using Compze.Sql.PostgreSql._internal;
+using Compze.Sql.Common.Commands;
+using Compze.Sql.PostgreSql.Commands;
 using Compze.Threading.Tasks;
 
 namespace Compze.Tessaging.PostgreSql._private;

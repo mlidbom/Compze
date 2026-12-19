@@ -1,7 +1,7 @@
 using System.Transactions;
-using Compze.Sql.Common._internal.Abstractions;
+using Compze.Sql.Common.Connections;
 using Compze.Threading.Tasks;
-using Compze.Sql.MicrosoftSql._internal;
+using Compze.Sql.MicrosoftSql.Connections;
 using JetBrains.Annotations;
 using Microsoft.Data.SqlClient;
 

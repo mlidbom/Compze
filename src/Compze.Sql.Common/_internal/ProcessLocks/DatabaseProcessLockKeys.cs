@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Compze.Sql.Common.ProcessLocks;
 
 namespace Compze.Sql.Common._internal.ProcessLocks;
 

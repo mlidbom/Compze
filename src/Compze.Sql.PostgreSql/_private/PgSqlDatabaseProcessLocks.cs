@@ -1,7 +1,9 @@
 using Compze.Sql.Common._internal;
 using System.Data.Common;
 using Compze.Sql.Common._internal.ProcessLocks;
-using Compze.Sql.PostgreSql._internal;
+using Compze.Sql.Common.Commands;
+using Compze.Sql.PostgreSql.Connections;
+using Compze.Sql.PostgreSql.Schema;
 using Npgsql;
 using Holders = Compze.Sql.Common._internal.ProcessLocks.DatabaseProcessLockHolderSchemaStrings;
 

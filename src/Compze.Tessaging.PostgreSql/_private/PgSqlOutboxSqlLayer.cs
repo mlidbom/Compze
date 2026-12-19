@@ -1,7 +1,10 @@
 using Compze.Tessaging.Endpoints;
 using Compze.Sql.Common._internal;
-using Compze.Sql.PostgreSql._internal;
 using Compze.Internals.SystemBX.LinqBX;
+using Compze.Sql.Common.Commands;
+using Compze.Sql.PostgreSql.Commands;
+using Compze.Sql.PostgreSql.Connections;
+using Compze.Sql.PostgreSql.Schema;
 using Npgsql;
 using NpgsqlTypes;
 using Compze.Threading.Tasks;

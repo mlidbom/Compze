@@ -4,16 +4,14 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Sql.Common._internal.ProcessLocks;
-using Compze.Sql.MicrosoftSql._internal;
 using Compze.Sql.MicrosoftSql.Wiring;
-using Compze.Sql.MicrosoftSql.Wiring._internal;
-using Compze.Sql.MySql._internal;
 using Compze.Sql.MySql.Wiring;
-using Compze.Sql.MySql.Wiring._internal;
-using Compze.Sql.PostgreSql._internal;
 using Compze.Sql.PostgreSql.Wiring;
-using Compze.Sql.PostgreSql.Wiring._internal;
 using System.Diagnostics;
+using Compze.Sql.Common.ProcessLocks;
+using Compze.Sql.MicrosoftSql.Connections;
+using Compze.Sql.MySql.Connections;
+using Compze.Sql.PostgreSql.Connections;
 
 namespace Compze.Sql.InternalSpecifications;
 

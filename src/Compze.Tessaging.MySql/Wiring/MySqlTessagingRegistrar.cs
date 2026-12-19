@@ -4,11 +4,14 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
-using Compze.Sql.MySql._internal;
+using Compze.Sql.Common.ProcessLocks;
+using Compze.Sql.Common.TestPools;
+using Compze.Sql.MySql.Connections;
+using Compze.Sql.MySql.Schema;
+using Compze.Sql.MySql.Wiring;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;
 using Compze.TypeIdentifiers.Interning;
-using Compze.Sql.MySql.Wiring._internal;
 using Compze.Tessaging.MySql._private;
 
 namespace Compze.Tessaging.MySql.Wiring;

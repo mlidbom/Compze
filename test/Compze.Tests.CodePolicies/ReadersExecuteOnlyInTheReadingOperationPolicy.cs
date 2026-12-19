@@ -53,11 +53,11 @@ public static class ReadersExecuteOnlyInTheReadingOperationPolicy
    static readonly IReadOnlySet<string> WhereAReaderMayExecute = new HashSet<string>(StringComparer.Ordinal)
    {
       //The reading operation itself.
-      "Compze.Sql.Common._internal.Abstractions.ICompzeDbConnection`2.UseReader",
-      "Compze.Sql.Common._internal.Abstractions.ICompzeDbConnection`2.UseReaderAsync",
+      "Compze.Sql.Common.Connections.ICompzeDbConnection`2.UseReader",
+      "Compze.Sql.Common.Connections.ICompzeDbConnection`2.UseReaderAsync",
       //Reads a scalar through a reader, so that a cancellation can interrupt the batch once SQL Server has sent a first result: a statement,
       //which UseCommand times whole, as it does every scalar.
-      "Compze.Sql.MicrosoftSql._internal.SqlCommandBX.ExecuteCancellableScalarAsync",
+      "Compze.Sql.MicrosoftSql.Commands.SqlCommandBX.ExecuteCancellableScalarAsync",
       //Compze.Sql.PostgreSql's command, whose override of how Npgsql executes a reader checks the command, then executes it as Npgsql does.
       "Compze.Sql.PostgreSql._private.CompzeNpgsqlCommand.ExecuteDbDataReader"
    };

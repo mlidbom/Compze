@@ -3,8 +3,10 @@ using Compze.Sql.Common;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Sql.Common._internal.ProcessLocks;
-using Compze.Sql.MicrosoftSql._internal;
-using Compze.Sql.MicrosoftSql.Wiring._internal;
+using Compze.Sql.Common.ProcessLocks;
+using Compze.Sql.MicrosoftSql.Connections;
+using Compze.Sql.MicrosoftSql.Schema;
+using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Teventive.MemoryImageStateStore._internal.SqlLayer;
 using Layer = Compze.Teventive.MemoryImageStateStore.MicrosoftSql._private.MsSqlMemoryImageStateStoreSqlLayer;
 

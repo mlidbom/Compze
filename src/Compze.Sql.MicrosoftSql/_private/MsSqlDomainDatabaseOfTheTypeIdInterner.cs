@@ -1,4 +1,5 @@
-using Compze.Sql.MicrosoftSql._internal;
+using Compze.Sql.MicrosoftSql.Connections;
+using Compze.Sql.MicrosoftSql.Schema;
 using Compze.TypeIdentifiers.Interning.MicrosoftSql;
 using Microsoft.Data.SqlClient;
 

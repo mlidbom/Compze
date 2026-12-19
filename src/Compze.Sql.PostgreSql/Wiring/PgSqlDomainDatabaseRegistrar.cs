@@ -2,7 +2,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.Sql.Common._internal;
-using Compze.Sql.PostgreSql._internal;
+using Compze.Sql.PostgreSql.Connections;
 using Npgsql;
 using Microsoft.Extensions.Configuration;
 

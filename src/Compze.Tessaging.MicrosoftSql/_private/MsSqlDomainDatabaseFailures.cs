@@ -1,4 +1,4 @@
-using Compze.Sql.MicrosoftSql._internal;
+using Compze.Sql.MicrosoftSql.Commands;
 using Compze.Tessaging._internal.SqlLayer;
 
 namespace Compze.Tessaging.MicrosoftSql._private;

@@ -5,4 +5,3 @@ global using Compze.SystemBX;
 global using static Compze.Contracts.Contract;
 
 global using System.Data.Common;
-global using Compze.Sql.Common._internal.Abstractions;
