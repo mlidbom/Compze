@@ -14,6 +14,7 @@ using Compze.Teventive.TeventStore.Refactoring.Migrations;
 using Microsoft.Extensions.Time.Testing;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -37,7 +38,7 @@ public class When_persisting_migrations_and_a_migration_throws_an_exception_that
       _thrown = Invoking(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations())).Must().Throw<AggregateException>().Which;
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    [PCT] public void the_migration_is_given_a_tevent_of_the_taggregate_once() => _migration.TeventsGiven.Must().Be(1);
 

@@ -47,13 +47,14 @@ Before the unit of work left, Compze.DependencyInjection also used `TransactionS
 
 ## What Compze code uses of DI's internals
 
-Compze.DependencyInjection grants its internals to Compze.Tessaging and Compze.Teventive.MemoryImageStateStore. Three
-internal members cross:
+None cross any longer. Compze.DependencyInjection grants its internals only to its two container adapters. The two internal
+features that crossed are gone rather than made public:
 
-| Used by | Internal member | What it is for |
-|---|---|---|
-| Compze.Tessaging | `Compze.DependencyInjection._internal.IStopBeforeDisposal`, `StopsThatPrecedeDisposal.Add` | `LocalTessagingEngine` stops first in its container's disposal, while the container can still begin scopes |
-| Compze.Teventive.MemoryImageStateStore | `ComponentRegistrationWithoutInstantiationSpecCE.ResolvingFromTheRoot` | A registration declares the services its component resolves from the root through the public `IRootResolver`, so that `ContainerBuilder.Build` refuses scoped ones |
+- **The container's stops before its disposal,** which `LocalTessagingEngine` used: the application stops the engine before
+  it disposes the container, and the engine throws when disposed unstopped. Topic
+  [DI blocker: the container's stops before disposal](cloyt:topic?id=ff7b90e7c633451baa39cc6ca7bcbacd).
+- **`ResolvingFromTheRoot`,** which the memory image state store used: deleted, and a scoped service now fails at the
+  store's first restore. Topic [DI blocker: ResolvingFromTheRoot is internal](cloyt:topic?id=96be23b87e9446a990bd3c68daf8e138).
 
 Across repositories no grant can stay: a package that uses another's internals requires its exact version, so each DI
 release would force a Compze release. Each crossing becomes public DI API or leaves DI.
@@ -77,11 +78,7 @@ So the unit of work stays with that policy, in Compze, and DI is plain DI.
 ## The rest of what the move takes
 
 1. **Cut the couplings in Compze first,** the extraction plan's step 1:
-   - `IStopBeforeDisposal` and `StopsThatPrecedeDisposal` become public DI API, a general container feature: a singleton
-     that stops first in its container's disposal, while the container can still begin scopes. It changed in three of the
-     ten commits that changed DI together with framework code in the last 60 days, the latest on 2026-12-18. Settle it
-     before the move.
-   - `ResolvingFromTheRoot` becomes public, beside the public `IRootResolver` whose use it declares.
+   - The two internal DI features that Tessaging and the memory image state store used: done, both removed.
    - The log lines and the SystemBX helpers.
 2. **Tests:** Compze.DependencyInjection.Specifications takes from Compze.Tests.Infrastructure only
    `Compze.Tests.Infrastructure.Matrix.DIContainer`, an enum of two values, and `Compze.Tests.Infrastructure.UniversalTestBase`,
