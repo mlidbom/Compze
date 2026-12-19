@@ -1,8 +1,7 @@
 using Compze.Contracts;
 using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.Logging;
-using Compze.Internals.SystemBX.LinqBX;
+using Compze.DependencyInjection._private.SystemBX.LinqBX;
 using Compze.SystemBX;
 using Compze.Threading.Tasks;
 
@@ -10,8 +9,6 @@ namespace Compze.DependencyInjection;
 
 public abstract class DependencyInjectionContainer : IDependencyInjectionContainer
 {
-   static readonly ILogger Log = CompzeLogger.For<DependencyInjectionContainer>();
-
    readonly IReadOnlyList<ComponentRegistration> _registrations;
    readonly IReadOnlySet<Type> _singularServiceTypes;
    readonly IReadOnlySet<Type> _componentSetServiceTypes;
@@ -55,7 +52,6 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
 
    protected virtual ContainerBuilder CreateCloneContainerBuilder()
    {
-      Log.Info($"Cloning IDependencyInjectionContainer: {GetHashCode()}");
       IRootResolver sourceRootResolver = (IRootResolver)this;
       var cloneBuilder = CreateConcreteBuilder();
       cloneBuilder.IsClone = true;
@@ -74,7 +70,6 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
 
    public virtual ContainerBuilder CreateChildContainerBuilder()
    {
-      Log.Info($"Creating child container builder from IDependencyInjectionContainer: {GetHashCode()}");
       IRootResolver parentRootResolver = (IRootResolver)this;
       var childBuilder = CreateConcreteBuilder();
 

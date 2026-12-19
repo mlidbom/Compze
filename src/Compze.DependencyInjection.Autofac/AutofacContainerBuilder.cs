@@ -3,7 +3,7 @@ using Autofac.Builder;
 using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Autofac._private;
-using Compze.Internals.SystemBX.LinqBX;
+using Compze.DependencyInjection.Autofac._private.SystemBX.LinqBX;
 
 namespace Compze.DependencyInjection.Autofac;
 

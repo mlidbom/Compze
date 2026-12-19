@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.xUnitMatrix;
 
 namespace Compze.DependencyInjection.Specifications.Infrastructure;

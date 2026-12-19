@@ -1,5 +1,5 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemBX.LinqBX;
+using Compze.DependencyInjection._private.SystemBX.LinqBX;
 // ReSharper disable UnusedMember.Global
 namespace Compze.DependencyInjection;
 

@@ -43,7 +43,7 @@ class AspNetCoreTestServer : IAsyncDisposable
 
    ///<summary>Starts a server on the loopback address, at a port the operating system picks.</summary>
    ///<remarks>When Windows fails Kestrel's bind with <see cref="SocketError.NoBufferSpaceAvailable"/> (WSAENOBUFS, 10055), starts<br/>
-   /// another server once more, as Compze.Tests.Infrastructure's <see cref="Compze.Tests.Infrastructure.Net.TcpListenerOnAFreePort"/><br/>
+   /// another server once more, as Compze.Tests.Infrastructure's <c>Compze.Tests.Infrastructure.Net.TcpListenerOnAFreePort</c><br/>
    /// does for a <see cref="TcpListener"/>, which says why.</remarks>
    public static async Task<AspNetCoreTestServer> StartAsync()
    {

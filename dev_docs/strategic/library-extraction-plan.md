@@ -47,12 +47,20 @@ releases nothing of Compze's. The Threading family's newer releases can't reach 
 stay: Threading.Interprocess requires exactly its own family's Threading, and reaches the tests through Compze's packages
 and DbPool's. Compze moves to a newer family as a release of its own.
 
+### Moving: Compze.DependencyInjection
+
+DI's six packages, Compze.DependencyInjection with its Autofac and Microsoft adapters and their hosting adapters, move to
+a repository of their own: Magnus decided on 2026-12-19, on topic
+[DI blocker: where DI goes](cloyt:topic?id=722e999019d54eb2a682b7298b19924b), after a release family in Compze.Utilities
+was weighed. The unit of work, which isn't DI, left it for Compze.UnitOfWork first, and stays in Compze.
+`dev_docs/dependency-injection-coupling-inventory.md` maps what still couples DI to Compze, with a topic per blocker.
+
 ## What stays in Compze
 
 - **Compze.Internals.SystemCE:** Compze's own small conveniences that the BCL lacks. It grows with Compze's daily work, so
   it stays with it (Magnus: "our kitchen sink missing BCL convenience methods project"). A library that moves out takes
   copies of the few helpers it uses.
-- **Compze.Internals.Logging, Compze.DependencyInjection, Compze's SQL plumbing and serialization:** they serve Compze's
+- **Compze.Internals.Logging, Compze.UnitOfWork, Compze's SQL plumbing and serialization:** they serve Compze's
   frameworks, and change with them.
 
 ## How a move is made

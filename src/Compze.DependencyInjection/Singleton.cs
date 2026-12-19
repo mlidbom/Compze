@@ -1,4 +1,4 @@
-using Compze.Internals.SystemBX.LinqBX;
+using Compze.DependencyInjection._private.SystemBX.LinqBX;
 // ReSharper disable UnusedMember.Global todo: test coverage and remove the suppression
 namespace Compze.DependencyInjection;
 
