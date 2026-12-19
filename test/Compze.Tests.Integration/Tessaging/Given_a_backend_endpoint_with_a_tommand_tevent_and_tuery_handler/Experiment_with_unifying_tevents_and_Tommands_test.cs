@@ -77,8 +77,10 @@ public class Experiment_with_unifying_tevents_and_tommands_test : UniversalTestB
    {
       await _host.StartAsync();
 
+      //The user's resource holds its tevents, of Compze.Teventive's types, so the client maps them, as the endpoint does.
       _client = await CurrentTestsTypermediaClient.ConnectToAsync(_userManagementDomainEndpoint.Address!,
-                                                     registrar => registrar.RequireIntegrationTestTypeMappings());
+                                                     registrar => registrar.RequireIntegrationTestTypeMappings()
+                                                                           .RequireMappedTypesFromAssemblyContaining<ITaggregateTevent>());
 
       _userDomainScopeFactory = _userManagementDomainEndpoint.ServiceLocator.Resolve<IScopeFactory>();
 
