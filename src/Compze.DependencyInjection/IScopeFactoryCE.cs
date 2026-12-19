@@ -34,14 +34,14 @@ public static class IScopeFactoryCE
       ///<remarks>Use <see cref="ExecuteInIsolatedScopeAsync{TResult}"/> if the scope can own an async-only component. Otherwise<br/>
       /// the runner throws after the work returns. A failure of the work takes precedence. Work that must be refused earlier,<br/>
       /// such as before it commits a transaction of its own, seals its scope itself, with<br/>
-      /// <see cref="IScopeResolverCE.SealForSynchronousDisposal"/>.</remarks>
+      /// <see cref="IScopeResolverCE.ForbidSynchronousDisposal"/>.</remarks>
       public TResult ExecuteInIsolatedScope<TResult>([InstantHandle]Func<IScopeResolver, TResult> function)
       {
          var scope = @this.BeginScope();
          try
          {
             var result = function(scope.Resolver);
-            scope.Resolver.SealForSynchronousDisposal(nameof(ExecuteInIsolatedScopeAsync));
+            scope.Resolver.ForbidSynchronousDisposal(nameof(ExecuteInIsolatedScopeAsync));
             return result;
          }
          finally { EndSynchronousRun(scope); }
