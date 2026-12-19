@@ -1,6 +1,6 @@
 using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemBX.LinqBX;
+using Compze.DependencyInjection.Microsoft._private.SystemBX.LinqBX;
 using Microsoft.Extensions.DependencyInjection;
 using Compze.DependencyInjection.Microsoft._private;
 
