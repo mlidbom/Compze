@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Transactions;
 using Compze.Internals.SystemBX.TransactionsBX;
@@ -21,6 +20,9 @@ namespace Compze.Sql.Common._internal.ProcessLocks;
 /// the driver next handed the session to, as the servers' session-scoped locks are reentrant on their session.</remarks>
 ///<remarks>A take that finds the lock held tries again every <see cref="PollInterval"/> on the same session, until it takes it or its wait has<br/>
 /// passed, so a wait isn't fair: whoever tries first after a release takes the lock.</remarks>
+///<remarks>The tries come in real time, and the wait passes on the locks' clock, the <see cref="TimeProvider"/> of their container: a test<br/>
+/// that registers a fake clock ends a wait by advancing it. On a clock the test doesn't advance, a wait never ends, while a lock let go of is<br/>
+/// still taken at the next try.</remarks>
 abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabaseProcessLocks
    where TConnection : DbConnection
    where TSettings : DbConnectionStringBuilder, new()
@@ -36,12 +38,12 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    /// inside a unit of work, as a memory image's first load is, and reading the holder for the refusal would wait for a second connection.</summary>
    readonly ConnectionSource<TConnection, TSettings> _sessionsThatHoldLocks;
 
-   ///<summary>The clock the holds' keepalives ping by: the <see cref="TimeProvider"/> of the locks' container.</summary>
+   ///<summary>The clock that takes' waits pass on, and the holds' keepalives ping by: the <see cref="TimeProvider"/> of the locks' container.</summary>
    readonly TimeProvider _clock;
 
    ///<summary>The locks of a database, each held by a session of <paramref name="sessionsThatHoldLocks"/>, a driver pool of their own, named<br/>
-   /// <see cref="ApplicationNameOfTheSessionsThatHoldLocks"/>, whose sessions enlist in no transaction, since a lock is its own act. Each hold<br/>
-   /// pings its session on <paramref name="clock"/>.</summary>
+   /// <see cref="ApplicationNameOfTheSessionsThatHoldLocks"/>, whose sessions enlist in no transaction, since a lock is its own act. A take's<br/>
+   /// wait passes on <paramref name="clock"/>, and each hold pings its session on it.</summary>
    protected DatabaseServerProcessLocks(ConnectionSource<TConnection, TSettings> sessionsThatHoldLocks, TimeProvider clock)
    {
       _sessionsThatHoldLocks = sessionsThatHoldLocks;
@@ -85,10 +87,10 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       var mayHoldTheLock = false;
       try
       {
-         var waited = Stopwatch.StartNew();
+         var waitBegan = _clock.GetTimestamp();
          while(!TriedToTake())
          {
-            if(TimeLeftToWait(waited, waitTimeout) is not {} timeLeft) return null;
+            if(TimeLeftToWait(waitBegan, waitTimeout) is not {} timeLeft) return null;
             Thread.Sleep(timeLeft < PollInterval ? timeLeft : PollInterval);
          }
 
@@ -126,18 +128,18 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
 
    public async Task<AskingTake> TryTakeAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, CancellationToken cancellationToken)
    {
-      var waited = Stopwatch.StartNew();
+      var waitBegan = _clock.GetTimestamp();
       if(await SessionThatTookTheLockAsync(lockName, purpose, WaitTimeout.Zero, cancellationToken).caf() is {} free)
          return new AskingTake { Hold = TheHoldOfTheLockOn(free, lockName, onLostWhileHeld) };
 
       var askingLockName = AskingLockNameOf(lockName);
-      if(await SessionThatTookTheLockAsync(askingLockName, $"{purpose}, once its holder lets go of it", TheRestOf(waitTimeout, waited), cancellationToken).caf() is not {} asking)
+      if(await SessionThatTookTheLockAsync(askingLockName, $"{purpose}, once its holder lets go of it", TheRestOf(waitTimeout, waitBegan), cancellationToken).caf() is not {} asking)
          return AskingTake.RefusedWhileAnotherAsked;
 
-      var asked = Stopwatch.StartNew();
-      return await SessionThatTookTheLockOnceAskedAsync(asking, askingLockName, lockName, purpose, TheRestOf(waitTimeout, waited), cancellationToken).caf() is {} taken
+      var askBegan = _clock.GetTimestamp();
+      return await SessionThatTookTheLockOnceAskedAsync(asking, askingLockName, lockName, purpose, TheRestOf(waitTimeout, waitBegan), cancellationToken).caf() is {} taken
                 ? new AskingTake { Hold = TheHoldOfTheLockOn(taken, lockName, onLostWhileHeld) }
-                : AskingTake.RefusedOnceAsked(asked.Elapsed);
+                : AskingTake.RefusedOnceAsked(_clock.GetElapsedTime(askBegan));
    }
 
    ///<summary>A session that took the lock named <paramref name="lockName"/> while <paramref name="asking"/> held its asking lock, named<br/>
@@ -244,10 +246,10 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       var mayHoldTheLock = false;
       try
       {
-         var waited = Stopwatch.StartNew();
+         var waitBegan = _clock.GetTimestamp();
          while(!await TriedToTakeAsync().caf())
          {
-            if(TimeLeftToWait(waited, waitTimeout) is not {} timeLeft) return null;
+            if(TimeLeftToWait(waitBegan, waitTimeout) is not {} timeLeft) return null;
             await Task.Delay(timeLeft < PollInterval ? timeLeft : PollInterval, cancellationToken).caf();
          }
 
@@ -395,18 +397,21 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
       InvalidOperationException FailedToAnswer() => new($"Trying to take the database process lock \"{lockName}\" failed instead of answering: it returned {answer ?? "null"}.");
    }
 
-   ///<summary>How much longer a take that began <paramref name="waited"/> ago may wait, at most a <see cref="PollInterval"/> for an infinite<br/>
-   /// <paramref name="waitTimeout"/>: null when it has waited all it may.</summary>
-   static TimeSpan? TimeLeftToWait(Stopwatch waited, WaitTimeout waitTimeout)
+   ///<summary>How much longer a take whose wait began at <paramref name="waitBegan"/>, a timestamp of the locks' clock, may wait, at most a<br/>
+   /// <see cref="PollInterval"/> for an infinite <paramref name="waitTimeout"/>: null when it has waited all it may.</summary>
+   TimeSpan? TimeLeftToWait(long waitBegan, WaitTimeout waitTimeout)
    {
       if(waitTimeout.IsInfinite) return PollInterval;
-      var timeLeft = waitTimeout.Value - waited.Elapsed;
+      var timeLeft = waitTimeout.Value - _clock.GetElapsedTime(waitBegan);
       return timeLeft > TimeSpan.Zero ? timeLeft : null;
    }
 
-   ///<summary>What is left of <paramref name="waitTimeout"/> once <paramref name="waited"/> has run: none once it has all passed.</summary>
-   static WaitTimeout TheRestOf(WaitTimeout waitTimeout, Stopwatch waited) =>
-      waitTimeout.IsInfinite ? waitTimeout
-      : waitTimeout.Value > waited.Elapsed ? new WaitTimeout(waitTimeout.Value - waited.Elapsed)
-      : WaitTimeout.Zero;
+   ///<summary>What is left of <paramref name="waitTimeout"/> since <paramref name="waitBegan"/>, a timestamp of the locks' clock: none once it<br/>
+   /// has all passed.</summary>
+   WaitTimeout TheRestOf(WaitTimeout waitTimeout, long waitBegan)
+   {
+      if(waitTimeout.IsInfinite) return waitTimeout;
+      var rest = waitTimeout.Value - _clock.GetElapsedTime(waitBegan);
+      return rest > TimeSpan.Zero ? new WaitTimeout(rest) : WaitTimeout.Zero;
+   }
 }
