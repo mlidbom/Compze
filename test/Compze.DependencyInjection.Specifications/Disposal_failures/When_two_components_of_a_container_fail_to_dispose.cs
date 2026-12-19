@@ -1,14 +1,13 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Specifications.Infrastructure;
 using Compze.Must;
-using Compze.Tests.Infrastructure;
 using static Compze.Must.MustActions;
 
 namespace Compze.DependencyInjection.Specifications.Disposal_failures;
 
 ///<summary>The container creates five components: a transient, a singleton that fails to dispose, a transient, a transient that fails to dispose,<br/>
 /// and a transient.</summary>
-public class When_two_components_of_a_container_fail_to_dispose : UniversalTestBase
+public class When_two_components_of_a_container_fail_to_dispose : SpecificationBase
 {
    readonly List<string> _disposalLog = [];
    readonly IDependencyInjectionContainer _container;
