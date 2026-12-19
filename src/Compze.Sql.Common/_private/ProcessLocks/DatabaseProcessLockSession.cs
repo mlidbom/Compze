@@ -33,7 +33,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
    readonly Action<DbCommand> _setUpTheRelease;
    readonly Action _throwTheSessionAway;
    readonly Action<Exception> _onLostWhileHeld;
-   readonly Func<DbException, bool> _isCommandCancellation;
+   readonly Func<Exception, bool> _isCommandCancellation;
    readonly CancellationTokenSource _release = new();
    readonly Task _keepaliveLoop;
    bool _sessionDiedUnderALiveHolder;
@@ -42,7 +42,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
    ///<summary>The hold of the lock named <paramref name="lockName"/>, which <paramref name="session"/> holds: <paramref name="setUpTheRelease"/> sets<br/>
    /// up the command that releases it, and <paramref name="throwTheSessionAway"/> ends the session, rather than giving it back to its driver<br/>
    /// pool, when it may still hold it.</summary>
-   internal DatabaseProcessLockSession(DbConnection session, string lockName, Action<DbCommand> setUpTheRelease, Action throwTheSessionAway, Func<DbException, bool> isCommandCancellation, Action<Exception> onLostWhileHeld)
+   internal DatabaseProcessLockSession(DbConnection session, string lockName, Action<DbCommand> setUpTheRelease, Action throwTheSessionAway, Func<Exception, bool> isCommandCancellation, Action<Exception> onLostWhileHeld)
    {
       _session = session;
       _lockName = lockName;
@@ -69,7 +69,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
             await ping.ExecuteScalarAsync(_release.Token).caf();
          }
          catch(OperationCanceledException) when(_release.IsCancellationRequested) { return; }
-         catch(DbException failure) when(_release.IsCancellationRequested && _isCommandCancellation(failure)) { return; }
+         catch(Exception failure) when(_release.IsCancellationRequested && _isCommandCancellation(failure)) { return; }
 #pragma warning disable CA1031 // Any failure means the session's health is unknown, so the lock must be presumed lost; the report is loud, never swallowed.
          catch(Exception sessionDeath)
 #pragma warning restore CA1031

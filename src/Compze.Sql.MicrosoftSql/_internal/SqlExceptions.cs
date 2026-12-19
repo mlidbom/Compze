@@ -21,12 +21,12 @@ static class SqlExceptions
       static readonly ResourceManager SqlClientResources = new("Microsoft.Data.SqlClient.Resources.Strings", typeof(SqlCommand).Assembly);
 
       ///<summary>SqlClient can report cancellation before sending a command as a plain <see cref="InvalidOperationException"/>.<br/>
-      /// Its own localized cancellation message identifies that failure across throw sites and JIT inlining.</summary>
+      /// Its own localized cancellation message identifies that failure, whichever frame threw it last: SqlClient rethrows it from<br/>
+      /// continuations of its own, which the JIT can inline into .NET's.</summary>
       internal static bool IsCommandCancellation(InvalidOperationException failure)
       {
          //hack: SqlClient's SQL.OperationCancelled uses the internal SQL_OperationCancelled resource. See dev_docs/hacks-and-fragile-ways.md.
-         if(failure.GetType() != typeof(InvalidOperationException) || failure.TargetSite?.DeclaringType?.Assembly != typeof(SqlCommand).Assembly)
-            return false;
+         if(failure.GetType() != typeof(InvalidOperationException)) return false;
 
          if(MatchesCancellationMessage(CultureInfo.InvariantCulture)) return true;
 
@@ -37,6 +37,16 @@ static class SqlExceptions
 
          bool MatchesCancellationMessage(CultureInfo culture) => failure.Message == SqlClientResources.GetString("SQL_OperationCancelled", culture);
       }
+
+      ///<summary>Whether <paramref name="failure"/> is how SqlClient reports a command that <see cref="SqlCommand.Cancel"/> interrupted, in either of<br/>
+      /// its shapes: a <see cref="SqlException"/>, or, before the command is sent, an <see cref="InvalidOperationException"/>.</summary>
+      internal static bool IsCommandCancellation(Exception failure) =>
+         failure switch
+         {
+            SqlException sql                  => IsCommandCancellation(sql),
+            InvalidOperationException invalid => IsCommandCancellation(invalid),
+            _                                 => false
+         };
 
       public static bool IsPrimaryKeyViolation(SqlException e) => e.Number == PrimaryKeyViolationSqlErrorNumber;
 

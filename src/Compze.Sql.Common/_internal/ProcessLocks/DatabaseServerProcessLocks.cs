@@ -40,9 +40,9 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    /// <see cref="ApplicationNameOfTheSessionsThatHoldLocks"/>, whose sessions enlist in no transaction, since a lock is its own act.</summary>
    protected DatabaseServerProcessLocks(ConnectionSource<TConnection, TSettings> sessionsThatHoldLocks) => _sessionsThatHoldLocks = sessionsThatHoldLocks;
 
-   ///<summary>Whether the driver reports a command that a cancellation interrupted as this database error, rather than as an<br/>
-   /// <see cref="OperationCanceledException"/>: a keepalive interrupted by the release, or a take interrupted by its caller's token.</summary>
-   protected virtual bool IsCommandCancellation(DbException failure) => false;
+   ///<summary>Whether the driver reports a command that a cancellation interrupted as this failure, such as a database error, rather than<br/>
+   /// as an <see cref="OperationCanceledException"/>: a keepalive interrupted by the release, or a take interrupted by its caller's token.</summary>
+   protected virtual bool IsCommandCancellation(Exception failure) => false;
 
    ///<summary>Creates the holder table, <see cref="Holders.TableName"/>, unless it exists: the engine's schema manager does, once.</summary>
    protected abstract void EnsureTheHolderTableExists();
@@ -250,9 +250,10 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
          isHandedOut = true; //The caller owns the session now: it holds the lock by holding the session.
          return session;
       }
-      catch(DbException failure) when(cancellationToken.IsCancellationRequested && IsCommandCancellation(failure))
+      catch(Exception failure) when(cancellationToken.IsCancellationRequested && IsCommandCancellation(failure))
       {
-         //SqlClient reports a command that cancellationToken interrupted as a database error, not as a cancellation.
+         //SqlClient reports a command that cancellationToken interrupted as a database error, or as an invalid operation before it sends
+         //the command, not as a cancellation.
          throw new OperationCanceledException(failure.Message, failure, cancellationToken);
       }
       finally

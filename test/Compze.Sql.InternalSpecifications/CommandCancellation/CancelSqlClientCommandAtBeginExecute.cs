@@ -1,5 +1,7 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.Tracing;
 using System.Runtime.CompilerServices;
+using Compze.Contracts;
 
 namespace Compze.Sql.InternalSpecifications.CommandCancellation;
 
@@ -33,6 +35,12 @@ static class CancelSqlClientCommandAtBeginExecute
    internal static TResult During<TResult>(CancellationTokenSource cancellation, Func<CancellationToken, TResult> startCommand) =>
       _executionTrace!.CancelsAtBeginExecute(cancellation, startCommand);
 
+   ///<summary>Runs <paramref name="run"/>, and cancels <paramref name="cancellation"/> at SqlClient's BeginExecute event for the first command on<br/>
+   /// the database <paramref name="databaseName"/>, whichever thread starts it: for commands that <paramref name="run"/> starts after an await.<br/>
+   /// No other code may run commands on the database meanwhile.</summary>
+   internal static Task<TResult> OfTheFirstCommandOn<TResult>(string databaseName, CancellationTokenSource cancellation, Func<CancellationToken, Task<TResult>> run) =>
+      _executionTrace!.CancelsAtTheFirstBeginExecuteOn(databaseName, cancellation, run);
+
    ///<summary>Listens to SqlClient's execution trace, whose BeginExecute event SqlClient raises on the thread that starts a command. It stays<br/>
    /// registered with the EventSource infrastructure, which keeps it, for the life of the process.</summary>
    sealed class SqlClientsExecutionTrace : EventListener
@@ -40,6 +48,7 @@ static class CancelSqlClientCommandAtBeginExecute
       const EventKeywords ExecutionTrace = (EventKeywords)1;
 
       readonly ThreadLocal<CancellationTokenSource?> _cancellationOfTheCommandThisThreadStarts = new();
+      readonly ConcurrentDictionary<string, Action> _cancelTheFirstCommandOnADatabase = new();
 
       ///<summary>Starts a command on this thread with <paramref name="startCommand"/>, and cancels <paramref name="cancellation"/> at SqlClient's<br/>
       /// BeginExecute event for it.</summary>
@@ -56,6 +65,22 @@ static class CancelSqlClientCommandAtBeginExecute
          }
       }
 
+      ///<summary>Runs <paramref name="run"/>, and cancels <paramref name="cancellation"/> at SqlClient's BeginExecute event for the first command on<br/>
+      /// the database <paramref name="databaseName"/>.</summary>
+      internal async Task<TResult> CancelsAtTheFirstBeginExecuteOn<TResult>(string databaseName, CancellationTokenSource cancellation, Func<CancellationToken, Task<TResult>> run)
+      {
+         Action cancel = cancellation.Cancel;
+         Contract.State.Assert(_cancelTheFirstCommandOnADatabase.TryAdd(databaseName, cancel), $"Another cancellation awaits the first command on {databaseName}.");
+         try
+         {
+            return await run(cancellation.Token);
+         }
+         finally
+         {
+            _cancelTheFirstCommandOnADatabase.TryRemove(KeyValuePair.Create(databaseName, cancel));
+         }
+      }
+
       protected override void OnEventSourceCreated(EventSource eventSource)
       {
          if(eventSource.Name == SqlClientsEventSourceName) EnableEvents(eventSource, EventLevel.Informational, ExecutionTrace);
@@ -64,7 +89,11 @@ static class CancelSqlClientCommandAtBeginExecute
       protected override void OnEventWritten(EventWrittenEventArgs eventData)
       {
          //hack: SqlClient raises BeginExecute between registering cancellation and acquiring the TDS session. See dev_docs/hacks-and-fragile-ways.md.
-         if(eventData.EventName == "BeginExecute") _cancellationOfTheCommandThisThreadStarts.Value?.Cancel();
+         if(eventData.EventName != "BeginExecute") return;
+         _cancellationOfTheCommandThisThreadStarts.Value?.Cancel();
+         if(eventData.Payload![eventData.PayloadNames!.IndexOf("database")] is string database
+         && _cancelTheFirstCommandOnADatabase.TryRemove(database, out var cancelTheFirstCommand))
+            cancelTheFirstCommand();
       }
 
       public override void Dispose()
