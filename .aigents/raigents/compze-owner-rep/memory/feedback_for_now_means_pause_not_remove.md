@@ -1,6 +1,6 @@
 ---
 name: feedback-for-now-means-pause-not-remove
-description: "When Magnus says to stop something \"for now\", pause it reversibly; never remove the capability. 2026-12-12 I removed all nuget.org support when he meant a pause."
+description: "When Magnus says to stop something \"for now\", pause it: keep the code, switch it off so it neither runs nor fails; never remove it. 2026-12-12 I removed nuget.org support when he meant a pause; 2026-12-19 a step left failing was no pause"
 metadata:
   node_type: memory
   type: feedback
@@ -21,7 +21,10 @@ publishing packages on nuget.org forever". It was all reverted the same evening.
 
 **How to apply:**
 - Carry his qualifiers, such as "for now", "temporarily" or "until", into the question I put to him and into the brief.
-- Prefer the change that is easiest to undo: let a step fail and decouple what waited on it, rather than deleting it.
+- A pause keeps the code and switches the step off, so that it neither runs nor fails: never leave it to fail. Magnus,
+  2026-12-19, when the nuget.org job had failed every Create Releases since 12-12: "Pause does not mean it is OK for it
+  to register as failed and sending me an email about a github error every single time." Its `if:` now starts with
+  `false && ` (d6b6a4dc3).
 - A go covers what he was answering. When his reply addresses one part, "the rest sounds OK", check that the rest was
   what I asked, before acting on a larger reading.
 
