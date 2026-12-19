@@ -24,7 +24,7 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 /// and fails every try while it is told to. When claimed, it also sends itself an append of each number it is told to, and last passes<br/>
 /// through the gate it is given for that, or gives up waiting there once its start is interrupted. It runs the work it is given when asked<br/>
 /// to hand over, if it is given any, and answers <see cref="TheMeaningOfTheVocab"/> with the meaning its store holds. Its container's clock is<br/>
-/// the one it is given, if any.</summary>
+/// the one it is given.</summary>
 sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpointIdentity
 {
    readonly EntityId _vocabId;
@@ -35,9 +35,9 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
    readonly Func<IReadOnlyList<int>> _numbersToSendItselfAnAppendOfWhenClaimed;
    readonly IThreadGate _workWhenClaimed;
    readonly Func<IRootResolver, CancellationToken, Task>? _workWhenAskedToHandOver;
-   readonly TimeProvider? _clock;
+   readonly TimeProvider _clock;
 
-   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal, IThreadGate triesToAppend, Func<bool> failsEveryTryToAppend, Func<IReadOnlyList<int>> numbersToSendItselfAnAppendOfWhenClaimed, IThreadGate workWhenClaimed, Func<IRootResolver, CancellationToken, Task>? workWhenAskedToHandOver, TimeProvider? clock)
+   internal VocabKeeper(EntityId vocabId, WaitTimeout? handOverWaitingAtMost, IThreadGate containerDisposal, IThreadGate triesToAppend, Func<bool> failsEveryTryToAppend, Func<IReadOnlyList<int>> numbersToSendItselfAnAppendOfWhenClaimed, IThreadGate workWhenClaimed, Func<IRootResolver, CancellationToken, Task>? workWhenAskedToHandOver, TimeProvider clock)
    {
       _vocabId = vocabId;
       _handOverWaitingAtMost = handOverWaitingAtMost;
@@ -80,7 +80,7 @@ sealed class VocabKeeper : ExactlyOnceEndpointDeclaration<VocabKeeper>, IEndpoin
 
    protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
    {
-      if(_clock is {} clock) endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(clock));
+      endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(_clock));
       if(_handOverWaitingAtMost is {} waitingAtMost) endpoint.HandsOverBetweenProcesses(waitingAtMost);
       if(_workWhenAskedToHandOver is {} workWhenAskedToHandOver) endpoint.WhenAskedToHandOver(workWhenAskedToHandOver);
       endpoint.WhenClaimed(async (resolver, cancellationToken) =>

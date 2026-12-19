@@ -2,6 +2,7 @@ using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting.SameMachine;
+using Compze.Tests.Infrastructure.Clock;
 using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -16,7 +17,8 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 
 ///<summary>An instance of the <see cref="VocabKeeper"/> endpoint, in a container of its own, cloned from a root whose test database pool every<br/>
 /// instance shares: so every instance joins one domain database, and contends for the endpoint's process lock and the store's tables as<br/>
-/// processes do. The locks aren't reentrant, so two containers in one process contend for them as two processes would.</summary>
+/// processes do. The locks aren't reentrant, so two containers in one process contend for them as two processes would. Its container's<br/>
+/// clock is one of its own (<see cref="Clock"/>), which a specification advances past what the instance would otherwise wait out.</summary>
 sealed class VocabKeeperInstance : IAsyncDisposable
 {
    readonly VocabKeeper _declaration;
@@ -26,16 +28,19 @@ sealed class VocabKeeperInstance : IAsyncDisposable
    /// declares work to run when asked to hand over too: <see cref="WorkWhenAskedToHandOver"/>.</param>
    ///<param name="declaresWorkWhenAskedToHandOverWithoutHandingOver">Whether it declares that work even when it doesn't hand over.</param>
    ///<param name="participatesIn">The registry the instance announces itself to, and discovers its peers through, if any.</param>
-   ///<param name="clock">The clock of the instance's container, if not the system clock.</param>
-   internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost, bool declaresWorkWhenAskedToHandOverWithoutHandingOver = false, InterprocessEndpointRegistry? participatesIn = null, TimeProvider? clock = null)
+   internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost, bool declaresWorkWhenAskedToHandOverWithoutHandingOver = false, InterprocessEndpointRegistry? participatesIn = null)
    {
       var declaresWorkWhenAskedToHandOver = handOverWaitingAtMost != null || declaresWorkWhenAskedToHandOverWithoutHandingOver;
       _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal, TriesToAppend, () => FailsEveryTryToAppend, () => NumbersToSendItselfAnAppendOfWhenClaimed, WorkWhenClaimed,
-                                     declaresWorkWhenAskedToHandOver ? RunTheWorkWhenAskedToHandOverAsync : null, clock);
+                                     declaresWorkWhenAskedToHandOver ? RunTheWorkWhenAskedToHandOverAsync : null, Clock);
       Endpoint = _declaration.Build(root.CreateCloneContainerBuilder(), new Environment(participatesIn));
    }
 
    internal ExactlyOnceEndpoint Endpoint { get; }
+
+   ///<summary>The clock of the instance's container, which follows real time: a specification advances it past the stop's grace and final<br/>
+   /// join, the keepalive of a lock, or the wait of a start, rather than wait them out.</summary>
+   internal RunningFakeTimeProvider Clock { get; } = new();
 
    ///<summary>The work the endpoint runs when asked to hand over, given the cancellation token the endpoint gives it: nothing, unless a<br/>
    /// specification sets it.</summary>
@@ -92,7 +97,17 @@ sealed class VocabKeeperInstance : IAsyncDisposable
    ///<summary>The meaning of the vocab with <paramref name="vocabId"/>, as the endpoint's store holds it.</summary>
    internal string TheMeaningOf(EntityId vocabId) => Endpoint.ServiceLocator.Resolve<ITaggregateStoreReader>().Get<StoredVocab>(vocabId).Meaning;
 
-   public ValueTask DisposeAsync() => Endpoint.DisposeAsync();
+   public async ValueTask DisposeAsync()
+   {
+      try
+      {
+         await Endpoint.DisposeAsync();
+      }
+      finally
+      {
+         Clock.Dispose();
+      }
+   }
 
    ///<summary>The current test's transport and serializer, and its persistence layer's domain database, named for the endpoint, with the<br/>
    /// memory image state store's tables in it; and a place in <paramref name="participatesIn"/>, if given.</summary>

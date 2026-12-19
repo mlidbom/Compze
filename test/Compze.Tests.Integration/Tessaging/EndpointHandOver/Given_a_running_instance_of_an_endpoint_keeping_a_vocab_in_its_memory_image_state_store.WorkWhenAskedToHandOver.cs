@@ -100,7 +100,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
             {
                starting = _theSecond.Endpoint.StartAsync();
                await TheFirst.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
-               TheFirstsClock.Advance(TimeSpan.FromSeconds(6));
+               TheFirst.Clock.Advance(TimeSpan.FromSeconds(6));
                await Task.Delay(TimeSpan.FromMilliseconds(500)); //Time enough for a failure that a timer the advance ended raises to show.
             }
             finally

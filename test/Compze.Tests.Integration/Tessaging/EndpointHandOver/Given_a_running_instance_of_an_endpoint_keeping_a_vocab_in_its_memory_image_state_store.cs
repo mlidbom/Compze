@@ -11,7 +11,6 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
@@ -26,18 +25,14 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 ///<summary>An instance of an exactly-once endpoint whose container keeps vocabs in a memory image state store in the endpoint's domain database<br/>
 /// runs, and has added a vocab, so its store holds the tables. Each instance is a container of its own, as each process of an endpoint is<br/>
 /// (<see cref="VocabKeeperInstance"/>), and each instance's store waits for no other to release the tables: its first load, once the<br/>
-/// instance has claimed the endpoint, fails at once if another holds them. The first instance runs on a clock of its own<br/>
-/// (<see cref="TheFirstsClock"/>), which a specification advances past what the first would otherwise wait out.</summary>
+/// instance has claimed the endpoint, fails at once if another holds them. Each instance runs on a clock of its own<br/>
+/// (<see cref="VocabKeeperInstance.Clock"/>), which a specification advances past what the instance would otherwise wait out.</summary>
 public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_its_memory_image_state_store : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;
    readonly List<VocabKeeperInstance> _instances = [];
 
    protected EntityId VocabId { get; } = new(Guid.NewGuid());
-
-   ///<summary>The clock of the first instance's container, which runs as real time does: a specification advances it past the stop's grace<br/>
-   /// and final join, or the keepalive of a lock, rather than wait them out.</summary>
-   private protected RunningFakeTimeProvider TheFirstsClock { get; } = new();
 
    private protected VocabKeeperInstance TheFirst { get; }
 
@@ -47,8 +42,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       _root = builder.Build();
-      TheFirst = new VocabKeeperInstance(_root, VocabId, theFirstHandsOverWaitingAtMost, clock: TheFirstsClock);
-      _instances.Add(TheFirst);
+      TheFirst = AnotherInstance(theFirstHandsOverWaitingAtMost);
    }
 
    ///<summary>A new instance of the endpoint, not yet started, which hands over between processes if <paramref name="handOverWaitingAtMost"/> is given.</summary>
@@ -75,15 +69,8 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
 
    protected override async Task DisposeAsyncInternal()
    {
-      try
-      {
-         foreach(var instance in Enumerable.Reverse(_instances)) await instance.DisposeAsync();
-         await _root.DisposeAsync();
-      }
-      finally
-      {
-         TheFirstsClock.Dispose();
-      }
+      foreach(var instance in Enumerable.Reverse(_instances)) await instance.DisposeAsync();
+      await _root.DisposeAsync();
    }
 
    public partial class that_hands_over_between_processes() : Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_its_memory_image_state_store(WaitTimeout.Seconds(30))
@@ -197,7 +184,7 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
             {
                starting = _theSecond.Endpoint.StartAsync();
                await TheFirst.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
-               TheFirstsClock.Advance(TimeSpan.FromSeconds(36));
+               TheFirst.Clock.Advance(TimeSpan.FromSeconds(36));
                await Task.Delay(TimeSpan.FromMilliseconds(500)); //Time enough for a failure that a timer the advance ended raises to show.
             }
             finally
@@ -233,10 +220,10 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
             {
                starting = _theSecond.Endpoint.StartAsync();
                await TheFirst.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
-               var theFinalJoinBegins = TheFirstsClock.ATimerIsCreatedDueIn(TheStopsFinalJoin);
+               var theFinalJoinBegins = TheFirst.Clock.ATimerIsCreatedDueIn(TheStopsFinalJoin);
                var stopping = InvokingAsync(() => TheFirst.Endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(20))).Must().ThrowAsync<TimeoutException>();
                await theFinalJoinBegins.WaitAsync(TimeSpan.FromSeconds(20));
-               TheFirstsClock.Advance(TheStopsFinalJoin);
+               TheFirst.Clock.Advance(TheStopsFinalJoin);
                _whatTheStopThrew = (await stopping).Which;
                _theSecondsStartWhenTheStopThrew = starting.Status;
             }
@@ -288,11 +275,11 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
                await theSecondsStart.CancelAsync();
                await InvokingAsync(() => starting).Must().ThrowAsync<OperationCanceledException>();
 
-               var theFinalJoinBegins = TheFirstsClock.ATimerIsCreatedDueIn(TheStopsFinalJoin);
+               var theFinalJoinBegins = TheFirst.Clock.ATimerIsCreatedDueIn(TheStopsFinalJoin);
                ServerDatabaseSessions.EndTheSessionOf(TheDomainDatabase, theFirstsProcessLockSession);
-               TheFirstsClock.Advance(TheKeepaliveInterval);
+               TheFirst.Clock.Advance(TheKeepaliveInterval);
                await theFinalJoinBegins.WaitAsync(TimeSpan.FromSeconds(30));
-               TheFirstsClock.Advance(TheStopsFinalJoin);
+               TheFirst.Clock.Advance(TheStopsFinalJoin);
                await TheFirst.Endpoint.Stopped.CompletesWithinAsync(TimeSpan.FromSeconds(30));
                _theFirstsStoppedWhileItsContainerIsStillBeingDisposed = TheFirst.Endpoint.Stopped.Status;
                _whatTheFirstsStoppedFaultedWith = TheFirst.Endpoint.Stopped.Exception?.InnerException?.Message;
@@ -545,26 +532,38 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
          }
       }
 
-      ///<summary>Another instance that hands over, waiting ten seconds, starts, and asks the first to hand the endpoint over. Three seconds later,<br/>
-      /// while it still asks, a third instance that hands over, waiting two seconds, starts.</summary>
+      ///<summary>Another instance that hands over, waiting a minute, starts, and asks the first to hand the endpoint over. While it still asks, a<br/>
+      /// third instance that hands over, waiting two seconds, starts, and its clock is advanced past those two seconds. Then the second's is<br/>
+      /// advanced past its minute.</summary>
       public class when_another_instance_that_hands_over_asks_and_a_third_that_hands_over_waiting_two_seconds_starts_while_it_asks : that_does_not_hand_over_between_processes
       {
+         static readonly TimeSpan TheSecondsWait = TimeSpan.FromMinutes(1);
+         static readonly TimeSpan TheThirdsWait = TimeSpan.FromSeconds(2);
+
+         ///<summary>How often the keepalive of a held lock pings its session: the second's ask is held as a lock is, so the keepalive's first wait<br/>
+         /// begins on the second's clock as the second begins to ask.</summary>
+         static readonly TimeSpan TheKeepaliveInterval = TimeSpan.FromSeconds(30);
+
          readonly VocabKeeperInstance _theSecond;
          readonly VocabKeeperInstance _theThird;
          EndpointAlreadyRunningInAnotherProcessException _theThirdsRefusal = null!;
 
          public when_another_instance_that_hands_over_asks_and_a_third_that_hands_over_waiting_two_seconds_starts_while_it_asks()
          {
-            _theSecond = AnotherInstance(WaitTimeout.Seconds(10));
-            _theThird = AnotherInstance(WaitTimeout.Seconds(2));
+            _theSecond = AnotherInstance(new WaitTimeout(TheSecondsWait));
+            _theThird = AnotherInstance(new WaitTimeout(TheThirdsWait));
          }
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
+            var theSecondAsks = _theSecond.Clock.ATimerIsCreatedDueIn(TheKeepaliveInterval);
             var theSecondsStart = InvokingAsync(() => _theSecond.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
-            await Task.Delay(TimeSpan.FromSeconds(3));
-            _theThirdsRefusal = (await InvokingAsync(() => _theThird.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>()).Which;
+            await theSecondAsks.WaitAsync(TimeSpan.FromSeconds(30));
+            var theThirdsStart = InvokingAsync(() => _theThird.Endpoint.StartAsync()).Must().ThrowAsync<EndpointAlreadyRunningInAnotherProcessException>();
+            await _theThird.Clock.AdvanceUntilCompletedAsync(theThirdsStart, TheThirdsWait);
+            _theThirdsRefusal = (await theThirdsStart).Which;
+            _theSecond.Clock.Advance(TheSecondsWait);
             await theSecondsStart;
          }
 

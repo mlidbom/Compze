@@ -4,6 +4,13 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.72.0-alpha
+
+- Requires Compze.DependencyInjection 0.69.2-alpha, up from 0.69.1-alpha, so a synchronous scope can finish
+  after its container closes.
+- A database process lock's keepalive pings its session every 30 seconds on the clock of the locks' container, the
+  `TimeProvider` registered in it, rather than in real time.
+
 ## 0.71.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
