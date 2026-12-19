@@ -15,15 +15,23 @@ plumbing today: "they serve Compze's frameworks, and change with them". The type
 copies of Compze.Sql, `Compze.TypeIdentifiers.Sql.*`, rather than wait for this: see
 [the type identifiers' coupling inventory](type-identifiers-coupling-inventory.md).
 
-The decisions the move needs, each on a topic of its own:
+Magnus's decisions, each on a topic of its own, 2026-12-19:
 
-- **Whether to move it:** topic [Move Compze.Sql out now, or keep it in Compze?](cloyt:topic?id=a1f64d4566d448f6b6b91e16204b414f)
-- **Where the durable-resource registry lives:** dropped, on topic
-  [Compze.Sql blocker: where the durable-resource registry lives](cloyt:topic?id=879420b864a944ef866a51959d33be69)
-- **Its log lines:** topic
-  [Compze.Sql blocker: its warnings of slow database calls](cloyt:topic?id=2c1204c84d2c4e319e52ccfe7976354c)
-- **The configuration it reads:** topic
-  [Compze.Sql blocker: the configuration interface only it reads](cloyt:topic?id=707703987f924900b78a5d699a96a8bc)
+- **It moves.** Topic [Move Compze.Sql out now, or keep it in Compze?](cloyt:topic?id=a1f64d4566d448f6b6b91e16204b414f),
+  and on the log lines' topic: "A bit of questionable API decisions I can live with in exchange for one more significant
+  piece of complexity out of the repo I want to concentrate on teventive and tessaging. Getting Sql out is also required for
+  any significant further splitting".
+- **What it is for:** public, but "specifically for implementing storage for Compze components": "It is not truly a general
+  use thing, it is for building the next thing usable by compze, or to enable moving out the tevent store, memory image
+  store, document db etc". Its README says so. So the members the backends use are published largely as they are, with
+  `review-naming:` on doubtful names, rather than redesigned first.
+- **The durable-resource registry is dropped:** topic
+  [Compze.Sql blocker: where the durable-resource registry lives](cloyt:topic?id=879420b864a944ef866a51959d33be69).
+- **Its log lines stay, through one static setting in Compze.Sql** that Compze's SQL backends point at Compze's log as they
+  register: topic [Compze.Sql blocker: its warnings of slow database calls](cloyt:topic?id=2c1204c84d2c4e319e52ccfe7976354c).
+- **Connection strings by name come from .NET's `IConfiguration`,** and Compze's `IConfigurationParameterProvider` is gone:
+  topic [Compze.Sql blocker: the configuration interface only it reads](cloyt:topic?id=707703987f924900b78a5d699a96a8bc).
+  Done in `c9170d6f2`.
 
 Terms used here:
 
