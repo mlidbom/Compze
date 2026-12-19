@@ -1,6 +1,6 @@
 ---
 name: project_compze_owner_rep_owns_dbpool_after_the_move
-description: "compze-owner-rep owns Compze alone; since 2026-12-19 every other Compze.* fproj has a head of its own: utilities-head, threading-head, dbpool-head, flexref-head, isr-head (Magnus)"
+description: "compze-owner-rep owns Compze alone; since 2026-12-19 every other Compze.* fproj has a head of its own: utilities-head, threading-head, di-head, dbpool-head, flexref-head, isr-head (Magnus)"
 metadata:
   node_type: memory
   type: project
@@ -21,7 +21,11 @@ Compze.Build.FlexRef its head, **flexref-head** (aigent:1054879e09948e4da93da3c3
 dormant and used by no one, its head, **isr-head** (aigent:eb9a5c80d0d98ab5bbe33cd066c788ce), on
 [Welcome isr-head](cloyt:topic?id=72be7b1c991e42ca931592a4ed2752ae). Later that day the Threading families moved out of
 Compze.Utilities into an fproj of their own, Compze.Threading (mlidbom/Compze.Threading), whose head is
-**threading-head** (aigent:ffd86bb903f984bbbbd1b6639334b1d2).
+**threading-head** (aigent:ffd86bb903f984bbbbd1b6639334b1d2). And Compze.DependencyInjection's six packages left
+Compze at 0.69.0-alpha for Compze.DependencyInjection, whose head is **di-head** (aigent:88b48016ecd681ef86052ea97d03c8a5);
+its handover from me is `di-handover.md` in di-head's raigent_state. Until Compze's DI projects are replaced by the
+packages (Magnus's pow extracting-dependency-injection), no Compze merge that changes `src/Compze.DependencyInjection*`
+and no Compze release gets my go without di-head's agreement.
 
 **Why:** Compze's own work is enough for one raigent, and each fproj releases on its own cadence.
 
@@ -29,7 +33,7 @@ Compze.Utilities into an fproj of their own, Compze.Threading (mlidbom/Compze.Th
 - **What stays mine:** Compze alone. A new Compze.* fproj is Magnus's to give a head.
 - **FlexRef:** Compze is its only consumer. flexref-head tells me of a release, and I raise Compze's pin of the tool
   `compze.build.flexref` in `.config/dotnet-tools.json`.
-- **Utilities, Threading and DbPool:** their heads decide, release and talk with Magnus about them. Compze is their biggest
+- **Utilities, Threading, DI and DbPool:** their heads decide, release and talk with Magnus about them. Compze is their biggest
   consumer: what Compze needs of them goes to their head as a consumer's wish. A topic or wish about them that reaches
   me goes to its head.
 - **Breaking releases** still need Compze ready to move right after: see [[feedback-breaking-utilities-release-waits-for-compze]].
