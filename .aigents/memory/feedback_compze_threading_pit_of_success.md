@@ -22,5 +22,6 @@ go stable, and would having it in Compze make the consumer's life much easier.
 
 **How to apply:** ask those three questions of every proposed Threading primitive before recommending it, and of an
 existing one when a consumer finds it lacking. A no means it belongs in the consumer's repository. Since 2026-12-19
-utilities-head owns Compze.Utilities and weighs such wishes; a Compze aigent asks these questions before it sends one.
+threading-head owns Compze.Threading, its own fproj, and weighs such wishes; a Compze aigent asks these questions before
+it sends one.
 Related: [[shared-helper-library-dependencies]], [[utilities-are-their-own-fproj]].
