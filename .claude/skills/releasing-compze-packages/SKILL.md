@@ -104,8 +104,9 @@ main, memories included: commit them on your branch.
 - `nuget-org` uses Trusted Publishing to push the versions to nuget.org, and nothing waits for it. On a partial failure,
   rerun the failed jobs of the same workflow run so they reuse its packed artifact: a rerun of `github-releases` leaves
   alone the releases it made, and a rerun of `nuget-org` skips the versions nuget.org already has. Since 2026-12-10
-  nuget.org has locked the account, so `nuget-org` fails at every release; once it is unlocked, the next release's
-  `nuget-org` succeeds, and a failed one can be rerun with `gh run rerun <id> --failed`.
+  nuget.org has locked the account, so `nuget-org` is paused: since 2026-12-19 its `if:` starts with `false && `, and
+  it doesn't run (Magnus: a paused job neither tries nor fails). Resuming it is deleting that, once the account is
+  unlocked.
 - `website` starts once `shared-feed` has succeeded, whatever `nuget-org` did, builds DocFX on Windows from the released
   commit and publishes compze.net.
 - The release doesn't remove its versions from the shared feed. A daily workflow of mlidbom/nuget-feed keeps the last
@@ -113,8 +114,7 @@ main, memories included: commit them on your branch.
   not. [The shared feed's pruning](https://github.com/mlidbom/nuget-feed#pruning)
 - **Nobody waits for `nuget-org` or `website`.** Once the command returns and you have told
   `compze-owner-rep`, the release is done for you: go on with your next work,
-  or end. `compze-owner-rep` checks the run's outcome before it starts the next release, and has a failed job rerun,
-  but for a `nuget-org` that failed on the account's lock.
+  or end. `compze-owner-rep` checks the run's outcome before it starts the next release, and has a failed job rerun.
   Magnus, 2026-12-05, on an aigent "Waiting for prune and compze.net to finish" before starting its next step: "Hmm.
   Nothing waits huh...", and on releases waiting for nuget.org: "No more waiting for nuget please".
 - The shared-feed job summary records when the feed lists the versions and when NuGet restores their original bytes.

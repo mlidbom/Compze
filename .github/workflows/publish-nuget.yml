@@ -125,7 +125,9 @@ jobs:
 
   nuget-org:
     needs: pack
-    if: ${{ needs.pack.outputs.artifact && !inputs.dry-run }}
+    # Paused (Magnus, 2026-12-19): nuget.org has locked the account since 2026-12-10, so the job doesn't run. To resume
+    # once it is unlocked, delete `false && `; the releases it skipped are on compze-owner-rep's catch-up list.
+    if: ${{ false && needs.pack.outputs.artifact && !inputs.dry-run }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
