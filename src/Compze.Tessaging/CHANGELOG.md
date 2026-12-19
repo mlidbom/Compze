@@ -4,6 +4,10 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.74.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.73.0-alpha
 
 - **An exactly-once endpoint's start that waits for another process to hand the endpoint over now measures that wait,

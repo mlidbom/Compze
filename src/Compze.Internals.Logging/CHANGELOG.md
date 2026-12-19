@@ -4,6 +4,12 @@ All notable changes to Compze.Internals.Logging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.74.0-alpha
+
+- No longer depends on Compze.Internals.SystemBX.
+- **Breaking: `CompzeLogger.WarningWriterFor` is gone.** Compze.Internals.Sql, the library it was for, logs through `CompzeLogger`
+  again.
+
 ## 0.73.0-alpha
 
 - `CompzeLogger.WarningWriterFor(Type)`: writes a warning, with the exception that caused it if there was one, as that type's
