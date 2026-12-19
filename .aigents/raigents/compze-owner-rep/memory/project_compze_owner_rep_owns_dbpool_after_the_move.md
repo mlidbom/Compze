@@ -1,6 +1,6 @@
 ---
 name: project_compze_owner_rep_owns_dbpool_after_the_move
-description: "compze-owner-rep owns Compze, Compze.Build.FlexRef and Compze.Build.InternalizedSourceReferences; since 2026-12-19 Compze.Utilities and Compze.DbPool have heads of their own, utilities-head and dbpool-head (Magnus)"
+description: "compze-owner-rep owns Compze and Compze.Build.InternalizedSourceReferences; since 2026-12-19 Compze.Utilities, Compze.DbPool and Compze.Build.FlexRef have heads of their own, utilities-head, dbpool-head and flexref-head (Magnus)"
 metadata:
   node_type: memory
   type: project
@@ -15,13 +15,17 @@ From 2026-12-05 compze-owner-rep owned every fproj named Compze.*. Magnus, on to
 On 2026-12-19 Magnus gave Compze.Utilities and Compze.DbPool heads of their own, the raigents **utilities-head**
 (aigent:480e78cd0b1980db811dd6a21d9fa787) and **dbpool-head** (aigent:d983379dcf458832ac8821c63aa2b20c). He asked me
 to help them write their roles, and to make my own role say I no longer manage those two (topic
-[Utilities and DbPool get their own heads](cloyt:topic?id=690fdcbc6dcb45419cb1108397a7fe8e)).
+[Utilities and DbPool get their own heads](cloyt:topic?id=690fdcbc6dcb45419cb1108397a7fe8e)). The same morning he gave
+Compze.Build.FlexRef its head, **flexref-head** (aigent:1054879e09948e4da93da3c35dbd370f), on
+[Welcome flexref-head](cloyt:topic?id=d8c62da65fc643a58ec84794740edcbf).
 
 **Why:** Compze's own work is enough for one raigent, and each fproj releases on its own cadence.
 
 **How to apply:**
-- **What stays mine:** Compze, Compze.Build.FlexRef and Compze.Build.InternalizedSourceReferences, and any new Compze.*
-  fproj until Magnus says otherwise. FlexRef releases by a tag on my go.
+- **What stays mine:** Compze and Compze.Build.InternalizedSourceReferences, and any new Compze.* fproj until Magnus
+  says otherwise.
+- **FlexRef:** Compze is its only consumer. flexref-head tells me of a release, and I raise Compze's pin of the tool
+  `compze.build.flexref` in `.config/dotnet-tools.json`.
 - **Utilities and DbPool:** their heads decide, release and talk with Magnus about them. Compze is their biggest
   consumer: what Compze needs of them goes to their head as a consumer's wish. A topic or wish about them that reaches
   me goes to its head.
