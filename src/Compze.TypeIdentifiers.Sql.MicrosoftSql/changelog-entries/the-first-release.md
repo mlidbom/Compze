@@ -1,1 +1,0 @@
-- The first release: a copy of Compze.Sql.MicrosoftSql, for the type-id interner's backends.

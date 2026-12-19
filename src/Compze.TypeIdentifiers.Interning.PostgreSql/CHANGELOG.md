@@ -4,6 +4,13 @@ All notable changes to Compze.TypeIdentifiers.Interning.PostgreSql will be docum
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.70.0-alpha
+
+- The interner gets its database from its host: `PgSqlTypeIdInterner()` needs an `IPgSqlTypeIdInternerDatabase` registered, which
+  opens a new connection with the settings the interner adds, or `IPgSqlTypeIdInternerDatabase.At(connectionString)`. Compze's
+  SQL feature backends register it on the endpoint's domain database. `PgSqlTypeIdInternerTables.CreationStatements` gives the interner's tables for a host that creates its
+  schema in one batch. It runs on Compze.TypeIdentifiers.Sql.*, copies of Compze.Sql for its own use, no longer on Compze.Sql.
+
 ## 0.69.1-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

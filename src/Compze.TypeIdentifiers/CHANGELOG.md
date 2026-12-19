@@ -4,6 +4,14 @@ All notable changes to Compze.TypeIdentifiers will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.70.0-alpha
+
+- Depends on nothing of Compze.Internals: it takes Compze.SystemBX and Compze.Threading from the utilities directly, where it had them
+  through Compze.Internals.SystemBX.
+- `ITypeMap` lists the types it can list in advance: `TypesMappedToAGuidOfTheirOwn`, `TypesOfTheAssembliesDeclaredStableNamed` and
+  `OpenGenericTypesMappedToAGuidOfTheirOwn`, and says with `KeepsTheNameOf` which types' ids are their .NET names. A serializer that must
+  know beforehand every type a value may have, such as one built on System.Text.Json's polymorphism, needs them.
+
 ## 0.69.1-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

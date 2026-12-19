@@ -4,6 +4,12 @@ All notable changes to Compze.Sql.PostgreSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.70.0-alpha
+
+- The domain database serves the type-id interner as its `IPgSqlTypeIdInternerDatabase`, with the interner's tables in its schema,
+  when a feature backend that stores type ids registers. The interner runs on copies of Compze.Sql of its own, which this package
+  no longer grants its internals to.
+
 ## 0.69.1-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
