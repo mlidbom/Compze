@@ -15,18 +15,39 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 static class DisposalDuringAPreparedWrite
 {
+   ///<summary>Starts an orderly shutdown after prepare. Holds the scope open in the final completion callback
+   /// until shutdown has finished, so the scope always ends after its container.</summary>
+   internal static async Task<bool> DidShutdownEndBeforeCommitAsync(
+      IDependencyInjectionContainer first, EntityId vocabId, Func<Task> stopTheEngineAndDispose)
+   {
+      var prepared = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
+      var stillInScope = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
+      var writer = ChangeMeaningAsync(first, vocabId, prepared, onCompleted: () => stillInScope.AwaitPassThrough());
+      try
+      {
+         await prepared.AwaitQueueLengthEqualToAsync(1);
+         var shutdown = stopTheEngineAndDispose();
+         var endedBeforeCommit = shutdown.IsCompleted;
+         prepared.Open();
+         await shutdown.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the engine stopping and its container disposing after commit");
+         return endedBeforeCommit;
+      }
+      finally
+      {
+         prepared.Open();
+         stillInScope.Open();
+         await writer;
+      }
+   }
+
    ///<summary>Holds the transaction between prepare and commit. Once the first memory image refuses reads, the second
    /// must still find the storage locked. Returns that refusal after the write commits and disposal finishes.</summary>
-   internal static async Task<TimeoutException> ChangeMeaningAndDisposeAsync(
+   internal static async Task<TimeoutException> DisposeWithoutStoppingTheEngineAsync(
       IDependencyInjectionContainer first, IDependencyInjectionContainer second, EntityId vocabId, Func<Task> disposeTheFirstWhileItsEngineRuns)
    {
       var reader = first.RootResolver.Resolve<ITaggregateStoreReader>();
       var prepared = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
-      var writer = Task.RunOnDedicatedThreadAsync(() => first.ExecuteUnitOfWork(unitOfWork =>
-      {
-         unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(vocabId).ChangeMeaning("to eat");
-         new VolatileLambdaTransactionParticipant(onPrepare: () => prepared.AwaitPassThrough()).EnsureEnlistedInAnyAmbientTransaction();
-      }));
+      var writer = ChangeMeaningAsync(first, vocabId, prepared);
 
       Task disposal = Task.CompletedTask;
       try
@@ -46,6 +67,14 @@ static class DisposalDuringAPreparedWrite
                    .WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the prepared write and the disposal waiting for it");
       }
    }
+
+   static Task ChangeMeaningAsync(IDependencyInjectionContainer first, EntityId vocabId, IThreadGate prepared, Action? onCompleted = null) =>
+      Task.RunOnDedicatedThreadAsync(() => first.ExecuteUnitOfWork(unitOfWork =>
+      {
+         unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(vocabId).ChangeMeaning("to eat");
+         new VolatileLambdaTransactionParticipant(onPrepare: () => prepared.AwaitPassThrough()).EnsureEnlistedInAnyAmbientTransaction();
+         if(onCompleted != null) unitOfWork.OnCompleted(onCompleted);
+      }));
 
    static async Task ExpectTheEngineToReportTheUnobservableTeventAsync(Task writer) =>
       (await InvokingAsync(() => writer).Must().ThrowAsync<InvalidOperationException>()).Which.Message

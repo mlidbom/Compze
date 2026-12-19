@@ -261,7 +261,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _refusalDuringDisposal = await DisposalDuringAPreparedWrite.ChangeMeaningAndDisposeAsync(
+            _refusalDuringDisposal = await DisposalDuringAPreparedWrite.DisposeWithoutStoppingTheEngineAsync(
                TheFirst, TheSecond, VocabId, DisposeTheFirstWhileItsEngineRunsAsync);
          }
 
@@ -271,8 +271,8 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          [PCT] public void the_second_loads_the_meaning_the_unit_of_work_gave() => ReaderOf(TheSecond).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
       }
 
-      ///<summary>The first is disposed while a unit of work of it, changing the vocab's meaning, commits: the store's write is under way, prepared<br/>
-      /// and not yet committed, as the disposal begins.</summary>
+      ///<summary>The first memory image begins stopping its engine after the write prepares. Its container finishes
+      /// disposing after commit, before the unit of work returns.</summary>
       public class and_the_first_is_disposed_while_a_unit_of_work_of_it_changing_the_vocab_commits : and_the_second_is_declared_to_wait_for_nothing
       {
          bool _theDisposalEndedBeforeTheCommit;
@@ -280,14 +280,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            var disposingTheFirst = new ParticipantThatBeginsDisposingAMemoryImageWhileItsWriteIsUnderWay(DisposeTheFirstAsync);
-            InUnitOfWorkOf(TheFirst, taggregates =>
-            {
-               taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat");
-               Transaction.Current!.EnlistVolatile(disposingTheFirst, EnlistmentOptions.None);
-            });
-            await disposingTheFirst.Disposal.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the disposal of the first memory image, begun while its unit of work committed");
-            _theDisposalEndedBeforeTheCommit = disposingTheFirst.TheDisposalEndedBeforeTheCommit;
+            _theDisposalEndedBeforeTheCommit = await DisposalDuringAPreparedWrite.DidShutdownEndBeforeCommitAsync(TheFirst, VocabId, DisposeTheFirstAsync);
          }
 
          [PCT] public void the_disposal_ends_only_once_the_unit_of_work_has_committed() => _theDisposalEndedBeforeTheCommit.Must().BeFalse();

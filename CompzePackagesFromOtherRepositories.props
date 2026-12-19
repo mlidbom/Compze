@@ -19,8 +19,8 @@
     <CompzeThreadingVersion>0.30.0</CompzeThreadingVersion>
     <CompzeThreadingInterprocessVersion>0.30.0-alpha</CompzeThreadingInterprocessVersion>
     <CompzeThreadingTestingVersion>0.29.0-alpha</CompzeThreadingTestingVersion>
-    <!-- mlidbom/Compze.DependencyInjection: one version for all its packages, those Compze released last at its own. -->
-    <CompzeDependencyInjectionVersion>0.69.1-alpha</CompzeDependencyInjectionVersion>
+    <!-- mlidbom/Compze.DependencyInjection: one version for the core, both adapters and their hosting packages. -->
+    <CompzeDependencyInjectionVersion>0.69.2-alpha</CompzeDependencyInjectionVersion>
     <!-- mlidbom/Compze.TypeIdentifiers: one version for all its packages, those Compze released last at its own. -->
     <CompzeTypeIdentifiersVersion>0.70.1-alpha</CompzeTypeIdentifiersVersion>
   </PropertyGroup>
