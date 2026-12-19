@@ -13,6 +13,7 @@
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.xUnitMatrix" Version="$(CompzeXUnitVersion)" />
+      <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />

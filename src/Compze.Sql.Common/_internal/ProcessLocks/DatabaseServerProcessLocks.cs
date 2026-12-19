@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Transactions;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Sql.Common._private.SystemBX.TransactionsBX;
 using Compze.Threading.Tasks;
 using Compze.Sql.Common._private.ProcessLocks;
 using Compze.Threading;
@@ -299,14 +299,14 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    public string? HolderOf(string lockName)
    {
       EnsureTheHolderTableExists();
-      return TransactionScopeBX.Execute(() =>
+      return TransactionScopeBX.SuppressAmbient(() =>
       {
          using var session = _sessionsThatHoldLocks.Open();
          using var read = session.CreateCommand();
          read.CommandText = ReadTheHolderSql;
          AddParameter(read, Holders.LockName, lockName);
          return read.ExecuteScalar() as string;
-      }, TransactionScopeOption.Suppress);
+      });
    }
 
    ///<remarks>On a session of the locks' own pool, outside any ambient transaction: reading the record holds no lock, so the session goes<br/>
@@ -324,11 +324,11 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    ///<remarks>On a session of the locks' own pool, outside any ambient transaction, as <see cref="HolderOf"/> reads: a take can be refused<br/>
    /// inside a unit of work.</remarks>
    public string TheirDatabase() =>
-      TransactionScopeBX.Execute(() =>
+      TransactionScopeBX.SuppressAmbient(() =>
       {
          using var session = _sessionsThatHoldLocks.Open();
          return DatabaseOf(session);
-      }, TransactionScopeOption.Suppress);
+      });
 
    ///<remarks>On a session of the locks' own pool, outside any ambient transaction, as <see cref="HolderOfAsync(string)"/> reads.</remarks>
    public async Task<string> TheirDatabaseAsync() =>

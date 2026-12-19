@@ -1,5 +1,5 @@
-using Compze.Internals.SystemBX.Tests.ThreadingBX.Async;
-using Compze.Internals.SystemBX.ThreadingBX.Async;
+using Compze.Sql.InternalSpecifications.ThreadingBX.Async;
+using Compze.Sql.Common._private.SystemBX.ThreadingBX.Async;
 using Compze.Threading.Tasks;
 using Compze.Must;
 using Compze.Tests.Infrastructure.Threading;
@@ -9,7 +9,7 @@ using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
 using Compze.xUnitBDD;
 using Xunit;
 
-namespace Compze.Internals.SystemBX.Tests.WithEveryThreadPoolThreadHeld;
+namespace Compze.Sql.InternalSpecifications.WithEveryThreadPoolThreadHeld;
 
 [Collection(nameof(NonParallelCollection))]
 public class A_throw_on_reentrancy_async_lock
