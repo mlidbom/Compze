@@ -102,8 +102,8 @@ Core was designed around minimizing project count to avoid overloading Visual St
 
 ### Sql and Logging: the fproj Compze.Internals
 > For building Compze components: the SQL plumbing Compze's stores are built on, the domain database declarations that
-> applications call, their test databases, and Compze's logging. Their own fproj since 2026-12-19, `mlidbom/Compze.Internals`;
-> Compze takes their packages at `CompzeInternalsVersion`.
+> applications call, their test databases, and Compze's logging. Their own fproj since 2026-12-19, `mlidbom/Compze.Internals`.
+> Compze takes SQL at `CompzeInternalsSqlVersion` and Logging at `CompzeInternalsLoggingVersion`.
 
 ### Serialization
 > Serialization implementations. Internal — pluggable implementation detail.

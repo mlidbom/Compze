@@ -13,12 +13,12 @@
       <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" Version="$(CompzeTypeIdentifiersInterningSqlVersion)" />
       <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Internals.Sql.Common" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Internals.Sql.MicrosoftSql" Version="$(CompzeInternalsVersion)" />
+      <PackageReference Include="Compze.Internals.Sql.Common" Version="$(CompzeInternalsSqlVersion)" />
+      <PackageReference Include="Compze.Internals.Sql.MicrosoftSql" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
    <!-- Compze.DocumentDb — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">

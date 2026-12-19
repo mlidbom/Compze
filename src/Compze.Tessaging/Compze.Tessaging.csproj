@@ -45,7 +45,7 @@
       <PackageReference Include="Compze.TypeIdentifiers" Version="$(CompzeTypeIdentifiersVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsVersion)" />
+      <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsLoggingVersion)" />
    </ItemGroup>
    <!-- Compze.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">

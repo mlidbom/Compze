@@ -1,9 +1,9 @@
 # Compze.Sql in an fproj of its own: what couples it to Compze
 
 > **Done, 2026-12-19:** the SQL plumbing, the domain database declarations, their testing packages and Compze.Internals.Logging
-> are the fproj Compze.Internals, [mlidbom/Compze.Internals](https://github.com/mlidbom/Compze.Internals), and Compze takes their
-> packages at `CompzeInternalsVersion`, from 0.75.0-alpha, the last release Compze made of them. This document is the record of
-> how the move was made.
+> are the fproj Compze.Internals, [mlidbom/Compze.Internals](https://github.com/mlidbom/Compze.Internals).
+> Compze takes SQL at `CompzeInternalsSqlVersion` and Logging at `CompzeInternalsLoggingVersion`.
+> Both started at 0.75.0-alpha, the last release Compze made of them. This document records the move.
 
 **What Compze.Sql uses of Compze is small; what Compze uses of Compze.Sql is the problem.** Compze.Sql needs 27 public
 members of three Compze sprojs, all of which copies or small moves can replace, except one process-wide registry it shares

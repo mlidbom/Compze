@@ -52,7 +52,7 @@
       <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsVersion)" />
+      <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsLoggingVersion)" />
    </ItemGroup>
    <!-- Compze.Hosting — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">

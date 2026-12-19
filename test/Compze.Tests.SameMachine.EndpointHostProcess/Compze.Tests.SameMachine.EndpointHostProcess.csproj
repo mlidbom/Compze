@@ -15,9 +15,9 @@
       <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="$(CompzeTypeIdentifiersVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Sql.MicrosoftSql.Testing" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Sql.MySql.Testing" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Sql.PostgreSql.Testing" Version="$(CompzeInternalsVersion)" />
+      <PackageReference Include="Compze.Sql.MicrosoftSql.Testing" Version="$(CompzeInternalsSqlVersion)" />
+      <PackageReference Include="Compze.Sql.MySql.Testing" Version="$(CompzeInternalsSqlVersion)" />
+      <PackageReference Include="Compze.Sql.PostgreSql.Testing" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
    <!-- Compze.Hosting — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' == 'true'">
