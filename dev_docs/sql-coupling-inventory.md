@@ -18,7 +18,7 @@ copies of Compze.Sql, `Compze.TypeIdentifiers.Sql.*`, rather than wait for this:
 The decisions the move needs, each on a topic of its own:
 
 - **Whether to move it:** topic [Move Compze.Sql out now, or keep it in Compze?](cloyt:topic?id=a1f64d4566d448f6b6b91e16204b414f)
-- **Where the durable-resource registry lives:** topic
+- **Where the durable-resource registry lives:** dropped, on topic
   [Compze.Sql blocker: where the durable-resource registry lives](cloyt:topic?id=879420b864a944ef866a51959d33be69)
 - **Its log lines:** topic
   [Compze.Sql blocker: its warnings of slow database calls](cloyt:topic?id=2c1204c84d2c4e319e52ccfe7976354c)
@@ -81,8 +81,11 @@ A copy in Compze.Sql would split the record in two. The unit of work would still
 part as durable participants, and .NET refuses a second one rather than make the transaction distributed. But the refusal
 would be .NET's own, "Implicit distributed transactions have not been enabled", or Compze.Sql's
 `DurableResourceAlreadyInTheTransactionException`, neither naming the files or the declaration; the specifications in
-`Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files.cs` would fail. The registry needs one home that both
-can reach.
+`Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files.cs` would fail.
+
+**Decided: the registry is dropped.** Magnus, on its topic, 2026-12-19: "The only thing it adds is a better error? If so I
+say we drop it for now. Not worth an fproj". The files can still name themselves and the opt-out when they take part
+second, by catching .NET's refusal, as Compze.Sql's connections do with `DurableResourceAlreadyInTheTransactionException`.
 
 ### The logger can't be copied either
 
