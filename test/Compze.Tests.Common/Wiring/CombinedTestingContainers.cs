@@ -1,6 +1,5 @@
 using Compze.DocumentDb.Wiring;
 using Compze.Tests.Infrastructure.Matrix;
-using static Compze.Hosting.Testing.Wiring.DummyConfigurationParameterProviderRegistrar;
 using Compze.Tessaging.Engine;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Underscore;
@@ -39,7 +38,6 @@ public static class CombinedTestingContainers
       var builder = @this.CreateWithCurrentTestsPluggableComponents(selectTheDbPool, databaseName);
       builder.Registrar
                .TypeIdentifierMapper(declareRequiredDomainTypeMappings)
-               .DummyConfigurationParameterProvider()
                .LocalTessagingEngine(composeEngine ?? (_ => {}));
       setup(builder.Registrar);
 

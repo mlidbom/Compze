@@ -1,5 +1,4 @@
 using System.Data.Common;
-using Compze.Abstractions.Configuration;
 using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -16,6 +15,7 @@ using Compze.Threading;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.Interning;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
 using MySqlConnector;
 using Npgsql;
 using Xunit;
@@ -113,16 +113,13 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       {
          var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
          builder.Registrar.CurrentTestsSerializersIfNotClonedContainer()
-                .Register(Singleton.For<IConfigurationParameterProvider>().Instance(new EndpointDatabaseConfiguration(_connectionString)));
+                .Register(Singleton.For<IConfiguration>().Instance(TheApplicationsConfiguration()));
          return builder.Build();
       }
 
-      sealed class EndpointDatabaseConfiguration(string connectionString) : IConfigurationParameterProvider
-      {
-         readonly string _connectionString = connectionString;
-         public string GetString(string parameterName, string? valueIfMissing = null) =>
-            parameterName == EndpointDeclaration.Id.ToString() ? _connectionString : throw new ArgumentOutOfRangeException(nameof(parameterName));
-      }
+      ///<summary>Configuration as an application has it, holding the endpoint's connection string by the name its domain database is declared by.</summary>
+      IConfiguration TheApplicationsConfiguration() =>
+         new ConfigurationBuilder().AddInMemoryCollection([new($"ConnectionStrings:{EndpointDeclaration.Id}", _connectionString)]).Build();
 
       ///<summary>Creates the database, owned by its login.</summary>
       internal void Create()

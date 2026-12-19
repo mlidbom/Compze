@@ -15,7 +15,6 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
 using Xunit;
-using static Compze.Hosting.Testing.Wiring.DummyConfigurationParameterProviderRegistrar;
 using Compze.Sql.Testing;
 using Compze.UnitOfWork;
 
@@ -44,7 +43,6 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers);
       builder.Registrar.CurrentTestsPluggableComponents(DomainDatabase)
              .TypeIdentifierMapper(registrar => registrar.RequireIntegrationTestTypeMappings())
-             .DummyConfigurationParameterProvider()
              .LocalTessagingEngine(_ => {});
       builder.Registrar.DocumentDb();
       builder.Registrar.TeventStore(store => store.Taggregate(dependencies => new CQRS.User(dependencies)));

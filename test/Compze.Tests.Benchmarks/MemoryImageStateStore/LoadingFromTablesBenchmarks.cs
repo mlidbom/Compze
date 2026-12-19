@@ -1,5 +1,4 @@
 using BenchmarkDotNet.Attributes;
-using Compze.Abstractions.Configuration;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
@@ -35,7 +34,7 @@ public class LoadingFromTablesBenchmarks
    const int ChangedNotes = 100;
    const int NotesPerUnitOfWork = 500;
    const string Database = "compze_memory_image_load_benchmark";
-   const string ConnectionStringName = "LoadingFromTablesBenchmarks";
+   const string DomainDatabaseName = "LoadingFromTablesBenchmarks";
 
    static readonly DirectoryInfo TheCacheFolder = new(Path.Combine(Path.GetTempPath(), "compze-loading-from-tables-benchmarks"));
 
@@ -119,8 +118,7 @@ public class LoadingFromTablesBenchmarks
    static IDependencyInjectionContainer AStore(bool startingFromACache)
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
-      builder.Registrar.Register(Singleton.For<IConfigurationParameterProvider>().CreatedBy(() => new TheBenchmarksDatabase()));
-      builder.Registrar.PgSqlDomainDatabase(ConnectionStringName)
+      builder.Registrar.PgSqlDomainDatabase(DomainDatabaseName, new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = Database }.ConnectionString)
              .PgSqlMemoryImageStateStoreSqlLayer()
              .RequireMappedTypesFromAssemblyContaining<Note>()
              .SystemTextJsonTaggregateSnapshotSerializer()
@@ -140,11 +138,5 @@ public class LoadingFromTablesBenchmarks
       connection.Open();
       using var command = new NpgsqlCommand(sql, connection);
       command.ExecuteNonQuery();
-   }
-
-   ///<summary>The benchmarks' database's connection string, by whatever name a store asks for it.</summary>
-   sealed class TheBenchmarksDatabase : IConfigurationParameterProvider
-   {
-      public string GetString(string parameterName, string? valueIfMissing = null) => new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = Database }.ConnectionString;
    }
 }

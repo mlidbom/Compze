@@ -1,16 +1,17 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.Abstractions.Configuration;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.Sql.Common._internal;
 using Compze.Sql.MicrosoftSql._internal;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
 
 namespace Compze.Sql.MicrosoftSql.Wiring;
 
 public static class MsSqlDomainDatabaseRegistrar
 {
-   ///<summary>Declares the domain database this endpoint joins: the SQL Server database reached through <paramref name="connectionStringName"/> —<br/>
+   ///<summary>Declares the domain database this endpoint joins: the SQL Server database that the connection string named <paramref name="connectionStringName"/><br/>
+   /// in the container's <see cref="IConfiguration"/> reaches, <c>ConnectionStrings:<paramref name="connectionStringName"/></c> —<br/>
    /// the connection pool every sql layer the endpoint registers stores its data through. Each sql layer contributes<br/>
    /// its own schema, created before the database's first use, and demands the type-id interner it shares with the others itself —<br/>
    /// this one declaration is all the persistence wiring an endpoint needs before its sql layers register.</summary>
@@ -24,7 +25,7 @@ public static class MsSqlDomainDatabaseRegistrar
    public static IComponentRegistrar MsSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
       Declare(registrar,
               connectionStringName,
-              Singleton.For<IMsSqlConnectionPool>().CreatedBy((IConfigurationParameterProvider configuration) => IMsSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName))));
+              Singleton.For<IMsSqlConnectionPool>().CreatedBy((IConfiguration configuration) => IMsSqlConnectionPool.CreateInstance(configuration.ConnectionStringNamed(connectionStringName))));
 
    ///<summary>Declares the domain database this endpoint joins, given its connection string: the SQL Server database <paramref name="connectionString"/><br/>
    /// reaches, which no configuration needs to name. Otherwise as <see cref="MsSqlDomainDatabase(IComponentRegistrar, string)"/>, which says what<br/>

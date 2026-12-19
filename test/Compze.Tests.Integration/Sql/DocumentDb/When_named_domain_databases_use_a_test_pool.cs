@@ -4,7 +4,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.DocumentDb.MicrosoftSql.Wiring;
 using Compze.DocumentDb.PostgreSql.Wiring;
 using Compze.DocumentDb.Wiring;
-using Compze.Hosting.Testing.Wiring;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.MicrosoftSql.Wiring;
@@ -75,7 +74,6 @@ public class When_named_domain_databases_use_a_test_pool
    [PCT] public void selecting_a_test_pool_after_a_named_database_declaration_fails_during_registration()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.DummyConfigurationParameterProvider();
       TestEnv.SqlLayer.DeclareDatabase(builder.Registrar, "Hub");
 
       Action selectPool = () => TestEnv.SqlLayer.RegisterDbPool(builder.Registrar);

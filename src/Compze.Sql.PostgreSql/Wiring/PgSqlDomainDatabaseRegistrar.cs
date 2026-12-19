@@ -1,16 +1,17 @@
 using Compze.DependencyInjection.Abstractions;
-using Compze.Abstractions.Configuration;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.Sql.Common._internal;
 using Compze.Sql.PostgreSql._internal;
 using Npgsql;
+using Microsoft.Extensions.Configuration;
 
 namespace Compze.Sql.PostgreSql.Wiring;
 
 public static class PgSqlDomainDatabaseRegistrar
 {
-   ///<summary>Declares the domain database this endpoint joins: the PostgreSQL database reached through <paramref name="connectionStringName"/> —<br/>
+   ///<summary>Declares the domain database this endpoint joins: the PostgreSQL database that the connection string named <paramref name="connectionStringName"/><br/>
+   /// in the container's <see cref="IConfiguration"/> reaches, <c>ConnectionStrings:<paramref name="connectionStringName"/></c> —<br/>
    /// the connection pool every sql layer the endpoint registers stores its data through. Each sql layer contributes<br/>
    /// its own schema, created before the database's first use, and demands the type-id interner it shares with the others itself —<br/>
    /// this one declaration is all the persistence wiring an endpoint needs before its sql layers register.</summary>
@@ -29,7 +30,7 @@ public static class PgSqlDomainDatabaseRegistrar
    public static IComponentRegistrar PgSqlDomainDatabase(this IComponentRegistrar registrar, string connectionStringName) =>
       Declare(registrar,
               connectionStringName,
-              Singleton.For<IPgSqlConnectionPool>().CreatedBy((IConfigurationParameterProvider configuration) => IPgSqlConnectionPool.CreateInstance(configuration.GetString(connectionStringName))));
+              Singleton.For<IPgSqlConnectionPool>().CreatedBy((IConfiguration configuration) => IPgSqlConnectionPool.CreateInstance(configuration.ConnectionStringNamed(connectionStringName))));
 
    ///<summary>Declares the domain database this endpoint joins, given its connection string: the PostgreSQL database <paramref name="connectionString"/><br/>
    /// reaches, which no configuration needs to name. Otherwise as <see cref="PgSqlDomainDatabase(IComponentRegistrar, string)"/>, which says what<br/>

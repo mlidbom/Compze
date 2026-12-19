@@ -1,9 +1,7 @@
 # Compze.Hosting.Testing
 
-This package provides two extensions for a test's dependency injection container.
-
-- `CloneAndBuild()` builds a new container using the root's clone registrations.
-- `DummyConfigurationParameterProvider()` registers a configuration provider that throws on lookup, for a test whose components should never read configuration.
+This package provides `CloneAndBuild()`, an extension for a test's dependency injection container: it builds a new
+container using the root's clone registrations.
 
 ## Using pooled databases
 
