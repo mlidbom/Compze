@@ -1,11 +1,11 @@
 ---
 name: project_compze_owner_rep_owns_dbpool_after_the_move
-description: "compze-owner-rep owns Compze alone; since 2026-12-19 every other Compze.* fproj has a head of its own: utilities-head, threading-head, di-head, ti-head, dbpool-head, flexref-head, isr-head (Magnus)"
+description: "compze-owner-rep owns Compze alone; since 2026-12-19 every other Compze.* fproj has a head of its own: utilities-head, threading-head, di-head, ti-head, internals-head, dbpool-head, flexref-head, isr-head (Magnus)"
 metadata:
   node_type: memory
   type: project
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-19T15:11:52.978Z
+  modified: 2026-12-19T18:31:48.525Z
 ---
 
 From 2026-12-05 compze-owner-rep owned every fproj named Compze.*. Magnus, on topic 158d042e6fd94a03974192f9591aa6e7:
@@ -30,6 +30,12 @@ mlidbom/Compze.TypeIdentifiers, whose head is **ti-head** (aigent:f6f460ebc9eb80
 is `ti-handover.md` in ti-head's raigent_state. Since main 0020507c1 (Magnus's pow extracting-type-identifiers), Compze
 takes the family's packages at `CompzeTypeIdentifiersVersion`. ti-head's release order: DI, then TypeIdentifiers, then
 Compze. Cloyt, Deskmancer and JAStudio pin some of the family themselves, raised with Compze to what its notice names.
+The same evening Compze.Internals left for mlidbom/Compze.Internals: the SQL building blocks (Compze.Internals.Sql.*), the
+domain database declarations and test databases (Compze.Sql.* and .Testing) and Compze.Internals.Logging with .Serilog,
+whose head is **internals-head** (aigent:160098c1de988247823d75655d00a109). 0.75.0-alpha was Compze's last release of them;
+the head's first must be above it. Compze takes them at `CompzeInternalsVersion` from extracting-compze-internals' removal
+merge on. My handover is `internals-handover.md` in my own raigent_state. "Internals" means for building Compze components:
+a disclaimer, not a prohibition (Magnus, topic 8271c264b5fc4a2c81b6fd0a7743e072).
 
 **Why:** Compze's own work is enough for one raigent, and each fproj releases on its own cadence.
 
