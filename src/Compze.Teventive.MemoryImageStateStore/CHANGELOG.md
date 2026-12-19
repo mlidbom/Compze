@@ -4,6 +4,14 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.72.0-alpha
+
+- Requires Compze.DependencyInjection 0.69.2-alpha, up from 0.69.1-alpha, so a synchronous scope can finish
+  after its container closes.
+- **A store kept in the domain database's tables pings the session holding its lock on the tables every 30 seconds on the
+  container's clock,** the `TimeProvider` registered in it, rather than in real time. A test that registers a
+  `FakeTimeProvider` brings the next ping on by advancing it.
+
 ## 0.71.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
