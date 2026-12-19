@@ -11,7 +11,7 @@ which components required it. This document records the model that named it, as 
 
 It lives in Compze.UnitOfWork since 2026-12-19, out of Compze.DependencyInjection: a scope paired with a transaction and
 Compze's commit policy is not dependency injection (Magnus). DI offers what the runners need of a scope: `ExecuteInIsolatedScope`,
-which ends a synchronous run correctly, and `SealForSynchronousDisposal`, with which a runner refuses before it commits.
+which ends a synchronous run correctly, and `RequireSynchronousDisposeMethodOfAllResolvedComponents`, with which a runner refuses before it commits.
 
 ## The three execution-context kinds
 

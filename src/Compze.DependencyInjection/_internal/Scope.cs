@@ -13,20 +13,12 @@ sealed class Scope<TScope>(IScopeResolver resolver, TScope scope, DisposalRequir
    readonly StopsThatPrecedeDisposal _stops = stops;
    bool _disposalHasBegun;
 
+   ///<summary>Ends the scope of a synchronous run, which has already thrown if the scope needs asynchronous disposal: then the<br/>
+   /// container tracks its <see cref="DisposeAsync"/>, waits for it when disposed and reports its failures.</summary>
    public void EndSynchronousRun()
    {
-      if(_requirements.RequiresAsyncCleanup) _stops.TrackScopeDisposal(ReleaseAfterRefusalAsync());
+      if(_requirements.RequiresAsyncCleanup) _stops.TrackScopeDisposal(DisposeAsync().AsTask());
       else Dispose();
-   }
-
-   ///<summary>Keep the scope's dependencies alive until any rejected factory results have finished disposing.</summary>
-   async Task ReleaseAfterRefusalAsync()
-   {
-      var failures = new FailureGatherer();
-      foreach(var cleanup in _requirements.RejectedComponents)
-         await failures.RunAsync(() => cleanup).caf();
-      await failures.RunAsync(() => DisposeAsync().AsTask()).caf();
-      failures.ThrowIfAny("Several components failed to dispose after a synchronous run.");
    }
 
    public IScopeResolver Resolver { get; } = resolver;
@@ -36,13 +28,24 @@ sealed class Scope<TScope>(IScopeResolver resolver, TScope scope, DisposalRequir
       if(_disposalHasBegun) return;
       _requirements.AssertCanDisposeSynchronously();
       _disposalHasBegun = true;
-      _scope.Dispose();
+      var failures = new FailureGatherer();
+      foreach(var rejected in _requirements.RejectedComponents)
+         failures.Add(rejected.Failures);
+      failures.Run(_scope.Dispose);
+      failures.ThrowIfAny(SeveralComponentsFailedToDispose);
    }
 
    public async ValueTask DisposeAsync()
    {
       if(_disposalHasBegun) return;
       _disposalHasBegun = true;
-      await _scope.DisposeAsync().caf();
+      var failures = new FailureGatherer();
+      //A rejected component may use the scope's other components while it disposes, so its disposal ends first.
+      foreach(var rejected in _requirements.RejectedComponents)
+         await failures.RunAsync(() => rejected.Disposal).caf();
+      await failures.RunAsync(() => _scope.DisposeAsync().AsTask()).caf();
+      failures.ThrowIfAny(SeveralComponentsFailedToDispose);
    }
+
+   const string SeveralComponentsFailedToDispose = "Several components of the scope failed to dispose.";
 }

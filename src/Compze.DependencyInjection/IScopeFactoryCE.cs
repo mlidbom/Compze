@@ -33,15 +33,15 @@ public static class IScopeFactoryCE
       /// it is, so reads join its consistency.</summary>
       ///<remarks>Use <see cref="ExecuteInIsolatedScopeAsync{TResult}"/> if the scope can own an async-only component. Otherwise<br/>
       /// the runner throws after the work returns. A failure of the work takes precedence. Work that must be refused earlier,<br/>
-      /// such as before it commits a transaction of its own, seals its scope itself, with<br/>
-      /// <see cref="IScopeResolverCE.SealForSynchronousDisposal"/>.</remarks>
+      /// such as before it commits a transaction of its own, requires that of its scope itself, with<br/>
+      /// <see cref="IScopeResolverCE.RequireSynchronousDisposeMethodOfAllResolvedComponents"/>.</remarks>
       public TResult ExecuteInIsolatedScope<TResult>([InstantHandle]Func<IScopeResolver, TResult> function)
       {
          var scope = @this.BeginScope();
          try
          {
             var result = function(scope.Resolver);
-            scope.Resolver.SealForSynchronousDisposal(nameof(ExecuteInIsolatedScopeAsync));
+            scope.Resolver.RequireSynchronousDisposeMethodOfAllResolvedComponents();
             return result;
          }
          finally { EndSynchronousRun(scope); }

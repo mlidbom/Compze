@@ -32,13 +32,13 @@ public class When_a_component_of_a_unit_of_work_requires_async_disposal
    }
 
    [DependencyInjectionContainerMatrix]
-   public async Task a_synchronous_unit_of_work_whose_work_succeeds_is_refused_naming_ExecuteUnitOfWorkAsync()
+   public async Task a_synchronous_unit_of_work_whose_work_succeeds_is_refused_naming_the_component()
    {
       var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
       builder.Registrar.Register(Scoped.For<AsyncOnly>().CreatedBy(() => new AsyncOnly()));
       await using var container = builder.Build();
       Invoking(() => container.ExecuteUnitOfWork(it => it.Resolve<AsyncOnly>())).Must().Throw<InvalidOperationException>()
-         .Which.Message.Must().Contain(nameof(IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWorkAsync));
+         .Which.Message.Must().Contain(nameof(AsyncOnly));
    }
 
    [DependencyInjectionContainerMatrix]
@@ -72,7 +72,7 @@ public class When_a_component_of_a_unit_of_work_requires_async_disposal
          refusal = Invoking(it.Resolve<AsyncOnly>).Must().Throw<Exception>().Which));
 
       calls.Must().Be(0);
-      refusal.Must().NotBeNull().Actual.GetBaseException().Message.Must().Contain(nameof(AsyncOnly)).Contain(nameof(IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWorkAsync));
+      refusal.Must().NotBeNull().Actual.GetBaseException().Message.Must().Contain(nameof(AsyncOnly));
    }
 
    [DependencyInjectionContainerMatrix]
@@ -91,7 +91,7 @@ public class When_a_component_of_a_unit_of_work_requires_async_disposal
       container.ExecuteUnitOfWork(it => it.OnCompleted(() =>
          refusal = Invoking(it.Resolve<IComponent>).Must().Throw<Exception>().Which));
 
-      refusal.Must().NotBeNull().Actual.GetBaseException().Message.Must().Contain(nameof(OpaqueComponent)).Contain(nameof(IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWorkAsync));
+      refusal.Must().NotBeNull().Actual.GetBaseException().Message.Must().Contain(nameof(OpaqueComponent));
       calls.Must().Be(1);
       Invoking(container.Dispose).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("DisposeAsync");
       var finishing = container.DisposeAsync().AsTask();
