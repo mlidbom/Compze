@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-19T12:23:50.212Z
+  modified: 2026-12-19T14:05:36.142Z
 ---
 
 From 2026-12-05 compze-owner-rep owned every fproj named Compze.*. Magnus, on topic 158d042e6fd94a03974192f9591aa6e7:
@@ -37,5 +37,6 @@ in `CompzePackagesFromOtherRepositories.props`.
   consumer: what Compze needs of them goes to their head as a consumer's wish. A topic or wish about them that reaches
   me goes to its head.
 - **Breaking releases** still need Compze ready to move right after: see [[feedback-breaking-utilities-release-waits-for-compze]].
-- **The DbPool service tool's pin** in Compze's `.config/dotnet-tools.json` is mine to raise, in a Compze release, when
-  dbpool-head tells me a release changed the service.
+- **The DbPool service tool's pin** in Compze's `.config/dotnet-tools.json` is mine to raise when dbpool-head tells me a
+  release changed the service, soon, since the machines' services already run it: on a branch with a full CI run, merged
+  with no release, since it changes no package (0.38.0-alpha since main 802739c83, 2026-12-19).
