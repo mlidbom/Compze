@@ -1,0 +1,1 @@
+- **No longer depends on Compze.DependencyInjection,** which it never used.

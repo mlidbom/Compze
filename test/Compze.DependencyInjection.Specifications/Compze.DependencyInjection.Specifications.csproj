@@ -21,13 +21,6 @@
    <ItemGroup>
       <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
    </ItemGroup>
-   <!-- Compze.Abstractions — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
-      <PackageReference Include="Compze.Abstractions" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Abstractions\Compze.Abstractions.csproj" />
-   </ItemGroup>
    <!-- Compze.DependencyInjection — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
       <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
