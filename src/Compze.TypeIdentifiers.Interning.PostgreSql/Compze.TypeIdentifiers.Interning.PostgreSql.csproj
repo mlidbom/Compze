@@ -9,25 +9,25 @@
    <ItemGroup>
       <PackageReference Include="Npgsql" Version="9.0.4" />
    </ItemGroup>
-   <!-- Compze.Sql.Common — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
-      <PackageReference Include="Compze.Sql.Common" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
-      <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
-   </ItemGroup>
-   <!-- Compze.Sql.PostgreSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' == 'true'">
-      <PackageReference Include="Compze.Sql.PostgreSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' != 'true'">
-      <ProjectReference Include="..\Compze.Sql.PostgreSql\Compze.Sql.PostgreSql.csproj" />
-   </ItemGroup>
    <!-- Compze.TypeIdentifiers.Interning — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' == 'true'">
       <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="*-*" />
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' != 'true'">
       <ProjectReference Include="..\Compze.TypeIdentifiers.Interning\Compze.TypeIdentifiers.Interning.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Sql.Common — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Sql_Common)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Sql.Common" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Sql_Common)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers.Sql.Common\Compze.TypeIdentifiers.Sql.Common.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Sql.PostgreSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Sql_PostgreSql)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Sql.PostgreSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Sql_PostgreSql)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers.Sql.PostgreSql\Compze.TypeIdentifiers.Sql.PostgreSql.csproj" />
    </ItemGroup>
 </Project>

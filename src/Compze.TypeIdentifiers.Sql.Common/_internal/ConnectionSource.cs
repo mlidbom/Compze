@@ -50,13 +50,6 @@ abstract class ConnectionSource<TConnection, TSettings> : ConnectionSource
       session.Dispose();
    }
 
-   ///<summary><see cref="ThrowAway"/>, for a caller that awaits the disposal.</summary>
-   internal async ValueTask ThrowAwayAsync(TConnection session)
-   {
-      ClearTheDriversPoolOf(session);
-      await session.DisposeAsync().caf();
-   }
-
    ///<summary>Opens a connection to the database: a test database pool's reserves the database first, if no connection to it has opened before.</summary>
    internal TConnection Open() => OpenCore();
 

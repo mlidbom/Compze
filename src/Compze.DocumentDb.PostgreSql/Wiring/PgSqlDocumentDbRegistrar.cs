@@ -2,7 +2,6 @@ using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Sql.PostgreSql._internal;
-using Compze.TypeIdentifiers.Interning.PostgreSql.Wiring;
 using Layer = Compze.DocumentDb.PostgreSql._private.PgSqlDocumentDbSqlLayer;
 using Compze.Sql.PostgreSql.Wiring._internal;
 
@@ -11,7 +10,7 @@ namespace Compze.DocumentDb.PostgreSql.Wiring;
 public static class PgSqlDocumentDbRegistrar
 {
    public static IComponentRegistrar PgSqlDocumentDbSqlLayer(this IComponentRegistrar registrar) =>
-      registrar.PgSqlTypeIdInterner()
+      registrar.PgSqlTypeIdInternerOnTheDomainDatabase()
                .PgSqlSchemaContribution(Layer.SchemaCreationStatements)
                .Register(
          Singleton.For<IDocumentDbSqlLayer>()

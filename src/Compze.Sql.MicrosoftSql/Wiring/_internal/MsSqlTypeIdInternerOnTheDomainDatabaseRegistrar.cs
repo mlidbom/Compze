@@ -1,0 +1,29 @@
+using Compze.DependencyInjection;
+using Compze.DependencyInjection.Abstractions;
+using Compze.Sql.MicrosoftSql._internal;
+using Compze.Sql.MicrosoftSql._private;
+using Compze.TypeIdentifiers.Interning;
+using Compze.TypeIdentifiers.Interning.MicrosoftSql;
+using Compze.TypeIdentifiers.Interning.MicrosoftSql.Wiring;
+
+namespace Compze.Sql.MicrosoftSql.Wiring._internal;
+
+static class MsSqlTypeIdInternerOnTheDomainDatabaseRegistrar
+{
+   extension(IComponentRegistrar @this)
+   {
+      ///<summary>Registers the type-id interner, <see cref="ITypeIdInterner"/>, on the endpoint's domain database, unless it is registered<br/>
+      /// already: the interner opens its connections through the database's <see cref="IMsSqlConnectionPool"/>, and its tables are<br/>
+      /// created with the database's schema. Called by each feature backend that stores type ids.</summary>
+      internal IComponentRegistrar MsSqlTypeIdInternerOnTheDomainDatabase()
+      {
+         if(@this.IsRegistered<IMsSqlTypeIdInternerDatabase>())
+            return @this;
+
+         return @this.Register(Singleton.For<IMsSqlTypeIdInternerDatabase>()
+                                        .CreatedBy((IMsSqlConnectionPool domainDatabase, MsSqlSqlLayerSchemaManager schemaManager) => (MsSqlDomainDatabaseOfTheTypeIdInterner)new(domainDatabase, schemaManager)))
+                     .MsSqlSchemaContribution(MsSqlTypeIdInternerTables.CreationSql)
+                     .MsSqlTypeIdInterner();
+      }
+   }
+}

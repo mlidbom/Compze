@@ -59,7 +59,11 @@ public static class ReadersExecuteOnlyInTheReadingOperationPolicy
       //which UseCommand times whole, as it does every scalar.
       "Compze.Sql.MicrosoftSql._internal.SqlCommandBX.ExecuteCancellableScalarAsync",
       //Compze.Sql.PostgreSql's command, whose override of how Npgsql executes a reader checks the command, then executes it as Npgsql does.
-      "Compze.Sql.PostgreSql._private.CompzeNpgsqlCommand.ExecuteDbDataReader"
+      "Compze.Sql.PostgreSql._private.CompzeNpgsqlCommand.ExecuteDbDataReader",
+      //The same, in the type-id interner's copies of Compze.Sql, Compze.TypeIdentifiers.Sql.*.
+      "Compze.TypeIdentifiers.Sql.Common._internal.Abstractions.ICompzeDbConnection`2.UseReader",
+      "Compze.TypeIdentifiers.Sql.Common._internal.Abstractions.ICompzeDbConnection`2.UseReaderAsync",
+      "Compze.TypeIdentifiers.Sql.PostgreSql._private.CompzeNpgsqlCommand.ExecuteDbDataReader"
    };
 
    ///<summary>The names of a command's methods that execute a reader: <see cref="DbCommand"/>'s, and those a driver's command declares of its<br/>

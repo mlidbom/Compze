@@ -10,7 +10,6 @@
       <InternalsVisibleTo Include="Compze.DocumentDb.PostgreSql" />
       <InternalsVisibleTo Include="Compze.Tessaging.PostgreSql" />
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore.PostgreSql" />
-      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.PostgreSql" />
       <InternalsVisibleTo Include="Compze.Sql.InternalSpecifications" />
       <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" />
    </ItemGroup>
@@ -30,5 +29,12 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
       <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Interning.PostgreSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.PostgreSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' != 'true'">
+      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.PostgreSql\Compze.TypeIdentifiers.Interning.PostgreSql.csproj" />
    </ItemGroup>
 </Project>

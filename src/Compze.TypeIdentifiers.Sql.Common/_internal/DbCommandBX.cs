@@ -20,11 +20,6 @@ static class DbCommandBX
    internal static async Task<int> ExecuteNonQueryAsync(this DbCommand @this, string commandText) =>
       await @this.SetCommandText(commandText).ExecuteNonQueryAsync().caf();
 
-   public static TCommand AppendCommandText<TCommand>(this TCommand @this, string append) where TCommand : DbCommand =>
-#pragma warning disable CA2100 //review: Where Compze's sql layers add to a command's SQL. Compze's sql layers build their SQL from schema constants, integers they format and names asserted to be identifiers: every value is a parameter.
-      @this._mutate(me => me.CommandText += append);
-#pragma warning restore CA2100
-
    public static TCommand SetCommandText<TCommand>(this TCommand @this, string commandText) where TCommand : DbCommand
    {
 #pragma warning disable CA2100 //review: Where Compze's sql layers set a command's SQL. Compze's sql layers build their SQL from schema constants, integers they format and names asserted to be identifiers: every value is a parameter.
@@ -52,13 +47,6 @@ static class DbCommandBX
    {
       await PrepareStatementAsync(@this, cancellationToken).caf();
       return await @this.ExecuteNonQueryAsync(cancellationToken).caf();
-   }
-
-   ///<summary>Like <see cref="ExecutePreparedNonQueryAsync{TCommand}"/>, returning the first column of the first row.</summary>
-   public static async Task<object?> ExecutePreparedScalarAsync<TCommand>(this TCommand @this, CancellationToken cancellationToken = default) where TCommand : DbCommand
-   {
-      await PrepareStatementAsync(@this, cancellationToken).caf();
-      return await @this.ExecuteScalarAsync(cancellationToken).caf();
    }
 
    ///<summary>Prepares the statement on the server, without blocking a thread: for async code, as <see cref="PrepareStatement{TCommand}"/> is for<br/>

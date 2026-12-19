@@ -6,7 +6,6 @@ using Compze.Sql.MicrosoftSql._internal;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;
 using Compze.TypeIdentifiers.Interning;
-using Compze.TypeIdentifiers.Interning.MicrosoftSql.Wiring;
 using Compze.Sql.MicrosoftSql.Wiring._internal;
 using Compze.Tessaging.MicrosoftSql._private;
 
@@ -15,7 +14,7 @@ namespace Compze.Tessaging.MicrosoftSql.Wiring;
 public static class MsSqlTessagingRegistrar
 {
    public static IComponentRegistrar MsSqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
-      registrar.MsSqlTypeIdInterner()
+      registrar.MsSqlTypeIdInternerOnTheDomainDatabase()
                .MsSqlDatabaseProcessLocks()
                .NumberEndpointTablesWhenPooled((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
                .CreateTheSchemaManagerAsTheEndpointIsBuilt<MsSqlSqlLayerSchemaManager>()

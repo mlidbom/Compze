@@ -3,7 +3,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Sql.MySql._internal;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Compze.TypeIdentifiers.Interning;
-using Compze.TypeIdentifiers.Interning.MySql.Wiring;
 using Layer = Compze.Teventive.TeventStore.MySql._private.MySqlTeventStoreSqlLayer;
 using Compze.Sql.MySql.Wiring._internal;
 using Compze.Teventive.TeventStore.MySql._private;
@@ -13,7 +12,7 @@ namespace Compze.Teventive.TeventStore.MySql.Wiring;
 public static class MySqlTeventStoreRegistrar
 {
    public static IComponentRegistrar MySqlTeventStoreSqlLayer(this IComponentRegistrar registrar) =>
-      registrar.MySqlTypeIdInterner()
+      registrar.MySqlTypeIdInternerOnTheDomainDatabase()
                .MySqlSchemaContribution(Layer.SchemaCreationSql)
                .Register(
          Singleton.For<MySqlTeventStoreConnectionManager>()

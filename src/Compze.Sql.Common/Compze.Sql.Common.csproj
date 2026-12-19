@@ -20,9 +20,6 @@
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MicrosoftSql" />
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MySql" />
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore.PostgreSql" />
-      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" />
-      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.MySql" />
-      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.PostgreSql" />
       <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MicrosoftSql" />
       <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MySql" />
       <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.PostgreSql" />

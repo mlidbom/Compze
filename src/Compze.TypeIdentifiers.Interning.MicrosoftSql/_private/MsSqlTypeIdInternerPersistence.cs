@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Transactions;
-using Compze.Sql.Common._internal;
-using Compze.Sql.MicrosoftSql._internal;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.TypeIdentifiers.Sql.Common._internal;
+using Compze.TypeIdentifiers.Sql.MicrosoftSql._internal;
+using Compze.TypeIdentifiers.Sql.Common._internal.SystemBX.TransactionsBX;
 using Types = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Types;
 using Strings = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Strings;
 using Names = Compze.TypeIdentifiers.Interning.TypeIdsTableSchema.Names;
@@ -14,7 +14,7 @@ partial class MsSqlTypeIdInternerPersistence(IMsSqlConnectionPool databasesConne
    ///<summary>The interner's pool of its own on the database, of at most <see cref="MaxConnectionsOfItsPool"/> connections: its probes<br/>
    /// and loads run outside any ambient transaction, and inside units of work, when a unit of work stores a type new to the database.<br/>
    /// From the pool of the units of work, a unit of work that holds a taggregate's lock and probes would wait for a connection while the<br/>
-   /// units of work waiting for that lock hold every one: see <see cref="Compze.Sql.Common._internal.ConnectionSource{TConnection,TSettings}.ForAPoolOfItsOwn"/>.</summary>
+   /// units of work waiting for that lock hold every one: see <see cref="Compze.TypeIdentifiers.Sql.Common._internal.ConnectionSource{TConnection,TSettings}.ForAPoolOfItsOwn"/>.</summary>
    readonly IMsSqlConnectionPool _connectionPool = databasesConnectionPool.APoolOfItsOwn(ApplicationNameOfItsConnections, MaxConnectionsOfItsPool);
 
    ///<summary>The lock serializing the interner's writes across every process using the database: an application lock, held by a<br/>

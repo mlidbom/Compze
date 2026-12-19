@@ -3,7 +3,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Sql.MicrosoftSql._internal;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Compze.TypeIdentifiers.Interning;
-using Compze.TypeIdentifiers.Interning.MicrosoftSql.Wiring;
 using Layer = Compze.Teventive.TeventStore.MicrosoftSql._private.MsSqlTeventStoreSqlLayer;
 using Compze.Sql.MicrosoftSql.Wiring._internal;
 using Compze.Teventive.TeventStore.MicrosoftSql._private;
@@ -13,7 +12,7 @@ namespace Compze.Teventive.TeventStore.MicrosoftSql.Wiring;
 public static class MsSqlTeventStoreRegistrar
 {
    public static IComponentRegistrar MsSqlTeventStoreSqlLayer(this IComponentRegistrar registrar) =>
-      registrar.MsSqlTypeIdInterner()
+      registrar.MsSqlTypeIdInternerOnTheDomainDatabase()
                .MsSqlSchemaContribution(Layer.SchemaCreationSql)
                .Register(
          Singleton.For<MsSqlTeventStoreConnectionManager>()

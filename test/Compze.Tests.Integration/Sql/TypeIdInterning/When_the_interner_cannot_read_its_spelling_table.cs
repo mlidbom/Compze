@@ -63,7 +63,10 @@ public class When_the_interner_cannot_read_its_spelling_table
       using var command = connection.CreateCommand();
       //Into a schema of its own, not renamed with sp_rename: that procedure's first run in an instance reads about a hundred pages of
       //   the instance's resource database, one at a time, which is on C: in CI's LocalDB and took 30 s there in CI run 48805197963.
-      command.CommandText = TestEnv.SqlLayer.ValueFor(msSql: $"EXEC('CREATE SCHEMA Unavailable'); ALTER SCHEMA Unavailable TRANSFER dbo.{TypeIdsTableSchema.Strings.TableName}",
+      //todo:compze: DbPool's SQL Server reset leaves user schemas behind, so a pooled database this specification used before has
+      //   Unavailable already: delete the IF SCHEMA_ID guard once the installed DbPool service drops leftover schemas on SQL Server
+      //   (dbpool-head is fixing it, 2026-12-19).
+      command.CommandText = TestEnv.SqlLayer.ValueFor(msSql: $"IF SCHEMA_ID('Unavailable') IS NULL EXEC('CREATE SCHEMA Unavailable'); ALTER SCHEMA Unavailable TRANSFER dbo.{TypeIdsTableSchema.Strings.TableName}",
                                                       mySql: $"ALTER TABLE {TypeIdsTableSchema.Strings.TableName} RENAME TO UnavailableSpellings",
                                                       pgSql: $"ALTER TABLE {TypeIdsTableSchema.Strings.TableName} RENAME TO UnavailableSpellings");
       command.ExecuteNonQuery();

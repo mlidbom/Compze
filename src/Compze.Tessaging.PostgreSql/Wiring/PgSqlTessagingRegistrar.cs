@@ -6,7 +6,6 @@ using Compze.Sql.PostgreSql._internal;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;
 using Compze.TypeIdentifiers.Interning;
-using Compze.TypeIdentifiers.Interning.PostgreSql.Wiring;
 using Compze.Sql.PostgreSql.Wiring._internal;
 using Compze.Tessaging.PostgreSql._private;
 
@@ -15,7 +14,7 @@ namespace Compze.Tessaging.PostgreSql.Wiring;
 public static class PgSqlTessagingRegistrar
 {
    public static IComponentRegistrar PgSqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
-      registrar.PgSqlTypeIdInterner()
+      registrar.PgSqlTypeIdInternerOnTheDomainDatabase()
                .PgSqlDatabaseProcessLocks()
                .NumberEndpointTablesWhenPooled((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
                .CreateTheSchemaManagerAsTheEndpointIsBuilt<PgSqlSqlLayerSchemaManager>()

@@ -3,7 +3,6 @@ using Compze.DocumentDb.Wiring;
 using Layer = Compze.DocumentDb.MicrosoftSql._private.MsSqlDocumentDbSqlLayer;
 using Compze.Sql.MicrosoftSql.Wiring._internal;
 using Compze.TypeIdentifiers.Interning;
-using Compze.TypeIdentifiers.Interning.MicrosoftSql.Wiring;
 
 namespace Compze.DocumentDb.MicrosoftSql.Wiring;
 
@@ -14,6 +13,6 @@ public static class MsSqlDocumentDbRegistrar
    /// domain database this container declares, with <c>MsSqlDomainDatabase(...)</c>, and contributes the table to the database's schema.<br/>
    /// It registers the <see cref="ITypeIdInterner"/> that names the type of each document in the table, unless another sql layer has.</summary>
    public static IComponentRegistrar MsSqlDocumentDbSqlLayer(this IComponentRegistrar registrar) =>
-      Layer.RegisterWith(registrar.MsSqlTypeIdInterner()
+      Layer.RegisterWith(registrar.MsSqlTypeIdInternerOnTheDomainDatabase()
                                   .MsSqlSchemaContribution(Layer.SchemaCreationSql));
 }

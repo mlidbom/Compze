@@ -113,19 +113,6 @@ interface IDbConnectionPool<out TConnection, out TCommand, out TReader>
       return ReportingAnInterruptionAsACancellation(() => UseConnection(connection => connection.ReadRows(prepare, selectRow, cancellationToken)), cancellationToken);
    }
 
-   ///<summary><see cref="ICompzeDbConnection{TCommand,TReader}.ReadRowsAsync{TRow}(Action{TCommand},Func{TReader,TRow},CancellationToken)"/>,<br/>
-   /// on a connection of the pool's.</summary>
-   async Task<IReadOnlyList<TRow>> ReadRowsAsync<TRow>(Action<TCommand> prepare, Func<TReader, TRow> selectRow, CancellationToken cancellationToken = default) =>
-      await UseConnectionAsync(async connection => await connection.ReadRowsAsync(prepare, selectRow, cancellationToken).caf(), cancellationToken).caf();
-
-   ///<summary><see cref="ICompzeDbConnection{TCommand,TReader}.ReadRowsAsync{TRow}(Func{TCommand,Task},Func{TReader,TRow},CancellationToken)"/>,<br/>
-   /// on a connection of the pool's.</summary>
-   async Task<IReadOnlyList<TRow>> ReadRowsAsync<TRow>(Func<TCommand, Task> prepareAsync, Func<TReader, TRow> selectRow, CancellationToken cancellationToken = default) =>
-      await UseConnectionAsync(async connection => await connection.ReadRowsAsync(prepareAsync, selectRow, cancellationToken).caf(), cancellationToken).caf();
-
-   async Task<int> ExecuteNonQueryAsync(string commandText) =>
-      await UseConnectionAsync(async connection => await connection.ExecuteNonQueryAsync(commandText).caf()).caf();
-
    void UseCommand(Action<TCommand> action) =>
       UseConnection(connection => connection.UseCommand(action));
 

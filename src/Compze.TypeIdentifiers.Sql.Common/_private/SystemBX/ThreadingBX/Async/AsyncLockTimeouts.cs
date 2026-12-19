@@ -11,15 +11,13 @@ sealed class AsyncLockTimeouts
    static readonly WaitTimeout DefaultTimeToWaitForStackTrace = WaitTimeout.Seconds(10);
 
    readonly IMonitor _monitor = IMonitor.New();
-   WaitTimeout _stackTraceFetchTimeout = DefaultTimeToWaitForStackTrace;
+   readonly WaitTimeout _stackTraceFetchTimeout = DefaultTimeToWaitForStackTrace;
    IReadOnlyList<AsyncLockTimeoutException> _waitingForTheHoldersStackTrace = [];
 
    internal AsyncLockTimeouts(LockTimeout timeout) => Timeout = timeout;
 
    ///<summary>How long the lock's takers wait before they time out.</summary>
    internal LockTimeout Timeout { get; }
-
-   internal void SetTimeToWaitForStackTrace(WaitTimeout timeToWaitForStackTrace) => _stackTraceFetchTimeout = timeToWaitForStackTrace;
 
    ///<summary>The exception for a taker that has timed out, which gets the holder's stack trace as it releases the lock.</summary>
    internal AsyncLockTimeoutException TimedOut() => _monitor.Locked(() =>

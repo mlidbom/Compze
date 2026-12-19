@@ -1,6 +1,5 @@
 using System.Transactions;
 using Compze.Contracts;
-using Compze.Threading.Tasks;
 
 namespace Compze.TypeIdentifiers.Sql.Common._internal.SystemBX.TransactionsBX;
 
@@ -24,21 +23,6 @@ static class TransactionScopeBX
    {
       using var transactionScope = NewTransactionScope(option);
       var result = action();
-      CompleteAndDispose(transactionScope);
-      return result;
-   }
-
-   internal static async Task SuppressAmbientAsync(Func<Task> action)
-   {
-      using var transactionScope = NewTransactionScope(TransactionScopeOption.Suppress);
-      await action().caf();
-      CompleteAndDispose(transactionScope);
-   }
-
-   internal static async Task<TResult> SuppressAmbientAsync<TResult>(Func<Task<TResult>> action)
-   {
-      using var transactionScope = NewTransactionScope(TransactionScopeOption.Suppress);
-      var result = await action().caf();
       CompleteAndDispose(transactionScope);
       return result;
    }

@@ -6,7 +6,6 @@ using Compze.Sql.MySql._internal;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;
 using Compze.TypeIdentifiers.Interning;
-using Compze.TypeIdentifiers.Interning.MySql.Wiring;
 using Compze.Sql.MySql.Wiring._internal;
 using Compze.Tessaging.MySql._private;
 
@@ -15,7 +14,7 @@ namespace Compze.Tessaging.MySql.Wiring;
 public static class MySqlTessagingRegistrar
 {
    public static IComponentRegistrar MySqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
-      registrar.MySqlTypeIdInterner()
+      registrar.MySqlTypeIdInternerOnTheDomainDatabase()
                .MySqlDatabaseProcessLocks()
                .NumberEndpointTablesWhenPooled((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
                .CreateTheSchemaManagerAsTheEndpointIsBuilt<MySqlSqlLayerSchemaManager>()
