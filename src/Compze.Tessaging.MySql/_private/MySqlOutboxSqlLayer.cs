@@ -1,6 +1,5 @@
 using Compze.Tessaging.Endpoints;
 using MySqlConnector;
-using Compze.Sql.Common._internal;
 using Compze.Internals.SystemBX.LinqBX;
 using Compze.Sql.Common.Commands;
 using Compze.Sql.MySql.Commands;

@@ -1,6 +1,5 @@
 using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DocumentDb.Exceptions;
-using Compze.Sql.Common._internal;
 using Compze.Sql.Common.Commands;
 using Compze.Sql.MySql.Commands;
 using Compze.Sql.MySql.Connections;

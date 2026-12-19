@@ -2,8 +2,6 @@ using System.Data.Common;
 using Npgsql;
 using NpgsqlTypes;
 using Compze.Abstractions;
-using Compze.Sql.Common._internal;
-using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Sql.Common.Commands;
 using Compze.Sql.Common.ProcessLocks;
 using Compze.Sql.PostgreSql.Commands;

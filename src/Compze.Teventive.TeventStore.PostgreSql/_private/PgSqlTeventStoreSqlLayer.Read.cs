@@ -2,7 +2,6 @@ using System.Transactions;
 using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.Threading.Tasks;
-using Compze.Sql.Common._internal;
 using Compze.Sql.Common.Commands;
 using Compze.Tessaging;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;

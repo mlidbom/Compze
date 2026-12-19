@@ -18,7 +18,6 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
 using MySqlConnector;
 using Npgsql;
-using Xunit;
 using System.Diagnostics;
 
 namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle;

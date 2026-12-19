@@ -32,7 +32,7 @@ public class MsSqlSqlLayerSchemaManager
    readonly string _schemaCreationSql;
    readonly RunOnce _runOnce = new();
 
-   public MsSqlSqlLayerSchemaManager(IMsSqlConnectionPool connectionPool, IReadOnlyList<string> schemaCreationScripts)
+   internal MsSqlSqlLayerSchemaManager(IMsSqlConnectionPool connectionPool, IReadOnlyList<string> schemaCreationScripts)
    {
       _schemaCreationLock = connectionPool.ASessionScopedLock(ApplicationNameOfItsSession,
                                                               session => session.ExecuteNonQuery(AcquireSchemaCreationLockSql),

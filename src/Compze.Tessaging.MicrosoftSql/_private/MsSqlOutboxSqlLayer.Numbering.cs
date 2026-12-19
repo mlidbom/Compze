@@ -1,4 +1,3 @@
-using Compze.Sql.Common._internal;
 using Compze.Sql.Common.Commands;
 using Compze.Sql.MicrosoftSql.Commands;
 using Compze.Tessaging.Endpoints;

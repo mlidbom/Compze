@@ -1,6 +1,5 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.Common._internal;
 using Compze.Sql.Common.TestPools;
 using Compze.Sql.PostgreSql.Connections;
 using Compze.Sql.PostgreSql.Schema;

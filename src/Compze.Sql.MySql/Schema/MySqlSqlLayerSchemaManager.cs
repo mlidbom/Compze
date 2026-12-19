@@ -29,7 +29,7 @@ public class MySqlSqlLayerSchemaManager
    readonly string _schemaCreationSql;
    readonly RunOnce _runOnce = new();
 
-   public MySqlSqlLayerSchemaManager(IMySqlConnectionPool connectionPool, IReadOnlyList<string> schemaCreationScripts)
+   internal MySqlSqlLayerSchemaManager(IMySqlConnectionPool connectionPool, IReadOnlyList<string> schemaCreationScripts)
    {
       _schemaCreationLock = connectionPool.ASessionScopedLock(ApplicationNameOfItsSession, TakeTheSchemaCreationLock, ReleaseTheSchemaCreationLock);
       _schemaCreationSql = string.Join($"{Environment.NewLine}{Environment.NewLine}", schemaCreationScripts);

@@ -1,7 +1,6 @@
 using Npgsql;
 using Compze.Tessaging.Endpoints;
 using Compze.Contracts;
-using Compze.Sql.Common._internal;
 using Compze.Threading.Tasks;
 using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Sql.Common.Commands;

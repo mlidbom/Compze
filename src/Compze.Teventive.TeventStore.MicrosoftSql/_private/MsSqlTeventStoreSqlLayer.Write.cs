@@ -1,6 +1,4 @@
 using System.Data;
-using Compze.Contracts;
-using Compze.Sql.Common._internal;
 using Compze.Sql.Common.Commands;
 using Compze.SystemBX;
 using Compze.Tessaging;

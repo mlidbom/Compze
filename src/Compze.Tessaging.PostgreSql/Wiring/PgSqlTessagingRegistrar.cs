@@ -2,8 +2,6 @@ using Compze.Internals.Logging;
 using Compze.Sql.Common;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Sql.Common._internal;
-using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Sql.Common.ProcessLocks;
 using Compze.Sql.Common.TestPools;
 using Compze.Sql.PostgreSql.Connections;

@@ -1,6 +1,5 @@
 using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DocumentDb.Exceptions;
-using Compze.Sql.Common._internal;
 using Compze.Sql.Common.Commands;
 using Compze.Sql.PostgreSql.Commands;
 using Compze.Sql.PostgreSql.Connections;

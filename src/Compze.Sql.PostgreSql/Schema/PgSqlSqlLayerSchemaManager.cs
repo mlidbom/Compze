@@ -34,7 +34,7 @@ public class PgSqlSqlLayerSchemaManager
    readonly IReadOnlyList<string> _schemaCreationStatements;
    readonly RunOnce _runOnce = new();
 
-   public PgSqlSqlLayerSchemaManager(IPgSqlConnectionPool connectionPool, IReadOnlyList<string> schemaCreationStatements)
+   internal PgSqlSqlLayerSchemaManager(IPgSqlConnectionPool connectionPool, IReadOnlyList<string> schemaCreationStatements)
    {
       _schemaCreationLock = connectionPool.ASessionScopedLock(ApplicationNameOfItsSession,
                                                               session => session.ExecuteNonQuery(AcquireSchemaCreationLockSql),
