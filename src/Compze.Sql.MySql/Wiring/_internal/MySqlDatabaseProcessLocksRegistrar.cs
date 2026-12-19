@@ -17,7 +17,7 @@ static class MySqlDatabaseProcessLocksRegistrar
          if(@this.IsRegistered<IDatabaseProcessLocks>()) return @this;
          return @this.MySqlSchemaContribution(_private.MySqlDatabaseProcessLocks.SchemaCreationSql)
                      .Register(Singleton.For<IDatabaseProcessLocks>()
-                                        .CreatedBy((IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager) => new _private.MySqlDatabaseProcessLocks(connectionPool, schemaManager)));
+                                        .CreatedBy((IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager, TimeProvider clock) => new _private.MySqlDatabaseProcessLocks(connectionPool, schemaManager, clock)));
       }
    }
 }

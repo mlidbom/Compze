@@ -17,7 +17,7 @@ static class PgSqlDatabaseProcessLocksRegistrar
          if(@this.IsRegistered<IDatabaseProcessLocks>()) return @this;
          return @this.PgSqlSchemaContribution(_private.PgSqlDatabaseProcessLocks.SchemaCreationStatements)
                      .Register(Singleton.For<IDatabaseProcessLocks>()
-                                        .CreatedBy((IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager) => new _private.PgSqlDatabaseProcessLocks(connectionPool, schemaManager)));
+                                        .CreatedBy((IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager, TimeProvider clock) => new _private.PgSqlDatabaseProcessLocks(connectionPool, schemaManager, clock)));
       }
    }
 }
