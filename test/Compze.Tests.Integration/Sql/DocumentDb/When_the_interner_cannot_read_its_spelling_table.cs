@@ -14,11 +14,13 @@ using Compze.TypeIdentifiers.Interning;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
 
-namespace Compze.Tests.Integration.Sql.TypeIdInterning;
+namespace Compze.Tests.Integration.Sql.DocumentDb;
 
+///<summary>The document db over a type-id interner that can't read its spelling table: a document of a type the interner can't look up<br/>
+/// reads as missing, and can be written. Compze.TypeIdentifiers.Interning.Specifications specify the interner's own answers then.</summary>
 public class When_the_interner_cannot_read_its_spelling_table
 {
-   [PCT] public void a_known_type_is_answered_from_memory_and_an_unknown_type_requires_the_database()
+   [PCT] public void a_document_of_a_type_it_cannot_look_up_reads_as_missing_and_can_be_written()
    {
       const string database = "lookup-without-spellings";
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
@@ -34,7 +36,7 @@ public class When_the_interner_cannot_read_its_spelling_table
       var occupied = Guid.NewGuid();
       container.ExecuteUnitOfWork(scope => scope.Resolve<IDocumentDbUpdater>().Save(occupied, "stored by another type"));
 
-      MoveTheSpellingTableAwayFromItsName(container.Resolve<global::Compze.DbPool.IDbPool>().DatabaseFor(database));
+      MoveTheSpellingTableAwayFromItsName(container.Resolve<DbPool.IDbPool>().DatabaseFor(database));
 
       var cold = TypeIdInterner.For(container.Resolve<ITypeIdInternerPersistence>(), map);
       cold.LoadedInternedIdsOf(known).Count.Must().Be(0);
@@ -57,7 +59,7 @@ public class When_the_interner_cannot_read_its_spelling_table
               .Which.Message.Must().Satisfy(it => it.Contains(TypeIdsTableSchema.Strings.TableName, StringComparison.OrdinalIgnoreCase));
    }
 
-   static void MoveTheSpellingTableAwayFromItsName(global::Compze.DbPool.IReservedDatabase database)
+   static void MoveTheSpellingTableAwayFromItsName(DbPool.IReservedDatabase database)
    {
       using var connection = database.OpenConnection();
       using var command = connection.CreateCommand();

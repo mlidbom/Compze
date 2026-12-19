@@ -37,6 +37,7 @@
       <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.Analyzers\Compze.TypeIdentifiers.Analyzers.csproj" />
       <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.CodeFixes\Compze.TypeIdentifiers.CodeFixes.csproj" />
       <ProjectReference Include="..\Compze.TypeIdentifiers.InternalSpecifications\Compze.TypeIdentifiers.InternalSpecifications.csproj" />
+      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.Specifications\Compze.TypeIdentifiers.Interning.Specifications.csproj" />
       <ProjectReference Include="..\Compze.TypeIdentifiers.Specifications\Compze.TypeIdentifiers.Specifications.csproj" />
    </ItemGroup>
    <ItemGroup>

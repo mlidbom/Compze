@@ -1,20 +1,39 @@
+using Compze.DependencyInjection;
+using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.Testing;
 using Compze.Must;
+using Compze.Tests.Common.Wiring;
+using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.Tests.Integration.Sql.TypeIdInterning;
+using Compze.TypeIdentifiers;
+using Compze.TypeIdentifiers.Interning;
 using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
-///<summary>The type-id interner over the domain database, with the deployments its specification composes<br/>
-/// (<see cref="TypeId_interning_specification"/>): each synchronous operation runs while every thread-pool thread is held<br/>
+///<summary>The type-id interner over the domain database, as two deployments of an application, one before and one after the assembly of<br/>
+/// <see cref="CQRS.UserRegistered"/> was reclassified from stable-named to mapped: each synchronous operation runs while every thread-pool thread is held<br/>
 /// (<see cref="EveryThreadPoolThreadHeld"/>). One that finishes needs no pool thread. One that waits for one stalls whenever the pool<br/>
 /// is busy, as it is under load.</summary>
 ///<remarks>Interning a type it hasn't interned before writes it under the interner's write lock, a lock of the database server's own.</remarks>
-public class The_interner : TypeId_interning_specification
+public class The_interner : UniversalTestBase
 {
+   readonly IDependencyInjectionContainer _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings());
+
+   protected override void DisposeInternal() => _container.Dispose();
+
+   static ITypeMap StableDeployment() => new TypeMapBuilder().UseStableNameStrategyForAssemblyContaining<CQRS.UserRegistered>().Build();
+
+   static ITypeMap MappedDeployment() => new TypeMapBuilder().MapTypesFromAssemblyContaining<AssemblyTypeMapper>().Build();
+
+   ITypeIdInterner InternerOver(ITypeMap typeMap) => TypeIdInterner.For(_container.Resolve<ITypeIdInternerPersistence>(), typeMap);
+
+   static TypeId IdOf(ITypeMap map) => map.GetId(typeof(CQRS.UserRegistered));
+
    ///<summary>Nothing has used the database yet: the first call reserves it from the DbPool and creates the interner's tables.</summary>
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
    public class before_a_type_was_interned : The_interner

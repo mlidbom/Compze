@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <IsPackable>false</IsPackable>
+   </PropertyGroup>
+   <ItemGroup>
+      <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
+      <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
+         <PrivateAssets>all</PrivateAssets>
+         <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      </PackageReference>
+      <PackageReference Include="xunit.v3.mtp-off" Version="4.0.3" />
+      <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.0.1" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.xUnitBDD" Version="$(CompzeXUnitVersion)" />
+      <PackageReference Include="Compze.xUnitMatrix" Version="$(CompzeXUnitVersion)" />
+      <PackageReference Include="Compze.Must" Version="$(CompzeMustVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.DbPool" Version="$(CompzeDbPoolVersion)" />
+      <PackageReference Include="Compze.DbPool.MicrosoftSql" Version="$(CompzeDbPoolVersion)" />
+      <PackageReference Include="Compze.DbPool.MySql" Version="$(CompzeDbPoolVersion)" />
+      <PackageReference Include="Compze.DbPool.PostgreSql" Version="$(CompzeDbPoolVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
+      <PackageReference Include="Compze.DependencyInjection.Autofac" Version="$(CompzeDependencyInjectionVersion)" />
+      <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="$(CompzeDependencyInjectionVersion)" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Interning.MicrosoftSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MicrosoftSql)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MicrosoftSql)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.Interning.MicrosoftSql\Compze.TypeIdentifiers.Interning.MicrosoftSql.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Interning.MySql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.MySql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.Interning.MySql\Compze.TypeIdentifiers.Interning.MySql.csproj" />
+   </ItemGroup>
+   <!-- Compze.TypeIdentifiers.Interning.PostgreSql — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' == 'true'">
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.PostgreSql" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.TypeIdentifiers.Interning.PostgreSql\Compze.TypeIdentifiers.Interning.PostgreSql.csproj" />
+   </ItemGroup>
+</Project>
