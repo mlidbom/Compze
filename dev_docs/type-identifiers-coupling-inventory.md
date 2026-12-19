@@ -1,10 +1,11 @@
 # Compze.TypeIdentifiers in an fproj of its own: what couples it to Compze
 
 **The whole family moves: the core, Interning, its SQL backends and its DependencyInjection sproj.** Compze keeps none of
-its complexity. Compze.DependencyInjection is an fproj of its own, and Compze no longer uses any of the core's internals.
-One coupling is left that takes work: the three interning SQL backends use Compze.Sql's internals, and move on copies of
-Compze.Sql of their own. The rest is small copies and the new repository's setup. The real cost isn't in the code: the
-core still changes together with Compze's serializer and stores, and each such change would become two releases.
+its complexity. Compze.DependencyInjection is an fproj of its own, Compze no longer uses any of the core's internals, and
+the interning backends run on copies of Compze.Sql of their own, given their database by Compze. What is left in the code
+is small: two `AssemblyBX` properties the core uses, and a sample type of the specifications'. Then the specifications of
+interning on DbPool directly, and the new repository's setup. The real cost isn't in the code: the core still changes
+together with Compze's serializer and stores, and each such change would become two releases.
 
 Asked on topic
 [What would it take to get the type identifiers code into its own fproj?](cloyt:topic?id=16863a3ba4f14064aec104b00d6130ae),
@@ -33,8 +34,10 @@ Magnus's decisions so far, on that topic, 2026-12-19:
   - **They lose their log lines,** as Compze.Internals.Logging stays in Compze. "We can always reconsider later, logging is
     not terribly complex": topic
     [Type identifiers blocker: the log lines in the SQL copies](cloyt:topic?id=792965110527448381142eb6f566d731)
-  - **Open: how Compze hands the interner its database,** on topic
+  - **Compze hands the interner its database** through one interface of the interner's per engine, such as
+    `IMsSqlTypeIdInternerDatabase`, which it implements and registers: topic
     [Type identifiers blocker: how Compze hands the interner its database](cloyt:topic?id=952f722d8f554e40a09cab27915ccf73).
+  - Done in `f1a71cfc8`, `815317990` and `648d4ea5e`.
 
 Terms used here:
 
@@ -55,7 +58,7 @@ project files; the commits with `git log` since 2026-10-01. No tests were run fo
 | Compze.TypeIdentifiers.CodeFixes | 338 | Nothing | Nothing |
 | Compze.TypeIdentifiers.Interning | 527 | Nothing of Compze's. Of the core: the internal `PersistedTypeSpelling.UsesRetiredTypeMapping`, which stays internal to the new fproj | Nothing |
 | Compze.TypeIdentifiers.DependencyInjection | 106 | Compze.DependencyInjection: 10 public members | Nothing: it takes the DI fproj's package already |
-| The backends | 211–234 each | 14 internal members each of Compze.Sql.Common and Compze.Sql.MicrosoftSql, .MySql or .PostgreSql; Compze.DependencyInjection's registration API; `TransactionScopeBX.Execute` of Compze.Internals.SystemBX | Copies of Compze.Sql: below |
+| The backends | 211–234 each | Before `648d4ea5e`: 14 internal members each of Compze.Sql.Common and Compze.Sql.MicrosoftSql, .MySql or .PostgreSql, and `TransactionScopeBX.Execute` of Compze.Internals.SystemBX. Now nothing of Compze's | Done: copies of Compze.Sql, below |
 | Compze.TypeIdentifiers.InternalSpecifications | 1,158 | Nothing | Nothing |
 | Compze.TypeIdentifiers.Specifications | 1,543 | `Compze.Abstractions.EntityId`, as a sample mapped type, in 3 files. Compze.DependencyInjection and Compze.DependencyInjection.Microsoft, in `When_components_declare_the_type_mappings_they_require.cs`. Compze.Tests.Infrastructure.ConsumerProjects, for the analyzer's and the code fix's specifications | A sample type of its own; the DI fproj's packages; a copy of ConsumerProjects |
 
@@ -91,17 +94,22 @@ What the 14 internal members do for them:
 
 ### The way out: copies of Compze.Sql
 
-Compze.Sql.Common, .MicrosoftSql, .MySql and .PostgreSql, about 4,000 lines, copied as `Compze.TypeIdentifiers.Sql.*`,
-which grant their internals to the backends, so the backends' code changes little. Most of it is unit-of-work machinery
-the interner never uses, carried until the cleanup in the new fproj. Decided, above: published as packages, with copies of
-the SystemBX helpers they use and without their log lines.
+Compze.Sql.Common, .MicrosoftSql, .MySql and .PostgreSql, copied as `Compze.TypeIdentifiers.Sql.*`, which grant their
+internals to the backends only, so the backends' code changed little. Done, as decided above: published as packages, with
+copies of the SystemBX helpers they use and without their log lines. The code policies had the copies lose what nothing in
+them used: the database process locks, the test pool's schema hand-over, `SqlCommandBX`, `DriverFailures` and some members.
+Much of the rest is unit-of-work machinery the interner never uses, such as the transaction-specific connections and the
+asynchronous paths, carried until the cleanup in the new fproj.
 
-What the copies don't remove: Compze's container registers Compze.Sql's connection pool for the endpoint's database, and
-the copy's pool is another type, which nothing registers. Recommended on its topic: Compze's domain-database declaration
-also registers the copy's pool over Compze's own source of connections, DbPool's included, from a function that opens a
-connection with the settings the copy adds, in the driver's own types; and keeps the interner's tables in Compze's schema
-batch. The copies then need no copy of Compze.Abstractions' configuration provider, which only declaring a database by a
-connection string's name uses.
+**How the interner gets its database.** Compze's container registers Compze.Sql's connection pool for the endpoint's
+database, and the copy's pool is another type. So each backend takes its database from its host as an
+`IMsSqlTypeIdInternerDatabase`, `IMySqlTypeIdInternerDatabase` or `IPgSqlTypeIdInternerDatabase`, which opens a new
+connection with the settings the interner adds, through the copies' `HostOpenedConnectionSource`. Compze implements and
+registers it in `MsSqlTypeIdInternerOnTheDomainDatabase()` and its counterparts, which its feature backends call: over its
+own connection source, DbPool's included, with the interner's tables in its schema batch, which it creates before the
+interner's first connection. A test database pool sets a database up with the schema declared as the first connection
+reserves it, and a connection the interner opened first would reserve it without them. The interner's own schema manager
+still creates its tables where they don't exist, for a host that doesn't.
 
 ### Why the interner's connections stay apart from the transaction's
 
@@ -177,12 +185,13 @@ In an fproj of its own, each of these would have been a release of the family be
 
 As in [the library extraction plan](strategic/library-extraction-plan.md)'s "How a move is made":
 
-1. **In Compze, a Compze release:** the type map's list of its types public (done, `934126b16`); copies of the two
-   `Assembly` helpers in the core, which then references Compze.SystemBX and Compze.Threading directly; the copies of
-   Compze.Sql as `Compze.TypeIdentifiers.Sql.*`, with their SystemBX helpers and without their log lines, and the backends
-   on them, with Compze's domain-database declaration handing them the database; the interning specifications on DbPool
-   directly, in a specification sproj of the family's; a sample type of the specifications' own in place of
-   `Compze.Abstractions.EntityId`.
+1. **In Compze, a Compze release:**
+   - Done: the type map's list of its types public (`934126b16`); the copies of Compze.Sql as `Compze.TypeIdentifiers.Sql.*`,
+     with their SystemBX helpers and without their log lines, and the backends on them, with Compze handing them the
+     database (`f1a71cfc8`, `815317990`, `648d4ea5e`).
+   - Left: copies of the two `Assembly` helpers in the core, which then references Compze.SystemBX and Compze.Threading
+     directly; the interning specifications on DbPool directly, in a specification sproj of the family's; a sample type of
+     the specifications' own in place of `Compze.Abstractions.EntityId`.
 2. **`C-Export-ProjectsWithHistory`:** every sproj of the family, with its specifications.
 3. **The new repository:** build, CI with the three database servers, publishing, the shared catalog, code policies and the
    ConsumerProjects copy; then its first release. Creating the GitHub repository, its deploy key and the nuget.org policy
