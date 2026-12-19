@@ -1,0 +1,1 @@
+- The first release: a copy of Compze.Sql.MySql, for the type-id interner's backends.

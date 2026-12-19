@@ -96,6 +96,14 @@
     <UsePackageReference_Compze_TypeIdentifiers_Interning_MySql Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.TypeIdentifiers.Interning.MySql.csproj|'))">true</UsePackageReference_Compze_TypeIdentifiers_Interning_MySql>
     <!-- Compze.TypeIdentifiers.Interning.PostgreSql -->
     <UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.TypeIdentifiers.Interning.PostgreSql.csproj|'))">true</UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql>
+    <!-- Compze.TypeIdentifiers.Sql.Common -->
+    <UsePackageReference_Compze_TypeIdentifiers_Sql_Common Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Sql_Common)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.TypeIdentifiers.Sql.Common.csproj|'))">true</UsePackageReference_Compze_TypeIdentifiers_Sql_Common>
+    <!-- Compze.TypeIdentifiers.Sql.MicrosoftSql -->
+    <UsePackageReference_Compze_TypeIdentifiers_Sql_MicrosoftSql Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Sql_MicrosoftSql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.TypeIdentifiers.Sql.MicrosoftSql.csproj|'))">true</UsePackageReference_Compze_TypeIdentifiers_Sql_MicrosoftSql>
+    <!-- Compze.TypeIdentifiers.Sql.MySql -->
+    <UsePackageReference_Compze_TypeIdentifiers_Sql_MySql Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Sql_MySql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.TypeIdentifiers.Sql.MySql.csproj|'))">true</UsePackageReference_Compze_TypeIdentifiers_Sql_MySql>
+    <!-- Compze.TypeIdentifiers.Sql.PostgreSql -->
+    <UsePackageReference_Compze_TypeIdentifiers_Sql_PostgreSql Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Sql_PostgreSql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.TypeIdentifiers.Sql.PostgreSql.csproj|'))">true</UsePackageReference_Compze_TypeIdentifiers_Sql_PostgreSql>
     <!-- Compze.UnitOfWork -->
     <UsePackageReference_Compze_UnitOfWork Condition="'$(UsePackageReference_Compze_UnitOfWork)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.UnitOfWork.csproj|'))">true</UsePackageReference_Compze_UnitOfWork>
   </PropertyGroup>

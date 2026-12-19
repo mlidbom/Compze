@@ -1,0 +1,1 @@
+For Compze.TypeIdentifiers' own use only: a copy of Compze.Sql.Common, which the type-id interner's backends run on. Do not take a dependency on this package.

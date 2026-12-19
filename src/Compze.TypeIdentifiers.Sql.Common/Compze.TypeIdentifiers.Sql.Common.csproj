@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+   <PropertyGroup>
+      <Nullable>enable</Nullable>
+      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
+      <NoWarn>CS1591</NoWarn>
+      <Description>For Compze.TypeIdentifiers' own use only: a copy of Compze.Sql.Common, which the type-id interner's backends run on. Do not take a dependency on this package.</Description>
+   </PropertyGroup>
+   <ItemGroup>
+      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Sql.MicrosoftSql" />
+      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Sql.MySql" />
+      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Sql.PostgreSql" />
+      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" />
+      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.MySql" />
+      <InternalsVisibleTo Include="Compze.TypeIdentifiers.Interning.PostgreSql" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
+   </ItemGroup>
+   <!-- Compze.Internals.Logging — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
+      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
+   </ItemGroup>
+   <!-- Compze.Internals.SystemBX — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
+      <PackageReference Include="Compze.Internals.SystemBX" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
+   </ItemGroup>
+</Project>

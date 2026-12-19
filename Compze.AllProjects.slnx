@@ -61,6 +61,12 @@
     <Project Path="src/Compze.TypeIdentifiers.Interning.MySql/Compze.TypeIdentifiers.Interning.MySql.csproj" />
     <Project Path="src/Compze.TypeIdentifiers.Interning.PostgreSql/Compze.TypeIdentifiers.Interning.PostgreSql.csproj" />
   </Folder>
+  <Folder Name="/Compze.TypeIdentifiers/Sql/">
+    <Project Path="src/Compze.TypeIdentifiers.Sql.Common/Compze.TypeIdentifiers.Sql.Common.csproj" />
+    <Project Path="src/Compze.TypeIdentifiers.Sql.MicrosoftSql/Compze.TypeIdentifiers.Sql.MicrosoftSql.csproj" />
+    <Project Path="src/Compze.TypeIdentifiers.Sql.MySql/Compze.TypeIdentifiers.Sql.MySql.csproj" />
+    <Project Path="src/Compze.TypeIdentifiers.Sql.PostgreSql/Compze.TypeIdentifiers.Sql.PostgreSql.csproj" />
+  </Folder>
   <Folder Name="/Compze.TypeIdentifiers/Specifications/">
     <Project Path="test/Compze.TypeIdentifiers.InternalSpecifications/Compze.TypeIdentifiers.InternalSpecifications.csproj" />
     <Project Path="test/Compze.TypeIdentifiers.Specifications/Compze.TypeIdentifiers.Specifications.csproj" />
