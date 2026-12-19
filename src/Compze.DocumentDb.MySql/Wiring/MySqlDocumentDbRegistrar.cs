@@ -5,7 +5,8 @@ using Compze.DocumentDb._internal.SqlLayer;
 using Compze.Internals.Sql.MySql.Connections;
 using Compze.Internals.Sql.MySql.Schema;
 using Compze.Internals.Sql.MySql.Wiring;
-using Compze.TypeIdentifiers.Interning;
+using Compze.Internals.TypeIdentifiers.Interning;
+using Compze.Internals.TypeIdentifiers.Interning.MySql.Wiring;
 using Layer = Compze.DocumentDb.MySql._private.MySqlDocumentDbSqlLayer;
 
 namespace Compze.DocumentDb.MySql.Wiring;
@@ -17,7 +18,7 @@ public static class MySqlDocumentDbRegistrar
    /// Declare the database first with <c>MySqlDomainDatabaseRegistrar.MySqlDomainDatabase</c>.<br/>
    /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
    public static IComponentRegistrar MySqlDocumentDbSqlLayer(this IComponentRegistrar registrar) =>
-      registrar.MySqlTypeIdInternerOnTheDomainDatabase()
+      registrar.MySqlTypeIdInterner()
                .MySqlSchemaContribution(Layer.SchemaCreationSql)
                .Register(
          Singleton.For<IDocumentDbSqlLayer>()

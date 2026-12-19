@@ -21,7 +21,7 @@
       <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersInterningVersion)" />
    </ItemGroup>
    <!-- Compze.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">

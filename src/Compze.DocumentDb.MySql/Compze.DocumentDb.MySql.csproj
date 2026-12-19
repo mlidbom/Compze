@@ -11,8 +11,8 @@
       <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.TypeIdentifiers.Interning.MySql" Version="$(CompzeTypeIdentifiersInterningSqlVersion)" />
-      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning.MySql" Version="$(CompzeTypeIdentifiersInterningVersion)" />
+      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersInterningVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Internals.Sql.Common" Version="$(CompzeInternalsSqlVersion)" />

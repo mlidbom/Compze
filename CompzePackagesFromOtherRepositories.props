@@ -20,13 +20,14 @@
     <CompzeThreadingInterprocessVersion>0.30.0-alpha</CompzeThreadingInterprocessVersion>
     <CompzeThreadingTestingVersion>0.29.0-alpha</CompzeThreadingTestingVersion>
     <!-- mlidbom/Compze.DependencyInjection: one version for the core, both adapters and their hosting packages. -->
-    <CompzeDependencyInjectionVersion>0.69.2-alpha</CompzeDependencyInjectionVersion>
-    <!-- mlidbom/Compze.TypeIdentifiers releases the three SQL backends separately from the core, Interning and DI. -->
-    <CompzeTypeIdentifiersVersion>0.70.1-alpha</CompzeTypeIdentifiersVersion>
-    <CompzeTypeIdentifiersInterningSqlVersion>0.70.1-alpha</CompzeTypeIdentifiersInterningSqlVersion>
+    <CompzeDependencyInjectionVersion>0.70.0-alpha</CompzeDependencyInjectionVersion>
+    <!-- mlidbom/Compze.TypeIdentifiers supplies the core and DI, and the interner with its three SQL backends. -->
+    <CompzeTypeIdentifiersVersion>0.70.2-alpha</CompzeTypeIdentifiersVersion>
+    <CompzeTypeIdentifiersDependencyInjectionVersion>0.70.1-alpha</CompzeTypeIdentifiersDependencyInjectionVersion>
+    <CompzeTypeIdentifiersInterningVersion>0.71.0-alpha</CompzeTypeIdentifiersInterningVersion>
     <!-- mlidbom/Compze.Internals releases the SQL plumbing, domain database declarations and testing packages together.
          Logging and its Serilog backend have their own version. -->
-    <CompzeInternalsSqlVersion>0.75.0-alpha</CompzeInternalsSqlVersion>
+    <CompzeInternalsSqlVersion>0.76.0-alpha</CompzeInternalsSqlVersion>
     <CompzeInternalsLoggingVersion>0.75.0-alpha</CompzeInternalsLoggingVersion>
   </PropertyGroup>
   <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released

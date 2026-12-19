@@ -9,8 +9,8 @@
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" Version="$(CompzeTypeIdentifiersInterningSqlVersion)" />
-      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning.MicrosoftSql" Version="$(CompzeTypeIdentifiersInterningVersion)" />
+      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersInterningVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Internals.Sql.Common" Version="$(CompzeInternalsSqlVersion)" />

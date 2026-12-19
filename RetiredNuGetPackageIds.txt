@@ -81,7 +81,7 @@ Compze.Tessaging.Sqlite                             -> none: Compze.Tessaging.Mi
 Compze.Teventive.TeventStore.Sqlite                 -> none: Compze.Teventive.TeventStore.MicrosoftSql, .PostgreSql or .MySql
 Compze.Teventive.MemoryImageStateStore.Sqlite       -> none: Compze.Teventive.MemoryImageStateStore.MicrosoftSql, .PostgreSql or .MySql
 Compze.DocumentDb.Sqlite                            -> none: Compze.DocumentDb.MicrosoftSql, Compze.DocumentDb.PostgreSql or Compze.DocumentDb.MySql
-Compze.TypeIdentifiers.Interning.Sqlite             -> none: Compze.TypeIdentifiers.Interning.MicrosoftSql, .PostgreSql or .MySql
+Compze.TypeIdentifiers.Interning.Sqlite             -> none: Compze.Internals.TypeIdentifiers.Interning.MicrosoftSql, .PostgreSql or .MySql
 
 # ── A bux is marked BX: CE said whose a thing is, BX what it is (Magnus, 2026-12-14, topic e710644d9ded48548122754e796a3fb6) ──
 Compze.Internals.SystemCE                           -> Compze.Internals.SystemBX
@@ -92,3 +92,9 @@ Compze.Sql.Common                                   -> Compze.Internals.Sql.Comm
 # ── Compze's serializer is for building Compze components, which each serialize with nothing declared (2026-12-19, topic bf9f7a24874f42aaa8792a01640df4b9) ──
 Compze.Serialization.SystemTextJson                 -> Compze.Internals.Serialization; an application declares no serializer and needs no reference to it
 Compze.Serialization.SystemTextJson.Testing         -> Compze.Serialization.Testing
+
+# The type-id interner and its backends are for building Compze components.
+Compze.TypeIdentifiers.Interning                    -> Compze.Internals.TypeIdentifiers.Interning
+Compze.TypeIdentifiers.Interning.MicrosoftSql       -> Compze.Internals.TypeIdentifiers.Interning.MicrosoftSql
+Compze.TypeIdentifiers.Interning.MySql              -> Compze.Internals.TypeIdentifiers.Interning.MySql
+Compze.TypeIdentifiers.Interning.PostgreSql         -> Compze.Internals.TypeIdentifiers.Interning.PostgreSql

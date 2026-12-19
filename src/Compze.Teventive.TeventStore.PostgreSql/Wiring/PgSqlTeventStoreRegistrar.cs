@@ -5,7 +5,8 @@ using Compze.Internals.Sql.PostgreSql.Schema;
 using Compze.Internals.Sql.PostgreSql.Wiring;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Compze.Teventive.TeventStore.PostgreSql._private;
-using Compze.TypeIdentifiers.Interning;
+using Compze.Internals.TypeIdentifiers.Interning;
+using Compze.Internals.TypeIdentifiers.Interning.PostgreSql.Wiring;
 using Layer = Compze.Teventive.TeventStore.PostgreSql._private.PgSqlTeventStoreSqlLayer;
 
 namespace Compze.Teventive.TeventStore.PostgreSql.Wiring;
@@ -17,7 +18,7 @@ public static class PgSqlTeventStoreRegistrar
    /// Declare the database first with <c>PgSqlDomainDatabaseRegistrar.PgSqlDomainDatabase</c>.<br/>
    /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
    public static IComponentRegistrar PgSqlTeventStoreSqlLayer(this IComponentRegistrar registrar) =>
-      registrar.PgSqlTypeIdInternerOnTheDomainDatabase()
+      registrar.PgSqlTypeIdInterner()
                .PgSqlSchemaContribution(Layer.SchemaCreationStatements)
                .Register(
          Singleton.For<PgSqlTeventStoreConnectionManager>()

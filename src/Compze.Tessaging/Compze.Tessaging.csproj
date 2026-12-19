@@ -41,7 +41,7 @@
       <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="$(CompzeTypeIdentifiersDependencyInjectionVersion)" />
       <PackageReference Include="Compze.TypeIdentifiers" Version="$(CompzeTypeIdentifiersVersion)" />
    </ItemGroup>
    <ItemGroup>

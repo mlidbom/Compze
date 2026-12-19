@@ -5,7 +5,8 @@ using Compze.DocumentDb._internal.SqlLayer;
 using Compze.Internals.Sql.PostgreSql.Connections;
 using Compze.Internals.Sql.PostgreSql.Schema;
 using Compze.Internals.Sql.PostgreSql.Wiring;
-using Compze.TypeIdentifiers.Interning;
+using Compze.Internals.TypeIdentifiers.Interning;
+using Compze.Internals.TypeIdentifiers.Interning.PostgreSql.Wiring;
 using Layer = Compze.DocumentDb.PostgreSql._private.PgSqlDocumentDbSqlLayer;
 
 namespace Compze.DocumentDb.PostgreSql.Wiring;
@@ -17,7 +18,7 @@ public static class PgSqlDocumentDbRegistrar
    /// Declare the database first with <c>PgSqlDomainDatabaseRegistrar.PgSqlDomainDatabase</c>.<br/>
    /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
    public static IComponentRegistrar PgSqlDocumentDbSqlLayer(this IComponentRegistrar registrar) =>
-      registrar.PgSqlTypeIdInternerOnTheDomainDatabase()
+      registrar.PgSqlTypeIdInterner()
                .PgSqlSchemaContribution(Layer.SchemaCreationStatements)
                .Register(
          Singleton.For<IDocumentDbSqlLayer>()

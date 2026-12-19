@@ -5,7 +5,7 @@ using Compze.Threading.Tasks;
 using Compze.Internals.Sql.Common.Commands;
 using Compze.Tessaging;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
-using Compze.TypeIdentifiers.Interning;
+using Compze.Internals.TypeIdentifiers.Interning;
 using Microsoft.Data.SqlClient;
 using Tevent = Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.TeventTableSchemaStrings;
 using Compze.Internals.Sql.MicrosoftSql.Commands;

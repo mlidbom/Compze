@@ -71,8 +71,11 @@ decided on topic [What would it take to get the type identifiers code into its o
 that the whole family moves, the interner and its SQL layers included. `dev_docs/type-identifiers-coupling-inventory.md` is the
 mapping the move followed, with a topic per blocker.
 
-Compze last released the family at 0.70.0-alpha. It now takes the core, Interning and DI at `CompzeTypeIdentifiersVersion`
-and the three interning backends at `CompzeTypeIdentifiersInterningSqlVersion`. `C-Export-ProjectsWithHistory` copied the sprojs with their
+Compze last released the family at 0.70.0-alpha. It now takes the core at `CompzeTypeIdentifiersVersion`, DI at
+`CompzeTypeIdentifiersDependencyInjectionVersion` and Compze.Internals.TypeIdentifiers.Interning with its three
+backends at `CompzeTypeIdentifiersInterningVersion`. The interner needs the exact core version that grants it internal access.
+The backends use Compze.Internals.Sql directly. The four copies of the SQL packages have been retired.
+`C-Export-ProjectsWithHistory` copied the sprojs with their
 history and release tags into [mlidbom/Compze.TypeIdentifiers](https://github.com/mlidbom/Compze.TypeIdentifiers), and its own
 fproj does the rest: build, CI and publishing. Compze's "Type ids" page stays on compze.net, in the website's own `docs/`.
 

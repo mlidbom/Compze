@@ -4,6 +4,10 @@
 > are the fproj Compze.Internals, [mlidbom/Compze.Internals](https://github.com/mlidbom/Compze.Internals).
 > Compze takes SQL at `CompzeInternalsSqlVersion` and Logging at `CompzeInternalsLoggingVersion`.
 > Both started at 0.75.0-alpha, the last release Compze made of them. This document records the move.
+>
+> **Since the move**, the interning backends register the interner on the domain database themselves.
+> Compze.Internals.Sql has no dependency on Compze.TypeIdentifiers. The references to copies of SQL and
+> registration in Compze.Sql below describe the original extraction.
 
 **What Compze.Sql uses of Compze is small; what Compze uses of Compze.Sql is the problem.** Compze.Sql needs 27 public
 members of three Compze sprojs, all of which copies or small moves can replace, except one process-wide registry it shares
