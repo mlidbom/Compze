@@ -36,7 +36,7 @@ public sealed class ProcessIdentity : IEquatable<ProcessIdentity>
    public ProcessIdentity(int processId, DateTime startTime)
    {
       ProcessId = processId;
-      StartTime = startTime.ToUniversalTimeSafely();
+      StartTime = startTime.ToUniversalTimeRequiringKind();
    }
 
    ///<summary>True if the process this identifies is still running.</summary>
