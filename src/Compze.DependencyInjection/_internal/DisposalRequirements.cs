@@ -9,12 +9,12 @@ sealed class DisposalRequirements
 {
    static readonly object SynchronousDisposalRequired = new();
 
-   //The first async-only component (Type), or SynchronousDisposalRequired once the scope is sealed. Only one can win.
+   //The first async-only component (Type), or SynchronousDisposalRequired once synchronous dispose methods are required. Only one can win.
    object? _requirement;
    ConcurrentQueue<Task>? _rejectedComponents;
 
    internal Type? ComponentRequiringAsyncDisposal => Volatile.Read(ref _requirement) as Type;
-   bool IsSealed => ReferenceEquals(Volatile.Read(ref _requirement), SynchronousDisposalRequired);
+   bool SynchronousDisposeMethodsAreRequired => ReferenceEquals(Volatile.Read(ref _requirement), SynchronousDisposalRequired);
 
    internal void AssertCanDisposeSynchronously()
    {
@@ -32,7 +32,7 @@ sealed class DisposalRequirements
 
    internal void AssertCanCreate(Type component)
    {
-      if(IsSealed) throw BuildRequirementsViolationException(component);
+      if(SynchronousDisposeMethodsAreRequired) throw BuildRequirementsViolationException(component);
    }
 
    internal void RequiresAsyncDisposal(IAsyncDisposable component)

@@ -74,7 +74,7 @@ public class When_a_component_requires_async_disposal
    }
 
    [DependencyInjectionContainerMatrix]
-   public async Task sealing_a_scope_that_owns_an_async_only_component_throws_naming_the_component()
+   public async Task requiring_synchronous_dispose_methods_of_a_scope_that_owns_an_async_only_component_throws_naming_the_component()
    {
       var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
       builder.Registrar.Register(Scoped.For<AsyncOnly>().CreatedBy(() => new AsyncOnly()));
@@ -87,7 +87,7 @@ public class When_a_component_requires_async_disposal
    }
 
    [DependencyInjectionContainerMatrix]
-   public void a_known_async_only_component_is_refused_before_construction_in_a_sealed_scope()
+   public void a_known_async_only_component_is_refused_before_construction_in_a_scope_that_requires_synchronous_dispose_methods()
    {
       var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
       var calls = 0;
@@ -109,7 +109,7 @@ public class When_a_component_requires_async_disposal
    }
 
    [DependencyInjectionContainerMatrix]
-   public async Task an_opaque_factory_result_refused_in_a_sealed_scope_is_released_once_and_the_root_awaits_it()
+   public async Task an_opaque_factory_result_refused_in_a_scope_that_requires_synchronous_dispose_methods_is_released_once_and_the_root_awaits_it()
    {
       var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
       var disposal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

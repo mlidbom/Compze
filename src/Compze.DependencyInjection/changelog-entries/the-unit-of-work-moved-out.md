@@ -4,7 +4,7 @@
   `System.Transactions`.
 - **`ExecuteInIsolatedScope` and `ExecuteInIsolatedScopeAsync` are on `IScopeFactoryCE`,** in the same namespace as before,
   so calls to them don't change.
-- **New: `ForbidSynchronousDisposal` on `IScopeResolver`,** for a runner that must refuse a scope needing asynchronous
+- **New: `RequireSynchronousDisposeMethodOfAllResolvedComponents` on `IScopeResolver`,** for a runner that must refuse a scope needing asynchronous
   disposal before its work ends, such as before it commits a transaction. It throws at once if the scope already owns a
   component that implements only `IAsyncDisposable`, and refuses such a component from then on. Call it within the work
   that `ExecuteInIsolatedScope` runs.
