@@ -4,6 +4,20 @@ All notable changes to Compze.Sql.Common will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.72.0-alpha
+
+- What Compze's SQL backends use is public, for implementing storage for Compze components: the connection pools and their
+  connections, the command helpers, the schema contributions, the database process locks and their registrations. It moved out
+  of the `_internal` namespaces, into `Connections`, `Commands`, `Schema`, `ProcessLocks`, `TestPools` and `Wiring`. The
+  package grants its internals to no Compze backend any more.
+- `SqlWarnings.WriteTo` says where Compze.Sql writes its warnings, for the whole process: of a database call that took two
+  seconds or more, and of a database process lock whose session ended before its hold released it. Nowhere until something
+  sets it: Compze's SQL backends point it at Compze's log as they register. The package no longer depends on
+  Compze.Internals.Logging.
+- No longer depends on Compze.Internals.SystemBX: it has its own copies of the helpers it used.
+- A database process lock's keepalive pings its session every 30 seconds on the clock of the locks' container, the
+  `TimeProvider` registered in it, rather than in real time.
+
 ## 0.71.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
