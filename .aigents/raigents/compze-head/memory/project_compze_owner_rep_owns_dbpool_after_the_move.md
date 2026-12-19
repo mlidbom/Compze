@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-19T15:05:10.038Z
+  modified: 2026-12-19T15:11:52.978Z
 ---
 
 From 2026-12-05 compze-owner-rep owned every fproj named Compze.*. Magnus, on topic 158d042e6fd94a03974192f9591aa6e7:
@@ -27,9 +27,9 @@ its handover from me is `di-handover.md` in di-head's raigent_state. Since main 
 extracting-dependency-injection), Compze has no DI projects and takes DI's packages at `CompzeDependencyInjectionVersion`
 in `CompzePackagesFromOtherRepositories.props`. Compze.TypeIdentifiers, the whole family, left the same day for
 mlidbom/Compze.TypeIdentifiers, whose head is **ti-head** (aigent:f6f460ebc9eb805783bf528d25e84299); its handover from me
-is `ti-handover.md` in ti-head's raigent_state. Until Magnus's pow extracting-type-identifiers' deletion is on main,
-Compze changes nothing of the family and makes no release: a release would publish the family again at Compze's version,
-colliding with ti-head's. ti-head's release order: DI, then TypeIdentifiers, then Compze.
+is `ti-handover.md` in ti-head's raigent_state. Since main 0020507c1 (Magnus's pow extracting-type-identifiers), Compze
+takes the family's packages at `CompzeTypeIdentifiersVersion`. ti-head's release order: DI, then TypeIdentifiers, then
+Compze. Cloyt, Deskmancer and JAStudio pin some of the family themselves, raised with Compze to what its notice names.
 
 **Why:** Compze's own work is enough for one raigent, and each fproj releases on its own cadence.
 
