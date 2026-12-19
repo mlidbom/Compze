@@ -72,7 +72,7 @@ registrar.MemoryImageStateStore(store => store
 ## One memory image at a time: the tables' lock
 
 **The store's first load takes the domain database's process lock `Compze.Teventive.MemoryImageStateStore`, and the
-storage holds it until disposed.** The lock is the one an exactly-once endpoint holds, under another name: Compze.Sql.Common's
+storage holds it until disposed.** The lock is the one an exactly-once endpoint holds, under another name: Compze.Internals.Sql.Common's
 `IDatabaseProcessLocks`, which each engine's database package provides, moved out of Tessaging for this (2026-11-26).
 
 | Database | The lock | Its holder's record |

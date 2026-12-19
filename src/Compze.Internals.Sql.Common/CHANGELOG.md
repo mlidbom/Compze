@@ -1,6 +1,7 @@
 # Changelog
 
-All notable changes to Compze.Sql.Common will be documented in this file.
+All notable changes to Compze.Internals.Sql.Common, named Compze.Sql.Common from 0.3.0-alpha to 0.72.0-alpha, will be
+documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 

@@ -37,7 +37,7 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
 
 - **Does:** turns a `SocketException` whose `SocketErrorCode` is WSA_E_CANCELLED (10111), which `SocketError` has no
   member for, into an `OperationCanceledException` for the caller's token, while that token is cancelled.
-  `ConnectionSource.OpenAsync`, in `src/Compze.Sql.Common/_internal/ConnectionSource.cs`, through which every asynchronous
+  `ConnectionSource.OpenAsync`, in `src/Compze.Internals.Sql.Common/_internal/ConnectionSource.cs`, through which every asynchronous
   open of every engine goes.
 - **Works around:** a race in .NET's name lookup on Windows (`NameResolutionPal.Windows.cs`, .NET 11). When the token is
   cancelled between `GetAddrInfoExW` starting the lookup and .NET registering for the token's cancellation, the

@@ -85,7 +85,7 @@ rather than theorise further:
 - **Compze's own log names a slow database call, a slow lend, and what each tessage in flight waited for:** search a
   failed test's output for these first.
   - "A SQL statement took", "A SQL query took … until its result began to arrive" and "Opening a connection took" are
-    warnings for a call of two seconds or more (`LongDatabaseWaits` in Compze.Sql.Common), with the server, the
+    warnings for a call of two seconds or more (`LongDatabaseWaits` in Compze.Internals.Sql.Common), with the server, the
     database and the statement.
   - "Compze.DbPool: the lend of a database … took", on the standard error, is a lend or join of two seconds or more,
     from Compze.DbPool 0.31.1-alpha on.

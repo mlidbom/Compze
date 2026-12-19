@@ -32,26 +32,37 @@ Magnus's decisions, each on a topic of its own, 2026-12-19:
 - **Connection strings by name come from .NET's `IConfiguration`,** and Compze's `IConfigurationParameterProvider` is gone:
   topic [Compze.Sql blocker: the configuration interface only it reads](cloyt:topic?id=707703987f924900b78a5d699a96a8bc).
   Done in `c9170d6f2`.
+- **Internals means "for building Compze components", so Compze.Sql splits:** its building blocks are
+  `Compze.Internals.Sql.*` again, and thin `Compze.Sql.MicrosoftSql`, `.MySql` and `.PostgreSql` keep the domain database
+  declarations that applications call. Topic [The meaning of Compze.Internals](cloyt:topic?id=8271c264b5fc4a2c81b6fd0a7743e072):
+  "It is not that it is unstable, or that it has only internal types. It means that the libraries are intented for building
+  compze components", and "a disclaimer, not a prohibition".
+- **The new fproj is Compze.Internals,** and Compze.Internals.Logging moves into it after Compze.Sql, so that Compze.Sql writes
+  through Compze's logger again and the `SqlWarnings` seam goes: topic
+  [Compze.Internals is the new fproj](cloyt:topic?id=031beb28ecbd44209e430d48c849868e).
 
 ## Where the move stands, 2026-12-19
 
 **Compze.Sql uses nothing of Compze's but its own sprojs and other fprojs' packages, and Compze's backends use only its public
 API.** What is left is the move itself: the repository, a last release of the packages from Compze, the export and the switch
-to packages. All on branch `extracting-compze-sql`:
+to packages; then Compze.Internals.Logging. All on branch `extracting-compze-sql`:
 
 - **Configuration,** `c9170d6f2`: the declarations by a connection string's name read .NET's `IConfiguration`;
   `IConfigurationParameterProvider` is gone.
 - **The durable-resource registry,** `47f91629f`: dropped. The memory image state store's files catch .NET's refusal and
   name their folder and `AcceptingNonAtomicCommitsWithADatabase()` themselves.
-- **Warnings,** `7494debea`: Compze.Sql writes through the static `Compze.Sql.Common.SqlWarnings.WriteTo`, which each of the
+- **Warnings,** `7494debea`: Compze.Sql writes through the static `Compze.Internals.Sql.Common.SqlWarnings.WriteTo`, which each of the
   12 backends points at Compze's log as it registers.
-- **SystemBX,** `28ee34d7c`: Compze.Sql has copies of the helpers it used, under `Compze.Sql.Common._private.SystemBX`, and
+- **SystemBX,** `28ee34d7c`: Compze.Sql has copies of the helpers it used, under `Compze.Internals.Sql.Common._private.SystemBX`, and
   calls Compze.SystemBX's `ToUniversalTimeRequiringKind()` since main moved `ToUniversalTimeSafely` there;
   `IThrowOnReentrancyAsyncLock`, which only it used, moved into it with its specifications.
 - **The backends' API,** `d726eaf77`, `b53ae1262`, `1416c6536`: the 35 types are public, in namespaces by what they hold,
   `.Connections`, `.Commands`, `.Schema`, `.ProcessLocks`, `.TestPools` and `.Wiring`; the plumbing members stay internal;
   members nothing used were removed rather than published; the grants to the backends are gone.
 - **READMEs,** `e1e439a65`: for implementing storage for Compze components.
+- **The split,** `054636f22`, `25a6c306e`: `Compze.Internals.Sql.Common`, `.MicrosoftSql`, `.MySql` and `.PostgreSql`, with
+  their namespaces; thin `Compze.Sql.*` with the declarations, in `Compze.Sql.<engine>.Wiring` as before, so that
+  applications such as Cloyt keep their code. Compze.Sql.Common is retired, in `RetiredNuGetPackageIds.txt`.
 - **Specifications,** `d0c059289`: Compze.Sql.InternalSpecifications runs on Compze.Sql's own testing packages, DbPool, DI
   and xUnit, with test infrastructure of its own, copied where Compze's had what it needed.
 
@@ -64,7 +75,7 @@ CI run 50510635085, over TCP on Linux, all three servers and the Release build, 
 What still couples the two, and stays:
 
 - **Compze's specifications follow Compze.Sql's commands** through the `DiagnosticListener` named `Compze.Sql.Specifications`,
-  whose `CommandTextAssigned` event `Compze.Sql.Common.Commands.DbCommandBX.SetCommandText` writes with the command:
+  whose `CommandTextAssigned` event `Compze.Internals.Sql.Common.Commands.DbCommandBX.SetCommandText` writes with the command:
   Compze.Tests.Infrastructure's `ServerDatabaseCommandBlocker`, `InjectedDatabaseCommandFailure` and
   `ConnectionOfADatabaseCommand`. Across fprojs, renaming the listener or the event, or writing something else, breaks them
   at their next take of Compze.Sql's packages. `DbCommandBX`'s documentation of the listener says so.

@@ -75,23 +75,28 @@ until it moves to a release of the type identifiers' own fproj. `C-Export-Projec
 history and release tags into [mlidbom/Compze.TypeIdentifiers](https://github.com/mlidbom/Compze.TypeIdentifiers), and its own
 fproj does the rest: build, CI and publishing. Compze's "Type ids" page stays on compze.net, in the website's own `docs/`.
 
-### Compze.Sql, moving
+### Compze.Internals, moving
 
-Compze.Sql moves to a repository of its own: Compze.Sql.Common, its SQL layers for SQL Server, MySQL and PostgreSQL, and their
-testing packages. Magnus decided on topic [Move Compze.Sql out now, or keep it in Compze?](cloyt:topic?id=a1f64d4566d448f6b6b91e16204b414f),
-2026-12-19: "Getting Sql out is also required for any significant further splitting". Unlike the others, it is not for
-general use: it is public "specifically for implementing storage for Compze components", so that the tevent store, the memory
-image state store and the document db can move out too. `dev_docs/sql-coupling-inventory.md` is the mapping, with what is
-done: Compze.Sql no longer uses Compze, and Compze's SQL backends use its public API only. The repository, Compze's last
-release of its packages, the export and the switch to packages are still ahead.
+A new fproj, Compze.Internals, for building Compze components: Magnus, 2026-12-19, on topic
+[The meaning of Compze.Internals](cloyt:topic?id=8271c264b5fc4a2c81b6fd0a7743e072), "It is not that it is unstable, or that it
+has only internal types. It means that the libraries are intented for building compze components", a disclaimer rather than
+a prohibition. It takes, in this order:
+
+1. **Compze's SQL plumbing:** Compze.Internals.Sql.Common and its SQL layers for SQL Server, MySQL and PostgreSQL, with the thin
+   Compze.Sql.MicrosoftSql, .MySql and .PostgreSql, the domain database declarations applications call, and the testing
+   packages. Decided on topic [Move Compze.Sql out now, or keep it in Compze?](cloyt:topic?id=a1f64d4566d448f6b6b91e16204b414f):
+   "Getting Sql out is also required for any significant further splitting". It lets the tevent store, the memory image
+   state store and the document db move out too. `dev_docs/sql-coupling-inventory.md` is the mapping, with what is done.
+2. **Compze.Internals.Logging,** with its Serilog backend: topic
+   [Compze.Internals is the new fproj](cloyt:topic?id=031beb28ecbd44209e430d48c849868e).
 
 ## What stays in Compze
 
 - **Compze.Internals.SystemBX:** Compze's own small conveniences that the BCL lacks. It grows with Compze's daily work, so
   it stays with it (Magnus: "our kitchen sink missing BCL convenience methods project"). A library that moves out takes
   copies of the few helpers it uses.
-- **Compze.Internals.Logging, Compze.UnitOfWork and serialization:** they serve Compze's frameworks, and change with them.
-  Compze's SQL plumbing stayed under this heading until it was decided to move: see "Compze.Sql, moving".
+- **Compze.UnitOfWork and serialization:** they serve Compze's frameworks, and change with them. Compze's SQL plumbing and
+  Compze.Internals.Logging stayed under this heading until they were decided to move: see "Compze.Internals, moving".
 
 ## How a move is made
 

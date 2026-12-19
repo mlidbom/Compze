@@ -83,8 +83,8 @@ The catalog also tells administration which endpoints inhabit the database
 An endpoint runs in exactly one process at a time, enforced by a **process lock** — exclusivity a live
 holder holds, never a time-bounded lease (`EndpointProcessLock`,
 `Compze.Tessaging._private.EndpointCatalog`). It is one of the domain database's process locks
-(`IDatabaseProcessLocks`, in `Compze.Sql.Common._internal.ProcessLocks`), named for the endpoint, which each engine's
-database package, such as Compze.Sql.MicrosoftSql, provides: the memory image state store takes another of them for its
+(`IDatabaseProcessLocks`, in `Compze.Internals.Sql.Common.ProcessLocks`), named for the endpoint, which each engine's
+database package, such as Compze.Internals.Sql.MicrosoftSql, provides: the memory image state store takes another of them for its
 tables. A heartbeat lease was the previous design and was abandoned
 on principle: no timeout can distinguish a paused-but-alive holder from a dead one, so under enough load a
 live holder's lease went stale and a claimant legitimately split the endpoint across two processes.
@@ -135,7 +135,7 @@ process (a host starts endpoints in parallel) or many — and IF-NOT-EXISTS guar
 DDL. Schema creation therefore serializes under the engine's advisory lock: MS SQL
 `sp_getapplock`, PostgreSQL `pg_advisory_lock`, MySQL `GET_LOCK`. The locks are session-scoped, so the lock
 and the batch share **one** connection, of the creation's own and unpooled, and ending its session is the
-release, however the batch went (`SessionScopedLock` in Compze.Sql.Common). That is correct across
+release, however the batch went (`SessionScopedLock` in Compze.Internals.Sql.Common). That is correct across
 connections and across processes.
 
 ## Per-backend specifics worth knowing

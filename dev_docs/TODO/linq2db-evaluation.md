@@ -6,9 +6,9 @@ The SQL layer uses **pure ADO.NET** with raw SQL string literals, duplicated acr
 
 | Project | Driver |
 |---------|--------|
-| `Compze.Sql.MicrosoftSql` | `Microsoft.Data.SqlClient` |
-| `Compze.Sql.MySql` | `MySqlConnector` |
-| `Compze.Sql.PostgreSql` | `Npgsql` |
+| `Compze.Internals.Sql.MicrosoftSql` | `Microsoft.Data.SqlClient` |
+| `Compze.Internals.Sql.MySql` | `MySqlConnector` |
+| `Compze.Internals.Sql.PostgreSql` | `Npgsql` |
 
 Each functional area (DocumentDb, Inbox, Outbox, TeventStore, DbPool, Schema) is **fully reimplemented per provider**. There is no query builder, no dialect abstraction — every SQL string is hand-written per engine.
 

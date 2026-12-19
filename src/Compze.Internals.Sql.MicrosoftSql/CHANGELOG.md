@@ -1,6 +1,7 @@
 # Changelog
 
-All notable changes to Compze.Sql.MicrosoftSql will be documented in this file.
+All notable changes to Compze.Internals.Sql.MicrosoftSql, named Compze.Sql.MicrosoftSql from 0.4.0-alpha to 0.72.0-alpha, will be
+documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 

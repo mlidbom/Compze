@@ -101,13 +101,14 @@ These are published as NuGet packages (since other Compze packages depend on the
 Core was designed around minimizing project count to avoid overloading Visual Studio. FlexRef + partial solutions solve that problem far better. **Done since**: Core has been dissolved — the taggregate/tevent interfaces live in Teventive and `Compze.Abstractions`, tommand/tuery routing in Tessaging and Typermedia.
 
 ### Sql
-> SQL abstractions and provider implementations. Internal plumbing consumed by DbPool and Tessaging.
+> The SQL plumbing that Compze's stores are built on, for building Compze components, and the domain database
+> declarations that applications call. Moving to the fproj Compze.Internals (2026-12-19).
 
-- `src/Compze.Sql.Common` — shared SQL infrastructure
-- `src/Compze.Sql.MicrosoftSql`
-- `src/Compze.Sql.MySql`
-- `src/Compze.Sql.PostgreSql`
-- **Dependencies**: Contracts, DependencyInjection, Logging, SystemCE, ThreadingCE
+- `src/Compze.Internals.Sql.Common` — shared SQL infrastructure
+- `src/Compze.Internals.Sql.MicrosoftSql`, `.MySql`, `.PostgreSql` — each engine's plumbing
+- `src/Compze.Sql.MicrosoftSql`, `.MySql`, `.PostgreSql` — the domain database declarations
+- `src/Compze.Sql.Testing` and each engine's `.Testing` — test databases from a DbPool
+- **Dependencies**: Contracts, DependencyInjection, DbPool, Threading, the type identifiers' interner
 
 ### Serialization
 > Serialization implementations. Internal — pluggable implementation detail.

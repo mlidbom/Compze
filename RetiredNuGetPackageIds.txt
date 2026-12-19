@@ -41,10 +41,6 @@ Compze.Tessaging.Teventive.TeventStore.Typermedia   -> Compze.Teventive.TeventSt
 
 # ── The Internals label must tell the truth: these are packages consumers compose with (968f46d8f, 2026-07-21) ──
 Compze.Internals.Serialization.Newtonsoft           -> Compze.Serialization.Newtonsoft, itself retired since: Compze.Serialization.SystemTextJson
-Compze.Internals.Sql.Common                         -> Compze.Sql.Common
-Compze.Internals.Sql.MicrosoftSql                   -> Compze.Sql.MicrosoftSql
-Compze.Internals.Sql.MySql                          -> Compze.Sql.MySql
-Compze.Internals.Sql.PostgreSql                     -> Compze.Sql.PostgreSql
 Compze.Internals.Sql.Sqlite                         -> Compze.Sql.Sqlite, itself retired since, with no successor
 
 # ── Typermedia folded into Tessaging (700f40cc0, 2026-07-17) ──
@@ -89,3 +85,6 @@ Compze.TypeIdentifiers.Interning.Sqlite             -> none: Compze.TypeIdentifi
 
 # ── A bux is marked BX: CE said whose a thing is, BX what it is (Magnus, 2026-12-14, topic e710644d9ded48548122754e796a3fb6) ──
 Compze.Internals.SystemCE                           -> Compze.Internals.SystemBX
+
+# ── Internals means for building Compze components: Compze.Sql's building blocks are Internals again (2026-12-19) ──
+Compze.Sql.Common                                   -> Compze.Internals.Sql.Common
