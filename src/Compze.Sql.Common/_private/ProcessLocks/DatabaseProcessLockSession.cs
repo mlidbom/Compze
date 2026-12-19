@@ -12,7 +12,8 @@ namespace Compze.Sql.Common._private.ProcessLocks;
 ///<remarks>A ping keeps the session alive. It defeats what reaps idle database sessions, such as cloud database gateways: a reaped session<br/>
 /// would release the lock under a live, healthy holder. And it detects the session dying, as when the database becomes unreachable from<br/>
 /// this process, which it reports through <c>onLostWhileHeld</c>: another process may then take the lock while this one still holds it, so<br/>
-/// the report must be loud.</remarks>
+/// the report must be loud. It pings every <see cref="KeepaliveInterval"/> on the clock of the locks' container, its<br/>
+/// <see cref="TimeProvider"/>, so that a test that registers a fake clock brings the next ping on by advancing it.</remarks>
 ///<remarks>Disposal releases the lock explicitly, with the release command the engine gives, and returns only once that has completed, so<br/>
 /// that the lock's next holder can take it at once. Then the session goes back to its driver pool, holding no lock. A session that may<br/>
 /// still hold the lock is thrown away instead, which ends it, releasing the lock: one whose release failed, and one whose keepalive failed,<br/>
@@ -34,6 +35,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
    readonly Action _throwTheSessionAway;
    readonly Action<Exception> _onLostWhileHeld;
    readonly Func<Exception, bool> _isCommandCancellation;
+   readonly TimeProvider _clock;
    readonly CancellationTokenSource _release = new();
    readonly Task _keepaliveLoop;
    bool _sessionDiedUnderALiveHolder;
@@ -41,8 +43,8 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
 
    ///<summary>The hold of the lock named <paramref name="lockName"/>, which <paramref name="session"/> holds: <paramref name="setUpTheRelease"/> sets<br/>
    /// up the command that releases it, and <paramref name="throwTheSessionAway"/> ends the session, rather than giving it back to its driver<br/>
-   /// pool, when it may still hold it.</summary>
-   internal DatabaseProcessLockSession(DbConnection session, string lockName, Action<DbCommand> setUpTheRelease, Action throwTheSessionAway, Func<Exception, bool> isCommandCancellation, Action<Exception> onLostWhileHeld)
+   /// pool, when it may still hold it. It pings the session every <see cref="KeepaliveInterval"/> on <paramref name="clock"/>.</summary>
+   internal DatabaseProcessLockSession(DbConnection session, string lockName, Action<DbCommand> setUpTheRelease, Action throwTheSessionAway, Func<Exception, bool> isCommandCancellation, Action<Exception> onLostWhileHeld, TimeProvider clock)
    {
       _session = session;
       _lockName = lockName;
@@ -50,6 +52,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
       _throwTheSessionAway = throwTheSessionAway;
       _onLostWhileHeld = onLostWhileHeld;
       _isCommandCancellation = isCommandCancellation;
+      _clock = clock;
       _keepaliveLoop = Task.RunOnThreadPoolAsync(KeepTheSessionAliveUntilReleasedAsync);
    }
 
@@ -57,7 +60,7 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
    {
       while(true)
       {
-         await Task.Delay(KeepaliveInterval, _release.Token).caf(ConfigureAwaitOptions.SuppressThrowing);
+         await Task.Delay(KeepaliveInterval, _clock, _release.Token).caf(ConfigureAwaitOptions.SuppressThrowing);
          if(_release.IsCancellationRequested)
             return;
 

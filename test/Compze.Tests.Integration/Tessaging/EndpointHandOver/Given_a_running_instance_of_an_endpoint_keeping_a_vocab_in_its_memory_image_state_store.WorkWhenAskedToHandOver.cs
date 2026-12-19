@@ -75,7 +75,8 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
       }
 
       ///<summary>The first's work when asked to hand over throws, and a component of the first's container is slow to dispose: as the first<br/>
-      /// hands itself over, its container's disposal is held for six seconds, longer than the five-second final join that a forced stop gives it.<br/>
+      /// hands itself over, its container's disposal is held while the first's clock is advanced six seconds, longer than the five-second final<br/>
+      /// join that a forced stop gives it.<br/>
       /// Another instance that hands over, waiting a minute, then starts.</summary>
       public class when_another_instance_that_hands_over_starts_and_the_firsts_work_when_asked_to_hand_over_throws_while_a_component_of_its_container_is_slow_to_dispose : that_hands_over_between_processes
       {
@@ -99,7 +100,8 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
             {
                starting = _theSecond.Endpoint.StartAsync();
                await TheFirst.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
-               await Task.Delay(TimeSpan.FromSeconds(6));
+               TheFirstsClock.Advance(TimeSpan.FromSeconds(6));
+               await Task.Delay(TimeSpan.FromMilliseconds(500)); //Time enough for a failure that a timer the advance ended raises to show.
             }
             finally
             {

@@ -32,7 +32,8 @@ sealed partial class LocalTessagingEngine
    ///<summary>Owns one stop through actual quiescence: it runs the stop's phases, the wire's around the engine's own, gives them their<br/>
    /// grace, forces them once the grace ends, and joins them for a while after. Its caller can learn that the join expired while the<br/>
    /// stopping phases still own the engine's resources and, in an exactly-once endpoint, its process lock. A stop that hands the endpoint<br/>
-   /// over then runs the hand-over, which a forced stop joins as it joins the phases.</summary>
+   /// over then runs the hand-over, which a forced stop joins as it joins the phases. The grace, the final join and the hand-over's budget<br/>
+   /// pass on the engine's clock (<see cref="LocalTessagingEngine._clock"/>).</summary>
 #pragma warning disable CA1001 // FinishAsync disposes the stop source only after its work and cancellation callbacks finish.
    internal sealed class Stopping
    {
@@ -113,7 +114,7 @@ sealed partial class LocalTessagingEngine
          var theFinalJoinEnds = TheEndOfTheFinalJoinAsync();
          _ = ForceOnTheFirstFatalFailureAsync();
          var work = Task.Run(() => TransactionScopeBX.SuppressAmbientAsync(RunPhasesAsync));
-         var grace = Task.WhenAny(work, _forced.Task).WaitAsync(Grace);
+         var grace = Task.WhenAny(work, _forced.Task).WaitAsync(Grace, _engine._clock);
          await grace.caf(ConfigureAwaitOptions.SuppressThrowing);
 
          TimeoutException? timeout = null;
@@ -159,7 +160,7 @@ sealed partial class LocalTessagingEngine
       {
          //On a thread of the pool, so that a disposal that blocks doesn't hold off the budget, and in no transaction, as the phases.
          var handingOver = Task.Run(() => TransactionScopeBX.SuppressAmbientAsync(() => wire.HandOverAsync(ReportPhase)));
-         var withinItsTime = Task.WhenAny(handingOver, theFinalJoinEnds).WaitAsync(HandOverBudget);
+         var withinItsTime = Task.WhenAny(handingOver, theFinalJoinEnds).WaitAsync(HandOverBudget, _engine._clock);
          await withinItsTime.caf(ConfigureAwaitOptions.SuppressThrowing);
          List<Exception> failures = [];
          if(!handingOver.IsCompleted)
@@ -192,7 +193,7 @@ sealed partial class LocalTessagingEngine
       async Task TheEndOfTheFinalJoinAsync()
       {
          await _forced.Task.caf();
-         await Task.Delay(FinalJoin).caf();
+         await Task.Delay(FinalJoin, _engine._clock).caf();
       }
 
       ///<summary>Forces the stop on the first fatal failure, whatever of it runs then: the engine's own watch for one, which starts or joins<br/>

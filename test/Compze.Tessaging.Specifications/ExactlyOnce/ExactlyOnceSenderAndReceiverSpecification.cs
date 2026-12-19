@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
@@ -11,6 +12,7 @@ using Compze.Tessaging.Hosting.Testing;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Clock;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.Underscore;
@@ -28,6 +30,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    static readonly WaitTimeout GateTimeout = WaitTimeout.Seconds(30);
 
    readonly RetryPolicy? _receiversRetryPolicy;
+   readonly RunningFakeTimeProvider? _theEndpointsClock;
    readonly IDependencyInjectionContainer _rootContainer;
    readonly ConcurrentQueue<HandlerTry> _tries = new();
    readonly ConcurrentQueue<HandledTommand> _handled = new();
@@ -63,9 +66,11 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    protected bool TheFirstTommandsFirstTryWaitsForItsCancellation { get; set; }
 
    ///<param name="receiversRetryPolicy">The Receiver's declared retry policy; null declares none, for the default.</param>
-   protected ExactlyOnceSenderAndReceiverSpecification(RetryPolicy? receiversRetryPolicy)
+   ///<param name="theEndpointsClock">The clock both endpoints' containers register, which the specification advances: null for the system clock.</param>
+   protected ExactlyOnceSenderAndReceiverSpecification(RetryPolicy? receiversRetryPolicy, RunningFakeTimeProvider? theEndpointsClock = null)
    {
       _receiversRetryPolicy = receiversRetryPolicy;
+      _theEndpointsClock = theEndpointsClock;
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
                               ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer())
                               .Build();
@@ -100,6 +105,9 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    ///<summary>The numbers of the tommands whose tries' handlers gave up when the token they were handed was cancelled.</summary>
    protected IReadOnlyList<int> NumbersOfTheTommandsWhoseTriesWereCancelled => [.. _cancelledTries.Select(it => it.TommandNumber)];
 
+   ///<summary>The clock of both endpoints, which the specification gave the constructor, and advances.</summary>
+   protected RunningFakeTimeProvider TheEndpointsClock => _theEndpointsClock._assert().NotNull();
+
    protected ExactlyOnceEndpoint Sender { get; private set; } = null!;
    protected ExactlyOnceEndpoint Receiver { get; set; } = null!;
 
@@ -126,7 +134,7 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
    protected TestingEndpointHost BuildHost()
    {
       _host = CurrentTestsEndpointHost.Create(_rootContainer);
-      Sender = _host.RegisterEndpoint(new SenderDeclaration());
+      Sender = _host.RegisterEndpoint(new SenderDeclaration(_theEndpointsClock));
       Receiver = _host.RegisterEndpoint(new ReceiverDeclaration(this));
       return _host;
    }
@@ -272,8 +280,15 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_host != null) await _host.DisposeAsync();
-      await _rootContainer.DisposeAsync();
+      try
+      {
+         if(_host != null) await _host.DisposeAsync();
+         await _rootContainer.DisposeAsync();
+      }
+      finally
+      {
+         _theEndpointsClock?.Dispose();
+      }
    }
 
    async Task HandleAsync(NumberedExactlyOnceTommand tommand, CancellationToken cancellationToken)
@@ -341,6 +356,14 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       public static string Name => "Sender";
       public static EndpointId Id => new(Guid.Parse("3F6B9E21-7C40-4D85-A1E3-92B5C07D4E18"));
 
+      readonly TimeProvider? _clock;
+      internal SenderDeclaration(TimeProvider? clock) => _clock = clock;
+
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
+      {
+         if(_clock is {} clock) endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(clock));
+      }
+
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
    }
 
@@ -353,6 +376,11 @@ public abstract class ExactlyOnceSenderAndReceiverSpecification : UniversalTestB
       internal ReceiverDeclaration(ExactlyOnceSenderAndReceiverSpecification specification) => _specification = specification;
 
       protected override RetryPolicy? RetryPolicy => _specification._receiversRetryPolicy;
+
+      protected override void Declare(ExactlyOnceEndpointBuilder endpoint)
+      {
+         if(_specification._theEndpointsClock is {} clock) endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(clock));
+      }
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 

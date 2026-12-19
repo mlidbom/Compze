@@ -34,18 +34,19 @@ public partial class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_
          [PCT] public void the_disposal_throws_nothing() => (WhatTheFirstsDisposalThrew?.ToString()).Must().BeNull();
       }
 
-      ///<summary>The keepalive of the first's process lock pings its session every 30 seconds, and finds it ended: the endpoint stops on that<br/>
-      /// fatal failure. Its store's lock may not have pinged yet as the endpoint's container is disposed.</summary>
-      [LongRunning]
+      ///<summary>The first's clock is advanced 30 seconds, to the next ping of the keepalives of its locks: its process lock's finds its session<br/>
+      /// ended, and the endpoint stops on that fatal failure. Its store's lock's ping, in the same advance, may find its session ended before the<br/>
+      /// endpoint's container is disposed, or not.</summary>
       public class and_the_first_stops_on_the_loss_of_its_process_lock_and_is_then_disposed : when_the_database_server_ends_the_sessions_holding_the_firsts_locks
       {
-         static readonly TimeSpan LongestTheKeepaliveTakes = TimeSpan.FromSeconds(45);
+         static readonly TimeSpan TheKeepaliveInterval = TimeSpan.FromSeconds(30);
          string? _whatTheFirstsStoppedFaultedWith;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await TheFirst.Endpoint.Stopped.AwaitCompletionWithinAsync(LongestTheKeepaliveTakes);
+            TheFirstsClock.Advance(TheKeepaliveInterval);
+            await TheFirst.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
             _whatTheFirstsStoppedFaultedWith = TheFirst.Endpoint.Stopped.Exception?.ToString();
             WhatTheFirstsDisposalThrew = await TheFirst.DisposeReturningWhatItThrowsAsync();
          }

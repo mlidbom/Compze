@@ -26,11 +26,12 @@ sealed class VocabKeeperInstance : IAsyncDisposable
    /// declares work to run when asked to hand over too: <see cref="WorkWhenAskedToHandOver"/>.</param>
    ///<param name="declaresWorkWhenAskedToHandOverWithoutHandingOver">Whether it declares that work even when it doesn't hand over.</param>
    ///<param name="participatesIn">The registry the instance announces itself to, and discovers its peers through, if any.</param>
-   internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost, bool declaresWorkWhenAskedToHandOverWithoutHandingOver = false, InterprocessEndpointRegistry? participatesIn = null)
+   ///<param name="clock">The clock of the instance's container, if not the system clock.</param>
+   internal VocabKeeperInstance(IDependencyInjectionContainer root, EntityId vocabId, WaitTimeout? handOverWaitingAtMost, bool declaresWorkWhenAskedToHandOverWithoutHandingOver = false, InterprocessEndpointRegistry? participatesIn = null, TimeProvider? clock = null)
    {
       var declaresWorkWhenAskedToHandOver = handOverWaitingAtMost != null || declaresWorkWhenAskedToHandOverWithoutHandingOver;
       _declaration = new VocabKeeper(vocabId, handOverWaitingAtMost, ContainerDisposal, TriesToAppend, () => FailsEveryTryToAppend, () => NumbersToSendItselfAnAppendOfWhenClaimed, WorkWhenClaimed,
-                                     declaresWorkWhenAskedToHandOver ? RunTheWorkWhenAskedToHandOverAsync : null);
+                                     declaresWorkWhenAskedToHandOver ? RunTheWorkWhenAskedToHandOverAsync : null, clock);
       Endpoint = _declaration.Build(root.CreateCloneContainerBuilder(), new Environment(participatesIn));
    }
 
