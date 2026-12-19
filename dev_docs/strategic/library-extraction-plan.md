@@ -49,7 +49,7 @@ and DbPool's. Compze moves to a newer family as a release of its own.
 
 ## What stays in Compze
 
-- **Compze.Internals.SystemCE:** Compze's own small conveniences that the BCL lacks. It grows with Compze's daily work, so
+- **Compze.Internals.SystemBX:** Compze's own small conveniences that the BCL lacks. It grows with Compze's daily work, so
   it stays with it (Magnus: "our kitchen sink missing BCL convenience methods project"). A library that moves out takes
   copies of the few helpers it uses.
 - **Compze.Internals.Logging, Compze.DependencyInjection, Compze's SQL plumbing and serialization:** they serve Compze's
@@ -58,7 +58,7 @@ and DbPool's. Compze moves to a newer family as a release of its own.
 ## How a move is made
 
 1. **Cut the couplings in Compze first,** where they cost a release of Compze: internals a library grants to Compze, and
-   Compze code a library uses. The library's own couplings, such as SystemCE helpers, can go in its new repository.
+   Compze code a library uses. The library's own couplings, such as Compze.Internals.SystemBX helpers, can go in its new repository.
 2. **`C-Export-ProjectsWithHistory`** copies the projects into the new repository, or one that already holds others,
    with their history and their packages' release tags, and rewrites their references.
 3. **The new repository** gets its build, CI, publishing (the shared feed through its own deploy key, nuget.org through a
