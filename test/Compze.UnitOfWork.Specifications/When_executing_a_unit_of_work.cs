@@ -98,15 +98,63 @@ public class When_executing_a_unit_of_work
    }
 
    [DependencyInjectionContainerMatrix]
-   public void inside_a_TransactionScope_begun_at_its_default_isolation_level_it_throws_an_InvalidOperationException_naming_both_isolation_levels()
+   public void inside_a_default_TransactionScope_it_says_to_start_outside_any_transaction()
    {
       using var container = CreateContainer();
       using var callersTransactionScope = new TransactionScope();
 
       Invoking(() => container.ExecuteUnitOfWork(_ => {}))
         .Must().Throw<InvalidOperationException>()
-        .Which.Message.Must().Satisfy(it => it.Contains(nameof(IsolationLevel.Serializable), StringComparison.Ordinal) && it.Contains(nameof(IsolationLevel.ReadCommitted), StringComparison.Ordinal));
+        .Which.Message.Must().Contain("outside any transaction");
    }
+
+   [DependencyInjectionContainerMatrix]
+   public void even_at_ReadCommitted_it_refuses_before_running_the_work_and_leaves_the_callers_transaction_free_to_commit()
+   {
+      using var container = CreateContainer();
+      using var transaction = BeginReadCommittedTransaction();
+      var ran = false;
+
+      Invoking(() => container.ExecuteUnitOfWork(_ => { ran = true; }))
+        .Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("must own its transaction");
+
+      ran.Must().BeFalse();
+      transaction.Complete();
+   }
+
+   [DependencyInjectionContainerMatrix]
+   public void starting_a_second_unit_of_work_inside_the_first_is_refused()
+   {
+      using var container = CreateContainer();
+      container.ExecuteUnitOfWork(_ =>
+         Invoking(() => container.ScopeFactory.ExecuteUnitOfWork(inner => inner.Id))
+           .Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("must own its transaction"));
+   }
+
+   [DependencyInjectionContainerMatrix]
+   public async Task both_async_forms_refuse_a_ReadCommitted_transaction_before_running_the_work()
+   {
+      await using var container = CreateContainer();
+      using var transaction = BeginReadCommittedTransaction();
+      var ran = false;
+
+      await InvokingAsync(() => container.ScopeFactory.ExecuteUnitOfWorkAsync(_ =>
+      {
+         ran = true;
+         return Task.CompletedTask;
+      })).Must().ThrowAsync<InvalidOperationException>();
+      await InvokingAsync(() => container.ScopeFactory.ExecuteUnitOfWorkAsync(it =>
+      {
+         ran = true;
+         return Task.FromResult(it.Id);
+      })).Must().ThrowAsync<InvalidOperationException>();
+
+      ran.Must().BeFalse();
+      transaction.Complete();
+   }
+
+   static TransactionScope BeginReadCommittedTransaction() =>
+      new(TransactionScopeOption.Required, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
 
    static IDependencyInjectionContainer CreateContainer() => DependencyInjectionContainerFactory.CreateContainerBuilder().Build();
 

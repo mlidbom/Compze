@@ -102,20 +102,22 @@ public class Given_a_memory_image_state_store_holding_a_committed_vocab : Univer
       [PCT] public void the_vocab_it_created_is_not_found_after_it() => Reader.TryGet<StoredVocab>(_createdVocab, out _).Must().BeFalse();
    }
 
-   ///<summary>A unit of work runs inside a <see cref="TransactionScope"/> of the caller's own, so it joins the transaction the<br/>
-   /// <see cref="TransactionScope"/> began, at the isolation level of a unit of work's own, instead of beginning one. It creates a vocab.</summary>
-   public class when_a_unit_of_work_runs_in_a_transaction_that_a_TransactionScope_of_the_callers_own_began
+   public class when_creating_a_vocab_in_an_isolated_scope_in_the_callers_own_transaction
       : Given_a_memory_image_state_store_holding_a_committed_vocab
    {
       readonly Exception? _thrownCreatingAVocab;
 
-      public when_a_unit_of_work_runs_in_a_transaction_that_a_TransactionScope_of_the_callers_own_began()
+      public when_creating_a_vocab_in_an_isolated_scope_in_the_callers_own_transaction()
       {
          using var callersOwn = new TransactionScope(TransactionScopeOption.Required, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted });
-         _thrownCreatingAVocab = ThrownBy<InvalidOperationException>(() => InUnitOfWork(updater => StoredVocab.Create(updater, EntityId.New(), "nomu")));
+         _thrownCreatingAVocab = _store.ScopeFactory.ExecuteInIsolatedScope(scope =>
+         {
+            var updater = scope.Resolve<ITaggregateStoreUpdater>();
+            return ThrownBy<InvalidOperationException>(() => StoredVocab.Create(updater, EntityId.New(), "nomu"));
+         });
       }
 
-      [PCT] public void creating_a_vocab_in_it_throws_an_InvalidOperationException_saying_that_no_ExecuteUnitOfWork_began_the_transaction() =>
+      [PCT] public void it_throws_an_InvalidOperationException_saying_that_no_ExecuteUnitOfWork_began_the_transaction() =>
          _thrownCreatingAVocab.Must().Satisfy(it => it is InvalidOperationException && it.Message.Contains("an ambient transaction that no ExecuteUnitOfWork began", StringComparison.Ordinal));
    }
 }
