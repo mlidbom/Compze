@@ -1,7 +1,7 @@
 # Compze.TypeIdentifiers in an fproj of its own: what couples it to Compze
 
 **The whole family moves: the core, Interning, its SQL backends and its DependencyInjection sproj.** Compze keeps none of
-its complexity. With Compze.DependencyInjection in an fproj of its own first, two couplings are left that take work:
+its complexity. With Compze.DependencyInjection in an fproj of its own, two couplings are left that take work:
 Compze uses one internal interface of the core, and the three interning SQL backends use Compze.Sql's internals. The rest
 is small copies and the new repository's setup. The real cost isn't in the code: the core still changes together with
 Compze's serializer and stores, and each such change would become two releases.
@@ -15,7 +15,9 @@ Magnus's decisions so far, on that topic, 2026-12-19:
 
 - **All of the family moves.** "The whole point is making it an independent fproj": leaving Compze.TypeIdentifiers.DependencyInjection
   and the interning SQL backends in Compze, as this document first proposed, "leaves most of the complexity in compze".
-- **Compze.DependencyInjection becomes an fproj of its own before Compze.TypeIdentifiers does.**
+- **Compze.DependencyInjection becomes an fproj of its own before Compze.TypeIdentifiers does.** It has since 2026-12-19:
+  mlidbom/Compze.DependencyInjection, whose packages Compze takes at `CompzeDependencyInjectionVersion`, the family
+  included.
 
 Terms used here:
 
@@ -35,7 +37,7 @@ project files; the commits with `git log` since 2026-10-01. No tests were run fo
 | Compze.TypeIdentifiers.Analyzers | 448 | Nothing | Nothing |
 | Compze.TypeIdentifiers.CodeFixes | 338 | Nothing | Nothing |
 | Compze.TypeIdentifiers.Interning | 527 | Nothing of Compze's. Of the core: the internal `PersistedTypeSpelling.UsesRetiredTypeMapping`, which stays internal to the new fproj | Nothing |
-| Compze.TypeIdentifiers.DependencyInjection | 106 | Compze.DependencyInjection: 10 public members | The DI fproj's package |
+| Compze.TypeIdentifiers.DependencyInjection | 106 | Compze.DependencyInjection: 10 public members | Nothing: it takes the DI fproj's package already |
 | The backends | 211–234 each | 14 internal members each of Compze.Sql.Common and Compze.Sql.MicrosoftSql, .MySql or .PostgreSql; Compze.DependencyInjection's registration API; `TransactionScopeBX.Execute` of Compze.Internals.SystemBX | SQL of their own: below |
 | Compze.TypeIdentifiers.InternalSpecifications | 1,158 | Nothing | Nothing |
 | Compze.TypeIdentifiers.Specifications | 1,543 | `Compze.Abstractions.EntityId`, as a sample mapped type, in 3 files. Compze.DependencyInjection and Compze.DependencyInjection.Microsoft, in `When_components_declare_the_type_mappings_they_require.cs`. Compze.Tests.Infrastructure.ConsumerProjects, for the analyzer's and the code fix's specifications | A sample type of its own; the DI fproj's packages; a copy of ConsumerProjects |
@@ -154,8 +156,7 @@ In an fproj of its own, each of these would have been a release of the family be
 
 ## The steps
 
-As in [the library extraction plan](strategic/library-extraction-plan.md)'s "How a move is made", after
-Compze.DependencyInjection's move:
+As in [the library extraction plan](strategic/library-extraction-plan.md)'s "How a move is made":
 
 1. **In Compze, a Compze release:** `ITypeMapListingItsMappedTypes` public; copies of the two `Assembly` helpers and of
    `TransactionScopeBX.Execute` in the family, whose core then references Compze.SystemBX and Compze.Threading directly;
