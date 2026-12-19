@@ -56,6 +56,10 @@ internals a breaking release for Compze, so it goes: the interface becomes publi
 serializer that uses System.Text.Json's own polymorphism needs the same list, so it is a capability for every consumer,
 not one for Compze alone.
 
+Open for Magnus on topic
+[Make the type map's list of its mapped types public?](cloyt:topic?id=288f1468caeb498191ad413f68b4da14), which
+recommends `ITypeMap` itself offering the list, so that the serializer needs no cast to a second interface.
+
 ## The backends: what they use of Compze.Sql, and the ways out
 
 What the 14 internal members do for them:
@@ -72,6 +76,9 @@ What the 14 internal members do for them:
   which `MsSqlSqlLayerSchemaManager` runs under an application lock before the database's first use, and which a DbPool
   test database takes to set up.
 - **Command helpers:** `UseConnection`, `UseCommand`, `ReadRows`, `SetCommandText` and the typed parameter extensions.
+
+Open for Magnus on topic
+[Type id interning's SQL: its own code, or Compze.Sql as an fproj?](cloyt:topic?id=f7a333670b44466abce86a88e594b102).
 
 ### Recommended: the backends own their SQL
 
@@ -158,7 +165,7 @@ In an fproj of its own, each of these would have been a release of the family be
 
 As in [the library extraction plan](strategic/library-extraction-plan.md)'s "How a move is made":
 
-1. **In Compze, a Compze release:** `ITypeMapListingItsMappedTypes` public; copies of the two `Assembly` helpers and of
+1. **In Compze, a Compze release:** the type map's list of its types public; copies of the two `Assembly` helpers and of
    `TransactionScopeBX.Execute` in the family, whose core then references Compze.SystemBX and Compze.Threading directly;
    the backends on SQL of their own, with Compze's SQL wiring passing them its connection source and creating their tables;
    the interning specifications on DbPool directly, in a specification sproj of the family's; a sample type of the
