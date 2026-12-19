@@ -28,7 +28,7 @@
 - [Big changes step by step](feedback_big_changes_step_by_step.md) — separate commits that each compile and work, committed and pushed as you go; never one huge uncommitted change (Magnus 2026-11-27)
 - [Which DbPool service the tests use](project_test_database_servers_on_threadripper.md) — since 2026-12-16 tests reserve from their own machine by default. To use threadripper, set CompzeDbPoolService before C-Build.
 - [One question at a time](feedback_one_question_at_a_time.md) — put questions to Magnus one at a time unless truly trivial; never list the questions still to come
-- [A work order is the go](feedback_a_work_order_is_the_go.md) — topics moved to me with work in them, or a work order, are the go and lift any earlier hold; never ask whether the hold is lifted (2026-12-19)
+- [A work order is the go](feedback_a_work_order_is_the_go.md) — topics moved to me with work in them, or a work order, are the go and lift any earlier hold; never ask whether the hold is lifted, nor stop for review between steps unless a decision is needed (2026-12-19)
 - [Run CI when its results are needed](feedback_watch_ci_after_pushing.md) — since 2026-12-05 CI runs on main pushes only; start it on a branch with gh workflow run when needed (release, DI/persistence/transport changes), then read it
 - [Tessaging consumer knowledge](reference_tessaging_consumer_knowledge.md) — where the knowledge about using Tessaging and tevent hierarchies lives (Compze docs, JAStudio, Deskmancer, tcp-protocol branch); hazards found 2026-11-20.
 - [Name reviews are for public API only](feedback_name_reviews_are_for_public_api_only.md) — put only public names to Magnus, each explained; internal and specification names are approved
