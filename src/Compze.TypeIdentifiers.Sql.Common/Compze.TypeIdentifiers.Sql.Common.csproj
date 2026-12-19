@@ -18,22 +18,10 @@
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
+      <PackageReference Include="Compze.SystemBX" Version="$(CompzeSystemBXVersion)" />
+      <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
-   </ItemGroup>
-   <!-- Compze.Internals.Logging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
-      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
-      <ProjectReference Include="..\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
-   </ItemGroup>
-   <!-- Compze.Internals.SystemBX — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">
-      <PackageReference Include="Compze.Internals.SystemBX" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
-      <ProjectReference Include="..\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
    </ItemGroup>
 </Project>

@@ -1,5 +1,5 @@
 using System.Transactions;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.TypeIdentifiers.Sql.Common._internal.SystemBX.TransactionsBX;
 using Compze.Threading;
 
 namespace Compze.TypeIdentifiers.Sql.Common._internal;

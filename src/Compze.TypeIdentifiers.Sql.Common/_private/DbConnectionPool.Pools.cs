@@ -4,7 +4,7 @@ using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.Threading.Tasks;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.TypeIdentifiers.Sql.Common._private.SystemBX.TransactionsBX;
 
 // ReSharper disable StaticMemberInGenericType
 

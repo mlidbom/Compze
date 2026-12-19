@@ -1,0 +1,10 @@
+namespace Compze.TypeIdentifiers.Sql.Common._private.SystemBX.TransactionsBX;
+
+///<summary>Thrown by <see cref="TransactionBX.NoTransactionEscalationScope"/> when an operation escalates the ambient<br/>
+/// transaction to a distributed (MSDTC) transaction.</summary>
+///<remarks>Escalation happens when a second durable resource enlists in a transaction that began with one. Every transaction here uses<br/>
+/// exactly one connection (see <c>DbConnectionPool</c>), so an escalation is a bug to fix at the operation named in the message, not a<br/>
+/// runtime condition to handle.</remarks>
+class TransactionEscalatedToDistributedException(string scopeDescription)
+   : InvalidOperationException($"{scopeDescription} escalated the ambient transaction to a distributed transaction. This means a second "
+                            + "durable resource enlisted in a transaction that must use exactly one connection.");

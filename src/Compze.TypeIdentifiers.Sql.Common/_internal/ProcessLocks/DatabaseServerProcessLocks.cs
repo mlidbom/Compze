@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Transactions;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.TypeIdentifiers.Sql.Common._internal.SystemBX.TransactionsBX;
 using Compze.Threading.Tasks;
 using Compze.TypeIdentifiers.Sql.Common._private.ProcessLocks;
 using Compze.Threading;

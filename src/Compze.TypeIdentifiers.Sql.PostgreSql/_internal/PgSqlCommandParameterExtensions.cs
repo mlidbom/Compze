@@ -1,5 +1,5 @@
 using System.Data;
-using Compze.Internals.SystemBX;
+using Compze.TypeIdentifiers.Sql.PostgreSql._private.SystemBX;
 using Npgsql;
 using NpgsqlTypes;
 

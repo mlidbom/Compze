@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Compze.TypeIdentifiers.Sql.Common._private;
 using Compze.Threading.Tasks;
 
@@ -13,24 +12,18 @@ interface ICompzeDbConnection<out TCommand, out TReader>
 {
    TCommand CreateCommand();
 
-   ///<summary>Runs the statements that <paramref name="action"/> executes on a new command. When they take long, the log says so:<br/>
-   /// see <see cref="LongDatabaseWaits"/>.</summary>
+   ///<summary>Runs the statements that <paramref name="action"/> executes on a new command.</summary>
    void UseCommand(Action<TCommand> action)
    {
       using var command = CreateCommand();
-      var startedAt = Stopwatch.GetTimestamp();
       action(command);
-      LongDatabaseWaits.SayIfTheStatementTookLong(startedAt, command);
    }
 
-   ///<summary>Runs the statements that <paramref name="action"/> executes on a new command, and returns what it returns. When they take<br/>
-   /// long, the log says so: see <see cref="LongDatabaseWaits"/>.</summary>
+   ///<summary>Runs the statements that <paramref name="action"/> executes on a new command, and returns what it returns.</summary>
    TResult UseCommand<TResult>(Func<TCommand, TResult> action)
    {
       using var command = CreateCommand();
-      var startedAt = Stopwatch.GetTimestamp();
       var result = action(command);
-      LongDatabaseWaits.SayIfTheStatementTookLong(startedAt, command);
       return result;
    }
 
@@ -40,27 +33,22 @@ interface ICompzeDbConnection<out TCommand, out TReader>
       var command = CreateCommand();
       //makes sure DisposeAsync is called without capturing sync context. We can't do it inline because then command would be ConfiguredAsyncDisposable, not TCommand
       await using var _ = command.caf();
-      var startedAt = Stopwatch.GetTimestamp();
       var result = await action(command).caf();
-      LongDatabaseWaits.SayIfTheStatementTookLong(startedAt, command);
       return result;
    }
 
    ///<summary>Executes the query that <paramref name="prepare"/> sets up on a new command, and returns what <paramref name="read"/> reads of<br/>
-   /// its result. When the query takes long until its result begins to arrive, the log says so: see <see cref="LongDatabaseWaits"/>. A<br/>
+   /// its result. A<br/>
    /// <paramref name="cancellationToken"/> that is cancelled interrupts the query and the read with <see cref="DbCommand.Cancel"/>, which the<br/>
    /// driver reports as it does.</summary>
-   ///<remarks>The one place Compze executes a reader, which a code policy holds its libraries to: so that a query is timed until its result<br/>
-   /// begins to arrive, apart from however long its caller takes to read it, such as a memory image reloading every row.</remarks>
+   ///<remarks>The one place this copy executes a reader, which a code policy holds Compze's libraries to.</remarks>
    TResult UseReader<TResult>(Action<TCommand> prepare, Func<TReader, TResult> read, CancellationToken cancellationToken = default)
    {
       using var command = CreateCommand();
       using var interruptTheQuery = cancellationToken.CanBeCanceled ? cancellationToken.Register(command.Cancel) : default;
-      var startedAt = Stopwatch.GetTimestamp();
       prepare(command);
       cancellationToken.ThrowIfCancellationRequested();
       using var reader = (TReader)command.ExecuteReader();
-      LongDatabaseWaits.SayIfTheQueryTookLong(startedAt, command);
       return read(reader);
    }
 
@@ -75,11 +63,9 @@ interface ICompzeDbConnection<out TCommand, out TReader>
    {
       var command = CreateCommand();
       await using var _ = command.caf();
-      var startedAt = Stopwatch.GetTimestamp();
       await prepareAsync(command).caf();
       var reader = (TReader)await command.ExecuteReaderAsync(cancellationToken).caf();
       await using var __ = reader.caf();
-      LongDatabaseWaits.SayIfTheQueryTookLong(startedAt, command);
       return await read(reader).caf();
    }
 

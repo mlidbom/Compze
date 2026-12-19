@@ -1,7 +1,7 @@
 using System.Transactions;
-using Compze.Internals.SystemBX.ThreadingBX.Async;
+using Compze.TypeIdentifiers.Sql.Common._private.SystemBX.ThreadingBX.Async;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.TypeIdentifiers.Sql.Common._private.SystemBX.TransactionsBX;
 
 namespace Compze.TypeIdentifiers.Sql.Common._private;
 

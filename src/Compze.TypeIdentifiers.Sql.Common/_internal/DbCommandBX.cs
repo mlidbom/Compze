@@ -1,7 +1,5 @@
 using System.Diagnostics;
 using Compze.Contracts;
-using Compze.Internals.Logging;
-using Compze.TypeIdentifiers.Sql.Common._private;
 using Compze.Threading.Tasks;
 
 namespace Compze.TypeIdentifiers.Sql.Common._internal;
@@ -12,8 +10,6 @@ static class DbCommandBX
    /// and <see cref="DbCommand"/> payload are internal to Compze's specifications and carry no compatibility guarantee.</summary>
    static readonly DiagnosticListener SpecificationCommands = new("Compze.Sql.Specifications");
    const string CommandTextAssigned = "CommandTextAssigned";
-
-   static readonly ILogger Log = CompzeLogger.For(typeof(DbCommandBX));
 
    internal static object? ExecuteScalar(this DbCommand @this, string commandText) =>
       @this.SetCommandText(commandText).ExecuteScalar();
@@ -74,40 +70,4 @@ static class DbCommandBX
    }
 
    static void AssertHasCommandText(DbCommand command) => State.Assert(command.CommandText.Length > 0, () => "Cannot prepare statement with empty CommandText");
-
-   static readonly IReadOnlyList<string> ParameterPrefixes = ["@", ":"];
-
-   // ReSharper disable once UnusedMember.Global : Only used when debugging,but very useful then
-   public static TCommand LogCommand<TCommand>(this TCommand @this) where TCommand : DbCommand
-   {
-      Log.Info("####################################### Logging command###############################################");
-      Log.Info($"""
-                {nameof(@this.CommandText)}:
-                {@this.CommandText}
-                """);
-
-      var parameters = @this.Parameters.Cast<DbParameter>().ToList();
-
-      if(parameters.Any())
-      {
-         parameters.ForEach(parameter => Log.Info($"""
-
-                                                   {nameof(parameter.ParameterName)}: {parameter.ParameterName}, 
-                                                   {nameof(parameter.DbType)}: {parameter.DbType},
-                                                   {nameof(parameter.Value)}: {parameter.Value},
-                                                   {nameof(parameter.Size)}: {parameter.Size},
-                                                   {nameof(parameter.Precision)}: {parameter.Precision},
-                                                   {nameof(parameter.Direction)}: {parameter.Direction},
-                                                   {nameof(parameter.IsNullable)}: {parameter.IsNullable}
-                                                   """.ReplaceOrdinal(Environment.NewLine, "")));
-
-         Log.Info("####################################### Hacking values into parameter positions #######################################");
-         var commandTextWithParameterValues = @this.CommandText;
-         parameters.ForEach(parameter => ParameterPrefixes.ForEach(prefix => commandTextWithParameterValues = commandTextWithParameterValues.ReplaceOrdinal($"{prefix}{parameter.ParameterName}", parameter.Value == DBNull.Value ? "NULL" : parameter.Value?.ToString() ?? "NULL")));
-         Log.Info(commandTextWithParameterValues);
-         Log.Info("######################################################################################################");
-      }
-
-      return @this;
-   }
 }
