@@ -3,5 +3,6 @@
   <component name="VcsDirectoryMappings">
     <mapping directory="$PROJECT_DIR$" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/.claude-shared" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/src/Compze-gh-pages" vcs="Git" />
   </component>
 </project>
