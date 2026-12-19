@@ -100,6 +100,7 @@ using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Documentation.DeclaringTessageTypes;
+using Compze.UnitOfWork;
 </code></pre><pre><code class="lang-csharp">IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
 containerBuilder.Registrar
                 .Register(Singleton.For&lt;AccountStatistics&gt;().CreatedBy(() =&gt; new AccountStatistics()),
@@ -208,13 +209,17 @@ the engine throws at once: the stop would wait for that unit of work, which can'
 <li><strong>Observers that publish.</strong> An observer that publishes once the stop has begun is refused, and its failure reported.
 A dynamic observer whose publications must be done first is ended with <code>EndAsync</code> before the stop: see
 <a href="observing-tevents.html#dynamic-observers">dynamic observers</a>.</li>
-<li><strong>Asynchronous disposal.</strong> With <code>await using</code>, disposal stops the engine first. So does a generic host given the
-container through <code>MicrosoftServiceProviderFactory</code> or <code>CompzeAutofacServiceProviderFactory</code>. A unit of work that
-disposes its container asynchronously after publishing through it rolls back.</li>
-<li><strong>Synchronous disposal.</strong> Once the container has created the engine, await <code>ILocalTessagingEngine.StopAsync</code>
-before disposing the container on the calling thread. If the stop hasn't finished or another component requires
-asynchronous disposal, the container throws <code>System.InvalidOperationException</code> and leaves everything intact.
-You can still await <code>IAsyncDisposable.DisposeAsync</code>.</li>
+<li><strong>Disposal doesn't stop it.</strong> Once the container has created the engine, disposing the container before the stop
+has finished throws <code>System.InvalidOperationException</code>, whether the disposal is synchronous or asynchronous: the
+observers run in scopes of the container, which can't begin them once its disposal has begun. What the observers had
+yet to observe is dropped, and the exception says how much. The container still disposes its other components.</li>
+<li><strong>In a generic host.</strong> A host given the container through <code>MicrosoftServiceProviderFactory</code> or
+<code>CompzeAutofacServiceProviderFactory</code> disposes the container as the host is disposed. Stop the engine as the host
+stops, in a hosted service of your own whose <code>StopAsync</code> awaits <code>ILocalTessagingEngine.StopAsync</code>: the host stops its
+hosted services before it disposes the container.</li>
+<li><strong>Synchronous disposal.</strong> Once the engine has stopped, the container disposes its components on the calling thread,
+unless one of them requires asynchronous disposal: then it throws <code>System.InvalidOperationException</code> and leaves
+everything intact, and you can still await <code>IAsyncDisposable.DisposeAsync</code>.</li>
 <li><strong>A fatal failure stops it.</strong> A failure in the engine's own machinery that it can't go on from, such as the queue of
 an observer failing outside the observer's call, stops the engine at once. Publishing then fails with that failure as
 its cause, and <code>Stopped</code> faults with it. What happens to the process then is the application's to decide.</li>
