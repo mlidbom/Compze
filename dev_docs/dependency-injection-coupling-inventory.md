@@ -12,6 +12,15 @@ it moved into Compze.UnitOfWork on topic [The unit of work out of DI](cloyt:topi
 
 **What is left is small:** two log lines, three SystemBX helpers, two internal DI features that Tessaging and the memory
 image state store use and that would be public DI API in their own right, two test helpers, and the new repository itself.
+Each has a topic of its own:
+
+- [DI blocker: the container's stops before disposal](cloyt:topic?id=ff7b90e7c633451baa39cc6ca7bcbacd)
+- [DI blocker: ResolvingFromTheRoot is internal](cloyt:topic?id=96be23b87e9446a990bd3c68daf8e138)
+- [DI blocker: two log lines through Compze.Internals.Logging](cloyt:topic?id=9e7f94c814264cbdb81ab918eba99994)
+- [DI blocker: three SystemBX helpers](cloyt:topic?id=247a3d1e224949bf8955d075d68fa244)
+- [DI blocker: its specifications use Compze.Tests.Infrastructure](cloyt:topic?id=f2c3b8d3138a4a5fbe041d522dba0a58)
+- [DI blocker: where DI goes](cloyt:topic?id=722e999019d54eb2a682b7298b19924b): a repository of its own, Magnus decided on
+  2026-12-19.
 
 Terms used here:
 
@@ -85,8 +94,8 @@ So the unit of work stays with that policy, in Compze, and DI is plain DI.
    DevScripts' `Get-PackageIdsPublishedFromOtherRepositories`, and `Compze.DependencyInjection.slnx` and
    `Compze.InternalsAndDependencyInjection.slnx` removed or reduced. DI leaves Compze's one-version release.
 
-A cheaper home than a repository of its own: a release family in Compze.Utilities, whose build, CI, publishing and code
-policies exist. Once the couplings are cut, DI depends on nothing but the utilities.
+A release family in Compze.Utilities, whose build, CI, publishing and code policies exist, was the cheaper home. Magnus
+chose a repository of its own.
 
 ## How often DI changed with Compze's frameworks
 
