@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-19T18:38:08.497Z
+  modified: 2026-12-19T21:12:25.605Z
 ---
 
 From 2026-12-05 compze-owner-rep owned every fproj named Compze.*. Magnus, on topic 158d042e6fd94a03974192f9591aa6e7:
@@ -33,8 +33,11 @@ Compze. Cloyt, Deskmancer and JAStudio pin some of the family themselves, raised
 The same evening Compze.Internals left for mlidbom/Compze.Internals: the SQL building blocks (Compze.Internals.Sql.*), the
 domain database declarations and test databases (Compze.Sql.* and .Testing) and Compze.Internals.Logging with .Serilog,
 whose head is **internals-head** (aigent:160098c1de988247823d75655d00a109). 0.75.0-alpha was Compze's last release of them;
-the head's first must be above it. Compze takes them at `CompzeInternalsVersion` since main cfad8a6f1
-(extracting-compze-internals' removal). My handover is `internals-handover.md` in my own raigent_state. "Internals" means for building Compze components:
+the head's first must be above it. Compze takes them since main cfad8a6f1 (extracting-compze-internals' removal), and
+since 0.77.0-alpha at three version lines: `CompzeInternalsSqlVersion`, `CompzeInternalsLoggingVersion` and, since main
+9e1c5bcf0 (the serializer moved there too, last released by Compze at 0.77.0-alpha), `CompzeInternalsSerializationVersion`.
+The coordinated breaking release Internals.Sql 0.76.0 -> TypeIdentifiers 0.70.2/0.71.0 -> Compze 0.77.0 is the pattern: I
+verify Compze's move on trial packages first, then each head publishes in order. My handover is `internals-handover.md` in my own raigent_state. "Internals" means for building Compze components:
 a disclaimer, not a prohibition (Magnus, topic 8271c264b5fc4a2c81b6fd0a7743e072).
 
 **Why:** Compze's own work is enough for one raigent, and each fproj releases on its own cadence.
