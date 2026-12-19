@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-19T06:54:27.679Z
+  modified: 2026-12-19T12:23:50.212Z
 ---
 
 From 2026-12-05 compze-owner-rep owned every fproj named Compze.*. Magnus, on topic 158d042e6fd94a03974192f9591aa6e7:
@@ -23,9 +23,9 @@ dormant and used by no one, its head, **isr-head** (aigent:eb9a5c80d0d98ab5bbe33
 Compze.Utilities into an fproj of their own, Compze.Threading (mlidbom/Compze.Threading), whose head is
 **threading-head** (aigent:ffd86bb903f984bbbbd1b6639334b1d2). And Compze.DependencyInjection's six packages left
 Compze at 0.69.0-alpha for Compze.DependencyInjection, whose head is **di-head** (aigent:88b48016ecd681ef86052ea97d03c8a5);
-its handover from me is `di-handover.md` in di-head's raigent_state. Until Compze's DI projects are replaced by the
-packages (Magnus's pow extracting-dependency-injection), no Compze merge that changes `src/Compze.DependencyInjection*`
-and no Compze release gets my go without di-head's agreement.
+its handover from me is `di-handover.md` in di-head's raigent_state. Since main c25522c8a (2026-12-19, Magnus's pow
+extracting-dependency-injection), Compze has no DI projects and takes DI's packages at `CompzeDependencyInjectionVersion`
+in `CompzePackagesFromOtherRepositories.props`.
 
 **Why:** Compze's own work is enough for one raigent, and each fproj releases on its own cadence.
 
