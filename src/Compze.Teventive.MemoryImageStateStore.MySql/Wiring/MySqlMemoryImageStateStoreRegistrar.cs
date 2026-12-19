@@ -1,5 +1,3 @@
-using Compze.Internals.Logging;
-using Compze.Internals.Sql.Common;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Sql.Common.ProcessLocks;
@@ -18,13 +16,10 @@ public static class MySqlMemoryImageStateStoreRegistrar
    /// tables in the MySQL domain database this container declares, with <c>MySqlDomainDatabase(...)</c>, and contributes the<br/>
    /// tables to the database's schema. The container then resolves <see cref="ITaggregateTables"/>, which holds the tables for a batch,<br/>
    /// with or without a store composed.</summary>
-   public static IComponentRegistrar MySqlMemoryImageStateStoreSqlLayer(this IComponentRegistrar registrar)
-   {
-      SqlWarnings.WriteTo(CompzeLogger.WarningWriterFor(typeof(SqlWarnings)));
-      return registrar.MySqlDatabaseProcessLocks()
-                      .MySqlSchemaContribution(Layer.SchemaCreationSql)
-                      .Register(Singleton.For<IMemoryImageStateStoreSqlLayer>()
-                                         .CreatedBy((IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new Layer(connectionPool, schemaManager, processLocks)))
-                      .TaggregateTablesOverTheSqlLayer();
-   }
+   public static IComponentRegistrar MySqlMemoryImageStateStoreSqlLayer(this IComponentRegistrar registrar) =>
+      registrar.MySqlDatabaseProcessLocks()
+               .MySqlSchemaContribution(Layer.SchemaCreationSql)
+               .Register(Singleton.For<IMemoryImageStateStoreSqlLayer>()
+                                  .CreatedBy((IMySqlConnectionPool connectionPool, MySqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new Layer(connectionPool, schemaManager, processLocks)))
+               .TaggregateTablesOverTheSqlLayer();
 }
