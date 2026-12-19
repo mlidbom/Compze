@@ -28,13 +28,13 @@
     <!-- mlidbom/Compze.Infrastructure releases the SQL plumbing, domain database declarations and testing packages together.
          Logging and its Serilog backend have their own version, and so does Compze's serializer, which Compze released last
          at 0.77.0-alpha. -->
-    <CompzeInternalsSqlVersion>0.76.0-alpha</CompzeInternalsSqlVersion>
+    <CompzeInternalsSqlVersion>0.77.0-alpha</CompzeInternalsSqlVersion>
     <CompzeInternalsLoggingVersion>0.75.0-alpha</CompzeInternalsLoggingVersion>
     <CompzeInternalsSerializationVersion>0.77.0-alpha</CompzeInternalsSerializationVersion>
     <!-- The unit of work, released from there since 0.78.0-alpha, with its hooks for Compze's frameworks in a package of
          their own, and Compze's helpers for System.Transactions, which it and the SQL plumbing build on. -->
-    <CompzeInternalsTransactionsBXVersion>0.78.0-alpha.trial.1</CompzeInternalsTransactionsBXVersion>
-    <CompzeInternalsUnitOfWorkVersion>0.78.0-alpha.trial.1</CompzeInternalsUnitOfWorkVersion>
+    <CompzeInternalsTransactionsBXVersion>0.78.0-alpha</CompzeInternalsTransactionsBXVersion>
+    <CompzeInternalsUnitOfWorkVersion>0.78.0-alpha</CompzeInternalsUnitOfWorkVersion>
   </PropertyGroup>
   <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released
        with, so that a newer release of those raises no floor of Compze's packages; a consumer that upgrades runs them against
