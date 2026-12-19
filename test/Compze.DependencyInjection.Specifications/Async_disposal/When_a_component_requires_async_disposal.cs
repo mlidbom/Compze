@@ -82,7 +82,7 @@ public class When_a_component_requires_async_disposal
       Invoking(() => container.ExecuteInIsolatedScope(it =>
       {
          it.Resolve<AsyncOnly>();
-         it.ForbidSynchronousDisposal();
+         it.RequireSynchronousDisposeMethodOfAllResolvedComponents();
       })).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(nameof(AsyncOnly));
    }
 
@@ -100,7 +100,7 @@ public class When_a_component_requires_async_disposal
       Exception? refusal = null;
       container.ExecuteInIsolatedScope(it =>
       {
-         it.ForbidSynchronousDisposal();
+         it.RequireSynchronousDisposeMethodOfAllResolvedComponents();
          refusal = Invoking(it.Resolve<AsyncOnly>).Must().Throw<Exception>().Which;
       });
 
@@ -123,7 +123,7 @@ public class When_a_component_requires_async_disposal
       Exception? refusal = null;
       container.ExecuteInIsolatedScope(it =>
       {
-         it.ForbidSynchronousDisposal();
+         it.RequireSynchronousDisposeMethodOfAllResolvedComponents();
          refusal = Invoking(it.Resolve<IComponent>).Must().Throw<Exception>().Which;
       });
 

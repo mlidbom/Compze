@@ -33,7 +33,7 @@ public static class IScopeFactoryUnitOfWorkRunner
             return TransactionScopeBX.Execute(() =>
             {
                var result = function(run.UnitOfWorkInItsTransaction());
-               scopeResolver.ForbidSynchronousDisposal();
+               scopeResolver.RequireSynchronousDisposeMethodOfAllResolvedComponents();
                return result;
             });
          });

@@ -7,14 +7,14 @@ namespace Compze.DependencyInjection._internal;
 /// before any component is touched. Ownership and the order of disposal stay with the adapter.</summary>
 sealed class DisposalRequirements
 {
-   static readonly object SynchronousDisposalDeclared = new();
+   static readonly object SynchronousDisposalRequired = new();
 
-   //The first async-only component (Type), or SynchronousDisposalDeclared once the scope is sealed. Only one can win.
+   //The first async-only component (Type), or SynchronousDisposalRequired once the scope is sealed. Only one can win.
    object? _requirement;
    ConcurrentQueue<Task>? _rejectedComponents;
 
    internal Type? ComponentRequiringAsyncDisposal => Volatile.Read(ref _requirement) as Type;
-   bool IsSealed => ReferenceEquals(Volatile.Read(ref _requirement), SynchronousDisposalDeclared);
+   bool IsSealed => ReferenceEquals(Volatile.Read(ref _requirement), SynchronousDisposalRequired);
 
    internal void AssertCanDisposeSynchronously()
    {
@@ -24,27 +24,27 @@ sealed class DisposalRequirements
 
    ///<summary>Before a synchronous run ends, refuse it if its scope already needs asynchronous disposal. From<br/>
    /// then on, refuse any such component at resolution, including in callbacks that run after the run's work.</summary>
-   internal void SealForSynchronousDisposal()
+   internal void RequireSynchronousDisposeMethodOfAllResolvedComponents()
    {
-      if(Interlocked.CompareExchange(ref _requirement, SynchronousDisposalDeclared, null) is Type component)
-         throw Refusal(component);
+      if(Interlocked.CompareExchange(ref _requirement, SynchronousDisposalRequired, null) is Type component)
+         throw BuildRequirementsViolationException(component);
    }
 
    internal void AssertCanCreate(Type component)
    {
-      if(IsSealed) throw Refusal(component);
+      if(IsSealed) throw BuildRequirementsViolationException(component);
    }
 
    internal void RequiresAsyncDisposal(IAsyncDisposable component)
    {
-      if(!ReferenceEquals(Interlocked.CompareExchange(ref _requirement, component.GetType(), null), SynchronousDisposalDeclared)) return;
+      if(!ReferenceEquals(Interlocked.CompareExchange(ref _requirement, component.GetType(), null), SynchronousDisposalRequired)) return;
 
       //Only the result revealed what the factory created. It hasn't reached the provider, so we own it.
       LazyInitializer.EnsureInitialized(ref _rejectedComponents).Enqueue(DisposeRejectedComponentAsync(component));
-      throw Refusal(component.GetType());
+      throw BuildRequirementsViolationException(component.GetType());
    }
 
-   static InvalidOperationException Refusal(Type component) =>
+   static InvalidOperationException BuildRequirementsViolationException(Type component) =>
       new($"Component '{component.FullName}' requires {nameof(IAsyncDisposable.DisposeAsync)}, and this scope will be disposed synchronously. Use the asynchronous form of the runner that runs this work.");
 
    static async Task DisposeRejectedComponentAsync(IAsyncDisposable component) => await component.DisposeAsync().caf();

@@ -14,7 +14,7 @@ public static class IScopeResolverCE
       ///<remarks>For a runner that must refuse before its work's end, such as before it commits a transaction: call it within<br/>
       /// the work that <see cref="IScopeFactoryCE"/>'s <c>ExecuteInIsolatedScope</c> runs, which ends the scope correctly after a refusal.<br/>
       /// <c>ExecuteInIsolatedScope</c> seals the scope itself too, when the work returns.</remarks>
-      public void ForbidSynchronousDisposal() =>
-         @this.Resolve<DisposalRequirements>().SealForSynchronousDisposal();
+      public void RequireSynchronousDisposeMethodOfAllResolvedComponents() =>
+         @this.Resolve<DisposalRequirements>().RequireSynchronousDisposeMethodOfAllResolvedComponents();
    }
 }
