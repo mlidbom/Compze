@@ -26,12 +26,8 @@
       <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingTestingVersion)" />
       <PackageReference Include="Compze.Threading" Version="$(CompzeThreadingVersion)" />
    </ItemGroup>
-   <!-- Compze.DependencyInjection — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-      <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+   <ItemGroup>
+      <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
    <!-- Compze.Internals.Logging — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">

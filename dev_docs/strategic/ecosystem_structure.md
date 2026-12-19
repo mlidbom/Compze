@@ -50,10 +50,8 @@ Compze.Utilities releases three threading packages.
 ### DependencyInjection
 > Minimalistic DI library abstraction layer removing complexity and DI "magic" while making swapping out components in testing a first class supported concern.
 
-- `src/Compze.DependencyInjection` — abstractions
-- `src/Compze.DependencyInjection.{Microsoft,Autofac}` — container implementations (each with an `.Extensions.Hosting` adapter)
-- **Dependencies**: Contracts, Functional, Logging, SystemCE, ThreadingCE
-- **Test projects**: dedicated projects exist — `test/Compze.DependencyInjection.Specifications`, `test/Compze.DependencyInjection.MsDiCompliance`.
+An fproj of its own since 2026-12-19, at mlidbom/Compze.DependencyInjection: Compze.DependencyInjection, its Microsoft
+and Autofac container adapters, and an `.Extensions.Hosting` adapter for each. Compze takes them as packages.
 
 ---
 

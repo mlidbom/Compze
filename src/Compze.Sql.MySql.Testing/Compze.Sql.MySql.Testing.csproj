@@ -9,12 +9,8 @@
    <ItemGroup>
       <PackageReference Include="Compze.DbPool.MySql" Version="$(CompzeDbPoolVersion)" />
    </ItemGroup>
-   <!-- Compze.DependencyInjection — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' == 'true'">
-      <PackageReference Include="Compze.DependencyInjection" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_DependencyInjection)' != 'true'">
-      <ProjectReference Include="..\Compze.DependencyInjection\Compze.DependencyInjection.csproj" />
+   <ItemGroup>
+      <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
    <!-- Compze.Sql.MySql — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MySql)' == 'true'">

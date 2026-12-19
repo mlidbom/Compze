@@ -11,7 +11,7 @@ function Get-LastReleaseTagBefore {
     release.
 
     .PARAMETER PackageId
-    The package, such as Compze.DependencyInjection.
+    The package, such as Compze.Tessaging.
 
     .PARAMETER Commit
     The commit, or a name of it, such as a branch.

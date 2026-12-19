@@ -6,7 +6,11 @@
 > `dev_docs/strategic/library-extraction-plan.md` says, today, that DI stays in Compze because "they serve Compze's
 > frameworks, and change with them".
 
-**Where it stands, 2026-12-19:** the one deep entanglement, the unit of work, is gone. Magnus agreed that it isn't DI, and
+**Moved, 2026-12-19:** DI is an fproj of its own, and Compze takes its packages at 0.69.0-alpha: see
+`dev_docs/strategic/library-extraction-plan.md`. Every blocker below was cut first, so nothing crosses between DI and
+Compze but DI's public API. The rest of this document is the analysis the move followed.
+
+**The first step:** the one deep entanglement, the unit of work, is gone. Magnus agreed that it isn't DI, and
 it moved into Compze.UnitOfWork on topic [The unit of work out of DI](cloyt:topic?id=b2318e96139e4f3697d294b098327942):
 `7845c0ca7`, with the three dead references dropped in `f55755060`, full CI passing. DI no longer uses `System.Transactions`.
 
