@@ -26,17 +26,19 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
 {
    ///<summary>Registers the engine, and its parts as the engine creates them, so that the engine exists whenever one of them does.</summary>
    internal static void RegisterWith(IComponentRegistrar registrar) =>
-      registrar.Register(Singleton.For<LocalTessagingEngine>().CreatedBy((TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures)
-                                                                            => new LocalTessagingEngine(roster, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, fatalFailures)),
+      registrar.Register(Singleton.For<TheEngineOfTheContainer>().CreatedBy(() => new TheEngineOfTheContainer()),
+                         Singleton.For<LocalTessagingEngine>().CreatedBy((TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures, TheEngineOfTheContainer theEngineOfTheContainer)
+                                                                            => new LocalTessagingEngine(roster, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, fatalFailures, theEngineOfTheContainer)),
                          Singleton.For<AdmissionOfUnitsOfWork>().CreatedBy((LocalTessagingEngine engine) => engine.Admission),
                          Singleton.For<TeventObservationDispatcher>().CreatedBy((LocalTessagingEngine engine) => engine.ObservationDispatcher));
 
-   LocalTessagingEngine(TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures)
+   LocalTessagingEngine(TessageHandlerRoster roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures, TheEngineOfTheContainer theEngineOfTheContainer)
    {
       _fatalFailures = fatalFailures;
       Admission = new AdmissionOfUnitsOfWork();
       ObservationDispatcher = new TeventObservationDispatcher(roster, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, AssertADynamicObserverMissesNothing);
       StoppingOnTheFirstFatalFailure = StopOnTheFirstFatalFailureAsync();
+      theEngineOfTheContainer.Created(this);
    }
 
    ///<summary>Admits the units of work that publish or send through the engine, and refuses them once a stop has begun.</summary>

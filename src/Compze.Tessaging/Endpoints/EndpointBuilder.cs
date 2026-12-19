@@ -383,14 +383,22 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       }
    }
 
-   ///<summary>Preserve the build error while the partial graph finishes releasing. There is no endpoint to dispose later.</summary>
+   ///<summary>Preserve the build error while the partial graph finishes releasing. There is no endpoint to dispose later. The engine, if<br/>
+   /// the container created it, stops first, as it must before its container is disposed.</summary>
    static async Task DisposeAfterFailedBuildAsync(IDependencyInjectionContainer container)
    {
       var reporter = container.Resolve<IBackgroundExceptionReporter>();
-      var cleanup = container.DisposeAsync().AsTask();
+      var cleanup = StopTheEngineIfCreatedThenDisposeAsync(container);
       await cleanup.caf(ConfigureAwaitOptions.SuppressThrowing);
       if(cleanup.Exception is {} failure) reporter.ReportException(failure.InnerExceptions.Single());
       if(cleanup.IsCanceled) reporter.ReportException(new TaskCanceledException(cleanup));
+   }
+
+   static async Task StopTheEngineIfCreatedThenDisposeAsync(IDependencyInjectionContainer container)
+   {
+      if(container.Resolve<TheEngineOfTheContainer>().IfCreated is {} engine)
+         await engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.Disposal, CancellationToken.None).caf(ConfigureAwaitOptions.SuppressThrowing);
+      await container.DisposeAsync().caf();
    }
 
    ///<summary>The endpoint <paramref name="createEndpoint"/> creates in <paramref name="container"/>, once the endpoint's type map, roster and<br/>
