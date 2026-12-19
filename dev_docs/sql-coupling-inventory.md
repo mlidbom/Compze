@@ -1,7 +1,8 @@
 # Compze.Sql in an fproj of its own: what couples it to Compze
 
 > **Done, 2026-12-19:** the SQL plumbing, the domain database declarations, their testing packages and Compze.Internals.Logging
-> are the fproj Compze.Internals, [mlidbom/Compze.Internals](https://github.com/mlidbom/Compze.Internals).
+> are the fproj Compze.Infrastructure, [mlidbom/Compze.Infrastructure](https://github.com/mlidbom/Compze.Infrastructure), named Compze.Internals until its
+> rename that evening.
 > Compze takes SQL at `CompzeInternalsSqlVersion` and Logging at `CompzeInternalsLoggingVersion`.
 > Both started at 0.75.0-alpha, the last release Compze made of them. This document records the move.
 >

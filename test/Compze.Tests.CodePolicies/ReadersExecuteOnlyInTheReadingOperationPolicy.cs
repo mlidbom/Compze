@@ -7,7 +7,7 @@ using Compze.xUnitBDD;
 namespace Compze.Tests.CodePolicies;
 
 ///<summary>Holds Compze's libraries to executing no query's reader of their own: every read goes through the reading operation of<br/>
-/// Compze.Internals.Sql.Common's connections, <c>ICompzeDbConnection.UseReader</c> and <c>UseReaderAsync</c>, in the fproj Compze.Internals,<br/>
+/// Compze.Internals.Sql.Common's connections, <c>ICompzeDbConnection.UseReader</c> and <c>UseReaderAsync</c>, in the fproj Compze.Infrastructure,<br/>
 /// which polices its own side. A statement runs through <c>UseCommand</c>, and reads nothing.</summary>
 ///<remarks>Why: the reading operation is where a query is timed until its result begins to arrive, apart from however long its caller<br/>
 /// takes to read it, such as a memory image reloading every row; a statement is timed whole. A reader executed inside <c>UseCommand</c><br/>

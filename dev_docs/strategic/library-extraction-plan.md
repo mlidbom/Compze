@@ -26,7 +26,7 @@ have released against the new one.
 | Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |
 | Compze.DependencyInjection | mlidbom/Compze.DependencyInjection | Compze.DependencyInjection, its Autofac and Microsoft adapters and their hosting adapters | as its own fproj decides |
 | Compze.TypeIdentifiers | mlidbom/Compze.TypeIdentifiers | Compze.TypeIdentifiers, its DI registration, its analyzer and code fix, the type-id interner with its SQL layers, and the interner's copies of Compze.Sql | as its own fproj decides |
-| Compze.Internals | mlidbom/Compze.Internals | Compze.Internals.Sql.Common and its SQL layers, Compze.Sql.MicrosoftSql, .MySql and .PostgreSql with their testing packages and Compze.Sql.Testing, Compze.Internals.Logging and its Serilog backend, Compze.Internals.Serialization | as its own fproj decides |
+| Compze.Infrastructure | mlidbom/Compze.Infrastructure | Compze.Internals.Sql.Common and its SQL layers, Compze.Sql.MicrosoftSql, .MySql and .PostgreSql with their testing packages and Compze.Sql.Testing, Compze.Internals.Logging and its Serilog backend, Compze.Internals.Serialization | as its own fproj decides |
 
 DevScripts' `Get-PackageIdsPublishedFromOtherRepositories` lists their packages, for the commands that reason about
 Compze's packages from nuget.org's side or the NuGet cache's.
@@ -79,12 +79,15 @@ The backends use Compze.Internals.Sql directly. The four copies of the SQL packa
 history and release tags into [mlidbom/Compze.TypeIdentifiers](https://github.com/mlidbom/Compze.TypeIdentifiers), and its own
 fproj does the rest: build, CI and publishing. Compze's "Type ids" page stays on compze.net, in the website's own `docs/`.
 
-### Compze.Internals
+### Compze.Infrastructure
 
-A new fproj, Compze.Internals, for building Compze components: Magnus, 2026-12-19, on topic
-[The meaning of Compze.Internals](cloyt:topic?id=8271c264b5fc4a2c81b6fd0a7743e072), "It is not that it is unstable, or that it
+A new fproj for building Compze components, created as Compze.Internals and renamed Compze.Infrastructure the same
+evening, because applications call some of its packages: topic
+[Internals renamed to Infrastructure?](cloyt:topic?id=e35395710cc142d7920dce4ad7d15aa8). Its Compze.Internals.* packages keep
+the label, which Magnus defined on 2026-12-19, on topic
+[The meaning of Compze.Internals](cloyt:topic?id=8271c264b5fc4a2c81b6fd0a7743e072): "It is not that it is unstable, or that it
 has only internal types. It means that the libraries are intented for building compze components", a disclaimer rather than
-a prohibition. It takes, in this order:
+a prohibition. The fproj takes, in this order:
 
 1. **Compze's SQL plumbing:** Compze.Internals.Sql.Common and its SQL layers for SQL Server, MySQL and PostgreSQL, with the thin
    Compze.Sql.MicrosoftSql, .MySql and .PostgreSql, the domain database declarations applications call, and the testing
@@ -98,12 +101,13 @@ a prohibition. It takes, in this order:
    Of the Compze.* components to be built outside Compze's fproj, Magnus: "for most that will not be possible without a
    Compze.Internals.Serialization project". It needed steps of its own first: each component's serializer of its own, the
    serializer declarations gone, a public `ICompzeSerializer`, and specifications on that alone. Compze released it a last
-   time at 0.77.0-alpha, and takes it at that version, `CompzeInternalsSerializationVersion`, until Compze.Internals
+   time at 0.77.0-alpha, and takes it at that version, `CompzeInternalsSerializationVersion`, until Compze.Infrastructure
    releases it in a version line of its own, Serialization, above 0.77.0-alpha.
 
 Compze last released them at 0.75.0-alpha. It takes the eleven SQL packages at `CompzeInternalsSqlVersion`
 and the two Logging packages at `CompzeInternalsLoggingVersion`. `C-Export-ProjectsWithHistory` copied the
-15 sprojs, with their history and release tags, into [mlidbom/Compze.Internals](https://github.com/mlidbom/Compze.Internals),
+15 sprojs, with their history and release tags, into mlidbom/Compze.Internals, now
+[mlidbom/Compze.Infrastructure](https://github.com/mlidbom/Compze.Infrastructure),
 on Magnus's go on topic [Go to create mlidbom/Compze.Internals and move Compze's SQL code into it?](cloyt:topic?id=1a8ad0033d2a4a56b3c3a93d1d9f668d),
 and its own fproj does the rest: build, CI and publishing.
 
@@ -112,9 +116,10 @@ and its own fproj does the rest: build, CI and publishing.
 - **Compze.Internals.SystemBX:** Compze's own small conveniences that the BCL lacks. It grows with Compze's daily work, so
   it stays with it (Magnus: "our kitchen sink missing BCL convenience methods project"). A library that moves out takes
   copies of the few helpers it uses.
-- **Compze.UnitOfWork:** it serves Compze's frameworks, and changes with them. Compze's SQL plumbing,
-  Compze.Internals.Logging and serialization stayed under this heading until they were decided to move: see
-  "Compze.Internals".
+- **Compze's SQL plumbing, Compze.Internals.Logging and serialization** stayed under this heading until they were decided
+  to move: see "Compze.Infrastructure". So does **Compze.UnitOfWork,** for now: Magnus agreed on 2026-12-19 that it moves
+  to Compze.Infrastructure, with Compze's transaction helpers in a package of their own beneath it, after the rename:
+  topic [Compze.UnitOfWork and the transaction helpers move into Compze.Infrastructure](cloyt:topic?id=89a776fd48414a738888d87c15aa89e8).
 
 ## How a move is made
 
