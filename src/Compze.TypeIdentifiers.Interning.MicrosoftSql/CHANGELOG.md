@@ -4,6 +4,10 @@ All notable changes to Compze.TypeIdentifiers.Interning.MicrosoftSql will be doc
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.69.1-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.69.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
