@@ -1,6 +1,6 @@
 ---
 name: type-identifiers-are-their-own-fproj
-description: "The type identifiers are their own fproj since 2026-12-19, at mlidbom/Compze.TypeIdentifiers: the core with its analyzer, its DI sproj, the interner with its SQL layers and its copies of Compze.Sql; Compze takes their packages at CompzeTypeIdentifiersVersion (0.70.0-alpha); the Type ids page stayed on Compze's website"
+description: "The type identifiers are their own fproj since 2026-12-19, at mlidbom/Compze.TypeIdentifiers: the core with its analyzer, its DI sproj, and the interner with its SQL layers, renamed Compze.Internals.TypeIdentifiers.Interning.* since Compze 0.77.0-alpha; Compze takes them at three version properties; the Type ids page stayed on Compze's website"
 metadata:
   type: project
 ---
@@ -16,12 +16,16 @@ them, with their specifications, history and release tags, into mlidbom/Compze.T
 independent fproj". The couplings were cut first, in Compze, and released as 0.70.0-alpha.
 
 **How to apply, from Compze's side:**
-- **Compze takes the family's packages at one explicit version,** `CompzeTypeIdentifiersVersion` in
-  `CompzePackagesFromOtherRepositories.props`: 0.70.0-alpha, the last release Compze made of them. Adopting a newer
-  release of the family is a Compze change.
-- **Compze hosts the interner's database:** Compze.Sql.MicrosoftSql, .MySql and .PostgreSql implement and register the
-  interner's `IMsSqlTypeIdInternerDatabase`, `IMySqlTypeIdInternerDatabase` and `IPgSqlTypeIdInternerDatabase`; the
-  interner never takes part in the domain's transactions.
+- **Compze takes the family's packages at three explicit versions** in `CompzePackagesFromOtherRepositories.props`:
+  `CompzeTypeIdentifiersVersion` for the core, `CompzeTypeIdentifiersDependencyInjectionVersion` and
+  `CompzeTypeIdentifiersInterningVersion`. Adopting a newer release is a Compze change.
+- **Since Compze 0.77.0-alpha (2026-12-19) the interner is Compze.Internals.TypeIdentifiers.Interning,** with .MicrosoftSql,
+  .MySql and .PostgreSql, built on Compze.Internals.Sql; its own copies of Compze.Sql (Compze.TypeIdentifiers.Sql.*) are
+  gone. Compze's registrars register it on the domain database with `MsSqlTypeIdInterner()`, `MySqlTypeIdInterner()` and
+  `PgSqlTypeIdInterner()`, from `Compze.Internals.TypeIdentifiers.Interning.<server>.Wiring`.
+- **The core and the interner move together:** the core grants the interner internal access by its assembly's name, so
+  core 0.70.2-alpha came with interning 0.71.0-alpha, and a consumer that pins the core raises it with the interner
+  (topic a3422b06106248fba32a77b20346d69d).
 - **The analyzer reaches Compze's projects through the package,** also transitively, as it does a consumer's.
 - **The "Type ids" page stayed on compze.net,** in the website's own `src/Websites/Website/docs/`.
 - **Work on the family belongs to its fproj.** A bug or a wish found from Compze goes to its head, never a change to the
