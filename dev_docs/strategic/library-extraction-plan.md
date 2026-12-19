@@ -75,13 +75,23 @@ until it moves to a release of the type identifiers' own fproj. `C-Export-Projec
 history and release tags into [mlidbom/Compze.TypeIdentifiers](https://github.com/mlidbom/Compze.TypeIdentifiers), and its own
 fproj does the rest: build, CI and publishing. Compze's "Type ids" page stays on compze.net, in the website's own `docs/`.
 
+### Compze.Sql, moving
+
+Compze.Sql moves to a repository of its own: Compze.Sql.Common, its SQL layers for SQL Server, MySQL and PostgreSQL, and their
+testing packages. Magnus decided on topic [Move Compze.Sql out now, or keep it in Compze?](cloyt:topic?id=a1f64d4566d448f6b6b91e16204b414f),
+2026-12-19: "Getting Sql out is also required for any significant further splitting". Unlike the others, it is not for
+general use: it is public "specifically for implementing storage for Compze components", so that the tevent store, the memory
+image state store and the document db can move out too. `dev_docs/sql-coupling-inventory.md` is the mapping, with what is
+done: Compze.Sql no longer uses Compze, and Compze's SQL backends use its public API only. The repository, Compze's last
+release of its packages, the export and the switch to packages are still ahead.
+
 ## What stays in Compze
 
 - **Compze.Internals.SystemBX:** Compze's own small conveniences that the BCL lacks. It grows with Compze's daily work, so
   it stays with it (Magnus: "our kitchen sink missing BCL convenience methods project"). A library that moves out takes
   copies of the few helpers it uses.
-- **Compze.Internals.Logging, Compze.UnitOfWork, Compze's SQL plumbing and serialization:** they serve Compze's
-  frameworks, and change with them.
+- **Compze.Internals.Logging, Compze.UnitOfWork and serialization:** they serve Compze's frameworks, and change with them.
+  Compze's SQL plumbing stayed under this heading until it was decided to move: see "Compze.Sql, moving".
 
 ## How a move is made
 

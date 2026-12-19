@@ -6,8 +6,10 @@ namespace Compze.Sql.Common.Commands;
 
 public static class DbCommandBX
 {
-   ///<summary>Lets specifications hold a selected SQL statement on the database server. The listener name, event name
-   /// and <see cref="DbCommand"/> payload are internal to Compze's specifications and carry no compatibility guarantee.</summary>
+   ///<summary>Lets specifications follow, fail or hold a selected SQL statement on the database server: each command whose SQL<br/>
+   /// <see cref="SetCommandText{TCommand}"/> sets is written to it, as the <see cref="DbCommand"/> of a <c>CommandTextAssigned</c> event.<br/>
+   /// Compze's specifications, in Compze's repository, use it, and so do Compze.Sql's own: renaming the listener or the event, or<br/>
+   /// writing something else, breaks them.</summary>
    static readonly DiagnosticListener SpecificationCommands = new("Compze.Sql.Specifications");
    const string CommandTextAssigned = "CommandTextAssigned";
 

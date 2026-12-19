@@ -33,6 +33,44 @@ Magnus's decisions, each on a topic of its own, 2026-12-19:
   topic [Compze.Sql blocker: the configuration interface only it reads](cloyt:topic?id=707703987f924900b78a5d699a96a8bc).
   Done in `c9170d6f2`.
 
+## Where the move stands, 2026-12-19
+
+**Compze.Sql uses nothing of Compze's but its own sprojs and other fprojs' packages, and Compze's backends use only its public
+API.** What is left is the move itself: the repository, a last release of the packages from Compze, the export and the switch
+to packages. All on branch `extracting-compze-sql`:
+
+- **Configuration,** `c9170d6f2`: the declarations by a connection string's name read .NET's `IConfiguration`;
+  `IConfigurationParameterProvider` is gone.
+- **The durable-resource registry,** `47f91629f`: dropped. The memory image state store's files catch .NET's refusal and
+  name their folder and `AcceptingNonAtomicCommitsWithADatabase()` themselves.
+- **Warnings,** `7494debea`: Compze.Sql writes through the static `Compze.Sql.Common.SqlWarnings.WriteTo`, which each of the
+  12 backends points at Compze's log as it registers.
+- **SystemBX,** `28ee34d7c`: Compze.Sql has copies of the helpers it used, under `Compze.Sql.Common._private.SystemBX`;
+  `IThrowOnReentrancyAsyncLock`, which only it used, moved into it with its specifications.
+- **The backends' API,** `d726eaf77`, `b53ae1262`, `1416c6536`: the 35 types are public, in namespaces by what they hold,
+  `.Connections`, `.Commands`, `.Schema`, `.ProcessLocks`, `.TestPools` and `.Wiring`; the plumbing members stay internal;
+  members nothing used were removed rather than published; the grants to the backends are gone.
+- **READMEs,** `e1e439a65`: for implementing storage for Compze components.
+- **Specifications,** `d0c059289`: Compze.Sql.InternalSpecifications runs on Compze.Sql's own testing packages, DbPool, DI
+  and xUnit, with test infrastructure of its own, copied where Compze's had what it needed.
+
+Checked: the build has no warnings; the code policies and Compze.Sql's specifications pass locally on the three servers.
+Locally during the work, Compze.Tests.Integration and the Tessaging specifications passed on the three servers, but for one
+memory image specification that flakes under load, on topic
+[Flaky: a memory image disposed while its unit of work commits, under load](cloyt:topic?id=f7a0c49a25a14f99a277d30869ae73f0).
+CI run 50510635085, over TCP on Linux, all three servers and the Release build, passed on `1416c6536`.
+
+What still couples the two, and stays:
+
+- **Compze's specifications follow Compze.Sql's commands** through the `DiagnosticListener` named `Compze.Sql.Specifications`,
+  whose `CommandTextAssigned` event `Compze.Sql.Common.Commands.DbCommandBX.SetCommandText` writes with the command:
+  Compze.Tests.Infrastructure's `ServerDatabaseCommandBlocker`, `InjectedDatabaseCommandFailure` and
+  `ConnectionOfADatabaseCommand`. Across fprojs, renaming the listener or the event, or writing something else, breaks them
+  at their next take of Compze.Sql's packages. `DbCommandBX`'s documentation of the listener says so.
+- **Black-box specifications of the backends' API** exist only as Compze's integration tests: see "Specifications" below.
+  They don't hold the move up: the interner and DI moved with their own specifications only, and Compze's suite runs over
+  every release of Compze.Sql that Compze takes.
+
 Terms used here:
 
 - **Compze.Sql:** the eight sprojs named `Compze.Sql.*` under `src`, and Compze.Sql.InternalSpecifications.
@@ -146,9 +184,11 @@ at exact versions. So the ways out are:
 
 ## Specifications
 
-- **Compze.Sql.InternalSpecifications** tests the internals, on Compze.Tests.Infrastructure's matrix (`TestEnv.SqlLayer`,
-  `CurrentTestsDbPoolIfNotCloneContainer`) and Compze.Internals.Testing. In a new fproj it runs on DbPool directly, as the
-  interner's specifications have since `0bc490135`, with CI for the three database servers.
+- **Compze.Sql.InternalSpecifications** tested the internals on Compze.Tests.Infrastructure's matrix (`TestEnv.SqlLayer`,
+  `CurrentTestsDbPoolIfNotCloneContainer`) and Compze.Internals.Testing. Since `d0c059289` it runs on Compze.Sql's testing
+  packages and DbPool directly, as the interner's specifications have since `0bc490135`. While it lives in Compze's
+  repository, its `EachSqlLayerTheoryAttribute` reads Compze's combinations file. `EveryThreadPoolThreadHeldNamespacePolicy`
+  counts its copy of `EveryThreadPoolThreadHeld`.
 - **Much of what Compze.Sql promises is specified only through Compze's integration tests:** among others
   `WithOneConnectionPerDatabase`, `WithEveryThreadPoolThreadHeld`, `ProductionSchemaCreation` and the memory image state
   store's and endpoint hand-over's tests in Compze.Tests.Integration. They stay in Compze. A release of Compze.Sql would be
@@ -189,12 +229,13 @@ whatever they need into Compze.Sql; a published API is what makes both sides set
 
 ## What would need to change
 
-1. **In Compze, before the move:**
-   - A home for `DurableResourcesOfTransactions` that both Compze.Sql and the memory image state store reach.
-   - Copies of the 12 other SystemBX members; the log lines dropped or given a seam; the declaration by a connection
-     string's name kept in Compze, or `IConfigurationParameterProvider` moved upstream.
-   - The 77 internal members the backends use made a public API, named and documented as one, and the InternalsVisibleTo
-     grants to the backends removed.
+1. **In Compze, before the move:** done, as "Where the move stands" says, but for black-box specifications of the backends'
+   API, which can follow in the new fproj.
+   - ~~A home for `DurableResourcesOfTransactions` that both Compze.Sql and the memory image state store reach.~~ Dropped.
+   - ~~Copies of the 12 other SystemBX members; the log lines dropped or given a seam; the declaration by a connection
+     string's name kept in Compze, or `IConfigurationParameterProvider` moved upstream.~~ Copies; `SqlWarnings`; `IConfiguration`.
+   - ~~The 77 internal members the backends use made a public API, named and documented as one, and the InternalsVisibleTo
+     grants to the backends removed.~~
    - Black-box specifications of that API, on DbPool directly, in place of what Compze's integration tests cover today.
 2. **`C-Export-ProjectsWithHistory`** of the eight sprojs and the specifications.
 3. **The new repository:** build, CI with the three database servers, publishing, catalog, code policies; its first release.
