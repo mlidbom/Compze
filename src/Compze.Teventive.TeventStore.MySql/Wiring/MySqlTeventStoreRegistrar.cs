@@ -4,14 +4,18 @@ using Compze.Internals.Sql.MySql.Connections;
 using Compze.Internals.Sql.MySql.Schema;
 using Compze.Internals.Sql.MySql.Wiring;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
+using Compze.Teventive.TeventStore.MySql._private;
 using Compze.TypeIdentifiers.Interning;
 using Layer = Compze.Teventive.TeventStore.MySql._private.MySqlTeventStoreSqlLayer;
-using Compze.Teventive.TeventStore.MySql._private;
 
 namespace Compze.Teventive.TeventStore.MySql.Wiring;
 
+///<summary>Registers the MySQL backend for the tevent store.</summary>
 public static class MySqlTeventStoreRegistrar
 {
+   ///<summary>Contributes the tevent store's tables to the domain database's schema.<br/>
+   /// Declare the database first with <c>MySqlDomainDatabaseRegistrar.MySqlDomainDatabase</c>.<br/>
+   /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
    public static IComponentRegistrar MySqlTeventStoreSqlLayer(this IComponentRegistrar registrar) =>
       registrar.MySqlTypeIdInternerOnTheDomainDatabase()
                .MySqlSchemaContribution(Layer.SchemaCreationSql)

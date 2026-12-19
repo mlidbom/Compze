@@ -7,13 +7,17 @@ using Compze.Internals.Sql.MicrosoftSql.Schema;
 using Compze.Internals.Sql.MicrosoftSql.Wiring;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;
-using Compze.TypeIdentifiers.Interning;
 using Compze.Tessaging.MicrosoftSql._private;
+using Compze.TypeIdentifiers.Interning;
 
 namespace Compze.Tessaging.MicrosoftSql.Wiring;
 
+///<summary>Registers the SQL Server backend for Tessaging.</summary>
 public static class MsSqlTessagingRegistrar
 {
+   ///<summary>Contributes the inbox, outbox, peer registry and endpoint catalog tables to the domain database's schema.<br/>
+   /// Declare the database first with <c>MsSqlDomainDatabaseRegistrar.MsSqlDomainDatabase</c>.<br/>
+   /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
    public static IComponentRegistrar MsSqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
       registrar.MsSqlTypeIdInternerOnTheDomainDatabase()
                .MsSqlDatabaseProcessLocks()

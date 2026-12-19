@@ -1,8 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
    <PropertyGroup>
       <Nullable>enable</Nullable>
-      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
-      <NoWarn>CS1591</NoWarn>
       <Description>MySQL backend for the Compze document database: a MySQL IDocumentDbSqlLayer implementation for Compze.DocumentDb.</Description>
       <PackageTags>compze;document-database;persistence;mysql</PackageTags>
    </PropertyGroup>

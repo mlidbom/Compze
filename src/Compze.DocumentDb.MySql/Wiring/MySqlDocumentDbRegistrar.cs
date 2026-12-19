@@ -1,15 +1,21 @@
-using Compze.DocumentDb._internal.SqlLayer;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
+using Compze.DocumentDb.Wiring;
+using Compze.DocumentDb._internal.SqlLayer;
 using Compze.Internals.Sql.MySql.Connections;
 using Compze.Internals.Sql.MySql.Schema;
 using Compze.Internals.Sql.MySql.Wiring;
+using Compze.TypeIdentifiers.Interning;
 using Layer = Compze.DocumentDb.MySql._private.MySqlDocumentDbSqlLayer;
 
 namespace Compze.DocumentDb.MySql.Wiring;
 
+///<summary>Registers the MySQL backend for the document db composed by <see cref="DocumentDbRegistrar.DocumentDb"/>.</summary>
 public static class MySqlDocumentDbRegistrar
 {
+   ///<summary>Contributes the document table to the domain database's schema.<br/>
+   /// Declare the database first with <c>MySqlDomainDatabaseRegistrar.MySqlDomainDatabase</c>.<br/>
+   /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
    public static IComponentRegistrar MySqlDocumentDbSqlLayer(this IComponentRegistrar registrar) =>
       registrar.MySqlTypeIdInternerOnTheDomainDatabase()
                .MySqlSchemaContribution(Layer.SchemaCreationSql)

@@ -4,14 +4,18 @@ using Compze.Internals.Sql.MicrosoftSql.Connections;
 using Compze.Internals.Sql.MicrosoftSql.Schema;
 using Compze.Internals.Sql.MicrosoftSql.Wiring;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
+using Compze.Teventive.TeventStore.MicrosoftSql._private;
 using Compze.TypeIdentifiers.Interning;
 using Layer = Compze.Teventive.TeventStore.MicrosoftSql._private.MsSqlTeventStoreSqlLayer;
-using Compze.Teventive.TeventStore.MicrosoftSql._private;
 
 namespace Compze.Teventive.TeventStore.MicrosoftSql.Wiring;
 
+///<summary>Registers the SQL Server backend for the tevent store.</summary>
 public static class MsSqlTeventStoreRegistrar
 {
+   ///<summary>Contributes the tevent store's tables to the domain database's schema.<br/>
+   /// Declare the database first with <c>MsSqlDomainDatabaseRegistrar.MsSqlDomainDatabase</c>.<br/>
+   /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
    public static IComponentRegistrar MsSqlTeventStoreSqlLayer(this IComponentRegistrar registrar) =>
       registrar.MsSqlTypeIdInternerOnTheDomainDatabase()
                .MsSqlSchemaContribution(Layer.SchemaCreationSql)

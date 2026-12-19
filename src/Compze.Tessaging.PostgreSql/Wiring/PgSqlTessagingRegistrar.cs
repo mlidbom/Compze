@@ -7,13 +7,17 @@ using Compze.Internals.Sql.PostgreSql.Schema;
 using Compze.Internals.Sql.PostgreSql.Wiring;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;
-using Compze.TypeIdentifiers.Interning;
 using Compze.Tessaging.PostgreSql._private;
+using Compze.TypeIdentifiers.Interning;
 
 namespace Compze.Tessaging.PostgreSql.Wiring;
 
+///<summary>Registers the PostgreSQL backend for Tessaging.</summary>
 public static class PgSqlTessagingRegistrar
 {
+   ///<summary>Contributes the inbox, outbox, peer registry and endpoint catalog tables to the domain database's schema.<br/>
+   /// Declare the database first with <c>PgSqlDomainDatabaseRegistrar.PgSqlDomainDatabase</c>.<br/>
+   /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
    public static IComponentRegistrar PgSqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
       registrar.PgSqlTypeIdInternerOnTheDomainDatabase()
                .PgSqlDatabaseProcessLocks()
