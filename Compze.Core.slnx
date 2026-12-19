@@ -101,10 +101,10 @@
    <Folder Name="/Compze.Internals/">
       <Project Path="src/Compze.Internals.Testing/Compze.Internals.Testing.csproj" />
    </Folder>
-   <Folder Name="/Compze.Internals/Serialization/">
+   <Folder Name="/Compze.Serialization/">
       <Project Path="src/Compze.Serialization.Testing/Compze.Serialization.Testing.csproj" />
    </Folder>
-   <Folder Name="/Compze.Internals/Serialization/Specifications/">
+   <Folder Name="/Compze.Serialization/Specifications/">
       <Project Path="test/Compze.Serialization.Testing.Specifications/Compze.Serialization.Testing.Specifications.csproj" />
       <Project Path="test/Compze.StoredFormats.Specifications/Compze.StoredFormats.Specifications.csproj" />
    </Folder>
