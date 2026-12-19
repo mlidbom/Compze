@@ -4,6 +4,12 @@ All notable changes to Compze.Abstractions will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.76.0-alpha
+
+- **Breaking: `RemovedMembersAttribute` moved to Compze.Internals.Serialization,** in the namespace
+  `Compze.Internals.Serialization`, with the serializer that honours it. Change your `using Compze.Abstractions.Serialization;`
+  to `using Compze.Internals.Serialization;`.
+
 ## 0.75.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

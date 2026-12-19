@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.76.0-alpha
+
+- **Breaking: the store serializes its snapshots with nothing declared.** Delete `SystemTextJsonTaggregateSnapshotSerializer()`
+  from your container's composition: it is gone.
+
 ## 0.75.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

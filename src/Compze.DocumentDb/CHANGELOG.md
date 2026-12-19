@@ -4,6 +4,11 @@ All notable changes to Compze.DocumentDb will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.76.0-alpha
+
+- **Breaking: the document db serializes its documents with nothing declared.** Delete `SystemTextJsonDocumentDbSerializer()`
+  from your container's composition: it is gone.
+
 ## 0.75.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

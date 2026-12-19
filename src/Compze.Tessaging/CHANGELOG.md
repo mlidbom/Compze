@@ -4,6 +4,19 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.76.0-alpha
+
+- **Breaking: an endpoint and a pure Typermedia client no longer declare a serializer.** They write and read what they
+  send and keep with Compze's serializer, with nothing declared. Delete `SystemTextJsonSerializer()` from your endpoints'
+  environments and from your pure clients' builds. `EndpointBuilder.Serializer(...)` and
+  `TypermediaClientBuilder.ConfigureSerializer(...)` are gone, and so is the reference to Compze.Serialization.SystemTextJson
+  that the declaration needed.
+- **Breaking: an endpoint or a pure Typermedia client no longer maps Compze.Teventive's types by itself.** Its serializer's
+  registration did, which no longer exists. A taggregate store maps them, so an endpoint with one needs nothing more. One
+  without, or a pure client, that receives values holding them, such as a resource holding a taggregate's tevents, declares
+  them: `RequireMappedTypesFromAssemblyContaining<ITaggregateTevent>()`. Otherwise reading such a value fails with
+  "No type mapping found", naming the type id.
+
 ## 0.75.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

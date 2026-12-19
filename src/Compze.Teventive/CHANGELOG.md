@@ -4,6 +4,12 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.76.0-alpha
+
+- **A taggregate store requires the type mappings of Compze.Teventive's own types,** which its tevents hold wherever they are
+  kept or published to other endpoints. An endpoint used to get them from its serializer's registration, which no longer
+  exists. Requires Compze.TypeIdentifiers.DependencyInjection.
+
 ## 0.75.0-alpha
 
 - `TaggregateStores.ITaggregateStoreUpdater` now explains how to start a Compze unit of work when a caller supplies its
