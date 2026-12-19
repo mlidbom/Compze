@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+   <!-- review-naming: Compze.UnitOfWork, the package and its root namespace, proposed on the topic "The unit of work out of DI". -->
    <PropertyGroup>
       <Nullable>enable</Nullable>
       <Description>Compze's unit of work: one dependency injection scope paired with one System.Transactions transaction, begun and completed together, so the work either commits as a whole or rolls back as a whole.</Description>

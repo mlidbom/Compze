@@ -15,7 +15,10 @@ public static class IScopeResolverCE
       ///<remarks>For a runner that must refuse before its work's end, such as before it commits a transaction: call it within<br/>
       /// the work that <see cref="IScopeFactoryCE"/>'s <c>ExecuteInIsolatedScope</c> runs, which ends the scope correctly after a refusal.<br/>
       /// <c>ExecuteInIsolatedScope</c> seals the scope itself when the work returns, and a refusal names the runner that sealed it first.</remarks>
-      public void SealForSynchronousDisposal(string asynchronousRunner) =>
+      public void SealForSynchronousDisposal(string asynchronousRunner)
+      {
+         //review-naming: SealForSynchronousDisposal and its asynchronousRunner, public since the unit of work left this package.
          @this.Resolve<DisposalRequirements>().SealForSynchronousDisposal(asynchronousRunner);
+      }
    }
 }

@@ -7,6 +7,8 @@ namespace Compze.UnitOfWork;
 // ReSharper disable once InconsistentNaming extension classes are named {TypeName}CE after the type they extend; here that type is the interface IDependencyInjectionContainer
 public static class IDependencyInjectionContainerUnitOfWorkRunner
 {
+   //review-naming: named after IScopeFactoryUnitOfWorkRunner, whose runners it forwards to. By the {TypeName}CE convention it would be
+   //   IDependencyInjectionContainerCE, which Compze.DependencyInjection already has.
    extension(IDependencyInjectionContainer @this)
    {
       ///<summary>Runs <paramref name="function"/> as its own unit of work, in a scope of this container: see
