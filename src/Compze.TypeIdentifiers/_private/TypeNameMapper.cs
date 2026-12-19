@@ -1,4 +1,4 @@
-using Compze.Internals.SystemBX.ReflectionBX;
+using Compze.TypeIdentifiers._private.SystemBX.ReflectionBX;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;

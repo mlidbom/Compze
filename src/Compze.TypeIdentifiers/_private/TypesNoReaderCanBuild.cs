@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using Compze.Internals.SystemBX.ReflectionBX;
+using Compze.TypeIdentifiers._private.SystemBX.ReflectionBX;
 
 namespace Compze.TypeIdentifiers._private;
 
