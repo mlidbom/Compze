@@ -1,11 +1,7 @@
 using System.Collections;
 using System.Text.Json.Serialization;
 using Compze.Abstractions.Serialization._internal;
-using Compze.Abstractions;
-using Compze.Contracts;
 using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers._internal;
-using static Compze.Contracts.Contract;
 
 namespace Compze.Serialization.SystemTextJson._private;
 
@@ -17,7 +13,6 @@ namespace Compze.Serialization.SystemTextJson._private;
 sealed class TypesTheTypeMapLists
 {
    readonly ITypeMap _typeMap;
-   readonly ITypeMapListingItsMappedTypes _listing;
    readonly Type[] _typesThatCanBeWrittenWithTheirTypeId;
    readonly HashSet<Type> _listed;
    readonly Type[] _typesWrittenAsNoObject;
@@ -25,10 +20,7 @@ sealed class TypesTheTypeMapLists
    internal TypesTheTypeMapLists(ITypeMap typeMap)
    {
       _typeMap = typeMap;
-      var listing = typeMap as ITypeMapListingItsMappedTypes;
-      State.Assert(listing != null, $"The type map, a {typeMap.GetType().FullName}, can't list the types it maps, which System.Text.Json's polymorphism needs.");
-      _listing = listing;
-      var valueTypes = _listing.TypesMappedToAGuidOfTheirOwn.Concat(_listing.TypesOfTheAssembliesDeclaredStableNamed)
+      var valueTypes = typeMap.TypesMappedToAGuidOfTheirOwn.Concat(typeMap.TypesOfTheAssembliesDeclaredStableNamed)
                                .Where(it => it is { IsAbstract: false, IsInterface: false, ContainsGenericParameters: false } && typeMap.TryGetId(it, out _))
                                .ToLookup(IsWrittenAsNoObject);
       _typesThatCanBeWrittenWithTheirTypeId = [..valueTypes[false]];
@@ -40,7 +32,7 @@ sealed class TypesTheTypeMapLists
    internal bool Lists(Type type) => _listed.Contains(type);
 
    ///<summary>Each listed type, other than <paramref name="declaredType"/> itself, that a value declared as <paramref name="declaredType"/> can have.</summary>
-   internal Type[] AssignableTo(Type declaredType) => _typesThatCanBeWrittenWithTheirTypeId.Where(it => it != declaredType && declaredType.IsAssignableFrom(it)).ToArray();
+   internal Type[] AssignableTo(Type declaredType) => [.._typesThatCanBeWrittenWithTheirTypeId.Where(it => it != declaredType && declaredType.IsAssignableFrom(it))];
 
    internal string TypeIdOf(Type type) => _typeMap.GetId(type).CanonicalString;
 
@@ -51,8 +43,8 @@ sealed class TypesTheTypeMapLists
    /// Nor when one of the types it identifies is written as no object, but as a collection or through a converter of its own: that one is<br/>
    /// written wrapped beside its <c>$type</c>, which System.Text.Json's polymorphism doesn't do.</remarks>
    internal bool ListsTheTypesOfEveryValueDeclaredAs(Type declaredType) =>
-      !_listing.KeepsTheNameOf(declaredType)
-   && !_listing.OpenGenericTypesMappedToAGuidOfTheirOwn.Any(it => SomeConstructionOf(it, declaredType))
+      !_typeMap.KeepsTheNameOf(declaredType)
+   && !_typeMap.OpenGenericTypesMappedToAGuidOfTheirOwn.Any(it => SomeConstructionOf(it, declaredType))
    && !_typesWrittenAsNoObject.Any(declaredType.IsAssignableFrom)
    && AssignableTo(declaredType).Length > 0;
 

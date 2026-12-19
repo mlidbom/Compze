@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Compze.Threading.ResourceAccess;
-using Compze.TypeIdentifiers._internal;
 
 namespace Compze.TypeIdentifiers._private;
 
@@ -15,7 +14,7 @@ namespace Compze.TypeIdentifiers._private;
 /// A map answers from its <see cref="TypeMapContent"/> alone, so one map serves every container whose declarations come to equal content:
 /// <see cref="WithContent"/> is the only way to get one.
 /// </remarks>
-sealed class TypeMap : ITypeMapListingItsMappedTypes
+sealed class TypeMap : ITypeMap
 {
    static readonly IThreadShared<List<WeakReference<TypeMap>>> InUse = IThreadShared.New(new List<WeakReference<TypeMap>>());
 
