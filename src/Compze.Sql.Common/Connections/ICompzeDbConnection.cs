@@ -115,6 +115,4 @@ public interface ICompzeDbConnection<out TCommand, out TReader>
    async Task<int> ExecuteNonQueryAsync(string commandText) => await UseCommandAsync(async command => await command.ExecuteNonQueryAsync(commandText).caf()).caf();
 
    object? ExecuteScalar(string commandText) => UseCommand(command => command.ExecuteScalar(commandText));
-
-   async Task<object?> ExecuteScalarAsync(string commandText) => await UseCommandAsync(async command => await command.SetCommandText(commandText).ExecuteScalarAsync().caf()).caf();
 }

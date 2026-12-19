@@ -65,9 +65,6 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
 
    const string ReadTheHolderSql = $"SELECT {Holders.Holder} FROM {Holders.TableName} WHERE {Holders.LockName} = @{Holders.LockName}";
 
-   public IDatabaseProcessLockHold? TryTake(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld) =>
-      TryTake(lockName, purpose, waitTimeout, onLostWhileHeld, onTaken: null);
-
    public IDatabaseProcessLockHold? TryTake(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<DbConnection>? onTaken)
    {
       DatabaseProcessLockHolder.AssertIsALockName(lockName);

@@ -19,15 +19,13 @@ public interface IDatabaseProcessLocks
    /// this process as its holder, and returns the hold, whose disposal releases it: or returns null if another holder still holds it when<br/>
    /// <paramref name="waitTimeout"/> has passed. <see cref="WaitTimeout.Zero"/> gives an immediate answer.<br/>
    /// <paramref name="onLostWhileHeld"/> reports the one way a held lock can be lost without being released: the database session<br/>
-   /// holding it dying under a live holder, as when the database becomes unreachable from this process. Another process may then take it.</summary>
+   /// holding it dying under a live holder, as when the database becomes unreachable from this process. Another process may then take it.<br/>
+   /// <paramref name="onTaken"/>, if given, runs on the same live session before the hold is handed out: a new holder can therefore<br/>
+   /// publish its ownership in the order the server grants the lock.</summary>
    ///<remarks>Takes no part in an ambient transaction: the lock is its own act.</remarks>
-   IDatabaseProcessLockHold? TryTake(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld);
-
-   ///<summary>As <see cref="TryTake(string,string,WaitTimeout,Action{Exception})"/>, running <paramref name="onTaken"/> on the same live session
-   /// before handing out the hold. A new holder can therefore publish its ownership in the order the server grants the lock.</summary>
    IDatabaseProcessLockHold? TryTake(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld, Action<DbConnection>? onTaken);
 
-   ///<summary>As <see cref="TryTake(string,string,WaitTimeout,Action{Exception})"/>, holding no thread while it waits.</summary>
+   ///<summary>As <see cref="TryTake"/>, holding no thread while it waits.</summary>
    Task<IDatabaseProcessLockHold?> TryTakeAsync(string lockName, string purpose, WaitTimeout waitTimeout, Action<Exception> onLostWhileHeld);
 
    ///<summary>As <see cref="TryTakeAsync"/>, asking the lock's holder to let go of it, should another hold it: while it waits, it holds the<br/>

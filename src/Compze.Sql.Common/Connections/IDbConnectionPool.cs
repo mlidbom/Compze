@@ -22,26 +22,11 @@ public interface IDbConnectionPool<out TConnection, out TCommand, out TReader>
    object? ExecuteScalar(string commandText) =>
       UseConnection(connection => connection.ExecuteScalar(commandText));
 
-   int ExecuteNonQuery(string commandText, CancellationToken cancellationToken) =>
-      ExecuteCommand(commandText, command => command.ExecuteNonQuery(), cancellationToken);
-
-   object? ExecuteScalar(string commandText, CancellationToken cancellationToken) =>
-      ExecuteCommand(commandText, command => command.ExecuteScalar(), cancellationToken);
-
    ///<summary>Whether the driver reports that its executing command was interrupted by <see cref="DbCommand.Cancel"/>.</summary>
    protected bool IsCommandCancellation(DbException failure) => false;
 
    ///<summary>Whether the driver reports an interrupted command as this particular <see cref="InvalidOperationException"/>.</summary>
    protected bool IsCommandCancellation(InvalidOperationException failure) => false;
-
-   private TResult ExecuteCommand<TResult>(string commandText, Func<TCommand, TResult> execute, CancellationToken cancellationToken) =>
-      UseCommand(command =>
-      {
-#pragma warning disable CA2100 //review: Where Compze's sql layers run SQL with a cancellation token. Compze's sql layers build their SQL from schema constants, integers they format and names asserted to be identifiers: every value is a parameter.
-         command.CommandText = commandText;
-#pragma warning restore CA2100
-         return execute(command);
-      }, cancellationToken);
 
    ///<summary>As <see cref="IDbConnectionPool{TConnection,TCommand,TReader}.UseCommand{TResult}(Func{TCommand,TResult})"/>, interrupting the command that <paramref name="action"/> executes<br/>
    /// once <paramref name="cancellationToken"/> is cancelled, with <see cref="DbCommand.Cancel"/>: it then throws an<br/>
@@ -95,11 +80,6 @@ public interface IDbConnectionPool<out TConnection, out TCommand, out TReader>
    /// reads it.</summary>
    void UseReader(Action<TCommand> prepare, Action<TReader> read, CancellationToken cancellationToken = default) =>
       UseReader(prepare, read.ToFunc(), cancellationToken);
-
-   ///<summary><see cref="ICompzeDbConnection{TCommand,TReader}.UseReaderAsync{TResult}(Func{TCommand,Task},Func{TReader,Task{TResult}},CancellationToken)"/>,<br/>
-   /// on a connection of the pool's.</summary>
-   async Task<TResult> UseReaderAsync<TResult>(Func<TCommand, Task> prepareAsync, Func<TReader, Task<TResult>> read, CancellationToken cancellationToken = default) =>
-      await UseConnectionAsync(async connection => await connection.UseReaderAsync(prepareAsync, read, cancellationToken).caf(), cancellationToken).caf();
 
    ///<summary><see cref="ICompzeDbConnection{TCommand,TReader}.UseReaderAsync{TResult}(Action{TCommand},Func{TReader,Task{TResult}},CancellationToken)"/>,<br/>
    /// on a connection of the pool's.</summary>

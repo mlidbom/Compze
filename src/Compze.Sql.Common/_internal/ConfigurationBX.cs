@@ -14,7 +14,7 @@ static class ConfigurationBX
          var connectionString = @this.GetConnectionString(name);
          State.Assert(!string.IsNullOrWhiteSpace(connectionString),
                       $"The configuration has no connection string named \"{name}\", ConnectionStrings:{name}, for the domain database declared by that name.");
-         return connectionString!;
+         return connectionString;
       }
    }
 }

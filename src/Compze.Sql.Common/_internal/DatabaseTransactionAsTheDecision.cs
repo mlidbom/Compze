@@ -40,7 +40,7 @@ abstract class DatabaseTransactionAsTheDecision : ISinglePhaseNotification, IDis
    }
 
    ///<summary>The transaction this database transaction takes part in.</summary>
-   internal Transaction AmbientTransaction { get; }
+   Transaction AmbientTransaction { get; }
 
    ///<summary>Whether this database transaction has committed or rolled back, and released what it held.</summary>
    internal bool HasEnded { get; private set; }
