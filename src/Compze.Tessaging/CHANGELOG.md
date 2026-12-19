@@ -4,6 +4,16 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.77.0-alpha
+
+- Requires Compze.DependencyInjection 0.70.0-alpha (previously 0.69.2-alpha). Upgrade any DI adapters to the same version.
+  At shutdown the container reports failures of asynchronous scope cleanup it accepted. If cleanup fails after
+  the container stops accepting it, DI rethrows the exception on the thread pool, which normally ends the process.
+  Compze.DependencyInjection.ComponentSetExclusivityGuard is now internal.
+- Requires Compze.TypeIdentifiers 0.70.2-alpha (previously 0.70.1-alpha), which grants internal access to
+  Compze.Internals.TypeIdentifiers.Interning. If you also reference Compze.TypeIdentifiers.Interning directly,
+  switch to Compze.Internals.TypeIdentifiers.Interning 0.71.0-alpha in the same upgrade.
+
 ## 0.76.0-alpha
 
 - **Breaking: an endpoint and a pure Typermedia client no longer declare a serializer.** They write and read what they

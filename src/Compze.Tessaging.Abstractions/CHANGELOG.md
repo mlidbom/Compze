@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging.Abstractions will be documented in this 
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.77.0-alpha
+
+- Requires Compze.TypeIdentifiers 0.70.2-alpha (previously 0.70.1-alpha), which grants internal access to
+  Compze.Internals.TypeIdentifiers.Interning. If you also reference Compze.TypeIdentifiers.Interning directly,
+  switch to Compze.Internals.TypeIdentifiers.Interning 0.71.0-alpha in the same upgrade.
+
 ## 0.76.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

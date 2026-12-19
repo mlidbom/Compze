@@ -1,8 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
    <PropertyGroup>
       <Nullable>enable</Nullable>
-      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
-      <NoWarn>CS1591</NoWarn>
       <Description>PostgreSQL backend for the Compze document database: a PostgreSQL IDocumentDbSqlLayer implementation for Compze.DocumentDb.</Description>
       <PackageTags>compze;document-database;persistence;postgresql</PackageTags>
    </PropertyGroup>
@@ -13,12 +11,12 @@
       <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.TypeIdentifiers.Interning.PostgreSql" Version="$(CompzeTypeIdentifiersVersion)" />
-      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning.PostgreSql" Version="$(CompzeTypeIdentifiersInterningVersion)" />
+      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersInterningVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Internals.Sql.Common" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="$(CompzeInternalsVersion)" />
+      <PackageReference Include="Compze.Internals.Sql.Common" Version="$(CompzeInternalsSqlVersion)" />
+      <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
    <!-- Compze.DocumentDb — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">

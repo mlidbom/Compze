@@ -11,7 +11,7 @@ using Compze.Tests.Infrastructure.Diagnostics;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers.Interning;
+using Compze.Internals.TypeIdentifiers.Interning;
 using static Compze.Tests.Integration.Sql.DocumentDb.MergedDocumentMappings;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;

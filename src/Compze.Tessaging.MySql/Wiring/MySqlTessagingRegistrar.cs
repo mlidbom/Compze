@@ -7,15 +7,20 @@ using Compze.Internals.Sql.MySql.Schema;
 using Compze.Internals.Sql.MySql.Wiring;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.Endpoints;
-using Compze.TypeIdentifiers.Interning;
 using Compze.Tessaging.MySql._private;
+using Compze.Internals.TypeIdentifiers.Interning;
+using Compze.Internals.TypeIdentifiers.Interning.MySql.Wiring;
 
 namespace Compze.Tessaging.MySql.Wiring;
 
+///<summary>Registers the MySQL backend for Tessaging.</summary>
 public static class MySqlTessagingRegistrar
 {
+   ///<summary>Contributes the inbox, outbox, peer registry and endpoint catalog tables to the domain database's schema.<br/>
+   /// Declare the database first with <c>MySqlDomainDatabaseRegistrar.MySqlDomainDatabase</c>.<br/>
+   /// Registers the database's <see cref="ITypeIdInterner"/> unless one is already registered.</summary>
    public static IComponentRegistrar MySqlTessagingSqlLayer(this IComponentRegistrar registrar) =>
-      registrar.MySqlTypeIdInternerOnTheDomainDatabase()
+      registrar.MySqlTypeIdInterner()
                .MySqlDatabaseProcessLocks()
                .NumberEndpointTablesWhenPooled((PooledDomainDatabase database, EndpointId endpoint) => database.NumberOfAnEndpointJoining(endpoint.Value))
                .CreateTheSchemaManagerAsTheEndpointIsBuilt<MySqlSqlLayerSchemaManager>()

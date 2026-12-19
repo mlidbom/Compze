@@ -1,14 +1,19 @@
 ---
 name: compze-internals-is-its-own-fproj
-description: "Since 2026-12-19 the SQL plumbing (Compze.Internals.Sql.*), the domain database declarations (thin Compze.Sql.* and their testing packages) and Compze.Internals.Logging are the fproj Compze.Internals at mlidbom/Compze.Internals, owned by internals-head; Compze takes their packages at CompzeInternalsVersion (0.75.0-alpha)"
+description: "Since 2026-12-19 the SQL plumbing (Compze.Internals.Sql.*), the domain database declarations (thin Compze.Sql.* and their testing packages), Compze.Internals.Logging and Compze's serializer, Compze.Internals.Serialization, are the fproj Compze.Infrastructure (named Compze.Internals until that evening) at mlidbom/Compze.Infrastructure, owned by infra-head; Compze takes them in three version lines, Sql, Logging and Serialization"
 metadata:
   type: project
 ---
 
 Moved out of Compze on 2026-12-19, on Magnus's go on topic 1a8ad0033d2a4a56b3c3a93d1d9f668d: 15 projects, with their
-history and release tags, into mlidbom/Compze.Internals, checked out at `C:\Dev\Compze.Internals`. Its head is the raigent
-**internals-head** (aigent:160098c1de988247823d75655d00a109), who owns its build, CI, publishing and releases. Compze removed the
-projects on main `cfad8a6f1`.
+history and release tags, into mlidbom/Compze.Internals. Its head is the raigent
+**infra-head** (aigent:160098c1de988247823d75655d00a109; internals-head until the rename), who owns its build, CI, publishing
+and releases. Compze removed the projects on main `cfad8a6f1`. The same evening Magnus had the fproj renamed
+**Compze.Infrastructure**, mlidbom/Compze.Infrastructure (the old URL redirects), because applications call some of its
+packages; it is checked out at `C:\Dev\Compze.Infrastructure` (topic e35395710cc142d7920dce4ad7d15aa8). Every package id,
+tag and `CompzeInternals*Version` property kept its name, and the Compze.Internals.* packages their label. Compze.UnitOfWork
+is agreed to follow after the rename, with Compze's transaction helpers in a package of their own beneath it (topic
+89a776fd48414a738888d87c15aa89e8).
 
 - **What it holds:** Compze.Internals.Sql.Common, .MicrosoftSql, .MySql and .PostgreSql (the building blocks Compze's SQL
   backends use: pools, connections, commands, schema contributions, process locks); thin Compze.Sql.MicrosoftSql, .MySql and
@@ -22,11 +27,16 @@ Internals means "intended for building Compze components", "a disclaimer, not a 
 8271c264b5fc4a2c81b6fd0a7743e072). He chose not to reword the rule that defines Internals, and called Compze.Internals.SystemBX
 and Compze.Internals.Testing "different beasts" he wants to think about (topic d9b417ccb5d34cc8a47eafbe9e75d84f).
 
+**The serializer followed the same day:** Compze.Internals.Serialization and its specifications, on topic
+bf9f7a24874f42aaa8792a01640df4b9. Compze's components each build their own serializer on its public `ICompzeSerializer`, and
+no application declares a serializer any more. Compze published it last at 0.77.0-alpha; there it has a version line of its
+own, Serialization, whose next release is 0.78.0-alpha.
+
 **How to apply, from Compze's side:**
-- **Compze takes their packages at one explicit version,** `CompzeInternalsVersion` in `CompzePackagesFromOtherRepositories.props`:
-  0.75.0-alpha, the last release Compze made of them. The new fproj's first release is above it. Adopting a newer one is a
-  Compze change.
-- **Work on those packages belongs to internals-head.** A bug or a wish found from Compze goes to it; never change them from
+- **Compze takes their packages at one explicit version per line,** in `CompzePackagesFromOtherRepositories.props`:
+  `CompzeInternalsSqlVersion`, `CompzeInternalsLoggingVersion` and `CompzeInternalsSerializationVersion`. Adopting a newer one
+  is a Compze change.
+- **Work on those packages belongs to infra-head.** A bug or a wish found from Compze goes to it; never change them from
   Compze.
 - **Compze's specifications follow their commands** through the `DiagnosticListener` `Compze.Sql.Specifications`, event
   `CommandTextAssigned`: Compze.Tests.Infrastructure's `ServerDatabaseCommandBlocker` and its siblings depend on it.

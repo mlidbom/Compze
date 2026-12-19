@@ -21,7 +21,7 @@
       <PackageReference Include="Compze.Threading.Testing" Version="$(CompzeThreadingTestingVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="$(CompzeTypeIdentifiersDependencyInjectionVersion)" />
       <PackageReference Include="Compze.TypeIdentifiers" Version="$(CompzeTypeIdentifiersVersion)" />
    </ItemGroup>
    <!-- Compze.Abstractions — flex reference -->

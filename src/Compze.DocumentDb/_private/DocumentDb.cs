@@ -6,7 +6,7 @@ using Compze.DocumentDb.Exceptions;
 using Compze.Abstractions;
 using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers.Interning;
+using Compze.Internals.TypeIdentifiers.Interning;
 using Compze.DocumentDb._internal;
 using Compze.Contracts;
 using Compze.DependencyInjection;

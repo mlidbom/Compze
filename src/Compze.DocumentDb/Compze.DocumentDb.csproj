@@ -21,7 +21,10 @@
       <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersInterningVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.Serialization" Version="$(CompzeInternalsSerializationVersion)" />
    </ItemGroup>
    <!-- Compze.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
@@ -29,13 +32,6 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
       <ProjectReference Include="..\Compze.Abstractions\Compze.Abstractions.csproj" />
-   </ItemGroup>
-   <!-- Compze.Internals.Serialization — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Serialization)' == 'true'">
-      <PackageReference Include="Compze.Internals.Serialization" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Serialization)' != 'true'">
-      <ProjectReference Include="..\Compze.Internals.Serialization\Compze.Internals.Serialization.csproj" />
    </ItemGroup>
    <!-- Compze.Internals.SystemBX — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">

@@ -100,10 +100,11 @@ These are published as NuGet packages (since other Compze packages depend on the
 ### Core
 Core was designed around minimizing project count to avoid overloading Visual Studio. FlexRef + partial solutions solve that problem far better. **Done since**: Core has been dissolved — the taggregate/tevent interfaces live in Teventive and `Compze.Abstractions`, tommand/tuery routing in Tessaging and Typermedia.
 
-### Sql and Logging: the fproj Compze.Internals
+### Sql and Logging: the fproj Compze.Infrastructure
 > For building Compze components: the SQL plumbing Compze's stores are built on, the domain database declarations that
-> applications call, their test databases, and Compze's logging. Their own fproj since 2026-12-19, `mlidbom/Compze.Internals`;
-> Compze takes their packages at `CompzeInternalsVersion`.
+> applications call, their test databases, and Compze's logging. Their own fproj since 2026-12-19, `mlidbom/Compze.Infrastructure`,
+> named Compze.Internals until its rename that evening.
+> Compze takes SQL at `CompzeInternalsSqlVersion` and Logging at `CompzeInternalsLoggingVersion`.
 
 ### Serialization
 > Serialization implementations. Internal — pluggable implementation detail.

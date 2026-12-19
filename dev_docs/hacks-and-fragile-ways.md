@@ -38,7 +38,7 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
 - **Does:** turns a `SocketException` whose `SocketErrorCode` is WSA_E_CANCELLED (10111), which `SocketError` has no
   member for, into an `OperationCanceledException` for the caller's token, while that token is cancelled.
   `ConnectionSource.OpenAsync`, in Compze.Internals.Sql.Common, through which every asynchronous open of every engine goes.
-  The code moved to the fproj Compze.Internals, `mlidbom/Compze.Internals`, on 2026-12-19, and this entry belongs there.
+  The code moved to the fproj Compze.Infrastructure, `mlidbom/Compze.Infrastructure`, on 2026-12-19, and this entry belongs there.
 - **Works around:** a race in .NET's name lookup on Windows (`NameResolutionPal.Windows.cs`, .NET 11). When the token is
   cancelled between `GetAddrInfoExW` starting the lookup and .NET registering for the token's cancellation, the
   registration runs the cancellation at once: `GetAddrInfoExCancel` ends the lookup, and its completion runs before the
@@ -92,9 +92,8 @@ them and to write its trace header, so enabling or disabling it while another th
 that command. A listener created and disposed around each cancelled command did that to the specifications
 beside it until 2026-12-07.
 
-**Also used by:** the type-id interner's copy of Compze.Sql, in `Compze.TypeIdentifiers.Sql.MicrosoftSql`'s
-`SqlExceptions.MsSql.IsCommandCancellation`, since 0.70.0-alpha, which lives in mlidbom/Compze.TypeIdentifiers since 2026-12-19. An
-upgrade of SqlClient that breaks one breaks the other, so check both.
+The type-id interner now uses the same Compze.Internals.Sql.MicrosoftSql package. Check SqlClient upgrades
+against the shared implementation in mlidbom/Compze.Infrastructure.
 
 ### Cancelling SQL Server commands during SqlClient startup
 

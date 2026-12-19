@@ -1,5 +1,9 @@
 # Compze.TypeIdentifiers in an fproj of its own: what couples it to Compze
 
+> **Since the extraction**, the three interning backends use Compze.Internals.Sql directly and register the
+> interner on the domain database. The copies of SQL and the database interfaces below belonged to the
+> original move. See [the current package split](strategic/library-extraction-plan.md#compzetypeidentifiers).
+
 **The whole family moves: the core, Interning, its SQL backends and its DependencyInjection sproj.** Compze keeps none of
 its complexity. Compze.DependencyInjection is an fproj of its own, Compze no longer uses any of the core's internals, and
 the interning backends run on copies of Compze.Sql of their own, given their database by Compze. No sproj of the family

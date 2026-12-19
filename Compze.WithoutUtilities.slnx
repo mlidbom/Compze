@@ -28,6 +28,5 @@
   </Folder>
   <Project Path="src/Compze.Abstractions/Compze.Abstractions.csproj" />
   <Project Path="src/Compze.DocumentDb/Compze.DocumentDb.csproj" />
-  <Project Path="src/Compze.Internals.Serialization/Compze.Internals.Serialization.csproj" />
   <Project Path="src/Compze.Serialization.Testing/Compze.Serialization.Testing.csproj" />
 </Solution>

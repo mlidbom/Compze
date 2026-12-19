@@ -15,7 +15,7 @@ read back by a specification.
 - **Neither consumer uses the tevent store.** Cloyt's hub and JAStudio keep their taggregates in the memory image state
   store, as snapshots: Cloyt in tables, JAStudio in JSON files, its corpus. Cloyt's endpoints also keep tessages in
   their inboxes and outboxes, which an upgrade may find waiting.
-- **Every kind of stored value is read by a strict reader of Compze.Serialization.SystemTextJson:**
+- **Every kind of stored value is read by a strict reader of Compze's serializer, then Compze.Serialization.SystemTextJson:**
 
   | Stored value | Written as | Read |
   |---|---|---|
@@ -56,9 +56,10 @@ Magnus approved on the topic, 2026-12-18: consumers get the surface (entry 15, "
 recommendation of entry 14, with its three changes), and `Tevent<TTaggregate>` (entry 17, "LGTM").
 
 - **The surface:** `ISerializationSamples`, in a package of its own, Compze.Serialization.Testing, so that
-  no production consumer of the serializer ships a testing API. It reaches the stores' serializers through
-  `InternalsVisibleTo` from Compze.Serialization.SystemTextJson, whose `_internal` `StoredValues` writes and reads each
-  kind of value with the store's own serializer, and finds what a read loses (`LossesOfAReadBack`).
+  no production consumer of the serializer ships a testing API. Its `StoredValues` writes and reads each kind of value
+  with the store's own serializer, which each store grants it through `InternalsVisibleTo`, and finds what a read loses
+  through `IStoredJson`, the public API of Compze.Internals.Serialization. Until 0.76.0-alpha `StoredValues` was
+  `_internal` in Compze.Serialization.SystemTextJson, and the stores' serializers were its own.
 - **How a sample is made:** from values a specification lists. A value whose shape no sample of its type has is kept as
   a new sample, and the run that keeps one fails, listing it, so that it is committed. A sample is never written over.
   - The shape is the paths of the members holding a value, with the `$type`s: a member holding null guards nothing.
