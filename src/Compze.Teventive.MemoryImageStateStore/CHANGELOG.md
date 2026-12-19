@@ -4,10 +4,6 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.70.2-alpha
-
-- No changes of its own: every release publishes all of Compze's packages.
-
 ## 0.70.1-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
