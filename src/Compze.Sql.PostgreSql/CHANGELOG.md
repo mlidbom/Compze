@@ -4,16 +4,6 @@ All notable changes to Compze.Sql.PostgreSql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.72.0-alpha
-
-- **Breaking.** `PgSqlDomainDatabase(connectionStringName)` reads its connection string from .NET's `IConfiguration`, which the
-  container resolves: `ConnectionStrings:<connectionStringName>`. `IConfigurationParameterProvider` is gone: register the
-  application's `IConfiguration` in the container instead.
-- What Compze's SQL backends use is public, for implementing storage for Compze components: the connection pools and their
-  connections, the command helpers, the schema contributions, the database process locks and their registrations. It moved out
-  of the `_internal` namespaces, into `Connections`, `Commands`, `Schema`, `ProcessLocks`, `TestPools` and `Wiring`. The
-  package grants its internals to no Compze backend any more.
-
 ## 0.71.0-alpha
 
 - **Requires newer patch versions of other Compze packages:** Compze.TypeIdentifiers.Interning.PostgreSql 0.70.1-alpha (was 0.70.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
