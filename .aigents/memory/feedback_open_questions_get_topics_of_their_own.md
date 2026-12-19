@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: ec8451f0-ae6d-4751-9d66-499eb7898788
-  modified: 2026-12-14T18:19:25.140Z
+  modified: 2026-12-19T14:04:11.405Z
 ---
 
 When work turns up significant questions that need addressing, such as a design caveat or a limit that someone must
@@ -24,6 +24,11 @@ Nor does a post point him to a document for what he must know or answer: Magnus,
 typermedia-tommand-validation hsession, after I had ended a post with "It is in the proposal as an open decision of
 its own": "Odds are close to 100% that I will never read that document. Keep things I need to know and respond to in
 the topics. On executive summary level."
+
+Nor does a new question go on a topic already open, even the topic it came from, nor at the end of a report there: Magnus,
+2026-12-19, in the extracting-type-identifiers hsession, after I had asked three times running at the end of a status post on
+the overview topic, "Again. I beg you. New questions on new topics". Each new question gets a new topic, with `from_topic`
+linking it to where it came up; a post on the old topic, if any, only points to it.
 
 **Why:** he works through his topics, and does not come back to documents. A design document is the aigent's own
 working record.
