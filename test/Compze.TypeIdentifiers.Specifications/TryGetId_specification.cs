@@ -1,4 +1,3 @@
-using Compze.Abstractions;
 using Compze.Must;
 
 using Compze.xUnitBDD;
@@ -14,17 +13,17 @@ namespace Compze.TypeIdentifiers.Specifications;
 /// </summary>
 public class TryGetId_specification
 {
-   static ITypeMap BuildMapper() => new TypeMapBuilder().MapTypesFromAssembly(typeof(EntityId).Assembly).Build();
+   static ITypeMap BuildMapper() => new TypeMapBuilder().MapTypesFromAssembly(typeof(RegistrationTestEntity).Assembly).Build();
 
    public class For_a_mapped_type : TryGetId_specification
    {
       [XF] public void returns_true() =>
-         BuildMapper().TryGetId(typeof(EntityId), out _).Must().Be(true);
+         BuildMapper().TryGetId(typeof(RegistrationTestEntity), out _).Must().Be(true);
 
       [XF] public void out_parameter_is_the_canonical_id()
       {
-         BuildMapper().TryGetId(typeof(EntityId), out var id);
-         id!.CanonicalString.Must().Be("ba8578e1-f907-4470-ba0e-9c7606996581, 0");
+         BuildMapper().TryGetId(typeof(RegistrationTestEntity), out var id);
+         id!.CanonicalString.Must().Be($"{EndToEndTestMappings.RegistrationTestEntityId}, 0");
       }
    }
 

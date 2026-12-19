@@ -1,4 +1,3 @@
-using Compze.Abstractions;
 using Compze.Must;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
@@ -11,7 +10,7 @@ namespace Compze.TypeIdentifiers.Specifications;
 /// when written, rather than when read: a type the compiler makes, or a non-public type of .NET's own.</summary>
 public class A_type_no_reader_could_build_from_stored_data
 {
-   static ITypeMap TheTypeMap() => new TypeMapBuilder().MapTypesFromAssembly(typeof(EntityId).Assembly).Build();
+   static ITypeMap TheTypeMap() => new TypeMapBuilder().MapTypesFromAssembly(typeof(RegistrationTestEntity).Assembly).Build();
 
    static Type TypeOf<TDeclared>(TDeclared value) => value!.GetType();
 

@@ -34,13 +34,6 @@
       <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="$(CompzeDependencyInjectionVersion)" />
       <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
-   <!-- Compze.Abstractions — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
-      <PackageReference Include="Compze.Abstractions" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Abstractions\Compze.Abstractions.csproj" />
-   </ItemGroup>
    <!-- Compze.TypeIdentifiers — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' == 'true'">
       <PackageReference Include="Compze.TypeIdentifiers" Version="*-*" />
