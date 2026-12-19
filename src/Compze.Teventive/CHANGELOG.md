@@ -4,6 +4,11 @@ All notable changes to Compze.Teventive will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.75.0-alpha
+
+- `TaggregateStores.ITaggregateStoreUpdater` now explains how to start a Compze unit of work when a caller supplies its
+  own transaction. As before, only a transaction begun by a Compze unit of work can change taggregates.
+
 ## 0.74.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

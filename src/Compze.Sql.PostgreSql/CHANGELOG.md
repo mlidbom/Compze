@@ -5,6 +5,10 @@ what is Compze.Internals.Sql.PostgreSql now, are in Compze.Internals.Sql.Postgre
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.75.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.74.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
