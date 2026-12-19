@@ -3,7 +3,7 @@ using System.Text.Json.Serialization.Metadata;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.Serialization._internal;
+using Compze.Internals.Serialization;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.TypeIdentifiers;
@@ -14,7 +14,7 @@ namespace Compze.Teventive.TeventStore._internal;
 ///<summary>The tevent store's serializer: what it writes of each tevent it keeps, wrapped as its taggregate publishes it, and reads back.</summary>
 sealed class TeventStoreSerializer
 {
-   readonly CompzesSystemTextJsonSerializer _serializer;
+   readonly ICompzeSerializer _serializer;
 
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
       => registrar
@@ -25,13 +25,13 @@ sealed class TeventStoreSerializer
                            .CreatedBy((ITypeMap typeMap) => new TeventStoreSerializer(typeMap)));
 
    internal TeventStoreSerializer(ITypeMap typeMap) =>
-      _serializer = new CompzesSystemTextJsonSerializer(typeMap, IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql);
+      _serializer = ICompzeSerializer.For(typeMap, IgnoreTaggregateTeventDeclaredPropertiesBecauseTheyAreAlreadyStoredInSql);
 
    ///<summary>Serializes the whole wrapped tevent - the <see cref="ITaggregateTevent{TTeventInterface}"/> wrapper with its inner tevent inside - as one object graph.</summary>
    internal string Serialize(ITaggregateTevent<ITaggregateTeventWithIdentity> wrappedTevent) => _serializer.Serialize(wrappedTevent);
 
    ///<summary>Deserializes a wrapped tevent: <paramref name="wrapperTeventType"/> is the closed wrapper type the tevent was persisted under.</summary>
-   internal ITaggregateTevent<ITaggregateTeventWithIdentity> Deserialize(Type wrapperTeventType, string json) => (ITaggregateTevent<ITaggregateTeventWithIdentity>)_serializer.Deserialize(wrapperTeventType, json);
+   internal ITaggregateTevent<ITaggregateTeventWithIdentity> Deserialize(Type wrapperTeventType, string json) => (ITaggregateTevent<ITaggregateTeventWithIdentity>)_serializer.Deserialize(wrapperTeventType, json)!;
 
    ///<summary>Leaves out what <see cref="TaggregateTevent"/> and <see cref="TaggregateTeventWithIdentity"/> declare: the tevent store keeps it<br/>
    /// in columns of its own, and sets it on each tevent it reads.</summary>

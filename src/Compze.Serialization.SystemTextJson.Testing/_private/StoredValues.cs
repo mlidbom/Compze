@@ -80,7 +80,7 @@ sealed class StoredValues
          StoredValueKind.Snapshot => _snapshots.Serialize(_snapshots.Deserialize(type, json)!, type),
          StoredValueKind.Tevent => _tevents.Serialize(_tevents.Deserialize(type, json)),
          StoredValueKind.Tessage => _tessages.SerializeTessage(_tessages.DeserializeTessage(type, json)),
-         StoredValueKind.Document => _documents.Serialize(_documents.Deserialize(type, json)),
+         StoredValueKind.Document => _documents.Serialize(_documents.Deserialize(type, json)!),
          _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
       };
 }

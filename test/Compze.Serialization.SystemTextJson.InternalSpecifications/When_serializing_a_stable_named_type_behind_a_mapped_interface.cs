@@ -1,4 +1,4 @@
-using Compze.Internals.Serialization._internal;
+using Compze.Internals.Serialization;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.Matrix;
@@ -26,7 +26,7 @@ public class When_serializing_a_stable_named_type_behind_a_mapped_interface : Un
 #pragma warning restore CA2000
    }
 
-   CompzesSystemTextJsonSerializer Serializer => _container.RootResolver.Resolve<CompzesSystemTextJsonSerializer>();
+   ICompzeSerializer Serializer => _container.RootResolver.Resolve<ICompzeSerializer>();
 
    [XF] public void it_reads_back_as_its_own_type() =>
       Serializer.Deserialize<HoldsADiscount>(Serializer.Serialize(new HoldsADiscount(new BlackFridayDiscount(30))))

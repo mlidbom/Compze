@@ -1,7 +1,7 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.Serialization._internal;
+using Compze.Internals.Serialization;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
@@ -16,8 +16,8 @@ namespace Compze.Tessaging.TessageBus._internal;
 /// across processes — not the protocols' serializers with each other.</remarks>
 sealed class TessagingSerializer
 {
-   readonly CompzesSystemTextJsonSerializer _serializer;
-   readonly CompzesSystemTextJsonSerializer _receivedTeventReader;
+   readonly ICompzeSerializer _serializer;
+   readonly ICompzeSerializer _receivedTeventReader;
 
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
       => registrar
@@ -29,16 +29,16 @@ sealed class TessagingSerializer
 
    internal TessagingSerializer(ITypeMap typeMap)
    {
-      _serializer = new CompzesSystemTextJsonSerializer(typeMap);
-      _receivedTeventReader = CompzesSystemTextJsonSerializer.SkippingUnknownMembers(typeMap);
+      _serializer = ICompzeSerializer.For(typeMap);
+      _receivedTeventReader = ICompzeSerializer.SkippingUnknownMembers(typeMap);
    }
 
    internal string SerializeTessage(ITessage tessage) => _serializer.Serialize(tessage);
 
    ///<summary>Reads a tommand or the endpoint's own saved tessage, including a tevent it has yet to publish.</summary>
-   internal ITessage DeserializeTessage(Type tessageType, string json) => (ITessage)_serializer.Deserialize(tessageType, json);
+   internal ITessage DeserializeTessage(Type tessageType, string json) => (ITessage)_serializer.Deserialize(tessageType, json)!;
 
    ///<summary>Reads a publication from another endpoint, including on inbox recovery or retry.<br/>
    /// The subscriber can skip members a newer publisher added.</summary>
-   internal ITevent DeserializeReceivedTevent(Type teventType, string json) => (ITevent)_receivedTeventReader.Deserialize(teventType, json);
+   internal ITevent DeserializeReceivedTevent(Type teventType, string json) => (ITevent)_receivedTeventReader.Deserialize(teventType, json)!;
 }

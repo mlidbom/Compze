@@ -6,10 +6,6 @@
       <Description>For building Compze components that keep or send a consumer's types: Compze's serializer, on System.Text.Json, which Compze's endpoints, the tevent store, the document db and the memory image state store build their serializers on. Not a general-purpose serialization library.</Description>
    </PropertyGroup>
    <ItemGroup>
-      <InternalsVisibleTo Include="Compze.Tessaging" />
-      <InternalsVisibleTo Include="Compze.Teventive.TeventStore" />
-      <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore" />
-      <InternalsVisibleTo Include="Compze.DocumentDb" />
       <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.Testing" />
       <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
    </ItemGroup>

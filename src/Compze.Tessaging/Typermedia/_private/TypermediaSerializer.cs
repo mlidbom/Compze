@@ -1,7 +1,7 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.Serialization._internal;
+using Compze.Internals.Serialization;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
@@ -15,8 +15,8 @@ namespace Compze.Tessaging.Typermedia._private;
 /// protocol, across processes — not the protocols' serializers with each other.</remarks>
 sealed class TypermediaSerializer
 {
-   readonly CompzesSystemTextJsonSerializer _serializer;
-   readonly CompzesSystemTextJsonSerializer _resultReader;
+   readonly ICompzeSerializer _serializer;
+   readonly ICompzeSerializer _resultReader;
 
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
       => registrar
@@ -27,12 +27,12 @@ sealed class TypermediaSerializer
 
    TypermediaSerializer(ITypeMap typeMap)
    {
-      _serializer = new CompzesSystemTextJsonSerializer(typeMap);
-      _resultReader = CompzesSystemTextJsonSerializer.SkippingUnknownMembers(typeMap);
+      _serializer = ICompzeSerializer.For(typeMap);
+      _resultReader = ICompzeSerializer.SkippingUnknownMembers(typeMap);
    }
 
    internal string SerializeTessage(ITypermediaTessage tessage) => _serializer.Serialize(tessage);
-   internal ITypermediaTessage DeserializeTessage(Type tessageType, string json) => (ITypermediaTessage)_serializer.Deserialize(tessageType, json);
+   internal ITypermediaTessage DeserializeTessage(Type tessageType, string json) => (ITypermediaTessage)_serializer.Deserialize(tessageType, json)!;
 
    internal string SerializeResult(object result, Type resultType) => _serializer.Serialize(result, resultType);
    internal TResult DeserializeResult<TResult>(string json) where TResult : class => _resultReader.Deserialize<TResult>(json);

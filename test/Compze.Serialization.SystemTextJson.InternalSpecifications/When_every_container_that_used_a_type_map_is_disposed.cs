@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using Compze.Internals.Serialization._internal;
+using Compze.Internals.Serialization;
 using Compze.DependencyInjection;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Teventive.Taggregates.BaseClasses;
@@ -37,7 +37,7 @@ public class When_every_container_that_used_a_type_map_is_disposed
                                        ._mutate(it => SerializerTest.RegisterSerializers(it.Registrar).RequireMappedTypesFromAssemblyContaining<SerializerTest>())
                                        .Build();
       var resolver = container.RootResolver;
-      resolver.Resolve<CompzesSystemTextJsonSerializer>().Serialize(new When_two_containers_declare_type_mappings.HoldsAValue(new When_two_containers_declare_type_mappings.Parcel("books")));
+      resolver.Resolve<ICompzeSerializer>().Serialize(new When_two_containers_declare_type_mappings.HoldsAValue(new When_two_containers_declare_type_mappings.Parcel("books")));
       resolver.Resolve<TeventStoreSerializer>().Serialize(new TaggregateTevent<TeventStoreTeventSerializerTests.TestTevent>(new TeventStoreTeventSerializerTests.TestTevent("Test1", "Test2")));
       return new WeakReference(resolver.Resolve<ITypeMap>());
    }

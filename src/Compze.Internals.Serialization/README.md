@@ -26,6 +26,14 @@ of a consumer's types, under these rules:
 - **Value types with a text representation** — a consumer type whose `TypeConverter` converts to and from strings is stored as its invariant text, including dictionary keys. Declare a member holding such a value as its own type so the reader knows which converter restores it.
 - **Custom JSON converters** — System.Text.Json's string-enum converter is honoured. A consumer's own JSON converter defines the JSON it handles directly, including type identifiers and checks for unknown members.
 
+## Building a component's serializer on it
+
+A component's serializer holds an `ICompzeSerializer`, which `ICompzeSerializer.For(typeMap)` gives for the component's
+container's `ITypeMap`. Rules of the component's own change the contract of each type it writes, such as the tevent
+store's, which leaves out what it keeps in columns of its own: `ICompzeSerializer.For(typeMap, rule)`. A reader of what a
+newer version of another process may have written, such as a received tevent, skips the members its type doesn't have:
+`ICompzeSerializer.SkippingUnknownMembers(typeMap)`.
+
 ## C# union members
 
 Declare a member or collection item as its C# union type. Compze's serializer writes the active value's canonical `TypeId` in `$type` and serialize the value itself in `$value`. For example, a `Destination(StreetAddress, CollectAtDepot)` has these representations.

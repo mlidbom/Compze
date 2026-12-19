@@ -1,7 +1,7 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.Serialization._internal;
+using Compze.Internals.Serialization;
 using Compze.Teventive.Taggregates;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
@@ -16,7 +16,7 @@ namespace Compze.Teventive.MemoryImageStateStore._internal;
 /// <see cref="SerializeToUtf8"/> and <see cref="DeserializeFromUtf8"/>, with no .NET string between the serializer and the bytes.</remarks>
 sealed class TaggregateSnapshotSerializer
 {
-   readonly CompzesSystemTextJsonSerializer _serializer;
+   readonly ICompzeSerializer _serializer;
 
    internal static IComponentRegistrar RegisterWith(IComponentRegistrar registrar)
       => registrar
@@ -24,7 +24,7 @@ sealed class TaggregateSnapshotSerializer
         .Register(Singleton.For<TaggregateSnapshotSerializer>()
                            .CreatedBy((ITypeMap typeMap) => new TaggregateSnapshotSerializer(typeMap)));
 
-   internal TaggregateSnapshotSerializer(ITypeMap typeMap) => _serializer = new CompzesSystemTextJsonSerializer(typeMap);
+   internal TaggregateSnapshotSerializer(ITypeMap typeMap) => _serializer = ICompzeSerializer.For(typeMap);
 
    ///<summary>The text <paramref name="snapshot"/> is kept as, written as a <paramref name="snapshotType"/>, the snapshot type of its<br/>
    /// taggregate's class: so that a snapshot of a type derived from it is written with its own type.</summary>

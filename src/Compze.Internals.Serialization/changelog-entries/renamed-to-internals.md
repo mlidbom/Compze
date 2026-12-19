@@ -4,3 +4,6 @@
   `SystemTextJsonSerializer()` and the five that registered a component's serializer: each component now serializes with
   nothing declared, so an application needs no reference to this package, unless it names removed members.
 - **`RemovedMembersAttribute` is here,** in the namespace `Compze.Internals.Serialization`, moved from Compze.Abstractions.
+- **`ICompzeSerializer` is its API,** for the components built on it: `ICompzeSerializer.For(typeMap)` writes and reads a type
+  map's types under Compze's rules, with rules of the component's own if it gives any, and
+  `ICompzeSerializer.SkippingUnknownMembers(typeMap)` reads what a newer version of another process may have written.
