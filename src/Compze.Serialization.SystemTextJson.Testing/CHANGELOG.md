@@ -4,6 +4,10 @@ All notable changes to Compze.Serialization.SystemTextJson.Testing will be docum
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.69.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.68.1-alpha
 
 - **A stored member holds a value when any sample holds a value in it for its type, wherever the type sits.** The check

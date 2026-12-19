@@ -4,6 +4,12 @@ All notable changes to Compze.DependencyInjection.Microsoft.Extensions.Hosting w
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.69.0-alpha
+
+- **A host's disposal no longer stops singletons first,** as disposing the container no longer does: see
+  Compze.DependencyInjection's changelog. Stop what runs in the background, such as Compze.Tessaging's engine, in a
+  hosted service of your own as the host stops.
+
 ## 0.68.1-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
