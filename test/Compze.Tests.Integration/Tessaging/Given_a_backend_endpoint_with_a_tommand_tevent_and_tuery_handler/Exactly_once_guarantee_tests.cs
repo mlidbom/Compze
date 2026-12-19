@@ -9,6 +9,7 @@ using Compze.Must;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Typermedia;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 

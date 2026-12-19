@@ -13,6 +13,7 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 

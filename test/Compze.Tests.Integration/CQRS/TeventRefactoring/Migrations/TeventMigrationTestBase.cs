@@ -18,6 +18,7 @@ using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
 using Compze.Teventive.TeventStore.Wiring;
 using Microsoft.Extensions.Time.Testing;
+using Compze.UnitOfWork;
 
 // ReSharper disable AccessToModifiedClosure
 

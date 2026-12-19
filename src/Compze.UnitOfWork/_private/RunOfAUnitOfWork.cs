@@ -1,8 +1,8 @@
 using System.Transactions;
-using Compze.DependencyInjection._internal;
+using Compze.UnitOfWork._internal;
 using Compze.DependencyInjection.Abstractions;
 
-namespace Compze.DependencyInjection._private;
+namespace Compze.UnitOfWork._private;
 
 ///<summary>Pairs a runner's resolver with the ambient transaction. Only the run that began that transaction registers it<br/>
 /// with <see cref="AmbientUnitOfWork"/>. The registration ends after commit or rollback, before scope disposal.</summary>

@@ -17,6 +17,7 @@ using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using static Compze.Must.MustActions;
 using Dog = Compze.Tests.Common.Sql.DocumentDb.Dog;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

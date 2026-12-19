@@ -1,16 +1,15 @@
 using Compze.Abstractions;
-using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
 using Compze.Teventive.TaggregateStores;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 using static Compze.Must.MustActions;
 using Xunit;
 using Compze.Sql.Testing;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

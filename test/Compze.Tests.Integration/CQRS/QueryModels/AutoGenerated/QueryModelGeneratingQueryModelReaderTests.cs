@@ -21,6 +21,7 @@ using Compze.Teventive.TeventStore.Wiring;
 using JetBrains.Annotations;
 using Compze.Tests.Common;
 using Compze.Teventive.TaggregateStores;
+using Compze.UnitOfWork;
 
 // ReSharper disable ImplicitlyCapturedClosure
 #pragma warning disable CA1812 //Uninstantiated class (used via reflection)

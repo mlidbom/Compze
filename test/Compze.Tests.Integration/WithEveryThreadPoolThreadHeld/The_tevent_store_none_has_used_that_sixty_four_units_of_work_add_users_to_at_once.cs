@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.ExceptionServices;
 using Compze.Abstractions;
-using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
@@ -13,6 +12,7 @@ using Compze.Tests.Infrastructure.Threading;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS;
 using Xunit;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

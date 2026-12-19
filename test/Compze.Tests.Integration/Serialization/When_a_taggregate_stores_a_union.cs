@@ -17,6 +17,7 @@ using Compze.Teventive.TeventStore.Wiring;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 using Compze.Tests.Infrastructure.FileSystem;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Serialization;
 

@@ -9,6 +9,10 @@ invariants were re-asserted per component by hand-assembled usage guards, and no
 which components required it. This document records the model that named it, as built on branch
 `unit-of-work-as-proper-abstraction` (2026-07-16).
 
+It lives in Compze.UnitOfWork since 2026-12-19, out of Compze.DependencyInjection: a scope paired with a transaction and
+Compze's commit policy is not dependency injection (Magnus). DI offers what the runners need of a scope: `ExecuteInIsolatedScope`,
+which ends a synchronous run correctly, and `SealForSynchronousDisposal`, with which a runner refuses before it commits.
+
 ## The three execution-context kinds
 
 Every piece of work the framework runs falls into exactly one of three context kinds:
@@ -118,7 +122,7 @@ predate this model (`TessageValidator`: `IMustBeSentTransactionally` demands a t
 ## Reuse the battle-tested wheel: System.Transactions IS the ambient unit-of-work
 
 Because a unit of work is transactional *by definition*, `Transaction.Current` (with
-`TransactionScopeAsyncFlowOption.Enabled`, as `TransactionScopeCe` always opens it) already is the ambient
+`TransactionScopeAsyncFlowOption.Enabled`, as `TransactionScopeBX` always opens it) already is the ambient
 unit-of-work tracker — inside a unit of work ⟺ inside its transaction. No hand-rolled ambient-scope
 tracking exists or is planned; a considered AsyncLocal design was dropped in its favor. Likewise:
 

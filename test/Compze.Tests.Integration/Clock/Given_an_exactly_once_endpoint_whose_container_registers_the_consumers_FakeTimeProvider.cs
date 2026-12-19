@@ -12,14 +12,13 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates.Tevents;
-using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.TeventStore.Wiring;
 using Compze.Tests.Common;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
-using Compze.Underscore;
 using Microsoft.Extensions.Time.Testing;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

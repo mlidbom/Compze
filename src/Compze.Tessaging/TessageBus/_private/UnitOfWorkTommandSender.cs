@@ -10,6 +10,8 @@ using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.TessageTypes;
 using JetBrains.Annotations;
+using Compze.UnitOfWork;
+using Compze.UnitOfWork._internal;
 
 namespace Compze.Tessaging.TessageBus._private;
 

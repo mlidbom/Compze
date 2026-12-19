@@ -8,6 +8,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.InProcess;
 using Compze.Threading;
 using Compze.Threading.Testing;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

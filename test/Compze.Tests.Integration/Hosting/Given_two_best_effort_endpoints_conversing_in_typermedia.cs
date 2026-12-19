@@ -15,6 +15,7 @@ using Compze.Tessaging.Typermedia;
 using Compze.Tessaging.TessageTypes;
 using static Compze.Must.MustActions;
 using Compze.Tests.Infrastructure.Hosting;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

@@ -151,7 +151,7 @@ Application code never touches the engine directly; it injects these interfaces:
   tueries and tommands in the caller's session, or independently.
 
 The UnitOfWork/Independent axis is the
-[the unit of work](../../Compze.DependencyInjection/dev_docs/unit-of-work.md): the prefix
+[the unit of work](../../Compze.UnitOfWork/dev_docs/unit-of-work.md): the prefix
 names the weakest context the whole surface requires, and the Independent* interfaces assert no ambient transaction.
 
 Every published tevent gets in-boundary participation — delivery to this engine's subscribed handlers,

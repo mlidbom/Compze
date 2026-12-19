@@ -81,4 +81,11 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers)' != 'true'">
       <ProjectReference Include="..\Compze.TypeIdentifiers\Compze.TypeIdentifiers.csproj" />
    </ItemGroup>
+   <!-- Compze.UnitOfWork — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_UnitOfWork)' == 'true'">
+      <PackageReference Include="Compze.UnitOfWork" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_UnitOfWork)' != 'true'">
+      <ProjectReference Include="..\Compze.UnitOfWork\Compze.UnitOfWork.csproj" />
+   </ItemGroup>
 </Project>

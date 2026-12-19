@@ -11,7 +11,6 @@
       <InternalsVisibleTo Include="Compze.DependencyInjection.Autofac" />
       <InternalsVisibleTo Include="Compze.DependencyInjection.Microsoft" />
       <InternalsVisibleTo Include="Compze.Tessaging" />
-      <InternalsVisibleTo Include="Compze.Teventive" />
       <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore" />
    </ItemGroup>
    <ItemGroup>

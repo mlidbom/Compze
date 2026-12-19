@@ -108,5 +108,7 @@
     <UsePackageReference_Compze_TypeIdentifiers_Interning_MySql Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MySql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.TypeIdentifiers.Interning.MySql.csproj|'))">true</UsePackageReference_Compze_TypeIdentifiers_Interning_MySql>
     <!-- Compze.TypeIdentifiers.Interning.PostgreSql -->
     <UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.TypeIdentifiers.Interning.PostgreSql.csproj|'))">true</UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql>
+    <!-- Compze.UnitOfWork -->
+    <UsePackageReference_Compze_UnitOfWork Condition="'$(UsePackageReference_Compze_UnitOfWork)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.UnitOfWork.csproj|'))">true</UsePackageReference_Compze_UnitOfWork>
   </PropertyGroup>
 </Project>

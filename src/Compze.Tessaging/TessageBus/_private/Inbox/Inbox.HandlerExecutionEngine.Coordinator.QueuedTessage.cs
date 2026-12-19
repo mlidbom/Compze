@@ -1,6 +1,5 @@
 using Compze.Tessaging.Administration;
 using Compze.Tessaging.TessageBus._private.AtLeastOnce;
-using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Threading.Tasks;
@@ -14,6 +13,7 @@ using Compze.Tessaging.TessageBus._private.TessageHandling;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.TessagesInFlight;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.TessageBus._private.Inbox;
 

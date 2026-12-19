@@ -8,7 +8,7 @@ Compze is a .NET framework for building expressive domains through **Teventive p
 
 ## What's in this package?
 
-A container-agnostic dependency injection abstraction with a fluent registration API, lifestyle validation, scoped service resolution, and transactional scope execution.
+A container-agnostic dependency injection abstraction with a fluent registration API, lifestyle validation, scoped service resolution, and running work in a scope of its own.
 
 ### Registration API
 
@@ -71,7 +71,6 @@ same way.
 - **`IDependencyInjectionContainer`** — The built container: composes `IRootResolver`, `IScopeFactory`, and cloning
 - **`IRootResolver`** — Root-level resolution (singletons, transients)
 - **`IScopeFactory`** / **`IScope`** / **`IScopeResolver`** — Create scopes, own their lifetime, resolve within them
-- **`IUnitOfWorkResolver`** — An `IScopeResolver` whose scope is paired with an ambient transaction: a unit of work. Never container-resolvable — only `ExecuteUnitOfWork` (or `UnitOfWorkResolver.From`, which asserts the transaction) grants the typing. Also the unit of work's handle: `Id` (a value-equal `UnitOfWorkId`) plus the completion hooks `OnCommittedSuccessfully`/`OnCompleted`
 - **`IServiceResolver<TService>`** — Typed, deferred resolver for a single service; the supported way to break a constructor-injection cycle
 - **`Lifestyle`** — `Singleton`, `Scoped`, or `TrackedTransient`
 
@@ -81,32 +80,24 @@ same way.
 - **Duplicate detection** — Catches double-registered service types
 - **Container cloning** — Create isolated container copies for testing
 
-### Executing a unit of work
-
-One scope and one transaction, begun and completed together — the work commits or rolls back as a whole:
+### Running work in a scope of its own
 
 ```csharp
-container.ExecuteUnitOfWork(unitOfWork =>
-{
-    var repo = unitOfWork.Resolve<IUserRepository>();
-    repo.Save(user);
-}); // Scope disposed, transaction committed
-
-// The deliberately-not-a-unit-of-work sibling, for work that changes nothing (a query, say):
-container.ExecuteInIsolatedScope(scope => scope.Resolve<IUserReader>().Find(userId));
+container.ExecuteInIsolatedScope(scope => scope.Resolve<IUserReader>().Find(userId)); // Scope disposed
 ```
+
+For a scope paired with a transaction, a unit of work, see [Compze.UnitOfWork](https://www.nuget.org/packages/Compze.UnitOfWork).
 
 ### Disposing containers and scopes
 
 Use `await using` for containers and scopes that may own components implementing only `System.IAsyncDisposable`.
-For a unit of work or an isolated scope that might resolve such a component, use
-`IScopeFactoryUnitOfWorkRunner.ExecuteUnitOfWorkAsync` or `IScopeFactoryUnitOfWorkRunner.ExecuteInIsolatedScopeAsync`.
-They await disposal after the work ends, even if it fails.
+For work in a scope of its own that might resolve such a component, use `IScopeFactoryCE.ExecuteInIsolatedScopeAsync`.
+It awaits disposal after the work ends, even if it fails.
 
-The synchronous unit of work checks its scope before commit. If the scope needs asynchronous disposal the
-transaction rolls back, and the runner throws. A completion callback that first requests an async-only component
-fails at resolution. An already committed transaction stays committed. The runner starts asynchronous cleanup
-of a rejected scope or factory result. The container awaits any pending cleanup when disposed asynchronously,
+The synchronous `ExecuteInIsolatedScope` checks its scope when the work returns. If the scope needs asynchronous
+disposal, the runner throws. Work that must be refused earlier, such as before it commits a transaction, seals its
+scope itself with `IScopeResolverCE.SealForSynchronousDisposal`: from then on, a request for an async-only component
+fails at resolution. The runner starts asynchronous cleanup of a rejected scope or factory result. The container awaits any pending cleanup when disposed asynchronously,
 refuses synchronous disposal while it is pending and reports any cleanup failures on disposal.
 
 Synchronous disposal calls `IDisposable.Dispose` in reverse creation order on the calling thread, including for

@@ -2,7 +2,7 @@ using Compze.Internals.Logging;
 using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Threading;
 using Compze.Threading.Tasks;
-using Compze.DependencyInjection.Abstractions;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine._private;
 

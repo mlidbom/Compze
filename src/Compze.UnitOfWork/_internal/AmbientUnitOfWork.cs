@@ -1,11 +1,10 @@
 using System.Collections.Concurrent;
 using System.Transactions;
 using Compze.Contracts;
-using Compze.DependencyInjection.Abstractions;
 using Compze.SystemBX;
 using static Compze.Contracts.Contract;
 
-namespace Compze.DependencyInjection._internal;
+namespace Compze.UnitOfWork._internal;
 
 ///<summary>The unit of work that began each ambient transaction, found from the transaction alone: so that code deep in a unit of<br/>
 /// work, such as a taggregate store reached through a reference a caller holds, works in its scope without being handed it.</summary>

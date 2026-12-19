@@ -10,6 +10,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Tessaging.Specifications.BestEffort.DeliveryRelay;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 

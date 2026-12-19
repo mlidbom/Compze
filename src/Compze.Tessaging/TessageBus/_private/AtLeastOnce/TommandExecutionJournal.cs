@@ -1,11 +1,11 @@
 using Compze.Contracts;
-using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageBus.AtLeastOnce;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging._private.Transport;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 

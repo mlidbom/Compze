@@ -13,6 +13,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Testing;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.AtLeastOnce;
 

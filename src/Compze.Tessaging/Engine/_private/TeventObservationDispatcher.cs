@@ -10,6 +10,7 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine._private;
 

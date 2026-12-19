@@ -19,6 +19,7 @@ using Compze.Teventive.TeventStore.Wiring;
 using Compze.Threading;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
+using Compze.UnitOfWork;
 
 #pragma warning disable // Documentation example code: a small example domain, shown in regions.
 // ReSharper disable ClassNeverInstantiated.Global

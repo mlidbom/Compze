@@ -25,6 +25,7 @@ using Compze.Teventive.TeventStore.Wiring;
 #pragma warning disable CA1724 // Type names should not match namespaces
 
 using Compze.TypeIdentifiers.DependencyInjection;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Tessaging.Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler;
 

@@ -14,6 +14,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.Underscore;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 

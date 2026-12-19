@@ -3,7 +3,6 @@ using System.Collections.ObjectModel;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Engine.Wiring;
@@ -12,9 +11,9 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.XUnit;
 using Compze.xUnitBDD;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

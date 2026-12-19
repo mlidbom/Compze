@@ -1,6 +1,6 @@
-using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.TessageBus;
 

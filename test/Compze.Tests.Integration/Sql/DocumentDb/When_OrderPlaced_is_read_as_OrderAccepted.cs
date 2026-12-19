@@ -15,6 +15,7 @@ using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.Interning;
 using static Compze.Tests.Integration.Sql.DocumentDb.MergedDocumentMappings;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Sql.DocumentDb;
 

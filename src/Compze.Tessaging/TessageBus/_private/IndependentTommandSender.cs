@@ -5,6 +5,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.TessageTypes;
 using JetBrains.Annotations;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.TessageBus._private;
 

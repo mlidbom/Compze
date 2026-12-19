@@ -1,8 +1,8 @@
 using Compze.Contracts;
 using Compze.DependencyInjection;
-using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.TessageBus._private.Inbox;
 using Compze.Tessaging.TessageTypes;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.TessageBus._private;
 

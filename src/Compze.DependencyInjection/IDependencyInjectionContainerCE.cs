@@ -20,12 +20,6 @@ public static class IDependencyInjectionContainerCE
       public IScope BeginScope() =>
          @this.ScopeFactory.BeginScope();
 
-      public TResult ExecuteUnitOfWork<TResult>([InstantHandle] Func<IUnitOfWorkResolver, TResult> function) =>
-         @this.ScopeFactory.ExecuteUnitOfWork(function);
-
-      public void ExecuteUnitOfWork([InstantHandle] Action<IUnitOfWorkResolver> action) =>
-         @this.ScopeFactory.ExecuteUnitOfWork(action);
-
       public TResult ExecuteInIsolatedScope<TResult>([InstantHandle] Func<IScopeResolver, TResult> function) =>
          @this.ScopeFactory.ExecuteInIsolatedScope(function);
 

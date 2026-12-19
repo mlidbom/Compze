@@ -16,6 +16,7 @@ using Compze.Threading;
 using Compze.Threading.Tasks;
 using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Specifications.BestEffort;
 

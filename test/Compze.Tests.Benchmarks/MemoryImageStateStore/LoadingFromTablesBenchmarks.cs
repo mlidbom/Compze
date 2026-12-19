@@ -13,6 +13,7 @@ using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Benchmarks.Serialization;
 using Compze.TypeIdentifiers.DependencyInjection;
 using Npgsql;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Benchmarks.MemoryImageStateStore;
 

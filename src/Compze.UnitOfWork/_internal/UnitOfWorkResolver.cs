@@ -4,7 +4,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.SystemBX.TransactionsBX;
 using static Compze.Contracts.Contract;
 
-namespace Compze.DependencyInjection;
+namespace Compze.UnitOfWork._internal;
 
 ///<summary>
 /// The <see cref="IUnitOfWorkResolver"/>: certifies that a scope's resolver operates inside a unit of work — a scope paired<br/>
@@ -22,11 +22,11 @@ namespace Compze.DependencyInjection;
 /// to the unit of work this resolver certifies even when the ambient transaction has drifted, as in a continuation the<br/>
 /// ambient context did not flow into.
 ///</remarks>
-public class UnitOfWorkResolver : IUnitOfWorkResolver
+sealed class UnitOfWorkResolver : IUnitOfWorkResolver
 {
    ///<summary>Grants unit-of-work typing to <paramref name="scopeResolver"/>. Asserts that an ambient transaction is present —<br/>
    /// a scope alone is not a unit of work; the pairing with a transaction is what makes it one.</summary>
-   public static IUnitOfWorkResolver From(IScopeResolver scopeResolver)
+   internal static IUnitOfWorkResolver From(IScopeResolver scopeResolver)
    {
       State.Assert(Transaction.Current != null,
                    () => $"A unit of work is a scope paired with an ambient transaction, and there is no ambient transaction. Run the work through ExecuteUnitOfWork, which begins scope and transaction together — or, if this context deliberately has no transaction, accept an {nameof(IScopeResolver)} instead of claiming a unit of work.");

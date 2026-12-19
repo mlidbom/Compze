@@ -13,6 +13,7 @@ using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
 using Compze.Teventive.TeventStore.Refactoring.Migrations;
 using Microsoft.Extensions.Time.Testing;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

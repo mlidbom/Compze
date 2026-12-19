@@ -14,6 +14,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.Hosting;
 using Compze.Tests.Integration.Tessaging.TypeMappings;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 // ReSharper disable InconsistentNaming for testing
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles

@@ -19,8 +19,8 @@ sealed class DisposalRequirements
          throw new InvalidOperationException($"Component '{component.FullName}' implements only {nameof(IAsyncDisposable)}. Use {nameof(IAsyncDisposable.DisposeAsync)} instead of {nameof(IDisposable.Dispose)}. Nothing has been disposed.");
    }
 
-   ///<summary>Before committing a synchronous run, refuse it if its scope already needs asynchronous disposal. From<br/>
-   /// then on, refuse any such component at resolution, including in transaction completion callbacks.</summary>
+   ///<summary>Before a synchronous run ends, refuse it if its scope already needs asynchronous disposal. From<br/>
+   /// then on, refuse any such component at resolution, including in callbacks that run after the run's work.</summary>
    internal void SealForSynchronousDisposal(string asynchronousRunner)
    {
       if(Interlocked.CompareExchange(ref _requirement, asynchronousRunner, null) is Type component)

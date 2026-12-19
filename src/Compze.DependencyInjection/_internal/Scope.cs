@@ -13,8 +13,6 @@ sealed class Scope<TScope>(IScopeResolver resolver, TScope scope, DisposalRequir
    readonly StopsThatPrecedeDisposal _stops = stops;
    bool _disposalHasBegun;
 
-   public void SealForSynchronousDisposal(string asynchronousRunner) => _requirements.SealForSynchronousDisposal(asynchronousRunner);
-
    public void EndSynchronousRun()
    {
       if(_requirements.RequiresAsyncCleanup) _stops.TrackScopeDisposal(ReleaseAfterRefusalAsync());

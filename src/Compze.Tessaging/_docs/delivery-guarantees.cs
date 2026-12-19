@@ -9,6 +9,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers.DependencyInjection;
 using Compze.Tessaging.Documentation.DeclaringEndpoints;
+using Compze.UnitOfWork;
 
 #pragma warning disable // Documentation example code: deliberately illustrative, not production code.
 

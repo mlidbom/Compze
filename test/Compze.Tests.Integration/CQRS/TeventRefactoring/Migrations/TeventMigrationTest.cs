@@ -1,4 +1,3 @@
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Abstractions;
 using Compze.Teventive.Taggregates.BaseClasses;
 using Microsoft.Extensions.Time.Testing;
@@ -12,6 +11,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations.Tevents;
 using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
+using Compze.UnitOfWork;
 
 // ReSharper disable AccessToDisposedClosure
 // ReSharper disable AccessToModifiedClosure

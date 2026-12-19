@@ -17,6 +17,7 @@ using Compze.Internals.SystemBX.LinqBX;
 using Compze.Contracts;
 using Compze.Tests.Common.CQRS.TeventRefactoring.Migrations.Tevents;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Performance.Internals.CQRS.TeventRefactoring.Migrations;
 

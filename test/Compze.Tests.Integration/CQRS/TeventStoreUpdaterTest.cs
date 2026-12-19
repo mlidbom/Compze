@@ -18,10 +18,10 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.Must;
 using Compze.Tessaging.TessageBus;
-using Compze.Teventive;
 using Compze.Teventive.TaggregateStores;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TeventStore.Abstractions;
+using Compze.UnitOfWork;
 
 // ReSharper disable AccessToDisposedClosure
 

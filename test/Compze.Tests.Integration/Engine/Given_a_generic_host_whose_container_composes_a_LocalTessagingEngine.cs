@@ -16,6 +16,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.InProcess;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

@@ -9,6 +9,7 @@ using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Teventive.TaggregateStores;
 using static Compze.Must.MustActions;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 

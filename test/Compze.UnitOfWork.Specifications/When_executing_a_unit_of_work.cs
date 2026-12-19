@@ -1,11 +1,11 @@
 using System.Transactions;
 using Compze.DependencyInjection.Abstractions;
-using Compze.DependencyInjection.Specifications.Infrastructure;
+using Compze.UnitOfWork.Specifications.Infrastructure;
 using Compze.Must;
 
 using static Compze.Must.MustActions;
 
-namespace Compze.DependencyInjection.Specifications.UnitOfWork_execution;
+namespace Compze.UnitOfWork.Specifications;
 
 public class When_executing_a_unit_of_work
 {

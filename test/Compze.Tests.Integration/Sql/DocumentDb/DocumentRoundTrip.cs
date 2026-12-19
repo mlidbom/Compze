@@ -4,6 +4,7 @@ using Compze.DocumentDb.Wiring;
 using Compze.Internals.Testing;
 using Compze.Tests.Common;
 using Compze.Tests.Infrastructure.Matrix;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Sql.DocumentDb;
 

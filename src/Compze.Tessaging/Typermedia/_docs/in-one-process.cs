@@ -7,6 +7,7 @@ using Compze.DependencyInjection.Microsoft;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Tessaging.TessageTypes;
+using Compze.UnitOfWork;
 #endregion
 
 #pragma warning disable // Documentation example code: deliberately illustrative, not production code.

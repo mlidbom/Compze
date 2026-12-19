@@ -7,6 +7,7 @@ using Compze.Tessaging.Engine.HandlerRegistration._private;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
 using Compze.Threading.Tasks;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine._private;
 

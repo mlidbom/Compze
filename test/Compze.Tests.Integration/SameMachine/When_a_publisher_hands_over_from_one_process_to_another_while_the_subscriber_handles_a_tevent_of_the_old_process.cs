@@ -17,6 +17,7 @@ using Compze.Tests.SameMachine.EndpointHostProcess;
 using Compze.TypeIdentifiers.DependencyInjection;
 //The unqualified name Program silently resolves to the entry point xUnit v3 generates into THIS test assembly, not to the endpoint host process's class.
 using EndpointHostProcessProgram = Compze.Tests.SameMachine.EndpointHostProcess.Program;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

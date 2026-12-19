@@ -1,5 +1,4 @@
 using Compze.DependencyInjection;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Must;
 using Compze.Tests.Common;
@@ -7,7 +6,7 @@ using Compze.Tests.Common.Sql.DocumentDb;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using Compze.Threading.Testing;
-using Compze.xUnitMatrix;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

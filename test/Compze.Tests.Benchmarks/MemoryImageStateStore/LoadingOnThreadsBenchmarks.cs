@@ -9,6 +9,7 @@ using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
 using Compze.Tests.Benchmarks.Serialization;
 using Compze.TypeIdentifiers.DependencyInjection;
+using Compze.UnitOfWork;
 
 namespace Compze.Tests.Benchmarks.MemoryImageStateStore;
 

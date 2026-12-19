@@ -19,8 +19,8 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Tests.Integration.CQRS;
 using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
-using Compze.Underscore;
 using Dog = Compze.Tests.Common.Sql.DocumentDb.Dog;
+using Compze.UnitOfWork;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 

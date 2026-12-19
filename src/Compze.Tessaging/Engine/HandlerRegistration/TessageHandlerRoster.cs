@@ -8,6 +8,7 @@ using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Engine.Exceptions;
 using Compze.Tessaging.TessageTypes;
 using Compze.TypeIdentifiers;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration;
 
