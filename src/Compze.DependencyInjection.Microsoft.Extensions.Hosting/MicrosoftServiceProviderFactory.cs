@@ -18,7 +18,7 @@ public class MicrosoftServiceProviderFactory(MicrosoftContainerBuilder compzeBui
                     ._mutate(it => services.ForEach(it.Add));
 
    ///<summary>Builds the container, and returns the service provider the host is to use: it serves the container's services, and<br/>
-   /// disposing it disposes the container, which first stops what needs the container to stop, such as Compze.Tessaging's engine.</summary>
+   /// disposing it disposes the container, just as disposing the container itself does.</summary>
    public IServiceProvider CreateServiceProvider(IServiceCollection services)
    {
       var container = _compzeBuilder.Build(_options);

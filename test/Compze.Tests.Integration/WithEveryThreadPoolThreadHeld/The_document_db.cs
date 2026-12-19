@@ -40,7 +40,7 @@ public class The_document_db : UniversalTestBase
       CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "registered@example.com", "password", _userId);
    });
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    string NameOfTheDogASynchronousReadGets() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Dog>(_dog.Id).Name));

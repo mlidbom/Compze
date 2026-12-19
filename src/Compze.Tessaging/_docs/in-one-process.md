@@ -98,13 +98,17 @@ Stop the engine before disposing the container:
 - **Observers that publish.** An observer that publishes once the stop has begun is refused, and its failure reported.
   A dynamic observer whose publications must be done first is ended with `EndAsync` before the stop: see
   [dynamic observers](observing-tevents.md#dynamic-observers).
-- **Asynchronous disposal.** With `await using`, disposal stops the engine first. So does a generic host given the
-  container through `MicrosoftServiceProviderFactory` or `CompzeAutofacServiceProviderFactory`. A unit of work that
-  disposes its container asynchronously after publishing through it rolls back.
-- **Synchronous disposal.** Once the container has created the engine, await `ILocalTessagingEngine.StopAsync`
-  before disposing the container on the calling thread. If the stop hasn't finished or another component requires
-  asynchronous disposal, the container throws `System.InvalidOperationException` and leaves everything intact.
-  You can still await `IAsyncDisposable.DisposeAsync`.
+- **Disposal doesn't stop it.** Once the container has created the engine, disposing the container before the stop
+  has finished throws `System.InvalidOperationException`, whether the disposal is synchronous or asynchronous: the
+  observers run in scopes of the container, which can't begin them once its disposal has begun. What the observers had
+  yet to observe is dropped, and the exception says how much. The container still disposes its other components.
+- **In a generic host.** A host given the container through `MicrosoftServiceProviderFactory` or
+  `CompzeAutofacServiceProviderFactory` disposes the container as the host is disposed. Stop the engine as the host
+  stops, in a hosted service of your own whose `StopAsync` awaits `ILocalTessagingEngine.StopAsync`: the host stops its
+  hosted services before it disposes the container.
+- **Synchronous disposal.** Once the engine has stopped, the container disposes its components on the calling thread,
+  unless one of them requires asynchronous disposal: then it throws `System.InvalidOperationException` and leaves
+  everything intact, and you can still await `IAsyncDisposable.DisposeAsync`.
 - **A fatal failure stops it.** A failure in the engine's own machinery that it can't go on from, such as the queue of
   an observer failing outside the observer's call, stops the engine at once. Publishing then fails with that failure as
   its cause, and `Stopped` faults with it. What happens to the process then is the application's to decide.

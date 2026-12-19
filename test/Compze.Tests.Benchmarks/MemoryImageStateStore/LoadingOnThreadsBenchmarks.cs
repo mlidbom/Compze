@@ -48,7 +48,7 @@ public class LoadingOnThreadsBenchmarks
    public async Task WriteTheNotesFilesAsync()
    {
       if(TheNotesFolder.Exists) TheNotesFolder.Delete(recursive: true);
-      await using var store = AStore(loadingOnThreads: 1, withIndexesLikeJAStudios: false);
+      var store = AStore(loadingOnThreads: 1, withIndexesLikeJAStudios: false);
       store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
       foreach(var notes in Enumerable.Range(0, Notes).Chunk(NotesPerUnitOfWork))
          store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
@@ -56,13 +56,14 @@ public class LoadingOnThreadsBenchmarks
             var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
             foreach(var note in notes) Note.Create(taggregates, NoteContents.ShapedLikeJAStudios(note, conditions: 0));
          });
+      await store.StopTheEngineAndDisposeAsync();
    }
 
    [GlobalCleanup] public void DeleteTheNotesFiles() => TheNotesFolder.Delete(recursive: true);
 
    [IterationSetup] public void ComposeAFreshStoreOverTheNotesFiles() => _freshStore = AStore(Threads, WithIndexesLikeJAStudios);
 
-   [IterationCleanup] public Task DisposeTheFreshStoreAsync() => _freshStore.DisposeAsync().AsTask();
+   [IterationCleanup] public Task DisposeTheFreshStoreAsync() => _freshStore.StopTheEngineAndDisposeAsync();
 
    [Benchmark] public ChangesFoundInStorage LoadEveryNote() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 

@@ -23,7 +23,7 @@ public abstract class DocumentDbTestsBase : UniversalTestBase
 
    protected IDependencyInjectionContainer Container { get; }
 
-   protected override async Task DisposeAsyncInternal() => await Container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await Container.StopTheEngineAndDisposeAsync();
 
 
    protected void UseInTransactionalScope([InstantHandle] Action<IDocumentDbReader, IDocumentDbUpdater> useSession) =>

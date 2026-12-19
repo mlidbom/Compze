@@ -54,7 +54,11 @@ public class Given_one_method_declaring_an_applications_handlers_and_observers :
       }
 
       protected override async Task InitializeAsyncInternal() => await PublishANumberAndAwaitItsObservationAsync(_container.RootResolver);
-      protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+      protected override async Task DisposeAsyncInternal()
+      {
+         await _container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
+         await _container.DisposeAsync();
+      }
 
       [PCT] public void its_tevent_handler_handled_the_published_tevent() => _numbersTheHandlerHandled.Must().SequenceEqual([ThePublishedNumber]);
       [PCT] public void its_observer_observed_the_published_tevent() => _observerGate.Passed.Must().Be(1);

@@ -35,15 +35,20 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
 
       IList<ITeventMigration> migrations = new List<ITeventMigration>();
       var clock = new FakeTimeProvider();
-      var container = CreateContainerForTeventStoreType(() => [.. migrations], clock);
-      await using var locator = container;
-      var scenarioIndex = 1;
-
-      foreach(var migrationScenario in scenarios)
+      await using var container = CreateContainerForTeventStoreType(() => [.. migrations], clock);
+      try
       {
-         clock.Advance(1.Hours());
-         migrations = [.. migrationScenario.Migrations];
-         await RunScenarioWithTeventStoreType(migrationScenario, container, clock, migrations, scenarioIndex++);
+         var scenarioIndex = 1;
+         foreach(var migrationScenario in scenarios)
+         {
+            clock.Advance(1.Hours());
+            migrations = [.. migrationScenario.Migrations];
+            await RunScenarioWithTeventStoreType(migrationScenario, container, clock, migrations, scenarioIndex++);
+         }
+      }
+      finally
+      {
+         await container.StopTheEngineAsync();
       }
    }
 
@@ -102,7 +107,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
 
       //Make sure that other processes that might be using the same taggregate also keep working as we persist the migrations.
       var clonedContainer = container.CloneAndBuild();
-      await using(clonedContainer)
+      try
       {
          migratedHistory = clonedContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
                                                                                                             .GetForUpdate<TestTaggregate>(initialTaggregate.Id))
@@ -122,6 +127,10 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
          migratedHistory = clonedContainer.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
                                                                                                             .GetForUpdate<TestTaggregate>(initialTaggregate.Id))
                                                .History;
+      }
+      finally
+      {
+         await clonedContainer.StopTheEngineAndDisposeAsync();
       }
 
       AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "Loaded taggregate");
@@ -150,18 +159,24 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
 
       Log.Info("Cloning service locator / starting new instance of application");
       var clonedContainer2 = container.CloneAndBuild();
-      await using var container2 = clonedContainer2;
-      migratedHistory = clonedContainer2.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
-                                                                                                           .GetForUpdate<TestTaggregate>(initialTaggregate.Id))
-                                             .History;
-      AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "Loaded taggregate");
+      try
+      {
+         migratedHistory = clonedContainer2.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
+                                                                                                              .GetForUpdate<TestTaggregate>(initialTaggregate.Id))
+                                                .History;
+         AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "Loaded taggregate");
 
-      Log.Info("Streaming all tevents in store");
-      streamedTevents = clonedContainer2.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
-                                                                                                           .ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
-                                                                                                           .Tevents()
-                                                                                                           .ToList());
-      AssertStreamsAreIdenticalExceptForEventIds(expectedCompleteTeventStoreStream, streamedTevents, "Streaming all tevents in store");
+         Log.Info("Streaming all tevents in store");
+         streamedTevents = clonedContainer2.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore()
+                                                                                                              .ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
+                                                                                                              .Tevents()
+                                                                                                              .ToList());
+         AssertStreamsAreIdenticalExceptForEventIds(expectedCompleteTeventStoreStream, streamedTevents, "Streaming all tevents in store");
+      }
+      finally
+      {
+         await clonedContainer2.StopTheEngineAndDisposeAsync();
+      }
    }
 
    protected static void ClearCache(IDependencyInjectionContainer container)

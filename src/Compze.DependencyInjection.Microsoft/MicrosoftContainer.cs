@@ -42,7 +42,7 @@ public sealed class MicrosoftContainer : DependencyInjectionContainer, IRootReso
       var scope = _serviceProvider.CreateAsyncScope();
       var scopeResolver = scope.ServiceProvider.GetRequiredService<ScopeResolver>();
 
-      return new Scope<AsyncServiceScope>(scopeResolver, scope, scope.ServiceProvider.GetRequiredService<DisposalRequirements>(), StopsThatPrecedeDisposal);
+      return new Scope<AsyncServiceScope>(scopeResolver, scope, scope.ServiceProvider.GetRequiredService<DisposalRequirements>(), PendingScopeDisposals);
    }
 
    ///<summary>Microsoft DI runs a singleton factory on its root provider even when a scope asked for it. A transient<br/>

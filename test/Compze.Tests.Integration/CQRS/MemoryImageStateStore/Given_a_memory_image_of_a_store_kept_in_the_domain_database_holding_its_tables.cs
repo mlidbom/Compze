@@ -22,6 +22,7 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -79,7 +80,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
    ///<summary>Disposes the first memory image, as its process does as it ends, which releases the tables.</summary>
    protected async Task DisposeTheFirstAsync()
    {
-      await TheFirst.DisposeAsync();
+      await TheFirst.StopTheEngineAndDisposeAsync();
       _theFirstIsDisposed = true;
    }
 
@@ -90,8 +91,8 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
 
    protected override async Task DisposeAsyncInternal()
    {
-      await TheSecond.DisposeAsync();
-      if(!_theFirstIsDisposed) await TheFirst.DisposeAsync();
+      await TheSecond.StopTheEngineAndDisposeAsync();
+      if(!_theFirstIsDisposed) await TheFirst.StopTheEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 
@@ -170,10 +171,12 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_the_domain_databas
            .Must().Throw<TransactionAbortedException>().Which.ToString().Must().Contain("lost its lock");
          Invoking(() => TheFirst.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage())
            .Must().Throw<Exception>().Which.ToString().Must().Contain("lost its lock");
-         await TheSecond.DisposeAsync();
-         await using var fresh = _composition.CloneAndBuild();
-         ReaderOf(fresh).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
-         ReaderOf(fresh).TryGet<StoredVocab>(otherId, out _).Must().BeFalse();
+         await TheSecond.StopTheEngineAndDisposeAsync();
+         await _composition.CloneAndBuild().UseThenStopTheEngineAndDisposeAsync(fresh =>
+         {
+            ReaderOf(fresh).Get<StoredVocab>(VocabId).Meaning.Must().Be("to eat");
+            ReaderOf(fresh).TryGet<StoredVocab>(otherId, out _).Must().BeFalse();
+         });
       }
    }
 

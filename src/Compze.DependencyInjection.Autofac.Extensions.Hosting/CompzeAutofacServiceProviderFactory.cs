@@ -24,7 +24,7 @@ public class CompzeAutofacServiceProviderFactory(AutofacContainerBuilder builder
               ._mutate(it => it.Populate(services));
 
    ///<summary>Builds the container, and returns the service provider the host is to use: it serves the container's services, and<br/>
-   /// disposing it disposes the container, which first stops what needs the container to stop, such as Compze.Tessaging's engine.</summary>
+   /// disposing it disposes the container, just as disposing the container itself does.</summary>
    public IServiceProvider CreateServiceProvider(global::Autofac.ContainerBuilder containerBuilder)
    {
       var container = _builder.Build(_options);

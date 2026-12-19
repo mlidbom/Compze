@@ -1,6 +1,5 @@
 using Compze.Tessaging.Engine.Wiring;
 using Compze.DependencyInjection;
-using Compze.DependencyInjection._internal;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging.Engine.HandlerRegistration._private;

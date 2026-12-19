@@ -15,6 +15,7 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -89,7 +90,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _container.DisposeAsync();
+      await _container.StopTheEngineAndDisposeAsync();
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 

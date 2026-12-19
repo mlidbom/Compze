@@ -25,6 +25,7 @@ using Compze.Threading;
 using Compze.Threading.Testing;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -61,9 +62,26 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       _container = builder.Build();
    }
 
+   bool _theContextDisposedTheContainer;
+
+   ///<summary>Disposes the container synchronously, for a context that specifies its disposal: the context's own disposal then leaves it be.</summary>
+   protected void DisposeTheContainerSynchronously()
+   {
+      _theContextDisposedTheContainer = true;
+      Container.Dispose();
+   }
+
+   ///<summary>Disposes the container asynchronously, for a context that specifies its disposal: the context's own disposal then leaves it be.</summary>
+   protected async Task DisposeTheContainerAsync()
+   {
+      _theContextDisposedTheContainer = true;
+      await Container.DisposeAsync();
+   }
+
+   ///<summary>Stops the engine, then disposes the container, as an application does, unless the context disposed it.</summary>
    protected override async Task DisposeAsyncInternal()
    {
-      if(_container != null) await _container.DisposeAsync();
+      if(_container != null && !_theContextDisposedTheContainer) await _container.StopTheEngineAndDisposeAsync();
    }
 
    public class after_publishing_an_unwrapped_tevent_through_the_unit_of_work_tevent_publisher : Given_a_container_composing_a_LocalTessagingEngine
@@ -362,9 +380,8 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
          _observedWhenASecondWaitCompleted.Must().SequenceEqual([1, 2, 3, 4, 5, 6]);
    }
 
-   ///<summary>The case the stop exists for: the observers' work is done before disposal, so a synchronous disposal waits for nothing<br/>
-   /// and disposes every component on the thread that disposes the container. Left to disposal instead, the observation drain<br/>
-   /// would await the observers, and an adapter that disposes through an asynchronous disposal could go on disposing on another thread.</summary>
+   ///<summary>The observers' work is done once the engine has stopped, so a synchronous disposal waits for nothing and disposes every<br/>
+   /// component on the thread that disposes the container.</summary>
    public class after_stopping_the_engine_while_an_async_observer_still_has_published_tevents_to_observe_and_then_disposing_the_container_synchronously : Given_a_container_composing_a_LocalTessagingEngine
    {
       readonly DisposalThreadRecorder _componentCreatedBeforeTheEngine;
@@ -388,7 +405,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       {
          await Container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
          _disposingThreadId = Environment.CurrentManagedThreadId;
-         Container.Dispose();
+         DisposeTheContainerSynchronously();
       }
 
       [PCT] public void the_container_disposes_a_component_created_before_the_engine_on_the_thread_that_disposes_the_container() =>

@@ -35,7 +35,7 @@ public class Given_a_user_saved_through_ITeventStore : UniversalTestBase
       SaveTheUsersNewTeventsThroughITeventStore();
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync().AsTask();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    ///<summary>Saves the tevents the user has published since the last save, in a transaction that doesn't read the user.</summary>
    void SaveTheUsersNewTeventsThroughITeventStore() =>

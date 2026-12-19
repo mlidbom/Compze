@@ -40,7 +40,7 @@ public class The_tevent_store : UniversalTestBase
       _container.ExecuteUnitOfWork(unitOfWork => User.Register(unitOfWork.TaggregateStoreUpdater(), RegisteredEmail, "password", _userId));
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    string EmailOfTheUserASynchronousUnitOfWorkGetsForUpdateAndChanges() =>
       EveryThreadPoolThreadHeld.Run(() => _container.ExecuteUnitOfWork(unitOfWork =>

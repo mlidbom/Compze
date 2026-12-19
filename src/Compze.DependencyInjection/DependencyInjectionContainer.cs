@@ -118,53 +118,54 @@ public abstract class DependencyInjectionContainer : IDependencyInjectionContain
 
    protected abstract ContainerBuilder CreateConcreteBuilder();
 
-   ///<summary>The stops this container runs as the first step of its disposal: set by the <see cref="ContainerBuilder"/> that built it.</summary>
-   internal StopsThatPrecedeDisposal StopsThatPrecedeDisposal { get; set; } = null!;
+   ///<summary>The asynchronous disposals of the scopes of synchronous runs, which this container finishes before it disposes its<br/>
+   /// components.</summary>
+   internal PendingScopeDisposals PendingScopeDisposals { get; } = new();
 
    internal DisposalRequirements DisposalRequirements { get; init; } = new();
 
    bool _disposalHasBegun;
 
-   ///<summary>Disposes components on the calling thread. If a singleton still needs to stop, or a component requires<br/>
-   /// asynchronous disposal, throws <see cref="InvalidOperationException"/> before disposing anything. Use<br/>
-   /// <see cref="DisposeAsync"/> to stop and dispose them. Disposing a disposed container does nothing.</summary>
+   ///<summary>Disposes components on the calling thread. If a component requires asynchronous disposal, or the asynchronous disposal<br/>
+   /// of a synchronous run's scope is still running, throws <see cref="InvalidOperationException"/> before disposing anything. Use<br/>
+   /// <see cref="DisposeAsync"/> to dispose them. Disposing a disposed container does nothing.</summary>
    public void Dispose()
    {
       if(_disposalHasBegun) return;
       DisposalRequirements.AssertCanDisposeSynchronously();
-      StopsThatPrecedeDisposal.AssertAllStopped();
+      PendingScopeDisposals.AssertAllFinished();
       _disposalHasBegun = true;
 
-      FailureGatherer.RunEach(BothTheStopAndTheDisposalOfTheComponentsFailed,
-                              StopsThatPrecedeDisposal.ReportFailuresLeftForDisposal,
+      FailureGatherer.RunEach(BothTheScopesAndTheComponentsFailedToDispose,
+                              PendingScopeDisposals.ThrowWhatTheyFailedOn,
                               //review-naming: DisposeComponents and DisposeComponentsAsync, new protected abstract members that a container
                               //   adapter implements instead of overriding Dispose and DisposeAsync (2026-12-08).
                               DisposeComponents);
    }
 
-   ///<summary>Disposes the container, as <see cref="IDependencyInjectionContainer"/> says. First, while it still begins scopes, it stops<br/>
-   /// the singletons whose stop needs it, such as a Tessaging engine that has tevents left for its observers to observe, and awaits<br/>
-   /// them: it may then go on disposing on the thread that the last of them completed on. Disposing a disposed container does nothing.</summary>
-   ///<remarks>A failure to stop doesn't keep the components from being disposed: it is thrown afterwards, with the failures to<br/>
-   /// dispose them, if any, in an <see cref="AggregateException"/>.</remarks>
+   ///<summary>Disposes the container, as <see cref="IDependencyInjectionContainer"/> says. First it finishes the asynchronous disposals<br/>
+   /// of the scopes of synchronous runs, whose components may depend on its own: it may then go on disposing on the thread that the<br/>
+   /// last of them completed on. Disposing a disposed container does nothing.</summary>
+   ///<remarks>A scope's failure to dispose doesn't keep the components from being disposed: it is thrown afterwards, with the<br/>
+   /// failures to dispose them, if any, in an <see cref="AggregateException"/>.</remarks>
    public async ValueTask DisposeAsync()
    {
       if(_disposalHasBegun) return;
       _disposalHasBegun = true;
 
-      await FailureGatherer.RunEachAsync(BothTheStopAndTheDisposalOfTheComponentsFailed,
-                                         StopsThatPrecedeDisposal.RunAsync,
+      await FailureGatherer.RunEachAsync(BothTheScopesAndTheComponentsFailedToDispose,
+                                         PendingScopeDisposals.FinishAsync,
                                          //review-naming: DisposeComponentsAsync, as DisposeComponents in Dispose.
                                          () => DisposeComponentsAsync().AsTask()).caf();
    }
 
-   const string BothTheStopAndTheDisposalOfTheComponentsFailed = "The container failed both to stop the singletons whose stop needs it, and to dispose its components.";
+   const string BothTheScopesAndTheComponentsFailedToDispose = "The container failed both to finish disposing the scopes of synchronous runs, and to dispose its components.";
 
    ///<summary>Disposes every component the container created, as <see cref="IDependencyInjectionContainer"/> says: called once, by<br/>
-   /// <see cref="Dispose"/>, after the stops that precede it.</summary>
+   /// <see cref="Dispose"/>, after the scopes of synchronous runs have been disposed.</summary>
    protected abstract void DisposeComponents();
 
    ///<summary>Disposes every component the container created, as <see cref="IDependencyInjectionContainer"/> says: called once, by<br/>
-   /// <see cref="DisposeAsync"/>, after the stops that precede it.</summary>
+   /// <see cref="DisposeAsync"/>, after the scopes of synchronous runs have been disposed.</summary>
    protected abstract ValueTask DisposeComponentsAsync();
 }

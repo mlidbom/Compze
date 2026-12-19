@@ -5,19 +5,19 @@ using Compze.SystemBX;
 
 namespace Compze.DependencyInjection._internal;
 
-sealed class Scope<TScope>(IScopeResolver resolver, TScope scope, DisposalRequirements requirements, StopsThatPrecedeDisposal stops) : IScope, IScopeOfASynchronousRun
+sealed class Scope<TScope>(IScopeResolver resolver, TScope scope, DisposalRequirements requirements, PendingScopeDisposals pendingScopeDisposals) : IScope, IScopeOfASynchronousRun
    where TScope : IDisposable, IAsyncDisposable
 {
    readonly TScope _scope = scope;
    readonly DisposalRequirements _requirements = requirements;
-   readonly StopsThatPrecedeDisposal _stops = stops;
+   readonly PendingScopeDisposals _pendingScopeDisposals = pendingScopeDisposals;
    bool _disposalHasBegun;
 
    ///<summary>Ends the scope of a synchronous run, which has already thrown if the scope needs asynchronous disposal: then the<br/>
-   /// container tracks its <see cref="DisposeAsync"/>, waits for it when disposed and reports its failures.</summary>
+   /// container finishes its <see cref="DisposeAsync"/> when disposed and reports its failures.</summary>
    public void EndSynchronousRun()
    {
-      if(_requirements.RequiresAsyncCleanup) _stops.TrackScopeDisposal(DisposeAsync().AsTask());
+      if(_requirements.RequiresAsyncCleanup) _pendingScopeDisposals.Add(DisposeAsync().AsTask());
       else Dispose();
    }
 

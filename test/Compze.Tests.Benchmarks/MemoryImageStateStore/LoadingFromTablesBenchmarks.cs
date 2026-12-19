@@ -52,7 +52,7 @@ public class LoadingFromTablesBenchmarks
       ExecuteOnTheServer($"DROP DATABASE IF EXISTS {Database} WITH (FORCE)");
       ExecuteOnTheServer($"CREATE DATABASE {Database}");
       if(TheCacheFolder.Exists) TheCacheFolder.Delete(recursive: true);
-      await using var store = AStore(startingFromACache: true);
+      var store = AStore(startingFromACache: true);
       store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
       foreach(var notes in Enumerable.Range(0, Notes).Chunk(NotesPerUnitOfWork))
          store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
@@ -61,6 +61,7 @@ public class LoadingFromTablesBenchmarks
             foreach(var note in notes) CachedNote.Numbered(taggregates, note);
          });
       store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+      await store.StopTheEngineAndDisposeAsync();
    }
 
    [GlobalCleanup]
@@ -88,23 +89,22 @@ public class LoadingFromTablesBenchmarks
    [IterationSetup(Target = nameof(ThroughACacheMissingTheRowsChangedSinceItWasWritten))]
    public async Task ChangeSomeNotesAndComposeAFreshStoreAsync()
    {
-      await using(var store = AStore(startingFromACache: true))
+      var store = AStore(startingFromACache: true);
+      var memoryImage = store.RootResolver.Resolve<IMemoryImageStateStore>();
+      memoryImage.LoadFromStorage();
+      var change = ++_changes;
+      store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
-         var memoryImage = store.RootResolver.Resolve<IMemoryImageStateStore>();
-         memoryImage.LoadFromStorage();
-         var change = ++_changes;
-         store.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
-         {
-            var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
-            foreach(var note in store.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<CachedNote>().Take(ChangedNotes))
-               taggregates.GetForUpdate<CachedNote>(note.Id).ChangeAnswer($"The answer as of change {change}.");
-         });
-      }
+         var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
+         foreach(var note in store.RootResolver.Resolve<ITaggregateStoreBulkReader>().ReferencesToAll<CachedNote>().Take(ChangedNotes))
+            taggregates.GetForUpdate<CachedNote>(note.Id).ChangeAnswer($"The answer as of change {change}.");
+      });
+      await store.StopTheEngineAndDisposeAsync();
 
       _freshStore = AStore(startingFromACache: true);
    }
 
-   [IterationCleanup] public Task DisposeTheFreshStoreAsync() => _freshStore.DisposeAsync().AsTask();
+   [IterationCleanup] public Task DisposeTheFreshStoreAsync() => _freshStore.StopTheEngineAndDisposeAsync();
 
    [Benchmark(Baseline = true)] public ChangesFoundInStorage EveryRowRead() => Load();
 

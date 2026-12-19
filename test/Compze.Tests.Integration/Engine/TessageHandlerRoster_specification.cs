@@ -13,6 +13,7 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 #pragma warning disable CA1812 // Never-instantiated test message types exist only to be looked up
@@ -39,7 +40,7 @@ public class TessageHandlerRoster_specification : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_container != null) await _container.DisposeAsync();
+      if(_container != null) await _container.StopTheEngineAndDisposeAsync();
    }
 
    public class with_nothing_declared_every_missing_handler_lookup_throws_NoHandlerException_naming_the_type : TessageHandlerRoster_specification

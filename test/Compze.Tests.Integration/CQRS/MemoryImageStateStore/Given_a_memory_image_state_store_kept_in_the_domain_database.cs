@@ -19,6 +19,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 using Compze.Sql.Testing;
 using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -57,7 +58,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
    /// the application's next start does.</summary>
    protected async Task<IDependencyInjectionContainer> TheNextMemoryImageAsync()
    {
-      if(_theMemoryImage != null) await _theMemoryImage.DisposeAsync();
+      if(_theMemoryImage != null) await _theMemoryImage.StopTheEngineAndDisposeAsync();
       return _theMemoryImage = _composition.CloneAndBuild();
    }
 
@@ -101,7 +102,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
 
    protected override async Task DisposeAsyncInternal()
    {
-      if(_theMemoryImage != null) await _theMemoryImage.DisposeAsync();
+      if(_theMemoryImage != null) await _theMemoryImage.StopTheEngineAndDisposeAsync();
       await _composition.DisposeAsync();
    }
 

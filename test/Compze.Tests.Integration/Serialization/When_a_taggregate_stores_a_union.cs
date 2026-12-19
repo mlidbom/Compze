@@ -18,6 +18,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 using Compze.Tests.Infrastructure.FileSystem;
 using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.Serialization;
 
@@ -35,97 +36,100 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
 
    [PCT] public async Task replay_refuses_a_creation_tevent_missing_the_union_its_constructor_restores()
    {
-      await using(var writer = TeventStore())
-         writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, new CollectAtDepot()));
+      await TeventStore().UseThenStopTheEngineAndDisposeAsync(writer =>
+         writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, new CollectAtDepot())));
       ChangeStoredCreationTevent(it => it.Remove("ShipTo").Must().BeTrue());
 
-      await using var reader = TeventStore();
-      Invoking(() => reader.RootResolver.Resolve<ITaggregateStoreReader>().Get<Delivery>(_address))
-        .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
+      await TeventStore().UseThenStopTheEngineAndDisposeAsync(reader =>
+         Invoking(() => reader.RootResolver.Resolve<ITaggregateStoreReader>().Get<Delivery>(_address))
+           .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo"));
    }
 
    [PCT] public async Task replay_refuses_an_unknown_member_of_the_stored_creation_tevent()
    {
-      await using(var writer = TeventStore())
-         writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, new CollectAtDepot()));
+      await TeventStore().UseThenStopTheEngineAndDisposeAsync(writer =>
+         writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, new CollectAtDepot())));
       ChangeStoredCreationTevent(it => it["Instructions"] = "At the side door");
 
-      await using var reader = TeventStore();
-      Invoking(() => reader.RootResolver.Resolve<ITaggregateStoreReader>().Get<Delivery>(_address))
-        .Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Instructions")]""");
+      await TeventStore().UseThenStopTheEngineAndDisposeAsync(reader =>
+         Invoking(() => reader.RootResolver.Resolve<ITaggregateStoreReader>().Get<Delivery>(_address))
+           .Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Instructions")]"""));
    }
 
    [PCT] public async Task replaying_tevents_in_another_container_restores_both_destinations()
    {
-      await using(var writer = TeventStore()) BookBoth(writer);
-      await using var reader = TeventStore();
-      CheckBoth(reader);
+      await TeventStore().UseThenStopTheEngineAndDisposeAsync(BookBoth);
+      await TeventStore().UseThenStopTheEngineAndDisposeAsync(CheckBoth);
    }
 
    [XF] public async Task the_snapshot_files_hold_the_case_identity_and_value_and_another_container_restores_both()
    {
-      await using(var writer = Snapshots())
+      await Snapshots().UseThenStopTheEngineAndDisposeAsync(writer =>
       {
          BookBoth(writer);
          var files = writer.RootResolver.Resolve<ITaggregateJsonFiles>();
          DestinationIn(files.PathOf<Delivery>(_address)).ToJsonString().Must().Be($$$"""{"$type":"{{{AddressId}}}","$value":{"Street":"High Street"}}""");
          DestinationIn(files.PathOf<Delivery>(_depot)).ToJsonString().Must().Be($$$"""{"$type":"{{{DepotId}}}","$value":{}}""");
-      }
+      });
 
-      await using var reader = Snapshots();
-      CheckBoth(reader);
+      await Snapshots().UseThenStopTheEngineAndDisposeAsync(CheckBoth);
    }
 
    [XF] public async Task a_snapshot_using_the_identity_of_the_case_before_its_rename_restores_the_StreetAddress()
    {
       // The persisted contract of PostalAddress(string street), now StreetAddress with the same TypeId.
       var json = $$$"""{"Id":"{{{_address.Value}}}","ShipTo":{"$value":{"Street":"Old Road"},"$type":"{{{AddressId}}}"}}""";
-      await using var reader = Snapshots();
-      var read = (Delivery)reader.RootResolver.Resolve<ITaggregateJsonFiles>().TaggregateFromFileText(typeof(Delivery), json);
-      ((StreetAddress)read.ShipTo.Value).Street.Must().Be("Old Road");
+      await Snapshots().UseThenStopTheEngineAndDisposeAsync(reader =>
+      {
+         var read = (Delivery)reader.RootResolver.Resolve<ITaggregateJsonFiles>().TaggregateFromFileText(typeof(Delivery), json);
+         ((StreetAddress)read.ShipTo.Value).Street.Must().Be("Old Road");
+      });
    }
 
    [XF] public async Task a_missing_member_or_an_invalid_case_envelope_is_refused_naming_the_snapshot_member()
    {
-      await using var reader = Snapshots();
-      var files = reader.RootResolver.Resolve<ITaggregateJsonFiles>();
-      Refuses($$$"""{"Id":"{{{_address.Value}}}"}""");
-      string[] invalidEnvelopes =
-      [
-         "null", "{}", """{"Value":{}}""", """{"$type":42,"$value":{}}""", $$$"""{"$type":"{{{DepotId}}}"}""",
-         $$$"""{"$type":"{{{DepotId}}}","$value":{},"extra":1}""",
-         $$$"""{"$type":"{{{DepotId}}}","$type":"{{{AddressId}}}","$value":{}}""",
-         """{"$type":"017f4169-a98e-4454-b02b-fa4d7f0a9514, 0","$value":{}}""",
-         """{"$type":"d8cd9b72-2e95-41cd-a736-a6258ac6ef6b, 0","$value":{}}""",
-         """{"$type":"System.Guid, System.Private.CoreLib","$value":"6d9fc523-7f57-4b6c-8e11-4facb31c12eb"}""",
-         """{"$type":"System.String, System.Private.CoreLib","$value":123}""",
-         """{"$type":"System.Int32, System.Private.CoreLib","$value":"123"}""",
-         """{"$type":"System.Int32, System.Private.CoreLib","$value":1.5}""",
-         $$$"""{"$type":"{{{AddressId}}}","$value":7}""", $$$"""{"$type":"{{{AddressId}}}","$value":null}"""
-      ];
-      foreach(var envelope in invalidEnvelopes)
-         Refuses($$$"""{"Id":"{{{_address.Value}}}","ShipTo":{{{envelope}}}}""");
+      await Snapshots().UseThenStopTheEngineAndDisposeAsync(reader =>
+      {
+         var files = reader.RootResolver.Resolve<ITaggregateJsonFiles>();
+         Refuses($$$"""{"Id":"{{{_address.Value}}}"}""");
+         string[] invalidEnvelopes =
+         [
+            "null", "{}", """{"Value":{}}""", """{"$type":42,"$value":{}}""", $$$"""{"$type":"{{{DepotId}}}"}""",
+            $$$"""{"$type":"{{{DepotId}}}","$value":{},"extra":1}""",
+            $$$"""{"$type":"{{{DepotId}}}","$type":"{{{AddressId}}}","$value":{}}""",
+            """{"$type":"017f4169-a98e-4454-b02b-fa4d7f0a9514, 0","$value":{}}""",
+            """{"$type":"d8cd9b72-2e95-41cd-a736-a6258ac6ef6b, 0","$value":{}}""",
+            """{"$type":"System.Guid, System.Private.CoreLib","$value":"6d9fc523-7f57-4b6c-8e11-4facb31c12eb"}""",
+            """{"$type":"System.String, System.Private.CoreLib","$value":123}""",
+            """{"$type":"System.Int32, System.Private.CoreLib","$value":"123"}""",
+            """{"$type":"System.Int32, System.Private.CoreLib","$value":1.5}""",
+            $$$"""{"$type":"{{{AddressId}}}","$value":7}""", $$$"""{"$type":"{{{AddressId}}}","$value":null}"""
+         ];
+         foreach(var envelope in invalidEnvelopes)
+            Refuses($$$"""{"Id":"{{{_address.Value}}}","ShipTo":{{{envelope}}}}""");
+         return;
 
-      void Refuses(string json) =>
-         Invoking(() => files.TaggregateFromFileText(typeof(Delivery), json)).Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
+         void Refuses(string json) =>
+            Invoking(() => files.TaggregateFromFileText(typeof(Delivery), json)).Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
+      });
    }
 
    [PCT] public async Task an_unwritable_creation_tevent_leaves_no_committed_delivery()
    {
-      await using(var writer = TeventStore())
+      await TeventStore().UseThenStopTheEngineAndDisposeAsync(writer =>
          Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, default)))
-           .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
-      await using var reader = TeventStore();
-      reader.RootResolver.Resolve<ITaggregateStoreReader>().TryGet<Delivery>(_address, out _).Must().BeFalse();
+           .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo"));
+      await TeventStore().UseThenStopTheEngineAndDisposeAsync(reader =>
+         reader.RootResolver.Resolve<ITaggregateStoreReader>().TryGet<Delivery>(_address, out _).Must().BeFalse());
    }
 
    [XF] public async Task an_unwritable_snapshot_leaves_no_delivery_for_a_fresh_store()
    {
-      await using(var writer = Snapshots())
+      await Snapshots().UseThenStopTheEngineAndDisposeAsync(writer =>
          Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, default)))
-           .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
-      await using var reader = Snapshots();
-      reader.RootResolver.Resolve<ITaggregateStoreReader>().TryGet<Delivery>(_address, out _).Must().BeFalse();
+           .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo"));
+      await Snapshots().UseThenStopTheEngineAndDisposeAsync(reader =>
+         reader.RootResolver.Resolve<ITaggregateStoreReader>().TryGet<Delivery>(_address, out _).Must().BeFalse());
    }
 
    static JsonNode DestinationIn(string path) => JsonNode.Parse(File.ReadAllText(path))!["ShipTo"]!;

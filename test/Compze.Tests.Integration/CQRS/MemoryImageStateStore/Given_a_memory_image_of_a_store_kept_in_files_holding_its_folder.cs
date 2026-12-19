@@ -18,6 +18,7 @@ using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
+using Compze.Tests.Common.Wiring;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -64,7 +65,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
    ///<summary>Disposes the first memory image, as its process does as it ends, which releases the folder.</summary>
    protected async Task DisposeTheFirstAsync()
    {
-      await TheFirst.DisposeAsync();
+      await TheFirst.StopTheEngineAndDisposeAsync();
       _theFirstIsDisposed = true;
    }
 
@@ -72,8 +73,8 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
 
    protected override async Task DisposeAsyncInternal()
    {
-      await TheSecond.DisposeAsync();
-      if(!_theFirstIsDisposed) await TheFirst.DisposeAsync();
+      await TheSecond.StopTheEngineAndDisposeAsync();
+      if(!_theFirstIsDisposed) await TheFirst.StopTheEngineAndDisposeAsync();
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 
