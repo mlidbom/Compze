@@ -55,7 +55,7 @@ read back by a specification.
 Magnus approved on the topic, 2026-12-18: consumers get the surface (entry 15, "OK" to compze-owner-rep's
 recommendation of entry 14, with its three changes), and `Tevent<TTaggregate>` (entry 17, "LGTM").
 
-- **The surface:** `ISerializationSamples`, in a package of its own, Compze.Serialization.SystemTextJson.Testing, so that
+- **The surface:** `ISerializationSamples`, in a package of its own, Compze.Serialization.Testing, so that
   no production consumer of the serializer ships a testing API. It reaches the stores' serializers through
   `InternalsVisibleTo` from Compze.Serialization.SystemTextJson, whose `_internal` `StoredValues` writes and reads each
   kind of value with the store's own serializer, and finds what a read loses (`LossesOfAReadBack`).
@@ -82,7 +82,7 @@ recommendation of entry 14, with its three changes), and `Tevent<TTaggregate>` (
   through its environment variable `NCrunch.OriginalProjectPath`. A risk, to watch: NCrunch runs the specification at
   each compile, so a member half typed can leave a sample of its shape, which the finished code fails to read and which
   is deleted by hand. Not seen yet; if it bites, NCrunch could read the samples and write none.
-- **Specifications:** `test/Compze.Serialization.SystemTextJson.Testing.Specifications`, through the public surface alone,
+- **Specifications:** `test/Compze.Serialization.Testing.Specifications`, through the public surface alone,
   with a small consumer domain of its own, a cat. The NCrunch path isn't specified: it reads a process-wide environment
   variable.
 

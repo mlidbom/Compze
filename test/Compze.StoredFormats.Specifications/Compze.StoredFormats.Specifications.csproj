@@ -26,12 +26,12 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Abstractions\Compze.Abstractions.csproj" />
    </ItemGroup>
-   <!-- Compze.Serialization.SystemTextJson.Testing — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson_Testing)' == 'true'">
-      <PackageReference Include="Compze.Serialization.SystemTextJson.Testing" Version="*-*" />
+   <!-- Compze.Serialization.Testing — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Testing)' == 'true'">
+      <PackageReference Include="Compze.Serialization.Testing" Version="*-*" />
    </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson_Testing)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Serialization.SystemTextJson.Testing\Compze.Serialization.SystemTextJson.Testing.csproj" />
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_Testing)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Serialization.Testing\Compze.Serialization.Testing.csproj" />
    </ItemGroup>
    <!-- Compze.Tessaging.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">

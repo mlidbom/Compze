@@ -24,8 +24,8 @@
     <UsePackageReference_Compze_Internals_SystemBX Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.SystemBX.csproj|'))">true</UsePackageReference_Compze_Internals_SystemBX>
     <!-- Compze.Internals.Testing -->
     <UsePackageReference_Compze_Internals_Testing Condition="'$(UsePackageReference_Compze_Internals_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.Testing.csproj|'))">true</UsePackageReference_Compze_Internals_Testing>
-    <!-- Compze.Serialization.SystemTextJson.Testing -->
-    <UsePackageReference_Compze_Serialization_SystemTextJson_Testing Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Serialization.SystemTextJson.Testing.csproj|'))">true</UsePackageReference_Compze_Serialization_SystemTextJson_Testing>
+    <!-- Compze.Serialization.Testing -->
+    <UsePackageReference_Compze_Serialization_Testing Condition="'$(UsePackageReference_Compze_Serialization_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Serialization.Testing.csproj|'))">true</UsePackageReference_Compze_Serialization_Testing>
     <!-- Compze.Tessaging -->
     <UsePackageReference_Compze_Tessaging Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Tessaging.csproj|'))">true</UsePackageReference_Compze_Tessaging>
     <!-- Compze.Tessaging.Abstractions -->

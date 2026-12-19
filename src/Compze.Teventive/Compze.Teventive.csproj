@@ -10,7 +10,7 @@
    </ItemGroup>
    <ItemGroup>
       <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
-      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.Testing" />
+      <InternalsVisibleTo Include="Compze.Serialization.Testing" />
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore" />
       <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore" />
    </ItemGroup>

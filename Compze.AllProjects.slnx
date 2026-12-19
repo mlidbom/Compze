@@ -129,11 +129,11 @@
   </Folder>
   <Folder Name="/Compze.Internals/Serialization/">
     <Project Path="src/Compze.Internals.Serialization/Compze.Internals.Serialization.csproj" />
-    <Project Path="src/Compze.Serialization.SystemTextJson.Testing/Compze.Serialization.SystemTextJson.Testing.csproj" />
+    <Project Path="src/Compze.Serialization.Testing/Compze.Serialization.Testing.csproj" />
   </Folder>
   <Folder Name="/Compze.Internals/Serialization/Specifications/">
     <Project Path="test/Compze.Serialization.SystemTextJson.InternalSpecifications/Compze.Serialization.SystemTextJson.InternalSpecifications.csproj" />
-    <Project Path="test/Compze.Serialization.SystemTextJson.Testing.Specifications/Compze.Serialization.SystemTextJson.Testing.Specifications.csproj" />
+    <Project Path="test/Compze.Serialization.Testing.Specifications/Compze.Serialization.Testing.Specifications.csproj" />
     <Project Path="test/Compze.StoredFormats.Specifications/Compze.StoredFormats.Specifications.csproj" />
   </Folder>
   <Folder Name="/Compze.Internals/SystemBX/">

@@ -59,7 +59,7 @@ The write fails at the member if a union instance has no active case, its active
 | [Compze.Tessaging](https://www.nuget.org/packages/Compze.Tessaging/) | The endpoints, which send and keep tessages with this serializer |
 | [Compze.Teventive.TeventStore](https://www.nuget.org/packages/Compze.Teventive.TeventStore/) | The tevent store, which keeps tevents with this serializer |
 | [Compze.DocumentDb](https://www.nuget.org/packages/Compze.DocumentDb/) | The document db, which keeps documents with this serializer |
-| [Compze.Serialization.SystemTextJson.Testing](https://www.nuget.org/packages/Compze.Serialization.SystemTextJson.Testing/) | Serialization samples: what your stores wrote, kept in files and read back by every later build, so that a change that would keep a new build from reading it fails a specification |
+| [Compze.Serialization.Testing](https://www.nuget.org/packages/Compze.Serialization.Testing/) | Serialization samples: what your stores wrote, kept in files and read back by every later build, so that a change that would keep a new build from reading it fails a specification |
 
 ## License
 

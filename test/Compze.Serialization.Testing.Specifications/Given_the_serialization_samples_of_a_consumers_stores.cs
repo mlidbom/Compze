@@ -1,0 +1,64 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Compze.Abstractions;
+using Compze.Serialization.Testing.Specifications.TheConsumersDomain;
+using Compze.Tests.Infrastructure.FileSystem;
+
+namespace Compze.Serialization.Testing.Specifications;
+
+///<summary>A consumer's serialization samples, in a folder of their own, of a value of each class its stores keep: a <see cref="Cat"/>'s<br/>
+/// snapshot, the tevents a cat publishes, a tommand an endpoint keeps until it is handled, and a document.</summary>
+public class Given_the_serialization_samples_of_a_consumers_stores : IDisposable
+{
+   static readonly EntityId Tom = new(Guid.Parse("6b0c1d39-31cf-4d6f-9b5e-2c8a51c7e0a4"));
+   readonly TemporaryDirectory _folder = new();
+
+   ///<summary>The folder the samples are kept in.</summary>
+   protected DirectoryInfo SamplesFolder => _folder.Directory;
+
+   ///<summary>The samples in the folder, of the types of the consumer's domain.</summary>
+   protected ISerializationSamples TheSamples() => ISerializationSamples.In(SamplesFolder.FullName, [typeof(FeedTheCat).Assembly], types => types.MapTypesFromAssemblyContaining<FeedTheCat>());
+
+   ///<summary>A snapshot of Tom, with a value in every member.</summary>
+   private protected static CatSnapshot TomsSnapshot { get; } = new(Tom, "Tom", nickname: "Tommy", collar: "red", toys: [new Toy("ball", squeak: "eek")], favourite: new Toy("mouse", squeak: "squeak"), livesLeft: 9);
+
+   ///<summary>The consumer's specification: lists a value of each class its stores keep, <paramref name="cat"/>, or by default<br/>
+   /// <see cref="TomsSnapshot"/>, stored as <paramref name="catsStoredAs"/>, with what <paramref name="listMore"/> lists, and checks the samples.</summary>
+   private protected void TheCheck(string catsStoredAs = "cat", Func<ISerializationSamples, ISerializationSamples>? listMore = null, CatSnapshot? cat = null) =>
+      (listMore ?? (it => it))(TheSamples().Snapshot<Cat, CatSnapshot>(catsStoredAs, cat ?? TomsSnapshot)
+                                           .Tevent<Cat>(new AnimalTevent.Born(Tom))
+                                           .Tevent<Cat>(new AnimalTevent.Named("Tom"))
+                                           .Tessage(new FeedTheCat(Tom, "fish"))
+                                           .Document(new CatPhoto("Tom asleep")))
+        .AssertEachReadsBack();
+
+   ///<summary>What the check fails with.</summary>
+   private protected string TheFailureOfTheCheck(string catsStoredAs = "cat", Func<ISerializationSamples, ISerializationSamples>? listMore = null, CatSnapshot? cat = null) =>
+      Invoking(() => TheCheck(catsStoredAs, listMore, cat)).Must().Throw<Exception>().Which.Message;
+
+   ///<summary>Each sample's file, by its path in the folder, without the hash of its shape: <c>Snapshots/cat</c>.</summary>
+   protected IReadOnlyList<string> TheSamplesKept() =>
+      [.._folder.Directory.EnumerateFiles("*.json", SearchOption.AllDirectories)
+                .Select(it => $"{it.Directory!.Name}/{Path.GetFileNameWithoutExtension(Path.GetFileNameWithoutExtension(it.Name))}")
+                .Order(StringComparer.Ordinal)];
+
+   ///<summary>The content of the one sample kept as <paramref name="sample"/>, named as <see cref="TheSamplesKept"/> names it.</summary>
+   protected JsonObject TheSample(string sample) => JsonNode.Parse(File.ReadAllText(TheFileOf(sample).FullName))!.AsObject();
+
+   ///<summary>Changes the sample kept as <paramref name="sample"/>, as an earlier build would have written it otherwise.</summary>
+   protected void ChangeTheSample(string sample, Action<JsonObject> change)
+   {
+      var content = TheSample(sample);
+      change(content);
+      File.WriteAllText(TheFileOf(sample).FullName, content.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+   }
+
+   FileInfo TheFileOf(string sample) =>
+      _folder.Directory.EnumerateFiles("*.json", SearchOption.AllDirectories).Single(it => $"{it.Directory!.Name}/{it.Name}".StartsWith($"{sample}.", StringComparison.Ordinal));
+
+   public void Dispose()
+   {
+      _folder.Dispose();
+      GC.SuppressFinalize(this);
+   }
+}

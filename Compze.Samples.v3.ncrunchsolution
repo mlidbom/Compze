@@ -12,7 +12,7 @@
       <Value>UsePackageReference_Compze_Internals_Serialization = true</Value>
       <Value>UsePackageReference_Compze_Internals_SystemBX = true</Value>
       <Value>UsePackageReference_Compze_Internals_Testing = true</Value>
-      <Value>UsePackageReference_Compze_Serialization_SystemTextJson_Testing = true</Value>
+      <Value>UsePackageReference_Compze_Serialization_Testing = true</Value>
       <Value>UsePackageReference_Compze_Tessaging = true</Value>
       <Value>UsePackageReference_Compze_Tessaging_Abstractions = true</Value>
       <Value>UsePackageReference_Compze_Tessaging_Hosting_Testing = true</Value>

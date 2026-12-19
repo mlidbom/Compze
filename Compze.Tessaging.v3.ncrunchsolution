@@ -11,7 +11,7 @@
       <Value>UsePackageReference_Compze_Internals_Serialization = true</Value>
       <Value>UsePackageReference_Compze_Internals_SystemBX = true</Value>
       <Value>UsePackageReference_Compze_Internals_Testing = true</Value>
-      <Value>UsePackageReference_Compze_Serialization_SystemTextJson_Testing = true</Value>
+      <Value>UsePackageReference_Compze_Serialization_Testing = true</Value>
       <Value>UsePackageReference_Compze_Tests_Infrastructure = true</Value>
       <Value>UsePackageReference_Compze_Teventive_TeventStore_Typermedia = true</Value>
     </CustomBuildProperties>

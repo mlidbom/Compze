@@ -8,7 +8,7 @@
    <ItemGroup>
       <InternalsVisibleTo Include="Compze.Tests.Performance.Internals" />
       <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
-      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.Testing" />
+      <InternalsVisibleTo Include="Compze.Serialization.Testing" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />

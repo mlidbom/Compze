@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Serialization.SystemTextJson.Testing;
+using Compze.Serialization.Testing;
 using Compze.StoredFormats.Specifications.TheStoredTypes;
 
 namespace Compze.StoredFormats.Specifications;

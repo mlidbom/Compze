@@ -23,11 +23,11 @@
     <Project Path="test/Compze.Tests.Performance.Internals/Compze.Tests.Performance.Internals.csproj" />
     <Project Path="test/Compze.Tests.ScratchPad/Compze.Tests.ScratchPad.csproj" />
     <Project Path="test/Compze.Tests.Unit/Compze.Tests.Unit.csproj" />
-    <Project Path="test/Compze.Serialization.SystemTextJson.Testing.Specifications/Compze.Serialization.SystemTextJson.Testing.Specifications.csproj" />
+    <Project Path="test/Compze.Serialization.Testing.Specifications/Compze.Serialization.Testing.Specifications.csproj" />
     <Project Path="test/Compze.StoredFormats.Specifications/Compze.StoredFormats.Specifications.csproj" />
   </Folder>
   <Project Path="src/Compze.Abstractions/Compze.Abstractions.csproj" />
   <Project Path="src/Compze.DocumentDb/Compze.DocumentDb.csproj" />
   <Project Path="src/Compze.Internals.Serialization/Compze.Internals.Serialization.csproj" />
-  <Project Path="src/Compze.Serialization.SystemTextJson.Testing/Compze.Serialization.SystemTextJson.Testing.csproj" />
+  <Project Path="src/Compze.Serialization.Testing/Compze.Serialization.Testing.csproj" />
 </Solution>

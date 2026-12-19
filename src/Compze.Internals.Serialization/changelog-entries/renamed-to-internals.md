@@ -7,3 +7,5 @@
 - **`ICompzeSerializer` is its API,** for the components built on it: `ICompzeSerializer.For(typeMap)` writes and reads a type
   map's types under Compze's rules, with rules of the component's own if it gives any, and
   `ICompzeSerializer.SkippingUnknownMembers(typeMap)` reads what a newer version of another process may have written.
+- **`IStoredJson` reads stored JSON for what it holds:** what writing it again lost, and which members it holds a value in,
+  for Compze.Serialization.Testing's samples. Compze.Abstractions is no longer a dependency.
