@@ -15,12 +15,8 @@
       <PackageReference Include="Compze.Internals.Sql.Common" Version="$(CompzeInternalsSqlVersion)" />
       <PackageReference Include="Compze.Internals.Sql.MicrosoftSql" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
-   <!-- Compze.Internals.TransactionsBX — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_TransactionsBX)' == 'true'">
-      <PackageReference Include="Compze.Internals.TransactionsBX" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_TransactionsBX)' != 'true'">
-      <ProjectReference Include="..\Compze.Internals.TransactionsBX\Compze.Internals.TransactionsBX.csproj" />
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.TransactionsBX" Version="$(CompzeInternalsTransactionsBXVersion)" />
    </ItemGroup>
    <!-- Compze.Tessaging — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">

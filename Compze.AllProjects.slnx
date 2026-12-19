@@ -126,9 +126,6 @@
   </Folder>
   <Folder Name="/Compze.Internals/">
     <Project Path="src/Compze.Internals.Testing/Compze.Internals.Testing.csproj" />
-    <Project Path="src/Compze.Internals.UnitOfWork/Compze.Internals.UnitOfWork.csproj" />
-    <Project Path="src/Compze.Internals.TransactionsBX/Compze.Internals.TransactionsBX.csproj" />
-    <Project Path="test/Compze.Internals.TransactionsBX.Specifications/Compze.Internals.TransactionsBX.Specifications.csproj" />
   </Folder>
   <Folder Name="/Compze.Serialization/">
     <Project Path="src/Compze.Serialization.Testing/Compze.Serialization.Testing.csproj" />
@@ -142,12 +139,6 @@
   </Folder>
   <Folder Name="/Compze.Internals/SystemBX/Tests/">
     <Project Path="test/Compze.Internals.SystemBX.Tests/Compze.Internals.SystemBX.Tests.csproj" />
-  </Folder>
-  <Folder Name="/Compze.UnitOfWork/">
-    <Project Path="src/Compze.UnitOfWork/Compze.UnitOfWork.csproj" />
-  </Folder>
-  <Folder Name="/Compze.UnitOfWork/Specifications/">
-    <Project Path="test/Compze.UnitOfWork.Specifications/Compze.UnitOfWork.Specifications.csproj" />
   </Folder>
   <Folder Name="/Compze.Tessaging/">
     <Project Path="src/Compze.Tessaging.Abstractions/Compze.Tessaging.Abstractions.csproj" />

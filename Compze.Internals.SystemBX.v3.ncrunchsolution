@@ -10,8 +10,6 @@
       <Value>UsePackageReference_Compze_Hosting = true</Value>
       <Value>UsePackageReference_Compze_Hosting_Testing = true</Value>
       <Value>UsePackageReference_Compze_Internals_Testing = true</Value>
-      <Value>UsePackageReference_Compze_Internals_TransactionsBX = true</Value>
-      <Value>UsePackageReference_Compze_Internals_UnitOfWork = true</Value>
       <Value>UsePackageReference_Compze_Serialization_Testing = true</Value>
       <Value>UsePackageReference_Compze_Tessaging = true</Value>
       <Value>UsePackageReference_Compze_Tessaging_Abstractions = true</Value>
@@ -31,7 +29,6 @@
       <Value>UsePackageReference_Compze_Teventive_TeventStore_MySql = true</Value>
       <Value>UsePackageReference_Compze_Teventive_TeventStore_PostgreSql = true</Value>
       <Value>UsePackageReference_Compze_Teventive_TeventStore_Typermedia = true</Value>
-      <Value>UsePackageReference_Compze_UnitOfWork = true</Value>
     </CustomBuildProperties>
     <EnableRDI>False</EnableRDI>
     <RdiConfigured>True</RdiConfigured>

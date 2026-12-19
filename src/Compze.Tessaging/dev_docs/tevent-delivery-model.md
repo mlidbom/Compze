@@ -121,7 +121,7 @@ the dedup key.
 
 There are two ways to publish, distinguished by the caller's relationship to a **unit of work** — one scope
 paired with one ambient transaction, begun and completed together (see
-`src/Compze.UnitOfWork/dev_docs/unit-of-work.md`). Code inside one publishes through the
+[the unit of work's document in Compze.Infrastructure](https://github.com/mlidbom/Compze.Infrastructure/blob/main/src/Compze.UnitOfWork/dev_docs/unit-of-work.md)). Code inside one publishes through the
 unit-of-work publisher, which joins it; code outside any publishes through the independent publisher, which
 gives each publish its own. The same duality repeats across the application-facing interfaces:
 `IUnitOfWorkTommandSender`/`IIndependentTommandSender` for sending tommands, and
