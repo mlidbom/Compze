@@ -14,7 +14,7 @@ public sealed class RunningFakeTimeProvider : FakeTimeProvider, IDisposable
    readonly IMonitor _monitor = IMonitor.New();
    readonly List<(TimeSpan DueTime, TaskCompletionSource Created)> _awaitedTimers = [];
 
-   public RunningFakeTimeProvider() : base(TimeProvider.System.GetUtcNow()) => _ = Task.Run(FollowRealTimeUntilDisposedAsync);
+   public RunningFakeTimeProvider() : base(DateTimeOffset.UtcNow) => _ = Task.Run(FollowRealTimeUntilDisposedAsync);
 
    ///<summary>Completes once a timer due <paramref name="dueTime"/> after it is created is created on the clock, after this call: such as the<br/>
    /// timer of a <see cref="Task.Delay(TimeSpan, TimeProvider)"/> of that time. A specification that awaits it, then advances the clock<br/>
