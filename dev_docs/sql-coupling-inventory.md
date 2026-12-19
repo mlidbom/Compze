@@ -45,7 +45,8 @@ to packages. All on branch `extracting-compze-sql`:
   name their folder and `AcceptingNonAtomicCommitsWithADatabase()` themselves.
 - **Warnings,** `7494debea`: Compze.Sql writes through the static `Compze.Sql.Common.SqlWarnings.WriteTo`, which each of the
   12 backends points at Compze's log as it registers.
-- **SystemBX,** `28ee34d7c`: Compze.Sql has copies of the helpers it used, under `Compze.Sql.Common._private.SystemBX`;
+- **SystemBX,** `28ee34d7c`: Compze.Sql has copies of the helpers it used, under `Compze.Sql.Common._private.SystemBX`, and
+  calls Compze.SystemBX's `ToUniversalTimeRequiringKind()` since main moved `ToUniversalTimeSafely` there;
   `IThrowOnReentrancyAsyncLock`, which only it used, moved into it with its specifications.
 - **The backends' API,** `d726eaf77`, `b53ae1262`, `1416c6536`: the 35 types are public, in namespaces by what they hold,
   `.Connections`, `.Commands`, `.Schema`, `.ProcessLocks`, `.TestPools` and `.Wiring`; the plumbing members stay internal;
