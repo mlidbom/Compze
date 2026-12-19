@@ -64,17 +64,17 @@ public class When_a_component_requires_async_disposal
    }
 
    [DependencyInjectionContainerMatrix]
-   public async Task a_refusal_after_successful_work_identifies_the_asynchronous_runner_to_use()
+   public async Task a_refusal_after_successful_work_names_the_component_and_says_to_use_an_asynchronous_runner()
    {
       var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
       builder.Registrar.Register(Scoped.For<AsyncOnly>().CreatedBy(() => new AsyncOnly()));
       await using var container = builder.Build();
       Invoking(() => container.ExecuteInIsolatedScope(it => it.Resolve<AsyncOnly>())).Must().Throw<InvalidOperationException>()
-         .Which.Message.Must().Contain(nameof(IScopeFactoryCE.ExecuteInIsolatedScopeAsync));
+         .Which.Message.Must().Contain(nameof(AsyncOnly)).Contain("asynchronous form of the runner");
    }
 
    [DependencyInjectionContainerMatrix]
-   public async Task sealing_a_scope_that_owns_an_async_only_component_throws_naming_the_runner_it_was_given()
+   public async Task sealing_a_scope_that_owns_an_async_only_component_throws_naming_the_component()
    {
       var builder = DependencyInjectionContainerFactory.CreateContainerBuilder();
       builder.Registrar.Register(Scoped.For<AsyncOnly>().CreatedBy(() => new AsyncOnly()));
@@ -82,8 +82,8 @@ public class When_a_component_requires_async_disposal
       Invoking(() => container.ExecuteInIsolatedScope(it =>
       {
          it.Resolve<AsyncOnly>();
-         it.ForbidSynchronousDisposal(TheAsynchronousRunner);
-      })).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(nameof(AsyncOnly)).Contain(TheAsynchronousRunner);
+         it.ForbidSynchronousDisposal();
+      })).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(nameof(AsyncOnly));
    }
 
    [DependencyInjectionContainerMatrix]
@@ -100,12 +100,12 @@ public class When_a_component_requires_async_disposal
       Exception? refusal = null;
       container.ExecuteInIsolatedScope(it =>
       {
-         it.ForbidSynchronousDisposal(TheAsynchronousRunner);
+         it.ForbidSynchronousDisposal();
          refusal = Invoking(it.Resolve<AsyncOnly>).Must().Throw<Exception>().Which;
       });
 
       calls.Must().Be(0);
-      refusal.Must().NotBeNull().Actual.GetBaseException().Message.Must().Contain(nameof(AsyncOnly)).Contain(TheAsynchronousRunner);
+      refusal.Must().NotBeNull().Actual.GetBaseException().Message.Must().Contain(nameof(AsyncOnly));
    }
 
    [DependencyInjectionContainerMatrix]
@@ -123,11 +123,11 @@ public class When_a_component_requires_async_disposal
       Exception? refusal = null;
       container.ExecuteInIsolatedScope(it =>
       {
-         it.ForbidSynchronousDisposal(TheAsynchronousRunner);
+         it.ForbidSynchronousDisposal();
          refusal = Invoking(it.Resolve<IComponent>).Must().Throw<Exception>().Which;
       });
 
-      refusal.Must().NotBeNull().Actual.GetBaseException().Message.Must().Contain(nameof(OpaqueComponent)).Contain(TheAsynchronousRunner);
+      refusal.Must().NotBeNull().Actual.GetBaseException().Message.Must().Contain(nameof(OpaqueComponent));
       calls.Must().Be(1);
       Invoking(container.Dispose).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("DisposeAsync");
       var finishing = container.DisposeAsync().AsTask();
@@ -160,8 +160,6 @@ public class When_a_component_requires_async_disposal
       Invoking(() => container.ExecuteInIsolatedScope(it => it.Resolve<IComponent>())).Must().Throw<InvalidOperationException>();
       return container;
    }
-
-   const string TheAsynchronousRunner = "TheAsynchronousRunner";
 
    interface IComponent;
 

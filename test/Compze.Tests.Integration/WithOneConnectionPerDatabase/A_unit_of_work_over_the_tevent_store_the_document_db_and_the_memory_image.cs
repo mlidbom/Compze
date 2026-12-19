@@ -115,7 +115,7 @@ public class A_unit_of_work_over_the_tevent_store_the_document_db_and_the_memory
          {
             SaveTheDogAddTheUserAndAddTheVocab(unitOfWork);
             unitOfWork.Resolve<AsyncOnly>();
-         })).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain("ExecuteUnitOfWorkAsync");
+         })).Must().Throw<InvalidOperationException>().Which.Message.Must().Contain(nameof(AsyncOnly));
 
          WhatTheStoresHold().Must().Be(((string?)null, (string?)null, (string?)null));
       }

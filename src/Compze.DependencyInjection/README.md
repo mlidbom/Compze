@@ -96,7 +96,7 @@ It awaits disposal after the work ends, even if it fails.
 
 The synchronous `ExecuteInIsolatedScope` checks its scope when the work returns. If the scope needs asynchronous
 disposal, the runner throws. Work that must be refused earlier, such as before it commits a transaction, seals its
-scope itself with `IScopeResolverCE.SealForSynchronousDisposal`: from then on, a request for an async-only component
+scope itself with `IScopeResolverCE.ForbidSynchronousDisposal`: from then on, a request for an async-only component
 fails at resolution. The runner starts asynchronous cleanup of a rejected scope or factory result. The container awaits any pending cleanup when disposed asynchronously,
 refuses synchronous disposal while it is pending and reports any cleanup failures on disposal.
 

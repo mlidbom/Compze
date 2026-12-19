@@ -41,7 +41,7 @@ public static class IScopeFactoryCE
          try
          {
             var result = function(scope.Resolver);
-            scope.Resolver.ForbidSynchronousDisposal(nameof(ExecuteInIsolatedScopeAsync));
+            scope.Resolver.ForbidSynchronousDisposal();
             return result;
          }
          finally { EndSynchronousRun(scope); }
