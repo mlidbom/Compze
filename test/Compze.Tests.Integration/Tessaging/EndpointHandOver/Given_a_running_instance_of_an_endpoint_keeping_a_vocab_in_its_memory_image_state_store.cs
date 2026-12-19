@@ -11,6 +11,7 @@ using Compze.Must;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Endpoints.Exceptions;
 using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.Clock;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.XUnit;
@@ -25,13 +26,18 @@ namespace Compze.Tests.Integration.Tessaging.EndpointHandOver;
 ///<summary>An instance of an exactly-once endpoint whose container keeps vocabs in a memory image state store in the endpoint's domain database<br/>
 /// runs, and has added a vocab, so its store holds the tables. Each instance is a container of its own, as each process of an endpoint is<br/>
 /// (<see cref="VocabKeeperInstance"/>), and each instance's store waits for no other to release the tables: its first load, once the<br/>
-/// instance has claimed the endpoint, fails at once if another holds them.</summary>
+/// instance has claimed the endpoint, fails at once if another holds them. The first instance runs on a clock of its own<br/>
+/// (<see cref="TheFirstsClock"/>), which a specification advances past what the first would otherwise wait out.</summary>
 public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_its_memory_image_state_store : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _root;
    readonly List<VocabKeeperInstance> _instances = [];
 
    protected EntityId VocabId { get; } = new(Guid.NewGuid());
+
+   ///<summary>The clock of the first instance's container, which runs as real time does: a specification advances it past the stop's grace<br/>
+   /// and final join, or the keepalive of a lock, rather than wait them out.</summary>
+   private protected RunningFakeTimeProvider TheFirstsClock { get; } = new();
 
    private protected VocabKeeperInstance TheFirst { get; }
 
@@ -41,7 +47,8 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       _root = builder.Build();
-      TheFirst = AnotherInstance(theFirstHandsOverWaitingAtMost);
+      TheFirst = new VocabKeeperInstance(_root, VocabId, theFirstHandsOverWaitingAtMost, clock: TheFirstsClock);
+      _instances.Add(TheFirst);
    }
 
    ///<summary>A new instance of the endpoint, not yet started, which hands over between processes if <paramref name="handOverWaitingAtMost"/> is given.</summary>
@@ -68,8 +75,15 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var instance in Enumerable.Reverse(_instances)) await instance.DisposeAsync();
-      await _root.DisposeAsync();
+      try
+      {
+         foreach(var instance in Enumerable.Reverse(_instances)) await instance.DisposeAsync();
+         await _root.DisposeAsync();
+      }
+      finally
+      {
+         TheFirstsClock.Dispose();
+      }
    }
 
    public partial class that_hands_over_between_processes() : Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_its_memory_image_state_store(WaitTimeout.Seconds(30))
@@ -166,9 +180,8 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
       }
 
       ///<summary>Another instance that hands over, waiting a minute, starts while a component of the first's container is slower to dispose than<br/>
-      /// the first's stop is given to drain: as the first hands itself over, its container's disposal is held in that component for 36 seconds,<br/>
-      /// past the stop's 30-second grace and 5-second final join.</summary>
-      [LongRunning]
+      /// the first's stop is given to drain: as the first hands itself over, its container's disposal is held in that component while the<br/>
+      /// first's clock is advanced 36 seconds, past the stop's 30-second grace and 5-second final join.</summary>
       public class when_another_instance_that_hands_over_starts_while_a_component_of_the_firsts_container_takes_longer_to_dispose_than_the_stop_is_given_to_drain : that_hands_over_between_processes
       {
          readonly VocabKeeperInstance _theSecond;
@@ -184,7 +197,8 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
             {
                starting = _theSecond.Endpoint.StartAsync();
                await TheFirst.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
-               await Task.Delay(TimeSpan.FromSeconds(36));
+               TheFirstsClock.Advance(TimeSpan.FromSeconds(36));
+               await Task.Delay(TimeSpan.FromMilliseconds(500)); //Time enough for a failure that a timer the advance ended raises to show.
             }
             finally
             {
@@ -199,9 +213,11 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
       }
 
       ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose, and once the first's<br/>
-      /// hand-over is held disposing that component, the first is stopped with a cancelled token, which forces its stop.</summary>
+      /// hand-over is held disposing that component, the first is stopped with a cancelled token, which forces its stop. Once the stop's<br/>
+      /// 5-second final join has begun, the first's clock is advanced past it.</summary>
       public class when_the_first_is_stopped_with_a_cancelled_token_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over : that_hands_over_between_processes
       {
+         static readonly TimeSpan TheStopsFinalJoin = TimeSpan.FromSeconds(5);
          readonly VocabKeeperInstance _theSecond;
          TimeoutException _whatTheStopThrew = null!;
          TaskStatus _theSecondsStartWhenTheStopThrew;
@@ -217,8 +233,11 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
             {
                starting = _theSecond.Endpoint.StartAsync();
                await TheFirst.ContainerDisposal.AwaitQueueLengthEqualToAsync(1);
-               _whatTheStopThrew = (await InvokingAsync(() => TheFirst.Endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(20)))
-                                         .Must().ThrowAsync<TimeoutException>()).Which;
+               var theFinalJoinBegins = TheFirstsClock.ATimerIsCreatedDueIn(TheStopsFinalJoin);
+               var stopping = InvokingAsync(() => TheFirst.Endpoint.StopAsync(new CancellationToken(canceled: true)).WaitAsync(TimeSpan.FromSeconds(20))).Must().ThrowAsync<TimeoutException>();
+               await theFinalJoinBegins.WaitAsync(TimeSpan.FromSeconds(20));
+               TheFirstsClock.Advance(TheStopsFinalJoin);
+               _whatTheStopThrew = (await stopping).Which;
                _theSecondsStartWhenTheStopThrew = starting.Status;
             }
             finally
@@ -243,12 +262,13 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
 
       ///<summary>Another instance that hands over starts while a component of the first's container is slow to dispose, and gives up asking once<br/>
       /// the first's hand-over is held disposing that component: its start is cancelled. The session holding the first's process lock then<br/>
-      /// ends, as when the database becomes unreachable from the first's process, and the first learns of it at the lock's next ping, within<br/>
-      /// 30 seconds. The disposal stays held for 45 seconds at most meanwhile.</summary>
-      [LongRunning]
+      /// ends, as when the database becomes unreachable from the first's process. The first's clock is advanced to the lock's next ping,<br/>
+      /// 30 seconds on, which finds the session ended, and once the stop that loss forces has begun its final join, past those 5 seconds.<br/>
+      /// The disposal stays held meanwhile.</summary>
       public class when_the_session_holding_the_firsts_process_lock_ends_while_a_component_of_its_container_is_slow_to_dispose_as_it_hands_itself_over : that_hands_over_between_processes
       {
-         static readonly TimeSpan LongestTheDisposalIsHeld = TimeSpan.FromSeconds(45);
+         static readonly TimeSpan TheKeepaliveInterval = TimeSpan.FromSeconds(30);
+         static readonly TimeSpan TheStopsFinalJoin = TimeSpan.FromSeconds(5);
 
          readonly VocabKeeperInstance _theSecond;
          TaskStatus _theFirstsStoppedWhileItsContainerIsStillBeingDisposed;
@@ -268,8 +288,12 @@ public abstract partial class Given_a_running_instance_of_an_endpoint_keeping_a_
                await theSecondsStart.CancelAsync();
                await InvokingAsync(() => starting).Must().ThrowAsync<OperationCanceledException>();
 
+               var theFinalJoinBegins = TheFirstsClock.ATimerIsCreatedDueIn(TheStopsFinalJoin);
                ServerDatabaseSessions.EndTheSessionOf(TheDomainDatabase, theFirstsProcessLockSession);
-               await TheFirst.Endpoint.Stopped.CompletesWithinAsync(LongestTheDisposalIsHeld);
+               TheFirstsClock.Advance(TheKeepaliveInterval);
+               await theFinalJoinBegins.WaitAsync(TimeSpan.FromSeconds(30));
+               TheFirstsClock.Advance(TheStopsFinalJoin);
+               await TheFirst.Endpoint.Stopped.CompletesWithinAsync(TimeSpan.FromSeconds(30));
                _theFirstsStoppedWhileItsContainerIsStillBeingDisposed = TheFirst.Endpoint.Stopped.Status;
                _whatTheFirstsStoppedFaultedWith = TheFirst.Endpoint.Stopped.Exception?.InnerException?.Message;
             }

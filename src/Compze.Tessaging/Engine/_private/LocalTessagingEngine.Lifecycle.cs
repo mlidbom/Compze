@@ -11,6 +11,11 @@ namespace Compze.Tessaging.Engine._private;
 sealed partial class LocalTessagingEngine
 {
    readonly FatalFailures _fatalFailures;
+
+   ///<summary>The clock of the engine's container, its <see cref="TimeProvider"/>, which the stop's grace, final join and hand-over budget<br/>
+   /// pass on: a test that registers a fake clock ends them by advancing it.</summary>
+   readonly TimeProvider _clock;
+
    readonly IMonitor _stopRequests = IMonitor.New();
    readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
    //Stopped can report a fatal timeout while stopping still owns live scopes and the process lock.

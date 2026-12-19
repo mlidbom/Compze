@@ -18,7 +18,7 @@ public static class MsSqlDatabaseProcessLocksRegistrar
          if(@this.IsRegistered<IDatabaseProcessLocks>()) return @this;
          return @this.MsSqlSchemaContribution(_private.MsSqlDatabaseProcessLocks.SchemaCreationSql)
                      .Register(Singleton.For<IDatabaseProcessLocks>()
-                                        .CreatedBy((IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager) => new _private.MsSqlDatabaseProcessLocks(connectionPool, schemaManager)));
+                                        .CreatedBy((IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager, TimeProvider clock) => new _private.MsSqlDatabaseProcessLocks(connectionPool, schemaManager, clock)));
       }
    }
 }

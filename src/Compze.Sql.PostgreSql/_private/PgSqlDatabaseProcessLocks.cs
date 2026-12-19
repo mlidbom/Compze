@@ -28,8 +28,8 @@ sealed class PgSqlDatabaseProcessLocks : DatabaseServerProcessLocks<NpgsqlConnec
 
    readonly PgSqlSqlLayerSchemaManager _schemaManager;
 
-   internal PgSqlDatabaseProcessLocks(IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager)
-      : base(connectionPool.SessionsThatHoldLocks(ApplicationNameOfTheSessionsThatHoldLocks)) => _schemaManager = schemaManager;
+   internal PgSqlDatabaseProcessLocks(IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager, TimeProvider clock)
+      : base(connectionPool.SessionsThatHoldLocks(ApplicationNameOfTheSessionsThatHoldLocks), clock) => _schemaManager = schemaManager;
 
    protected override void EnsureTheHolderTableExists() => _schemaManager.EnsureSchemaInitialized();
 

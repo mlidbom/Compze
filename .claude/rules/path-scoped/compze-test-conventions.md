@@ -25,6 +25,15 @@ For full BDD rationale and examples, see the [Compze.xUnitBDD package documentat
   only inside matrix-driven test cases. An `[XF]`/`[Fact]` test touching them fails at the test-class
   constructor with "There is no current MatrixCombination on this async context".
 
+## Time: advance a clock, never wait out a timeout
+
+- **A fact never waits in real time for a timeout, an interval or a grace period to pass.** The code under test waits on
+  the `TimeProvider` its container registers. The fact registers a `FakeTimeProvider` and advances it. Code whose wait a
+  fact can't advance is changed to wait on its container's clock.
+- **The one exception: it's proven that a fact on a `FakeTimeProvider` can't cover what it specifies.** Magnus,
+  2026-12-19: "Unless it is proven that TimeProvider based tests are insufficient, we don't write tests that wait for
+  30 seconds". The endpoint hand-over specifications had slept through 30-second timeouts, about 5 minutes of every CI job.
+
 ## Base Class
 
 - **Inherit from `UniversalTestBase`** when tests need lifecycle management — it provides `IDisposable` and `IAsyncLifetime` via protected virtual overrides.

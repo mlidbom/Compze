@@ -177,7 +177,8 @@ above does. The host is a convenience: an endpoint's declaration can build it wi
 - **Stopping.** Disposing an endpoint stops it first. A stopped endpoint never starts again. The endpoint closes remote admission, retracts its address and drains the work it accepted.
   Its inbox handlers and tevent observers can still use loopback as they finish. The whole stop has a 30-second
   grace period. Cancelling the token passed to `IEndpoint.StopAsync` ends that grace period early and signals
-  active calls and inbox tries.
+  active calls and inbox tries. The grace period, and the stop's other limits below, pass on the endpoint's clock: the
+  `TimeProvider` registered in its container. A test that registers a `FakeTimeProvider` ends them by advancing it.
 - **Stopping for a successor.** `IEndpoint.HandOverToASuccessorAsync(successorAnnouncesWithin)` stops the endpoint as
   `StopAsync` does, for a new instance of it that announces it within that time, as when the application restarts to
   update itself. A process that hosts no endpoint and looks the endpoint up in the interprocess registry meanwhile waits

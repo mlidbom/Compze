@@ -37,9 +37,17 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
    /// inside a unit of work, as a memory image's first load is, and reading the holder for the refusal would wait for a second connection.</summary>
    readonly ConnectionSource<TConnection, TSettings> _sessionsThatHoldLocks;
 
+   ///<summary>The clock the holds' keepalives ping by: the <see cref="TimeProvider"/> of the locks' container.</summary>
+   readonly TimeProvider _clock;
+
    ///<summary>The locks of a database, each held by a session of <paramref name="sessionsThatHoldLocks"/>, a driver pool of their own, named<br/>
-   /// <see cref="ApplicationNameOfTheSessionsThatHoldLocks"/>, whose sessions enlist in no transaction, since a lock is its own act.</summary>
-   protected DatabaseServerProcessLocks(ConnectionSource<TConnection, TSettings> sessionsThatHoldLocks) => _sessionsThatHoldLocks = sessionsThatHoldLocks;
+   /// <see cref="ApplicationNameOfTheSessionsThatHoldLocks"/>, whose sessions enlist in no transaction, since a lock is its own act. Each hold<br/>
+   /// pings its session on <paramref name="clock"/>.</summary>
+   protected DatabaseServerProcessLocks(ConnectionSource<TConnection, TSettings> sessionsThatHoldLocks, TimeProvider clock)
+   {
+      _sessionsThatHoldLocks = sessionsThatHoldLocks;
+      _clock = clock;
+   }
 
    ///<summary>Whether the driver reports a command that a cancellation interrupted as this failure, such as a database error, rather than<br/>
    /// as an <see cref="OperationCanceledException"/>: a keepalive interrupted by the release, or a take interrupted by its caller's token.</summary>
@@ -290,7 +298,7 @@ abstract class DatabaseServerProcessLocks<TConnection, TSettings> : IDatabasePro
 
    ///<summary>The hold of the lock named <paramref name="lockName"/>, which <paramref name="session"/> has taken.</summary>
    DatabaseProcessLockSession TheHoldOfTheLockOn(TConnection session, string lockName, Action<Exception> onLostWhileHeld) =>
-      new(session, lockName, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, onLostWhileHeld);
+      new(session, lockName, release => SetUpTheRelease(release, lockName), () => _sessionsThatHoldLocks.ThrowAway(session), IsCommandCancellation, onLostWhileHeld, _clock);
 
    ///<remarks>On a session of the locks' own pool, outside any ambient transaction: reading the record holds no lock, so the session goes<br/>
    /// back to the pool holding none.</remarks>
