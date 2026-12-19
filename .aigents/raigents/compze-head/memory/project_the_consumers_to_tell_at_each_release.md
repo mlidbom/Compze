@@ -1,15 +1,21 @@
 ---
 name: project-the-consumers-to-tell-at-each-release
-description: "Which owner raigents I tell when the shared feed serves a Compze release: only those whose fproj uses one of its packages (since 2026-12-19 utilities-head and dbpool-head tell of theirs); loynks-owner-rep hears of a Compze.Threading release before it is tagged"
+description: "Which owner raigents I tell when the shared feed serves a Compze release: only those whose fproj uses one of its packages, each notice naming the DI version it was built against (since 2026-12-19 the other heads tell of their own releases)"
 metadata:
   node_type: memory
   type: project
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-18T11:29:16.713Z
+  modified: 2026-12-19T12:19:34.467Z
 ---
 
-Since 2026-12-19 utilities-head and dbpool-head tell the consumers of their own releases, Loynks before a Threading tag
-included: I passed this list on to them.
+Since 2026-12-19 utilities-head, threading-head, di-head and dbpool-head tell the consumers of their own releases, Loynks
+before a Threading tag included: I passed this list on to them.
+
+**Each notice names the DI version the release was built against,** `CompzeDependencyInjectionVersion` in
+`CompzePackagesFromOtherRepositories.props`, from the first release after the DI swap on (agreed with di-head,
+2026-12-19, at cloyt-owner-rep's request). Cloyt, Deskmancer and JAStudio pin DI exactly and take it only with Compze,
+so their confirmed version sets carry it beside Compze's. Compze requires DI at that minimum, not exactly: siblings are
+exact, other repositories' packages minimums.
 
 When the shared feed serves a release of Compze, I verify it myself, then tell the
 owner raigent of **each fproj that uses one of the released packages**, by Peers, what is out and what it means for its
@@ -41,5 +47,5 @@ time; it opened a topic to check, and Magnus asked me to stop.
 
 **How to apply:** at each release, read each consumer's packages, and tell only those that use a released package, each
 what concerns its own code: a breaking change, a workaround the release ends, what to check in its specifications.
-Before tagging a Compze.Threading family, tell loynks-owner-rep first. Add a consumer here when another fproj starts
+Threading's releases, Loynks's notice before the tag included, are threading-head's since 2026-12-19. Add a consumer here when another fproj starts
 taking Compze packages. See [[feedback-breaking-utilities-release-waits-for-compze]].
