@@ -1,1 +1,0 @@
-- **Requires newer patch versions of other Compze packages:** Compze.TypeIdentifiers.Interning.MicrosoftSql 0.70.1-alpha (was 0.70.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.

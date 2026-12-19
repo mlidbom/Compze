@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.TeventStore.MicrosoftSql will be documen
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.70.2-alpha
+
+- **Requires newer patch versions of other Compze packages:** Compze.TypeIdentifiers.Interning 0.70.1-alpha (was 0.70.0-alpha), Compze.TypeIdentifiers.Interning.MicrosoftSql 0.70.1-alpha (was 0.70.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
+
 ## 0.70.1-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
