@@ -3,8 +3,9 @@
 **The whole family moves: the core, Interning, its SQL backends and its DependencyInjection sproj.** Compze keeps none of
 its complexity. Compze.DependencyInjection is an fproj of its own, Compze no longer uses any of the core's internals, and
 the interning backends run on copies of Compze.Sql of their own, given their database by Compze. No sproj of the family
-uses any other sproj of Compze's since `76d42991d`. What is left: the specifications of interning on DbPool directly, and
-the new repository's setup. The real cost isn't in the code: the core still changes
+uses any other sproj of Compze's since `76d42991d`, and the interner's specifications live in the family since
+`0bc490135`. What is left is the move itself, which the new fproj's head makes: Magnus created the repository on
+2026-12-19, and its head sets up the rest. The real cost isn't in the code: the core still changes
 together with Compze's serializer and stores, and each such change would become two releases.
 
 Asked on topic
@@ -141,10 +142,15 @@ of work.
 
 ## The specifications of interning
 
-They run on Compze's database matrix: `test/Compze.Tests.Integration/Sql/TypeIdInterning/` and the two `The_interner.cs`,
-the second through Compze's DocumentDb and units of work. In the new fproj they run on DbPool's packages directly, an
-upstream fproj, on the three database servers, which its CI gets as DbPool's has. What Compze's own wiring does with the
-interner, such as interning inside a unit of work that holds the database's only connection, stays specified in Compze.
+Since `0bc490135`, Compze.TypeIdentifiers.Interning.Specifications specifies the interner's own behavior, on databases from
+DbPool's packages, an upstream fproj, handed to the interner as `I…TypeIdInternerDatabase`: `TypeId_interning_specification.cs`,
+`When_a_type_is_first_seen.cs`, `When_the_work_under_the_interner_write_lock_throws.cs` and
+`When_the_interner_cannot_read_its_spelling_table.cs`. In the new fproj, its CI gets the three database servers, as DbPool's
+has, and its `EachDatabaseTheory` a combinations file of its own.
+
+What Compze's own wiring does with the interner stays specified in Compze: the two `The_interner.cs`, interning inside a unit of
+work that holds the database's only connection and with every thread-pool thread held, and the document db's behavior when the
+interner can't read its spelling table, `Sql/DocumentDb/When_the_interner_cannot_read_its_spelling_table.cs`.
 
 ## Outside the code
 
@@ -191,10 +197,17 @@ As in [the library extraction plan](strategic/library-extraction-plan.md)'s "How
      database (`f1a71cfc8`, `815317990`, `648d4ea5e`).
    - Done: copies of the two `Assembly` helpers in the core, which references Compze.SystemBX and Compze.Threading directly
      (`d894c3c0e`); a sample type of the specifications' own in place of `Compze.Abstractions.EntityId` (`76d42991d`).
-   - Left: the interning specifications on DbPool directly, in a specification sproj of the family's.
+   - Done: the interning specifications on DbPool directly, in Compze.TypeIdentifiers.Interning.Specifications
+     (`0bc490135`), on topic
+     [Type identifiers blocker: the interning specs without Compze's test infrastructure](cloyt:topic?id=5bc03ad017cd42ebba33b71f3b569eec).
+     Its `EachDatabaseTheory` reads Compze's combinations file while it lives in Compze's repository.
 2. **`C-Export-ProjectsWithHistory`:** every sproj of the family, with its specifications.
-3. **The new repository:** build, CI with the three database servers, publishing, the shared catalog, code policies and the
-   ConsumerProjects copy; then its first release. Creating the GitHub repository, its deploy key and the nuget.org policy
-   each need Magnus's go.
+3. **The new repository,** [mlidbom/Compze.TypeIdentifiers](https://github.com/mlidbom/Compze.TypeIdentifiers), created on
+   2026-12-19 with only GitHub's README, checked out at `C:\Dev\Compze.TypeIdentifiers`: build, CI with the three database
+   servers, publishing, the shared catalog, code policies and the ConsumerProjects copy; then its first release. Magnus:
+   "All the latter setup will be handled by the head of the new fproj", on topic
+   [Type identifiers blocker: the new repository and its publishing](cloyt:topic?id=e250c93c5de74ad2997e84e704075a58).
+   Exported into that checkout, the history keeps the README commit and a merge commit; exported into a new folder and
+   force-pushed over the README commit, it starts as DI's and DbPool's do.
 4. **`C-Replace-ProjectsWithPackages` in Compze:** the docs page to its new folder, and the analyzer's project references
    out of `Directory.Build.targets`.
