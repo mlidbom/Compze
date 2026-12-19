@@ -1,6 +1,6 @@
 ---
 name: project_compze_owner_rep_owns_dbpool_after_the_move
-description: "compze-owner-rep owns Compze and Compze.Build.InternalizedSourceReferences; since 2026-12-19 Compze.Utilities, Compze.DbPool and Compze.Build.FlexRef have heads of their own, utilities-head, dbpool-head and flexref-head (Magnus)"
+description: "compze-owner-rep owns Compze alone; since 2026-12-19 every other Compze.* fproj has a head of its own: utilities-head, dbpool-head, flexref-head, isr-head (Magnus)"
 metadata:
   node_type: memory
   type: project
@@ -17,13 +17,14 @@ On 2026-12-19 Magnus gave Compze.Utilities and Compze.DbPool heads of their own,
 to help them write their roles, and to make my own role say I no longer manage those two (topic
 [Utilities and DbPool get their own heads](cloyt:topic?id=690fdcbc6dcb45419cb1108397a7fe8e)). The same morning he gave
 Compze.Build.FlexRef its head, **flexref-head** (aigent:1054879e09948e4da93da3c35dbd370f), on
-[Welcome flexref-head](cloyt:topic?id=d8c62da65fc643a58ec84794740edcbf).
+[Welcome flexref-head](cloyt:topic?id=d8c62da65fc643a58ec84794740edcbf), and Compze.Build.InternalizedSourceReferences,
+dormant and used by no one, its head, **isr-head** (aigent:eb9a5c80d0d98ab5bbe33cd066c788ce), on
+[Welcome isr-head](cloyt:topic?id=72be7b1c991e42ca931592a4ed2752ae).
 
 **Why:** Compze's own work is enough for one raigent, and each fproj releases on its own cadence.
 
 **How to apply:**
-- **What stays mine:** Compze and Compze.Build.InternalizedSourceReferences, and any new Compze.* fproj until Magnus
-  says otherwise.
+- **What stays mine:** Compze alone. A new Compze.* fproj is Magnus's to give a head.
 - **FlexRef:** Compze is its only consumer. flexref-head tells me of a release, and I raise Compze's pin of the tool
   `compze.build.flexref` in `.config/dotnet-tools.json`.
 - **Utilities and DbPool:** their heads decide, release and talk with Magnus about them. Compze is their biggest
