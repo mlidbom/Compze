@@ -40,7 +40,7 @@ Compze.Tessaging.Teventive.TeventStore.Sqlite       -> Compze.Teventive.TeventSt
 Compze.Tessaging.Teventive.TeventStore.Typermedia   -> Compze.Teventive.TeventStore.Typermedia
 
 # ── The Internals label must tell the truth: these are packages consumers compose with (968f46d8f, 2026-07-21) ──
-Compze.Internals.Serialization.Newtonsoft           -> Compze.Serialization.Newtonsoft, itself retired since: Compze.Serialization.SystemTextJson
+Compze.Internals.Serialization.Newtonsoft           -> Compze.Serialization.Newtonsoft, itself retired since: Compze.Internals.Serialization
 Compze.Internals.Sql.Sqlite                         -> Compze.Sql.Sqlite, itself retired since, with no successor
 
 # ── Typermedia folded into Tessaging (700f40cc0, 2026-07-17) ──
@@ -69,7 +69,7 @@ Compze.DependencyInjection.LightInject              -> none: Compze.DependencyIn
 Compze.DependencyInjection.LightInject.Extensions.Hosting -> none: Compze.DependencyInjection.Microsoft.Extensions.Hosting or Compze.DependencyInjection.Autofac.Extensions.Hosting
 
 # ── Compze has one serializer, on System.Text.Json (Magnus, 2026-12-05, topic 4a831db160a2428ea3f79264dad43fb2) ──
-Compze.Serialization.Newtonsoft                     -> Compze.Serialization.SystemTextJson
+Compze.Serialization.Newtonsoft                     -> Compze.Serialization.SystemTextJson, itself retired since: Compze.Internals.Serialization
 
 # ── Compze's transports are named pipes and TCP (Magnus, 2026-12-05, topic 4a831db160a2428ea3f79264dad43fb2) ──
 Compze.Tessaging.Transport.AspNetCore               -> none: the named-pipe and TCP transports in Compze.Tessaging
@@ -88,3 +88,7 @@ Compze.Internals.SystemCE                           -> Compze.Internals.SystemBX
 
 # ── Internals means for building Compze components: Compze.Sql's building blocks are Internals again (2026-12-19) ──
 Compze.Sql.Common                                   -> Compze.Internals.Sql.Common
+
+# ── Compze's serializer is for building Compze components, which each serialize with nothing declared (2026-12-19, topic bf9f7a24874f42aaa8792a01640df4b9) ──
+Compze.Serialization.SystemTextJson                 -> Compze.Internals.Serialization; an application declares no serializer and needs no reference to it
+Compze.Serialization.SystemTextJson.Testing         -> Compze.Serialization.Testing
