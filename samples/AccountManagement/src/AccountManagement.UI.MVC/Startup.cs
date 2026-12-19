@@ -2,7 +2,6 @@ using Compze.DependencyInjection.Microsoft;
 using Compze.DocumentDb.MicrosoftSql.Wiring;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -51,17 +50,12 @@ public class Startup
       //The frontend is a pure client in its own container: it speaks typermedia to the domain endpoint's address, exactly
       //as it would from a separate process. HostedComposition connects it once the endpoints have started.
       _client = TypermediaClient.Build(new MicrosoftContainerBuilder(),
-                                       clientBuilder =>
-                                       {
-                                          clientBuilder.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient())
-                                                       .DeclareRequiredTypeMappings(registrar => registrar.RequireAccountManagementTypeMappings());
-                                          clientBuilder.SystemTextJsonSerializer();
-                                       });
+                                       clientBuilder => clientBuilder.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient())
+                                                                     .DeclareRequiredTypeMappings(registrar => registrar.RequireAccountManagementTypeMappings()));
    }
 
-   ///<summary>The environment every endpoint of this composition runs in: the named-pipe transport, Compze's serializer as<br/>
-   /// the endpoint's one serializer and as the stores' persisted format, the MsSql domain database with its sql layers, and the<br/>
-   /// same-machine registry.</summary>
+   ///<summary>The environment every endpoint of this composition runs in: the named-pipe transport, the MsSql domain database with its<br/>
+   /// sql layers, and the same-machine registry.</summary>
    class ProductionEnvironment(InterprocessEndpointRegistry endpointRegistry, string connectionString) : IEndpointEnvironment
    {
       readonly InterprocessEndpointRegistry _endpointRegistry = endpointRegistry;
@@ -70,10 +64,7 @@ public class Startup
       public void Configure(EndpointBuilder endpointBuilder) =>
          endpointBuilder
             .NamedPipeEndpointTransport()
-            .SystemTextJsonSerializer()
-            .ParticipateIn(_endpointRegistry)
-            .RegisterComponents(registrar => registrar.SystemTextJsonDocumentDbSerializer()
-                                                      .SystemTextJsonTeventStoreSerializer());
+            .ParticipateIn(_endpointRegistry);
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
          endpointBuilder.ConfigurePersistence(registrar => registrar.MsSqlDomainDatabase(DomainDatabaseName, _connectionString)

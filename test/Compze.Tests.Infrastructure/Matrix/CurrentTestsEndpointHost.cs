@@ -20,7 +20,6 @@ public static class CurrentTestsEndpointHost
    {
       var components = TestCasePluggableComponentsExtractor.ToPluggableComponents();
       var builder = components.DiContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer();
       components.SqlLayer.RegisterDbPool(builder.Registrar, schemas, durability: durability);
       return TestingEndpointHost.Create(builder, registrar => components.Transport.RegisterEndpointTransport(registrar), PersistenceFor(components.SqlLayer));
    }

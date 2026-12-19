@@ -10,10 +10,10 @@ namespace Compze.Tessaging.Typermedia._private;
 /// the endpoint serves it itself (<see cref="TypermediaLoopback"/>).</summary>
 class TypermediaRequests
 {
-   readonly ITypermediaSerializer _serializer;
+   readonly TypermediaSerializer _serializer;
    readonly ITypeMap _typeMap;
 
-   internal TypermediaRequests(ITypermediaSerializer serializer, ITypeMap typeMap)
+   internal TypermediaRequests(TypermediaSerializer serializer, ITypeMap typeMap)
    {
       _serializer = serializer;
       _typeMap = typeMap;

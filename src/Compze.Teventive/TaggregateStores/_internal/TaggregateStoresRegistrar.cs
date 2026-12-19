@@ -2,6 +2,8 @@ using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Teventive.TaggregateStores._private;
+using Compze.Teventive.Taggregates.Tevents;
+using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Teventive.TaggregateStores._internal;
 
@@ -21,8 +23,11 @@ static class TaggregateStoresRegistrar
                          Singleton.ForSet<TaggregateClassDeclarationsOfAStore>().CreatedBy(() => new TaggregateClassDeclarationsOfAStore(classDeclarations())));
    }
 
+   ///<remarks>The tevents of the stores' taggregates hold Teventive's types, which need their type ids wherever the tevents are kept or<br/>
+   /// published to other endpoints.</remarks>
    static void RegisterWhatTheStoresShare(IComponentRegistrar registrar) =>
-      registrar.Register(
+      registrar.RequireMappedTypesFromAssemblyContaining<ITaggregateTevent>()
+               .Register(
          Singleton.For<TaggregateUnitsOfWork>().CreatedBy(() => new TaggregateUnitsOfWork()),
          Singleton.For<TaggregateDependencies>().CreatedBy((TimeProvider clock) => new TaggregateDependencies(clock)),
          Singleton.For<ITaggregateInstantiator, TaggregateInstantiator>()

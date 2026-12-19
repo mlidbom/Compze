@@ -19,13 +19,6 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Hosting\Compze.Hosting.csproj" />
    </ItemGroup>
-   <!-- Compze.Serialization.SystemTextJson — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">
-      <PackageReference Include="Compze.Serialization.SystemTextJson" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
-   </ItemGroup>
    <!-- Compze.Tessaging — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
       <PackageReference Include="Compze.Tessaging" Version="*-*" />

@@ -28,7 +28,7 @@ class TypermediaTransport : ITypermediaTransport
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<ITypermediaTransport>()
-                                     .CreatedBy((IEndpointTransportClient transportClient, ITypermediaSerializer serializer, ITypeMap typeMap) => new TypermediaTransport(transportClient, new TypermediaRequests(serializer, typeMap))));
+                                     .CreatedBy((IEndpointTransportClient transportClient, TypermediaSerializer serializer, ITypeMap typeMap) => new TypermediaTransport(transportClient, new TypermediaRequests(serializer, typeMap))));
 
    readonly IEndpointTransportClient _transportClient;
    readonly TypermediaRequests _requests;

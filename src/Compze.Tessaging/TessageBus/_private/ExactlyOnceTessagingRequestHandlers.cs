@@ -26,12 +26,12 @@ class ExactlyOnceTessagingRequestHandlers : ITransportRequestHandlerContribution
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
          Singleton.ForSet<ITransportRequestHandlerContribution>()
-                  .CreatedBy((IInbox inbox, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
+                  .CreatedBy((IInbox inbox, TessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
                                 => new ExactlyOnceTessagingRequestHandlers(inbox, serializer, typeMap, receivedTessageTypes)));
 
    public IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> RequestHandlers { get; }
 
-   ExactlyOnceTessagingRequestHandlers(IInbox inbox, ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
+   ExactlyOnceTessagingRequestHandlers(IInbox inbox, TessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes)
    {
       RequestHandlers = new Dictionary<TransportRequestKind, TransportRequestHandler>
       {

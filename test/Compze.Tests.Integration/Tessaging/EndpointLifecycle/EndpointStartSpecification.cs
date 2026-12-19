@@ -75,7 +75,6 @@ public abstract class EndpointStartSpecification : UniversalTestBase
       public void Configure(EndpointBuilder endpointBuilder)
       {
          endpointBuilder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
-         endpointBuilder.Serializer(registrar => registrar.CurrentTestsSerializersIfNotClonedContainer());
          _declareItsPlaceInTheTopology(endpointBuilder);
       }
 

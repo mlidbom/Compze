@@ -30,8 +30,7 @@ public class When_a_pure_client_connects_to_an_endpoint_that_speaks_a_later_vers
       _client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
                                        builder =>
                                        {
-                                          builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient())
-                                                 .ConfigureSerializer(registrar => registrar.CurrentTestsSerializersIfNotClonedContainer());
+                                          builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient());
                                        });
 
    protected override async Task InitializeAsyncInternal()

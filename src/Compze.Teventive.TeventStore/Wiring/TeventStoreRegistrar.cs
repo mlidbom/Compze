@@ -8,6 +8,7 @@ using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
 using Compze.TypeIdentifiers.DependencyInjection;
+using Compze.Teventive.TeventStore._internal;
 using Compze.Teventive.TeventStore._private;
 
 namespace Compze.Teventive.TeventStore.Wiring;
@@ -46,6 +47,7 @@ public static class TeventStoreRegistrar
       declare?.Invoke(builder);
 
       _private.TeventStore.RegisterWith(registrar, migrations);
+      TeventStoreSerializer.RegisterWith(registrar);
 
       //Everything the store persists needs identity that survives renames: its own stored types, the taggregate tevent
       //hierarchy it stores, and the entity ids those tevents carry.

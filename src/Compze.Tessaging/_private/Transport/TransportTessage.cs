@@ -12,7 +12,7 @@ static class TransportTessage
    public class InComing
    {
       internal readonly TessageId TessageId;
-      readonly ITessagingSerializer _serializer;
+      readonly TessagingSerializer _serializer;
       internal readonly string Body;
       internal readonly TypeId TessageTypeId;
       readonly Type _tessageType;
@@ -92,7 +92,7 @@ static class TransportTessage
          return deserialized;
       }
 
-      internal InComing(string body, string persistedTypeString, TessageId tessageId, ITypeMap typeMap, ITessagingSerializer serializer, DeliveryStreamPosition? deliveryStreamPosition = null)
+      internal InComing(string body, string persistedTypeString, TessageId tessageId, ITypeMap typeMap, TessagingSerializer serializer, DeliveryStreamPosition? deliveryStreamPosition = null)
       {
          _serializer = serializer;
          _typeMap = typeMap;
@@ -119,7 +119,7 @@ static class TransportTessage
       /// carries to the receiver's inbox. Null on the best-effort tier, which has no delivery stream sequence.</summary>
       internal readonly long? DeliveryStreamSequenceNumber;
 
-      internal static OutGoing Create(ITessage tessage, TessageId dedupId, ITypeMap typeMap, ITessagingSerializer serializer)
+      internal static OutGoing Create(ITessage tessage, TessageId dedupId, ITypeMap typeMap, TessagingSerializer serializer)
       {
          var body = serializer.SerializeTessage(tessage);
          return new OutGoing(typeMap.GetId(tessage.GetType()), body, dedupId);

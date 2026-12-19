@@ -28,13 +28,13 @@ partial class Inbox
 
       readonly ITessageStorage _storage;
       readonly ITypeMap _typeMap;
-      readonly ITessagingSerializer _serializer;
+      readonly TessagingSerializer _serializer;
       readonly AdministrationTeventDispatcher _administrationTevents;
       readonly ITaskRunner _taskRunner;
       readonly CancellationTokenSource _stopping = new();
       readonly IAwaitableThreadShared<NonThreadsafeState> _state = IAwaitableThreadShared.New(new NonThreadsafeState());
 
-      internal RepublishingOfTheTessagesMarkedFailed(ITessageStorage storage, ITypeMap typeMap, ITessagingSerializer serializer, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner)
+      internal RepublishingOfTheTessagesMarkedFailed(ITessageStorage storage, ITypeMap typeMap, TessagingSerializer serializer, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner)
       {
          _storage = storage;
          _typeMap = typeMap;

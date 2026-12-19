@@ -1,4 +1,4 @@
-using Compze.Abstractions.Serialization._internal;
+using Compze.Serialization.SystemTextJson._internal;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure;
@@ -16,7 +16,7 @@ public class When_two_containers_declare_type_mappings : UniversalTestBase
    readonly List<IDependencyInjectionContainer> _containers = [];
    static readonly HoldsAValue AParcelOfBooks = new(new Parcel("books"));
 
-   private protected IDocumentDbSerializer AContainersSerializer(Func<IComponentRegistrar, IComponentRegistrar> declarations)
+   private protected CompzesSystemTextJsonSerializer AContainersSerializer(Func<IComponentRegistrar, IComponentRegistrar> declarations)
    {
 #pragma warning disable CA2000 // We are disposing this disposable in DisposeInternal
       var container = DIContainer.Microsoft
@@ -25,7 +25,7 @@ public class When_two_containers_declare_type_mappings : UniversalTestBase
                                  .Build();
 #pragma warning restore CA2000
       _containers.Add(container);
-      return container.RootResolver.Resolve<IDocumentDbSerializer>();
+      return container.RootResolver.Resolve<CompzesSystemTextJsonSerializer>();
    }
 
    static IComponentRegistrar MappingThisAssembly(IComponentRegistrar registrar) => registrar.RequireMappedTypesFromAssemblyContaining<Parcel>();
@@ -35,7 +35,7 @@ public class When_two_containers_declare_type_mappings : UniversalTestBase
 
    public class that_are_alike : When_two_containers_declare_type_mappings
    {
-      readonly IDocumentDbSerializer _second;
+      readonly CompzesSystemTextJsonSerializer _second;
       readonly string _writtenByTheFirst;
       readonly string _writtenByTheSecond;
 
@@ -54,7 +54,7 @@ public class When_two_containers_declare_type_mappings : UniversalTestBase
 
    public class where_only_the_first_maps_the_type_of_a_value : When_two_containers_declare_type_mappings
    {
-      readonly IDocumentDbSerializer _second;
+      readonly CompzesSystemTextJsonSerializer _second;
       readonly string _writtenByTheFirst;
 
       public where_only_the_first_maps_the_type_of_a_value()
@@ -72,7 +72,7 @@ public class When_two_containers_declare_type_mappings : UniversalTestBase
 
    public class where_only_the_second_maps_the_type_of_a_value : When_two_containers_declare_type_mappings
    {
-      readonly IDocumentDbSerializer _second;
+      readonly CompzesSystemTextJsonSerializer _second;
       readonly string _writtenByTheSecond;
 
       public where_only_the_second_maps_the_type_of_a_value()

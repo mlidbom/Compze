@@ -21,8 +21,7 @@ public class Given_a_pure_client_connected_to_no_endpoint : UniversalTestBase
       _client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(),
                                        builder =>
                                        {
-                                          builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient())
-                                                 .ConfigureSerializer(registrar => registrar.CurrentTestsSerializersIfNotClonedContainer());
+                                          builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient());
                                        });
 
    protected override async Task DisposeAsyncInternal() => await _client.DisposeAsync();

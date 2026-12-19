@@ -61,7 +61,7 @@ public class Given_a_domain_database_remembering_an_admitted_but_unhandled_inbox
       await inbox.InitAsync();
 
       var tommand = new MyExactlyOnceTommandAdmittedBeforeTheCrash();
-      var serializedTommand = _rebornEndpoint.ServiceLocator.Resolve<ITessagingSerializer>().SerializeTessage(tommand);
+      var serializedTommand = _rebornEndpoint.ServiceLocator.Resolve<TessagingSerializer>().SerializeTessage(tommand);
       var tommandTypeId = _rebornEndpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
 
       var position = new DeliveryStreamPosition(CrashedSendersPeerEndpointId, sequenceNumber: 1, predecessorSequenceNumber: 0);

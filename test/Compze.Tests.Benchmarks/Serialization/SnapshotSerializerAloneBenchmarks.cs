@@ -4,7 +4,6 @@ using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Teventive.Taggregates;
 using Compze.TypeIdentifiers.DependencyInjection;
 
@@ -16,9 +15,9 @@ namespace Compze.Tests.Benchmarks.Serialization;
 ///<summary>What Compze's serializer of taggregate snapshots costs alone: writing and reading 5,000 notes shaped like JAStudio's, warm, in<br/>
 /// a process whose serializer has already built its contracts, and reading them once in a freshly composed container, as a cold load of<br/>
 /// the memory image state store does: <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *SerializerAlone*</c>.</summary>
-///<remarks>The serializer is Compze's internal <c>ITaggregateSnapshotSerializer</c>, which a test project may reach only if its name says<br/>
-/// Internals (the code policy TestProjectInternalsVisibleToPolicy). So it is resolved from the container by its type, and called through<br/>
-/// delegates compiled once, which cost what a direct call costs.</remarks>
+///<remarks>The serializer is the memory image state store's internal <c>TaggregateSnapshotSerializer</c>, which a test project may reach only<br/>
+/// if its name says Internals (the code policy TestProjectInternalsVisibleToPolicy). So it is resolved from the container by its type, and<br/>
+/// called through delegates compiled once, which cost what a direct call costs.</remarks>
 [MemoryDiagnoser]
 public class SnapshotSerializerAloneBenchmarks
 {
@@ -96,22 +95,23 @@ public class SnapshotSerializerAloneBenchmarks
    IDependencyInjectionContainer AContainerWithTheSerializer()
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
-      builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>().SystemTextJsonTaggregateSnapshotSerializer();
+      builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>();
+      InternalSerializers.Register(InternalSerializers.OfSnapshots, builder.Registrar);
       return builder.Build();
    }
 
-   ///<summary>Delegates calling the <c>ITaggregateSnapshotSerializer</c> registered in <paramref name="container"/>.</summary>
+   ///<summary>Delegates calling the <c>TaggregateSnapshotSerializer</c> registered in <paramref name="container"/>.</summary>
    static (Func<object, Type, string> Serialize, Func<Type, string, object?> Deserialize) TheSnapshotSerializerOf(IDependencyInjectionContainer container)
    {
-      var serializerInterface = typeof(ISnapshotable<,>).Assembly.GetType("Compze.Teventive.Taggregates._internal.ITaggregateSnapshotSerializer", throwOnError: true)!;
-      var serializer = Expression.Constant(container.RootResolver.Resolve(serializerInterface), serializerInterface);
+      var serializerType = InternalSerializers.OfSnapshots;
+      var serializer = Expression.Constant(container.RootResolver.Resolve(serializerType), serializerType);
 
       var snapshot = Expression.Parameter(typeof(object), "snapshot");
       var snapshotType = Expression.Parameter(typeof(Type), "snapshotType");
       var text = Expression.Parameter(typeof(string), "text");
 
-      var serialize = Expression.Lambda<Func<object, Type, string>>(Expression.Call(serializer, serializerInterface.GetMethod("Serialize")!, snapshot, snapshotType), snapshot, snapshotType);
-      var deserialize = Expression.Lambda<Func<Type, string, object?>>(Expression.Call(serializer, serializerInterface.GetMethod("Deserialize")!, snapshotType, text), snapshotType, text);
+      var serialize = Expression.Lambda<Func<object, Type, string>>(Expression.Call(serializer, InternalSerializers.Method(serializerType, "Serialize", typeof(object), typeof(Type)), snapshot, snapshotType), snapshot, snapshotType);
+      var deserialize = Expression.Lambda<Func<Type, string, object?>>(Expression.Call(serializer, InternalSerializers.Method(serializerType, "Deserialize", typeof(Type), typeof(string)), snapshotType, text), snapshotType, text);
       return (serialize.Compile(), deserialize.Compile());
    }
 }

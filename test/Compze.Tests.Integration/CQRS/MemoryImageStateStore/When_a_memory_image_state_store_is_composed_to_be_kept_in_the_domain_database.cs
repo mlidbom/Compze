@@ -15,7 +15,7 @@ public class When_a_memory_image_state_store_is_composed_to_be_kept_in_the_domai
 {
 
    static Exception TheFailureComposing(Action<MemoryImageStateStoreBuilder> declare) =>
-      Invoking(() => TestEnv.DIContainer.CreateTestingContainerBuilder().Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(declare)).Must().Throw<Exception>().Which;
+      Invoking(() => TestEnv.DIContainer.CreateTestingContainerBuilder().Registrar.MemoryImageStateStore(declare)).Must().Throw<Exception>().Which;
 
    public class keeping_vocabs_and_sentences_with_a_name_declared_only_for_the_vocabs : When_a_memory_image_state_store_is_composed_to_be_kept_in_the_domain_database
    {

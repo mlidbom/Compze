@@ -2,7 +2,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Tessaging.Hosting.Testing;
@@ -42,7 +41,6 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
    {
       await using var client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), configure =>
       {
-         configure.SystemTextJsonSerializer();
          configure.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient())
                   .DeclareRequiredTypeMappings(registrar => registrar.RequireIntegrationTestTypeMappings());
       });

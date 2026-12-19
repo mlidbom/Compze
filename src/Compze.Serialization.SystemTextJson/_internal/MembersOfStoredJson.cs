@@ -1,9 +1,8 @@
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using Compze.Abstractions;
-using Compze.Serialization.SystemTextJson._internal;
 
-namespace Compze.Serialization.SystemTextJson._private;
+namespace Compze.Serialization.SystemTextJson._internal;
 
 ///<summary>Each member stored JSON holds, of the type it is a member of, wherever that type sits: as a member, in a collection, or behind<br/>
 /// an interface. A dictionary's keys are its data, not members.</summary>

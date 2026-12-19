@@ -2,7 +2,6 @@ using BenchmarkDotNet.Attributes;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
@@ -121,7 +120,6 @@ public class LoadingFromTablesBenchmarks
       builder.Registrar.PgSqlDomainDatabase(DomainDatabaseName, new NpgsqlConnectionStringBuilder(MasterConnectionString) { Database = Database }.ConnectionString)
              .PgSqlMemoryImageStateStoreSqlLayer()
              .RequireMappedTypesFromAssemblyContaining<Note>()
-             .SystemTextJsonTaggregateSnapshotSerializer()
              .MemoryImageStateStore(store => store.Taggregate(CachedNote.Empty)
                                                   .StoredInTheDomainDatabase(rows =>
                                                    {

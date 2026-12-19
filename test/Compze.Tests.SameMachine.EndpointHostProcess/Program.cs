@@ -12,7 +12,6 @@ using Compze.Hosting;
 using Compze.Hosting.AcrossMachines;
 using Compze.Internals.Logging;
 using Compze.Hosting.SameMachine;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.BestEffort;
@@ -432,7 +431,6 @@ public static class Program
       public void Configure(EndpointBuilder endpointBuilder)
       {
          _ofTheHost.Configure(endpointBuilder);
-         endpointBuilder.SystemTextJsonSerializer();
       }
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)
@@ -544,7 +542,6 @@ public static class Program
       public void Configure(EndpointBuilder endpointBuilder)
       {
          _declareTheTransport(endpointBuilder);
-         endpointBuilder.SystemTextJsonSerializer();
          _declareDiscovery(endpointBuilder);
       }
 
@@ -568,7 +565,6 @@ public static class Program
       public void Configure(EndpointBuilder endpointBuilder)
       {
          _declareTheTransport(endpointBuilder);
-         endpointBuilder.SystemTextJsonSerializer();
          endpointBuilder.ParticipateIn(_registry);
       }
 
@@ -591,7 +587,6 @@ public static class Program
       public void Configure(EndpointBuilder endpointBuilder)
       {
          _declareTheTransport(endpointBuilder);
-         endpointBuilder.SystemTextJsonSerializer();
          endpointBuilder.DiscoverEndpointsThrough(_registry);
       }
 

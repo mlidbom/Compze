@@ -57,7 +57,7 @@ public class Given_an_open_transaction_that_wrote_the_domain_database : Universa
       var peerRegistry = _endpoint.ServiceLocator.Resolve<IPeerRegistry>();
 
       var tommand = new MyExactlyOnceTommandWhoseAdmissionIsTheOpenTransactionsWrite();
-      var serializedTommand = _endpoint.ServiceLocator.Resolve<ITessagingSerializer>().SerializeTessage(tommand);
+      var serializedTommand = _endpoint.ServiceLocator.Resolve<TessagingSerializer>().SerializeTessage(tommand);
       var tommandTypeId = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
 
       await TransactionScopeBX.ExecuteAsync(async () =>

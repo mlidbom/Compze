@@ -51,7 +51,7 @@ public class Given_a_tommand_its_receiver_handled_that_its_sender_has_not_marked
    {
       BuildTheHost();
       var tommand = new MyExactlyOnceTommandItsSenderHasNotMarkedAsReceived();
-      var serializedTommand = _sender.ServiceLocator.Resolve<ITessagingSerializer>().SerializeTessage(tommand);
+      var serializedTommand = _sender.ServiceLocator.Resolve<TessagingSerializer>().SerializeTessage(tommand);
       var tommandTypeId = _sender.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
 
       var sendersPeerRegistry = _sender.ServiceLocator.Resolve<ITessagingSqlLayer.IPeerRegistrySqlLayer>();

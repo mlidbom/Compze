@@ -44,7 +44,7 @@ static class InboxRegistrar
          Scoped.For<TommandAttemptScope>().CreatedBy(() => new TommandAttemptScope()),
          Scoped.For<ITommandAttempt>().CreatedBy((TommandAttemptScope scope) => scope.Attempt),
          Singleton.For<NonTransactionalTommandRunner>()
-                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sql, IScopeFactory scopes, InboxClock clock, EndpointId id, AdministrationTeventDispatcher administration, ITessagingSerializer serializer, TommandRunnerLockDomain lockDomain)
+                  .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sql, IScopeFactory scopes, InboxClock clock, EndpointId id, AdministrationTeventDispatcher administration, TessagingSerializer serializer, TommandRunnerLockDomain lockDomain)
                                 => new NonTransactionalTommandRunner(sql, scopes, clock, id, administration, serializer, lockDomain)),
          Singleton.For<ITessageStorage>()
                   .CreatedBy((ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointConfiguration configuration, InboxClock clock, EndpointProcessLock processLock)
@@ -55,7 +55,7 @@ static class InboxRegistrar
          //One registration for both services: a second registration handing out the same instance has the container
          //dispose it a second time, out of the order the components were created in.
          Singleton.For<IInbox, IInboxAdministration>()
-                  .CreatedBy((HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, ITessagingSerializer serializer, FatalFailures fatalFailures, EndpointConfiguration configuration)
+                  .CreatedBy((HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, TessagingSerializer serializer, FatalFailures fatalFailures, EndpointConfiguration configuration)
                                 => new Inbox(handlerExecutionEngine, tessageStorage, observationDispatcher, administrationTevents, taskRunner, typeMap, serializer, fatalFailures, configuration))
       );
 
@@ -64,7 +64,7 @@ static class InboxRegistrar
    readonly ITessageStorage _storage;
 
    readonly ITypeMap _typeMap;
-   readonly ITessagingSerializer _serializer;
+   readonly TessagingSerializer _serializer;
    readonly RegistrationOfArrivingTessages _registrationOfArrivingTessages;
    readonly RepublishingOfTheTessagesMarkedFailed _republishingOfTheTessagesMarkedFailed;
    readonly RunOnce _disposal = new();
@@ -72,7 +72,7 @@ static class InboxRegistrar
    ///<summary>What each unit of work that has yet to complete sends the endpoint itself, by its transaction's local identifier.</summary>
    readonly IThreadShared<Dictionary<string, AdmissionsOfAUnitOfWork>> _uncommittedUnitsOfWork = IThreadShared.New(new Dictionary<string, AdmissionsOfAUnitOfWork>());
 
-   internal Inbox(HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, ITessagingSerializer serializer, FatalFailures fatalFailures, EndpointConfiguration configuration)
+   internal Inbox(HandlerExecutionEngine handlerExecutionEngine, ITessageStorage tessageStorage, TeventObservationDispatcher observationDispatcher, AdministrationTeventDispatcher administrationTevents, ITaskRunner taskRunner, ITypeMap typeMap, TessagingSerializer serializer, FatalFailures fatalFailures, EndpointConfiguration configuration)
    {
       _handlerExecutionEngine = handlerExecutionEngine;
       _storage = tessageStorage;

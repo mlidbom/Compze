@@ -2,7 +2,6 @@ using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Sql.PostgreSql.Wiring;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
@@ -140,7 +139,6 @@ static class TaggregateStoresExample
       containerBuilder.Registrar
                       .PgSqlDomainDatabase("Users", connectionString)
                       .PgSqlTeventStoreSqlLayer()
-                      .SystemTextJsonTeventStoreSerializer()
                       .RequireMappedTypesFromAssemblyContaining<User>()
                       .TeventStore(store => store.Taggregate(dependencies => new User(dependencies)))
                       .LocalTessagingEngine(UserHandlers.Declare);
@@ -155,7 +153,6 @@ static class TaggregateStoresExample
       #region composing-the-memory-image-state-store
       IContainerBuilder containerBuilder = new MicrosoftContainerBuilder();
       containerBuilder.Registrar
-                      .SystemTextJsonTaggregateSnapshotSerializer()
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
                          .Index<User, string>(user => [user.Email])
@@ -175,7 +172,6 @@ static class TaggregateStoresExample
       containerBuilder.Registrar
                       .PgSqlDomainDatabase("Users", connectionString)
                       .PgSqlMemoryImageStateStoreSqlLayer()
-                      .SystemTextJsonTaggregateSnapshotSerializer()
                       .MemoryImageStateStore(store => store
                          .Taggregate(User.Empty)
                          .StoredInTheDomainDatabase(rows => rows.ClassNamed<User>("user")))

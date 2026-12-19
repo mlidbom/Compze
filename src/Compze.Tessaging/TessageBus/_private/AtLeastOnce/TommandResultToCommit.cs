@@ -12,11 +12,11 @@ namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 /// of the same completion, using the endpoint's serializer.</summary>
 sealed class TommandResultToCommit
 {
-   readonly ITessagingSerializer _serializer;
+   readonly TessagingSerializer _serializer;
    readonly (Type Type, string Body)[] _originalPayloads;
    IReadOnlyList<IAtLeastOnceTessage>? _firstDelivery;
 
-   internal TommandResultToCommit(TommandHandlerResult result, ITessagingSerializer serializer)
+   internal TommandResultToCommit(TommandHandlerResult result, TessagingSerializer serializer)
    {
       _serializer = serializer;
       _firstDelivery = result.Tessages;

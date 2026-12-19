@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Compze.DependencyInjection.Microsoft;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Transport.Tcp;
 using Compze.Tessaging.Typermedia.Client;
@@ -20,7 +19,6 @@ static class ConversingPureClient
                                                       {
                                                          builder.ConfigureTransport(registrar => registrar.TcpEndpointTransportClient())
                                                                 .DeclareRequiredTypeMappings(registrar => registrar.RequireMappedTypesFromAssemblyContaining<TueryAskedFromAnotherMachine>());
-                                                         builder.SystemTextJsonSerializer();
                                                       });
 
       var connecting = Stopwatch.StartNew();

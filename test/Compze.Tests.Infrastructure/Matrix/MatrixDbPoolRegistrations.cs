@@ -16,7 +16,7 @@ public static class MatrixDbPoolRegistrations
    //review-naming: MatrixDbPoolRegistrations in the suite's matrix composition.
    extension(IComponentRegistrar @this)
    {
-      ///<summary>Installs the active row's serializers and database pool the first time a root needs pooled storage. Clones reuse that selection.</summary>
+      ///<summary>Installs the active row's database pool the first time a root needs pooled storage. Clones reuse that selection.</summary>
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users, as production does: the<br/>
       /// specifications of production's schema creation do the latter.</param>
       ///<param name="durability">Whether a commit to the databases returns before or after the server has it on disk:<br/>
@@ -42,7 +42,6 @@ public static class MatrixDbPoolRegistrations
       public IComponentRegistrar CurrentTestsDbPoolWithConnectionLimitPerDatabase(int maximumConnections)
       {
          Contract.State.Assert(!@this.IsClone && !@this.IsRegistered<IDbPool>(), () => "Select the pool on the root, once.");
-         @this.CurrentTestsSerializersIfNotClonedContainer();
          return TestEnv.SqlLayer.RegisterDbPoolWithConnectionLimit(@this, TestDatabaseSchemas.CreatedByTheirUsers, maximumConnections);
       }
 
@@ -50,7 +49,6 @@ public static class MatrixDbPoolRegistrations
       {
          if(@this.IsRegistered<IDbPool>()) return @this;
          Contract.State.Assert(!@this.IsClone, () => "Select the pool on the root before cloning.");
-         @this.CurrentTestsSerializersIfNotClonedContainer();
          return TestEnv.SqlLayer.RegisterDbPool(@this, schemas, reservationLength, durability);
       }
    }
@@ -58,7 +56,7 @@ public static class MatrixDbPoolRegistrations
    extension(SqlLayer @this)
    {
       /// <summary>Registers only the selected database pool, so deployments that share a test database
-      /// can each compose a serializer with their own type mappings.</summary>
+      /// can each declare their own type mappings.</summary>
       ///<param name="registrar">The root's registrar.</param>
       ///<param name="schemas">Whether the pool sets the databases' schemas up, or leaves them to their users.</param>
       ///<param name="reservationLength">How long each reservation lasts: the pool's default when null.</param>

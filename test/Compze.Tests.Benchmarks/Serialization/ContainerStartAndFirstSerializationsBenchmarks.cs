@@ -6,13 +6,12 @@ using Compze.Abstractions;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Internals.Logging;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Tests.Benchmarks.Serialization;
 
 ///<summary>What a container's start and its first serializations cost, as in a test that composes a container of its own: each of the five<br/>
-/// serializers Compze's System.Text.Json serializer registers resolved, and a note written and read through three of them:<br/>
+/// serializers Compze's components build on Compze's serializer resolved, and a note written and read through three of them:<br/>
 /// <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *ContainerStartAndFirstSerializations*</c>.</summary>
 ///<remarks>System.Text.Json builds a type's contract, and Compze's serializer compiles the setters of a type's private members, once in each<br/>
 /// <see cref="System.Text.Json.JsonSerializerOptions"/> instance. The options are shared by every container that declares the same type<br/>
@@ -24,19 +23,17 @@ namespace Compze.Tests.Benchmarks.Serialization;
 [ProcessorTimeDiagnoser]
 public class ContainerStartAndFirstSerializationsBenchmarks
 {
-   static readonly Type SnapshotSerializer = TheType("Compze.Teventive.Taggregates._internal.ITaggregateSnapshotSerializer, Compze.Teventive");
-   static readonly Type DocumentDbSerializer = TheType("Compze.Abstractions.Serialization._internal.IDocumentDbSerializer, Compze.Abstractions");
-   static readonly Type TypermediaSerializer = TheType("Compze.Tessaging.Typermedia._internal.ITypermediaSerializer, Compze.Tessaging");
-   static readonly Type[] EverySerializer = [SnapshotSerializer, DocumentDbSerializer, TypermediaSerializer,
-                                             TheType("Compze.Tessaging.TessageBus._internal.ITessagingSerializer, Compze.Tessaging"),
-                                             TheType("Compze.Teventive.TeventStore.Abstractions._internal.ITeventStoreSerializer, Compze.Teventive.TeventStore.Abstractions")];
+   static readonly Type SnapshotSerializer = InternalSerializers.OfSnapshots;
+   static readonly Type DocumentDbSerializer = InternalSerializers.OfDocuments;
+   static readonly Type TypermediaSerializer = InternalSerializers.OfTypermedia;
+   static readonly Type[] EverySerializer = [SnapshotSerializer, DocumentDbSerializer, TypermediaSerializer, InternalSerializers.OfTessages, InternalSerializers.OfTevents];
 
-   static readonly MethodInfo SerializeSnapshot = SnapshotSerializer.GetMethod("Serialize")!;
-   static readonly MethodInfo DeserializeSnapshot = SnapshotSerializer.GetMethod("Deserialize")!;
-   static readonly MethodInfo SerializeDocument = DocumentDbSerializer.GetInterfaces().Single().GetMethod("Serialize", [typeof(object)])!;
-   static readonly MethodInfo DeserializeDocument = DocumentDbSerializer.GetInterfaces().Single().GetMethod("Deserialize", [typeof(Type), typeof(string)])!;
-   static readonly MethodInfo SerializeResult = TypermediaSerializer.GetMethod("SerializeResult")!;
-   static readonly MethodInfo DeserializeResult = TypermediaSerializer.GetMethod("DeserializeResult")!.MakeGenericMethod(typeof(NoteContent));
+   static readonly MethodInfo SerializeSnapshot = InternalSerializers.Method(SnapshotSerializer, "Serialize", typeof(object), typeof(Type));
+   static readonly MethodInfo DeserializeSnapshot = InternalSerializers.Method(SnapshotSerializer, "Deserialize", typeof(Type), typeof(string));
+   static readonly MethodInfo SerializeDocument = InternalSerializers.Method(DocumentDbSerializer, "Serialize", typeof(object));
+   static readonly MethodInfo DeserializeDocument = InternalSerializers.Method(DocumentDbSerializer, "Deserialize", typeof(Type), typeof(string));
+   static readonly MethodInfo SerializeResult = InternalSerializers.Method(TypermediaSerializer, "SerializeResult", typeof(object), typeof(Type));
+   static readonly MethodInfo DeserializeResult = InternalSerializers.GenericMethod(TypermediaSerializer, "DeserializeResult").MakeGenericMethod(typeof(NoteContent));
 
    readonly NoteSnapshot _snapshot = new(EntityId.New(), NoteContents.ShapedLikeJAStudios(noteIndex: 1, conditions: 3));
    KeptInPrivateMembers.NoteSnapshot _snapshotKeptInPrivateMembers = null!;
@@ -107,14 +104,8 @@ public class ContainerStartAndFirstSerializationsBenchmarks
    {
       _containers++;
       IContainerBuilder builder = new MicrosoftContainerBuilder();
-      builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>()
-             .SystemTextJsonTessagingSerializer()
-             .SystemTextJsonTypermediaSerializer()
-             .SystemTextJsonTeventStoreSerializer()
-             .SystemTextJsonDocumentDbSerializer()
-             .SystemTextJsonTaggregateSnapshotSerializer();
+      builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>();
+      foreach(var serializer in EverySerializer) InternalSerializers.Register(serializer, builder.Registrar);
       return builder.Build();
    }
-
-   static Type TheType(string assemblyQualifiedName) => Type.GetType(assemblyQualifiedName, throwOnError: true)!;
 }

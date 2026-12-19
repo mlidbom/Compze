@@ -44,7 +44,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       _registrar = builder.Registrar;
       builder.Registrar.RequireIntegrationTestTypeMappings();
       register?.Invoke(builder.Registrar);
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(declare ?? (store => store.Taggregate(dependencies => new StoredVocab(dependencies)).Taggregate(dependencies => new StoredSentence(dependencies))));
+      builder.Registrar.MemoryImageStateStore(declare ?? (store => store.Taggregate(dependencies => new StoredVocab(dependencies)).Taggregate(dependencies => new StoredSentence(dependencies))));
       builder.Registrar.LocalTessagingEngine(engine =>
       {
          if(participation != null) engine.RegisterTessageBusHandlers(handle => participation(handle.BestEffortTevents));

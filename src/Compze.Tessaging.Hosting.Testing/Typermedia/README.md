@@ -6,7 +6,6 @@ A specification uses the production `TypermediaClient`. It runs in its own conta
 await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), builder =>
 {
    builder.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient());
-   builder.SystemTextJsonSerializer();
    builder.DeclareRequiredTypeMappings(registrar => registrar.RequireMappedTypesFromAssemblyContaining<MyTuery>());
 });
 await client.ConnectAsync(endpoint.Address!);

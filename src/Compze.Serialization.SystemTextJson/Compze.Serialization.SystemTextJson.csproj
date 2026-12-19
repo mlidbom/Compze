@@ -3,10 +3,15 @@
       <Nullable>enable</Nullable>
       <!-- System.Text.Json's JavaScriptEncoder, which EscapingOnlyWhatJsonRequiresAndLineBreaks derives from, has only pointer-based members to override. -->
       <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-      <Description>Compze's serializer on System.Text.Json, for Tessaging, Typermedia, the tevent store, the document db and taggregate snapshots.</Description>
+      <Description>Compze's serializer on System.Text.Json, which Tessaging, Typermedia, the tevent store, the document db and the memory image state store each build their own serializer on.</Description>
    </PropertyGroup>
    <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Tessaging" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore" />
+      <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore" />
+      <InternalsVisibleTo Include="Compze.DocumentDb" />
       <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.Testing" />
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.TypeIdentifiers" Version="$(CompzeTypeIdentifiersVersion)" />
@@ -17,26 +22,5 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' != 'true'">
       <ProjectReference Include="..\Compze.Abstractions\Compze.Abstractions.csproj" />
-   </ItemGroup>
-   <!-- Compze.Tessaging — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
-      <PackageReference Include="Compze.Tessaging" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' != 'true'">
-      <ProjectReference Include="..\Compze.Tessaging\Compze.Tessaging.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' == 'true'">
-      <PackageReference Include="Compze.Teventive" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive)' != 'true'">
-      <ProjectReference Include="..\Compze.Teventive\Compze.Teventive.csproj" />
-   </ItemGroup>
-   <!-- Compze.Teventive.TeventStore.Abstractions — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' == 'true'">
-      <PackageReference Include="Compze.Teventive.TeventStore.Abstractions" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_TeventStore_Abstractions)' != 'true'">
-      <ProjectReference Include="..\Compze.Teventive.TeventStore.Abstractions\Compze.Teventive.TeventStore.Abstractions.csproj" />
    </ItemGroup>
 </Project>

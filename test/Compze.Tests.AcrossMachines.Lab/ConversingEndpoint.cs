@@ -5,7 +5,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Hosting;
 using Compze.Hosting.AcrossMachines;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -66,7 +65,6 @@ static class ConversingEndpoint
 
       public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
          .TcpEndpointTransport(_listenOn)
-         .SystemTextJsonSerializer()
          .ParticipateIn(_registry);
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {} //Never called: the conversing endpoint is a best-effort endpoint, which has no domain database.

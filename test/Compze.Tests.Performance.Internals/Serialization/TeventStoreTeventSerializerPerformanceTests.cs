@@ -8,21 +8,22 @@ using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Teventive.Taggregates.BaseClasses;
-using Compze.Teventive.TeventStore.Abstractions._internal;
+using Compze.Teventive.TeventStore._internal;
 
 namespace Compze.Tests.Performance.Internals.Serialization;
 
 public class TeventStoreTeventSerializerPerformanceTests : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
-   readonly ITeventStoreSerializer _teventSerializer;
+   readonly TeventStoreSerializer _teventSerializer;
 
    public TeventStoreTeventSerializerPerformanceTests()
    {
       var builder = TestEnv.DIContainer.CreateWithCurrentTestsPluggableComponents();
       builder.Registrar.TypeIdentifierMapper(registrar => registrar.RequirePerformanceTestTypeMappings());
+      TeventStoreSerializer.RegisterWith(builder.Registrar);
       _container = builder.Build();
-      _teventSerializer = _container.Resolve<ITeventStoreSerializer>();
+      _teventSerializer = _container.Resolve<TeventStoreSerializer>();
    }
 
    protected override void DisposeInternal() => _container.Dispose();

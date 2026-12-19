@@ -271,7 +271,7 @@ interface ITessagingSqlLayer
 
       ///<summary>Reads the stored body with the endpoint's serializer and the same identity check as inbox handling.<br/>
       /// Returns the validated inner tevent when the body is a publisher wrapper.</summary>
-      internal ITessage DeserializeApplicationTessage(ITypeMap typeMap, ITessagingSerializer serializer)
+      internal ITessage DeserializeApplicationTessage(ITypeMap typeMap, TessagingSerializer serializer)
       {
          var incoming = new TransportTessage.InComing(SerializedTessage, TypeId.CanonicalString, TessageId, typeMap, serializer);
          incoming.DeserializeTessageAndCacheForNextCall();

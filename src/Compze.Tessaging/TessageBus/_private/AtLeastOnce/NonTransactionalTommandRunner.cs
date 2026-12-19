@@ -21,10 +21,10 @@ sealed class NonTransactionalTommandRunner
    internal IScopeFactory Scopes { get; }
    internal InboxClock Clock { get; }
    internal AdministrationTeventDispatcher Administration { get; }
-   readonly ITessagingSerializer _serializer;
+   readonly TessagingSerializer _serializer;
 
    internal NonTransactionalTommandRunner(ITessagingSqlLayer.IInboxSqlLayer sql, IScopeFactory scopes, InboxClock clock,
-                                         EndpointId endpointId, AdministrationTeventDispatcher administration, ITessagingSerializer serializer, TommandRunnerLockDomain lockDomain)
+                                         EndpointId endpointId, AdministrationTeventDispatcher administration, TessagingSerializer serializer, TommandRunnerLockDomain lockDomain)
    {
       _ownership = new TommandRunnerOwnership(sql, endpointId, lockDomain);
       Journal = new TommandExecutionJournal(sql, _ownership, scopes, serializer);

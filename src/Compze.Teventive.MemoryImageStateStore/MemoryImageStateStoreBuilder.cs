@@ -143,8 +143,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// folder for each class, which <paramref name="declare"/> declares, holding exactly what Compze's serializer of snapshots makes of the<br/>
    /// taggregate's snapshot. A unit of work's files are written all or none. The container then resolves <see cref="ITaggregateJsonFiles"/>,<br/>
    /// which gives each file's path and text and restores a taggregate from that text.</summary>
-   ///<remarks><b>The container registers Compze's serializer of snapshots,</b> with Compze.Serialization.SystemTextJson's<br/>
-   /// <c>SystemTextJsonTaggregateSnapshotSerializer()</c>. A snapshot is a consumer's type, so the store serializes it as Compze serializes every<br/>
+   ///<remarks><b>A snapshot is a consumer's type,</b> so the store serializes it as Compze serializes every<br/>
    /// consumer's type it keeps: a polymorphic value in it is written with the <c>TypeId</c> the type map gives its type, which needs a<br/>
    /// mapping, so that its type can be renamed freely. The snapshot type itself needs none.</remarks>
    ///<remarks><b>One memory image at a time uses the files,</b> whichever process on the machine it is in: the store's first load takes the<br/>
@@ -200,7 +199,7 @@ public sealed class MemoryImageStateStoreBuilder
                                                                 WaitForAnotherMemoryImageToReleaseTheStorage,
                                                                 LoadingThreads));
       _registrar.Register(Singleton.For<ITaggregateJsonFiles, TaggregateJsonFiles>()
-                                   .CreatedBy((IRootResolver resolver, ITaggregateSnapshotSerializer serializer, TaggregateInstantiator instantiator) =>
+                                   .CreatedBy((IRootResolver resolver, TaggregateSnapshotSerializer serializer, TaggregateInstantiator instantiator) =>
                                                  new TaggregateJsonFiles(folderWith(resolver), files.Declarations, new SnapshotJson(serializer, DeclaredClasses(instantiator)))));
       if(files.IsOnAFileSystemInMemory)
          _registrar.Register(files.FileSystemInMemoryOfAnotherContainer is {} anotherContainers
@@ -213,7 +212,7 @@ public sealed class MemoryImageStateStoreBuilder
    /// with <c>PgSqlDomainDatabase(...)</c>, beside the store's SQL layer for it, such as <c>PgSqlMemoryImageStateStoreSqlLayer()</c>,<br/>
    /// of the package Compze.Teventive.MemoryImageStateStore.PostgreSql or its siblings for SQL Server and MySQL. A row for each<br/>
    /// taggregate holds the name <paramref name="declare"/> declares for its class, and exactly what Compze's serializer of snapshots makes<br/>
-   /// of its snapshot, which the container registers, as for <see cref="StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.<br/>
+   /// of its snapshot, as for <see cref="StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.<br/>
    /// A unit of work commits as one database transaction, which also holds whatever else the unit of work writes to the<br/>
    /// domain database, such as an exactly-once endpoint's inbox and outbox.</summary>
    ///<remarks><b>One memory image at a time uses the tables,</b> whichever process, on whichever machine, it is in: the store is built to be<br/>
@@ -241,7 +240,7 @@ public sealed class MemoryImageStateStoreBuilder
       declare(rows);
       _rows = rows;
       return DeclareStorage((resolver, classes) => new TaggregateTableStorage(resolver.Resolve<IMemoryImageStateStoreSqlLayer>(),
-                                                                              new SnapshotJson(resolver.Resolve<ITaggregateSnapshotSerializer>(), classes),
+                                                                              new SnapshotJson(resolver.Resolve<TaggregateSnapshotSerializer>(), classes),
                                                                               new TaggregateClassNames(rows.NamesByClass, classes),
                                                                               WaitForAnotherMemoryImageToReleaseTheStorage,
                                                                               LoadingThreads,

@@ -6,7 +6,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.FileSystem;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Must;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
@@ -29,8 +28,7 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
    public Given_the_json_file_of_a_stored_vocab()
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
-      builder.Registrar.SystemTextJsonTaggregateSnapshotSerializer()
-                       .LocalTessagingEngine(_ => {})
+      builder.Registrar.LocalTessagingEngine(_ => {})
                .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                     .StoredInJsonFiles(_folder, files => files.FolderOf<StoredVocab>("vocab")));
       _container = builder.Build();

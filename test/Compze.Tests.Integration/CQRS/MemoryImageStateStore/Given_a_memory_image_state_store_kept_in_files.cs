@@ -58,7 +58,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.Register(Singleton.For<TheStoresFolder>().CreatedBy(() => new TheStoresFolder(_folder)));
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store =>
+      builder.Registrar.MemoryImageStateStore(store =>
       {
          store.Taggregate(dependencies => new StoredVocab(dependencies))
               .Taggregate(dependencies => new StoredSentence(dependencies));
@@ -405,7 +405,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 
    public class when_composed : Given_a_memory_image_state_store_kept_in_files
    {
-      static void Compose(Action<MemoryImageStateStoreBuilder> declare) => TestEnv.DIContainer.CreateTestingContainerBuilder().Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(declare);
+      static void Compose(Action<MemoryImageStateStoreBuilder> declare) => TestEnv.DIContainer.CreateTestingContainerBuilder().Registrar.MemoryImageStateStore(declare);
 
       [PCT] public void without_the_files_of_a_class_it_keeps_fails_naming_the_class() =>
          Invoking(() => Compose(store => store.Taggregate(dependencies => new StoredVocab(dependencies))

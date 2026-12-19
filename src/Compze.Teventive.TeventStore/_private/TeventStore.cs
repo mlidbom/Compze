@@ -10,6 +10,7 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.Teventive.TaggregateStores._internal;
 using Compze.Teventive.TeventStore.Abstractions._internal;
+using Compze.Teventive.TeventStore._internal;
 using Compze.Teventive.TeventStore.Abstractions._internal.SqlLayer.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions;
 using Compze.Teventive.TeventStore.Abstractions.Refactoring.Migrations;
@@ -24,7 +25,7 @@ namespace Compze.Teventive.TeventStore._private;
 [UsedImplicitly] partial class TeventStore : ITeventStore
 {
    readonly ITypeMap _typeMap;
-   readonly ITeventStoreSerializer _serializer;
+   readonly TeventStoreSerializer _serializer;
    static readonly ILogger Log = CompzeLogger.For<TeventStore>();
 
    readonly ITeventStoreSqlLayer _sqlLayer;
@@ -36,12 +37,12 @@ namespace Compze.Teventive.TeventStore._private;
    /// itself too, for the taggregate store that keeps taggregates in it, which asks it what only this class answers.</summary>
    internal static void RegisterWith(IComponentRegistrar registrar, Func<IReadOnlyList<ITeventMigration>> migrations)
       => registrar.Register(Singleton.For<ITeventStore, TeventStore>()
-                                     .CreatedBy((ITeventStoreSqlLayer sqlLayer, ITypeMap typeMap, ITeventStoreSerializer serializer, TeventCache cache) =>
+                                     .CreatedBy((ITeventStoreSqlLayer sqlLayer, ITypeMap typeMap, TeventStoreSerializer serializer, TeventCache cache) =>
                                                    new TeventStore(sqlLayer, typeMap, serializer, cache, migrations)));
 
    ///<summary><paramref name="migrations"/> is called at each use, so that the migrations may change while the store lives, as<br/>
    /// the migration specifications change them.</summary>
-   TeventStore(ITeventStoreSqlLayer sqlLayer, ITypeMap typeMap, ITeventStoreSerializer serializer, TeventCache cache, Func<IReadOnlyList<ITeventMigration>> migrations)
+   TeventStore(ITeventStoreSqlLayer sqlLayer, ITypeMap typeMap, TeventStoreSerializer serializer, TeventCache cache, Func<IReadOnlyList<ITeventMigration>> migrations)
    {
       _typeMap = typeMap;
       _serializer = serializer;

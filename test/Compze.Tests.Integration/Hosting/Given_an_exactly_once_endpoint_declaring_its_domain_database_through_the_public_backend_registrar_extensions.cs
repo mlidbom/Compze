@@ -59,7 +59,6 @@ public class Given_an_exactly_once_endpoint_declaring_its_domain_database_throug
    static IContainerBuilder CreateRootBuilder()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer();
       _ = TestEnv.SqlLayer switch
       {
          SqlLayer.MsSql => builder.Registrar.MsSqlTestDatabases(),

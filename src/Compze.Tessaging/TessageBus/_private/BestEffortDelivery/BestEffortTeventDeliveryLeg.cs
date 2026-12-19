@@ -49,7 +49,7 @@ partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
    internal static void RegisterWith(IComponentRegistrar registrar)
       //Wiring the leg into the delivery-leg set is what makes the endpoint's IUnitOfWorkTeventPublisher route best-effort tevents across the wire.
       => registrar.Register(Singleton.ForSet<IBestEffortTeventDeliveryLeg>()
-                                     .CreatedBy((IPeerRegistry peerRegistry, BestEffortTeventQueues queues, ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, BestEffortAttachments attachments)
+                                     .CreatedBy((IPeerRegistry peerRegistry, BestEffortTeventQueues queues, ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, TessagingSerializer serializer, BestEffortAttachments attachments)
                                                    => new BestEffortTeventDeliveryLeg(peerRegistry, queues, tessagesInFlightTracker, typeMap, serializer, attachments)));
 
    readonly BestEffortAttachments _attachments;
@@ -57,12 +57,12 @@ partial class BestEffortTeventDeliveryLeg : IBestEffortTeventDeliveryLeg
    readonly BestEffortTeventQueues _queues;
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly ITypeMap _typeMap;
-   readonly ITessagingSerializer _serializer;
+   readonly TessagingSerializer _serializer;
 
    ///<summary>What each unit of work that has yet to complete publishes, by its transaction's local identifier.</summary>
    readonly IThreadShared<Dictionary<string, PublicationsOfAUnitOfWork>> _uncommittedUnitsOfWork = IThreadShared.New(new Dictionary<string, PublicationsOfAUnitOfWork>());
 
-   BestEffortTeventDeliveryLeg(IPeerRegistry peerRegistry, BestEffortTeventQueues queues, ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, ITessagingSerializer serializer, BestEffortAttachments attachments)
+   BestEffortTeventDeliveryLeg(IPeerRegistry peerRegistry, BestEffortTeventQueues queues, ITessagesInFlightTracker tessagesInFlightTracker, ITypeMap typeMap, TessagingSerializer serializer, BestEffortAttachments attachments)
    {
       _attachments = attachments;
       _peerRegistry = peerRegistry;

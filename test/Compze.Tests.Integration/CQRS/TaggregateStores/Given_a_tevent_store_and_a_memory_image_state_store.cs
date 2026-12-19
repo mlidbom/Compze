@@ -34,7 +34,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store : Unive
 
    protected Given_a_tevent_store_and_a_memory_image_state_store() =>
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                             configureContainer: register => register.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies)).Taggregate(dependencies => new StoredSentence(dependencies)).Taggregate(StoredDeck.Empty)),
+                                                             configureContainer: register => register.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies)).Taggregate(dependencies => new StoredSentence(dependencies)).Taggregate(StoredDeck.Empty)),
                                                              composeEngine: engine => engine.RegisterTypermediaHandlers(handle =>
                                                              {
                                                                 TeventStoreApi.RegisterHandlersForTaggregate<User, IUserTevent>(handle);

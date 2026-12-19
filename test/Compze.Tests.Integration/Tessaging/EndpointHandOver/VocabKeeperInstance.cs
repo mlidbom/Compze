@@ -118,7 +118,6 @@ sealed class VocabKeeperInstance : IAsyncDisposable
       public void Configure(EndpointBuilder builder)
       {
          builder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
-         builder.Serializer(registrar => registrar.CurrentTestsSerializersIfNotClonedContainer());
          if(_participatesIn is {} registry) builder.ParticipateIn(registry);
       }
 

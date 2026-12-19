@@ -62,7 +62,7 @@ public class When_a_tuery_handler_outlives_forced_stop
    [PCT] public async Task a_host_whose_disposal_timed_out_releases_its_endpoint_then_its_root_without_a_retry()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer().CurrentTestsSerializersIfNotClonedContainer();
+      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
       builder.Registrar.Register(Singleton.For<RootComponent>().DelegateToParentServiceLocatorWhenCloning().CreatedBy(() => new RootComponent()));
       await using var host = TestingEndpointHost.Create(builder, registrar => registrar.CurrentTestsEndpointTransport(),
                                                         it => it.ConfigurePersistence(registrar => registrar.CurrentTestsEndpointPersistence(it.Configuration.Id.ToString())));

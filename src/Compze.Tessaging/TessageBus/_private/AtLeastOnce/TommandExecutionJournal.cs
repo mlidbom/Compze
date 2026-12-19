@@ -11,12 +11,12 @@ namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
 ///<summary>Commits the short transitions before and after outside work. Each transition checks the generation and
 /// original unhandled inbox row while holding both database locks. The delegate never inherits these locks.</summary>
-sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, TommandRunnerOwnership ownership, IScopeFactory scopes, ITessagingSerializer serializer)
+sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, TommandRunnerOwnership ownership, IScopeFactory scopes, TessagingSerializer serializer)
 {
    readonly ITessagingSqlLayer.IInboxSqlLayer _sql = sql;
    readonly TommandRunnerOwnership _ownership = ownership;
    readonly IScopeFactory _scopes = scopes;
-   readonly ITessagingSerializer _serializer = serializer;
+   readonly TessagingSerializer _serializer = serializer;
    internal sealed class Claim(AttemptState state, int? previousWithoutOutcome)
    {
       internal AttemptState State { get; } = state;

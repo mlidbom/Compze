@@ -4,7 +4,6 @@ using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Must;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.TaggregateStores;
@@ -48,7 +47,6 @@ public class Given_a_memory_image_state_store_kept_in_files_after_a_unit_of_work
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
       builder.Registrar.RequireIntegrationTestTypeMappings()
-             .SystemTextJsonTaggregateSnapshotSerializer()
              .LocalTessagingEngine(_ => {})
              .MemoryImageStateStore(store => store.Taggregate(dependencies => new BookPile(dependencies))
                                                   .StoredInJsonFiles(_folder.Directory, files => files.FolderOf<BookPile>("piles")));

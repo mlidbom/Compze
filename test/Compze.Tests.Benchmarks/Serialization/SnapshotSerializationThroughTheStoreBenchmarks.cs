@@ -2,7 +2,6 @@ using BenchmarkDotNet.Attributes;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
 using Compze.Teventive.MemoryImageStateStore.Testing;
@@ -64,7 +63,6 @@ public class SnapshotSerializationThroughTheStoreBenchmarks
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
       builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>()
-             .SystemTextJsonTaggregateSnapshotSerializer()
              .MemoryImageStateStore(store => store.Taggregate(Note.Empty)
                                                   .StoredInJsonFiles(TheNotesFolder, files => files.OnAFileSystemInMemory().FolderOf<Note>("notes")))
              .LocalTessagingEngine(_ => {});

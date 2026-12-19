@@ -4,7 +4,7 @@ using Compze.xUnitBDD;
 
 namespace Compze.Tests.CodePolicies;
 
-///<summary>A consumer restoring a neutral testing package must choose its own SQL, container, serialization and transport implementations.
+///<summary>A consumer restoring a neutral testing package must choose its own SQL, container and transport implementations.
 /// A DbPool provider package is one engine's: the DbPool service, which owns an instance of every engine, and its client, which the server
 /// providers share, are no providers.</summary>
 public static class TestingPackageDependenciesPolicy
@@ -38,7 +38,6 @@ public static class TestingPackageDependenciesPolicy
       SqlEngineOf(package) is not null
       || (package.StartsWith("Compze.DependencyInjection.", StringComparison.OrdinalIgnoreCase)
        && !package.Equals("Compze.DependencyInjection.Extensions.Hosting", StringComparison.OrdinalIgnoreCase))
-      || package.StartsWith("Compze.Serialization.", StringComparison.OrdinalIgnoreCase)
       || package.StartsWith("Compze.Tessaging.Transport.", StringComparison.OrdinalIgnoreCase)
       || OtherImplementations.Contains(package);
 

@@ -8,7 +8,6 @@ using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
 
@@ -41,7 +40,7 @@ public class SystemTextJsonTextVersusUtf8Benchmarks
    public void ComposeTheOptionsAndWriteTheFiles()
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
-      builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>().SystemTextJsonTaggregateSnapshotSerializer();
+      builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>();
       _container = builder.Build();
       _options = CompzesOptionsFor(_container.RootResolver.Resolve<ITypeMap>());
 
@@ -91,8 +90,7 @@ public class SystemTextJsonTextVersusUtf8Benchmarks
    }
 
    static JsonSerializerOptions CompzesOptionsFor(ITypeMap typeMap) =>
-      (JsonSerializerOptions)typeof(SystemTextJsonSerializerRegistrar).Assembly
-                                                                      .GetType("Compze.Serialization.SystemTextJson._private.CompzesJsonSerializerOptions", throwOnError: true)!
-                                                                      .GetMethod("For", BindingFlags.Static | BindingFlags.NonPublic)!
-                                                                      .Invoke(null, [typeMap, Array.Empty<Action<JsonTypeInfo>>()])!;
+      (JsonSerializerOptions)Type.GetType("Compze.Serialization.SystemTextJson._private.CompzesJsonSerializerOptions, Compze.Serialization.SystemTextJson", throwOnError: true)!
+                                 .GetMethod("For", BindingFlags.Static | BindingFlags.NonPublic)!
+                                 .Invoke(null, [typeMap, Array.Empty<Action<JsonTypeInfo>>()])!;
 }

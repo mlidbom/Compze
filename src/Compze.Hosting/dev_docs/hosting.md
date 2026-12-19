@@ -58,7 +58,7 @@ tessage kinds, the consistency law, the engine — is
    external application navigating endpoints' typermedia at explicitly known addresses.
 
 An endpoint is a plain composition root: its choices are parameters, not plugins. Its declaration
-surface takes the transport protocol, the one serializer, the database (exactly-once tier), the topology
+surface takes the transport protocol, the database (exactly-once tier), the topology
 declarations, and the same engine declaration block every endpoint and plain container speaks — and a missing
 declaration fails loud at build, naming what is missing.
 
@@ -101,7 +101,6 @@ class ProductionEnvironment : IEndpointEnvironment
 {
    public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
       .TcpEndpointTransport(listenOn: IPAddress.Loopback)
-      .SystemTextJsonSerializer()
       .ParticipateIn(registry);
 
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) =>
@@ -117,7 +116,7 @@ await host.StartAsync();
 The declaration is what the endpoint IS — its compiler-enforced identity (the
 `IEndpointIdentity` statics the `TIdentity` type parameter reaches; usually the declaration is its own
 identity), its handler registrations, its topology stance — while the `IEndpointEnvironment` is everything a
-deployment decides: the transport protocol, the one serializer, discovery participation, and — on the
+deployment decides: the transport protocol, discovery participation, and — on the
 exactly-once tier — the actual domain database. Building runs one template (`Build`): the environment
 configures first, the declaration's scalar aspects and registration overrides follow, and the tier's general
 `Declare` override receives the full `EndpointBuilder` (its tier subtype) last — store integrations (a
@@ -125,7 +124,7 @@ tevent store's `HandleTaggregate`, a document db's `HandleDocumentType`) plug in
 like any other. The build closes the roster: the builder exists only inside the build, and any attempt to
 declare afterward explodes. The named environment declarations come from the implementation packages, each
 filling the one parameter it names: the transport protocol (`NamedPipeEndpointTransport()` /
-`TcpEndpointTransport(listenOn)`), the endpoint's one serializer (`SystemTextJsonSerializer()`), and the domain
+`TcpEndpointTransport(listenOn)`), and the domain
 database, declared through `ConfigurePersistence`: the named domain database (`MsSqlDomainDatabase(...)`,
 `PgSqlDomainDatabase(...)` or `MySqlDomainDatabase(...)`) registers that engine's connection pool, and each sql
 layer the endpoint uses for that engine (`PgSqlTessagingSqlLayer()` and kin) registers itself on it.

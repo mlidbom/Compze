@@ -2,7 +2,6 @@ using BenchmarkDotNet.Attributes;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.SystemBX;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;
@@ -71,7 +70,6 @@ public class LoadingOnThreadsBenchmarks
    {
       IContainerBuilder builder = new MicrosoftContainerBuilder();
       builder.Registrar.RequireMappedTypesFromAssemblyContaining<Note>()
-             .SystemTextJsonTaggregateSnapshotSerializer()
              .MemoryImageStateStore(store =>
               {
                  store.Taggregate(Note.Empty)

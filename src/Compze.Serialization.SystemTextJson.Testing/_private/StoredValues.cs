@@ -1,35 +1,34 @@
 using Compze.Abstractions;
-using Compze.Serialization.SystemTextJson._private;
-using Compze.Serialization.SystemTextJson._private.DocumentDb;
-using Compze.Serialization.SystemTextJson._private.TaggregateSnapshots;
-using Compze.Serialization.SystemTextJson._private.Tessaging;
-using Compze.Serialization.SystemTextJson._private.TeventStore;
+using Compze.DocumentDb._internal;
+using Compze.Serialization.SystemTextJson._internal;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive._internal;
+using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.Taggregates.Tevents;
+using Compze.Teventive.TeventStore._internal;
 using Compze.TypeIdentifiers;
 
-namespace Compze.Serialization.SystemTextJson._internal;
+namespace Compze.Serialization.SystemTextJson.Testing._private;
 
 ///<summary>Values of a type map's types as Compze's stores keep them: written as the store of each <see cref="StoredValueKind"/> writes<br/>
 /// them, and read back as it reads them. For checking that what an earlier build stored still reads, with nothing lost.</summary>
 sealed class StoredValues
 {
-   readonly SystemTextJsonTaggregateSnapshotSerializer _snapshots;
-   readonly SystemTextJsonTeventStoreSerializer _tevents;
-   readonly SystemTextJsonTessagingSerializer _tessages;
-   readonly SystemTextJsonDocumentDbSerializer _documents;
+   readonly TaggregateSnapshotSerializer _snapshots;
+   readonly TeventStoreSerializer _tevents;
+   readonly TessagingSerializer _tessages;
+   readonly DocumentDbSerializer _documents;
    readonly LossesOfAReadBack _losses;
    readonly MembersOfStoredJson _members;
 
    ///<summary>The values of the types <paramref name="typeMap"/> maps, which must map what the stores' serializers require mapped.</summary>
    internal StoredValues(ITypeMap typeMap)
    {
-      _snapshots = new SystemTextJsonTaggregateSnapshotSerializer(typeMap);
-      _tevents = new SystemTextJsonTeventStoreSerializer(typeMap);
-      _tessages = new SystemTextJsonTessagingSerializer(typeMap);
-      _documents = new SystemTextJsonDocumentDbSerializer(typeMap);
+      _snapshots = new TaggregateSnapshotSerializer(typeMap);
+      _tevents = new TeventStoreSerializer(typeMap);
+      _tessages = new TessagingSerializer(typeMap);
+      _documents = new DocumentDbSerializer(typeMap);
       var types = new TypesInStoredJson(typeMap);
       _losses = new LossesOfAReadBack(types);
       _members = new MembersOfStoredJson(types);
@@ -42,7 +41,7 @@ sealed class StoredValues
       //   which both declare, would keep them in step.
       return types.MapTypesFromAssemblyContaining<EntityId>()
                   .MapTypesFromAssemblyContaining<IExactlyOnceTevent>()
-                  .MapTypesFromAssemblyContaining<ITessagingSerializer>()
+                  .MapTypesFromAssemblyContaining<TessagingSerializer>()
                   .MapTypesFromAssemblyContaining<ITaggregateTevent>();
    }
 

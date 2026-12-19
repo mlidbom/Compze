@@ -7,7 +7,7 @@ using Compze.Abstractions;
 using Compze.SystemBX.CollectionsBX.GenericBX;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.Interning;
-using Compze.Abstractions.Serialization._internal;
+using Compze.DocumentDb._internal;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
@@ -19,10 +19,10 @@ sealed class DocumentDb : IDocumentDb
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Scoped.For<IDocumentDb>()
-                                  .CreatedBy((IDocumentDbSqlLayer sqlLayer, ITypeMap typeMap, ITypeIdInterner interner, IDocumentDbSerializer serializer, TimeProvider clock)
+                                  .CreatedBy((IDocumentDbSqlLayer sqlLayer, ITypeMap typeMap, ITypeIdInterner interner, DocumentDbSerializer serializer, TimeProvider clock)
                                                 => new DocumentDb(serializer, typeMap, interner, sqlLayer, clock)));
 
-   readonly IDocumentDbSerializer _serializer;
+   readonly DocumentDbSerializer _serializer;
 
    readonly ITypeMap _typeMap;
    readonly ITypeIdInterner _interner;
@@ -32,7 +32,7 @@ sealed class DocumentDb : IDocumentDb
    ///<summary>The consumer's clock, which tells the time a document is written at.</summary>
    readonly TimeProvider _clock;
 
-   DocumentDb(IDocumentDbSerializer serializer, ITypeMap typeMap, ITypeIdInterner interner, IDocumentDbSqlLayer sqlLayer, TimeProvider clock)
+   DocumentDb(DocumentDbSerializer serializer, ITypeMap typeMap, ITypeIdInterner interner, IDocumentDbSqlLayer sqlLayer, TimeProvider clock)
    {
       _sqlLayer = sqlLayer;
       _clock = clock;

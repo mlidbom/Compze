@@ -1,3 +1,4 @@
+using Compze.DocumentDb._internal;
 using Compze.DocumentDb._private;
 using Compze.DependencyInjection.Abstractions;
 
@@ -7,5 +8,6 @@ public static class DocumentDbRegistrar
 {
    public static IComponentRegistrar DocumentDb(this IComponentRegistrar registrar) =>
       registrar.Register(_private.DocumentDb.RegisterWith,
-                         DocumentDbSession.RegisterWith);
+                         DocumentDbSession.RegisterWith,
+                         DocumentDbSerializer.RegisterWith);
 }

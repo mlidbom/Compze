@@ -69,7 +69,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_kept_in_the
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
+      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                                                                           .WaitingForAnotherMemoryImageToReleaseTheStorage(memoryImagesWaitForTheTables)
                                                                                                           .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")));
       builder.Registrar.LocalTessagingEngine(_ => {});

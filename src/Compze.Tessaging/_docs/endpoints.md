@@ -121,7 +121,7 @@ reads its own tevent from the tevent store, unknown members still fail the read,
 
 ## The environment
 
-What a declaration doesn't say is where its endpoint runs: the transport, the serializer, how it finds the other
+What a declaration doesn't say is where its endpoint runs: the transport, how it finds the other
 endpoints, and, for an exactly-once endpoint, the domain database it joins. An `IEndpointEnvironment` says that, once
 for every endpoint of a deployment:
 

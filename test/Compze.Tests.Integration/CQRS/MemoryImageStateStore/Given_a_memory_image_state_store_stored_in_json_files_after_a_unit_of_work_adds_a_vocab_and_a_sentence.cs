@@ -33,7 +33,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
    Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(bool onAFileSystemInMemory)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
+      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                  .Taggregate(dependencies => new StoredSentence(dependencies))
                                                  .StoredInJsonFiles(_folder, files =>
                                                   {

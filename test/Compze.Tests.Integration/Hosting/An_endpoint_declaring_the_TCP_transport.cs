@@ -77,8 +77,7 @@ public class An_endpoint_declaring_the_TCP_transport : UniversalTestBase
       internal EnvironmentDeclaringTheTcpTransport(IPAddress listenOn) => _listenOn = listenOn;
 
       public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
-         .TcpEndpointTransport(_listenOn)
-         .Serializer(registrar => registrar.CurrentTestsSerializersIfNotClonedContainer());
+         .TcpEndpointTransport(_listenOn);
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {} //Never called: the specification's endpoints are best-effort endpoints, which have no domain database.
    }

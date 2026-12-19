@@ -67,7 +67,7 @@ public class Given_a_domain_database_remembering_an_inbox_tessage_retried_until_
       await inbox.InitAsync();
 
       var tommand = new MyExactlyOnceTommandWhoseHandlerKeepsFailing();
-      var serializedTommand = _restartedEndpoint.ServiceLocator.Resolve<ITessagingSerializer>().SerializeTessage(tommand);
+      var serializedTommand = _restartedEndpoint.ServiceLocator.Resolve<TessagingSerializer>().SerializeTessage(tommand);
       var tommandTypeId = _restartedEndpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
 
       var position = new DeliveryStreamPosition(PreviousSendersPeerEndpointId, sequenceNumber: 1, predecessorSequenceNumber: 0);

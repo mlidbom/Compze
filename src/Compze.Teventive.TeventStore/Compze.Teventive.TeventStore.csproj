@@ -6,6 +6,11 @@
       <Description>Event store implementation for Compze event sourcing.</Description>
    </PropertyGroup>
    <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Tests.Performance.Internals" />
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.Testing" />
+   </ItemGroup>
+   <ItemGroup>
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
    </ItemGroup>
    <ItemGroup>
@@ -37,6 +42,13 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
       <ProjectReference Include="..\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
+   </ItemGroup>
+   <!-- Compze.Serialization.SystemTextJson — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">
+      <PackageReference Include="Compze.Serialization.SystemTextJson" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
+      <ProjectReference Include="..\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
    </ItemGroup>
    <!-- Compze.Tessaging — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">

@@ -33,7 +33,7 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
       registrar.Register(
          Singleton.ForSet<ITransportRequestHandlerContribution>()
                   .CreatedBy((BestEffortTeventDirectDispatcher dispatcher, DeliveringPublisherInstances deliveringPublisherInstances,
-                              ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes,
+                              TessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes,
                               ITessagesInFlightTracker tracker, EndpointConfiguration configuration)
                                 => new BestEffortTessagingRequestHandlers(dispatcher, deliveringPublisherInstances, serializer, typeMap,
                                                                           receivedTessageTypes, tracker, configuration.Id)));
@@ -41,7 +41,7 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
    public IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> RequestHandlers { get; }
 
    BestEffortTessagingRequestHandlers(BestEffortTeventDirectDispatcher dispatcher, DeliveringPublisherInstances deliveringPublisherInstances,
-                                     ITessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes,
+                                     TessagingSerializer serializer, ITypeMap typeMap, ReceivedTessageTypes receivedTessageTypes,
                                      ITessagesInFlightTracker tracker, EndpointId endpointId)
    {
       RequestHandlers = new Dictionary<TransportRequestKind, TransportRequestHandler>

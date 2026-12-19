@@ -7,7 +7,6 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Threading.Tasks;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.Endpoints.BestEffort;
@@ -130,13 +129,6 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
         .Must().Throw<Exception>().Which.Message.Must().Contain("wires no exactly-once delivery machinery");
    }
 
-   [PCT] public async Task building_an_endpoint_without_a_serializer_fails_loud_naming_the_missing_declaration()
-   {
-      await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentDeclaringNoSerializer());
-      Invoking(() => host.RegisterEndpoint(new EndpointDeclarationWithoutASerializer()))
-        .Must().Throw<Exception>().Which.Message.Must().Contain("The endpoint declares no serializer");
-   }
-
    [PCT] public async Task building_an_endpoint_without_a_transport_protocol_fails_loud_naming_the_missing_declaration()
    {
       await using var host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), new EnvironmentDeclaringNoTransportProtocol());
@@ -184,32 +176,16 @@ public class Given_two_best_effort_endpoints : UniversalTestBase
          endpoint.RegisterTessageBusHandlers(handle => handle.ExactlyOnceTommands.ForTommand((TommandDeclaringTheExactlyOnceContract _) => Task.CompletedTask));
    }
 
-   class EndpointDeclarationWithoutASerializer : BestEffortEndpointDeclaration<EndpointDeclarationWithoutASerializer>, IEndpointIdentity
-   {
-      public static string Name => "BestEffortEndpointWithoutASerializer";
-      public static EndpointId Id { get; } = new(Guid.Parse("056B4390-E16B-4E43-941A-632C35EAEAEA"));
-   }
-
    class EndpointDeclarationWithoutATransportProtocol : BestEffortEndpointDeclaration<EndpointDeclarationWithoutATransportProtocol>, IEndpointIdentity
    {
       public static string Name => "BestEffortEndpointWithoutATransportProtocol";
       public static EndpointId Id { get; } = new(Guid.Parse("3C1FD1F9-C52E-455F-97D8-1F409D83F84B"));
    }
 
-   ///<summary>An environment that deliberately declares no serializer — only the transport protocol — so composing in it pins the missing-serializer foundation assert.</summary>
-   class EnvironmentDeclaringNoSerializer : IEndpointEnvironment
-   {
-      public void Configure(EndpointBuilder endpointBuilder) =>
-         endpointBuilder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
-
-      public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {}
-   }
-
-   ///<summary>An environment that deliberately declares no transport protocol — only the serializer — so composing in it pins the missing-transport foundation assert.</summary>
+   ///<summary>An environment that deliberately declares no transport protocol, so composing in it pins the missing-transport foundation assert.</summary>
    class EnvironmentDeclaringNoTransportProtocol : IEndpointEnvironment
    {
-      public void Configure(EndpointBuilder endpointBuilder) =>
-         endpointBuilder.SystemTextJsonSerializer();
+      public void Configure(EndpointBuilder endpointBuilder) {}
 
       public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder) {}
    }

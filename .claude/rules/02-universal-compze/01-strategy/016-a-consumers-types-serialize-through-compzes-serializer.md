@@ -1,9 +1,9 @@
 # A component that stores or sends a consumer's types serializes them through Compze's serializer
 
 Whatever Compze keeps or sends of a consumer's types, such as taggregate snapshots, tevents, tessages and documents, goes
-through Compze's serializer: the serializers Compze.Serialization.SystemTextJson registers behind Compze's internal
-serializer interfaces, such as `ITeventStoreSerializer`. Never a serializer of the component's own, nor options the
-consumer passes in. Magnus decided it on 2026-11-29: "With compze serialization renaming types is entirely free, the only
+through Compze's serializer, in Compze.Serialization.SystemTextJson: each component builds its own serializer on it, such as
+the tevent store's `TeventStoreSerializer`. Never a serializer of the component's own making, nor options the consumer
+passes in. Magnus decided it on 2026-11-29: "With compze serialization renaming types is entirely free, the only
 cost being that each type needs one line in a file that maps it to a guid." And: "I would NEVER have approved using
 something that threw away compze serializer's enormous advantage to gain a little bit of performance and the ability to
 run AOT".
@@ -15,9 +15,9 @@ What Compze's serializer gives that no other does:
   attributes on the consumer's types.
 - **One set of rules** for everything Compze keeps or sends.
 
-A new component that needs to serialize a consumer's types gets an internal seam of its own, which
-Compze.Serialization.SystemTextJson implements and registers, as `ITeventStoreSerializer` and `ITaggregateSnapshotSerializer`
-are.
+A new component that needs to serialize a consumer's types builds its serializer on Compze's, as the tevent store's
+`TeventStoreSerializer` and the memory image state store's `TaggregateSnapshotSerializer` do, with any rules of its own,
+such as the tevent store's leaving out what it keeps in columns of its own.
 
 ## What the rule doesn't cover
 

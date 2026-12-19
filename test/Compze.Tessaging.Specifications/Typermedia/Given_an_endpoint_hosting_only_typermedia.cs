@@ -6,7 +6,6 @@ using Compze.Tests.Infrastructure.Matrix;
 using Compze.Threading.Tasks;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.XUnit;
@@ -32,7 +31,6 @@ public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
       _client = TypermediaClient.Build(TestEnv.DIContainer.CreateTestingContainerBuilder(), builder =>
       {
          builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransportClient())
-                .ConfigureSerializer(registrar => registrar.SystemTextJsonTypermediaSerializer())
                 .DeclareRequiredTypeMappings(registrar => registrar.RequireTessagingSpecificationTypeMappings());
       });
    }

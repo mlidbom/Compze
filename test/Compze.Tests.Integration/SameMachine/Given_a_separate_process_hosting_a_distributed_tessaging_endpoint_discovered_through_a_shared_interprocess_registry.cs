@@ -60,7 +60,6 @@ public class Given_a_separate_process_hosting_a_distributed_tessaging_endpoint_d
       public void Configure(EndpointBuilder endpointBuilder)
       {
          endpointBuilder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
-         endpointBuilder.Serializer(registrar => registrar.CurrentTestsSerializersIfNotClonedContainer());
          endpointBuilder.ParticipateIn(_registry);
       }
 

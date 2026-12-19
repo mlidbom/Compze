@@ -16,12 +16,12 @@ sealed class ScheduledTeventPublication(string teventTypeId, string serializedTe
    public DateTime EarliestHandlingTimeUtc { get; } = earliestHandlingTimeUtc;
 
    internal static ScheduledTeventPublication Of(IExactlyOnceTevent tevent, DateTime earliest, IUnitOfWorkResolver scope) =>
-      new(scope.Resolve<ITypeMap>().GetId(tevent.GetType()).CanonicalString, scope.Resolve<ITessagingSerializer>().SerializeTessage(tevent), earliest);
+      new(scope.Resolve<ITypeMap>().GetId(tevent.GetType()).CanonicalString, scope.Resolve<TessagingSerializer>().SerializeTessage(tevent), earliest);
 
    internal Task PublishWithinAsync(IUnitOfWorkResolver scope, CancellationToken cancellationToken)
    {
       var type = scope.Resolve<ITypeMap>().GetId(TeventTypeId).Type;
-      var tevent = (IExactlyOnceTevent)scope.Resolve<ITessagingSerializer>().DeserializeTessage(type, SerializedTevent);
+      var tevent = (IExactlyOnceTevent)scope.Resolve<TessagingSerializer>().DeserializeTessage(type, SerializedTevent);
       return scope.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent, cancellationToken);
    }
 }

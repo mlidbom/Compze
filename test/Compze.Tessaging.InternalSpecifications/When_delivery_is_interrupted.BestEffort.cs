@@ -32,7 +32,7 @@ public partial class When_delivery_is_interrupted
       await sendersHost.StartAsync();
       await receiversHost.StartAsync();
       var map = sender.ServiceLocator.Resolve<ITypeMap>();
-      var serializer = sender.ServiceLocator.Resolve<ITessagingSerializer>();
+      var serializer = sender.ServiceLocator.Resolve<TessagingSerializer>();
       using var queues = new BestEffortTeventQueues([], [], map, new NullOpTessagesInFlightTracker());
       var sending = Signal();
       var finish = Signal();
@@ -75,7 +75,7 @@ public partial class When_delivery_is_interrupted
       await sendersHost.StartAsync();
       await receiversHost.StartAsync();
 
-      var serializer = sender.ServiceLocator.Resolve<ITessagingSerializer>();
+      var serializer = sender.ServiceLocator.Resolve<TessagingSerializer>();
       var map = sender.ServiceLocator.Resolve<ITypeMap>();
       var tracker = target.ServiceLocator.Resolve<ITessagesInFlightTracker>();
       using var queues = new BestEffortTeventQueues([], queueForPeer ? [] : [Receiver.Id], map, tracker);

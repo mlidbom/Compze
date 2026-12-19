@@ -35,7 +35,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
 
    IDependencyInjectionContainer Container => _container ??= TestEnv.DIContainer.SetupTestingContainer(
                                                  registrar => registrar.RequireIntegrationTestTypeMappings(),
-                                                 configureContainer: register => register.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
+                                                 configureContainer: register => register.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                                                                                     .StoredInJsonFiles(_folder, DeclareFiles)),
                                                  declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)));
 

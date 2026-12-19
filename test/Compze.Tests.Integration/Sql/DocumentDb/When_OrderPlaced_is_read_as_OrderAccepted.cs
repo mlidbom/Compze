@@ -5,7 +5,6 @@ using Compze.DocumentDb.Exceptions;
 using Compze.DocumentDb.Wiring;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tests.Common;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Diagnostics;
@@ -40,7 +39,7 @@ public class When_OrderPlaced_is_read_as_OrderAccepted : UniversalTestBase
    {
       var builder = _root.CreateCloneContainerBuilder();
       builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(MergedDocumentMappings.Build(placedMapping)))
-             .CurrentTestsStandaloneStorage("orders").DocumentDb().SystemTextJsonDocumentDbSerializer();
+             .CurrentTestsStandaloneStorage("orders").DocumentDb();
       return builder.Build();
    }
 

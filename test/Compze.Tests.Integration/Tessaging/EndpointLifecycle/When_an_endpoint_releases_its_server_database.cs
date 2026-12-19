@@ -111,8 +111,7 @@ public class When_an_endpoint_releases_its_server_database : UniversalTestBase
       internal IDependencyInjectionContainer BuildEndpointRoot()
       {
          var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-         builder.Registrar.CurrentTestsSerializersIfNotClonedContainer()
-                .Register(Singleton.For<IConfiguration>().Instance(TheApplicationsConfiguration()));
+         builder.Registrar.Register(Singleton.For<IConfiguration>().Instance(TheApplicationsConfiguration()));
          return builder.Build();
       }
 

@@ -1,18 +1,18 @@
-using Compze.Abstractions.Serialization._internal;
+using Compze.Serialization.SystemTextJson._internal;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tests.Infrastructure;
-using Compze.Teventive.TeventStore.Abstractions._internal;
+using Compze.Teventive.TeventStore._internal;
+using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;
 
 namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
 
 public class SerializerTest : UniversalTestBase
 {
-   internal ITeventStoreSerializer TeventSerializer => _container.RootResolver.Resolve<ITeventStoreSerializer>();
-   internal IDocumentDbSerializer DocumentSerializer => _container.RootResolver.Resolve<IDocumentDbSerializer>();
+   internal TeventStoreSerializer TeventSerializer => _container.RootResolver.Resolve<TeventStoreSerializer>();
+   internal CompzesSystemTextJsonSerializer DocumentSerializer => _container.RootResolver.Resolve<CompzesSystemTextJsonSerializer>();
 
    readonly IDependencyInjectionContainer _container;
 
@@ -27,11 +27,11 @@ public class SerializerTest : UniversalTestBase
 #pragma warning restore CA2000
    }
 
+   ///<summary>Registers the tevent store's serializer, and Compze's serializer with no rules of its own, as the document db's is.</summary>
    internal static IComponentRegistrar RegisterSerializers(IComponentRegistrar register) =>
-      register.SystemTextJsonTessagingSerializer()
-              .SystemTextJsonTypermediaSerializer()
-              .SystemTextJsonDocumentDbSerializer()
-              .SystemTextJsonTeventStoreSerializer();
+      TeventStoreSerializer.RegisterWith(register)
+                           .Register(Singleton.For<CompzesSystemTextJsonSerializer>()
+                                              .CreatedBy((ITypeMap typeMap) => new CompzesSystemTextJsonSerializer(typeMap)));
 
    protected override void DisposeInternal() => _container.Dispose();
 }

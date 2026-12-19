@@ -11,7 +11,7 @@ using Compze.Threading.ResourceAccess;
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
 ///<summary>Compze's own storage for a memory image state store: a JSON file for each taggregate, in a folder for each class, each file holding<br/>
-/// exactly what Compze's serializer of snapshots (<see cref="ITaggregateSnapshotSerializer"/>) makes of the taggregate's snapshot. A commit writes all its files or<br/>
+/// exactly what Compze's serializer of snapshots (<see cref="TaggregateSnapshotSerializer"/>) makes of the taggregate's snapshot. A commit writes all its files or<br/>
 /// none: see <see cref="CommitJournal"/>.</summary>
 ///<remarks>Composed with <see cref="MemoryImageStateStoreBuilder.StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>.<br/>
 /// Where each file is, is <see cref="TaggregateJsonFiles"/>. The store's own files, the journals, the temporary files and the caches<br/>

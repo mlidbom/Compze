@@ -6,7 +6,6 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.Matrix;
@@ -151,7 +150,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    IDependencyInjectionContainer Snapshots()
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
-      builder.Registrar.RequireIntegrationTestTypeMappings().SystemTextJsonTaggregateSnapshotSerializer().LocalTessagingEngine(_ => {}).MemoryImageStateStore(store => store.Taggregate(dependencies => new Delivery(dependencies))
+      builder.Registrar.RequireIntegrationTestTypeMappings().LocalTessagingEngine(_ => {}).MemoryImageStateStore(store => store.Taggregate(dependencies => new Delivery(dependencies))
          .StoredInJsonFiles(_folder.Directory, files => files.FolderOf<Delivery>("deliveries")));
       return builder.Build();
    }

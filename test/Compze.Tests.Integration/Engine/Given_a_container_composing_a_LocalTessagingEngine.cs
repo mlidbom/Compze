@@ -170,7 +170,6 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine : Univer
       {
          //A taggregate's tevent declares no delivery guarantee of its own, so synchronous handlers subscribe to it, and the taggregate publishes it synchronously.
          ComposeContainerWithEngine(components => components.RequireIntegrationTestTypeMappings()
-                                                            .CurrentTestsSerializersIfNotClonedContainer()
                                                             .MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))),
                                     engine => engine.RegisterTessageBusHandlers(handle => handle.BestEffortTevents
                                        .ForTevent((IStoredVocabTevent tevent) => _receivedBySubscriberToTheTaggregatesTeventInterface.Add(tevent))

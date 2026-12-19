@@ -60,7 +60,6 @@ public partial class Given_a_separate_process_hosting_a_typermedia_endpoint_disc
       public void Configure(EndpointBuilder endpointBuilder)
       {
          endpointBuilder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
-         endpointBuilder.Serializer(registrar => registrar.CurrentTestsSerializersIfNotClonedContainer());
          endpointBuilder.DiscoverEndpointsThrough(_registry);
       }
 

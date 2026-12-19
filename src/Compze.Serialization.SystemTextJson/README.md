@@ -8,8 +8,9 @@ Compze is a .NET framework for building expressive domains through **Teventive p
 
 ## What's in this package?
 
-This package provides Compze's serializer, on System.Text.Json. It writes and reads everything Compze keeps or sends of a
-consumer's types, under these rules:
+This package provides Compze's serializer, on System.Text.Json. Tessaging, Typermedia, the tevent store, the document db and
+the memory image state store each build their serializer on it, so it writes and reads everything Compze keeps or sends
+of a consumer's types, under these rules:
 
 - **Type renaming without broken data** — a value's type is stored as its type map identity, never its .NET name
 - **Typermedia results and received tevents** — the reader skips members it doesn't know, including in nested values.
@@ -23,9 +24,6 @@ consumer's types, under these rules:
 - **Inline JSON** — members declared as `JsonElement`, `JsonDocument`, `JsonNode`, `JsonObject`, `JsonArray` or `JsonValue` store the JSON they hold. Declare a member as `JsonNode` when its CLR value can produce an object or an array. A `JsonValue` member must produce a scalar.
 - **Value types with a text representation** — a consumer type whose `TypeConverter` converts to and from strings is stored as its invariant text, including dictionary keys. Declare a member holding such a value as its own type so the reader knows which converter restores it.
 - **Custom JSON converters** — System.Text.Json's string-enum converter is honoured. A consumer's own JSON converter defines the JSON it handles directly, including type identifiers and checks for unknown members.
-- **The registrars** — `SystemTextJsonSerializer()` fills the one serializer parameter an endpoint takes and the pure
-  client's; the per-component registrars fill Tessaging's, Typermedia's, the tevent store's, the document db's and the
-  taggregate snapshots' serializers
 
 ## C# union members
 
@@ -55,9 +53,9 @@ dotnet add package Compze.Serialization.SystemTextJson
 
 | Package | Description |
 |---------|-------------|
-| [Compze.Tessaging](https://www.nuget.org/packages/Compze.Tessaging/) | The endpoints whose serializer parameter this package fills |
-| [Compze.Teventive.TeventStore](https://www.nuget.org/packages/Compze.Teventive.TeventStore/) | The tevent store whose serializer this package provides |
-| [Compze.DocumentDb](https://www.nuget.org/packages/Compze.DocumentDb/) | The document db whose serializer this package provides |
+| [Compze.Tessaging](https://www.nuget.org/packages/Compze.Tessaging/) | The endpoints, which send and keep tessages with this serializer |
+| [Compze.Teventive.TeventStore](https://www.nuget.org/packages/Compze.Teventive.TeventStore/) | The tevent store, which keeps tevents with this serializer |
+| [Compze.DocumentDb](https://www.nuget.org/packages/Compze.DocumentDb/) | The document db, which keeps documents with this serializer |
 | [Compze.Serialization.SystemTextJson.Testing](https://www.nuget.org/packages/Compze.Serialization.SystemTextJson.Testing/) | Serialization samples: what your stores wrote, kept in files and read back by every later build, so that a change that would keep a new build from reading it fails a specification |
 
 ## License

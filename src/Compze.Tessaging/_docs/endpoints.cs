@@ -6,7 +6,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
 using Compze.Sql.PostgreSql.Wiring;
@@ -108,7 +107,6 @@ class SameMachineEnvironment(InterprocessEndpointRegistry registry) : IEndpointE
 
    public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
       .NamedPipeEndpointTransport()
-      .SystemTextJsonSerializer()
       .ParticipateIn(_registry);
 
    public void ConfigureDomainDatabase(ExactlyOnceEndpointBuilder endpointBuilder)

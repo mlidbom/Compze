@@ -30,7 +30,7 @@ public class Given_a_memory_image_state_store_holding_a_committed_vocab : Univer
    protected Given_a_memory_image_state_store_holding_a_committed_vocab()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store =>
+      builder.Registrar.MemoryImageStateStore(store =>
          store.Taggregate(dependencies => new StoredVocab(dependencies))
               .StoredInJsonFiles(_folder, files => files.OnAFileSystemInMemory().FolderOf<StoredVocab>("vocab"))
               .Index<StoredVocab, string>(vocab => [vocab.Question]));

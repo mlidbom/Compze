@@ -25,18 +25,18 @@ class TypermediaRequestHandlers : ITransportRequestHandlerContribution
    public static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(
          Singleton.For<TypermediaRequestHandlers>()
-                  .CreatedBy((TypermediaHandlerExecutor executor, ITypermediaSerializer serializer, ITypeMap typeMap)
+                  .CreatedBy((TypermediaHandlerExecutor executor, TypermediaSerializer serializer, ITypeMap typeMap)
                                 => new TypermediaRequestHandlers(executor, serializer, typeMap)),
          Singleton.ForSet<ITransportRequestHandlerContribution>()
                   .CreatedBy((TypermediaRequestHandlers handlers) => handlers));
 
    readonly TypermediaHandlerExecutor _executor;
-   readonly ITypermediaSerializer _serializer;
+   readonly TypermediaSerializer _serializer;
    readonly ITypeMap _typeMap;
 
    public IReadOnlyDictionary<TransportRequestKind, TransportRequestHandler> RequestHandlers { get; }
 
-   TypermediaRequestHandlers(TypermediaHandlerExecutor executor, ITypermediaSerializer serializer, ITypeMap typeMap)
+   TypermediaRequestHandlers(TypermediaHandlerExecutor executor, TypermediaSerializer serializer, ITypeMap typeMap)
    {
       _executor = executor;
       _serializer = serializer;

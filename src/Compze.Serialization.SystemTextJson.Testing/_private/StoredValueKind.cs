@@ -1,4 +1,4 @@
-namespace Compze.Serialization.SystemTextJson._internal;
+namespace Compze.Serialization.SystemTextJson.Testing._private;
 
 ///<summary>The kinds of value Compze's stores keep of a consumer's types, each written and read by the store that keeps it.</summary>
 enum StoredValueKind

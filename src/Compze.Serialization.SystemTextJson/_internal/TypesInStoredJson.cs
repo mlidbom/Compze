@@ -1,9 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
+using Compze.Serialization.SystemTextJson._private;
 using Compze.TypeIdentifiers;
 
-namespace Compze.Serialization.SystemTextJson._private;
+namespace Compze.Serialization.SystemTextJson._internal;
 
 ///<summary>The .NET type of each value in stored JSON, followed down from the type the whole value is stored as: through each member's<br/>
 /// declared type, each collection's items' type and each <c>$type</c>, as Compze's serializer writes them.</summary>

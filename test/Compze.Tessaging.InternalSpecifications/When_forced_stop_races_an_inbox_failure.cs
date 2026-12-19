@@ -202,7 +202,7 @@ public partial class When_forced_stop_races_an_inbox_failure
    static async Task AdmitAsync(ExactlyOnceEndpoint endpoint, ITessagingSqlLayer.IInboxSqlLayer sql,
                                 MyExactlyOnceTommandWhoseHandlerKeepsFailing tommand, EndpointId sender, long sequence)
    {
-      var body = endpoint.ServiceLocator.Resolve<ITessagingSerializer>().SerializeTessage(tommand);
+      var body = endpoint.ServiceLocator.Resolve<TessagingSerializer>().SerializeTessage(tommand);
       var type = endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
       var position = new DeliveryStreamPosition(sender, sequence, sequence - 1);
       var batch = new InboxBatch([(tommand.Id, type, body, position)]);

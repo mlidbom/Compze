@@ -9,10 +9,10 @@
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
    </ItemGroup>
    <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.Testing" />
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore" />
       <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore" />
-      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson" />
-      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
    </ItemGroup>
    <!-- What the package gives its consumers' compilers and IDEs: the analyzers that warn of each deviation from the structure of a
         taggregate's tevents, the suppressors of the .NET SDK's warnings that structure breaks on purpose, and the code fix that adds a
@@ -51,6 +51,7 @@
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.TypeIdentifiers" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="$(CompzeTypeIdentifiersVersion)" />
    </ItemGroup>
    <!-- Compze.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">

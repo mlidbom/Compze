@@ -56,7 +56,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       }
 
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store =>
+      builder.Registrar.MemoryImageStateStore(store =>
       {
          if(_keepsVocabsWithTags)
             store.Taggregate(dependencies => new CachedVocabWithTags(dependencies))
@@ -221,7 +221,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
    {
       [PCT] public void fails_naming_the_snapshot_type() =>
          Invoking(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
-                               .Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
+                               .Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                                    .StoredInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<StoredVocab>("vocab"))))
            .Must().Throw<InvalidOperationException>()
            .Which.Message.Must().Contain(nameof(StoredVocabSnapshot));

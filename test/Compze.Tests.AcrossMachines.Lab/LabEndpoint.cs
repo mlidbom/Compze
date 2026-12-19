@@ -3,7 +3,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Hosting;
 using Compze.Hosting.AcrossMachines;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -77,8 +76,7 @@ static class LabEndpoint
 
       public void Configure(EndpointBuilder endpointBuilder)
       {
-         endpointBuilder.TcpEndpointTransport(_listenOn)
-                        .SystemTextJsonSerializer();
+         endpointBuilder.TcpEndpointTransport(_listenOn);
          if(_registry != null) endpointBuilder.ParticipateIn(_registry);
       }
 

@@ -6,6 +6,7 @@
       <Description>Document database for the Compze framework: typed document storage, reading, updating, and bulk operations.</Description>
    </PropertyGroup>
    <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.Testing" />
       <InternalsVisibleTo Include="Compze.DocumentDb.MicrosoftSql" />
       <InternalsVisibleTo Include="Compze.DocumentDb.MySql" />
       <InternalsVisibleTo Include="Compze.DocumentDb.PostgreSql" />
@@ -35,6 +36,13 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
       <ProjectReference Include="..\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
+   </ItemGroup>
+   <!-- Compze.Serialization.SystemTextJson — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">
+      <PackageReference Include="Compze.Serialization.SystemTextJson" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
+      <ProjectReference Include="..\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
    </ItemGroup>
    <!-- Compze.Tessaging — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">

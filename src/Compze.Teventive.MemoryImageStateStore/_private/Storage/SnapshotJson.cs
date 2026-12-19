@@ -1,19 +1,20 @@
 using System.Text;
 using Compze.Contracts;
+using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.Taggregates._internal;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 
 ///<summary>The JSON that Compze's storages, the files and the tables, hold of each taggregate: exactly what Compze's serializer of<br/>
-/// snapshots (<see cref="ITaggregateSnapshotSerializer"/>) makes of its snapshot, as the snapshot type of its class.</summary>
+/// snapshots (<see cref="TaggregateSnapshotSerializer"/>) makes of its snapshot, as the snapshot type of its class.</summary>
 sealed class SnapshotJson
 {
-   readonly ITaggregateSnapshotSerializer _serializer;
+   readonly TaggregateSnapshotSerializer _serializer;
    readonly IReadOnlyDictionary<Type, SnapshotableTaggregateClass> _classes;
 
    ///<summary>The JSON of the snapshots of <paramref name="classes"/>, as <paramref name="serializer"/> writes and reads it.</summary>
-   internal SnapshotJson(ITaggregateSnapshotSerializer serializer, IEnumerable<SnapshotableTaggregateClass> classes)
+   internal SnapshotJson(TaggregateSnapshotSerializer serializer, IEnumerable<SnapshotableTaggregateClass> classes)
    {
       _serializer = serializer;
       _classes = classes.ToDictionary(it => it.Class);

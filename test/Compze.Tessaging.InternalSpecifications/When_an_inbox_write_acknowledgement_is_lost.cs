@@ -50,7 +50,7 @@ public class When_an_inbox_write_acknowledgement_is_lost
       var runner = resolver.Resolve<ITaskRunner>();
       var administration = resolver.Resolve<AdministrationTeventDispatcher>();
       var map = resolver.Resolve<ITypeMap>();
-      var serializer = resolver.Resolve<ITessagingSerializer>();
+      var serializer = resolver.Resolve<TessagingSerializer>();
       await using var engine = new Inbox.HandlerExecutionEngine(new NullOpTessagesInFlightTracker(), resolver.Resolve<TessageHandlerExecutor>(),
          resolver.Resolve<TessageHandlerRoster>(), resolver.Resolve<OrderingPartitioner>(), resolver.Resolve<IScopeFactory>(), storage, runner,
          RetryPolicy.GiveUpAfter(TimeSpan.Zero), administration, Receiver.Id, resolver.Resolve<InboxClock>());

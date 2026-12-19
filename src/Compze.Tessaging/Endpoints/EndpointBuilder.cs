@@ -19,7 +19,6 @@ using Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 using Compze.Tessaging._private.HandlerAvailability;
 using Compze.Tessaging._private.Routing;
 using Compze.Tessaging.Typermedia;
-using Compze.Tessaging.Typermedia._internal;
 using Compze.TypeIdentifiers;
 using Compze.Tessaging._private.TessagesInFlight;
 using Compze.Tessaging._private.Transport.Advertisement;
@@ -42,12 +41,11 @@ namespace Compze.Tessaging.Endpoints;
 /// container's LocalTessagingEngine is declared through too, so one method that takes it declares an application's handlers
 /// for an endpoint or a plain container),
 /// the identity (<see cref="Configuration"/>, from the declaration's <see cref="IEndpointIdentity"/>), and the wire: the
-/// transport protocol (<see cref="TransportProtocol"/>), the endpoint's one serializer
-/// (<see cref="Serializer"/>), and the topology declarations (<see cref="ParticipateIn{TRegistry}"/> /
+/// transport protocol (<see cref="TransportProtocol"/>), and the topology declarations (<see cref="ParticipateIn{TRegistry}"/> /
 /// <see cref="DiscoverEndpointsThrough"/> / <see cref="AnnounceAddressTo"/>, <see cref="RequirePeers"/>,
 /// <see cref="DoNotQueueTeventsFor"/>). These choices are parameters, not plugins: the implementation packages offer
-/// their choices as extension methods over this builder (e.g. <c>NamedPipeEndpointTransport()</c>,
-/// <c>SystemTextJsonSerializer()</c>), each filling the one parameter it names.
+/// their choices as extension methods over this builder (e.g. <c>NamedPipeEndpointTransport()</c>), each filling the one
+/// parameter it names. The format of what the endpoint sends and receives is no choice: it is Compze's serializer.
 ///
 /// The builder exists only inside the build: the declaration's <c>Build</c> creates it, everything declares on it, the
 /// build closes the roster, and any attempt to declare afterward explodes. Domain components register through <see cref="Registrar"/>,
@@ -81,7 +79,6 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    HandlerAvailabilityPatience _handlerAvailabilityPatience = Compze.Tessaging._private.HandlerAvailability.HandlerAvailabilityPatience.Default;
    bool _handlerAvailabilityPatienceDeclared;
    Action<IComponentRegistrar>? _registerTransportProtocol;
-   Action<IComponentRegistrar>? _registerSerializer;
    ITessagesInFlightTracker? _tessagesInFlightTracker;
    bool _composed;
 
@@ -96,7 +93,7 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    public IComponentRegistrar Registrar => _containerBuilder.Registrar;
 
    ///<summary>The chainable form of <see cref="Registrar"/>: registers components without breaking out of the declaration<br/>
-   /// chain — the same shape as <see cref="TransportProtocol"/> and <see cref="Serializer"/>. This is where an endpoint's<br/>
+   /// chain — the same shape as <see cref="TransportProtocol"/>. This is where an endpoint's<br/>
    /// components declare the type identity they need, through<br/>
    /// <c>RegisterComponents(registrar =&gt; registrar.RequireMappedTypesFromAssemblyContaining&lt;T&gt;())</c>.</summary>
    public EndpointBuilder RegisterComponents(Action<IComponentRegistrar> register)
@@ -188,18 +185,6 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       AssertStillComposing();
       State.Assert(_registerTransportProtocol is null, () => "The endpoint already declared its transport protocol — an endpoint speaks exactly one.");
       _registerTransportProtocol = registerProtocol;
-      return this;
-   }
-
-   //todo: This just taking an IComponentRegistrar feels iffy. Can we make setting up serialization easier and safer to do?
-   ///<summary>Declares the endpoint's one serializer — the format of everything the endpoint sends and receives, of every<br/>
-   /// tessage kind. Declared at most once, through a serializer package's named extension (e.g. <c>SystemTextJsonSerializer()</c>);<br/>
-   /// an environment whose container already carries the serializers (a testing container cloned from a suite root) declares none.</summary>
-   public EndpointBuilder Serializer(Action<IComponentRegistrar> registerSerializer)
-   {
-      AssertStillComposing();
-      State.Assert(_registerSerializer is null, () => "The endpoint already declared its serializer — an endpoint has exactly one.");
-      _registerSerializer = registerSerializer;
       return this;
    }
 
@@ -308,8 +293,6 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
    {
       State.Assert(_registerTransportProtocol is not null,
                    () => "The endpoint declares no transport protocol. Declare it in the environment — endpointBuilder.NamedPipeEndpointTransport() or endpointBuilder.TcpEndpointTransport(listenOn).");
-      State.Assert(_registerSerializer is not null || (Registrar.IsRegistered<ITessagingSerializer>() && Registrar.IsRegistered<ITypermediaSerializer>()),
-                   () => "The endpoint declares no serializer. Declare it in the environment — e.g. endpointBuilder.SystemTextJsonSerializer() from the package Compze.Serialization.SystemTextJson — the endpoint's one serializer parameter. (A testing container cloned from a suite root already carries the suite's serializers; only such an environment declares none.)");
    }
 
    ///<summary>The registrations both endpoint tiers share: the engine and its application-facing interfaces, identity, discovery serving, the<br/>
@@ -328,7 +311,8 @@ public abstract class EndpointBuilder : ILocalTessagingEngineBuilder
       EndpointInformationQueryExecutor.RegisterWith(Registrar);
 
       _registerTransportProtocol!(Registrar);
-      _registerSerializer?.Invoke(Registrar);
+      TessagingSerializer.RegisterWith(Registrar);
+      TypermediaSerializer.RegisterWith(Registrar);
 
       //The engine and its application-facing interfaces — the same core a plain container's LocalTessagingEngine composes.
       Registrar.RegisterLocalTessagingEngineCore(_engine.HandlerRegistrations, _tessagesInFlightTracker ?? new NullOpTessagesInFlightTracker())

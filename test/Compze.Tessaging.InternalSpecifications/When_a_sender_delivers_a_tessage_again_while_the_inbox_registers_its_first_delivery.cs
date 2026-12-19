@@ -53,7 +53,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
    Inbox? _inbox;
    Inbox.HandlerExecutionEngine? _engine;
    ITypeMap _typeMap = null!;
-   ITessagingSerializer _serializer = null!;
+   TessagingSerializer _serializer = null!;
 
    protected bool TheRedeliveryWasAcknowledgedWhileTheFirstDeliveryWasHeld { get; private set; }
    protected TessageId FirstId { get; private set; } = null!;
@@ -103,7 +103,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       _host = CurrentTestsEndpointHost.Create();
       var resolver = _host.RegisterEndpoint(TheReceiver).ServiceLocator;
       _typeMap = resolver.Resolve<ITypeMap>();
-      _serializer = resolver.Resolve<ITessagingSerializer>();
+      _serializer = resolver.Resolve<TessagingSerializer>();
       _administration = resolver.Resolve<AdministrationTeventDispatcher>();
       var runner = resolver.Resolve<ITaskRunner>();
       var storage = new StorageHoldingTheFirstDeliveryWhereItsAdmissionHasCommitted(resolver.Resolve<Inbox.ITessageStorage>(), FirstId, _whereTheFirstDeliverysAdmissionHasCommitted);

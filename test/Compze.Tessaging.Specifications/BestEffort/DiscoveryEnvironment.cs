@@ -10,8 +10,7 @@ sealed class DiscoveryEnvironment(ControlledEndpointDiscovery? registry = null) 
 
    public void Configure(EndpointBuilder builder)
    {
-      builder.TransportProtocol(it => it.CurrentTestsEndpointTransport())
-             .Serializer(it => it.CurrentTestsSerializersIfNotClonedContainer());
+      builder.TransportProtocol(it => it.CurrentTestsEndpointTransport());
       if(_registry != null) builder.DiscoverEndpointsThrough(_registry.Registry);
    }
 

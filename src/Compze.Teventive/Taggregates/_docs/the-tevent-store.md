@@ -48,7 +48,6 @@ as after a restart.
   [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment) says more of the domain database.
 - **The type-id interner** stores each type identity once, in the domain database's tables, and the rows refer to it by a
   number. The SQL layer registers it.
-- **`SystemTextJsonTeventStoreSerializer()`** serializes the tevents the store writes.
 - **Its types are mapped.** The store keeps each tevent's type by an identity that survives renaming and moving the type,
   as [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#type-identities) explains for tessages.
   `RequireMappedTypesFromAssemblyContaining<User>()` declares that the types of the user's assembly are mapped, and the

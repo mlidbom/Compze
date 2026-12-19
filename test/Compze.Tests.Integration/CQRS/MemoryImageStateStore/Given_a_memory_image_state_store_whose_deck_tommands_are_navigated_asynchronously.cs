@@ -34,7 +34,7 @@ public class Given_a_memory_image_state_store_whose_deck_tommands_are_navigated_
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
+      builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                            .Taggregate(dependencies => new StoredSentence(dependencies))
                                                            .Taggregate(StoredDeck.Empty)
                                                            .StoredInTheDomainDatabase(rows => rows.ClassNamed<StoredVocab>("vocab")

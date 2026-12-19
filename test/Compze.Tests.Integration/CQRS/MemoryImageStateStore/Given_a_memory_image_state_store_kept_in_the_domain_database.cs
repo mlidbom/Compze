@@ -73,7 +73,7 @@ public partial class Given_a_memory_image_state_store_kept_in_the_domain_databas
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(schemas);
       builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer(DomainDatabase);
-      builder.Registrar.CurrentTestsSerializersIfNotClonedContainer().MemoryImageStateStore(declareTheStore);
+      builder.Registrar.MemoryImageStateStore(declareTheStore);
       builder.Registrar.LocalTessagingEngine(_ => {});
       return builder.Build();
    }

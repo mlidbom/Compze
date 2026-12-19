@@ -6,7 +6,6 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Microsoft;
 using Compze.Hosting;
 using Compze.Hosting.SameMachine;
-using Compze.Serialization.SystemTextJson.Wiring;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;
@@ -58,7 +57,6 @@ class DesktopSuiteEnvironment : IEndpointEnvironment
 
    public void Configure(EndpointBuilder endpointBuilder) => endpointBuilder
       .NamedPipeEndpointTransport()
-      .SystemTextJsonSerializer()
       .ParticipateIn(_registry);
 
    //Called only for exactly-once endpoints, and this suite has none: nothing in it is stored anywhere.
@@ -120,7 +118,6 @@ static class ToolThatTalksToTheDesktop
       var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), it =>
       {
          it.ConfigureTransport(registrar => registrar.NamedPipeEndpointTransportClient());
-         it.SystemTextJsonSerializer();
          it.DeclareRequiredTypeMappings(registrar => registrar.RequireMappedTypesFromAssemblyContaining<IIndexingProgressed>());
       });
       await client.ConnectAsync(address, cancellationToken);

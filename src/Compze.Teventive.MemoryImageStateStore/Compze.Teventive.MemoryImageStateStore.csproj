@@ -4,6 +4,7 @@
       <Description>A memory image of taggregates: every taggregate held in memory for the container's life, rebuilt at its start from a snapshot of each, which JSON files, or a database's tables, keep. A taggregate store that keeps taggregates as their state, not their history.</Description>
    </PropertyGroup>
    <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.Testing" />
       <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MemoryPack" />
       <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MicrosoftSql" />
       <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore.MySql" />
@@ -38,6 +39,13 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
       <ProjectReference Include="..\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
+   </ItemGroup>
+   <!-- Compze.Serialization.SystemTextJson — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">
+      <PackageReference Include="Compze.Serialization.SystemTextJson" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
+      <ProjectReference Include="..\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
    </ItemGroup>
    <!-- Compze.Tessaging.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">
