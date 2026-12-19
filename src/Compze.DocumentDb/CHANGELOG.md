@@ -4,6 +4,15 @@ All notable changes to Compze.DocumentDb will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.77.0-alpha
+
+- Requires Compze.DependencyInjection 0.70.0-alpha (previously 0.69.2-alpha). Upgrade any DI adapters to the same version.
+  At shutdown the container reports failures of asynchronous scope cleanup it accepted. If cleanup fails after
+  the container stops accepting it, DI rethrows the exception on the thread pool, which normally ends the process.
+  Compze.DependencyInjection.ComponentSetExclusivityGuard is now internal.
+- Compze.Internals.TypeIdentifiers.Interning 0.71.0-alpha replaces Compze.TypeIdentifiers.Interning 0.70.1-alpha.
+  Update any direct references and namespace imports. Stored type ids stay the same.
+
 ## 0.76.0-alpha
 
 - **Breaking: the document db serializes its documents with nothing declared.** Delete `SystemTextJsonDocumentDbSerializer()`
