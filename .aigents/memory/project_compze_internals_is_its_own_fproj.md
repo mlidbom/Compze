@@ -6,11 +6,11 @@ metadata:
 ---
 
 Moved out of Compze on 2026-12-19, on Magnus's go on topic 1a8ad0033d2a4a56b3c3a93d1d9f668d: 15 projects, with their
-history and release tags, into mlidbom/Compze.Internals, checked out at `C:\Dev\Compze.Internals`. Its head is the raigent
+history and release tags, into mlidbom/Compze.Internals. Its head is the raigent
 **infra-head** (aigent:160098c1de988247823d75655d00a109; internals-head until the rename), who owns its build, CI, publishing
 and releases. Compze removed the projects on main `cfad8a6f1`. The same evening Magnus had the fproj renamed
 **Compze.Infrastructure**, mlidbom/Compze.Infrastructure (the old URL redirects), because applications call some of its
-packages; its checkout moves to `C:\Dev\Compze.Infrastructure` (topic e35395710cc142d7920dce4ad7d15aa8). Every package id,
+packages; it is checked out at `C:\Dev\Compze.Infrastructure` (topic e35395710cc142d7920dce4ad7d15aa8). Every package id,
 tag and `CompzeInternals*Version` property kept its name, and the Compze.Internals.* packages their label. Compze.UnitOfWork
 is agreed to follow after the rename, with Compze's transaction helpers in a package of their own beneath it (topic
 89a776fd48414a738888d87c15aa89e8).
