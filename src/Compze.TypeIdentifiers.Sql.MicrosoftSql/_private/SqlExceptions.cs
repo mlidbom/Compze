@@ -22,6 +22,8 @@ static class SqlExceptions
       /// continuations of its own, which the JIT can inline into .NET's.</summary>
       internal static bool IsCommandCancellation(InvalidOperationException failure)
       {
+         //refactor: Compze.Sql.MicrosoftSql's SqlExceptions.MsSql.IsCommandCancellation, the check this one copies, relies on the
+         //   same SqlClient internals: change both together, and check both on an upgrade of SqlClient.
          //hack: SqlClient's SQL.OperationCancelled uses the internal SQL_OperationCancelled resource. See dev_docs/hacks-and-fragile-ways.md.
          if(failure.GetType() != typeof(InvalidOperationException)) return false;
 
