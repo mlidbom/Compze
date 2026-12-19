@@ -1,7 +1,7 @@
 using System.Data.Common;
 using System.Globalization;
 using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers.Interning;
+using Compze.Internals.TypeIdentifiers.Interning;
 using Schema = Compze.DocumentDb._internal.SqlLayer.IDocumentDbSqlLayer.DocumentTableSchemaStrings;
 
 namespace Compze.DocumentDb._internal.SqlLayer;

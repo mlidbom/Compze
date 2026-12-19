@@ -29,8 +29,8 @@
       <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Sql.MicrosoftSql" Version="$(CompzeInternalsVersion)" />
+      <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsLoggingVersion)" />
+      <PackageReference Include="Compze.Sql.MicrosoftSql" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
    <!-- Compze.DocumentDb.MicrosoftSql — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_MicrosoftSql)' == 'true'">

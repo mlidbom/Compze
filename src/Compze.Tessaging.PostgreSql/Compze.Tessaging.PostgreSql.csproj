@@ -1,8 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
    <PropertyGroup>
       <Nullable>enable</Nullable>
-      <!-- TODO:docs: Remove once all public API members have XML documentation comments -->
-      <NoWarn>CS1591</NoWarn>
       <Description>For Compze internal use only. Do not take a direct dependency on this package. PostgreSQL inbox/outbox backend for Compze messaging.</Description>
       <PackageTags>compze;messaging;inbox;outbox;postgresql</PackageTags>
    </PropertyGroup>
@@ -10,12 +8,12 @@
       <PackageReference Include="Npgsql" Version="9.0.4" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.TypeIdentifiers.Interning.PostgreSql" Version="$(CompzeTypeIdentifiersVersion)" />
-      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning.PostgreSql" Version="$(CompzeTypeIdentifiersInterningVersion)" />
+      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersInterningVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Internals.Sql.Common" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="$(CompzeInternalsVersion)" />
+      <PackageReference Include="Compze.Internals.Sql.Common" Version="$(CompzeInternalsSqlVersion)" />
+      <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
    <!-- Compze.Tessaging — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">

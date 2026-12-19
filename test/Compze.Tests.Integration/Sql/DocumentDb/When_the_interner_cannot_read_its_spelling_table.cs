@@ -10,14 +10,14 @@ using Compze.Sql.Testing;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.TypeIdentifiers;
-using Compze.TypeIdentifiers.Interning;
+using Compze.Internals.TypeIdentifiers.Interning;
 using static Compze.Must.MustActions;
 using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.Sql.DocumentDb;
 
 ///<summary>The document db over a type-id interner that can't read its spelling table: a document of a type the interner can't look up<br/>
-/// reads as missing, and can be written. Compze.TypeIdentifiers.Interning.Specifications, in mlidbom/Compze.TypeIdentifiers, specify<br/>
+/// reads as missing, and can be written. Compze.Internals.TypeIdentifiers.Interning.Specifications, in mlidbom/Compze.TypeIdentifiers, specify<br/>
 /// the interner's own answers then.</summary>
 public class When_the_interner_cannot_read_its_spelling_table
 {

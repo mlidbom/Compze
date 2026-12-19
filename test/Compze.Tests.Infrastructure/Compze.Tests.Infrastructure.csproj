@@ -35,14 +35,14 @@
       <PackageReference Include="Compze.DependencyInjection" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Internals.Logging.Serilog" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Internals.Sql.MicrosoftSql" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Internals.Sql.MySql" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Sql.MicrosoftSql.Testing" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Sql.MySql.Testing" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Sql.PostgreSql.Testing" Version="$(CompzeInternalsVersion)" />
+      <PackageReference Include="Compze.Internals.Logging.Serilog" Version="$(CompzeInternalsLoggingVersion)" />
+      <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsLoggingVersion)" />
+      <PackageReference Include="Compze.Internals.Sql.MicrosoftSql" Version="$(CompzeInternalsSqlVersion)" />
+      <PackageReference Include="Compze.Internals.Sql.MySql" Version="$(CompzeInternalsSqlVersion)" />
+      <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="$(CompzeInternalsSqlVersion)" />
+      <PackageReference Include="Compze.Sql.MicrosoftSql.Testing" Version="$(CompzeInternalsSqlVersion)" />
+      <PackageReference Include="Compze.Sql.MySql.Testing" Version="$(CompzeInternalsSqlVersion)" />
+      <PackageReference Include="Compze.Sql.PostgreSql.Testing" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
    <!-- Compze.DocumentDb.MicrosoftSql — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb_MicrosoftSql)' == 'true'">

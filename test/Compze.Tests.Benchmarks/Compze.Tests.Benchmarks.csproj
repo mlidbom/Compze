@@ -13,8 +13,8 @@
       <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="$(CompzeInternalsVersion)" />
-      <PackageReference Include="Compze.Sql.PostgreSql" Version="$(CompzeInternalsVersion)" />
+      <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="$(CompzeInternalsSqlVersion)" />
+      <PackageReference Include="Compze.Sql.PostgreSql" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Internals.Serialization" Version="$(CompzeInternalsSerializationVersion)" />

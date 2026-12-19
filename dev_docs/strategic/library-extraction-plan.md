@@ -58,8 +58,8 @@ a repository of their own on 2026-12-19: Magnus decided on topic
 was weighed. The unit of work, which isn't DI, left it for Compze.UnitOfWork first, and stays in Compze.
 `dev_docs/dependency-injection-coupling-inventory.md` is the mapping the move followed, with a topic per blocker.
 
-Compze released DI's packages a last time, at its own 0.69.0-alpha, and takes them at that version, until it moves to a
-release of DI's own fproj. `C-Export-ProjectsWithHistory` copied the projects with their history and release tags into
+Compze last released DI's packages at 0.69.0-alpha and now takes them at `CompzeDependencyInjectionVersion`.
+`C-Export-ProjectsWithHistory` copied the sprojs with their history and release tags into
 `C:\Dev\Compze.DependencyInjection`, and DI's own fproj does the rest: its GitHub repository, build, CI and publishing.
 
 ### Compze.TypeIdentifiers
@@ -71,8 +71,11 @@ decided on topic [What would it take to get the type identifiers code into its o
 that the whole family moves, the interner and its SQL layers included. `dev_docs/type-identifiers-coupling-inventory.md` is the
 mapping the move followed, with a topic per blocker.
 
-Compze released the family's packages a last time, at its own 0.70.0-alpha, and takes them at that version, `CompzeTypeIdentifiersVersion`,
-until it moves to a release of the type identifiers' own fproj. `C-Export-ProjectsWithHistory` copied the projects with their
+Compze last released the family at 0.70.0-alpha. It now takes the core at `CompzeTypeIdentifiersVersion`, DI at
+`CompzeTypeIdentifiersDependencyInjectionVersion` and Compze.Internals.TypeIdentifiers.Interning with its three
+backends at `CompzeTypeIdentifiersInterningVersion`. The interner needs the exact core version that grants it internal access.
+The backends use Compze.Internals.Sql directly. The four copies of the SQL packages have been retired.
+`C-Export-ProjectsWithHistory` copied the sprojs with their
 history and release tags into [mlidbom/Compze.TypeIdentifiers](https://github.com/mlidbom/Compze.TypeIdentifiers), and its own
 fproj does the rest: build, CI and publishing. Compze's "Type ids" page stays on compze.net, in the website's own `docs/`.
 
@@ -94,13 +97,13 @@ a prohibition. It takes, in this order:
    builds its own serializer on: topic [Serialization goes to internals](cloyt:topic?id=bf9f7a24874f42aaa8792a01640df4b9).
    Of the Compze.* components to be built outside Compze's fproj, Magnus: "for most that will not be possible without a
    Compze.Internals.Serialization project". It needed steps of its own first: each component's serializer of its own, the
-   serializer declarations gone, a public `ICompzeSerializer`, and specifications on that alone. Compze released it a last time at 0.76.0-alpha, and takes it at
-   that version, `CompzeInternalsSerializationVersion`, until Compze.Internals releases it in a version line of its own,
-   Serialization, above Compze's last release of it.
+   serializer declarations gone, a public `ICompzeSerializer`, and specifications on that alone. Compze released it a last
+   time at 0.77.0-alpha, and takes it at that version, `CompzeInternalsSerializationVersion`, until Compze.Internals
+   releases it in a version line of its own, Serialization, above 0.77.0-alpha.
 
-Compze released them a last time, at its own 0.75.0-alpha, and takes them at that version, `CompzeInternalsVersion`, until it
-moves to a release of Compze.Internals' own, whose first must be above 0.75.0-alpha. `C-Export-ProjectsWithHistory` copied the
-15 projects, with their history and release tags, into [mlidbom/Compze.Internals](https://github.com/mlidbom/Compze.Internals),
+Compze last released them at 0.75.0-alpha. It takes the eleven SQL packages at `CompzeInternalsSqlVersion`
+and the two Logging packages at `CompzeInternalsLoggingVersion`. `C-Export-ProjectsWithHistory` copied the
+15 sprojs, with their history and release tags, into [mlidbom/Compze.Internals](https://github.com/mlidbom/Compze.Internals),
 on Magnus's go on topic [Go to create mlidbom/Compze.Internals and move Compze's SQL code into it?](cloyt:topic?id=1a8ad0033d2a4a56b3c3a93d1d9f668d),
 and its own fproj does the rest: build, CI and publishing.
 

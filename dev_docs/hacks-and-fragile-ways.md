@@ -92,9 +92,8 @@ them and to write its trace header, so enabling or disabling it while another th
 that command. A listener created and disposed around each cancelled command did that to the specifications
 beside it until 2026-12-07.
 
-**Also used by:** the type-id interner's copy of Compze.Sql, in `Compze.TypeIdentifiers.Sql.MicrosoftSql`'s
-`SqlExceptions.MsSql.IsCommandCancellation`, since 0.70.0-alpha, which lives in mlidbom/Compze.TypeIdentifiers since 2026-12-19. An
-upgrade of SqlClient that breaks one breaks the other, so check both.
+The type-id interner now uses the same Compze.Internals.Sql.MicrosoftSql package. Check SqlClient upgrades
+against the shared implementation in mlidbom/Compze.Internals.
 
 ### Cancelling SQL Server commands during SqlClient startup
 
