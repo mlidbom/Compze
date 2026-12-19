@@ -9,7 +9,7 @@ description: >-
 # Release Compze when its branch merges to main
 
 Magnus gave standing approval on 2026-12-02, topic `b205074208c54f1289c06957e6bb53fe`.
-The haigent prepares and verifies the release on its branch. `compze-owner-rep` reviews the exact commit and gives the go
+The haigent prepares and verifies the release on its branch. `compze-head` reviews the exact commit and gives the go
 for its fast-forward to main and release. A merge that doesn't raise Compze's version publishes nothing.
 
 No step of a release waits for nuget.org, nor for the release before it to finish publishing: the next release's
@@ -60,13 +60,13 @@ notes.
 
 ## Check before the freeze, verify and merge under it
 
-`compze-owner-rep` releases one at a time: a haigent holds its freeze while it verifies and merges its release. Keep
+`compze-head` releases one at a time: a haigent holds its freeze while it verifies and merges its release. Keep
 the freeze to one CI run, so the next release waits as little as possible. Until you hold the freeze, commit nothing on
 main, memories included: commit them on your branch.
 
 1. **Before asking for the freeze,** on a branch up to date with main: prepare the release (above), commit the
    preparation, and run the local check, `C-SimulateRelease`. A wait for machine-manager here holds up no one.
-2. **Ask `compze-owner-rep` for the freeze,** with the SHA, the version, the package count and your local check. Once
+2. **Ask `compze-head` for the freeze,** with the SHA, the version, the package count and your local check. Once
    you hold it, if main has moved since you prepared, prepare again on it: revert your preparation commit, which brings
    your entry files back, merge main, run `C-Prepare-Release` and commit. Then verify the pushed commit at once and run the
    local check again while it runs. Merged over a preparation, a release main made meanwhile would conflict with it in
@@ -78,10 +78,10 @@ main, memories included: commit them on your branch.
    including Release on Linux, and no warnings in the covering run's builds. Investigate failures
    with the diagnosing-ci-flakiness skill. If the wait itself is interrupted, `C-Verify-ReleaseCommit -RunId <id>` waits
    for that run again rather than starting another.
-4. Send `compze-owner-rep` the SHA, the version and verification results. On its go, fast-forward main in
+4. Send `compze-head` the SHA, the version and verification results. On its go, fast-forward main in
    `C:\Dev\Compze` to that SHA and push main from there. First check that the checkout's main is origin/main, and push
    only if `git merge --ff-only` succeeded, never chained behind it: a refused fast-forward pushes whatever main held.
-   Record the UTC time of the successful push, and tell `compze-owner-rep` at once: the freeze passes on at the push
+   Record the UTC time of the successful push, and tell `compze-head` at once: the freeze passes on at the push
    (Magnus, 2026-12-14). If main has advanced away from the branch, prepare again on it, as in step 2, verify and get the
    go for the new commit.
 5. For a release, start Create Releases immediately with `gh workflow run publish-nuget.yml --ref main -f commit=<full-sha>`.
@@ -91,7 +91,7 @@ main, memories included: commit them on your branch.
 ## Follow Create Releases
 
 - Run `C-Wait-ForReleaseToFinishPublishing -RunId <create-releases-run-id>`. When it returns,
-  tell `compze-owner-rep` immediately so it can notify consumers.
+  tell `compze-head` immediately so it can notify consumers.
 - The workflow builds Release, runs `C-Pack -CI -NoBuild`, refuses a package packed at another version than Compze's,
   selects the packages whose version has no release tag, and checks that each has its changelog section. One artifact
   supplies the same nupkg bytes to the `shared-feed`, `github-releases` and `nuget-org` jobs.
@@ -113,8 +113,8 @@ main, memories included: commit them on your branch.
   week's versions, each package's newest 3, and what those depend on, and deletes the rest, whether nuget.org has them or
   not. [The shared feed's pruning](https://github.com/mlidbom/nuget-feed#pruning)
 - **Nobody waits for `nuget-org` or `website`.** Once the command returns and you have told
-  `compze-owner-rep`, the release is done for you: go on with your next work,
-  or end. `compze-owner-rep` checks the run's outcome before it starts the next release, and has a failed job rerun.
+  `compze-head`, the release is done for you: go on with your next work,
+  or end. `compze-head` checks the run's outcome before it starts the next release, and has a failed job rerun.
   Magnus, 2026-12-05, on an aigent "Waiting for prune and compze.net to finish" before starting its next step: "Hmm.
   Nothing waits huh...", and on releases waiting for nuget.org: "No more waiting for nuget please".
 - The shared-feed job summary records when the feed lists the versions and when NuGet restores their original bytes.

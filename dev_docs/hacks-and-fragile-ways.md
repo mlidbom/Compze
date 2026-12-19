@@ -60,17 +60,31 @@ every place: `grep -rn "hack:" src Directory.Build.targets`.
 
 SqlClient 6.1.3's `SQL.OperationCancelled()` creates a plain `InvalidOperationException` with no public
 error code. It can throw while acquiring the command's TDS session or flushing the first packet.
-`SqlExceptions.MsSql.IsCommandCancellation` checks the exception's exact type, its originating assembly
-and its message against SqlClient's own `Microsoft.Data.SqlClient.Resources.Strings` resource
-`SQL_OperationCancelled`. The neutral resource and SqlClient's loaded satellite assemblies cover the
-throwing thread's UI culture even when the caller uses another. The pool also requires the caller's token to be cancelled.
+`SqlExceptions.MsSql.IsCommandCancellation` checks the exception's exact type and its message against SqlClient's own
+`Microsoft.Data.SqlClient.Resources.Strings` resource `SQL_OperationCancelled`. The neutral resource and SqlClient's
+loaded satellite assemblies cover the throwing thread's UI culture even when the caller uses another. Its callers also
+require the caller's token to be cancelled: `IMsSqlConnectionPool`, and `MsSqlDatabaseProcessLocks` for a take and for
+a held lock's keepalive.
+
+It doesn't check which frame threw the exception. SqlClient's `DbCommand.ExecuteReaderAsync`, which Compze executes
+every reader with, rethrows the failure from a continuation, with `throw`, which starts its stack trace again. Once a
+process has run that continuation often, the JIT's dynamic PGO inlines it into .NET's
+`ContinuationResultTaskFromResultTask'2.InnerInvoke`, whose frame then threw it last. CI run 50483514655 failed on
+that on 2026-12-19, while the check still required the throwing frame to be SqlClient's: an endpoint's graceful stop
+ended on a fatal failure. A probe of the same continuation on .NET 11 threw from .NET's frame after about 280,000 calls.
+So an `InvalidOperationException` of the caller's own, with exactly SqlClient's cancellation message, also counts as a
+cancellation while the caller's token is cancelled.
 
 The resource base and key are internal to the driver. If an upgrade changes either, cancellation can reach the
 caller as an `InvalidOperationException`. The SQL Server specifications interrupt real commands at reader
-start, at the synchronous start of a DbPool reservation command and during the first packet write.
+start, through `SqlCommand.ExecuteReaderAsync` and through `DbCommand.ExecuteReaderAsync`, at a process lock's take,
+at the synchronous start of a DbPool reservation command and during the first packet write. One rethrows SqlClient's
+failure from a frame of its own, as the inlined continuation does: no specification can make the JIT inline it.
 `CancelSqlClientCommandAtBeginExecute` relies on the driver's execution trace raising `BeginExecute` on
-the calling thread after cancellation is registered and before it acquires a TDS session. Moving the event
-can change which cancellation path the reader and reservation specifications exercise.
+the calling thread after cancellation is registered and before it acquires a TDS session. For a command started
+after an await, such as a process lock's take, its `OfTheFirstCommandOn` matches the event's `database` payload
+instead of its thread. Moving the event, or dropping that payload, can change which cancellation path the reader,
+process lock and reservation specifications exercise.
 
 Its listener enables SqlClient's EventSource as `Compze.Sql.InternalSpecifications` loads, and never disables
 it. SqlClient 6.1.3 reads whether the EventSource is enabled twice as it writes a request's headers, to size

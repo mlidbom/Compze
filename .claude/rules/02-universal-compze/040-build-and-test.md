@@ -61,8 +61,8 @@ copies a restored file doesn't overwrite.
 ## Benchmarks: what code costs in nanoseconds and bytes
 
 `test/Compze.Tests.Benchmarks` holds BenchmarkDotNet benchmarks, for comparing two versions of code too fast for a
-stopwatch: `dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *ContainerClone*`. Add a benchmark class
-there rather than a throwaway project. A size that must not grow is specified as well, with
+stopwatch: `dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *SnapshotSerializerAlone*`, with
+`--job short` for a quick run; every job runs in process. Add a benchmark class there rather than a throwaway project. A size that must not grow is specified as well, with
 `ManagedAllocation.BytesAllocatedBy` from Compze.Tests.Infrastructure.
 
 ## Test configuration

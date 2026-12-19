@@ -29,10 +29,10 @@ code. Never an owner whose fproj uses none of them (Magnus, 2026-12-18, on topic
 
 - **cloyt-head** (cloyt-owner-rep until 2026-12-19; aigent:f29a85303fb900000000000000000000), Cloyt: nearly every package, DbPool's and the
   MicrosoftSql and PostgreSql ones included, but not MySql.
-- **deskmancer-owner-rep** (aigent:38af12778b2144849021ab92c652e719), Deskmancer: Tessaging, Teventive, Hosting, the
+- **deskmancer-head** (deskmancer-owner-rep until 2026-12-19; aigent:38af12778b2144849021ab92c652e719), Deskmancer: Tessaging, Teventive, Hosting, the
   serializer, DependencyInjection, Logging with Serilog, Threading with Interprocess, the utilities; no SQL, no
   DbPool, no memory image state store. GuestLeases pins Threading, Interprocess, Contracts, Underscore and Unit.
-- **jastudio-owner-rep** (aigent:a43b85ab188c4fda80d9225247c8f4d7), JAStudio: Tessaging, Teventive with the memory
+- **jastudio-head** (jastudio-owner-rep until 2026-12-19; aigent:a43b85ab188c4fda80d9225247c8f4d7), JAStudio: Tessaging, Teventive with the memory
   image state store and its MemoryPack cache, the serializer, DependencyInjection with its hosting extensions, Threading
   with Interprocess, the utilities; no Hosting, no SQL, no DbPool.
 - **loynks-head** (loynks-owner-rep until 2026-12-19; aigent:fcc64a3b2648484d9a3d76689910d80c), Loynks: Compze.Threading, Compze.Must and
