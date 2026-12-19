@@ -2,7 +2,6 @@ using Compze.Threading.Tasks;
 using System.Diagnostics;
 using System.Transactions;
 using Compze.Must;
-using Compze.Tests.Infrastructure;
 using Compze.Threading;
 using Compze.Threading.Testing;
 
@@ -10,7 +9,7 @@ namespace Compze.Internals.TransactionsBX.Specifications;
 
 ///<summary>A unit of work of <see cref="TransactionScopeBX.ExecuteAsync(Func{Task},TimeSpan,TransactionScopeOption)"/>, given a<br/>
 /// timeout of a second, whose action waits, inside its transaction, until the transaction has ended or ten seconds have passed.</summary>
-public abstract class When_a_unit_of_work_given_a_timeout_of_a_second_runs_on_past_it : UniversalTestBase
+public abstract class When_a_unit_of_work_given_a_timeout_of_a_second_runs_on_past_it : IAsyncLifetime
 {
    static readonly TimeSpan ASecond = TimeSpan.FromSeconds(1);
    static readonly WaitTimeout HowLongTheActionWaitsForItsTransactionToEnd = WaitTimeout.Seconds(10);
@@ -25,8 +24,11 @@ public abstract class When_a_unit_of_work_given_a_timeout_of_a_second_runs_on_pa
    ///<summary>The local identifier of the transaction ambient in a handler of the unit of work's transaction's completion: null for none.</summary>
    protected string? TransactionAmbientInTheHandlerOfItsTransactionsCompletion => _transactionAmbientInTheHandlerOfItsTransactionsCompletion;
 
-   ///<summary>Runs the unit of work, with <paramref name="whileItsTransactionIsActive"/> started inside it, before it waits.</summary>
-   protected async Task RunTheUnitOfWorkAsync(Func<Task> whileItsTransactionIsActive)
+   ///<summary>What the unit of work's action starts inside its transaction, before it waits.</summary>
+   protected abstract Task WhileItsTransactionIsActive();
+
+   ///<summary>Runs the unit of work.</summary>
+   public async ValueTask InitializeAsync()
    {
       try
       {
@@ -39,7 +41,7 @@ public abstract class When_a_unit_of_work_given_a_timeout_of_a_second_runs_on_pa
                _transactionAmbientInTheHandlerOfItsTransactionsCompletion = Transaction.Current?.TransactionInformation.LocalIdentifier;
                theTransactionHasEnded.AwaitPassThrough();
             };
-            var meanwhile = whileItsTransactionIsActive();
+            var meanwhile = WhileItsTransactionIsActive();
             await theTransactionHasEnded.TryAwaitPassedThroughCountEqualToAsync(1, HowLongTheActionWaitsForItsTransactionToEnd);
             await meanwhile;
             _statusOfItsTransactionAsTheActionEnded = transaction.TransactionInformation.Status;
@@ -51,9 +53,11 @@ public abstract class When_a_unit_of_work_given_a_timeout_of_a_second_runs_on_pa
       }
    }
 
+   public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
    public class whose_action_starts_nothing_else : When_a_unit_of_work_given_a_timeout_of_a_second_runs_on_past_it
    {
-      protected override async Task InitializeAsyncInternal() => await RunTheUnitOfWorkAsync(() => Task.CompletedTask);
+      protected override Task WhileItsTransactionIsActive() => Task.CompletedTask;
 
       [XF] public void its_transaction_is_rolled_back_at_its_timeout() => StatusOfItsTransactionAsTheActionEnded.Must().Be(TransactionStatus.Aborted);
       [XF] public void it_throws_a_TransactionAbortedException_caused_by_a_TimeoutException() => WhatTheUnitOfWorkThrew.Must().Satisfy(it => it is TransactionAbortedException { InnerException: TimeoutException });
@@ -66,8 +70,8 @@ public abstract class When_a_unit_of_work_given_a_timeout_of_a_second_runs_on_pa
    {
       static readonly TimeSpan HowLongTheThreadsStartTransactions = TimeSpan.FromSeconds(1.5);
 
-      protected override async Task InitializeAsyncInternal() =>
-         await RunTheUnitOfWorkAsync(() => Task.WhenAll(1.Through(16).Select(_ => Task.RunOnDedicatedThreadAsync(StartTransactionsWithEverLongerTimeouts))));
+      protected override Task WhileItsTransactionIsActive() =>
+         Task.WhenAll(1.Through(16).Select(_ => Task.RunOnDedicatedThreadAsync(StartTransactionsWithEverLongerTimeouts)));
 
       [XF] public void its_transaction_is_rolled_back_at_its_timeout() => StatusOfItsTransactionAsTheActionEnded.Must().Be(TransactionStatus.Aborted);
       [XF] public void it_throws_a_TransactionAbortedException_caused_by_a_TimeoutException() => WhatTheUnitOfWorkThrew.Must().Satisfy(it => it is TransactionAbortedException { InnerException: TimeoutException });

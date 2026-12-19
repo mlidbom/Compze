@@ -1,7 +1,6 @@
 using Compze.DependencyInjection.Abstractions;
 using Compze.DependencyInjection.Autofac;
 using Compze.DependencyInjection.Microsoft;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.xUnitMatrix;
 
 namespace Compze.UnitOfWork.Specifications.Infrastructure;

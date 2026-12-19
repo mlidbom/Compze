@@ -24,13 +24,6 @@
       <PackageReference Include="Compze.DependencyInjection.Autofac" Version="$(CompzeDependencyInjectionVersion)" />
       <PackageReference Include="Compze.DependencyInjection.Microsoft" Version="$(CompzeDependencyInjectionVersion)" />
    </ItemGroup>
-   <!-- Compze.Tests.Infrastructure — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">
-      <PackageReference Include="Compze.Tests.Infrastructure" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' != 'true'">
-      <ProjectReference Include="..\Compze.Tests.Infrastructure\Compze.Tests.Infrastructure.csproj" />
-   </ItemGroup>
    <!-- Compze.UnitOfWork — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_UnitOfWork)' == 'true'">
       <PackageReference Include="Compze.UnitOfWork" Version="*-*" />
