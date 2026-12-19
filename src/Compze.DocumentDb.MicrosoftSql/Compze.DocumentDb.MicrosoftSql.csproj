@@ -23,6 +23,13 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' != 'true'">
       <ProjectReference Include="..\Compze.DocumentDb\Compze.DocumentDb.csproj" />
    </ItemGroup>
+   <!-- Compze.Internals.Logging — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
+      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
+   </ItemGroup>
    <!-- Compze.Sql.Common — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
       <PackageReference Include="Compze.Sql.Common" Version="*-*" />

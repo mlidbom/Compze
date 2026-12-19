@@ -1,5 +1,4 @@
 using System.Data;
-using Compze.Internals.Logging;
 using Compze.Sql.Common._internal;
 using Compze.Sql.Common._internal.ProcessLocks;
 using Compze.Threading.Tasks;
@@ -117,12 +116,12 @@ sealed class DatabaseProcessLockSession : IDatabaseProcessLockHold
 
    ///<summary>Whether <paramref name="failure"/>, of the release, is the driver finding that the database server had ended the session, as an<br/>
    /// administrator or a server going down does: the driver then closes the connection, which was open as the release began. The lock ended<br/>
-   /// with the session, so there is nothing left to release, and the failure is only logged.</summary>
+   /// with the session, so there is nothing left to release, and the failure is only told, through <see cref="SqlWarnings"/>.</summary>
    bool TheReleaseFoundTheSessionEnded(DbException failure)
    {
       if(_session.State == ConnectionState.Open) return false;
-      this.Log().Warning(failure, $"The database session that held the database process lock \"{_lockName}\" had ended before its hold released the lock, "
-                                + "as when the database server ends it: the lock ended with the session, at some moment since the session's last keepalive.");
+      SqlWarnings.Write(failure, $"The database session that held the database process lock \"{_lockName}\" had ended before its hold released the lock, "
+                             + "as when the database server ends it: the lock ended with the session, at some moment since the session's last keepalive.");
       return true;
    }
 

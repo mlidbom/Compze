@@ -1,3 +1,5 @@
+using Compze.Internals.Logging;
+using Compze.Sql.Common;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Sql.Common._internal.ProcessLocks;
@@ -15,10 +17,13 @@ public static class PgSqlMemoryImageStateStoreRegistrar
    /// tables in the PostgreSQL domain database this container declares, with <c>PgSqlDomainDatabase(...)</c>, and contributes the<br/>
    /// tables to the database's schema. The container then resolves <see cref="ITaggregateTables"/>, which holds the tables for a batch,<br/>
    /// with or without a store composed.</summary>
-   public static IComponentRegistrar PgSqlMemoryImageStateStoreSqlLayer(this IComponentRegistrar registrar) =>
-      registrar.PgSqlDatabaseProcessLocks()
-               .PgSqlSchemaContribution(Layer.SchemaCreationStatements)
-               .Register(Singleton.For<IMemoryImageStateStoreSqlLayer>()
-                                  .CreatedBy((IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new Layer(connectionPool, schemaManager, processLocks)))
-               .TaggregateTablesOverTheSqlLayer();
+   public static IComponentRegistrar PgSqlMemoryImageStateStoreSqlLayer(this IComponentRegistrar registrar)
+   {
+      SqlWarnings.WriteTo(CompzeLogger.WarningWriterFor(typeof(SqlWarnings)));
+      return registrar.PgSqlDatabaseProcessLocks()
+                      .PgSqlSchemaContribution(Layer.SchemaCreationStatements)
+                      .Register(Singleton.For<IMemoryImageStateStoreSqlLayer>()
+                                         .CreatedBy((IPgSqlConnectionPool connectionPool, PgSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new Layer(connectionPool, schemaManager, processLocks)))
+                      .TaggregateTablesOverTheSqlLayer();
+   }
 }

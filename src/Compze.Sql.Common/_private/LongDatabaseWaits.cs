@@ -1,10 +1,9 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
-using Compze.Internals.Logging;
 
 namespace Compze.Sql.Common._private;
 
-///<summary>Says in the log, as a warning, when a call to the database took long: a connection's open, a statement, or a query until its<br/>
+///<summary>Says in a warning, through <see cref="SqlWarnings"/>, when a call to the database took long: a connection's open, a statement, or a query until its<br/>
 /// result began to arrive. It names what the call waited for, such as the statement, and how long it took.</summary>
 ///<remarks>Why: a call takes milliseconds while its database server is well. One that took seconds, such as on a server that stalled on its<br/>
 /// disk, ate much of the time of whatever waited for it, such as a test or a delivery, and nothing said so: the log showed only what<br/>
@@ -21,15 +20,13 @@ static partial class LongDatabaseWaits
    ///<summary>The most of a statement's text the log shows: enough to tell a statement of Compze's from another.</summary>
    const int MostOfAStatementShown = 300;
 
-   static readonly ILogger Log = CompzeLogger.For(typeof(LongDatabaseWaits));
-
    ///<summary>Says so if <paramref name="command"/>'s statements, which started at the <see cref="Stopwatch.GetTimestamp"/><br/>
    /// <paramref name="startedAt"/>, took long.</summary>
    internal static void SayIfTheStatementTookLong(long startedAt, DbCommand command)
    {
       var took = Stopwatch.GetElapsedTime(startedAt);
       if(took < Long) return;
-      Log.Warning($"A SQL statement took {took.TotalSeconds:F1} s, on {command.Connection?.DataSource}, database {command.Connection?.Database}: {Shortened(command.CommandText)}");
+      SqlWarnings.Write($"A SQL statement took {took.TotalSeconds:F1} s, on {command.Connection?.DataSource}, database {command.Connection?.Database}: {Shortened(command.CommandText)}");
    }
 
    ///<summary>Says so if <paramref name="command"/>'s query, which started at the <see cref="Stopwatch.GetTimestamp"/><br/>
@@ -38,7 +35,7 @@ static partial class LongDatabaseWaits
    {
       var took = Stopwatch.GetElapsedTime(startedAt);
       if(took < Long) return;
-      Log.Warning($"A SQL query took {took.TotalSeconds:F1} s until its result began to arrive, on {command.Connection?.DataSource}, database {command.Connection?.Database}: {Shortened(command.CommandText)}");
+      SqlWarnings.Write($"A SQL query took {took.TotalSeconds:F1} s until its result began to arrive, on {command.Connection?.DataSource}, database {command.Connection?.Database}: {Shortened(command.CommandText)}");
    }
 
    ///<summary>Says so if opening <paramref name="connection"/>, which started at the <see cref="Stopwatch.GetTimestamp"/><br/>
@@ -47,7 +44,7 @@ static partial class LongDatabaseWaits
    {
       var took = Stopwatch.GetElapsedTime(startedAt);
       if(took < Long) return;
-      Log.Warning($"Opening a connection took {took.TotalSeconds:F1} s, to {connection.DataSource}, database {connection.Database}");
+      SqlWarnings.Write($"Opening a connection took {took.TotalSeconds:F1} s, to {connection.DataSource}, database {connection.Database}");
    }
 
    ///<summary><paramref name="statement"/> on one line, each run of whitespace a single space, and cut at<br/>

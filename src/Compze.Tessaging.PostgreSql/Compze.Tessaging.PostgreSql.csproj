@@ -13,6 +13,13 @@
       <PackageReference Include="Compze.TypeIdentifiers.Interning.PostgreSql" Version="$(CompzeTypeIdentifiersVersion)" />
       <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
    </ItemGroup>
+   <!-- Compze.Internals.Logging — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' == 'true'">
+      <PackageReference Include="Compze.Internals.Logging" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Logging)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.Logging\Compze.Internals.Logging.csproj" />
+   </ItemGroup>
    <!-- Compze.Sql.Common — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' == 'true'">
       <PackageReference Include="Compze.Sql.Common" Version="*-*" />

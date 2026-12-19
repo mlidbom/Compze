@@ -1,3 +1,5 @@
+using Compze.Internals.Logging;
+using Compze.Sql.Common;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Sql.MicrosoftSql._internal;
@@ -11,12 +13,15 @@ namespace Compze.Teventive.TeventStore.MicrosoftSql.Wiring;
 
 public static class MsSqlTeventStoreRegistrar
 {
-   public static IComponentRegistrar MsSqlTeventStoreSqlLayer(this IComponentRegistrar registrar) =>
-      registrar.MsSqlTypeIdInternerOnTheDomainDatabase()
-               .MsSqlSchemaContribution(Layer.SchemaCreationSql)
-               .Register(
-         Singleton.For<MsSqlTeventStoreConnectionManager>()
-                  .CreatedBy((IMsSqlConnectionPool sqlConnectionProvider) => new MsSqlTeventStoreConnectionManager(sqlConnectionProvider)),
-         Singleton.For<ITeventStoreSqlLayer>()
-                  .CreatedBy((MsSqlTeventStoreConnectionManager connectionManager, MsSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) => new Layer(connectionManager, schemaManager, typeIdInterner)));
+   public static IComponentRegistrar MsSqlTeventStoreSqlLayer(this IComponentRegistrar registrar)
+   {
+      SqlWarnings.WriteTo(CompzeLogger.WarningWriterFor(typeof(SqlWarnings)));
+      return registrar.MsSqlTypeIdInternerOnTheDomainDatabase()
+                      .MsSqlSchemaContribution(Layer.SchemaCreationSql)
+                      .Register(
+                Singleton.For<MsSqlTeventStoreConnectionManager>()
+                         .CreatedBy((IMsSqlConnectionPool sqlConnectionProvider) => new MsSqlTeventStoreConnectionManager(sqlConnectionProvider)),
+                Singleton.For<ITeventStoreSqlLayer>()
+                         .CreatedBy((MsSqlTeventStoreConnectionManager connectionManager, MsSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) => new Layer(connectionManager, schemaManager, typeIdInterner)));
+   }
 }
