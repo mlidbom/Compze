@@ -18,12 +18,12 @@ static class SqlExceptions
       static readonly ResourceManager SqlClientResources = new("Microsoft.Data.SqlClient.Resources.Strings", typeof(SqlCommand).Assembly);
 
       ///<summary>SqlClient can report cancellation before sending a command as a plain <see cref="InvalidOperationException"/>.<br/>
-      /// Its own localized cancellation message identifies that failure across throw sites and JIT inlining.</summary>
+      /// Its own localized cancellation message identifies that failure, whichever frame threw it last: SqlClient rethrows it from<br/>
+      /// continuations of its own, which the JIT can inline into .NET's.</summary>
       internal static bool IsCommandCancellation(InvalidOperationException failure)
       {
          //hack: SqlClient's SQL.OperationCancelled uses the internal SQL_OperationCancelled resource. See dev_docs/hacks-and-fragile-ways.md.
-         if(failure.GetType() != typeof(InvalidOperationException) || failure.TargetSite?.DeclaringType?.Assembly != typeof(SqlCommand).Assembly)
-            return false;
+         if(failure.GetType() != typeof(InvalidOperationException)) return false;
 
          if(MatchesCancellationMessage(CultureInfo.InvariantCulture)) return true;
 
