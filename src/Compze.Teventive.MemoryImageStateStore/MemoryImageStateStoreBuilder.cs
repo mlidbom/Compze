@@ -30,7 +30,6 @@ public sealed class MemoryImageStateStoreBuilder
    readonly Dictionary<Type, Func<TaggregateInstantiator, SnapshotableTaggregateClass>> _taggregateClasses = new();
    readonly List<TaggregateClassDeclaration> _classDeclarations = [];
    readonly Dictionary<Type, Type> _snapshotTypes = new();
-   readonly List<Type> _classesResolvedFromTheRoot = [];
    readonly List<Func<TaggregateMemoryImageStateStore, ITaggregateIndexMaintenance>> _indexes = [];
    readonly HashSet<(Type TaggregateClass, Type KeyType)> _indexTypes = [];
    Func<IRootResolver, IReadOnlyList<SnapshotableTaggregateClass>, ITaggregateStorage>? _storage;
@@ -65,9 +64,8 @@ public sealed class MemoryImageStateStoreBuilder
    /// The snapshot type is found from the class's <see cref="ISnapshotable{TSelf,TSnapshot}"/>.</summary>
    ///<remarks>The store registers <paramref name="registration"/>, and resolves a new instance from the container's root each time it<br/>
    /// restores one: each taggregate at the load and at a reload, and each copy a unit of work gets for update. So the services are the<br/>
-   /// root's, and must be singletons, since a taggregate outlives every scope. A registration that takes a scoped service, directly or<br/>
-   /// through a tracked transient it takes, is refused when the container is built, with a message naming the class and the scoped<br/>
-   /// service, the same whichever container Compze builds on. The registration<br/>
+   /// root's, and must be singletons, since a taggregate outlives every scope: the root refuses a registration that takes a scoped<br/>
+   /// service, directly or through a tracked transient it takes, when the store first restores an instance of the class. The registration<br/>
    /// must be a <see cref="Lifestyle.TrackedTransient"/>, so that each instance is new, and the class mustn't be <see cref="IDisposable"/>:<br/>
    /// the root disposes a tracked transient only with the container, so it would hold every instance the store built.<br/>
    /// <b>A taggregate's state must be its own.</b> Its services are for what it does with its own state. Reaching other taggregates<br/>
@@ -90,14 +88,8 @@ public sealed class MemoryImageStateStoreBuilder
    {
       var declared = Declare<TTaggregate, TSnapshot>(TaggregateClassDeclaration.ResolvedFromTheRoot<TTaggregate>());
       _registrar.Register(registration);
-      _classesResolvedFromTheRoot.Add(typeof(TTaggregate));
       return declared;
    }
-
-   ///<summary>The taggregate classes declared with a registration of the container, whose instances the store resolves from the<br/>
-   /// container's root, which the store's own registration declares, so that building the container refuses one whose registration<br/>
-   /// takes a scoped service.</summary>
-   internal IReadOnlyList<Type> ClassesResolvedFromTheRoot => _classesResolvedFromTheRoot;
 
    static void AssertBuildsInstancesTheStoreCanKeep<TTaggregate>(ComponentRegistration<TTaggregate> registration) where TTaggregate : class
    {
@@ -184,21 +176,19 @@ public sealed class MemoryImageStateStoreBuilder
    /// it holds was written in the minute before, since that file may not be on the disk yet. After a crash of the process alone the cache is<br/>
    /// trusted, as that tears nothing.</remarks>
    public MemoryImageStateStoreBuilder StoredInJsonFiles(DirectoryInfo folder, Action<TaggregateFilesBuilder> declare) =>
-      DeclareFiles(_ => folder, servicesTheFolderIsFoundWith: [], declare);
+      DeclareFiles(_ => folder, declare);
 
    ///<summary>As <see cref="StoredInJsonFiles(DirectoryInfo,Action{TaggregateFilesBuilder})"/>, for a folder that a service of<br/>
    /// the container knows: <c>store.StoredInJsonFiles((CorpusPaths paths) => paths.Corpus, files => ...)</c>.</summary>
    ///<remarks>The service is resolved from the container's root when the store is built, at its first use, or when<br/>
-   /// <see cref="ITaggregateJsonFiles"/> is first resolved. So it can't be scoped: a <typeparamref name="TService"/> that is scoped, or takes<br/>
-   /// a scoped service, directly or through a tracked transient it takes, is refused when the container is built, with a message naming<br/>
-   /// the scoped service, the same whichever container Compze builds on.</remarks>
+   /// <see cref="ITaggregateJsonFiles"/> is first resolved. So it can't be scoped: the root refuses a <typeparamref name="TService"/> that<br/>
+   /// is scoped, or takes a scoped service, directly or through a tracked transient it takes.</remarks>
    public MemoryImageStateStoreBuilder StoredInJsonFiles<TService>(Func<TService, DirectoryInfo> folderWith, Action<TaggregateFilesBuilder> declare) where TService : class =>
-      DeclareFiles(resolver => folderWith(resolver.Resolve<TService>()), servicesTheFolderIsFoundWith: [typeof(TService)], declare);
+      DeclareFiles(resolver => folderWith(resolver.Resolve<TService>()), declare);
 
-   ///<summary>Declares the store's JSON files, in the folder <paramref name="folderWith"/> finds with the<br/>
-   /// <paramref name="servicesTheFolderIsFoundWith"/>, which it resolves from the container's root: the registration of<br/>
-   /// <see cref="ITaggregateJsonFiles"/> declares them, so that building the container refuses a scoped one.</summary>
-   MemoryImageStateStoreBuilder DeclareFiles(Func<IRootResolver, DirectoryInfo> folderWith, IReadOnlyList<Type> servicesTheFolderIsFoundWith, Action<TaggregateFilesBuilder> declare)
+   ///<summary>Declares the store's JSON files, in the folder <paramref name="folderWith"/> finds with the services it resolves from<br/>
+   /// the container's root.</summary>
+   MemoryImageStateStoreBuilder DeclareFiles(Func<IRootResolver, DirectoryInfo> folderWith, Action<TaggregateFilesBuilder> declare)
    {
       var files = new TaggregateFilesBuilder();
       declare(files);
@@ -210,7 +200,6 @@ public sealed class MemoryImageStateStoreBuilder
                                                                 WaitForAnotherMemoryImageToReleaseTheStorage,
                                                                 LoadingThreads));
       _registrar.Register(Singleton.For<ITaggregateJsonFiles, TaggregateJsonFiles>()
-                                   .ResolvingFromTheRoot(servicesTheFolderIsFoundWith)
                                    .CreatedBy((IRootResolver resolver, ITaggregateSnapshotSerializer serializer, TaggregateInstantiator instantiator) =>
                                                  new TaggregateJsonFiles(folderWith(resolver), files.Declarations, new SnapshotJson(serializer, DeclaredClasses(instantiator)))));
       if(files.IsOnAFileSystemInMemory)

@@ -10,7 +10,6 @@
    <ItemGroup>
       <InternalsVisibleTo Include="Compze.DependencyInjection.Autofac" />
       <InternalsVisibleTo Include="Compze.DependencyInjection.Microsoft" />
-      <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Contracts" Version="$(CompzeContractsVersion)" />
