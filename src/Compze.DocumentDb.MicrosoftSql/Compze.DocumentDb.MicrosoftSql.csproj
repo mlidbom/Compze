@@ -12,6 +12,10 @@
    <ItemGroup>
       <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
+   </ItemGroup>
    <!-- Compze.DocumentDb — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
       <PackageReference Include="Compze.DocumentDb" Version="*-*" />
@@ -32,19 +36,5 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_MicrosoftSql)' != 'true'">
       <ProjectReference Include="..\Compze.Sql.MicrosoftSql\Compze.Sql.MicrosoftSql.csproj" />
-   </ItemGroup>
-   <!-- Compze.TypeIdentifiers.Interning — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' == 'true'">
-      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' != 'true'">
-      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning\Compze.TypeIdentifiers.Interning.csproj" />
-   </ItemGroup>
-   <!-- Compze.TypeIdentifiers.Interning.MicrosoftSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MicrosoftSql)' == 'true'">
-      <PackageReference Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MicrosoftSql)' != 'true'">
-      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.MicrosoftSql\Compze.TypeIdentifiers.Interning.MicrosoftSql.csproj" />
    </ItemGroup>
 </Project>

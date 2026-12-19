@@ -20,6 +20,9 @@
            Remove it once SqlClient itself depends on a patched version. -->
       <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" Version="$(CompzeTypeIdentifiersVersion)" />
+   </ItemGroup>
    <!-- Compze.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
       <PackageReference Include="Compze.Abstractions" Version="*-*" />
@@ -33,12 +36,5 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
       <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
-   </ItemGroup>
-   <!-- Compze.TypeIdentifiers.Interning.MicrosoftSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MicrosoftSql)' == 'true'">
-      <PackageReference Include="Compze.TypeIdentifiers.Interning.MicrosoftSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_MicrosoftSql)' != 'true'">
-      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.MicrosoftSql\Compze.TypeIdentifiers.Interning.MicrosoftSql.csproj" />
    </ItemGroup>
 </Project>

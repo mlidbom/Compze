@@ -1,11 +1,11 @@
 ---
 name: project_compze_owner_rep_owns_dbpool_after_the_move
-description: "compze-owner-rep owns Compze alone; since 2026-12-19 every other Compze.* fproj has a head of its own: utilities-head, threading-head, di-head, dbpool-head, flexref-head, isr-head (Magnus)"
+description: "compze-owner-rep owns Compze alone; since 2026-12-19 every other Compze.* fproj has a head of its own: utilities-head, threading-head, di-head, ti-head, dbpool-head, flexref-head, isr-head (Magnus)"
 metadata:
   node_type: memory
   type: project
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-19T14:05:36.142Z
+  modified: 2026-12-19T15:11:52.978Z
 ---
 
 From 2026-12-05 compze-owner-rep owned every fproj named Compze.*. Magnus, on topic 158d042e6fd94a03974192f9591aa6e7:
@@ -25,7 +25,11 @@ Compze.Utilities into an fproj of their own, Compze.Threading (mlidbom/Compze.Th
 Compze at 0.69.0-alpha for Compze.DependencyInjection, whose head is **di-head** (aigent:88b48016ecd681ef86052ea97d03c8a5);
 its handover from me is `di-handover.md` in di-head's raigent_state. Since main c25522c8a (2026-12-19, Magnus's pow
 extracting-dependency-injection), Compze has no DI projects and takes DI's packages at `CompzeDependencyInjectionVersion`
-in `CompzePackagesFromOtherRepositories.props`.
+in `CompzePackagesFromOtherRepositories.props`. Compze.TypeIdentifiers, the whole family, left the same day for
+mlidbom/Compze.TypeIdentifiers, whose head is **ti-head** (aigent:f6f460ebc9eb805783bf528d25e84299); its handover from me
+is `ti-handover.md` in ti-head's raigent_state. Since main 0020507c1 (Magnus's pow extracting-type-identifiers), Compze
+takes the family's packages at `CompzeTypeIdentifiersVersion`. ti-head's release order: DI, then TypeIdentifiers, then
+Compze. Cloyt, Deskmancer and JAStudio pin some of the family themselves, raised with Compze to what its notice names.
 
 **Why:** Compze's own work is enough for one raigent, and each fproj releases on its own cadence.
 

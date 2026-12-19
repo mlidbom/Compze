@@ -12,6 +12,10 @@
    <ItemGroup>
       <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.PostgreSql" Version="$(CompzeTypeIdentifiersVersion)" />
+      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersVersion)" />
+   </ItemGroup>
    <!-- Compze.DocumentDb — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_DocumentDb)' == 'true'">
       <PackageReference Include="Compze.DocumentDb" Version="*-*" />
@@ -32,19 +36,5 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_PostgreSql)' != 'true'">
       <ProjectReference Include="..\Compze.Sql.PostgreSql\Compze.Sql.PostgreSql.csproj" />
-   </ItemGroup>
-   <!-- Compze.TypeIdentifiers.Interning — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' == 'true'">
-      <PackageReference Include="Compze.TypeIdentifiers.Interning" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning)' != 'true'">
-      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning\Compze.TypeIdentifiers.Interning.csproj" />
-   </ItemGroup>
-   <!-- Compze.TypeIdentifiers.Interning.PostgreSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' == 'true'">
-      <PackageReference Include="Compze.TypeIdentifiers.Interning.PostgreSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' != 'true'">
-      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.PostgreSql\Compze.TypeIdentifiers.Interning.PostgreSql.csproj" />
    </ItemGroup>
 </Project>

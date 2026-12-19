@@ -47,31 +47,6 @@
     <Project Path="src/Compze.Teventive.TeventStore.MySql/Compze.Teventive.TeventStore.MySql.csproj" />
     <Project Path="src/Compze.Teventive.TeventStore.PostgreSql/Compze.Teventive.TeventStore.PostgreSql.csproj" />
   </Folder>
-  <Folder Name="/Compze.TypeIdentifiers/">
-    <Project Path="src/Compze.TypeIdentifiers.DependencyInjection/Compze.TypeIdentifiers.DependencyInjection.csproj" />
-    <Project Path="src/Compze.TypeIdentifiers.CodeFixes/Compze.TypeIdentifiers.CodeFixes.csproj" />
-    <Project Path="src/Compze.TypeIdentifiers.Analyzers/Compze.TypeIdentifiers.Analyzers.csproj" />
-    <Project Path="src/Compze.TypeIdentifiers/Compze.TypeIdentifiers.csproj" />
-  </Folder>
-  <Folder Name="/Compze.TypeIdentifiers/Interning/">
-    <Project Path="src/Compze.TypeIdentifiers.Interning/Compze.TypeIdentifiers.Interning.csproj" />
-  </Folder>
-  <Folder Name="/Compze.TypeIdentifiers/Interning/SqlLayers/">
-    <Project Path="src/Compze.TypeIdentifiers.Interning.MicrosoftSql/Compze.TypeIdentifiers.Interning.MicrosoftSql.csproj" />
-    <Project Path="src/Compze.TypeIdentifiers.Interning.MySql/Compze.TypeIdentifiers.Interning.MySql.csproj" />
-    <Project Path="src/Compze.TypeIdentifiers.Interning.PostgreSql/Compze.TypeIdentifiers.Interning.PostgreSql.csproj" />
-  </Folder>
-  <Folder Name="/Compze.TypeIdentifiers/Sql/">
-    <Project Path="src/Compze.TypeIdentifiers.Sql.Common/Compze.TypeIdentifiers.Sql.Common.csproj" />
-    <Project Path="src/Compze.TypeIdentifiers.Sql.MicrosoftSql/Compze.TypeIdentifiers.Sql.MicrosoftSql.csproj" />
-    <Project Path="src/Compze.TypeIdentifiers.Sql.MySql/Compze.TypeIdentifiers.Sql.MySql.csproj" />
-    <Project Path="src/Compze.TypeIdentifiers.Sql.PostgreSql/Compze.TypeIdentifiers.Sql.PostgreSql.csproj" />
-  </Folder>
-  <Folder Name="/Compze.TypeIdentifiers/Specifications/">
-    <Project Path="test/Compze.TypeIdentifiers.InternalSpecifications/Compze.TypeIdentifiers.InternalSpecifications.csproj" />
-    <Project Path="test/Compze.TypeIdentifiers.Interning.Specifications/Compze.TypeIdentifiers.Interning.Specifications.csproj" />
-    <Project Path="test/Compze.TypeIdentifiers.Specifications/Compze.TypeIdentifiers.Specifications.csproj" />
-  </Folder>
   <Folder Name="/Utilities/" />
   <Folder Name="/_Samples/" />
   <Folder Name="/_Samples/AccountManagement/">

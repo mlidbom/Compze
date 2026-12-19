@@ -16,6 +16,9 @@
    <ItemGroup>
       <PackageReference Include="Npgsql" Version="9.0.4" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.TypeIdentifiers.Interning.PostgreSql" Version="$(CompzeTypeIdentifiersVersion)" />
+   </ItemGroup>
    <!-- Compze.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Abstractions)' == 'true'">
       <PackageReference Include="Compze.Abstractions" Version="*-*" />
@@ -29,12 +32,5 @@
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Sql_Common)' != 'true'">
       <ProjectReference Include="..\Compze.Sql.Common\Compze.Sql.Common.csproj" />
-   </ItemGroup>
-   <!-- Compze.TypeIdentifiers.Interning.PostgreSql — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' == 'true'">
-      <PackageReference Include="Compze.TypeIdentifiers.Interning.PostgreSql" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_TypeIdentifiers_Interning_PostgreSql)' != 'true'">
-      <ProjectReference Include="..\Compze.TypeIdentifiers.Interning.PostgreSql\Compze.TypeIdentifiers.Interning.PostgreSql.csproj" />
    </ItemGroup>
 </Project>

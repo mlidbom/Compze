@@ -55,6 +55,15 @@ and Autofac container adapters, and an `.Extensions.Hosting` adapter for each. C
 
 ---
 
+### TypeIdentifiers
+> Type ids: the GUIDs by which types are stored and sent, which survive renaming and moving the types.
+
+An fproj of its own since 2026-12-19, at mlidbom/Compze.TypeIdentifiers: Compze.TypeIdentifiers, with its analyzer and
+code fix, its DI registration, and the type-id interner with its SQL Server, MySQL and PostgreSQL layers. Compze takes
+them as packages.
+
+---
+
 ### Testing
 > Test infrastructure, assertion libraries, xUnit integration.
 
