@@ -3,7 +3,7 @@ using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;
 using Compze.DependencyInjection;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Internals.SystemBX.UsageGuards;
 using Compze.DocumentDb.Exceptions;

@@ -1,7 +1,7 @@
 using System.Transactions;
 using Compze.Contracts;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using static Compze.Contracts.Contract;
 
 namespace Compze.UnitOfWork._internal;

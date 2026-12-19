@@ -1,7 +1,7 @@
 using System.Transactions;
 using Compze.Threading;
 
-namespace Compze.Internals.SystemBX.TransactionsBX._private;
+namespace Compze.Internals.TransactionsBX._private;
 
 ///<summary>Rolls a transaction back once its timeout has passed, as .NET's own timeout does: the transaction aborts with a<br/>
 /// <see cref="TimeoutException"/> as the cause, and completing it then throws a <see cref="TransactionAbortedException"/>.</summary>

@@ -1,5 +1,5 @@
 using Compze.Internals.Logging;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Threading;
 using Compze.Threading.Tasks;
 using Compze.UnitOfWork;

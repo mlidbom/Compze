@@ -1,6 +1,6 @@
 using System.Transactions;
 using Compze.DependencyInjection;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.TessageBus;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Teventive.Taggregates.Tevents;

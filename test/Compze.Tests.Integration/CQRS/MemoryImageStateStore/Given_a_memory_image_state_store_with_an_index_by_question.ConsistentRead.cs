@@ -1,7 +1,7 @@
 using Compze.Threading.Tasks;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Must;
 using Compze.Tests.Infrastructure.XUnit;
 using Compze.Teventive.TaggregateStores;

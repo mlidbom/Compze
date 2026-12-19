@@ -2,7 +2,7 @@ using System.Transactions;
 using Compze.Threading.ResourceAccess;
 using Compze.Threading.Tasks;
 
-namespace Compze.Internals.SystemBX.TransactionsBX;
+namespace Compze.Internals.TransactionsBX;
 
 ///<summary>Work that a transaction's participants register to do asynchronously just before it commits: after the asynchronous unit<br/>
 /// of work that began the transaction has done its own work, and before it commits, holding no thread while it waits, as<br/>

@@ -3,7 +3,7 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Hosting._private;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.BestEffort;
 using Compze.Tessaging.Endpoints.ExactlyOnce;

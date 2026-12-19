@@ -1,6 +1,6 @@
 using System.Transactions;
 using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Must;
 
 using Compze.Tests.Common;

@@ -1,6 +1,6 @@
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Engine._private;

@@ -2,7 +2,7 @@ using Microsoft.Data.SqlClient;
 using Compze.Tessaging.Endpoints;
 using Compze.Contracts;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Internals.Sql.Common.Commands;
 using Compze.Internals.Sql.MicrosoftSql.Commands;
 using Compze.Internals.Sql.MicrosoftSql.Connections;

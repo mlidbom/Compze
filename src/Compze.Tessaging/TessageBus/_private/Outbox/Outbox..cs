@@ -4,7 +4,7 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Tessaging._private.HandlerAvailability;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.Routing;

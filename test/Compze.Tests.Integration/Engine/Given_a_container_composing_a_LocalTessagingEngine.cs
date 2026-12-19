@@ -4,7 +4,7 @@ using Compze.Abstractions;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemBX.TransactionsBX.Testing;
+using Compze.Internals.TransactionsBX.Testing;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Must;

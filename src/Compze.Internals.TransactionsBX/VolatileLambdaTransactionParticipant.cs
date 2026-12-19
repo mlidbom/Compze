@@ -1,8 +1,7 @@
 using System.Transactions;
 using Compze.Contracts;
-using Compze.Internals.SystemBX._private;
 
-namespace Compze.Internals.SystemBX.TransactionsBX;
+namespace Compze.Internals.TransactionsBX;
 
 public class VolatileLambdaTransactionParticipant : VolatileTransactionParticipant
 {
@@ -36,9 +35,9 @@ public class VolatileLambdaTransactionParticipant : VolatileTransactionParticipa
    VolatileLambdaTransactionParticipant AddRollbackTasks(params Action[] tasks) =>
       this._mutate(_ => _rollbackTasks.AddRange(tasks));
 
-   protected override void OnCommit() => _commitTasks.InvokeAll();
-   protected override void OnRollback() => _rollbackTasks.InvokeAll();
-   protected override void OnPrepare() => _prepareTasks.InvokeAll();
+   protected override void OnCommit() => _commitTasks.ForEach(it => it());
+   protected override void OnRollback() => _rollbackTasks.ForEach(it => it());
+   protected override void OnPrepare() => _prepareTasks.ForEach(it => it());
    protected override void OnEnlist()
    {
       base.OnEnlist();

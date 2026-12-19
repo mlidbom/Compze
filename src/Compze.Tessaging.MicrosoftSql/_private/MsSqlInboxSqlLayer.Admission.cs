@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Compze.Tessaging._private.SqlLayer;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Internals.Sql.Common.Commands;
 using Compze.Internals.Sql.MicrosoftSql.Commands;
 using Compze.Tessaging._internal.SqlLayer;

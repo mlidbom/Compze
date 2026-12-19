@@ -11,6 +11,13 @@
       <PackageReference Include="Compze.Internals.Sql.Common" Version="$(CompzeInternalsSqlVersion)" />
       <PackageReference Include="Compze.Internals.Sql.MySql" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
+   <!-- Compze.Internals.TransactionsBX — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_TransactionsBX)' == 'true'">
+      <PackageReference Include="Compze.Internals.TransactionsBX" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_TransactionsBX)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.TransactionsBX\Compze.Internals.TransactionsBX.csproj" />
+   </ItemGroup>
    <!-- Compze.Teventive.MemoryImageStateStore — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Teventive_MemoryImageStateStore)' == 'true'">
       <PackageReference Include="Compze.Teventive.MemoryImageStateStore" Version="*-*" />

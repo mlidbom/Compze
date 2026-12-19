@@ -1,5 +1,5 @@
 using Compze.DependencyInjection;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Must;
 using Compze.Tests.Common;
 using Compze.Tests.Common.Sql.DocumentDb;

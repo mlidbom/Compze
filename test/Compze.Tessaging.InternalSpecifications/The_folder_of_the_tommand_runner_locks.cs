@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Must;
 using Compze.SystemBX;
 using Compze.Tessaging.Endpoints;

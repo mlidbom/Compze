@@ -1,6 +1,6 @@
 using System.Transactions;
 using Compze.Abstractions;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Must;
 using Compze.Teventive;
 using Compze.Tests.Common;

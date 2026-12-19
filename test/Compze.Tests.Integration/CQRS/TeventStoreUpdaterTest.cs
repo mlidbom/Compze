@@ -10,7 +10,7 @@ using Compze.Tests.Common;
 using Compze.Tests.Common.Wiring;
 using Compze.Tests.Infrastructure;
 using Compze.Tests.Infrastructure.SystemBX;
-using Compze.Internals.SystemBX.TransactionsBX.Testing;
+using Compze.Internals.TransactionsBX.Testing;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Tests.Infrastructure.XUnit;

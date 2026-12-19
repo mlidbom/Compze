@@ -52,6 +52,13 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Testing)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Internals.Testing\Compze.Internals.Testing.csproj" />
    </ItemGroup>
+   <!-- Compze.Internals.TransactionsBX — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_TransactionsBX)' == 'true'">
+      <PackageReference Include="Compze.Internals.TransactionsBX" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_TransactionsBX)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Internals.TransactionsBX\Compze.Internals.TransactionsBX.csproj" />
+   </ItemGroup>
    <!-- Compze.Tessaging — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging)' == 'true'">
       <PackageReference Include="Compze.Tessaging" Version="*-*" />

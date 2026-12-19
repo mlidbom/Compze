@@ -1,7 +1,7 @@
 using System.Data.Common;
 using System.Globalization;
 using Compze.Abstractions;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Internals.Sql.Common.Commands;
 using Compze.Internals.Sql.Common.ProcessLocks;
 using Compze.Internals.Sql.MySql.Commands;

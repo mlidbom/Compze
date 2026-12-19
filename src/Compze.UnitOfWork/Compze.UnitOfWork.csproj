@@ -28,4 +28,11 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true'">
       <ProjectReference Include="..\Compze.Internals.SystemBX\Compze.Internals.SystemBX.csproj" />
    </ItemGroup>
+   <!-- Compze.Internals.TransactionsBX — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_TransactionsBX)' == 'true'">
+      <PackageReference Include="Compze.Internals.TransactionsBX" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_TransactionsBX)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.TransactionsBX\Compze.Internals.TransactionsBX.csproj" />
+   </ItemGroup>
 </Project>

@@ -1,10 +1,10 @@
 using System.Transactions;
 using Compze.Contracts;
-using Compze.Internals.SystemBX.TransactionsBX._private;
+using Compze.Internals.TransactionsBX._private;
 using Compze.Threading.Tasks;
 using JetBrains.Annotations;
 
-namespace Compze.Internals.SystemBX.TransactionsBX;
+namespace Compze.Internals.TransactionsBX;
 
 public static class TransactionScopeBX
 {

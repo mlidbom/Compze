@@ -8,7 +8,7 @@ using Compze.Tests.Infrastructure.Sql;
 using Compze.Tests.Infrastructure.Matrix;
 using static Compze.Hosting.Testing.Wiring.ContainerCloner;
 using Compze.Internals.Testing;
-using Compze.Internals.SystemBX.TransactionsBX.Testing;
+using Compze.Internals.TransactionsBX.Testing;
 using Compze.Must;
 using Compze.Tessaging.Engine.Wiring;
 using Compze.Teventive.MemoryImageStateStore;

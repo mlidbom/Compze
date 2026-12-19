@@ -1,7 +1,7 @@
 using System.Transactions;
 using Compze.Threading;
 
-namespace Compze.Internals.SystemBX.TransactionsBX;
+namespace Compze.Internals.TransactionsBX;
 
 ///<summary>Getting the code for participating in a transaction right is surprisingly tricky and the failures very hard to diagnose.
 /// Use this class for all our transaction participants so we only have to get it right once.</summary>

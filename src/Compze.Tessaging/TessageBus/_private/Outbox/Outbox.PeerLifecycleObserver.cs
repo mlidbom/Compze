@@ -2,7 +2,7 @@ using Compze.Contracts;
 using Compze.Internals.Logging;
 using Compze.Internals.SystemBX.ReflectionBX;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.Peers;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._internal.SqlLayer;

@@ -1,13 +1,12 @@
 using Compze.Threading.Tasks;
 using System.Diagnostics;
 using System.Transactions;
-using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Must;
 using Compze.Tests.Infrastructure;
 using Compze.Threading;
 using Compze.Threading.Testing;
 
-namespace Compze.Internals.SystemBX.Tests.TransactionsBX;
+namespace Compze.Internals.TransactionsBX.Specifications;
 
 ///<summary>A unit of work of <see cref="TransactionScopeBX.ExecuteAsync(Func{Task},TimeSpan,TransactionScopeOption)"/>, given a<br/>
 /// timeout of a second, whose action waits, inside its transaction, until the transaction has ended or ten seconds have passed.</summary>

@@ -1,7 +1,7 @@
 using System.Transactions;
 using Compze.Contracts;
 using Compze.Internals.Logging;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Routing;

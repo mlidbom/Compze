@@ -7,7 +7,7 @@ using Compze.SystemBX;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.SystemBX.LinqBX;
 using Compze.Threading.Tasks;
-using Compze.Internals.SystemBX.TransactionsBX.Testing;
+using Compze.Internals.TransactionsBX.Testing;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging._private.Routing;

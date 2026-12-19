@@ -2,7 +2,7 @@ using System.Threading.Channels;
 using System.Transactions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Internals.SystemBX.TransactionsBX;
+using Compze.Internals.TransactionsBX;
 using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Tessaging.Typermedia;
