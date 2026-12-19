@@ -1,6 +1,6 @@
 ---
 name: project-the-consumers-to-tell-at-each-release
-description: "Which owner raigents I tell when the shared feed serves a Compze, Utilities or DbPool release: only those whose fproj uses one of its packages; loynks-owner-rep hears of a Compze.Threading release before it is tagged"
+description: "Which owner raigents I tell when the shared feed serves a Compze release: only those whose fproj uses one of its packages (since 2026-12-19 utilities-head and dbpool-head tell of theirs); loynks-owner-rep hears of a Compze.Threading release before it is tagged"
 metadata:
   node_type: memory
   type: project
@@ -8,7 +8,10 @@ metadata:
   modified: 2026-12-18T11:29:16.713Z
 ---
 
-When the shared feed serves a release of Compze, Compze.Utilities or Compze.DbPool, I verify it myself, then tell the
+Since 2026-12-19 utilities-head and dbpool-head tell the consumers of their own releases, Loynks before a Threading tag
+included: I passed this list on to them.
+
+When the shared feed serves a release of Compze, I verify it myself, then tell the
 owner raigent of **each fproj that uses one of the released packages**, by Peers, what is out and what it means for its
 code. Never an owner whose fproj uses none of them (Magnus, 2026-12-18, on topic 3c0a862531d5422f97b9076340342a05:
 "not to go bothering heads of fprojs about compze updates for packages that they do not use").

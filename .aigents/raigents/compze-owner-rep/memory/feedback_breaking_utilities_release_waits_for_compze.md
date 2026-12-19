@@ -20,7 +20,9 @@ added a hold to the skill until Compze and DbPool release.
 
 **How to apply:** for a breaking Utilities or DbPool release, prepare Compze's and DbPool's moves first. Then tag
 Utilities, and release DbPool and Compze right after. Or, if a window can't be avoided, tell the owners to hold before
-the tags, and put the hold in the upgrade skill.
+the tags, and put the hold in the upgrade skill. Since 2026-12-19 the tags are utilities-head's and dbpool-head's: they
+tell me before a breaking tag, and I prepare Compze's move and release it right after. See
+[[project_compze_owner_rep_owns_dbpool_after_the_move]].
 
 **Also learned that day:** I committed this memory on the main checkout's main during another haigent's freeze, meaning
 to push it later. The haigent fast-forwards main in that same checkout: its fast-forward was refused, and its chained

@@ -1,25 +1,30 @@
 ---
 name: project_compze_owner_rep_owns_dbpool_after_the_move
-description: "compze-owner-rep owns every fproj named Compze.* for now: Compze, Compze.DbPool, Compze.Build.FlexRef, Compze.Build.InternalizedSourceReferences (Magnus, 2026-12-05): their releases, decisions and topics go through compze-owner-rep"
+description: "compze-owner-rep owns Compze, Compze.Build.FlexRef and Compze.Build.InternalizedSourceReferences; since 2026-12-19 Compze.Utilities and Compze.DbPool have heads of their own, utilities-head and dbpool-head (Magnus)"
 metadata:
   node_type: memory
   type: project
-  originSessionId: 48a648eb-5113-4cf1-8120-e79dce054e26
-  modified: 2026-12-05T09:40:05.040Z
+  originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
+  modified: 2026-12-19T06:54:27.679Z
 ---
 
-After DbPool moves to its own repository, mlidbom/Compze.DbPool (step 5 of the extraction, topic
-5b3e4b0e1b0141da9a334a585cad5dc8), compze-owner-rep owns it. Magnus, 2026-12-05, asked whether a raigent of its own should:
-"For the moment you."
+From 2026-12-05 compze-owner-rep owned every fproj named Compze.*. Magnus, on topic 158d042e6fd94a03974192f9591aa6e7:
+"For now, if it starts with Compze. consider yourself the owner :)". That covered DbPool after its move out of Compze
+(topic 5b3e4b0e1b0141da9a334a585cad5dc8) and the utilities after theirs.
 
-**Why:** Compze is DbPool's main consumer and its releases will be rare; Magnus may give it an owner raigent later, as
-other fprojs have.
+On 2026-12-19 Magnus gave Compze.Utilities and Compze.DbPool heads of their own, the raigents **utilities-head**
+(aigent:480e78cd0b1980db811dd6a21d9fa787) and **dbpool-head** (aigent:d983379dcf458832ac8821c63aa2b20c). He asked me
+to help them write their roles, and to make my own role say I no longer manage those two (topic
+[Utilities and DbPool get their own heads](cloyt:topic?id=690fdcbc6dcb45419cb1108397a7fe8e)).
 
-**How to apply:** route DbPool decisions, releases and Magnus's questions about it to compze-owner-rep. A DbPool release
-is a pushed version tag on compze-owner-rep's go, as FlexRef's are; Compze pins the service tool's exact version in
-`.config/dotnet-tools.json` and bumps it after a DbPool release that changes the service. Related:
-[[dbpool-moves-to-its-own-fproj]], [[feedback_route_what_needs_magnus_through_compze_owner_rep]].
+**Why:** Compze's own work is enough for one raigent, and each fproj releases on its own cadence.
 
-Widened the same day, on topic 158d042e6fd94a03974192f9591aa6e7 about a FlexRef bug: "For now, if it starts with
-Compze. consider yourself the owner :)". So compze-owner-rep also owns Compze.Build.FlexRef and
-Compze.Build.InternalizedSourceReferences, and any future Compze.* fproj such as the planned Compze.Utilities.
+**How to apply:**
+- **What stays mine:** Compze, Compze.Build.FlexRef and Compze.Build.InternalizedSourceReferences, and any new Compze.*
+  fproj until Magnus says otherwise. FlexRef releases by a tag on my go.
+- **Utilities and DbPool:** their heads decide, release and talk with Magnus about them. Compze is their biggest
+  consumer: what Compze needs of them goes to their head as a consumer's wish. A topic or wish about them that reaches
+  me goes to its head.
+- **Breaking releases** still need Compze ready to move right after: see [[feedback-breaking-utilities-release-waits-for-compze]].
+- **The DbPool service tool's pin** in Compze's `.config/dotnet-tools.json` is mine to raise, in a Compze release, when
+  dbpool-head tells me a release changed the service.
