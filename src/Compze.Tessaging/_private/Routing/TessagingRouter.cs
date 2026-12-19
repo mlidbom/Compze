@@ -12,8 +12,6 @@ using Compze.Tessaging.Engine.HandlerRegistration;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
-using Compze.Tessaging.TessageBus._internal;
-using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Typermedia;
 using Compze.Threading;
 using Compze.Threading.Tasks;
@@ -282,6 +280,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
             return;
          }
 
+         connection.BeginInstalling(); //Before the recording, from which what this endpoint publishes fans out to the peer.
          await _peerRegistry.RecordAdvertisementAsync(connection.EndpointInformation, cancellationToken).caf();
          if(previouslyInstalledAtAddress != null)
             await DropConnectionAsync(previouslyInstalledAtAddress).caf();

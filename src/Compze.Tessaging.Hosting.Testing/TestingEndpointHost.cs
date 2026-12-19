@@ -158,7 +158,8 @@ public class TestingEndpointHost : EndpointHost
    ///<summary>Waits until no tessage is in flight in any endpoint of this host, leaving the endpoints running.<br/>
    /// Use it to check that something did not happen, when there is no outcome to await. Where there is one, awaiting<br/>
    /// that specific outcome is the stronger test.</summary>
-   ///<remarks>The wait includes delivery, handling and queued tevent observations in this host.<br/>
+   ///<remarks>The wait includes delivery, handling and queued tevent observations in this host, and each connection an endpoint is<br/>
+   /// making to a peer it has met: what the endpoint publishes to the peer meanwhile is delivered through that connection.<br/>
    /// A best-effort sender waits for the transport acknowledgement or drops the tevent. The subscriber's host counts<br/>
    /// the tevent from arrival until it is handled or dropped, even if the connection ends meanwhile.<br/>
    /// An inbox stops counting a tessage it keeps while its ordering partition is offline, and counts it again when<br/>

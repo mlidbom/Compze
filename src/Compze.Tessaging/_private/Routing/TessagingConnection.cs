@@ -3,7 +3,6 @@ using Compze.Internals.Logging;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
-using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging._private.Transport;
 using Compze.Tessaging._private.Transport.Advertisement;
 using Compze.Threading.Tasks;
@@ -27,6 +26,8 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
    readonly BestEffortDeliveryStream _bestEffortStream;
    readonly CancellationTokenSource _cancellationSource = new();
    bool _deliveryRunning;
+   ///<summary>Whether the tessages-in-flight tracker counts this connection as being installed (<see cref="BeginInstalling"/>).</summary>
+   bool _beingInstalled;
 
    internal TessagingConnection(ITessagesInFlightTracker tessagesInFlightTracker,
                                 EndpointAddress remoteAddress,
@@ -59,11 +60,29 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
       _exactlyOnceStream!.Enqueue([tessage]);
    }
 
+   ///<summary>Has the tessages-in-flight tracker count this connection as being installed, until its delivery has started or it is<br/>
+   /// disposed. The router begins installing it before it records the peer: from then on, what this endpoint publishes fans out to<br/>
+   /// the peer, and reaches no delivery stream until this connection's delivery has started, so that the testing host's wait for<br/>
+   /// rest waits through the install.</summary>
+   internal void BeginInstalling()
+   {
+      State.Assert(!Interlocked.Exchange(ref _beingInstalled, true), () => "A connection is installed once.");
+      _tessagesInFlightTracker.BeganInstallingAConnectionTo(EndpointInformation.Id);
+   }
+
+   void EndInstalling()
+   {
+      if(Interlocked.Exchange(ref _beingInstalled, false)) _tessagesInFlightTracker.FinishedInstallingAConnectionTo(EndpointInformation.Id);
+   }
+
+   ///<summary>Starts the delivery streams, and so ends the install: the exactly-once stream counts what it owes the peer from its<br/>
+   /// start.</summary>
    public void StartDelivery()
    {
       _deliveryRunning = true;
       _bestEffortStream.Start();
       _exactlyOnceStream?.Start();
+      EndInstalling();
    }
 
    ///<summary>Stops this connection being the peer's delivery path and tells its send loops to stop, without waiting for them to<br/>
@@ -82,10 +101,8 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
 
    ///<summary>Completes once the send loops <see cref="BeginStoppingDelivery"/> told to stop have ended, holding no thread while<br/>
    /// they wind down. Endpoint shutdown owns the bounded wait.</summary>
-   public async Task AwaitDeliveryStoppedAsync()
-   {
+   public async Task AwaitDeliveryStoppedAsync() =>
       await Task.WhenAll(_exactlyOnceStream?.AwaitSendLoopTerminationAsync() ?? Task.CompletedTask, _bestEffortStream.AwaitSendLoopTerminationAsync()).caf();
-   }
 
    ///<summary>Dropping a connection during reconciliation has a five-second bound before reporting a fatal failure.<br/>
    /// The pass still owns the actual join so shutdown cannot release the retired writer's process lock early.</summary>
@@ -103,6 +120,7 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
 
    public async ValueTask DisposeAsync()
    {
+      EndInstalling();
       BeginStoppingDelivery();
       await AwaitDeliveryStoppedAsync().caf();
       _cancellationSource.Dispose();

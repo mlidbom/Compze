@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Compze.Tessaging.Endpoints;
 using Compze.Threading.Exceptions;
 using Compze.Tessaging._internal.TessagesInFlight;
 
@@ -7,16 +8,20 @@ namespace Compze.Tessaging._private.TessagesInFlight;
 
 ///<summary>The testing host's wait for no tessages in flight timed out (<see cref="ITessagesInFlightTracker.AwaitNoTessagesInFlightAsync"/>).<br/>
 /// It tells, for each tessage still in flight, who holds it, since when, and what the holder is doing, where the holder tells<br/>
-/// (<see cref="TessageHolderStep"/>); and which tevent observations are still pending.</summary>
-class AwaitNoTessagesInFlightTimeoutException(AwaitingConditionTimeoutException innerException, IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded, int outboxNumberingsDue)
-   : Exception(FormatMessage(tessagesInFlight, pendingObservations, backlogsBeingLoaded, outboxNumberingsDue), innerException)
+/// (<see cref="TessageHolderStep"/>); which tevent observations are still pending; and to which peers connections are still being<br/>
+/// installed.</summary>
+class AwaitNoTessagesInFlightTimeoutException(AwaitingConditionTimeoutException innerException, IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded, int outboxNumberingsDue,
+                                               IReadOnlyList<EndpointId> peersOfTheConnectionsBeingInstalled)
+   : Exception(FormatMessage(tessagesInFlight, pendingObservations, backlogsBeingLoaded, outboxNumberingsDue, peersOfTheConnectionsBeingInstalled), innerException)
 {
-   static string FormatMessage(IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded, int outboxNumberingsDue)
+   static string FormatMessage(IReadOnlyList<TessagesInFlightTracker.InFlightTessage> tessagesInFlight, IReadOnlyDictionary<string, int> pendingObservations, int backlogsBeingLoaded, int outboxNumberingsDue,
+                               IReadOnlyList<EndpointId> peersOfTheConnectionsBeingInstalled)
    {
       var sb = new StringBuilder();
       sb.AppendLine("AwaitNoTessagesInFlightAsync timed out.");
       if(backlogsBeingLoaded != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Exactly-once backlogs still being loaded: {backlogsBeingLoaded}");
       if(outboxNumberingsDue != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Rounds of an outbox's numbering still due: {outboxNumberingsDue}");
+      if(peersOfTheConnectionsBeingInstalled.Count != 0) sb.AppendLine(CultureInfo.InvariantCulture, $"Connections still being installed, to the peers: {string.Join(", ", peersOfTheConnectionsBeingInstalled)}");
 
       sb.Append(CultureInfo.InvariantCulture,
                 $"""
