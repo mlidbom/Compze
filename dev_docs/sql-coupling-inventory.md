@@ -3,8 +3,9 @@
 **What Compze.Sql uses of Compze is small; what Compze uses of Compze.Sql is the problem.** Compze.Sql needs 27 public
 members of three Compze sprojs, all of which copies or small moves can replace, except one process-wide registry it shares
 with the memory image state store. Compze's 12 SQL feature backends reach into Compze.Sql through InternalsVisibleTo
-grants: 77 internal members of 35 types, which would have to become a designed, published API. And Compze.Sql changes
-together with the features that use it about once a day in December 2026, each of which would become two releases.
+grants: 77 internal members of 35 types, which would have to become a designed, published API. Compze.Sql changed together
+with the features that use it about once a day in December 2026, which says more about today's boundary than about the one a
+move would draw: see "What it costs".
 
 Asked on topic
 [Extracting Compze.Sql to its own fproj](cloyt:topic?id=31d2330f652746688e33a3ff8375e053), investigated in pow
@@ -132,7 +133,17 @@ a repository with build, CI with the three database servers, publishing and the 
   moved, the interner, or Threading. Among them: cancellation through every database wait, process locks for endpoint
   hand-over, fencing the memory image's writes, schema lending to test pools, opening connections through a source.
 
-In an fproj of its own, each of the 30 would have been a release of Compze.Sql before Compze could take it.
+What the 30 were: 5 were SQLite's, which is gone now; 3 were one-offs, SQLite's removal and the interner's move. The other 22
+each gave Compze.Sql something a feature needed: cancellation, asynchronous calls, a database commit as the transaction's
+decision, process locks for endpoint hand-over and the memory image state store, and the test pools' schemas. In an fproj of
+its own, each of the 22 would have been a release of Compze.Sql before Compze could take it, the cost DbPool's, DI's and the
+type identifiers' moves accepted.
+
+**The count measures today's boundary, not the one a move draws.** Magnus, on topic
+[Move Compze.Sql out now, or keep it in Compze?](cloyt:topic?id=a1f64d4566d448f6b6b91e16204b414f), 2026-12-19, on a first
+recommendation to wait for these changes to slow: "That's circular thinking IMO. The entaglements stay because it is in the
+fproj and it stays in the fproj because of the entaglements". While Compze's internals cost nothing to use, features put
+whatever they need into Compze.Sql; a published API is what makes both sides settle.
 
 ## What would need to change
 
