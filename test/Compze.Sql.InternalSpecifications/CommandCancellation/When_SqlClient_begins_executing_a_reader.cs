@@ -1,23 +1,20 @@
 using System.Data.Common;
 using System.Globalization;
 using Compze.DependencyInjection;
-using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.Common.Connections;
 using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.XUnit;
 using Xunit;
+using Compze.Sql.InternalSpecifications.TestInfrastructure;
 using static Compze.Must.MustActions;
 
 namespace Compze.Sql.InternalSpecifications.CommandCancellation;
 
-public class When_SqlClient_begins_executing_a_reader : UniversalTestBase
+public class When_SqlClient_begins_executing_a_reader
 {
-   [PCT] public async Task cancellation_reaches_the_caller_with_its_token_even_when_the_reader_runs_in_another_UI_culture()
+   [EachSqlLayerTheory] public async Task cancellation_reaches_the_caller_with_its_token_even_when_the_reader_runs_in_another_UI_culture()
    {
-      if(TestEnv.SqlLayer != SqlLayer.MsSql) Assert.Skip("This specification interrupts SqlClient's BeginExecute event.");
+      if(EachSqlLayerTheoryAttribute.SqlLayer != SqlLayer.MsSql) Assert.Skip("This specification interrupts SqlClient's BeginExecute event.");
 
       await using var database = DomainDatabaseOnTheCurrentSqlLayer.Named(nameof(When_SqlClient_begins_executing_a_reader));
       var pool = database.Container.Resolve<IMsSqlConnectionPool>();
@@ -36,9 +33,9 @@ public class When_SqlClient_begins_executing_a_reader : UniversalTestBase
 
    ///<summary>As <see cref="ICompzeDbConnection{TCommand,TReader}"/> executes every reader: SqlClient's<br/>
    /// <see cref="DbCommand.ExecuteReaderAsync(CancellationToken)"/> rethrows its failure from a continuation of its own.</summary>
-   [PCT] public async Task cancellation_reaches_the_caller_with_its_token_when_the_reader_is_executed_through_DbCommand()
+   [EachSqlLayerTheory] public async Task cancellation_reaches_the_caller_with_its_token_when_the_reader_is_executed_through_DbCommand()
    {
-      if(TestEnv.SqlLayer != SqlLayer.MsSql) Assert.Skip("This specification interrupts SqlClient's BeginExecute event.");
+      if(EachSqlLayerTheoryAttribute.SqlLayer != SqlLayer.MsSql) Assert.Skip("This specification interrupts SqlClient's BeginExecute event.");
 
       await using var database = DomainDatabaseOnTheCurrentSqlLayer.Named(nameof(When_SqlClient_begins_executing_a_reader));
       var pool = database.Container.Resolve<IMsSqlConnectionPool>();
@@ -57,9 +54,9 @@ public class When_SqlClient_begins_executing_a_reader : UniversalTestBase
    ///<summary>Once a process has run SqlClient's continuation often, the JIT can inline it into .NET's continuation task, whose frame then threw<br/>
    /// SqlClient's failure last, as in CI run 50483514655. No specification can make the JIT do that on demand, so this one rethrows<br/>
    /// SqlClient's failure from a continuation of its own, as SqlClient's continuation does.</summary>
-   [PCT] public async Task cancellation_reaches_the_caller_with_its_token_when_a_frame_outside_SqlClient_threw_it_last()
+   [EachSqlLayerTheory] public async Task cancellation_reaches_the_caller_with_its_token_when_a_frame_outside_SqlClient_threw_it_last()
    {
-      if(TestEnv.SqlLayer != SqlLayer.MsSql) Assert.Skip("This specification interrupts SqlClient's BeginExecute event.");
+      if(EachSqlLayerTheoryAttribute.SqlLayer != SqlLayer.MsSql) Assert.Skip("This specification interrupts SqlClient's BeginExecute event.");
 
       await using var database = DomainDatabaseOnTheCurrentSqlLayer.Named(nameof(When_SqlClient_begins_executing_a_reader));
       var pool = database.Container.Resolve<IMsSqlConnectionPool>();
@@ -78,9 +75,9 @@ public class When_SqlClient_begins_executing_a_reader : UniversalTestBase
                                 CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
    }
 
-   [PCT] public async Task missing_command_text_still_reaches_a_caller_whose_token_was_cancelled_at_reader_start()
+   [EachSqlLayerTheory] public async Task missing_command_text_still_reaches_a_caller_whose_token_was_cancelled_at_reader_start()
    {
-      if(TestEnv.SqlLayer != SqlLayer.MsSql) Assert.Skip("This specification interrupts SqlClient's BeginExecute event.");
+      if(EachSqlLayerTheoryAttribute.SqlLayer != SqlLayer.MsSql) Assert.Skip("This specification interrupts SqlClient's BeginExecute event.");
 
       await using var database = DomainDatabaseOnTheCurrentSqlLayer.Named(nameof(When_SqlClient_begins_executing_a_reader));
       var pool = database.Container.Resolve<IMsSqlConnectionPool>();

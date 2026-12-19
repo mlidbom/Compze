@@ -1,14 +1,11 @@
 using System.Globalization;
 using System.Transactions;
-using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.SystemBX.TransactionsBX;
-using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.Common._internal;
-using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.XUnit;
 using static Compze.Must.MustActions;
 using System.Diagnostics;
+using Compze.Sql.InternalSpecifications.TestInfrastructure;
+using Compze.Sql.Common._private.SystemBX.TransactionsBX;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -18,7 +15,7 @@ namespace Compze.Sql.InternalSpecifications.TransactionCommit;
 /// the transaction's decision, once every other participant has prepared, and before any is told the outcome. So a participant told<br/>
 /// the transaction committed, as Compze's units of work are, acts only on what the database has committed, and a commit the database<br/>
 /// fails ends the transaction as aborted or in doubt, telling every participant, and completing it.</summary>
-public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_connection_pool : UniversalTestBase
+public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_connection_pool : IAsyncDisposable
 {
    const string DomainDatabaseName = "TransactionCommitDatabase";
 
@@ -28,17 +25,17 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
    {
       //One statement per command: Compze's PostgreSQL connections refuse a synchronous command of more than one.
       _database.ExecuteNonQuery("CREATE TABLE Written (Id INT NOT NULL PRIMARY KEY)");
-      if(TestEnv.SqlLayer != SqlLayer.PgSql) return;
+      if(EachSqlLayerTheoryAttribute.SqlLayer != SqlLayer.PgSql) return;
       _database.ExecuteNonQuery("CREATE TABLE Parent (Id INT NOT NULL PRIMARY KEY)");
       _database.ExecuteNonQuery("CREATE TABLE ChildOfNoParent (ParentId INT NOT NULL REFERENCES Parent (Id) DEFERRABLE INITIALLY DEFERRED)");
    }
 
-   protected override async Task DisposeAsyncInternal() => await _database.DisposeAsync();
+   public async ValueTask DisposeAsync() => await _database.DisposeAsync();
 
    void WriteARow() => _database.ExecuteNonQuery("INSERT INTO Written (Id) VALUES (1)");
 
    ///<summary>How many rows the table the transaction writes holds, read outside any transaction.</summary>
-   long RowsWritten() => Convert.ToInt64(TransactionScopeBX.Execute(() => _database.ExecuteScalar("SELECT COUNT(*) FROM Written"), TransactionScopeOption.Suppress), CultureInfo.InvariantCulture);
+   long RowsWritten() => Convert.ToInt64(TransactionScopeBX.SuppressAmbient(() => _database.ExecuteScalar("SELECT COUNT(*) FROM Written")), CultureInfo.InvariantCulture);
 
    ParticipantThatRecordsWhatItIsTold EnlistAParticipant(EnlistmentOptions options)
    {
@@ -55,16 +52,16 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
          readonly ParticipantThatRecordsWhatItIsTold _participant;
 
          public with_a_participant_enlisted_with_EnlistDuringPrepareRequired() =>
-            _participant = TransactionScopeBX.Execute(() =>
+            _participant = ReadCommittedTransaction.Run(() =>
             {
                var participant = EnlistAParticipant(EnlistmentOptions.EnlistDuringPrepareRequired);
                WriteARow();
                return participant;
             });
 
-         [PCT] public void the_participant_is_told_that_it_committed() => _participant.ToldOutcome.Must().Be(TransactionStatus.Committed);
+         [EachSqlLayerTheory] public void the_participant_is_told_that_it_committed() => _participant.ToldOutcome.Must().Be(TransactionStatus.Committed);
 
-         [PCT] public void the_participant_is_told_only_once_the_database_has_committed() => _participant.RowsTheDatabaseHeldWhenToldItCommitted.Must().Be(1L);
+         [EachSqlLayerTheory] public void the_participant_is_told_only_once_the_database_has_committed() => _participant.RowsTheDatabaseHeldWhenToldItCommitted.Must().Be(1L);
       }
 
       public class with_a_participant_enlisted_with_no_options : that_commits
@@ -72,16 +69,16 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
          readonly ParticipantThatRecordsWhatItIsTold _participant;
 
          public with_a_participant_enlisted_with_no_options() =>
-            _participant = TransactionScopeBX.Execute(() =>
+            _participant = ReadCommittedTransaction.Run(() =>
             {
                var participant = EnlistAParticipant(EnlistmentOptions.None);
                WriteARow();
                return participant;
             });
 
-         [PCT] public void the_participant_is_told_that_it_committed() => _participant.ToldOutcome.Must().Be(TransactionStatus.Committed);
+         [EachSqlLayerTheory] public void the_participant_is_told_that_it_committed() => _participant.ToldOutcome.Must().Be(TransactionStatus.Committed);
 
-         [PCT] public void the_participant_is_told_only_once_the_database_has_committed() => _participant.RowsTheDatabaseHeldWhenToldItCommitted.Must().Be(1L);
+         [EachSqlLayerTheory] public void the_participant_is_told_only_once_the_database_has_committed() => _participant.RowsTheDatabaseHeldWhenToldItCommitted.Must().Be(1L);
       }
    }
 
@@ -92,20 +89,20 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
       readonly Exception _thrownWriting;
 
       public that_holds_a_durable_resource_of_its_own() =>
-         _thrownWriting = Invoking(() => TransactionScopeBX.Execute(() =>
+         _thrownWriting = Invoking(() => ReadCommittedTransaction.Run(() =>
                           {
                              DurableResourceOfItsOwn.TakesPartInTheAmbientTransaction();
                              WriteARow();
                           }))
                          .Must().Throw<Exception>().Which;
 
-      [PCT] public void writing_throws_that_the_transaction_holds_a_durable_resource_already() =>
+      [EachSqlLayerTheory] public void writing_throws_that_the_transaction_holds_a_durable_resource_already() =>
          _thrownWriting.Must().Satisfy(it => it is DurableResourceAlreadyInTheTransactionException);
 
-      [PCT] public void what_it_throws_holds_the_refusal_by_dotnet_to_make_the_transaction_distributed() =>
+      [EachSqlLayerTheory] public void what_it_throws_holds_the_refusal_by_dotnet_to_make_the_transaction_distributed() =>
          _thrownWriting.InnerException.Must().Satisfy(it => it is NotSupportedException);
 
-      [PCT] public void the_database_holds_no_row_the_transaction_wrote() => RowsWritten().Must().Be(0L);
+      [EachSqlLayerTheory] public void the_database_holds_no_row_the_transaction_wrote() => RowsWritten().Must().Be(0L);
    }
 
    ///<summary>The database fails the commit, as a full disk, a lost connection or a deferred constraint can make it: each sql layer is made<br/>
@@ -117,7 +114,7 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
       TransactionStatus? _statusTheTransactionCompletedWith;
 
       public whose_commit_the_database_fails_with_a_participant_enlisted_with_EnlistDuringPrepareRequired() =>
-         _thrownCompletingTheTransaction = Invoking(() => TransactionScopeBX.Execute(() =>
+         _thrownCompletingTheTransaction = Invoking(() => ReadCommittedTransaction.Run(() =>
                                            {
                                               Transaction.Current!.TransactionCompleted += (_, completed) => _statusTheTransactionCompletedWith = completed.Transaction!.TransactionInformation.Status;
                                               _participant = EnlistAParticipant(EnlistmentOptions.EnlistDuringPrepareRequired);
@@ -126,15 +123,15 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
                                            }))
                                           .Must().Throw<Exception>().Which;
 
-      [PCT] public void completing_the_transaction_throws_that_it_aborted_or_is_in_doubt() =>
+      [EachSqlLayerTheory] public void completing_the_transaction_throws_that_it_aborted_or_is_in_doubt() =>
          _thrownCompletingTheTransaction.Must().Satisfy(it => it is TransactionAbortedException or TransactionInDoubtException);
 
-      [PCT] public void the_database_holds_no_row_the_transaction_wrote() => RowsWritten().Must().Be(0L);
+      [EachSqlLayerTheory] public void the_database_holds_no_row_the_transaction_wrote() => RowsWritten().Must().Be(0L);
 
-      [PCT] public void the_participant_is_told_that_the_transaction_aborted_or_is_in_doubt() =>
+      [EachSqlLayerTheory] public void the_participant_is_told_that_the_transaction_aborted_or_is_in_doubt() =>
          _participant!.ToldOutcome.Must().Satisfy(it => it is TransactionStatus.Aborted or TransactionStatus.InDoubt);
 
-      [PCT] public void the_transaction_completes_aborted_or_in_doubt() =>
+      [EachSqlLayerTheory] public void the_transaction_completes_aborted_or_in_doubt() =>
          _statusTheTransactionCompletedWith.Must().Satisfy(it => it is TransactionStatus.Aborted or TransactionStatus.InDoubt);
 
       ///<summary>Has the database fail to commit the ambient transaction, which has written through the connection.</summary>
@@ -142,7 +139,7 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
       /// which rolls its transaction back.</remarks>
       void MakeTheDatabaseFailTheCommit()
       {
-         switch(TestEnv.SqlLayer)
+         switch(EachSqlLayerTheoryAttribute.SqlLayer)
          {
             case SqlLayer.PgSql:
                _database.ExecuteNonQuery("INSERT INTO ChildOfNoParent (ParentId) VALUES (1)");
@@ -154,7 +151,7 @@ public class A_transaction_that_writes_through_a_connection_from_the_sql_layers_
                KillTheTransactionsSession(_database.ExecuteScalar("SELECT @@SPID"));
                break;
             default:
-               throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.");
+               throw new UnreachableException($"{EachSqlLayerTheoryAttribute.SqlLayer} is not a {nameof(SqlLayer)}.");
          }
 
          void KillTheTransactionsSession(object? sessionId) => TransactionScopeBX.SuppressAmbient(() => _database.ExecuteNonQuery($"KILL {sessionId}"));

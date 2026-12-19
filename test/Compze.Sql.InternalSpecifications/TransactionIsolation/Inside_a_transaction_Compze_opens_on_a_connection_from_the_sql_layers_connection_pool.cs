@@ -1,21 +1,17 @@
 using Compze.DependencyInjection;
-using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.SystemBX.TransactionsBX;
-using Compze.Internals.Testing;
 using Compze.Must;
-using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.XUnit;
 using System.Diagnostics;
 using Compze.Sql.MicrosoftSql.Connections;
 using Compze.Sql.MySql.Connections;
 using Compze.Sql.PostgreSql.Connections;
+using Compze.Sql.InternalSpecifications.TestInfrastructure;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Sql.InternalSpecifications.TransactionIsolation;
 
-///<summary>Asks each sql layer's server what isolation level it runs Compze's transactions at. Every transaction Compze opens,<br/>
-/// through <see cref="TransactionScopeBX"/>, asks for read committed, and the connection the sql layer's connection pool gives out<br/>
+///<summary>Asks each sql layer's server what isolation level it runs Compze's transactions at. Every transaction Compze opens, as<br/>
+/// <see cref="ReadCommittedTransaction"/> opens it, asks for read committed, and the connection the sql layer's connection pool gives out<br/>
 /// inside it must run it at that level: SQL Server, PostgreSQL and MySQL each report read committed for it.</summary>
 ///<remarks>A provider can run the transaction at another level without anything else failing, and a wrong isolation level breaks<br/>
 /// things in ways hard to trace to it: MySqlConnector's XA transactions, which Compze used until <c>CompzeMySqlConnectionSettings</c><br/>
@@ -25,7 +21,7 @@ namespace Compze.Sql.InternalSpecifications.TransactionIsolation;
 /// <c>sys.dm_exec_sessions</c>, PostgreSQL for its <c>transaction_isolation</c> setting, and MySQL for the isolation level of the<br/>
 /// transaction <c>performance_schema.events_transactions_current</c> has active on the connection's thread, which is the current<br/>
 /// transaction's own level, where <c>@@transaction_isolation</c> is only the session's default.</remarks>
-public class Inside_a_transaction_Compze_opens_on_a_connection_from_the_sql_layers_connection_pool : UniversalTestBase
+public class Inside_a_transaction_Compze_opens_on_a_connection_from_the_sql_layers_connection_pool : IAsyncDisposable
 {
    const string DomainDatabaseName = "IsolationLevelDatabase";
    const string ReadCommitted = "READ COMMITTED";
@@ -58,17 +54,17 @@ public class Inside_a_transaction_Compze_opens_on_a_connection_from_the_sql_laye
 
    readonly DomainDatabaseOnTheCurrentSqlLayer _database = DomainDatabaseOnTheCurrentSqlLayer.Named(DomainDatabaseName);
 
-   protected override async Task DisposeAsyncInternal() => await _database.DisposeAsync();
+   public async ValueTask DisposeAsync() => await _database.DisposeAsync();
 
-   [PCT] public void the_server_reports_that_it_runs_the_transaction_at_read_committed() =>
+   [EachSqlLayerTheory] public void the_server_reports_that_it_runs_the_transaction_at_read_committed() =>
       TheIsolationLevelTheServerReportsForTheTransaction().Must().Be(ReadCommitted);
 
    string? TheIsolationLevelTheServerReportsForTheTransaction() =>
-      TransactionScopeBX.Execute(() => (string?)(TestEnv.SqlLayer switch
+      ReadCommittedTransaction.Run(() => (string?)(EachSqlLayerTheoryAttribute.SqlLayer switch
       {
          SqlLayer.MsSql => _database.Container.Resolve<IMsSqlConnectionPool>().ExecuteScalar(MsSqlTheSessionsIsolationLevel),
          SqlLayer.MySql => _database.Container.Resolve<IMySqlConnectionPool>().ExecuteScalar(MySqlTheActiveTransactionsIsolationLevel),
          SqlLayer.PgSql => _database.Container.Resolve<IPgSqlConnectionPool>().ExecuteScalar(PgSqlTheTransactionsIsolationLevel),
-         _ => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
+         _ => throw new UnreachableException($"{EachSqlLayerTheoryAttribute.SqlLayer} is not a {nameof(SqlLayer)}.")
       }));
 }

@@ -1,13 +1,11 @@
 using Compze.Sql.InternalSpecifications.ThreadingBX.Async;
 using Compze.Sql.Common._private.SystemBX.ThreadingBX.Async;
-using Compze.Threading.Tasks;
 using Compze.Must;
-using Compze.Tests.Infrastructure.Threading;
 using Compze.Threading;
 using Compze.Threading.Testing;
-using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
 using Compze.xUnitBDD;
 using Xunit;
+using Compze.Sql.InternalSpecifications.TestInfrastructure;
 
 namespace Compze.Sql.InternalSpecifications.WithEveryThreadPoolThreadHeld;
 
@@ -18,9 +16,13 @@ public class A_throw_on_reentrancy_async_lock
    {
       var asyncLock = IThrowOnReentrancyAsyncLock.WithDefaultTimeout();
       var inside = IThreadGate.NewClosed(WaitTimeout.Seconds(15));
-      var holder = Task.RunOnDedicatedThreadAsync(() => asyncLock.Locked(inside.AwaitPassThrough));
+      var holder = new CallOnAThreadOfItsOwn<bool>(() =>
+      {
+         asyncLock.Locked(inside.AwaitPassThrough);
+         return true;
+      });
       inside.AwaitQueueLengthEqualTo(1);
       try { return ABlockedCaller.CompletesAfter(() => asyncLock.Locked(() => 42), () => inside.Open()); }
-      finally { holder.WaitUnwrappingException(); }
+      finally { holder.AwaitOutcome(); }
    }).Must().Be(42);
 }

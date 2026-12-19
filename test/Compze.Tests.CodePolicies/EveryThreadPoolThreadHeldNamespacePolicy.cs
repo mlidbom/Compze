@@ -13,7 +13,8 @@ namespace Compze.Tests.CodePolicies;
 /// without archaeology". It also holds the few specifications that hold the pool for another purpose, which its README lists too,<br/>
 /// such as to keep a listener from accepting.</summary>
 ///<remarks>How: it reads the compiled IL of the test projects. A specification holds the pool when its body, or what it calls in the test<br/>
-/// projects, lambdas and local functions included, calls <see cref="EveryThreadPoolThreadHeld"/>.</remarks>
+/// projects, lambdas and local functions included, calls <see cref="EveryThreadPoolThreadHeld"/>, or a test project's own copy of it, a<br/>
+/// type of the same name: Compze.Sql.InternalSpecifications has one, so as to use nothing of Compze's test infrastructure.</remarks>
 public static class EveryThreadPoolThreadHeldNamespacePolicy
 {
    const string NamespaceOfThePoolHeldSpecifications = "WithEveryThreadPoolThreadHeld";
@@ -43,7 +44,13 @@ public static class EveryThreadPoolThreadHeldNamespacePolicy
    static bool IsInTheNamespaceOfThePoolHeldSpecifications(Type type) =>
       type.Namespace == $"{type.Assembly.GetName().Name}.{NamespaceOfThePoolHeldSpecifications}";
 
-   static bool IsAMemberOfEveryThreadPoolThreadHeld(MethodBase method) => method.DeclaringType == typeof(EveryThreadPoolThreadHeld);
+   static bool IsAMemberOfEveryThreadPoolThreadHeld(MethodBase method) => method.DeclaringType is {} type && IsEveryThreadPoolThreadHeld(type);
+
+   static bool IsEveryThreadPoolThreadHeld(Type type) => type.Name == nameof(EveryThreadPoolThreadHeld);
+
+   ///<summary>Whether <paramref name="type"/> is <see cref="EveryThreadPoolThreadHeld"/>, a copy of it, or a type nested in either, whose methods<br/>
+   /// hold the pool for the specifications rather than being specifications themselves.</summary>
+   static bool IsPartOfEveryThreadPoolThreadHeld(Type type) => IsEveryThreadPoolThreadHeld(type) || type.DeclaringType is {} declaringType && IsPartOfEveryThreadPoolThreadHeld(declaringType);
 
    ///<summary>Whether <paramref name="method"/> is a fact or a theory of xUnit, by an attribute derived from its <c>FactAttribute</c>, which<br/>
    /// the test projects of xUnit 2 and of xUnit 3 each have of their own.</summary>
@@ -54,13 +61,14 @@ public static class EveryThreadPoolThreadHeldNamespacePolicy
    const BindingFlags DeclaredByTheType = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
    ///<summary>Every method and constructor declared by the types of the test projects that <paramref name="isIncluded"/>, but<br/>
-   /// Compze.Tests.Infrastructure's, which declares <see cref="EveryThreadPoolThreadHeld"/>.</summary>
+   /// Compze.Tests.Infrastructure's, which declares <see cref="EveryThreadPoolThreadHeld"/>, and those of a test project's own copy of it.</summary>
    static IEnumerable<MethodBase> MethodsOfTheTestProjects(Func<Type, bool> isIncluded)
    {
       CompzeAssemblyLoader.EnsureAllCompzeAssembliesAreLoaded();
       return AppDomain.CurrentDomain.AllCompzeAssemblies()
                       .Where(IsATestProjectThatMayHoldThePool)
                       .SelectMany(assembly => assembly.GetTypes())
+                      .Where(type => !IsPartOfEveryThreadPoolThreadHeld(type))
                       .Where(isIncluded)
                       .SelectMany(type => type.GetMethods(DeclaredByTheType).Concat<MethodBase>(type.GetConstructors(DeclaredByTheType)));
    }

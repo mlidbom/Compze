@@ -1,14 +1,13 @@
 using Compze.Threading.Tasks;
 using System.Globalization;
 using System.Transactions;
-using Compze.Internals.SystemBX.TransactionsBX;
 using Compze.Must;
-using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.XUnit;
 using Compze.Threading;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Threading.Testing;
 using Compze.xUnitMatrix;
+using Compze.Sql.InternalSpecifications.TestInfrastructure;
+using Compze.Sql.Common._private.SystemBX.TransactionsBX;
+using Xunit;
 
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
@@ -22,7 +21,7 @@ namespace Compze.Sql.InternalSpecifications.TransactionCommit;
 /// the connection before SqlClient's handler had run, the next transaction on the same physical connection failed to commit: "The<br/>
 /// requested operation cannot be completed because the connection has been broken." SqlClient's diagnostic events start the second<br/>
 /// transaction at that moment: inside the first transaction's close of its connection, once the physical connection is back in the pool.</remarks>
-public class A_transaction_on_the_connection_another_transactions_completion_returned_to_the_pool : UniversalTestBase
+public class A_transaction_on_the_connection_another_transactions_completion_returned_to_the_pool : IAsyncLifetime
 {
    const string DomainDatabaseName = "ConnectionReturnedAsATransactionCompletes";
    const string TheFirstTransactionsCommand = "-- the first transaction's command";
@@ -33,7 +32,7 @@ public class A_transaction_on_the_connection_another_transactions_completion_ret
    object? _secondTransactionsSession;
    Exception? _secondTransactionsFailure;
 
-   protected override async Task InitializeAsyncInternal()
+   public async ValueTask InitializeAsync()
    {
       _database.ExecuteNonQuery("CREATE TABLE Written (Id INT NOT NULL PRIMARY KEY)");
       var theSecondTransactionHasItsConnection = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "theSecondTransactionHasItsConnection");
@@ -42,7 +41,7 @@ public class A_transaction_on_the_connection_another_transactions_completion_ret
 
       using(new WhenSqlClientHasClosedTheConnectionThatRan(TheFirstTransactionsCommand, () =>
             {
-               secondTransaction = Task.RunOnDedicatedThreadAsync(() => TransactionScopeBX.Execute(() =>
+               secondTransaction = Task.RunOnDedicatedThreadAsync(() => ReadCommittedTransaction.Run(() =>
                {
                   _secondTransactionsSession = _database.ExecuteScalar("SELECT @@SPID");
                   theSecondTransactionHasItsConnection.Open();
@@ -52,23 +51,23 @@ public class A_transaction_on_the_connection_another_transactions_completion_ret
                theSecondTransactionHasItsConnection.AwaitPassThrough();
             }))
       {
-         _firstTransactionsSession = TransactionScopeBX.Execute(() => _database.ExecuteScalar($"SELECT @@SPID {TheFirstTransactionsCommand}"));
+         _firstTransactionsSession = ReadCommittedTransaction.Run(() => _database.ExecuteScalar($"SELECT @@SPID {TheFirstTransactionsCommand}"));
          theFirstTransactionHasCompleted.Open();
          await secondTransaction.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
          _secondTransactionsFailure = secondTransaction.Exception;
       }
    }
 
-   protected override async Task DisposeAsyncInternal() => await _database.DisposeAsync();
+   public async ValueTask DisposeAsync() => await _database.DisposeAsync();
 
-   long RowsWritten() => Convert.ToInt64(TransactionScopeBX.Execute(() => _database.ExecuteScalar("SELECT COUNT(*) FROM Written"), TransactionScopeOption.Suppress), CultureInfo.InvariantCulture);
+   long RowsWritten() => Convert.ToInt64(TransactionScopeBX.SuppressAmbient(() => _database.ExecuteScalar("SELECT COUNT(*) FROM Written")), CultureInfo.InvariantCulture);
 
-   [PCT, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql], SqlClientsEventsStartTheSecondTransaction)]
+   [EachSqlLayerTheory, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql], SqlClientsEventsStartTheSecondTransaction)]
    public void it_runs_on_the_same_session_as_the_other_transaction() => _secondTransactionsSession.Must().Be(_firstTransactionsSession);
 
-   [PCT, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql], SqlClientsEventsStartTheSecondTransaction)]
+   [EachSqlLayerTheory, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql], SqlClientsEventsStartTheSecondTransaction)]
    public void it_commits() => _secondTransactionsFailure.Must().BeNull();
 
-   [PCT, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql], SqlClientsEventsStartTheSecondTransaction)]
+   [EachSqlLayerTheory, Skip<SqlLayer>([SqlLayer.MySql, SqlLayer.PgSql], SqlClientsEventsStartTheSecondTransaction)]
    public void what_it_wrote_is_in_the_database() => RowsWritten().Must().Be(1L);
 }

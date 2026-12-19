@@ -2,7 +2,6 @@ using Compze.Threading.Tasks;
 using Compze.Contracts.Exceptions;
 using Compze.Sql.Common._private.SystemBX.ThreadingBX.Async;
 using Compze.Must;
-using Compze.Tests.Infrastructure;
 using Compze.Threading;
 using Compze.Threading.Testing;
 using Compze.xUnitBDD;
@@ -12,7 +11,7 @@ using static Compze.Must.MustActions;
 namespace Compze.Sql.InternalSpecifications.ThreadingBX.Async;
 
 [Collection(nameof(NonParallelCollection))]
-public class ThrowOnReentrancyAsyncLock_specification : UniversalTestBase
+public class ThrowOnReentrancyAsyncLock_specification
 {
    public class When_a_waiter_cancels : ThrowOnReentrancyAsyncLock_specification
    {

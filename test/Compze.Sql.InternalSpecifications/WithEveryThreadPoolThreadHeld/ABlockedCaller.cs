@@ -1,6 +1,5 @@
-using Compze.Threading.Tasks;
-using Compze.Internals.SystemBX.ThreadingBX.TasksBX;
 using Compze.Must;
+using Compze.Sql.InternalSpecifications.TestInfrastructure;
 
 namespace Compze.Sql.InternalSpecifications.WithEveryThreadPoolThreadHeld;
 
@@ -9,18 +8,12 @@ static class ABlockedCaller
 {
    internal static TResult CompletesAfter<TResult>(Func<TResult> operation, Action releaseHolder)
    {
-      var starting = new TaskCompletionSource<Thread>(TaskCreationOptions.RunContinuationsAsynchronously);
-      var result = Task.RunOnDedicatedThreadAsync(() =>
-      {
-         starting.SetResult(Thread.CurrentThread);
-         return operation();
-      });
+      var caller = new CallOnAThreadOfItsOwn<TResult>(operation);
       try
       {
-         var caller = starting.Task.ResultUnwrappingException();
-         SpinWait.SpinUntil(() => caller.ThreadState.HasFlag(ThreadState.WaitSleepJoin), TimeSpan.FromSeconds(5)).Must().BeTrue();
+         SpinWait.SpinUntil(() => caller.IsBlocked, TimeSpan.FromSeconds(5)).Must().BeTrue();
       }
       finally { releaseHolder(); }
-      return result.ResultUnwrappingException();
+      return caller.AwaitOutcome();
    }
 }

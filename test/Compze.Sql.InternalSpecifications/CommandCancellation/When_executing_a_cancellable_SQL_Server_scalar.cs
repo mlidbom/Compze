@@ -1,25 +1,22 @@
 using Compze.DependencyInjection;
-using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.MicrosoftSql.Commands;
 using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.XUnit;
 using Microsoft.Data.SqlClient;
 using Xunit;
+using Compze.Sql.InternalSpecifications.TestInfrastructure;
 using static Compze.Must.MustActions;
 
 namespace Compze.Sql.InternalSpecifications.CommandCancellation;
 
-public class When_executing_a_cancellable_SQL_Server_scalar : UniversalTestBase
+public class When_executing_a_cancellable_SQL_Server_scalar
 {
    public When_executing_a_cancellable_SQL_Server_scalar()
    {
-      if(TestEnv.SqlLayer != SqlLayer.MsSql) Assert.Skip("This specification exercises SqlClient.");
+      if(EachSqlLayerTheoryAttribute.SqlLayer != SqlLayer.MsSql) Assert.Skip("This specification exercises SqlClient.");
    }
 
-   [PCT] public async Task cancellation_at_execution_start_interrupts_the_batch()
+   [EachSqlLayerTheory] public async Task cancellation_at_execution_start_interrupts_the_batch()
    {
       using var cancellation = new CancellationTokenSource();
       (await InvokingAsync(Run).Must().ThrowAsync<OperationCanceledException>()).Which.CancellationToken.Must().Be(cancellation.Token);
@@ -32,7 +29,7 @@ public class When_executing_a_cancellable_SQL_Server_scalar : UniversalTestBase
       }, cancellation.Token);
    }
 
-   [PCT] public async Task scalar_distinguishes_no_rows_from_SQL_NULL_and_the_command_can_be_reused()
+   [EachSqlLayerTheory] public async Task scalar_distinguishes_no_rows_from_SQL_NULL_and_the_command_can_be_reused()
    {
       using var cancellation = new CancellationTokenSource();
       var value = await WithCommand(async command =>

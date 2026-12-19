@@ -1,34 +1,27 @@
 using Compze.DependencyInjection;
-using Compze.Internals.Testing;
 using Compze.Must;
 using Compze.Sql.Common.Commands;
 using Compze.Sql.MySql.Connections;
-using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.Matrix;
-using Compze.Tests.Infrastructure.Sql;
-using Compze.Tests.Infrastructure.XUnit;
 using MySqlConnector;
 using Xunit;
+using Compze.Sql.InternalSpecifications.TestInfrastructure;
 using static Compze.Must.MustActions;
 
 namespace Compze.Sql.InternalSpecifications.CommandCancellation;
 
-public class When_MySql_interrupts_a_command_while_its_reader_is_consuming_results : UniversalTestBase
+public class When_MySql_interrupts_a_command_while_its_reader_is_consuming_results
 {
-   protected override Task InitializeAsyncInternal()
-   {
-      Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.MySql, "This specification interrupts a MySqlConnector reader.");
-      return Task.CompletedTask;
-   }
+   public When_MySql_interrupts_a_command_while_its_reader_is_consuming_results() =>
+      Assert.SkipUnless(EachSqlLayerTheoryAttribute.SqlLayer == SqlLayer.MySql, "This specification interrupts a MySqlConnector reader.");
 
-   [PCT] public async Task the_cancellation_exception_carries_the_callers_token()
+   [EachSqlLayerTheory] public async Task the_cancellation_exception_carries_the_callers_token()
    {
       using var cancellation = new CancellationTokenSource();
       var interrupted = await InvokingAsync(() => InterruptTheNextResultAsync(cancellation, cancellation.Token)).Must().ThrowAsync<OperationCanceledException>();
       interrupted.Which.CancellationToken.Must().Be(cancellation.Token);
    }
 
-   [PCT] public async Task the_server_error_reaches_a_caller_whose_token_is_still_live()
+   [EachSqlLayerTheory] public async Task the_server_error_reaches_a_caller_whose_token_is_still_live()
    {
       using var interruption = new CancellationTokenSource();
       using var caller = new CancellationTokenSource();
@@ -41,7 +34,7 @@ public class When_MySql_interrupts_a_command_while_its_reader_is_consuming_resul
       await using var database = DomainDatabaseOnTheCurrentSqlLayer.Named(nameof(When_MySql_interrupts_a_command_while_its_reader_is_consuming_results));
       var pool = database.Container.Resolve<IMySqlConnectionPool>();
       const string firstResult = "SELECT 1";
-      await using var blocked = await ServerDatabaseCommandBlocker.HoldAsync(database.ReservedDatabase, sql => sql == firstResult, afterMatchedSql: true);
+      await using var blocked = await MySqlCommandBlocker.HoldAsync(database.ReservedDatabase, sql => sql == firstResult);
       var reading = pool.UseCommandAsync(async command =>
       {
          command.SetCommandText(firstResult);
@@ -56,7 +49,7 @@ public class When_MySql_interrupts_a_command_while_its_reader_is_consuming_resul
       await reading;
    }
 
-   [PCT] public async Task an_unrelated_server_error_still_reaches_a_caller_whose_token_is_cancelled()
+   [EachSqlLayerTheory] public async Task an_unrelated_server_error_still_reaches_a_caller_whose_token_is_cancelled()
    {
       await using var database = DomainDatabaseOnTheCurrentSqlLayer.Named(nameof(When_MySql_interrupts_a_command_while_its_reader_is_consuming_results));
       var pool = database.Container.Resolve<IMySqlConnectionPool>();

@@ -1,22 +1,19 @@
 using System.Data;
 using Compze.DependencyInjection;
-using Compze.Internals.Testing;
-using Compze.Tests.Infrastructure.Matrix;
 using Compze.Must;
 using Compze.Sql.MicrosoftSql.Connections;
-using Compze.Tests.Infrastructure;
-using Compze.Tests.Infrastructure.XUnit;
 using Microsoft.Data.SqlClient.Server;
 using Xunit;
+using Compze.Sql.InternalSpecifications.TestInfrastructure;
 using static Compze.Must.MustActions;
 
 namespace Compze.Sql.InternalSpecifications.CommandCancellation;
 
-public class When_SqlClient_is_writing_a_command_that_has_not_been_sent : UniversalTestBase
+public class When_SqlClient_is_writing_a_command_that_has_not_been_sent
 {
-   [PCT] public async Task cancellation_reaches_the_caller_with_the_token_that_interrupted_the_write()
+   [EachSqlLayerTheory] public async Task cancellation_reaches_the_caller_with_the_token_that_interrupted_the_write()
    {
-      if(TestEnv.SqlLayer != SqlLayer.MsSql) Assert.Skip("The first-packet flush is specific to SqlClient.");
+      if(EachSqlLayerTheoryAttribute.SqlLayer != SqlLayer.MsSql) Assert.Skip("The first-packet flush is specific to SqlClient.");
 
       await using var database = DomainDatabaseOnTheCurrentSqlLayer.Named(nameof(When_SqlClient_is_writing_a_command_that_has_not_been_sent));
       var pool = database.Container.Resolve<IMsSqlConnectionPool>();
@@ -50,9 +47,9 @@ public class When_SqlClient_is_writing_a_command_that_has_not_been_sent : Univer
       }
    }
 
-   [PCT] public async Task an_unrelated_invalid_operation_still_reaches_a_caller_whose_token_is_cancelled()
+   [EachSqlLayerTheory] public async Task an_unrelated_invalid_operation_still_reaches_a_caller_whose_token_is_cancelled()
    {
-      if(TestEnv.SqlLayer != SqlLayer.MsSql) Assert.Skip("The first-packet flush is specific to SqlClient.");
+      if(EachSqlLayerTheoryAttribute.SqlLayer != SqlLayer.MsSql) Assert.Skip("The first-packet flush is specific to SqlClient.");
 
       await using var database = DomainDatabaseOnTheCurrentSqlLayer.Named(nameof(When_SqlClient_is_writing_a_command_that_has_not_been_sent));
       var pool = database.Container.Resolve<IMsSqlConnectionPool>();

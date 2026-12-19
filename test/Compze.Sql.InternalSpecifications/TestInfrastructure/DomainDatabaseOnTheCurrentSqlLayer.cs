@@ -1,21 +1,26 @@
+using System.Diagnostics;
 using Compze.DbPool;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Tests.Infrastructure.Matrix;
-using Compze.Internals.Testing;
-using Compze.Sql.MicrosoftSql.Wiring;
-using Compze.Sql.MySql.Wiring;
-using Compze.Sql.PostgreSql.Wiring;
-using System.Diagnostics;
+using Compze.DependencyInjection.Autofac;
+using Compze.DependencyInjection.Microsoft;
 using Compze.Sql.Common.ProcessLocks;
 using Compze.Sql.MicrosoftSql.Connections;
+using Compze.Sql.MicrosoftSql.Testing;
+using Compze.Sql.MicrosoftSql.Wiring;
 using Compze.Sql.MySql.Connections;
+using Compze.Sql.MySql.Testing;
+using Compze.Sql.MySql.Wiring;
 using Compze.Sql.PostgreSql.Connections;
+using Compze.Sql.PostgreSql.Testing;
+using Compze.Sql.PostgreSql.Wiring;
 
-namespace Compze.Sql.InternalSpecifications;
+namespace Compze.Sql.InternalSpecifications.TestInfrastructure;
 
 ///<summary>A domain database on the sql layer the current test runs on, in a container of its own: what a specification needs to run<br/>
 /// the same SQL on every sql layer, through the layer's connection pool, or to resolve the pool and ask in the layer's own words.</summary>
+///<remarks>The database is a test database the sql layer's testing package reserves from a DbPool: <see cref="MsSqlTestDatabasesRegistrar"/>,<br/>
+/// <see cref="MySqlTestDatabasesRegistrar"/> or <see cref="PgSqlTestDatabasesRegistrar"/>.</remarks>
 sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
 {
    readonly string _databaseName;
@@ -35,25 +40,31 @@ sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
 
    static DomainDatabaseOnTheCurrentSqlLayer Named(string databaseName, bool withItsProcessLocks)
    {
-      var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
-      _ = TestEnv.SqlLayer switch
+      var builder = NewContainerBuilder();
+      _ = EachSqlLayerTheoryAttribute.SqlLayer switch
       {
-         SqlLayer.MsSql => builder.Registrar.MsSqlDomainDatabase(databaseName),
-         SqlLayer.MySql => builder.Registrar.MySqlDomainDatabase(databaseName),
-         SqlLayer.PgSql => builder.Registrar.PgSqlDomainDatabase(databaseName),
-         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
+         SqlLayer.MsSql => builder.Registrar.MsSqlTestDatabases().MsSqlDomainDatabase(databaseName),
+         SqlLayer.MySql => builder.Registrar.MySqlTestDatabases().MySqlDomainDatabase(databaseName),
+         SqlLayer.PgSql => builder.Registrar.PgSqlTestDatabases().PgSqlDomainDatabase(databaseName),
+         _              => throw new UnreachableException($"{EachSqlLayerTheoryAttribute.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
       if(withItsProcessLocks)
-         _ = TestEnv.SqlLayer switch
+         _ = EachSqlLayerTheoryAttribute.SqlLayer switch
          {
             SqlLayer.MsSql => builder.Registrar.MsSqlDatabaseProcessLocks(),
             SqlLayer.MySql => builder.Registrar.MySqlDatabaseProcessLocks(),
             SqlLayer.PgSql => builder.Registrar.PgSqlDatabaseProcessLocks(),
-            _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
+            _              => throw new UnreachableException($"{EachSqlLayerTheoryAttribute.SqlLayer} is not a {nameof(SqlLayer)}.")
          };
       return new DomainDatabaseOnTheCurrentSqlLayer(builder.Build(), databaseName);
    }
+
+   static IContainerBuilder NewContainerBuilder() => EachSqlLayerTheoryAttribute.Container switch
+   {
+      TestInfrastructure.Container.Microsoft => new MicrosoftContainerBuilder(),
+      TestInfrastructure.Container.Autofac   => new AutofacContainerBuilder(),
+      _                                      => throw new UnreachableException($"{EachSqlLayerTheoryAttribute.Container} is not a {nameof(TestInfrastructure.Container)}.")
+   };
 
    ///<summary>The container holding the database, which resolves the sql layer's connection pool, such as <see cref="IPgSqlConnectionPool"/>.</summary>
    internal IDependencyInjectionContainer Container { get; }
@@ -70,22 +81,22 @@ sealed class DomainDatabaseOnTheCurrentSqlLayer : IAsyncDisposable
 
    ///<summary>Runs <paramref name="commandText"/> on a connection from the sql layer's connection pool: the ambient transaction's, if there is one.</summary>
    internal int ExecuteNonQuery(string commandText) =>
-      TestEnv.SqlLayer switch
+      EachSqlLayerTheoryAttribute.SqlLayer switch
       {
          SqlLayer.MsSql => Container.Resolve<IMsSqlConnectionPool>().ExecuteNonQuery(commandText),
          SqlLayer.MySql => Container.Resolve<IMySqlConnectionPool>().ExecuteNonQuery(commandText),
          SqlLayer.PgSql => Container.Resolve<IPgSqlConnectionPool>().ExecuteNonQuery(commandText),
-         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
+         _              => throw new UnreachableException($"{EachSqlLayerTheoryAttribute.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
 
    ///<summary>As <see cref="ExecuteNonQuery"/>, returning the first column of the first row.</summary>
    internal object? ExecuteScalar(string commandText) =>
-      TestEnv.SqlLayer switch
+      EachSqlLayerTheoryAttribute.SqlLayer switch
       {
          SqlLayer.MsSql => Container.Resolve<IMsSqlConnectionPool>().ExecuteScalar(commandText),
          SqlLayer.MySql => Container.Resolve<IMySqlConnectionPool>().ExecuteScalar(commandText),
          SqlLayer.PgSql => Container.Resolve<IPgSqlConnectionPool>().ExecuteScalar(commandText),
-         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
+         _              => throw new UnreachableException($"{EachSqlLayerTheoryAttribute.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
 
    public ValueTask DisposeAsync() => Container.DisposeAsync();
