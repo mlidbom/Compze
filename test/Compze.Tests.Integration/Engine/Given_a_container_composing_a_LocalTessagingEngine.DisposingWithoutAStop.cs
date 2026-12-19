@@ -60,6 +60,29 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          _componentCreatedBeforeTheEngine.IsDisposed.Must().BeTrue();
    }
 
+   public class when_the_container_is_disposed_after_publishing_but_before_commit : Given_a_container_composing_a_LocalTessagingEngine
+   {
+      bool _cleanupRan;
+      InvalidOperationException _failureAfterCommit = null!;
+
+      public when_the_container_is_disposed_after_publishing_but_before_commit() => ComposeContainerWithEngine(_ => {});
+
+      protected override async Task InitializeAsyncInternal()
+      {
+         _failureAfterCommit = (await InvokingAsync(() => Container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+         {
+            await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new MyNumberedTevent(1));
+            unitOfWork.OnCompleted(() => _cleanupRan = true);
+            (await InvokingAsync(DisposeTheContainerAsync).Must().ThrowAsync<InvalidOperationException>()).Which.Message.Must().Contain("was disposed before it had stopped");
+         })).Must().ThrowAsync<InvalidOperationException>()).Which;
+      }
+
+      [PCT] public void the_unit_of_work_reports_the_committed_tevent_that_can_no_longer_be_observed() =>
+         _failureAfterCommit.Message.Must().Contain("no observer will observe").Contain(nameof(MyNumberedTevent));
+
+      [PCT] public void cleanup_registered_after_publishing_still_runs() => _cleanupRan.Must().BeTrue();
+   }
+
    public class when_an_idle_engine_has_not_stopped : Given_a_container_composing_a_LocalTessagingEngine
    {
       public when_an_idle_engine_has_not_stopped()

@@ -4,6 +4,11 @@ All notable changes to Compze.Tessaging.Hosting.Testing will be documented in th
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.72.0-alpha
+
+- Requires Compze.DependencyInjection 0.69.2-alpha, up from 0.69.1-alpha, so a synchronous scope can finish
+  after its container closes.
+
 ## 0.71.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

@@ -10,21 +10,21 @@ namespace Compze.UnitOfWork;
 /// identity is the unit of work's identity.</remarks>
 public sealed class UnitOfWorkId : IEquatable<UnitOfWorkId>
 {
-   readonly string _value;
+   internal string TransactionIdentifier { get; }
 
-   internal UnitOfWorkId(Transaction transaction) => _value = transaction.TransactionInformation.LocalIdentifier;
+   internal UnitOfWorkId(Transaction transaction) => TransactionIdentifier = transaction.TransactionInformation.LocalIdentifier;
 
    ///<summary>The unit of work of the ambient transaction, the one the calling code runs in; null when there is no ambient transaction.</summary>
    internal static UnitOfWorkId? OfTheAmbientTransaction() => Transaction.Current is {} ambientTransaction ? new UnitOfWorkId(ambientTransaction) : null;
 
    ///<summary>True when <paramref name="other"/> identifies the same unit of work.</summary>
-   public bool Equals(UnitOfWorkId? other) => other is not null && _value == other._value;
+   public bool Equals(UnitOfWorkId? other) => other is not null && TransactionIdentifier == other.TransactionIdentifier;
    ///<summary>True when <paramref name="obj"/> is a <see cref="UnitOfWorkId"/> that identifies the same unit of work.</summary>
    public override bool Equals(object? obj) => obj is UnitOfWorkId other && Equals(other);
    ///<inheritdoc/>
-   public override int GetHashCode() => _value.GetHashCodeOrdinal();
+   public override int GetHashCode() => TransactionIdentifier.GetHashCodeOrdinal();
    ///<summary>The transaction's <see cref="TransactionInformation.LocalIdentifier"/>.</summary>
-   public override string ToString() => _value;
+   public override string ToString() => TransactionIdentifier;
 
    ///<summary>True when both identify the same unit of work, or both are null.</summary>
    public static bool operator ==(UnitOfWorkId? left, UnitOfWorkId? right) => Equals(left, right);

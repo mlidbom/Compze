@@ -40,6 +40,20 @@ public class When_executing_a_unit_of_work
    }
 
    [DependencyInjectionContainerMatrix]
+   public void disposing_the_container_on_commit_does_not_make_a_committed_unit_of_work_throw()
+   {
+      using var container = CreateContainer();
+
+      var result = container.ExecuteUnitOfWork(unitOfWork =>
+      {
+         unitOfWork.OnCommittedSuccessfully(container.Dispose);
+         return "committed";
+      });
+
+      result.Must().Be("committed");
+   }
+
+   [DependencyInjectionContainerMatrix]
    public void an_OnCommittedSuccessfully_action_never_runs_when_the_unit_of_work_rolls_back()
    {
       using var container = CreateContainer();

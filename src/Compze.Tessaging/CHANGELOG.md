@@ -4,6 +4,19 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.72.0-alpha
+
+- Disposing a running engine while a prepared write commits could leave its SQL connection open. For a transaction
+  begun by a Compze unit of work, the engine now lets cleanup finish before reporting the committed tevent that
+  observers can no longer receive. Applications must still call `ILocalTessagingEngine.StopAsync` before disposal.
+- Requires Compze.DependencyInjection 0.69.2-alpha, up from 0.69.1-alpha, so a synchronous scope can finish
+  after its container closes.
+- **An endpoint's stop, and its process lock's keepalive, now pass on the endpoint's clock, the `TimeProvider` registered
+  in its container:** the stop's 30-second grace, its 5-second final join once forced, and a hand-over's 2-minute budget,
+  as well as the process lock's ping of its database session every 30 seconds. With no clock registered, they pass in real
+  time as before. A test that registers a `FakeTimeProvider` brings them on by advancing it, and must advance it for a
+  stop that overruns to be forced or to time out.
+
 ## 0.71.0-alpha
 
 - **Requires newer patch versions of other Compze packages:** Compze.TypeIdentifiers 0.70.1-alpha (was 0.70.0-alpha), Compze.TypeIdentifiers.DependencyInjection 0.70.1-alpha (was 0.70.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
