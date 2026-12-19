@@ -82,6 +82,26 @@ What the 14 internal members do for them:
   `ClearPool` to throw a session away, and the few command helpers.
 - **Compze keeps a few lines per engine:** its connection source as the opener, and their SQL in its schema batch.
 
+### Why the interner's connections stay apart from the transaction's
+
+Compze.Sql's `DbConnectionPool` runs everything one transaction does on one connection: a second would make the transaction
+distributed, which .NET refuses without MSDTC, Windows' alone. The interner is the deliberate exception, asked about on topic
+[On separate sql connections for typeid interning](cloyt:topic?id=9d1f3f3e3edf4b21b3e51ce8a581cb1c):
+
+- **It never takes part in the transaction.** Every read and write of its runs with the ambient transaction suppressed, so
+  what it interns commits on its own, also when the unit of work that needed it rolls back: `TypeIdInterner` relies on it,
+  and `The_interner.cs` specifies it.
+- **Its connections come from a pool of its own,** since `1a3297245` (2026-11-27): from the units of work's pool, MySQL's
+  tevent store deadlocked, a unit of work holding a taggregate's lock waiting for a connection only the units of work
+  waiting for that lock could give back.
+- **Its session never waits for a business transaction's locks:** no SQL outside the interner names its tables, and no
+  table has a foreign key to them.
+
+The extracted backends keep both: they suppress the transaction, and open their connections with settings of their own,
+which gives them a driver pool of their own. So the seam is "open a new connection with these settings", never "give me a
+connection": a host's connection could be its transaction's, and the interner's writes would then roll back with the unit
+of work.
+
 ### The other way: Compze's SQL plumbing as an fproj of its own
 
 Compze.Sql.Common and its three engine sprojs, about 4,000 lines, with a public API for what a feature backend needs, which
