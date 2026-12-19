@@ -45,7 +45,6 @@ right after.
   haigent's freeze. The details are in the
   `releasing-compze-packages` skill.
 - **At each release,** the consumers whose workarounds it ends are told, through their owners or the haigent.
-- **When its work is merged,** a haigent ends archived, with its worktree.
 
 ## Your own records
 
