@@ -1,0 +1,148 @@
+# Compze.Sql in an fproj of its own: what couples it to Compze
+
+**What Compze.Sql uses of Compze is small; what Compze uses of Compze.Sql is the problem.** Compze.Sql needs 27 public
+members of three Compze sprojs, all of which copies or small moves can replace, except one process-wide registry it shares
+with the memory image state store. Compze's 12 SQL feature backends reach into Compze.Sql through InternalsVisibleTo
+grants: 77 internal members of 35 types, which would have to become a designed, published API. And Compze.Sql changes
+together with the features that use it about once a day in December 2026, each of which would become two releases.
+
+Asked on topic
+[Extracting Compze.Sql to its own fproj](cloyt:topic?id=31d2330f652746688e33a3ff8375e053), investigated in pow
+[extracting-compze-sql](pow:688df72c354d40aab07b2efd5476aa24). A move would follow
+[the library extraction plan](strategic/library-extraction-plan.md), whose "What stays in Compze" lists Compze's SQL
+plumbing today: "they serve Compze's frameworks, and change with them". The type identifiers' interner left Compze on
+copies of Compze.Sql, `Compze.TypeIdentifiers.Sql.*`, rather than wait for this: see
+[the type identifiers' coupling inventory](type-identifiers-coupling-inventory.md).
+
+Terms used here:
+
+- **Compze.Sql:** the eight sprojs named `Compze.Sql.*` under `src`, and Compze.Sql.InternalSpecifications.
+- **The backends:** the 12 sprojs that store Compze's features in SQL: Compze.DocumentDb, Compze.Tessaging,
+  Compze.Teventive.TeventStore and Compze.Teventive.MemoryImageStateStore, each `.MicrosoftSql`, `.MySql` and `.PostgreSql`.
+
+Measured at `1bd0650dc` (2026-12-19): the uses with `C-Get-AssemblyUses` over a Debug build, in both directions; the
+project files; the commits with `git log`. No tests were run for this.
+
+## What Compze.Sql is
+
+| Sproj | Lines of C# | Public types |
+|---|---|---|
+| Compze.Sql.Common | 2,172 | None: all `_internal` or `_private`, granted to 17 sprojs |
+| Compze.Sql.MicrosoftSql, .MySql, .PostgreSql | 580–807 each | `MsSqlDomainDatabaseRegistrar` and its counterparts: an endpoint's domain database, declared |
+| Compze.Sql.Testing | 129 | `TestDatabaseSchemas` |
+| Compze.Sql.MicrosoftSql.Testing, .MySql.Testing, .PostgreSql.Testing | 60 each | `MsSqlTestDatabasesRegistrar` and its counterparts: test databases from a DbPool |
+| Compze.Sql.InternalSpecifications | 1,167 | |
+
+Its public face is seven types. Everything else is shared with the backends through InternalsVisibleTo:
+
+- **Connections joined to the ambient transaction:** one connection per transaction, whose commit is the transaction's
+  decision (`DatabaseTransactionAsTheDecision`), never escalated to a distributed transaction.
+- **Commands:** `UseConnection`, `UseCommand`, `ReadRows`, prepared statements and typed parameters, and which driver
+  exceptions are deadlocks and key violations.
+- **The schema:** each backend's tables, contributed to one schema-creation batch, run once under an application lock.
+- **Database process locks:** a lock table with holders and asking takes, for Tessaging and the memory image state store.
+- **Test databases:** a DbPool's databases, given to a root container's named domain databases.
+- **The type-id interner's database:** `MsSqlTypeIdInternerOnTheDomainDatabase()` and its counterparts hand the interner
+  of the Compze.TypeIdentifiers fproj its database.
+
+## What Compze.Sql uses of Compze
+
+All public. Its other dependencies are other fprojs' packages: Compze.Utilities' Contracts and Threading, Compze.DependencyInjection,
+Compze.DbPool and Compze.TypeIdentifiers.Interning's SQL layers.
+
+| Sproj used | What | What a move takes |
+|---|---|---|
+| Compze.Internals.Logging | 13 members: `CompzeLogger.For`, `ILogger.Info` and `ILogger.Warning`, in `LongDatabaseWaits.cs` (slow statements and opens), `DatabaseProcessLockSession.cs` (a lock's session ended before its release) and `DbCommandBX.LogCommand` | Drop the log lines, as the interner's copies did; or a logging seam; or the logger moves upstream |
+| Compze.Internals.SystemBX | 11 members: `EnumerableBX.ForEach`, `IThrowOnReentrancyAsyncLock`, `TransactionScopeBX.Execute` and `SuppressAmbientAsync`, `TransactionBX.NoTransactionEscalationScope` and `OnCompleted`, `DateTimeBX.ToUniversalTimeSafely` | Copies, as DI's and the interner's took |
+| | `DurableResourcesOfTransactions.TakesPart` and `DurableResource.ThatCanShareItsTransaction` | **Not a copy:** see below |
+| Compze.Abstractions | `IConfigurationParameterProvider.GetString`, in the three `…DomainDatabase(connectionStringName)` overloads | The overload stays in Compze; or the interface moves upstream |
+
+### The durable-resource registry can't be copied
+
+`Compze.Internals.SystemBX.TransactionsBX.DurableResourcesOfTransactions` is one static, process-wide record of the durable
+resources in each transaction. Compze.Sql's connection pool records each connection there; the memory image state store
+records its files there, as a resource that refuses to share its transaction
+(`Compze.Teventive.MemoryImageStateStore._private.Files.FilesAsADurableParticipant`). A copy in Compze.Sql would split the
+record in two, and the refusal of a unit of work that writes both the files and a database would stop, silently. The
+registry needs one home that both can reach: Compze.Sql itself, public, or a package upstream of both.
+
+## What Compze uses of Compze.Sql
+
+Of its public API: the domain database declarations and the test databases, by Compze.Tests.Infrastructure, the integration
+and performance tests, the samples and the website. Packages serve those as they are.
+
+Of its internals: each backend uses 14 to 37 internal members, 77 of 35 types in all:
+
+| What | Used by |
+|---|---|
+| `IDbConnectionPool`, 9 members, `ICompzeDbConnection`, 3, each engine's pool and connection type | All 12 |
+| `DbCommandBX`, 6 members; each engine's parameter extensions, 5; `SqlExceptions.IsDeadlockVictim` and `IsPrimaryKeyViolation`; `SqlCommandBX.ExecuteCancellableScalarAsync` | All 12; the last by SQL Server's Tessaging |
+| Each engine's schema contribution registrar, and `…SqlLayerSchemaManager.EnsureSchemaInitialized` | All 12 |
+| `IDatabaseProcessLocks`, 9 members, `AskingTake`, `IDatabaseProcessLockHold`, and each engine's registrar | Tessaging and the memory image state store |
+| `IMsSqlConnectionPool.APoolOfItsOwn` and its counterparts | The memory image state store |
+| Each engine's `…TypeIdInternerOnTheDomainDatabase()` | DocumentDb, Tessaging and the tevent store |
+| `PooledDomainDatabase.NumberOfAnEndpointJoining` | Tessaging, which numbers its tables per endpoint in a test pool |
+
+A grant across fprojs makes every change to those internals a breaking release for Compze, which then has to take Compze.Sql
+at exact versions. So the ways out are:
+
+- **A designed public API for the backends.** Published, as Compze.Internals.* are, for Compze's own use, with an API free
+  to change at any release. What it takes: choosing what of the 35 types to publish, naming and documenting them as a
+  public surface, and specifying it.
+- **The backends move with Compze.Sql.** No: they use their own frameworks' internals as deeply. The SQL Server ones, for
+  example: Compze.Tessaging.MicrosoftSql 60 internal members of Compze.Tessaging, Compze.Teventive.TeventStore.MicrosoftSql
+  30 of Compze.Teventive.TeventStore.Abstractions, Compze.DocumentDb.MicrosoftSql 17 of Compze.DocumentDb,
+  Compze.Teventive.MemoryImageStateStore.MicrosoftSql 9 of Compze.Teventive.MemoryImageStateStore.
+
+### What in Compze.Sql is Compze's own wiring
+
+- **The interner's database:** the three `…TypeIdInternerOnTheDomainDatabaseRegistrar` and `…DomainDatabaseOfTheTypeIdInterner`
+  make Compze.Sql depend on the type identifiers' fproj. That is no cycle while the interner runs on its own copies; if it
+  is ever to run on Compze.Sql's packages, this wiring moves into Compze first.
+- **Endpoints:** `NumberOfAnEndpointJoining`, and the declarations' documentation, speak of Compze's endpoints.
+
+## Specifications
+
+- **Compze.Sql.InternalSpecifications** tests the internals, on Compze.Tests.Infrastructure's matrix (`TestEnv.SqlLayer`,
+  `CurrentTestsDbPoolIfNotCloneContainer`) and Compze.Internals.Testing. In a new fproj it runs on DbPool directly, as the
+  interner's specifications have since `0bc490135`, with CI for the three database servers.
+- **Much of what Compze.Sql promises is specified only through Compze's integration tests:** among others
+  `WithOneConnectionPerDatabase`, `WithEveryThreadPoolThreadHeld`, `ProductionSchemaCreation` and the memory image state
+  store's and endpoint hand-over's tests in Compze.Tests.Integration. They stay in Compze. A release of Compze.Sql would be
+  verified by its own suite only, so that suite needs black-box specifications of the public API above first.
+- **Code policies:** `ReadersExecuteOnlyInTheReadingOperationPolicy` and `NpgsqlCommandExecuteReaderPolicy` hold the backends
+  and Compze.Sql to one place that executes readers; `TestingPackageDependenciesPolicy` names `Compze.Sql.` packages. Each
+  fproj would police its own side.
+
+## Outside the code
+
+As for the earlier moves: FlexRef's properties, the `.slnx` files, the version in `CompzePackagesFromOtherRepositories.props`,
+a repository with build, CI with the three database servers, publishing and the shared catalog.
+
+## What it costs: changes that span both
+
+121 commits changed Compze.Sql's C# in November and December 2026 (the repository has none in October): 31 in November, 90 to 2026-12-19.
+
+- **35 changed only Compze.Sql.**
+- **21 were repository-wide sweeps or takes of other fprojs' packages,** which each fproj makes by itself: the BX renames,
+  SystemCE's split, `caf()`, ordinal comparisons, new Threading and DbPool releases, the type identifiers' move.
+- **14 changed Compze.Sql together with Compze's tests only.**
+- **51 changed Compze.Sql together with other library code:** 30 with Compze's frameworks, Tessaging, the tevent store, the
+  memory image state store, DocumentDb or Hosting, 10 in November and 20 in December; the others with DbPool before it
+  moved, the interner, or Threading. Among them: cancellation through every database wait, process locks for endpoint
+  hand-over, fencing the memory image's writes, schema lending to test pools, opening connections through a source.
+
+In an fproj of its own, each of the 30 would have been a release of Compze.Sql before Compze could take it.
+
+## What would need to change
+
+1. **In Compze, before the move:**
+   - A home for `DurableResourcesOfTransactions` that both Compze.Sql and the memory image state store reach.
+   - Copies of the 12 other SystemBX members; the log lines dropped or given a seam; the declaration by a connection
+     string's name kept in Compze, or `IConfigurationParameterProvider` moved upstream.
+   - The 77 internal members the backends use made a public API, named and documented as one, and the InternalsVisibleTo
+     grants to the backends removed.
+   - Black-box specifications of that API, on DbPool directly, in place of what Compze's integration tests cover today.
+2. **`C-Export-ProjectsWithHistory`** of the eight sprojs and the specifications.
+3. **The new repository:** build, CI with the three database servers, publishing, catalog, code policies; its first release.
+4. **`C-Replace-ProjectsWithPackages` in Compze,** with the version in `CompzePackagesFromOtherRepositories.props`.
