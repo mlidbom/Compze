@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.78.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.77.0-alpha
 
 - Requires Compze.DependencyInjection 0.70.0-alpha (previously 0.69.2-alpha). Upgrade any DI adapters to the same version.

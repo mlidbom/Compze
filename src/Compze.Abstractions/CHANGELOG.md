@@ -4,6 +4,10 @@ All notable changes to Compze.Abstractions will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.78.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.77.0-alpha
 
 - Requires Compze.TypeIdentifiers 0.70.2-alpha (previously 0.70.1-alpha), which grants internal access to

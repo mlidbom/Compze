@@ -4,6 +4,10 @@ All notable changes to Compze.DocumentDb.MySql will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.78.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.77.0-alpha
 
 - Requires Compze.Internals.Sql.Common and Compze.Internals.Sql.MySql 0.76.0-alpha (previously 0.75.0-alpha).
