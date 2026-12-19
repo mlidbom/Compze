@@ -3,7 +3,7 @@
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 // ReSharper disable MemberCanBePrivate.Global
 
-namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
+namespace Compze.Internals.Serialization.Specifications;
 
 public class When_serializing_collections_behind_their_interfaces : SerializerTest
 {
@@ -41,21 +41,21 @@ public class When_serializing_collections_behind_their_interfaces : SerializerTe
 
    [XF] public void each_collection_is_written_with_no_type_id_and_its_items_of_a_derived_type_with_theirs() =>
       Root.Create()
-          ._(DocumentSerializer.Serialize)
+          ._(Serializer.Serialize)
           .Must()
           .Be(ExpectedSerializedData);
 
    [XF] public void serializing_what_was_read_back_gives_the_same_text() =>
       Root.Create()
-          ._(DocumentSerializer.Serialize)
-          ._(DocumentSerializer.Deserialize<Root>)
-          ._(DocumentSerializer.Serialize)
+          ._(Serializer.Serialize)
+          ._(Serializer.Deserialize<Root>)
+          ._(Serializer.Serialize)
           .Must()
           .Be(ExpectedSerializedData);
 
    [XF] public void what_was_read_back_holds_what_was_written()
    {
-      var roundTripped = DocumentSerializer.Deserialize<Root>(DocumentSerializer.Serialize(Root.Create()));
+      var roundTripped = Serializer.Deserialize<Root>(Serializer.Serialize(Root.Create()));
 
       roundTripped.FromACollectionExpression.Must().SequenceEqual([1, 2]);
       roundTripped.AList.Must().SequenceEqual([3]);

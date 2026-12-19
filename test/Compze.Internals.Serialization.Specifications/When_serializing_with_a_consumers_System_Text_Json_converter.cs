@@ -2,30 +2,30 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
+namespace Compze.Internals.Serialization.Specifications;
 
 ///<summary>A consumer's converter defines the JSON for the value it handles.</summary>
 public class When_serializing_with_a_consumers_System_Text_Json_converter : SerializerTest
 {
    [XF] public void a_converter_on_a_member_writes_its_own_format() =>
-      DocumentSerializer.Serialize(new Measurement { Count = 5 }).Must().Be("""
+      Serializer.Serialize(new Measurement { Count = 5 }).Must().Be("""
                                                                     {
                                                                       "Count": "5"
                                                                     }
                                                                     """);
 
    [XF] public void a_converter_on_a_type_writes_its_own_format() =>
-      DocumentSerializer.Serialize(new Count(5)).Must().Be("5");
+      Serializer.Serialize(new Count(5)).Must().Be("5");
 
    [XF] public void the_converter_on_a_declared_item_type_applies_even_when_the_list_holds_a_subtype() =>
-      DocumentSerializer.Serialize(new List<Count> { new DerivedCount(5) }).Must().Be("""
+      Serializer.Serialize(new List<Count> { new DerivedCount(5) }).Must().Be("""
                                                                              [
                                                                                5
                                                                              ]
                                                                              """);
 
    [XF] public void an_ignored_member_does_not_require_its_converter() =>
-      DocumentSerializer.Serialize(new IgnoredMeasurement()).Must().Be("{}");
+      Serializer.Serialize(new IgnoredMeasurement()).Must().Be("{}");
 
    class Measurement
    {

@@ -1,8 +1,8 @@
 using JetBrains.Annotations;
-using Pack = Compze.Serialization.SystemTextJson.InternalSpecifications.When_serializing_values_behind_an_interface_that_arent_written_as_objects.Pack;
-using Dog = Compze.Serialization.SystemTextJson.InternalSpecifications.When_serializing_collections_behind_their_interfaces.Dog;
+using Pack = Compze.Internals.Serialization.Specifications.When_serializing_values_behind_an_interface_that_arent_written_as_objects.Pack;
+using Dog = Compze.Internals.Serialization.Specifications.When_serializing_collections_behind_their_interfaces.Dog;
 
-namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
+namespace Compze.Internals.Serialization.Specifications;
 
 ///<summary>A collection behind one of the BCL's collection interfaces that is of another type than the list, set or dictionary the interface<br/>
 /// is read back as is written with its <c>$type</c>, and read back as its own type: nothing about its type is lost.</summary>
@@ -40,12 +40,12 @@ public class When_serializing_collections_of_other_types_behind_their_interfaces
                                          """;
 
    [XF] public void each_is_written_with_its_type_id_beside_its_items() =>
-      DocumentSerializer.Serialize(Root.Create()).Must().Be(ExpectedSerializedData);
+      Serializer.Serialize(Root.Create()).Must().Be(ExpectedSerializedData);
 
    [XF] public void each_reads_back_as_its_own_type() =>
-      DocumentSerializer.Deserialize<Root>(DocumentSerializer.Serialize(Root.Create()))
-                        .Must()
-                        .Satisfy(it => it.AnArray is int[] and [1, 2]
+      Serializer.Deserialize<Root>(Serializer.Serialize(Root.Create()))
+                .Must()
+                .Satisfy(it => it.AnArray is int[] and [1, 2]
                                     && it.ASortedSet is SortedSet<int> { Count: 2 }
                                     && it.ASortedDictionary is SortedDictionary<string, int> { Count: 1 }
                                     && it.ACollectionOfItsOwn is Pack and [{ Name: "Rex" }]);

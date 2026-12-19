@@ -1,4 +1,4 @@
-using Compze.Serialization.SystemTextJson.InternalSpecifications.OriginalTypes;
+using Compze.Internals.Serialization.Specifications.OriginalTypes;
 
 // ReSharper disable UnusedMember.Global
 
@@ -6,40 +6,40 @@ using Compze.Serialization.SystemTextJson.InternalSpecifications.OriginalTypes;
 // ReSharper disable MemberHidesStaticFromOuterClass
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 
-namespace Compze.Serialization.SystemTextJson.InternalSpecifications
+namespace Compze.Internals.Serialization.Specifications
 {
    public class WhenSerializingTypeWithPolymorphicMembers : SerializerTest
    {
       [XF] public void SerializedDataIs() =>
          Root.Create()
-             ._(DocumentSerializer.Serialize)
+             ._(Serializer.Serialize)
              .Must()
              .Be("""
                     {
                       "ATypeProperty": {
                         "$type": "645544b7-e56c-4e3c-81cd-149e9be90bd7, 0",
-                        "Value": "Compze.Serialization.SystemTextJson.InternalSpecifications.OriginalTypes.TypeA"
+                        "Value": "Compze.Internals.Serialization.Specifications.OriginalTypes.TypeA"
                       },
                       "BTypeProperty": {
                         "$type": "acd2c07a-d3d1-4217-9e71-b13c2775e86d, 0",
-                        "Value": "Compze.Serialization.SystemTextJson.InternalSpecifications.OriginalTypes.TypeB"
+                        "Value": "Compze.Internals.Serialization.Specifications.OriginalTypes.TypeB"
                       },
                       "ListOfAType": [
                         {
                           "$type": "645544b7-e56c-4e3c-81cd-149e9be90bd7, 0",
-                          "Value": "Compze.Serialization.SystemTextJson.InternalSpecifications.OriginalTypes.TypeA"
+                          "Value": "Compze.Internals.Serialization.Specifications.OriginalTypes.TypeA"
                         },
                         {
                           "$type": "acd2c07a-d3d1-4217-9e71-b13c2775e86d, 0",
-                          "Value": "Compze.Serialization.SystemTextJson.InternalSpecifications.OriginalTypes.TypeB"
+                          "Value": "Compze.Internals.Serialization.Specifications.OriginalTypes.TypeB"
                         },
                         {
                           "$type": "f583784b-29d2-499b-a205-59ea6ef57cb3, 0",
-                          "Value": "Compze.Serialization.SystemTextJson.InternalSpecifications.OriginalTypes.TypeA+TypeAA"
+                          "Value": "Compze.Internals.Serialization.Specifications.OriginalTypes.TypeA+TypeAA"
                         },
                         {
                           "$type": "d65a7c6a-eeb5-485a-a86a-cd4ac8ca99cf, 0",
-                          "Value": "Compze.Serialization.SystemTextJson.InternalSpecifications.OriginalTypes.TypeB+TypeBB"
+                          "Value": "Compze.Internals.Serialization.Specifications.OriginalTypes.TypeB+TypeBB"
                         }
                       ]
                     }
@@ -49,9 +49,9 @@ namespace Compze.Serialization.SystemTextJson.InternalSpecifications
       {
          var original = Root.Create();
 
-         var json = DocumentSerializer.Serialize(original);
+         var json = Serializer.Serialize(original);
 
-         var roundTripped = DocumentSerializer.Deserialize<Root>(json);
+         var roundTripped = Serializer.Deserialize<Root>(json);
 
          roundTripped.Must().DeepEqual(original);
       }

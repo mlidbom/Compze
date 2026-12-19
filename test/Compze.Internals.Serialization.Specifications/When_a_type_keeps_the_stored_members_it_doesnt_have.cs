@@ -1,7 +1,7 @@
 using JetBrains.Annotations;
 using System.Text.Json.Serialization;
 
-namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
+namespace Compze.Internals.Serialization.Specifications;
 
 ///<summary>A type with extension data of its own, a dictionary of <see cref="object"/>s, keeps the stored<br/>
 /// members it has no member for, and writes them back as they were stored.</summary>
@@ -23,19 +23,19 @@ public class When_a_type_keeps_the_stored_members_it_doesnt_have : SerializerTes
                                                      """;
 
    [XF] public void they_are_read_into_its_extension_data() =>
-      DocumentSerializer.Deserialize<OrderKeepingWhatItDoesntHave>(StoredWithMembersTheTypeDoesntHave).Kept.Keys.Order().ToList().Must().SequenceEqual(["Address", "Discount", "Lines", "Note"]);
+      Serializer.Deserialize<OrderKeepingWhatItDoesntHave>(StoredWithMembersTheTypeDoesntHave).Kept.Keys.Order().ToList().Must().SequenceEqual(["Address", "Discount", "Lines", "Note"]);
 
    [XF] public void they_are_written_back_as_they_were_stored() =>
-      DocumentSerializer.Serialize(DocumentSerializer.Deserialize<OrderKeepingWhatItDoesntHave>(StoredWithMembersTheTypeDoesntHave)).Must().Be(StoredWithMembersTheTypeDoesntHave);
+      Serializer.Serialize(Serializer.Deserialize<OrderKeepingWhatItDoesntHave>(StoredWithMembersTheTypeDoesntHave)).Must().Be(StoredWithMembersTheTypeDoesntHave);
 
    [XF] public void read_through_its_constructor_they_are_written_back_as_they_were_stored() =>
-      DocumentSerializer.Serialize(DocumentSerializer.Deserialize<OrderReadThroughItsConstructor>(StoredWithMembersTheTypeDoesntHave)).Must().Be(StoredWithMembersTheTypeDoesntHave);
+      Serializer.Serialize(Serializer.Deserialize<OrderReadThroughItsConstructor>(StoredWithMembersTheTypeDoesntHave)).Must().Be(StoredWithMembersTheTypeDoesntHave);
 
    [XF] public void in_extension_data_that_is_null_until_read_they_are_written_back_as_they_were_stored() =>
-      DocumentSerializer.Serialize(DocumentSerializer.Deserialize<OrderWithExtensionDataNullUntilRead>(StoredWithMembersTheTypeDoesntHave)).Must().Be(StoredWithMembersTheTypeDoesntHave);
+      Serializer.Serialize(Serializer.Deserialize<OrderWithExtensionDataNullUntilRead>(StoredWithMembersTheTypeDoesntHave)).Must().Be(StoredWithMembersTheTypeDoesntHave);
 
    [XF] public void a_member_the_type_puts_in_its_extension_data_itself_is_written() =>
-      DocumentSerializer.Serialize(new OrderKeepingWhatItDoesntHave { Total = 100, Kept = { ["Note"] = "gift" } }).Must().Be("""
+      Serializer.Serialize(new OrderKeepingWhatItDoesntHave { Total = 100, Kept = { ["Note"] = "gift" } }).Must().Be("""
                                                                                                                        {
                                                                                                                          "Total": 100,
                                                                                                                          "Note": "gift"

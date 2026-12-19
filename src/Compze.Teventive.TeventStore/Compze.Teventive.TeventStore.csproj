@@ -6,8 +6,8 @@
       <Description>Event store implementation for Compze event sourcing.</Description>
    </PropertyGroup>
    <ItemGroup>
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.InternalSpecifications" />
       <InternalsVisibleTo Include="Compze.Tests.Performance.Internals" />
-      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
       <InternalsVisibleTo Include="Compze.Serialization.Testing" />
    </ItemGroup>
    <ItemGroup>

@@ -1,14 +1,14 @@
-using Compze.Serialization.SystemTextJson.InternalSpecifications.OriginalTypes;
+using Compze.Internals.Serialization.Specifications.OriginalTypes;
 
-namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
+namespace Compze.Internals.Serialization.Specifications;
 
 ///<summary>Values that a member declares as an interface read back as their own types: a class with no derived types, and a class with<br/>
 /// derived types of its own, such as <see cref="TypeA"/>, whose own type isn't among them.</summary>
 public class When_serializing_members_declared_as_an_interface : SerializerTest
 {
    [XF] public void each_value_reads_back_as_its_own_type() =>
-      DocumentSerializer.Deserialize<HoldsValuesDeclaredAsAnInterface>(DocumentSerializer.Serialize(new HoldsValuesDeclaredAsAnInterface([new TypeA(), new TypeA.TypeAA(), new TypeB()])))
-                        .Values.Select(it => it.GetType()).Must().SequenceEqual([typeof(TypeA), typeof(TypeA.TypeAA), typeof(TypeB)]);
+      Serializer.Deserialize<HoldsValuesDeclaredAsAnInterface>(Serializer.Serialize(new HoldsValuesDeclaredAsAnInterface([new TypeA(), new TypeA.TypeAA(), new TypeB()])))
+                .Values.Select(it => it.GetType()).Must().SequenceEqual([typeof(TypeA), typeof(TypeA.TypeAA), typeof(TypeB)]);
 
    class HoldsValuesDeclaredAsAnInterface(IReadOnlyList<IHoldsATypeName> values)
    {

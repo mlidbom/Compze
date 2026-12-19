@@ -9,7 +9,7 @@
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
    </ItemGroup>
    <ItemGroup>
-      <InternalsVisibleTo Include="Compze.Serialization.SystemTextJson.InternalSpecifications" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.InternalSpecifications" />
       <InternalsVisibleTo Include="Compze.Serialization.Testing" />
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore" />
       <InternalsVisibleTo Include="Compze.Teventive.MemoryImageStateStore" />

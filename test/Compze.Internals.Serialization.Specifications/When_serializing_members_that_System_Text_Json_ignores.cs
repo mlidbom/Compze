@@ -3,13 +3,13 @@ using System.Text.Json.Serialization;
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 // ReSharper disable MemberCanBePrivate.Global
 
-namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
+namespace Compze.Internals.Serialization.Specifications;
 
 public class When_serializing_members_that_System_Text_Json_ignores : SerializerTest
 {
    [XF] public void they_are_left_out_as_System_Text_Json_leaves_them_out() =>
       new Root("taberu", null, 0)
-        ._(DocumentSerializer.Serialize)
+        ._(Serializer.Serialize)
         .Must()
         .Be("""
             {
@@ -19,7 +19,7 @@ public class When_serializing_members_that_System_Text_Json_ignores : Serializer
 
    [XF] public void those_left_out_only_when_null_or_default_are_written_when_they_hold_something_else() =>
       new Root("taberu", "to eat", 3)
-        ._(DocumentSerializer.Serialize)
+        ._(Serializer.Serialize)
         .Must()
         .Be("""
             {

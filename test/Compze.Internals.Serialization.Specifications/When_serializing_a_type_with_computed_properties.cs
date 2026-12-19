@@ -3,25 +3,25 @@ using static Compze.Must.MustActions;
 // ReSharper disable UnusedAutoPropertyAccessor.Global
 // ReSharper disable MemberCanBePrivate.Global
 
-namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
+namespace Compze.Internals.Serialization.Specifications;
 
 public class When_serializing_a_type_with_computed_properties : SerializerTest
 {
    [XF] public void it_is_read_back_whatever_collections_its_computed_properties_return()
    {
-      var roundTripped = DocumentSerializer.Deserialize<Root>(DocumentSerializer.Serialize(new Root("taberu") { Readings = ["たべる"] }));
+      var roundTripped = Serializer.Deserialize<Root>(Serializer.Serialize(new Root("taberu") { Readings = ["たべる"] }));
 
       roundTripped.Word.Must().Be("taberu");
       roundTripped.Readings.Must().SequenceEqual(["たべる"]);
    }
 
    [XF] public void a_computed_property_is_written_so_that_a_constructor_parameter_of_its_name_is_given_its_value() =>
-      DocumentSerializer.Serialize(new Root("taberu"))
-                        .Must()
-                        .Contain("\"Word\": \"taberu\"");
+      Serializer.Serialize(new Root("taberu"))
+                .Must()
+                .Contain("\"Word\": \"taberu\"");
 
    [XF] public void one_that_returns_a_linq_query_is_refused_when_written_saying_to_store_its_items() =>
-      Invoking(() => DocumentSerializer.Serialize(new WithAQuery { Readings = ["たべる"] })).Must().Throw<Exception>()
+      Invoking(() => Serializer.Serialize(new WithAQuery { Readings = ["たべる"] })).Must().Throw<Exception>()
                                                                                            .Which.ToString().Must().Contain("Store its items instead, such as with ToList()");
 
    class Root(string word)

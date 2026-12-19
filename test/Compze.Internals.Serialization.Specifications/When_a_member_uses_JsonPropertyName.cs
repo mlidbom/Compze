@@ -1,8 +1,7 @@
 using System.Text.Json.Serialization;
-using Compze.Internals.Serialization;
 using static Compze.Must.MustActions;
 
-namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
+namespace Compze.Internals.Serialization.Specifications;
 
 public class When_a_member_uses_JsonPropertyName : SerializerTest
 {
@@ -14,25 +13,25 @@ public class When_a_member_uses_JsonPropertyName : SerializerTest
    }
 
    [XF] public void JSON_properties_differing_only_in_case_are_refused_if_only_one_supplies_a_constructor_argument() =>
-      Invoking(() => DocumentSerializer.Serialize(new MixedLabels("first") { Other = "second" })).Must().Throw<InvalidOperationException>().Which.Message
+      Invoking(() => Serializer.Serialize(new MixedLabels("first") { Other = "second" })).Must().Throw<InvalidOperationException>().Which.Message
          .Must().Contain(typeof(MixedLabels).FullName!).Contain("CLR members 'Label' and 'Other'").Contain("JSON properties 'Label' and 'label'");
 
    [XF] public void only_the_declared_JSON_property_is_written() =>
-      DocumentSerializer.Serialize(new Account("ada@example.org")).Must().Be("""
+      Serializer.Serialize(new Account("ada@example.org")).Must().Be("""
           {
             "emailAddress": "ada@example.org"
           }
           """);
 
    [XF] public void the_CLR_spelling_is_refused_as_an_unknown_stored_member() =>
-      Invoking(() => DocumentSerializer.Deserialize<Account>("""{ "AccountLabel": "old" }""")).Must().Throw<Exception>()
+      Invoking(() => Serializer.Deserialize<Account>("""{ "AccountLabel": "old" }""")).Must().Throw<Exception>()
          .Which.Message.Must().Contain("""[RemovedMembers("AccountLabel")]""");
 
    [RemovedMembers("AccountLabel")]
    sealed record MigratedAccount([property: JsonPropertyName("emailAddress")] string AccountLabel);
 
    [XF] public void a_removed_stored_spelling_is_skipped_when_it_is_also_the_CLR_spelling() =>
-      DocumentSerializer.Deserialize<MigratedAccount>("""{ "emailAddress": "new", "AccountLabel": "old" }""").Must().Be(new MigratedAccount("new"));
+      Serializer.Deserialize<MigratedAccount>("""{ "emailAddress": "new", "AccountLabel": "old" }""").Must().Be(new MigratedAccount("new"));
 
    [RemovedMembers("emailAddress")]
    sealed record StillStoredAccount([property: JsonPropertyName("emailAddress")] string AccountLabel);
@@ -41,11 +40,11 @@ public class When_a_member_uses_JsonPropertyName : SerializerTest
    sealed record AccountWithRetiredSpelling([property: JsonPropertyName("accountLabel")] string AccountLabel);
 
    [XF] public void a_removed_spelling_that_differs_only_by_case_cannot_overwrite_a_constructor_argument() =>
-      DocumentSerializer.Deserialize<AccountWithRetiredSpelling>("""{ "accountLabel": "current", "ACCOUNTLABEL": [1,2] }""")
-                        .Must().Be(new AccountWithRetiredSpelling("current"));
+      Serializer.Deserialize<AccountWithRetiredSpelling>("""{ "accountLabel": "current", "ACCOUNTLABEL": [1,2] }""")
+                .Must().Be(new AccountWithRetiredSpelling("current"));
 
    [XF] public void declaring_the_current_JSON_spelling_removed_fails_when_building_the_contract() =>
-      Invoking(() => DocumentSerializer.Serialize(new StillStoredAccount("new"))).Must().Throw<Exception>()
+      Invoking(() => Serializer.Serialize(new StillStoredAccount("new"))).Must().Throw<Exception>()
          .Which.ToString().Must().Contain("emailAddress").Contain("still has a member of that name");
 
    sealed class Route(string origin, string destination)
@@ -64,7 +63,7 @@ public class When_a_member_uses_JsonPropertyName : SerializerTest
    [XF] public void JSON_properties_differing_only_in_case_bind_to_their_respective_CLR_members()
    {
       var labels = new Labels("first", "second");
-      var restored = DocumentSerializer.Deserialize<Labels>(DocumentSerializer.Serialize(labels));
+      var restored = Serializer.Deserialize<Labels>(Serializer.Serialize(labels));
       restored.Label.Must().Be("first");
       restored.Other.Must().Be("second");
    }
@@ -80,7 +79,7 @@ public class When_a_member_uses_JsonPropertyName : SerializerTest
    [XF] public void a_removed_spelling_leaves_the_private_default_constructor_in_use()
    {
       var account = new AccountWithPrivateDefaultConstructor("original");
-      var restored = DocumentSerializer.Deserialize<AccountWithPrivateDefaultConstructor>(DocumentSerializer.Serialize(account));
+      var restored = Serializer.Deserialize<AccountWithPrivateDefaultConstructor>(Serializer.Serialize(account));
       restored.AccountLabel.Must().Be(account.AccountLabel);
    }
 
@@ -91,12 +90,12 @@ public class When_a_member_uses_JsonPropertyName : SerializerTest
    }
 
    [XF] public void an_unmatched_constructor_parameter_colliding_with_another_members_JSON_spelling_is_refused() =>
-      Invoking(() => DocumentSerializer.Serialize(new Contact("current", null))).Must().Throw<InvalidOperationException>().Which.Message
+      Invoking(() => Serializer.Serialize(new Contact("current", null))).Must().Throw<InvalidOperationException>().Which.Message
          .Must().Contain(typeof(Contact).FullName!).Contain("constructor parameter 'emailAddress'").Contain("JSON property 'emailAddress'").Contain("CLR member 'AccountLabel'");
 
    [XF] public void a_JSON_spelling_matching_another_constructor_parameter_still_binds_to_its_own_CLR_member()
    {
       var route = new Route("Paris", "London");
-      DocumentSerializer.Deserialize<Route>(DocumentSerializer.Serialize(route)).Journey.Must().Be(route.Journey);
+      Serializer.Deserialize<Route>(Serializer.Serialize(route)).Journey.Must().Be(route.Journey);
    }
 }

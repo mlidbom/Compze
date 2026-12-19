@@ -1,9 +1,9 @@
 using System.Text.Json;
 using JetBrains.Annotations;
 using static Compze.Must.MustActions;
-using Dog = Compze.Serialization.SystemTextJson.InternalSpecifications.When_serializing_collections_behind_their_interfaces.Dog;
+using Dog = Compze.Internals.Serialization.Specifications.When_serializing_collections_behind_their_interfaces.Dog;
 
-namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
+namespace Compze.Internals.Serialization.Specifications;
 
 ///<summary>A value behind an interface carries a <c>$type</c>, which only a JSON object has room for. A collection, written as an array, is<br/>
 /// wrapped in an object that has its <c>$type</c>. A value whose own converter writes it as a single value, such as a number, is refused when<br/>
@@ -24,20 +24,20 @@ public class When_serializing_values_behind_an_interface_that_arent_written_as_o
                                  """;
 
    [XF] public void a_collection_is_written_as_its_items_values_beside_its_type_id() =>
-      DocumentSerializer.Serialize(new HoldsAHerd { Herd = new Pack { new() { Name = "Rex" } } }).Must().Be(AHerdAsWritten);
+      Serializer.Serialize(new HoldsAHerd { Herd = new Pack { new() { Name = "Rex" } } }).Must().Be(AHerdAsWritten);
 
    [XF] public void a_collection_reads_back_as_its_own_type_with_its_items() =>
-      DocumentSerializer.Deserialize<HoldsAHerd>(AHerdAsWritten).Herd.Must().Satisfy(it => it is Pack and [{ Name: "Rex" }]);
+      Serializer.Deserialize<HoldsAHerd>(AHerdAsWritten).Herd.Must().Satisfy(it => it is Pack and [{ Name: "Rex" }]);
 
    [XF] public void a_value_its_converter_writes_as_a_number_is_refused_when_written_saying_why() =>
-      Invoking(() => DocumentSerializer.Serialize(new HoldsAnAmount { Amount = new Quantity(3) })).Must().Throw<Exception>()
+      Invoking(() => Serializer.Serialize(new HoldsAnAmount { Amount = new Quantity(3) })).Must().Throw<Exception>()
                                                                                                   .Which.ToString().Must().Contain(TheRefusalOfAQuantity);
 
    [XF] public void in_a_collection_a_value_its_converter_writes_as_a_number_is_refused_when_written_saying_why() =>
-      Invoking(() => DocumentSerializer.Serialize(new HoldsAmounts { Amounts = [new Quantity(3)] })).Must().Throw<Exception>()
+      Invoking(() => Serializer.Serialize(new HoldsAmounts { Amounts = [new Quantity(3)] })).Must().Throw<Exception>()
                                                                                                     .Which.ToString().Must().Contain(TheRefusalOfAQuantity);
 
-   const string TheRefusalOfAQuantity = "Quantity can't be written where a Compze.Serialization.SystemTextJson.InternalSpecifications.When_serializing_values_behind_an_interface_that_arent_written_as_objects+IAmount is declared";
+   const string TheRefusalOfAQuantity = "Quantity can't be written where a Compze.Internals.Serialization.Specifications.When_serializing_values_behind_an_interface_that_arent_written_as_objects+IAmount is declared";
 
    internal interface IHerd
    {

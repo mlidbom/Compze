@@ -14,7 +14,7 @@
       <ProjectReference Include="..\Compze.Abstractions.Specifications\Compze.Abstractions.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Internals.Testing.Specifications\Compze.Internals.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Internals.SystemBX.Tests\Compze.Internals.SystemBX.Tests.csproj" />
-      <ProjectReference Include="..\Compze.Serialization.SystemTextJson.InternalSpecifications\Compze.Serialization.SystemTextJson.InternalSpecifications.csproj" />
+      <ProjectReference Include="..\Compze.Internals.Serialization.Specifications\Compze.Internals.Serialization.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Serialization.Testing.Specifications\Compze.Serialization.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.StoredFormats.Specifications\Compze.StoredFormats.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.InternalSpecifications\Compze.Tessaging.InternalSpecifications.csproj" />

@@ -17,6 +17,9 @@ sealed class RefuseValuesOfDerivedTypesWrittenAsTheirBase(ITypeMap typeMap)
 
    internal void Modify(JsonTypeInfo typeInfo)
    {
+      //todo: a class with a mapped derived type has PolymorphismOptions, so this rule leaves it alone, and a value of an unmapped derived
+      //   class behind it is refused by System.Text.Json's NotSupportedException, "Runtime type ... is not supported by polymorphic type ...",
+      //   which doesn't say that the type isn't mapped and how to map it, as WhyItCantBeWritten does.
       if(typeInfo is not { Kind: JsonTypeInfoKind.Object, PolymorphismOptions: null } || typeInfo.Type is { IsSealed: true } or { IsValueType: true }) return;
 
       var declaredType = typeInfo.Type;

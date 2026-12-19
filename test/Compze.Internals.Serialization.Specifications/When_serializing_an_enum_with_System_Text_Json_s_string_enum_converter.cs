@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Compze.Serialization.SystemTextJson.InternalSpecifications;
+namespace Compze.Internals.Serialization.Specifications;
 
 public class When_serializing_an_enum_with_System_Text_Json_s_string_enum_converter : SerializerTest
 {
@@ -14,12 +14,12 @@ public class When_serializing_an_enum_with_System_Text_Json_s_string_enum_conver
                                 """;
 
    [XF] public void only_the_marked_members_are_written_as_names_and_a_nullable_enum_may_hold_null() =>
-      DocumentSerializer.Serialize(new Week { Today = DayOfWeek.Friday, Tomorrow = DayOfWeek.Saturday, Yesterday = null, Unmarked = DayOfWeek.Monday })
-                        .Must().Be(StoredMembers);
+      Serializer.Serialize(new Week { Today = DayOfWeek.Friday, Tomorrow = DayOfWeek.Saturday, Yesterday = null, Unmarked = DayOfWeek.Monday })
+                .Must().Be(StoredMembers);
 
    [XF] public void both_enum_members_read_the_stored_names_and_a_nullable_enum_reads_null()
    {
-      var week = DocumentSerializer.Deserialize<Week>(StoredMembers);
+      var week = Serializer.Deserialize<Week>(StoredMembers);
       week.Today.Must().Be(DayOfWeek.Friday);
       week.Tomorrow.Must().Be(DayOfWeek.Saturday);
       week.Yesterday.Must().BeNull();
@@ -48,11 +48,11 @@ public class When_serializing_an_enum_with_System_Text_Json_s_string_enum_conver
                               """;
 
    [XF] public void an_attribute_on_the_enum_applies_to_list_items_and_dictionary_values_including_custom_names_and_unnamed_numbers() =>
-      DocumentSerializer.Serialize(new Weather { Forecast = [Sky.PartlyCloudy, null, (Sky)99], ByDay = { ["Wednesday"] = Sky.Rain } }).Must().Be(StoredItems);
+      Serializer.Serialize(new Weather { Forecast = [Sky.PartlyCloudy, null, (Sky)99], ByDay = { ["Wednesday"] = Sky.Rain } }).Must().Be(StoredItems);
 
    [XF] public void the_stored_list_items_and_dictionary_values_read_back_as_the_enum()
    {
-      var weather = DocumentSerializer.Deserialize<Weather>(StoredItems);
+      var weather = Serializer.Deserialize<Weather>(StoredItems);
       weather.Forecast.Must().Satisfy(items => items is [Sky.PartlyCloudy, null, (Sky)99]);
       weather.ByDay["Wednesday"].Must().Be(Sky.Rain);
    }
@@ -61,14 +61,14 @@ public class When_serializing_an_enum_with_System_Text_Json_s_string_enum_conver
    enum Sky { Rain, [JsonStringEnumMemberName("partly cloudy")] PartlyCloudy }
 
    [XF] public void a_dictionary_key_with_a_custom_enum_name_keeps_its_spelling() =>
-      DocumentSerializer.Serialize(new Dictionary<Sky, int> { [Sky.PartlyCloudy] = 3 }).Must().Be("""
+      Serializer.Serialize(new Dictionary<Sky, int> { [Sky.PartlyCloudy] = 3 }).Must().Be("""
                                                                                        {
                                                                                          "partly cloudy": 3
                                                                                        }
                                                                                        """);
 
    [XF] public void a_custom_enum_name_that_looks_like_a_date_is_read_as_its_exact_text() =>
-      DocumentSerializer.Deserialize<Edition>("\"2030-01-02T03:04:05.000+01:00\"").Must().Be(Edition.First);
+      Serializer.Deserialize<Edition>("\"2030-01-02T03:04:05.000+01:00\"").Must().Be(Edition.First);
 
    [JsonConverter(typeof(JsonStringEnumConverter<Edition>))]
    enum Edition { [JsonStringEnumMemberName("2030-01-02T03:04:05.000+01:00")] First }
