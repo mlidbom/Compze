@@ -2,9 +2,9 @@
 
 **The whole family moves: the core, Interning, its SQL backends and its DependencyInjection sproj.** Compze keeps none of
 its complexity. Compze.DependencyInjection is an fproj of its own, Compze no longer uses any of the core's internals, and
-the interning backends run on copies of Compze.Sql of their own, given their database by Compze. What is left in the code
-is small: two `AssemblyBX` properties the core uses, and a sample type of the specifications'. Then the specifications of
-interning on DbPool directly, and the new repository's setup. The real cost isn't in the code: the core still changes
+the interning backends run on copies of Compze.Sql of their own, given their database by Compze. No sproj of the family
+uses any other sproj of Compze's since `76d42991d`. What is left: the specifications of interning on DbPool directly, and
+the new repository's setup. The real cost isn't in the code: the core still changes
 together with Compze's serializer and stores, and each such change would become two releases.
 
 Asked on topic
@@ -189,9 +189,9 @@ As in [the library extraction plan](strategic/library-extraction-plan.md)'s "How
    - Done: the type map's list of its types public (`934126b16`); the copies of Compze.Sql as `Compze.TypeIdentifiers.Sql.*`,
      with their SystemBX helpers and without their log lines, and the backends on them, with Compze handing them the
      database (`f1a71cfc8`, `815317990`, `648d4ea5e`).
-   - Left: copies of the two `Assembly` helpers in the core, which then references Compze.SystemBX and Compze.Threading
-     directly; the interning specifications on DbPool directly, in a specification sproj of the family's; a sample type of
-     the specifications' own in place of `Compze.Abstractions.EntityId`.
+   - Done: copies of the two `Assembly` helpers in the core, which references Compze.SystemBX and Compze.Threading directly
+     (`d894c3c0e`); a sample type of the specifications' own in place of `Compze.Abstractions.EntityId` (`76d42991d`).
+   - Left: the interning specifications on DbPool directly, in a specification sproj of the family's.
 2. **`C-Export-ProjectsWithHistory`:** every sproj of the family, with its specifications.
 3. **The new repository:** build, CI with the three database servers, publishing, the shared catalog, code policies and the
    ConsumerProjects copy; then its first release. Creating the GitHub repository, its deploy key and the nuget.org policy
