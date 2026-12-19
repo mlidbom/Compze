@@ -1,6 +1,6 @@
 using Compze.Abstractions;
 using Compze.DocumentDb._internal;
-using Compze.Serialization.SystemTextJson._internal;
+using Compze.Internals.Serialization._internal;
 using Compze.Tessaging.TessageBus._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive._internal;

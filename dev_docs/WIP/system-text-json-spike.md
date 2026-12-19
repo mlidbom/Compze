@@ -19,7 +19,7 @@ The rest of the suite passes on Newtonsoft as before.
 | `ITessagingSerializer` | `SystemTextJsonTessagingSerializer` | nothing |
 | `ITypermediaSerializer` | `SystemTextJsonTypermediaSerializer` | nothing of its own; it is where the generic wrapper tevents showed up |
 
-## The shared rules, in `Compze.Serialization.SystemTextJson._private`
+## The shared rules, in `Compze.Internals.Serialization._private`
 
 The package is about the size of the Newtonsoft one. Each rule is one class:
 

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization.Metadata;
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Serialization.SystemTextJson._internal;
+using Compze.Internals.Serialization._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive.Taggregates.Tevents;
 using Compze.TypeIdentifiers;

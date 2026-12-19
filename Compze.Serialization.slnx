@@ -1,5 +1,5 @@
 <Solution>
-  <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
+  <Project Path="src/Compze.Internals.Serialization/Compze.Internals.Serialization.csproj" />
   <Project Path="src/Compze.Serialization.SystemTextJson.Testing/Compze.Serialization.SystemTextJson.Testing.csproj" />
   <Folder Name="/Tests/">
     <Project Path="test/Compze.Serialization.SystemTextJson.InternalSpecifications/Compze.Serialization.SystemTextJson.InternalSpecifications.csproj" />

@@ -1,5 +1,5 @@
 using Compze.Abstractions;
-using Compze.Abstractions.Serialization;
+using Compze.Internals.Serialization;
 
 namespace Compze.Teventive.MemoryImageStateStore;
 

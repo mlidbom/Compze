@@ -1,5 +1,5 @@
 using System.Text.Json.Serialization;
-using Compze.Abstractions.Serialization;
+using Compze.Internals.Serialization;
 using static Compze.Must.MustActions;
 
 namespace Compze.Serialization.SystemTextJson.InternalSpecifications;

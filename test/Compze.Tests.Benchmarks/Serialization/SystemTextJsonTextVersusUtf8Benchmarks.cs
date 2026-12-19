@@ -19,7 +19,7 @@ namespace Compze.Tests.Benchmarks.Serialization;
 /// the memory image state store's files: today a snapshot goes from System.Text.Json's UTF-8 to a .NET string and back to UTF-8 for its file, and<br/>
 /// the other way when read. 5,000 notes shaped like JAStudio's, with Compze's own options:<br/>
 /// <c>dotnet run -c Release --project test/Compze.Tests.Benchmarks -- --filter *TextVersusUtf8*</c>.</summary>
-///<remarks>Compze's options are internal to Compze.Serialization.SystemTextJson, so they are composed through reflection, as the serializer of<br/>
+///<remarks>Compze's options are internal to Compze.Internals.Serialization, so they are composed through reflection, as the serializer of<br/>
 /// snapshots composes them. Reading text from a file goes through a <see cref="StreamReader"/> in the store, which costs more than the<br/>
 /// <see cref="Encoding.GetString(byte[])"/> measured here: what the text path costs is a lower bound.</remarks>
 [MemoryDiagnoser]
@@ -90,7 +90,7 @@ public class SystemTextJsonTextVersusUtf8Benchmarks
    }
 
    static JsonSerializerOptions CompzesOptionsFor(ITypeMap typeMap) =>
-      (JsonSerializerOptions)Type.GetType("Compze.Serialization.SystemTextJson._private.CompzesJsonSerializerOptions, Compze.Serialization.SystemTextJson", throwOnError: true)!
+      (JsonSerializerOptions)Type.GetType("Compze.Internals.Serialization._private.CompzesJsonSerializerOptions, Compze.Internals.Serialization", throwOnError: true)!
                                  .GetMethod("For", BindingFlags.Static | BindingFlags.NonPublic)!
                                  .Invoke(null, [typeMap, Array.Empty<Action<JsonTypeInfo>>()])!;
 }

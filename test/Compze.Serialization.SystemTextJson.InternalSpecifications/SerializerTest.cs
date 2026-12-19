@@ -1,4 +1,4 @@
-using Compze.Serialization.SystemTextJson._internal;
+using Compze.Internals.Serialization._internal;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;

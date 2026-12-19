@@ -128,7 +128,7 @@
     <Project Path="src/Compze.Internals.Testing/Compze.Internals.Testing.csproj" />
   </Folder>
   <Folder Name="/Compze.Internals/Serialization/">
-    <Project Path="src/Compze.Serialization.SystemTextJson/Compze.Serialization.SystemTextJson.csproj" />
+    <Project Path="src/Compze.Internals.Serialization/Compze.Internals.Serialization.csproj" />
     <Project Path="src/Compze.Serialization.SystemTextJson.Testing/Compze.Serialization.SystemTextJson.Testing.csproj" />
   </Folder>
   <Folder Name="/Compze.Internals/Serialization/Specifications/">

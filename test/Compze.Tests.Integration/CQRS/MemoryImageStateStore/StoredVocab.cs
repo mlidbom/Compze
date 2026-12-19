@@ -1,7 +1,7 @@
 using Compze.Teventive.TaggregateStores;
 using System.Runtime.Serialization;
 using Compze.Abstractions;
-using Compze.Abstractions.Serialization;
+using Compze.Internals.Serialization;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;
 using Compze.Teventive.Taggregates.BaseClasses;

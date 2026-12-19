@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using Compze.Serialization.SystemTextJson._internal;
+using Compze.Internals.Serialization._internal;
 
 namespace Compze.Serialization.SystemTextJson.Testing._private;
 

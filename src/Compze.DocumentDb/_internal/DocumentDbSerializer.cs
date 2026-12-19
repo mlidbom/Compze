@@ -1,6 +1,6 @@
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Serialization.SystemTextJson._internal;
+using Compze.Internals.Serialization._internal;
 using Compze.TypeIdentifiers;
 
 namespace Compze.DocumentDb._internal;

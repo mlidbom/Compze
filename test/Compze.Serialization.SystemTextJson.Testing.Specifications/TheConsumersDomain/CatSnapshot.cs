@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 using Compze.Abstractions;
-using Compze.Abstractions.Serialization;
+using Compze.Internals.Serialization;
 using JetBrains.Annotations;
 
 namespace Compze.Serialization.SystemTextJson.Testing.Specifications.TheConsumersDomain;

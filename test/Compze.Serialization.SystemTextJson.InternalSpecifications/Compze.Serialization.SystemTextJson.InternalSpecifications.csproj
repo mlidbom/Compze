@@ -25,12 +25,12 @@
    <ItemGroup>
       <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="$(CompzeTypeIdentifiersVersion)" />
    </ItemGroup>
-   <!-- Compze.Serialization.SystemTextJson — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' == 'true'">
-      <PackageReference Include="Compze.Serialization.SystemTextJson" Version="*-*" />
+   <!-- Compze.Internals.Serialization — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Serialization)' == 'true'">
+      <PackageReference Include="Compze.Internals.Serialization" Version="*-*" />
    </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Serialization.SystemTextJson\Compze.Serialization.SystemTextJson.csproj" />
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Serialization)' != 'true'">
+      <ProjectReference Include="..\..\src\Compze.Internals.Serialization\Compze.Internals.Serialization.csproj" />
    </ItemGroup>
    <!-- Compze.Tests.Infrastructure — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tests_Infrastructure)' == 'true'">

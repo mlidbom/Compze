@@ -1,5 +1,5 @@
 using System.Text;
-using Compze.Serialization.SystemTextJson._internal;
+using Compze.Internals.Serialization._internal;
 
 namespace Compze.Serialization.SystemTextJson.Testing._private;
 

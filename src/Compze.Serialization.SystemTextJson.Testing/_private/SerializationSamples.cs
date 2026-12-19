@@ -1,7 +1,7 @@
 using Compze.Contracts;
 using System.Text.Json;
 using System.Reflection;
-using Compze.Serialization.SystemTextJson._internal;
+using Compze.Internals.Serialization._internal;
 using Compze.Tessaging.TessageTypes;
 using Compze.Teventive;
 using Compze.Teventive.Taggregates;

@@ -1,7 +1,7 @@
 using Compze.Abstractions;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
-using Compze.Serialization.SystemTextJson._internal;
+using Compze.Internals.Serialization._internal;
 using Compze.Teventive.Taggregates;
 using Compze.TypeIdentifiers;
 using Compze.TypeIdentifiers.DependencyInjection;

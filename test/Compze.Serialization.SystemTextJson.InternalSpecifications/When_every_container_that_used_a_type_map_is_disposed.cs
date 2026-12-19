@@ -1,5 +1,5 @@
 using System.Runtime.CompilerServices;
-using Compze.Serialization.SystemTextJson._internal;
+using Compze.Internals.Serialization._internal;
 using Compze.DependencyInjection;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Teventive.Taggregates.BaseClasses;

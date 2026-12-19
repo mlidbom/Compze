@@ -18,12 +18,12 @@
     <UsePackageReference_Compze_Hosting Condition="'$(UsePackageReference_Compze_Hosting)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Hosting.csproj|'))">true</UsePackageReference_Compze_Hosting>
     <!-- Compze.Hosting.Testing -->
     <UsePackageReference_Compze_Hosting_Testing Condition="'$(UsePackageReference_Compze_Hosting_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Hosting.Testing.csproj|'))">true</UsePackageReference_Compze_Hosting_Testing>
+    <!-- Compze.Internals.Serialization -->
+    <UsePackageReference_Compze_Internals_Serialization Condition="'$(UsePackageReference_Compze_Internals_Serialization)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.Serialization.csproj|'))">true</UsePackageReference_Compze_Internals_Serialization>
     <!-- Compze.Internals.SystemBX -->
     <UsePackageReference_Compze_Internals_SystemBX Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.SystemBX.csproj|'))">true</UsePackageReference_Compze_Internals_SystemBX>
     <!-- Compze.Internals.Testing -->
     <UsePackageReference_Compze_Internals_Testing Condition="'$(UsePackageReference_Compze_Internals_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.Testing.csproj|'))">true</UsePackageReference_Compze_Internals_Testing>
-    <!-- Compze.Serialization.SystemTextJson -->
-    <UsePackageReference_Compze_Serialization_SystemTextJson Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Serialization.SystemTextJson.csproj|'))">true</UsePackageReference_Compze_Serialization_SystemTextJson>
     <!-- Compze.Serialization.SystemTextJson.Testing -->
     <UsePackageReference_Compze_Serialization_SystemTextJson_Testing Condition="'$(UsePackageReference_Compze_Serialization_SystemTextJson_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Serialization.SystemTextJson.Testing.csproj|'))">true</UsePackageReference_Compze_Serialization_SystemTextJson_Testing>
     <!-- Compze.Tessaging -->
