@@ -1,7 +1,9 @@
 using Compze.Contracts;
+using Compze.Contracts.Exceptions;
 using Compze.Tessaging._private.CommitOrder;
 using Compze.Tessaging.TessageTypes;
 using Compze.UnitOfWork;
+using Compze.UnitOfWork._internal;
 
 namespace Compze.Tessaging.Engine._private;
 
@@ -56,10 +58,26 @@ sealed partial class TeventObservationDispatcher
          var places = ThePlacesAsItsCommitEnds();
          try
          {
-            _dispatcher.AssertTheObserversCanStillObserve(_tevents[0]);
+            if(!CanDispatchOrReportFailureAfterCommit()) return;
             foreach(var place in places) place.Committed();
          }
          finally { Leave(); }
+      }
+
+      bool CanDispatchOrReportFailureAfterCommit()
+      {
+         try
+         {
+            _dispatcher.AssertTheObserversCanStillObserve(_tevents[0]);
+            return true;
+         }
+         catch(StateAssertionFailedException failure)
+         {
+            //bug: When the caller owns the transaction there is no runner to report the failure after cleanup.
+            //   Throwing here skips later Transaction.TransactionCompleted handlers, including connection disposal.
+            if(!AmbientUnitOfWork.TryReportAfterCommit(UnitOfWork, failure)) throw;
+            return false;
+         }
       }
 
       protected override void DidNotCommit()
