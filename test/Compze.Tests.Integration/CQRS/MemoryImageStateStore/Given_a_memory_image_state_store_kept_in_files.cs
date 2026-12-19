@@ -230,7 +230,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       }
 
       ///<summary>The files are a transaction's one durable participant, so a transaction that has another, as a SQL Server connection<br/>
-      /// is, would have to become distributed, which .NET refuses.</summary>
+      /// is, would have to become distributed, which .NET refuses. The files replace .NET's refusal with one of their own, which names them.</summary>
       public class and_a_unit_of_work_changing_it_holds_another_durable_participant_as_a_SQL_Server_connection_would_be : after_a_unit_of_work_adds_a_vocab
       {
          readonly Exception _exception;
@@ -243,7 +243,11 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
                          }))
                         .Must().Throw<TransactionAbortedException>().Which;
 
-         [PCT] public void the_unit_of_work_rolls_back_because_dotnet_refuses_a_distributed_transaction() => _exception.InnerException.Must().BeAssignableTo<NotSupportedException>();
+         [PCT] public void the_unit_of_work_rolls_back_because_dotnet_refuses_a_distributed_transaction() => _exception.InnerException!.InnerException.Must().BeAssignableTo<NotSupportedException>();
+
+         [PCT] public void the_refusal_names_the_memory_image_state_stores_folder_and_the_declaration_that_allows_it() =>
+            _exception.InnerException!.Message.Must().Satisfy(it => it.Contains(_folder.FullName, StringComparison.Ordinal)
+                                                                  && it.Contains(nameof(TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase), StringComparison.Ordinal));
 
          [PCT] public void the_reader_gets_the_meaning_committed_before() => Reader.Get<StoredVocab>(VocabId).Meaning.Must().Be("");
 

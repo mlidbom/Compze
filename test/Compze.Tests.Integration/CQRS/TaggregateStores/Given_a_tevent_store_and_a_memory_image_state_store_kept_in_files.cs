@@ -93,8 +93,8 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
                          }))
                         .Must().Throw<TransactionAbortedException>().Which;
 
-         [PCT] public void the_unit_of_work_is_refused_naming_the_memory_image_state_stores_folder_and_the_database_connection() =>
-            _exception.Message.Must().Satisfy(it => it.Contains(_folder.FullName, StringComparison.Ordinal) && it.Contains("a database connection", StringComparison.Ordinal));
+         [PCT] public void the_unit_of_work_is_refused_naming_the_memory_image_state_stores_folder_and_another_durable_resource() =>
+            _exception.Message.Must().Satisfy(it => it.Contains(_folder.FullName, StringComparison.Ordinal) && it.Contains("another durable resource", StringComparison.Ordinal));
 
          [PCT] public void the_refusal_names_the_declaration_that_allows_it() =>
             _exception.Message.Must().Contain(nameof(TaggregateFilesBuilder.AcceptingNonAtomicCommitsWithADatabase));
@@ -122,8 +122,8 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
                          }))
                         .Must().Throw<TransactionAbortedException>().Which;
 
-         [PCT] public void the_unit_of_work_is_refused_naming_the_memory_image_state_stores_folder_and_the_database_connection() =>
-            _exception.Message.Must().Satisfy(it => it.Contains(_folder.FullName, StringComparison.Ordinal) && it.Contains("a database connection", StringComparison.Ordinal));
+         [PCT] public void the_unit_of_work_is_refused_saying_the_transaction_holds_a_durable_resource_already() =>
+            _exception.Message.Must().Contain("holds a durable resource already");
 
          [PCT] public void the_reader_gets_the_vocabs_meaning_committed_before() => Reader.Get<StoredVocab>(_vocabId).Meaning.Must().Be("");
       }

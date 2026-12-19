@@ -134,7 +134,6 @@ partial class DbConnectionPool<TConnection, TCommand, TReader> : IDbConnectionPo
                                                 transactionLocalIdentifier,
                                                 constructor: () =>
                                                 {
-                                                   DurableResourcesOfTransactions.TakesPart(transaction, DurableResource.ThatCanShareItsTransaction($"a database connection, {typeof(TConnection).Name}"));
                                                    transaction.OnCompleted(action: () => ForgetTheConnectionOfTheCompletedTransaction(transactionLocalIdentifier));
                                                    return new TransactionSpecificConnection(this, transaction);
                                                 }));
