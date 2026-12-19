@@ -1,5 +1,3 @@
-using Compze.Internals.Logging;
-using Compze.Internals.Sql.Common;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Sql.Common.ProcessLocks;
@@ -18,13 +16,10 @@ public static class MsSqlMemoryImageStateStoreRegistrar
    /// tables in the SQL Server domain database this container declares, with <c>MsSqlDomainDatabase(...)</c>, and contributes the<br/>
    /// tables to the database's schema. The container then resolves <see cref="ITaggregateTables"/>, which holds the tables for a batch,<br/>
    /// with or without a store composed.</summary>
-   public static IComponentRegistrar MsSqlMemoryImageStateStoreSqlLayer(this IComponentRegistrar registrar)
-   {
-      SqlWarnings.WriteTo(CompzeLogger.WarningWriterFor(typeof(SqlWarnings)));
-      return registrar.MsSqlDatabaseProcessLocks()
-                      .MsSqlSchemaContribution(Layer.SchemaCreationSql)
-                      .Register(Singleton.For<IMemoryImageStateStoreSqlLayer>()
-                                         .CreatedBy((IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new Layer(connectionPool, schemaManager, processLocks)))
-                      .TaggregateTablesOverTheSqlLayer();
-   }
+   public static IComponentRegistrar MsSqlMemoryImageStateStoreSqlLayer(this IComponentRegistrar registrar) =>
+      registrar.MsSqlDatabaseProcessLocks()
+               .MsSqlSchemaContribution(Layer.SchemaCreationSql)
+               .Register(Singleton.For<IMemoryImageStateStoreSqlLayer>()
+                                  .CreatedBy((IMsSqlConnectionPool connectionPool, MsSqlSqlLayerSchemaManager schemaManager, IDatabaseProcessLocks processLocks) => new Layer(connectionPool, schemaManager, processLocks)))
+               .TaggregateTablesOverTheSqlLayer();
 }

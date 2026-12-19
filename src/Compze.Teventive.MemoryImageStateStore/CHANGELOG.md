@@ -4,6 +4,10 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.74.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.73.0-alpha
 
 - A unit of work that holds a database connection and then writes the store's files is refused, as before, by a message that

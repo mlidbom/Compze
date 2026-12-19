@@ -16,7 +16,7 @@ What the SQL Server, MySQL and PostgreSQL packages share:
   `Compze.Internals.Sql.Common.ProcessLocks`.
 - **Test database pools:** what a component needs to know of a domain database a test pool lends, in
   `Compze.Internals.Sql.Common.TestPools`.
-- **`SqlWarnings`:** where Compze.Internals.Sql writes its warnings, such as of a database call that took two seconds or more.
+- **Its warnings,** such as of a database call that took two seconds or more, go to Compze.Internals.Logging's `CompzeLogger`.
 
 Use it through the package of your database: Compze.Internals.Sql.MicrosoftSql, .MySql or .PostgreSql. Applications declare
 the domain database with Compze.Sql.MicrosoftSql, .MySql or .PostgreSql.

@@ -51,8 +51,13 @@ to packages; then Compze.Internals.Logging. All on branch `extracting-compze-sql
   `IConfigurationParameterProvider` is gone.
 - **The durable-resource registry,** `47f91629f`: dropped. The memory image state store's files catch .NET's refusal and
   name their folder and `AcceptingNonAtomicCommitsWithADatabase()` themselves.
-- **Warnings,** `7494debea`: Compze.Sql writes through the static `Compze.Internals.Sql.Common.SqlWarnings.WriteTo`, which each of the
-  12 backends points at Compze's log as it registers.
+- **Warnings,** `7494debea`, then restored: Compze.Sql wrote through a static `SqlWarnings.WriteTo` seam, which each of the
+  12 backends pointed at Compze's log, while Compze.Internals.Logging was to stay in Compze. Once Logging was to move with
+  it, it writes through `CompzeLogger` again and the seam is gone, on Magnus's go on topic
+  [Compze.Internals.Sql writes its warnings through CompzeLogger again](cloyt:topic?id=3eb7b83ad7cd420d98db5bbc3dc9245c).
+- **Logging,** `0b183107a`: Compze.Internals.Logging uses nothing of Compze's but the utilities' packages: a private copy of
+  `StringIndenter.IndentToDepth`, its one use of Compze.Internals.SystemBX, on topic
+  [Cutting Logging loose: its one use of Compze.Internals.SystemBX](cloyt:topic?id=599695df28f64f97820225fec311e66c).
 - **SystemBX,** `28ee34d7c`: Compze.Sql has copies of the helpers it used, under `Compze.Internals.Sql.Common._private.SystemBX`, and
   calls Compze.SystemBX's `ToUniversalTimeRequiringKind()` since main moved `ToUniversalTimeSafely` there;
   `IThrowOnReentrancyAsyncLock`, which only it used, moved into it with its specifications.
@@ -245,7 +250,7 @@ whatever they need into Compze.Sql; a published API is what makes both sides set
    API, which can follow in the new fproj.
    - ~~A home for `DurableResourcesOfTransactions` that both Compze.Sql and the memory image state store reach.~~ Dropped.
    - ~~Copies of the 12 other SystemBX members; the log lines dropped or given a seam; the declaration by a connection
-     string's name kept in Compze, or `IConfigurationParameterProvider` moved upstream.~~ Copies; `SqlWarnings`; `IConfiguration`.
+     string's name kept in Compze, or `IConfigurationParameterProvider` moved upstream.~~ Copies; `CompzeLogger`, with Logging moving too; `IConfiguration`.
    - ~~The 77 internal members the backends use made a public API, named and documented as one, and the InternalsVisibleTo
      grants to the backends removed.~~
    - Black-box specifications of that API, on DbPool directly, in place of what Compze's integration tests cover today.

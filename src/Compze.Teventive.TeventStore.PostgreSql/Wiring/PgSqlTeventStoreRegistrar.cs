@@ -1,5 +1,3 @@
-using Compze.Internals.Logging;
-using Compze.Internals.Sql.Common;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Sql.PostgreSql.Connections;
@@ -14,15 +12,12 @@ namespace Compze.Teventive.TeventStore.PostgreSql.Wiring;
 
 public static class PgSqlTeventStoreRegistrar
 {
-   public static IComponentRegistrar PgSqlTeventStoreSqlLayer(this IComponentRegistrar registrar)
-   {
-      SqlWarnings.WriteTo(CompzeLogger.WarningWriterFor(typeof(SqlWarnings)));
-      return registrar.PgSqlTypeIdInternerOnTheDomainDatabase()
-                      .PgSqlSchemaContribution(Layer.SchemaCreationStatements)
-                      .Register(
-                Singleton.For<PgSqlTeventStoreConnectionManager>()
-                         .CreatedBy((IPgSqlConnectionPool sqlConnectionProvider) => new PgSqlTeventStoreConnectionManager(sqlConnectionProvider)),
-                Singleton.For<ITeventStoreSqlLayer>()
-                         .CreatedBy((PgSqlTeventStoreConnectionManager connectionManager, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) => new Layer(connectionManager, schemaManager, typeIdInterner)));
-   }
+   public static IComponentRegistrar PgSqlTeventStoreSqlLayer(this IComponentRegistrar registrar) =>
+      registrar.PgSqlTypeIdInternerOnTheDomainDatabase()
+               .PgSqlSchemaContribution(Layer.SchemaCreationStatements)
+               .Register(
+         Singleton.For<PgSqlTeventStoreConnectionManager>()
+                  .CreatedBy((IPgSqlConnectionPool sqlConnectionProvider) => new PgSqlTeventStoreConnectionManager(sqlConnectionProvider)),
+         Singleton.For<ITeventStoreSqlLayer>()
+                  .CreatedBy((PgSqlTeventStoreConnectionManager connectionManager, PgSqlSqlLayerSchemaManager schemaManager, ITypeIdInterner typeIdInterner) => new Layer(connectionManager, schemaManager, typeIdInterner)));
 }

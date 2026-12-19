@@ -28,18 +28,6 @@ public static class CompzeLogger
    ///<summary>A logger for <paramref name="loggingType"/>. It behaves exactly like the one <see cref="For{T}"/> returns for that type.</summary>
    public static ILogger For(Type loggingType) => new Logger(loggingType);
 
-   ///<summary>Writes a warning, with the exception that caused it if there was one, as the logger for <paramref name="loggingType"/>:<br/>
-   /// for a library that takes where to write its warnings as a delegate, such as Compze.Sql's <c>SqlWarnings.WriteTo</c>.</summary>
-   public static Action<Exception?, string> WarningWriterFor(Type loggingType)
-   {
-      var logger = For(loggingType);
-      return (cause, warning) =>
-      {
-         if(cause is null) logger.Warning(warning);
-         else logger.Warning(cause, warning);
-      };
-   }
-
    ///<summary>
    /// Where every logger writes its lines: standard error, <see cref="ILogBackend.StandardError"/>, until the host assigns
    /// another, such as a Serilog backend.

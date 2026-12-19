@@ -5,6 +5,10 @@ what is Compze.Internals.Sql.MySql now, are in Compze.Internals.Sql.MySql's chan
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.74.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.73.0-alpha
 
 - **Breaking.** `MySqlDomainDatabase(connectionStringName)` reads its connection string from .NET's `IConfiguration`, which the
