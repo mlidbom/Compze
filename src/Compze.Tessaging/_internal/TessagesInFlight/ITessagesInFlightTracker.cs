@@ -28,6 +28,15 @@ interface ITessagesInFlightTracker
     ///<summary>Ends the count for a backlog whose rows were queued, or whose load stopped early.</summary>
     void FinishedLoadingExactlyOnceBacklog();
 
+    ///<summary>An endpoint began installing a connection to <paramref name="peerId"/>: in flight until<br/>
+    /// <see cref="FinishedInstallingAConnectionTo"/>. It begins before the endpoint records the peer, from when what the endpoint<br/>
+    /// publishes fans out to the peer, and ends once the connection's delivery has started, from when its exactly-once stream<br/>
+    /// counts what the endpoint owes the peer itself, or once the connection is disposed first.</summary>
+    void BeganInstallingAConnectionTo(EndpointId peerId);
+
+    ///<summary>Ends the count <see cref="BeganInstallingAConnectionTo"/> began for a connection to <paramref name="peerId"/>.</summary>
+    void FinishedInstallingAConnectionTo(EndpointId peerId);
+
     ///<summary>A unit of work committed exactly-once tessages, or a delivery stream started: a round of the outbox's numbering is due,<br/>
     /// to give committed rows their sequence numbers and hand them to the streams. In flight until it has run<br/>
     /// (<see cref="OutboxNumberingRan"/>), or the numbering stopped first.</summary>
