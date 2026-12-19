@@ -26,6 +26,8 @@
     <!-- mlidbom/Compze.Internals: one version for the SQL plumbing, the domain database declarations, their testing packages
          and Logging, those Compze released last at its own. -->
     <CompzeInternalsVersion>0.75.0-alpha</CompzeInternalsVersion>
+    <!-- mlidbom/Compze.Internals: Compze's serializer, a version line of its own there, which Compze released last at 0.76.0-alpha. -->
+    <CompzeInternalsSerializationVersion>0.76.0-alpha</CompzeInternalsSerializationVersion>
   </PropertyGroup>
   <!-- Compze's packages, the projects under src/, depend on Contracts, Unit and Underscore at the versions they were released
        with, so that a newer release of those raises no floor of Compze's packages; a consumer that upgrades runs them against

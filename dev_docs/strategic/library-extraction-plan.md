@@ -26,7 +26,7 @@ have released against the new one.
 | Compze.Build.InternalizedSourceReferences | mlidbom/Compze.Build.InternalizedSourceReferences | Compze.Build.InternalizedSourceReferences | |
 | Compze.DependencyInjection | mlidbom/Compze.DependencyInjection | Compze.DependencyInjection, its Autofac and Microsoft adapters and their hosting adapters | as its own fproj decides |
 | Compze.TypeIdentifiers | mlidbom/Compze.TypeIdentifiers | Compze.TypeIdentifiers, its DI registration, its analyzer and code fix, the type-id interner with its SQL layers, and the interner's copies of Compze.Sql | as its own fproj decides |
-| Compze.Internals | mlidbom/Compze.Internals | Compze.Internals.Sql.Common and its SQL layers, Compze.Sql.MicrosoftSql, .MySql and .PostgreSql with their testing packages and Compze.Sql.Testing, Compze.Internals.Logging and its Serilog backend | as its own fproj decides |
+| Compze.Internals | mlidbom/Compze.Internals | Compze.Internals.Sql.Common and its SQL layers, Compze.Sql.MicrosoftSql, .MySql and .PostgreSql with their testing packages and Compze.Sql.Testing, Compze.Internals.Logging and its Serilog backend, Compze.Internals.Serialization | as its own fproj decides |
 
 DevScripts' `Get-PackageIdsPublishedFromOtherRepositories` lists their packages, for the commands that reason about
 Compze's packages from nuget.org's side or the NuGet cache's.
@@ -90,6 +90,13 @@ a prohibition. It takes, in this order:
    state store and the document db move out too. `dev_docs/sql-coupling-inventory.md` is the mapping, with what is done.
 2. **Compze.Internals.Logging,** with its Serilog backend: topic
    [Compze.Internals is the new fproj](cloyt:topic?id=031beb28ecbd44209e430d48c849868e).
+3. **Compze.Internals.Serialization,** Compze's serializer, which each component that keeps or sends a consumer's types
+   builds its own serializer on: topic [Serialization goes to internals](cloyt:topic?id=bf9f7a24874f42aaa8792a01640df4b9).
+   Of the Compze.* components to be built outside Compze's fproj, Magnus: "for most that will not be possible without a
+   Compze.Internals.Serialization project". It needed steps of its own first: each component's serializer of its own, the
+   serializer declarations gone, a public `ICompzeSerializer`, and specifications on that alone. Compze released it a last time at 0.76.0-alpha, and takes it at
+   that version, `CompzeInternalsSerializationVersion`, until Compze.Internals releases it in a version line of its own,
+   Serialization, above Compze's last release of it.
 
 Compze released them a last time, at its own 0.75.0-alpha, and takes them at that version, `CompzeInternalsVersion`, until it
 moves to a release of Compze.Internals' own, whose first must be above 0.75.0-alpha. `C-Export-ProjectsWithHistory` copied the
@@ -102,8 +109,9 @@ and its own fproj does the rest: build, CI and publishing.
 - **Compze.Internals.SystemBX:** Compze's own small conveniences that the BCL lacks. It grows with Compze's daily work, so
   it stays with it (Magnus: "our kitchen sink missing BCL convenience methods project"). A library that moves out takes
   copies of the few helpers it uses.
-- **Compze.UnitOfWork and serialization:** they serve Compze's frameworks, and change with them. Compze's SQL plumbing and
-  Compze.Internals.Logging stayed under this heading until they were decided to move: see "Compze.Internals".
+- **Compze.UnitOfWork:** it serves Compze's frameworks, and changes with them. Compze's SQL plumbing,
+  Compze.Internals.Logging and serialization stayed under this heading until they were decided to move: see
+  "Compze.Internals".
 
 ## How a move is made
 

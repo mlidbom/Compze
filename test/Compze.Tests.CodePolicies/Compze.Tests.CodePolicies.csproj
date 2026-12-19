@@ -14,7 +14,6 @@
       <ProjectReference Include="..\Compze.Abstractions.Specifications\Compze.Abstractions.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Internals.Testing.Specifications\Compze.Internals.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Internals.SystemBX.Tests\Compze.Internals.SystemBX.Tests.csproj" />
-      <ProjectReference Include="..\Compze.Internals.Serialization.Specifications\Compze.Internals.Serialization.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Serialization.Testing.Specifications\Compze.Serialization.Testing.Specifications.csproj" />
       <ProjectReference Include="..\Compze.StoredFormats.Specifications\Compze.StoredFormats.Specifications.csproj" />
       <ProjectReference Include="..\Compze.Tessaging.InternalSpecifications\Compze.Tessaging.InternalSpecifications.csproj" />
@@ -64,19 +63,15 @@
       <PackageReference Include="Compze.Internals.Sql.MySql" Version="$(CompzeInternalsVersion)" />
       <PackageReference Include="Compze.Internals.Sql.PostgreSql" Version="$(CompzeInternalsVersion)" />
    </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.Serialization" Version="$(CompzeInternalsSerializationVersion)" />
+   </ItemGroup>
    <!-- Compze.Hosting.Testing — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting_Testing)' == 'true'">
       <PackageReference Include="Compze.Hosting.Testing" Version="*-*" />
    </ItemGroup>
    <ItemGroup Condition="'$(UsePackageReference_Compze_Hosting_Testing)' != 'true'">
       <ProjectReference Include="..\..\src\Compze.Hosting.Testing\Compze.Hosting.Testing.csproj" />
-   </ItemGroup>
-   <!-- Compze.Internals.Serialization — flex reference -->
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Serialization)' == 'true'">
-      <PackageReference Include="Compze.Internals.Serialization" Version="*-*" />
-   </ItemGroup>
-   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_Serialization)' != 'true'">
-      <ProjectReference Include="..\..\src\Compze.Internals.Serialization\Compze.Internals.Serialization.csproj" />
    </ItemGroup>
    <!-- Compze.Internals.SystemBX — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' == 'true'">

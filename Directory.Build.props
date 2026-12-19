@@ -18,8 +18,6 @@
     <UsePackageReference_Compze_Hosting Condition="'$(UsePackageReference_Compze_Hosting)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Hosting.csproj|'))">true</UsePackageReference_Compze_Hosting>
     <!-- Compze.Hosting.Testing -->
     <UsePackageReference_Compze_Hosting_Testing Condition="'$(UsePackageReference_Compze_Hosting_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Hosting.Testing.csproj|'))">true</UsePackageReference_Compze_Hosting_Testing>
-    <!-- Compze.Internals.Serialization -->
-    <UsePackageReference_Compze_Internals_Serialization Condition="'$(UsePackageReference_Compze_Internals_Serialization)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.Serialization.csproj|'))">true</UsePackageReference_Compze_Internals_Serialization>
     <!-- Compze.Internals.SystemBX -->
     <UsePackageReference_Compze_Internals_SystemBX Condition="'$(UsePackageReference_Compze_Internals_SystemBX)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.SystemBX.csproj|'))">true</UsePackageReference_Compze_Internals_SystemBX>
     <!-- Compze.Internals.Testing -->

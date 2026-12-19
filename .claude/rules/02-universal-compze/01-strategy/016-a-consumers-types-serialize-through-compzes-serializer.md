@@ -1,9 +1,9 @@
 # A component that stores or sends a consumer's types serializes them through Compze's serializer
 
 Whatever Compze keeps or sends of a consumer's types, such as taggregate snapshots, tevents, tessages and documents, goes
-through Compze's serializer, in Compze.Internals.Serialization: each component builds its own serializer on it, such as
-the tevent store's `TeventStoreSerializer`. Never a serializer of the component's own making, nor options the consumer
-passes in. Magnus decided it on 2026-11-29: "With compze serialization renaming types is entirely free, the only
+through Compze's serializer, in Compze.Internals.Serialization, a package of the fproj Compze.Internals: each component
+builds its own serializer on it, such as the tevent store's `TeventStoreSerializer`. Never a serializer of the component's
+own making, nor options the consumer passes in. Magnus decided it on 2026-11-29: "With compze serialization renaming types is entirely free, the only
 cost being that each type needs one line in a file that maps it to a guid." And: "I would NEVER have approved using
 something that threw away compze serializer's enormous advantage to gain a little bit of performance and the ability to
 run AOT".
