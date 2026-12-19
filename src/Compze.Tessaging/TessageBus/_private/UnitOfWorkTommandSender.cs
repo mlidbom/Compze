@@ -11,7 +11,7 @@ using Compze.Tessaging.TessageBus._private.Outbox;
 using Compze.Tessaging.TessageTypes;
 using JetBrains.Annotations;
 using Compze.UnitOfWork;
-using Compze.UnitOfWork._internal;
+using Compze.Internals.UnitOfWork;
 
 namespace Compze.Tessaging.TessageBus._private;
 
@@ -112,7 +112,7 @@ static class UnitOfWorkTommandSenderRegistrar
    /// tommand is valid to send, so that a send that breaks a transaction policy says so first.</summary>
    IUnitOfWorkResolver AdmitTheUnitOfWorkSending(IAtLeastOnceTommand tommand)
    {
-      var unitOfWork = UnitOfWorkResolver.From(_scopeResolver);
+      var unitOfWork = IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver);
       _admission.Admit(unitOfWork, tommand);
       return unitOfWork;
    }

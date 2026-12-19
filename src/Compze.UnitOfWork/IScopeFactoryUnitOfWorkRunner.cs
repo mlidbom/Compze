@@ -62,10 +62,12 @@ public static class IScopeFactoryUnitOfWorkRunner
             await TransactionScopeBX.ExecuteAsync(async () => await action(run.UnitOfWorkInItsTransaction()).caf()).caf();
          });
 
-      ///<summary>Runs <paramref name="action"/> as its own unit of work, whose transaction times out after<br/>
-      /// <paramref name="transactionTimeout"/> instead of <see cref="TransactionScopeBX.DefaultTimeout"/>: for Compze.Tessaging's inbox,<br/>
-      /// which handles a tessage in the transaction timeout its handler's registration chose.</summary>
-      internal Task ExecuteUnitOfWorkAsync([InstantHandle]Func<IUnitOfWorkResolver, Task> action, TimeSpan transactionTimeout) =>
+      ///<summary>Runs <paramref name="action"/> as in <see cref="ExecuteUnitOfWorkAsync(IScopeFactory,Func{IUnitOfWorkResolver,Task})"/>,<br/>
+      /// with a transaction that rolls back once <paramref name="transactionTimeout"/> has passed, instead of<br/>
+      /// <see cref="TransactionScopeBX.DefaultTimeout"/>: for work that runs longer by design, or must end sooner.</summary>
+      ///<exception cref="InvalidOperationException">There is an ambient transaction. Start the unit of work outside any transaction.</exception>
+      ///<remarks><see cref="TransactionManager.MaximumTimeout"/> shortens a longer timeout without saying so.</remarks>
+      public Task ExecuteUnitOfWorkAsync([InstantHandle]Func<IUnitOfWorkResolver, Task> action, TimeSpan transactionTimeout) =>
          @this.ExecuteInIsolatedScopeAsync(async scopeResolver =>
          {
             using var run = new RunOfAUnitOfWork(scopeResolver);

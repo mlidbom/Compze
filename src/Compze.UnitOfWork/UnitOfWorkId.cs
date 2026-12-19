@@ -14,9 +14,6 @@ public sealed class UnitOfWorkId : IEquatable<UnitOfWorkId>
 
    internal UnitOfWorkId(Transaction transaction) => TransactionIdentifier = transaction.TransactionInformation.LocalIdentifier;
 
-   ///<summary>The unit of work of the ambient transaction, the one the calling code runs in; null when there is no ambient transaction.</summary>
-   internal static UnitOfWorkId? OfTheAmbientTransaction() => Transaction.Current is {} ambientTransaction ? new UnitOfWorkId(ambientTransaction) : null;
-
    ///<summary>True when <paramref name="other"/> identifies the same unit of work.</summary>
    public bool Equals(UnitOfWorkId? other) => other is not null && TransactionIdentifier == other.TransactionIdentifier;
    ///<summary>True when <paramref name="obj"/> is a <see cref="UnitOfWorkId"/> that identifies the same unit of work.</summary>

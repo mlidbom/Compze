@@ -24,6 +24,8 @@
     <UsePackageReference_Compze_Internals_Testing Condition="'$(UsePackageReference_Compze_Internals_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.Testing.csproj|'))">true</UsePackageReference_Compze_Internals_Testing>
     <!-- Compze.Internals.TransactionsBX -->
     <UsePackageReference_Compze_Internals_TransactionsBX Condition="'$(UsePackageReference_Compze_Internals_TransactionsBX)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.TransactionsBX.csproj|'))">true</UsePackageReference_Compze_Internals_TransactionsBX>
+    <!-- Compze.Internals.UnitOfWork -->
+    <UsePackageReference_Compze_Internals_UnitOfWork Condition="'$(UsePackageReference_Compze_Internals_UnitOfWork)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Internals.UnitOfWork.csproj|'))">true</UsePackageReference_Compze_Internals_UnitOfWork>
     <!-- Compze.Serialization.Testing -->
     <UsePackageReference_Compze_Serialization_Testing Condition="'$(UsePackageReference_Compze_Serialization_Testing)' != 'true' And '$(_FlexRef_SolutionProjects)' != '' And !$(_FlexRef_SolutionProjects.Contains('|Compze.Serialization.Testing.csproj|'))">true</UsePackageReference_Compze_Serialization_Testing>
     <!-- Compze.Tessaging -->

@@ -3,7 +3,7 @@ using System.Transactions;
 using Compze.Contracts;
 using Compze.Internals.TransactionsBX;
 using Compze.UnitOfWork;
-using Compze.UnitOfWork._internal;
+using Compze.Internals.UnitOfWork;
 
 namespace Compze.Teventive.TaggregateStores._internal;
 
@@ -21,7 +21,7 @@ sealed class TaggregateUnitsOfWork
       if(Transaction.Current is not {} transaction) return null;
       var key = KeyOf(transaction);
       if(_unitsOfWorkByTransaction.TryGetValue(key, out var existing)) return existing.Value;
-      return AmbientUnitOfWork.Of(transaction) is {} unitOfWork ? Begin(key, unitOfWork, transaction) : null;
+      return IUnitOfWorkResolver.ThatBegan(transaction) is {} unitOfWork ? Begin(key, unitOfWork, transaction) : null;
    }
 
    ///<summary>The taggregate unit of work of the ambient transaction, begun now if it has none yet. It belongs to the unit of work<br/>
@@ -35,7 +35,7 @@ sealed class TaggregateUnitsOfWork
       var key = KeyOf(ambientTransaction);
       if(_unitsOfWorkByTransaction.TryGetValue(key, out var existing)) return existing.Value;
 
-      var unitOfWork = AmbientUnitOfWork.Of(ambientTransaction);
+      var unitOfWork = IUnitOfWorkResolver.ThatBegan(ambientTransaction);
       State.Assert(unitOfWork != null,
                    () => "Taggregates are changed in an ambient transaction that no ExecuteUnitOfWork began. " +
                          "Start the unit of work outside any transaction so its scope stays open for tevent dispatch through commit.");

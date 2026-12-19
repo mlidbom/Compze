@@ -1,3 +1,4 @@
+using Compze.Internals.UnitOfWork;
 using Compze.Tessaging.Endpoints.Discovery;
 using Compze.Tessaging.Endpoints.Discovery._private;
 using Compze.Contracts;

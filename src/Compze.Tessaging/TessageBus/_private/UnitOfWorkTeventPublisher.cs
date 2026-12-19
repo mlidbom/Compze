@@ -12,7 +12,7 @@ using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Routing;
 using JetBrains.Annotations;
 using Compze.UnitOfWork;
-using Compze.UnitOfWork._internal;
+using Compze.Internals.UnitOfWork;
 
 namespace Compze.Tessaging.TessageBus._private;
 
@@ -94,7 +94,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    {
       State.Assert(Transaction.Current != null,
                    () => $"{nameof(IUnitOfWorkTeventPublisher)} publishes within the caller's unit of work, and there is no ambient transaction — no unit of work to publish within. Run the caller through ExecuteUnitOfWork, or publish through {nameof(IIndependentTeventPublisher)}, which runs each publish as its own unit of work.");
-      var unitOfWork = UnitOfWorkResolver.From(_scopeResolver);
+      var unitOfWork = IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver);
       _admission.Admit(unitOfWork, wrappedTevent.Tevent);
       return unitOfWork;
    }

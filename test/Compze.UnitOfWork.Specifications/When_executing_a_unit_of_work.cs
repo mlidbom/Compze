@@ -2,6 +2,8 @@ using System.Transactions;
 using Compze.DependencyInjection.Abstractions;
 using Compze.UnitOfWork.Specifications.Infrastructure;
 using Compze.Must;
+using Compze.Threading;
+using Compze.Threading.Testing;
 
 using static Compze.Must.MustActions;
 
@@ -151,6 +153,25 @@ public class When_executing_a_unit_of_work
 
       ran.Must().BeFalse();
       transaction.Complete();
+   }
+
+   ///<summary>Waits in real time, a tenth of a second: the timeout is .NET's own transaction timeout, which no<br/>
+   /// <see cref="TimeProvider"/> can advance.</summary>
+   [DependencyInjectionContainerMatrix]
+   public async Task given_a_transaction_timeout_it_rolls_back_and_throws_once_its_work_runs_past_it()
+   {
+      await using var container = CreateContainer();
+      var itsTransactionHasEnded = IThreadGate.NewOpen(WaitTimeout.Seconds(10), "ItsTransactionHasEnded");
+      var committed = false;
+
+      await InvokingAsync(() => container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
+      {
+         unitOfWork.OnCommittedSuccessfully(() => committed = true);
+         unitOfWork.OnCompleted(() => itsTransactionHasEnded.AwaitPassThrough());
+         await itsTransactionHasEnded.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(10));
+      }, transactionTimeout: TimeSpan.FromMilliseconds(100))).Must().ThrowAsync<TransactionAbortedException>();
+
+      committed.Must().BeFalse();
    }
 
    static TransactionScope BeginReadCommittedTransaction() =>

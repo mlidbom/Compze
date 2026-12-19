@@ -3,7 +3,7 @@ using Compze.Contracts.Exceptions;
 using Compze.Tessaging._private.CommitOrder;
 using Compze.Tessaging.TessageTypes;
 using Compze.UnitOfWork;
-using Compze.UnitOfWork._internal;
+using Compze.Internals.UnitOfWork;
 
 namespace Compze.Tessaging.Engine._private;
 
@@ -75,7 +75,7 @@ sealed partial class TeventObservationDispatcher
          {
             //bug: When the caller owns the transaction there is no runner to report the failure after cleanup.
             //   Throwing here skips later Transaction.TransactionCompleted handlers, including connection disposal.
-            if(!AmbientUnitOfWork.TryReportAfterCommit(UnitOfWork, failure)) throw;
+            if(!UnitOfWork.TryReportAfterCommit(failure)) throw;
             return false;
          }
       }

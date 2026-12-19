@@ -4,7 +4,8 @@ using Compze.DependencyInjection.Abstractions;
 using Compze.Threading.Tasks;
 using Compze.Tessaging.Engine._private;
 using Compze.Tessaging.TessageTypes;
-using Compze.UnitOfWork._internal;
+using Compze.Internals.UnitOfWork;
+using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Typermedia._private;
 
@@ -25,13 +26,13 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
    {
       AssertValidToExecuteAndNotCancelled(tommand, cancellationToken);
       //CommonAssertion has asserted the caller's ambient transaction (an IStrictlyLocalTommand must be sent transactionally), so the caller's scope IS a unit of work - From certifies exactly that.
-      return _executor.ExecuteTommandHandler(tommand, UnitOfWorkResolver.From(_scopeResolver), SynchronousCall.Execute);
+      return _executor.ExecuteTommandHandler(tommand, IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver), SynchronousCall.Execute);
    }
 
    public void Execute(IStrictlyLocalTommand tommand, CancellationToken cancellationToken = default)
    {
       AssertValidToExecuteAndNotCancelled(tommand, cancellationToken);
-      _executor.ExecuteTommandHandler(tommand, UnitOfWorkResolver.From(_scopeResolver), SynchronousCall.Execute);
+      _executor.ExecuteTommandHandler(tommand, IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver), SynchronousCall.Execute);
    }
 
    public TResult Execute<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery, CancellationToken cancellationToken = default) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class
@@ -49,13 +50,13 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
    public async Task<TResult> ExecuteAsync<TResult>(IStrictlyLocalTommand<TResult> tommand, CancellationToken cancellationToken = default) where TResult : class
    {
       AssertValidToExecuteAndNotCancelled(tommand, cancellationToken);
-      return await _executor.ExecuteTommandHandlerAsync(tommand, UnitOfWorkResolver.From(_scopeResolver), cancellationToken).caf();
+      return await _executor.ExecuteTommandHandlerAsync(tommand, IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver), cancellationToken).caf();
    }
 
    public async Task ExecuteAsync(IStrictlyLocalTommand tommand, CancellationToken cancellationToken = default)
    {
       AssertValidToExecuteAndNotCancelled(tommand, cancellationToken);
-      await _executor.ExecuteTommandHandlerAsync(tommand, UnitOfWorkResolver.From(_scopeResolver), cancellationToken).caf();
+      await _executor.ExecuteTommandHandlerAsync(tommand, IUnitOfWorkResolver.InTheAmbientTransaction(_scopeResolver), cancellationToken).caf();
    }
 
    public async Task<TResult> ExecuteAsync<TTuery, TResult>(IStrictlyLocalTuery<TTuery, TResult> tuery, CancellationToken cancellationToken = default) where TTuery : IStrictlyLocalTuery<TTuery, TResult> where TResult : class

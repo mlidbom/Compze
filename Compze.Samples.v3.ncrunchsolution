@@ -12,6 +12,7 @@
       <Value>UsePackageReference_Compze_Internals_SystemBX = true</Value>
       <Value>UsePackageReference_Compze_Internals_Testing = true</Value>
       <Value>UsePackageReference_Compze_Internals_TransactionsBX = true</Value>
+      <Value>UsePackageReference_Compze_Internals_UnitOfWork = true</Value>
       <Value>UsePackageReference_Compze_Serialization_Testing = true</Value>
       <Value>UsePackageReference_Compze_Tessaging = true</Value>
       <Value>UsePackageReference_Compze_Tessaging_Abstractions = true</Value>

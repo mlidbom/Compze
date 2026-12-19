@@ -1,3 +1,4 @@
+using Compze.Internals.UnitOfWork;
 using Compze.Contracts;
 using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;

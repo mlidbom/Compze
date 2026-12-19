@@ -71,6 +71,13 @@
    <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_TransactionsBX)' != 'true'">
       <ProjectReference Include="..\Compze.Internals.TransactionsBX\Compze.Internals.TransactionsBX.csproj" />
    </ItemGroup>
+   <!-- Compze.Internals.UnitOfWork — flex reference -->
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_UnitOfWork)' == 'true'">
+      <PackageReference Include="Compze.Internals.UnitOfWork" Version="*-*" />
+   </ItemGroup>
+   <ItemGroup Condition="'$(UsePackageReference_Compze_Internals_UnitOfWork)' != 'true'">
+      <ProjectReference Include="..\Compze.Internals.UnitOfWork\Compze.Internals.UnitOfWork.csproj" />
+   </ItemGroup>
    <!-- Compze.Tessaging.Abstractions — flex reference -->
    <ItemGroup Condition="'$(UsePackageReference_Compze_Tessaging_Abstractions)' == 'true'">
       <PackageReference Include="Compze.Tessaging.Abstractions" Version="*-*" />
