@@ -97,9 +97,11 @@ It awaits disposal after the work ends, even if it fails.
 The synchronous `ExecuteInIsolatedScope` checks its scope when the work returns. If the scope needs asynchronous
 disposal, the runner throws. Work that must be refused earlier, such as before it commits a transaction, requires that
 of its scope itself with `IScopeResolverCE.RequireSynchronousDisposeMethodOfAllResolvedComponents`: from then on, a
-request for an async-only component fails at resolution. The runner starts asynchronous cleanup of a rejected scope or
-factory result. The container awaits any pending cleanup when disposed asynchronously, refuses synchronous disposal
-while it is pending and reports any cleanup failures on disposal.
+request for an async-only component fails at resolution. A factory result rejected then is disposed at once. However the
+scope is ended, its disposal finishes disposing rejected components before its others and reports their failures; its
+`Dispose` throws while one is still disposing. A runner whose scope needs asynchronous disposal leaves that disposal to
+the container, which awaits it when disposed asynchronously, refuses synchronous disposal while it is pending and
+reports its failures on disposal.
 
 Synchronous disposal calls `IDisposable.Dispose` in reverse creation order on the calling thread, including for
 components implementing both interfaces. If an owned Compze component needs asynchronous disposal, the call throws

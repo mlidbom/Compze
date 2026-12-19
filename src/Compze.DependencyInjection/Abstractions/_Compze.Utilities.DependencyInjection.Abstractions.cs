@@ -139,7 +139,10 @@ public interface IScopeResolver : IServiceResolver;
 ///<summary>Owns the scoped components and tracked transients created through <see cref="Resolver"/>. Disposes them in reverse<br/>
 /// creation order, with the same choice of synchronous or asynchronous disposal and handling of failures as<br/>
 /// <see cref="IDependencyInjectionContainer"/>. If any needs asynchronous disposal, <see cref="IDisposable.Dispose"/> throws<br/>
-/// <see cref="InvalidOperationException"/> before disposing anything. Use <see cref="IAsyncDisposable.DisposeAsync"/> then.</summary>
+/// <see cref="InvalidOperationException"/> before disposing anything. Use <see cref="IAsyncDisposable.DisposeAsync"/> then.<br/>
+/// So does a component that the scope rejected, after<br/>
+/// <see cref="Compze.DependencyInjection.IScopeResolverCE.RequireSynchronousDisposeMethodOfAllResolvedComponents"/>, while it is still<br/>
+/// disposing. The scope finishes disposing such components before its others, and reports their failures.</summary>
 public interface IScope : IDisposable, IAsyncDisposable
 {
    IScopeResolver Resolver { get; }
