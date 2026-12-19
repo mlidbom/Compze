@@ -45,7 +45,7 @@ public partial class Given_a_running_instance_of_an_endpoint_keeping_a_vocab_in_
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            TheFirstsClock.Advance(TheKeepaliveInterval);
+            TheFirst.Clock.Advance(TheKeepaliveInterval);
             await TheFirst.Endpoint.Stopped.AwaitCompletionWithinAsync(TimeSpan.FromSeconds(30));
             _whatTheFirstsStoppedFaultedWith = TheFirst.Endpoint.Stopped.Exception?.ToString();
             WhatTheFirstsDisposalThrew = await TheFirst.DisposeReturningWhatItThrowsAsync();
