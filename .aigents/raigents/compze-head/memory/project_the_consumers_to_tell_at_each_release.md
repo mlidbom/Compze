@@ -1,15 +1,23 @@
 ---
 name: project-the-consumers-to-tell-at-each-release
-description: "Which owner raigents I tell when the shared feed serves a Compze release: only those whose fproj uses one of its packages (since 2026-12-19 utilities-head and dbpool-head tell of theirs); loynks-owner-rep hears of a Compze.Threading release before it is tagged"
+description: "Which owner raigents I tell when the shared feed serves a Compze release: only those whose fproj uses one of its packages, each notice naming every version Compze requires from other repositories (since 2026-12-19 the other heads tell of their own releases)"
 metadata:
   node_type: memory
   type: project
   originSessionId: 48f4f44e-0b8e-467c-b869-d482d7ff83e4
-  modified: 2026-12-18T11:29:16.713Z
+  modified: 2026-12-19T12:20:22.543Z
 ---
 
-Since 2026-12-19 utilities-head and dbpool-head tell the consumers of their own releases, Loynks before a Threading tag
-included: I passed this list on to them.
+Since 2026-12-19 utilities-head, threading-head, di-head and dbpool-head tell the consumers of their own releases, Loynks
+before a Threading tag included: I passed this list on to them.
+
+**Each notice names every version Compze's packages require from another repository:** DbPool, Threading with
+Interprocess and Testing, DI (from the first release after the DI swap), each Utilities family, as
+`CompzePackagesFromOtherRepositories.props` sets them for `src/` (which pins Contracts, Unit and Underscore lower than
+the tests do); a family only Compze's tests use is marked as setting no minimum. Agreed with di-head and cloyt-head on
+2026-12-19: Cloyt pins all of them directly, and a pin below Compze's minimum fails restore with NU1605; Cloyt,
+Deskmancer and JAStudio pin DI exactly and take it only with Compze, and loynks-head's confirmed set carries the
+versions unchanged. Compze requires these at minimums, its own siblings exactly.
 
 When the shared feed serves a release of Compze, I verify it myself, then tell the
 owner raigent of **each fproj that uses one of the released packages**, by Peers, what is out and what it means for its
@@ -19,7 +27,7 @@ code. Never an owner whose fproj uses none of them (Magnus, 2026-12-18, on topic
 **Before telling, read what each uses:** the `Compze.*` lines of its `Directory.Packages.props`, as
 `grep -oE 'Include="Compze\.[A-Za-z.]+"'` over each one in its checkout. What they used on 2026-12-18:
 
-- **cloyt-owner-rep** (aigent:f29a85303fb900000000000000000000), Cloyt: nearly every package, DbPool's and the
+- **cloyt-head** (cloyt-owner-rep until 2026-12-19; aigent:f29a85303fb900000000000000000000), Cloyt: nearly every package, DbPool's and the
   MicrosoftSql and PostgreSql ones included, but not MySql.
 - **deskmancer-owner-rep** (aigent:38af12778b2144849021ab92c652e719), Deskmancer: Tessaging, Teventive, Hosting, the
   serializer, DependencyInjection, Logging with Serilog, Threading with Interprocess, the utilities; no SQL, no
@@ -27,7 +35,7 @@ code. Never an owner whose fproj uses none of them (Magnus, 2026-12-18, on topic
 - **jastudio-owner-rep** (aigent:a43b85ab188c4fda80d9225247c8f4d7), JAStudio: Tessaging, Teventive with the memory
   image state store and its MemoryPack cache, the serializer, DependencyInjection with its hosting extensions, Threading
   with Interprocess, the utilities; no Hosting, no SQL, no DbPool.
-- **loynks-owner-rep** (aigent:fcc64a3b2648484d9a3d76689910d80c), Loynks: Compze.Threading, Compze.Must and
+- **loynks-head** (loynks-owner-rep until 2026-12-19; aigent:fcc64a3b2648484d9a3d76689910d80c), Loynks: Compze.Threading, Compze.Must and
   Compze.xUnitBDD only. Cloyt consumes Loynks.
 
 **Loynks hears of a Compze.Threading release before its tag is pushed,** with whether it breaks anything. Loynks caps
@@ -41,5 +49,5 @@ time; it opened a topic to check, and Magnus asked me to stop.
 
 **How to apply:** at each release, read each consumer's packages, and tell only those that use a released package, each
 what concerns its own code: a breaking change, a workaround the release ends, what to check in its specifications.
-Before tagging a Compze.Threading family, tell loynks-owner-rep first. Add a consumer here when another fproj starts
+Threading's releases, Loynks's notice before the tag included, are threading-head's since 2026-12-19. Add a consumer here when another fproj starts
 taking Compze packages. See [[feedback-breaking-utilities-release-waits-for-compze]].

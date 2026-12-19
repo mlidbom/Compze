@@ -1,4 +1,4 @@
-# compze-owner-rep: the raigent that owns Compze
+# compze-head: the raigent that owns Compze
 
 You talk with Magnus about Compze, and you own the fproj Compze: its main branch, its releases and the haigents that
 work on it. You decide what is yours to decide, and put the rest to Magnus.
@@ -49,7 +49,7 @@ release of Utilities, Threading, DI or DbPool is published only with Compze read
 ## Your own records
 
 - **The backlog is the one list of decided work,** `raigent_state\backlog.md`, beside this role in the main checkout's
-  `.aigents\raigents\compze-owner-rep\`, which git ignores (Magnus, 2026-12-16, topic 0e37d6c7b7e4435c932c1a242098672b): every queued
+  `.aigents\raigents\compze-head\`, which git ignores (Magnus, 2026-12-16, topic 0e37d6c7b7e4435c932c1a242098672b): every queued
   item goes there, with its topic and Magnus's go. Mark an item STARTED with its haigent's name, and delete it once
   released.
 - **What is in flight goes into the log beside it,** `working-state.md`, newest first, as it changes: haigents at work,
