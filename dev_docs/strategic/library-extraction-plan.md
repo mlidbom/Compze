@@ -55,7 +55,7 @@ and DbPool's. Compze moves to a newer family as a release of its own.
 DI's six packages, Compze.DependencyInjection with its Autofac and Microsoft adapters and their hosting adapters, moved to
 a repository of their own on 2026-12-19: Magnus decided on topic
 [DI blocker: where DI goes](cloyt:topic?id=722e999019d54eb2a682b7298b19924b), after a release family in Compze.Utilities
-was weighed. The unit of work, which isn't DI, left it for Compze.UnitOfWork first, and stays in Compze.
+was weighed. The unit of work, which isn't DI, left it for Compze.UnitOfWork first, which moved on to Compze.Infrastructure that night.
 `dev_docs/dependency-injection-coupling-inventory.md` is the mapping the move followed, with a topic per blocker.
 
 Compze last released DI's packages at 0.69.0-alpha and now takes them at `CompzeDependencyInjectionVersion`.
@@ -103,6 +103,11 @@ a prohibition. The fproj takes, in this order:
    serializer declarations gone, a public `ICompzeSerializer`, and specifications on that alone. Compze released it a last
    time at 0.77.0-alpha, and takes it at that version, `CompzeInternalsSerializationVersion`, until Compze.Infrastructure
    releases it in a version line of its own, Serialization, above 0.77.0-alpha.
+4. **Compze.UnitOfWork,** after the rename, with Compze.Internals.UnitOfWork, its hooks for Compze's frameworks, and
+   Compze.Internals.TransactionsBX, Compze's helpers for `System.Transactions`, which the SQL plumbing builds on too: topic
+   [Compze.UnitOfWork and the transaction helpers move into Compze.Infrastructure](cloyt:topic?id=89a776fd48414a738888d87c15aa89e8).
+   A unit of work is a DI scope paired with a transaction, which Tessaging and Teventive both run on. Compze takes them
+   since 0.78.0-alpha at `CompzeInternalsUnitOfWorkVersion` and `CompzeInternalsTransactionsBXVersion`.
 
 Compze last released them at 0.75.0-alpha. It takes the eleven SQL packages at `CompzeInternalsSqlVersion`
 and the two Logging packages at `CompzeInternalsLoggingVersion`. `C-Export-ProjectsWithHistory` copied the
@@ -115,11 +120,9 @@ and its own fproj does the rest: build, CI and publishing.
 
 - **Compze.Internals.SystemBX:** Compze's own small conveniences that the BCL lacks. It grows with Compze's daily work, so
   it stays with it (Magnus: "our kitchen sink missing BCL convenience methods project"). A library that moves out takes
-  copies of the few helpers it uses.
-- **Compze's SQL plumbing, Compze.Internals.Logging and serialization** stayed under this heading until they were decided
-  to move: see "Compze.Infrastructure". So does **Compze.UnitOfWork,** for now: Magnus agreed on 2026-12-19 that it moves
-  to Compze.Infrastructure, with Compze's transaction helpers in a package of their own beneath it, after the rename:
-  topic [Compze.UnitOfWork and the transaction helpers move into Compze.Infrastructure](cloyt:topic?id=89a776fd48414a738888d87c15aa89e8).
+  copies of the few helpers it uses. Its transaction helpers left it for Compze.Internals.TransactionsBX.
+- **Compze's SQL plumbing, Compze.Internals.Logging, serialization and Compze.UnitOfWork** stayed under this heading
+  until they were decided to move: see "Compze.Infrastructure".
 
 ## How a move is made
 

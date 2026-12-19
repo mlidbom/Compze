@@ -12,8 +12,9 @@ and releases. Compze removed the projects on main `cfad8a6f1`. The same evening 
 **Compze.Infrastructure**, mlidbom/Compze.Infrastructure (the old URL redirects), because applications call some of its
 packages; it is checked out at `C:\Dev\Compze.Infrastructure` (topic e35395710cc142d7920dce4ad7d15aa8). Every package id,
 tag and `CompzeInternals*Version` property kept its name, and the Compze.Internals.* packages their label. Compze.UnitOfWork
-is agreed to follow after the rename, with Compze's transaction helpers in a package of their own beneath it (topic
-89a776fd48414a738888d87c15aa89e8).
+followed that night (topic 89a776fd48414a738888d87c15aa89e8), with Compze.Internals.UnitOfWork, its hooks for Compze's
+frameworks, required exactly, and Compze.Internals.TransactionsBX, Compze's transaction helpers, which Sql.Common builds on
+too: released at 0.78.0-alpha and taken by Compze 0.78.0-alpha (main e600bec1b).
 
 - **What it holds:** Compze.Internals.Sql.Common, .MicrosoftSql, .MySql and .PostgreSql (the building blocks Compze's SQL
   backends use: pools, connections, commands, schema contributions, process locks); thin Compze.Sql.MicrosoftSql, .MySql and
@@ -34,7 +35,8 @@ own, Serialization, whose next release is 0.78.0-alpha.
 
 **How to apply, from Compze's side:**
 - **Compze takes their packages at one explicit version per line,** in `CompzePackagesFromOtherRepositories.props`:
-  `CompzeInternalsSqlVersion`, `CompzeInternalsLoggingVersion` and `CompzeInternalsSerializationVersion`. Adopting a newer one
+  `CompzeInternalsSqlVersion`, `CompzeInternalsLoggingVersion`, `CompzeInternalsSerializationVersion`,
+  `CompzeInternalsUnitOfWorkVersion` and `CompzeInternalsTransactionsBXVersion`. Adopting a newer one
   is a Compze change.
 - **Work on those packages belongs to infra-head.** A bug or a wish found from Compze goes to it; never change them from
   Compze.
