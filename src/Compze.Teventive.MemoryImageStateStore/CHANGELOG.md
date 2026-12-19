@@ -4,13 +4,6 @@ All notable changes to Compze.Teventive.MemoryImageStateStore will be documented
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.72.0-alpha
-
-- A unit of work that holds a database connection and then writes the store's files is refused, as before, by a message that
-  names the store's folder and `AcceptingNonAtomicCommitsWithADatabase()`, and says the transaction holds another durable
-  resource, such as a database connection. When the connection joins after the files, the refusal is the connection's: the
-  transaction holds a durable resource already.
-
 ## 0.71.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

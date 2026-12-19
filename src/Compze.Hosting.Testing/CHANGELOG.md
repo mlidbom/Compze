@@ -4,11 +4,6 @@ All notable changes to Compze.Hosting.Testing will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.72.0-alpha
-
-- **Breaking.** `DummyConfigurationParameterProvider()` is gone, with `IConfigurationParameterProvider`. The package no longer
-  depends on Compze.Abstractions.
-
 ## 0.71.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

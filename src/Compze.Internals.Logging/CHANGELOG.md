@@ -4,11 +4,6 @@ All notable changes to Compze.Internals.Logging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.72.0-alpha
-
-- `CompzeLogger.WarningWriterFor(Type)`: writes a warning, with the exception that caused it if there was one, as that type's
-  logger, for a library that takes where to write its warnings as a delegate.
-
 ## 0.71.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.

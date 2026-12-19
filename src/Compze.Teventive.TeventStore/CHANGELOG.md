@@ -4,10 +4,6 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
-## 0.72.0-alpha
-
-- No changes of its own: every release publishes all of Compze's packages.
-
 ## 0.71.0-alpha
 
 - **Requires newer patch versions of other Compze packages:** Compze.TypeIdentifiers.DependencyInjection 0.70.1-alpha (was 0.70.0-alpha). Upgrading to this version upgrades each package listed here too, so their changelogs apply to this upgrade as well.
