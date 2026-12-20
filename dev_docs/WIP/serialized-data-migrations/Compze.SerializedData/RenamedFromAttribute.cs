@@ -3,8 +3,9 @@ namespace Compze.SerializedData;
 ///<summary>Declares that a member was renamed in a version of its assembly's serialized data: before <see cref="Version"/>, its values<br/>
 /// were serialized as <see cref="PreviousName"/>.<br/>
 /// <c>[RenamedFrom("WhyRefused", version: 14)] public string? RefusalReason { get; }</c></summary>
-///<remarks>At a version before <see cref="Version"/>, Compze's serializer reads and writes the member as <see cref="PreviousName"/>. At<br/>
-/// that version or a later one, it ignores the declaration and uses the member's current name. The assembly declares its version with<br/>
+///<remarks>A migration reads data that was stored at a version before <see cref="Version"/> with the member as<br/>
+/// <see cref="PreviousName"/>, and rewrites it with the member's current name: see <see cref="ISerializedDataMigrator"/>. Nothing else<br/>
+/// reads the declaration: when a container serializes, it is ignored. The assembly declares its version with<br/>
 /// <see cref="SerializedDataVersionAttribute"/>.</remarks>
 ///<remarks>A member that was renamed more than once has a declaration for each rename, such as from <c>Kept</c> in version 9 and from<br/>
 /// <c>Approved</c> in version 14: it is <c>Kept</c> before version 9, and <c>Approved</c> in the versions 9 to 13.</remarks>

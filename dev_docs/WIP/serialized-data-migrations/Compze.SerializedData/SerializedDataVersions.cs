@@ -3,13 +3,13 @@ using Compze.Contracts;
 
 namespace Compze.SerializedData;
 
-///<summary>The serialized data version of each assembly: the versions that a build declares, that a domain database records its data to<br/>
-/// be at, or that an endpoint reports to another endpoint.</summary>
+///<summary>The serialized data version of each assembly: the versions that a build declares, or that a domain database records its data<br/>
+/// to be at.</summary>
 ///<remarks>An assembly is identified by its name. An assembly that is not in <see cref="ByAssemblyName"/> is at version 0, as an<br/>
 /// assembly with no <see cref="SerializedDataVersionAttribute"/> is.</remarks>
 public sealed class SerializedDataVersions : IEquatable<SerializedDataVersions>
 {
-   //review-naming: SerializedDataVersions, and its members Zero, FromAssemblies, From, ByAssemblyName, VersionOf and Min.
+   //review-naming: SerializedDataVersions, and its members Zero, FromAssemblies, From, ByAssemblyName and VersionOf.
    readonly SortedDictionary<string, int> _byAssemblyName;
 
    SerializedDataVersions(IEnumerable<KeyValuePair<string, int>> versionByAssemblyName)
@@ -37,11 +37,6 @@ public sealed class SerializedDataVersions : IEquatable<SerializedDataVersions>
 
    ///<summary>The version of <paramref name="assembly"/>.</summary>
    public int VersionOf(Assembly assembly) => _byAssemblyName.GetValueOrDefault(NameOf(assembly));
-
-   ///<summary>For each assembly, the lower of its version here and in <paramref name="other"/>: the versions that two endpoints of<br/>
-   /// different builds can both read.</summary>
-   public SerializedDataVersions Min(SerializedDataVersions other) =>
-      new(_byAssemblyName.Select(it => KeyValuePair.Create(it.Key, Math.Min(it.Value, other._byAssemblyName.GetValueOrDefault(it.Key)))));
 
    ///<inheritdoc/>
    public bool Equals(SerializedDataVersions? other) => other is not null && _byAssemblyName.SequenceEqual(other._byAssemblyName);

@@ -23,7 +23,7 @@ public interface ISerializedDataStoreMigrator
    Task VerifyStoredTypesAreMappedAsync(ISerializedDataMigration migration, CancellationToken cancellationToken);
 
    ///<summary>Rewrites every value that the store has in the database: reads it with a serializer at <see cref="ISerializedDataMigration.From"/>,<br/>
-   /// writes it with one at <see cref="ISerializedDataMigration.To"/>, and reports each rewritten value to<br/>
+   /// writes it with the store's own serializer, which serializes at <see cref="ISerializedDataMigration.To"/>, and reports each rewritten value to<br/>
    /// <see cref="ISerializedDataMigration.VerifyRewrittenValue"/>. It rewrites in batches, each in a transaction of its own on<br/>
    /// <see cref="ISerializedDataMigration.Connection"/>.</summary>
    ///<remarks>It changes rows only, never the shape of a table.</remarks>
