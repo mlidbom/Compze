@@ -367,7 +367,7 @@ encoding cause.
 Prepare each pipe request before claiming its id. Prepare a typermedia tommand's result before commit. The
 receiver can then certify rollback if preparing the result fails. Preserve an existing failure's outcome if only
 its diagnostic is unencodable. A failure encoding an unexpected success payload after that boundary is unknown.
-An unmapped type id, an unreadable typermedia body or a missing roster registration is a pre-execution refusal. An invoked handler that reports a missing nested
+An unmapped type id, an unreadable typermedia body or a missing handler map registration is a pre-execution rejection. An invoked handler that reports a missing nested
 handler has executed and fails without a receiver-side retry. A definitely unwritten call can move to one shared
 replacement connection under its original budget. The per-peer capacity gate is a semaphore. The delivery streams
 continue to own the order of their tessages.

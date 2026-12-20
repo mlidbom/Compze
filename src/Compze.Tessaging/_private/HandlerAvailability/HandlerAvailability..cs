@@ -123,7 +123,7 @@ partial class HandlerAvailability : IHandlerAvailability
    /// remembered one: known-but-down is served by the outbox waiting out the peer's absence) or a request/response type has<br/>
    /// exactly one live route.</summary>
    bool AHandlerIsAvailableFor(Type tessageType) =>
-      _roster.HandlesTheSingleHandlerType(tessageType)
+      _roster.HasTommandOrTueryHandler(tessageType)
       || (tessageType.Is<IAtLeastOnceTommand>()
              ? _router.LiveConnectionToHandlerFor(tessageType) != null || _peerRegistry.HandlerIdsFor(tessageType).Count == 1
              : _router.TypermediaRoutesFor(tessageType).Count == 1);

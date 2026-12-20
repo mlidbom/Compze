@@ -27,7 +27,7 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
 
    ITypermediaTommandHandlerRegistrar RegisterVoidTommandHandler<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler) where TTommand : ITommand
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       AssertTommandIsANavigatedKind<TTommand>();
       _registrations.AddVoidTommandHandler(handler);
       return this;
@@ -41,7 +41,7 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
 
    ITypermediaTommandHandlerRegistrar RegisterTommandHandlerWithResult<TTommand, TResult>(TessageHandlerWithResult<TTommand, IUnitOfWorkResolver, TResult> handler) where TTommand : ITommand<TResult> where TResult : class
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       AssertTommandIsANavigatedKind<TTommand>();
       _registrations.AddTommandHandlerWithResult(handler);
       return this;
@@ -55,7 +55,7 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
 
    INonTransactionalTypermediaTommandHandlerRegistrar RegisterNonTransactionalVoidTommandHandler<TTommand>(TessageHandler<TTommand, IScopeResolver> handler) where TTommand : INonTransactionalTypermediaTommand
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       _registrations.AddNonTransactionalTypermediaVoidTommandHandler(handler);
       return this;
    }
@@ -68,7 +68,7 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
 
    INonTransactionalTypermediaTommandHandlerRegistrar RegisterNonTransactionalTommandHandlerWithResult<TTommand, TResult>(TessageHandlerWithResult<TTommand, IScopeResolver, TResult> handler) where TTommand : INonTransactionalTypermediaTommand<TResult> where TResult : class
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       _registrations.AddNonTransactionalTypermediaTommandHandlerWithResult(handler);
       return this;
    }
@@ -85,7 +85,7 @@ sealed class TypermediaHandlerRegistrar : HandlerRegistrar, ITypermediaHandlerRe
 
    ITueryHandlerRegistrar RegisterTueryHandler<TTuery, TResult>(TessageHandlerWithResult<TTuery, IScopeResolver, TResult> handler) where TTuery : ITuery<TResult> where TResult : class
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       _registrations.AddTueryHandler(handler);
       return this;
    }

@@ -61,13 +61,13 @@ static class UnitOfWorkTommandSenderRegistrar
       AssertCanSend(tommand);
       cancellationToken.ThrowIfCancellationRequested();
       //The consistency law, as for SendAsync.
-      if(_roster.DefersTheHandlingOf(tommand.GetType()))
+      if(_roster.IsTommandHandlingDeferred(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
          AdmitTheUnitOfWorkSending(tommand);
          _inbox.AdmitSelfSentTommand(tommand);
       }
-      else if(_roster.HandlesTommand(tommand.GetType()))
+      else if(_roster.HasTommandHandler(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
          _executor.ExecuteTommandHandler(tommand, AdmitTheUnitOfWorkSending(tommand), SynchronousCall.Send);
@@ -88,13 +88,13 @@ static class UnitOfWorkTommandSenderRegistrar
       //The consistency law: in-boundary is immediate and transactional, unless the handler's registration defers it. Because
       //the roster is fixed per endpoint instance, a given tommand type is always-inline or never-inline for this endpoint -
       //there is no per-send lottery.
-      if(_roster.DefersTheHandlingOf(tommand.GetType()))
+      if(_roster.IsTommandHandlingDeferred(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
          AdmitTheUnitOfWorkSending(tommand);
          await _inbox.AdmitSelfSentTommandAsync(tommand, cancellationToken).caf();
       }
-      else if(_roster.HandlesTommand(tommand.GetType()))
+      else if(_roster.HasTommandHandler(tommand.GetType()))
       {
          TessageInspector.AssertValidToExecuteLocally(tommand);
          await _executor.ExecuteTommandHandlerAsync(tommand, AdmitTheUnitOfWorkSending(tommand), cancellationToken).caf();

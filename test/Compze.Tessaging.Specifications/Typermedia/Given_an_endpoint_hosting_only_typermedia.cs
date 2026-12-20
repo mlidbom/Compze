@@ -17,7 +17,7 @@ using Compze.Tessaging.Typermedia.Client;
 #pragma warning disable IDE1006 //Reviewed OK: Test Naming Styles
 
 namespace Compze.Tessaging.Specifications.Typermedia;
-///<summary>The end-to-end proof that a typermedia-only composition works: a best-effort endpoint whose roster holds only typermedia handlers serves a remote client.</summary>
+///<summary>The end-to-end proof that a typermedia-only composition works: a best-effort endpoint whose handler map holds only typermedia handlers serves a remote client.</summary>
 public class Given_an_endpoint_hosting_only_typermedia : UniversalTestBase
 {
    readonly TestingEndpointHost _host;

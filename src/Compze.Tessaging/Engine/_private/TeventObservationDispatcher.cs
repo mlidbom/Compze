@@ -60,13 +60,13 @@ sealed partial class TeventObservationDispatcher : IDisposable
    ///<summary>The dispatch of the engine that creates it, whose <paramref name="assertADynamicObserverMissesNothing"/> it asks, as it<br/>
    /// creates a dynamic observer, whether that observer would observe every tevent it subscribes to, wherever those are published:<br/>
    /// the <see cref="LocalTessagingEngine"/> asks its wire, if it has one.</summary>
-   internal TeventObservationDispatcher(TessageHandlerMap roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, Action<TeventObserverRegistration> assertADynamicObserverMissesNothing)
+   internal TeventObservationDispatcher(TessageHandlerMap handlerMap, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, Action<TeventObserverRegistration> assertADynamicObserverMissesNothing)
    {
       _scopeFactory = scopeFactory;
       _backgroundExceptionReporter = backgroundExceptionReporter;
       _tessagesInFlightTracker = tessagesInFlightTracker;
       _taskRunner = taskRunner;
-      _composedObserverQueues = [..roster.TeventObserverRegistrations.Select(NewQueueFor)];
+      _composedObserverQueues = [..handlerMap.TeventObserverRegistrations.Select(NewQueueFor)];
       _assertADynamicObserverMissesNothing = assertADynamicObserverMissesNothing;
    }
 

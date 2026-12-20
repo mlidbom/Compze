@@ -19,7 +19,7 @@ sealed class NonTransactionalTommandHandlerRegistrar(TessageHandlerRegistrations
 
    INonTransactionalAtLeastOnceTommandHandlerRegistrar Register<TTommand>(NonTransactionalTommandRegistration registration) where TTommand : IAtLeastOnceTommand
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       _registrations.AddNonTransactionalTommandHandler<TTommand>(registration);
       return this;
    }

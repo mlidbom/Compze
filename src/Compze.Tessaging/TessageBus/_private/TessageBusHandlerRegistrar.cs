@@ -24,7 +24,7 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
 
    IExactlyOnceTommandHandlerRegistrar RegisterExactlyOnceTommandHandler<TTommand>(TessageHandler<TTommand, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTommand : IExactlyOnceTommand
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       _registrations.AddVoidTommandHandler(handler, order, transactionTimeout);
       return this;
    }
@@ -37,7 +37,7 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
 
    IExactlyOnceTeventHandlerRegistrar RegisterExactlyOnceTeventHandler<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTevent : ITevent
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       AssertSubscriptionDemandsExactlyOnceDelivery<TTevent>();
       _registrations.AddTeventHandler(handler, order, transactionTimeout);
       return this;
@@ -51,7 +51,7 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
 
    IBestEffortTeventHandlerRegistrar RegisterBestEffortTeventHandler<TTevent>(TessageHandler<TTevent, IUnitOfWorkResolver> handler, HandlingOrder order, TimeSpan? transactionTimeout) where TTevent : ITevent
    {
-      AssertUsedOnlyInsideItsCallback();
+      AssertCallbackActive();
       AssertSubscriptionDoesNotDemandExactlyOnceDelivery<TTevent>();
       _registrations.AddTeventHandler(handler, order, transactionTimeout);
       return this;

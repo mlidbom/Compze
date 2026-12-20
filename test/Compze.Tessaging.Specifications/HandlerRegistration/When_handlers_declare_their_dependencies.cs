@@ -27,8 +27,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          {
             endpoint.RegisterTypermediaHandlers(handle =>
             {
-               handle.Tueries.ForTuery(Answer<TheAnswerTuery>());
-               handle.Tommands.ForTommand(Answer<RememberNumberTommand>())
+               handle.Tueries.ForTuery(HandleWithResult<TheAnswerTuery>());
+               handle.Tommands.ForTommand(HandleWithResult<RememberNumberTommand>())
                   .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>());
             });
             endpoint.RegisterTessageBusHandlers(handle =>
@@ -39,9 +39,9 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
             });
             endpoint.RegisterDeferredTessageBusHandlers(handle => handle.ForTommand(HandleAsync<DeferredStep>()));
          },
-         Tueries = handle => handle.ForTuery(AnswerAsync<AddTuery>()),
+         Tueries = handle => handle.ForTuery(HandleWithResultAsync<AddTuery>()),
          TypermediaTommands = handle => handle
-            .ForTommand(AnswerAsync<TommandTheNavigatingEndpointServes>())
+            .ForTommand(HandleWithResultAsync<TommandTheNavigatingEndpointServes>())
             .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>()),
          BestEffortTevents = handle => handle.ForTevent(HandleAsync<ICancellationTevent.WhoseHandlerWaitsForIt>()),
          ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace>()),
@@ -51,11 +51,11 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
 
       Action<TTessage> Handle<TTessage>() where TTessage : ITessage
          => tessage => Record(tessage);
-      Func<TTessage, NumberResource> Answer<TTessage>() where TTessage : ITessage
+      Func<TTessage, NumberResource> HandleWithResult<TTessage>() where TTessage : ITessage
          => tessage => Record(tessage);
       Func<TTessage, Task> HandleAsync<TTessage>() where TTessage : ITessage
          => tessage => RecordAsync(tessage);
-      Func<TTessage, Task<NumberResource>> AnswerAsync<TTessage>() where TTessage : ITessage
+      Func<TTessage, Task<NumberResource>> HandleWithResultAsync<TTessage>() where TTessage : ITessage
          => tessage => RecordAsync(tessage);
    }
 
@@ -67,8 +67,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          {
             endpoint.RegisterTypermediaHandlers(handle =>
             {
-               handle.Tueries.ForTuery(AnswerAsync<AddTuery>());
-               handle.Tommands.ForTommand(AnswerAsync<TommandTheNavigatingEndpointServes>())
+               handle.Tueries.ForTuery(HandleWithResultAsync<AddTuery>());
+               handle.Tommands.ForTommand(HandleWithResultAsync<TommandTheNavigatingEndpointServes>())
                   .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>());
             });
             endpoint.RegisterTessageBusHandlers(handle =>
@@ -79,9 +79,9 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
             });
             endpoint.RegisterDeferredTessageBusHandlers(handle => handle.ForTommand(HandleAsync<DeferredStep>()));
          },
-         Tueries = handle => handle.ForTuery(Answer<TheAnswerTuery>()),
+         Tueries = handle => handle.ForTuery(HandleWithResult<TheAnswerTuery>()),
          TypermediaTommands = handle => handle
-            .ForTommand(Answer<RememberNumberTommand>())
+            .ForTommand(HandleWithResult<RememberNumberTommand>())
             .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>()),
          BestEffortTevents = handle => handle.ForTevent(Handle<ICancellationTevent.WhoseHandlerWaitsForIt>()),
          ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace>()),
@@ -91,11 +91,11 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
 
       Action<TTessage, First> Handle<TTessage>() where TTessage : ITessage
          => (tessage, first) => Record(tessage, first);
-      Func<TTessage, First, NumberResource> Answer<TTessage>() where TTessage : ITessage
+      Func<TTessage, First, NumberResource> HandleWithResult<TTessage>() where TTessage : ITessage
          => (tessage, first) => Record(tessage, first);
       Func<TTessage, First, Task> HandleAsync<TTessage>() where TTessage : ITessage
          => (tessage, first) => RecordAsync(tessage, first);
-      Func<TTessage, First, Task<NumberResource>> AnswerAsync<TTessage>() where TTessage : ITessage
+      Func<TTessage, First, Task<NumberResource>> HandleWithResultAsync<TTessage>() where TTessage : ITessage
          => (tessage, first) => RecordAsync(tessage, first);
    }
 
@@ -107,8 +107,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          {
             endpoint.RegisterTypermediaHandlers(handle =>
             {
-               handle.Tueries.ForTuery(Answer<TheAnswerTuery>());
-               handle.Tommands.ForTommand(Answer<RememberNumberTommand>())
+               handle.Tueries.ForTuery(HandleWithResult<TheAnswerTuery>());
+               handle.Tommands.ForTommand(HandleWithResult<RememberNumberTommand>())
                   .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>());
             });
             endpoint.RegisterTessageBusHandlers(handle =>
@@ -119,9 +119,9 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
             });
             endpoint.RegisterDeferredTessageBusHandlers(handle => handle.ForTommand(HandleAsync<DeferredStep>()));
          },
-         Tueries = handle => handle.ForTuery(AnswerAsync<AddTuery>()),
+         Tueries = handle => handle.ForTuery(HandleWithResultAsync<AddTuery>()),
          TypermediaTommands = handle => handle
-            .ForTommand(AnswerAsync<TommandTheNavigatingEndpointServes>())
+            .ForTommand(HandleWithResultAsync<TommandTheNavigatingEndpointServes>())
             .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>()),
          BestEffortTevents = handle => handle.ForTevent(HandleAsync<ICancellationTevent.WhoseHandlerWaitsForIt>()),
          ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace>()),
@@ -131,11 +131,11 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
 
       Action<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth> Handle<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth) => Record(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth);
-      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, NumberResource> Answer<TTessage>() where TTessage : ITessage
+      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, NumberResource> HandleWithResult<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth) => Record(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth);
       Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Task> HandleAsync<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth) => RecordAsync(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth);
-      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Task<NumberResource>> AnswerAsync<TTessage>() where TTessage : ITessage
+      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Task<NumberResource>> HandleWithResultAsync<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth) => RecordAsync(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth);
    }
 
@@ -147,8 +147,8 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
          {
             endpoint.RegisterTypermediaHandlers(handle =>
             {
-               handle.Tueries.ForTuery(AnswerAsync<AddTuery>());
-               handle.Tommands.ForTommand(AnswerAsync<TommandTheNavigatingEndpointServes>())
+               handle.Tueries.ForTuery(HandleWithResultAsync<AddTuery>());
+               handle.Tommands.ForTommand(HandleWithResultAsync<TommandTheNavigatingEndpointServes>())
                   .ForTommand(HandleAsync<ThrowingTommandTheNavigatingEndpointServes>());
             });
             endpoint.RegisterTessageBusHandlers(handle =>
@@ -159,9 +159,9 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
             });
             endpoint.RegisterDeferredTessageBusHandlers(handle => handle.ForTommand(HandleAsync<DeferredStep>()));
          },
-         Tueries = handle => handle.ForTuery(Answer<TheAnswerTuery>()),
+         Tueries = handle => handle.ForTuery(HandleWithResult<TheAnswerTuery>()),
          TypermediaTommands = handle => handle
-            .ForTommand(Answer<RememberNumberTommand>())
+            .ForTommand(HandleWithResult<RememberNumberTommand>())
             .ForTommand(Handle<RememberNumberWithoutAnsweringTommand>()),
          BestEffortTevents = handle => handle.ForTevent(Handle<ICancellationTevent.WhoseHandlerWaitsForIt>()),
          ExactlyOnceTevents = handle => handle.ForTevent(HandleAsync<IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace>()),
@@ -171,11 +171,11 @@ public class When_handlers_declare_their_dependencies : UniversalTestBase
 
       Action<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Fifteenth> Handle<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth) => Record(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth);
-      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Fifteenth, NumberResource> Answer<TTessage>() where TTessage : ITessage
+      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Fifteenth, NumberResource> HandleWithResult<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth) => Record(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth);
       Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Fifteenth, Task> HandleAsync<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth) => RecordAsync(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth);
-      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Fifteenth, Task<NumberResource>> AnswerAsync<TTessage>() where TTessage : ITessage
+      Func<TTessage, First, Second, Third, Fourth, Fifth, Sixth, Seventh, Eighth, Ninth, Tenth, Eleventh, Twelfth, Thirteenth, Fourteenth, Fifteenth, Task<NumberResource>> HandleWithResultAsync<TTessage>() where TTessage : ITessage
          => (tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth) => RecordAsync(tessage, first, second, third, fourth, fifth, sixth, seventh, eighth, ninth, tenth, eleventh, twelfth, thirteenth, fourteenth, fifteenth);
    }
 

@@ -19,13 +19,13 @@ namespace Compze.Tessaging.Typermedia._private;
 /// and so only a handler registered in its synchronous form, which <see cref="TypermediaLoopback"/> makes sure of first.</remarks>
 class TypermediaHandlerExecutor
 {
-   readonly TessageHandlerMap _roster;
+   readonly TessageHandlerMap _handlerMap;
    readonly IScopeFactory _scopeFactory;
    readonly IReadOnlyList<ITessagingSqlLayer.IDomainDatabaseFailures> _domainDatabaseFailures;
 
-   TypermediaHandlerExecutor(TessageHandlerMap roster, IScopeFactory scopeFactory, IEnumerable<ITessagingSqlLayer.IDomainDatabaseFailures> domainDatabaseFailures)
+   TypermediaHandlerExecutor(TessageHandlerMap handlerMap, IScopeFactory scopeFactory, IEnumerable<ITessagingSqlLayer.IDomainDatabaseFailures> domainDatabaseFailures)
    {
-      _roster = roster;
+      _handlerMap = handlerMap;
       _scopeFactory = scopeFactory;
       _domainDatabaseFailures = [..domainDatabaseFailures];
    }
@@ -33,7 +33,7 @@ class TypermediaHandlerExecutor
    public object ExecuteTuery(ITuery tuery, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing tuery {tuery.GetType().Name} synchronously");
-      var handler = TypermediaRequestRefused.Lookup(tuery.GetType(), _roster.TueryHandlerOf);
+      var handler = TypermediaRequestRefused.Lookup(tuery.GetType(), _handlerMap.GetRegisteredTueryHandler);
       return _scopeFactory.ExecuteInIsolatedScope(scope =>
       {
          scope.Resolve<RemoteTypermediaCall>().Initialize(call);
@@ -44,7 +44,7 @@ class TypermediaHandlerExecutor
    public async Task<object> ExecuteTueryAsync(ITuery tuery, RemoteCallLifetime call)
    {
       this.Log().Debug($"Executing tuery {tuery.GetType().Name}");
-      var handler = TypermediaRequestRefused.Lookup(tuery.GetType(), _roster.TueryHandlerOf);
+      var handler = TypermediaRequestRefused.Lookup(tuery.GetType(), _handlerMap.GetRegisteredTueryHandler);
       return await _scopeFactory.ExecuteInIsolatedScopeAsync(scope =>
       {
          scope.Resolve<RemoteTypermediaCall>().Initialize(call);
@@ -57,11 +57,11 @@ class TypermediaHandlerExecutor
       this.Log().Debug($"Executing tommand with result {tommand.GetType().Name} synchronously");
       if(tommand is INonTransactionalTypermediaTommand)
       {
-         var nonTransactionalHandler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.NonTransactionalTypermediaTommandHandlerWithResultOf);
+         var nonTransactionalHandler = TypermediaRequestRefused.Lookup(tommand.GetType(), _handlerMap.GetNonTransactionalTypermediaTommandHandlerWithResult);
          return ExecuteOutsideAnyUnitOfWork(scope => nonTransactionalHandler.Run(tommand, scope), prepareResult, call);
       }
 
-      var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.TommandHandlerWithResultOf);
+      var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _handlerMap.GetRegisteredTommandHandlerWithResult);
       return ExecuteInOwnUnitOfWorkRetryingTheHandler(unitOfWork => handler.Run(tommand, unitOfWork), prepareResult, call);
    }
 
@@ -70,11 +70,11 @@ class TypermediaHandlerExecutor
       this.Log().Debug($"Executing tommand with result {tommand.GetType().Name}");
       if(tommand is INonTransactionalTypermediaTommand)
       {
-         var nonTransactionalHandler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.NonTransactionalTypermediaTommandHandlerWithResultOf);
+         var nonTransactionalHandler = TypermediaRequestRefused.Lookup(tommand.GetType(), _handlerMap.GetNonTransactionalTypermediaTommandHandlerWithResult);
          return await ExecuteOutsideAnyUnitOfWorkAsync(scope => nonTransactionalHandler.RunAsync(tommand, scope, call.Token), prepareResult, call).caf();
       }
 
-      var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.TommandHandlerWithResultOf);
+      var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _handlerMap.GetRegisteredTommandHandlerWithResult);
       return await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync(unitOfWork => handler.RunAsync(tommand, unitOfWork, call.Token), prepareResult, call).caf();
    }
 
@@ -83,7 +83,7 @@ class TypermediaHandlerExecutor
       this.Log().Debug($"Executing void tommand {tommand.GetType().Name} synchronously");
       if(tommand is INonTransactionalTypermediaTommand)
       {
-         var nonTransactionalHandler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.NonTransactionalTypermediaVoidTommandHandlerOf);
+         var nonTransactionalHandler = TypermediaRequestRefused.Lookup(tommand.GetType(), _handlerMap.GetNonTransactionalTypermediaVoidTommandHandler);
          ExecuteOutsideAnyUnitOfWork<object?>(scope =>
          {
             nonTransactionalHandler.Run(tommand, scope);
@@ -92,7 +92,7 @@ class TypermediaHandlerExecutor
          return;
       }
 
-      var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.VoidTommandHandlerOf);
+      var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _handlerMap.GetRegisteredVoidTommandHandler);
       ExecuteInOwnUnitOfWorkRetryingTheHandler<object?>(unitOfWork =>
       {
          handler.Run(tommand, unitOfWork);
@@ -105,7 +105,7 @@ class TypermediaHandlerExecutor
       this.Log().Debug($"Executing void tommand {tommand.GetType().Name}");
       if(tommand is INonTransactionalTypermediaTommand)
       {
-         var nonTransactionalHandler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.NonTransactionalTypermediaVoidTommandHandlerOf);
+         var nonTransactionalHandler = TypermediaRequestRefused.Lookup(tommand.GetType(), _handlerMap.GetNonTransactionalTypermediaVoidTommandHandler);
          await ExecuteOutsideAnyUnitOfWorkAsync<object?>(async scope =>
          {
             await nonTransactionalHandler.RunAsync(tommand, scope, call.Token).caf();
@@ -114,7 +114,7 @@ class TypermediaHandlerExecutor
          return;
       }
 
-      var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _roster.VoidTommandHandlerOf);
+      var handler = TypermediaRequestRefused.Lookup(tommand.GetType(), _handlerMap.GetRegisteredVoidTommandHandler);
       await ExecuteInOwnUnitOfWorkRetryingTheHandlerAsync<object?>(async unitOfWork =>
       {
          await handler.RunAsync(tommand, unitOfWork, call.Token).caf();
@@ -231,6 +231,6 @@ class TypermediaHandlerExecutor
       registrar.Register(
          Scoped.For<RemoteTypermediaCall, IRemoteTypermediaCall>().CreatedBy(() => new RemoteTypermediaCall()),
          Singleton.For<TypermediaHandlerExecutor>()
-                  .CreatedBy((TessageHandlerMap roster, IScopeFactory scopeFactory, IComponentSet<ITessagingSqlLayer.IDomainDatabaseFailures> domainDatabaseFailures)
-                                => new TypermediaHandlerExecutor(roster, scopeFactory, domainDatabaseFailures)));
+                  .CreatedBy((TessageHandlerMap handlerMap, IScopeFactory scopeFactory, IComponentSet<ITessagingSqlLayer.IDomainDatabaseFailures> domainDatabaseFailures)
+                                => new TypermediaHandlerExecutor(handlerMap, scopeFactory, domainDatabaseFailures)));
 }

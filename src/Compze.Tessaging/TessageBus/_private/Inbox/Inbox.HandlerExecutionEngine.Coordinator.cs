@@ -212,7 +212,7 @@ partial class Inbox
          HandlerExecutionTask CreateHandlerExecutionTask(TransportTessage.InComing tessage, EndpointId sender, HandlingFailureHistory failureHistory)
          {
             var type = tessage.TessageTypeId.Type;
-            var registration = _handlerMap.NonTransactionalHandlerFor(type);
+            var registration = _handlerMap.FindNonTransactionalTommandRegistration(type);
             State.Assert(!typeof(IAtLeastOnceTommand).IsAssignableFrom(type) || typeof(IExactlyOnceTommand).IsAssignableFrom(type) || registration != null,
                          $"Endpoint {_endpointId} owes handling of {type}, but has no compatible nontransactional registration. Restore its handler and restart this endpoint on its store.");
             var inboxHandling = GetInboxHandlingChoices(tessage);
@@ -230,11 +230,11 @@ partial class Inbox
          //Refactor: Switching should not be necessary. See also inbox.
          InboxHandlingChoices GetInboxHandlingChoices(TransportTessage.InComing tessage) =>
             tessage.TessageTypeId.Type == typeof(ScheduledTeventPublication)
-               ? InboxHandlingChoices.Chosen(HandlingOrder.Unordered, transactionTimeout: null)
+               ? InboxHandlingChoices.Create(HandlingOrder.Unordered, transactionTimeout: null)
                : tessage.TessageTypeEnum switch
             {
-               TransportTessageType.ExactlyOnceTevent  => _handlerMap.InboxHandlingOfTheTevent(tessage.TessageTypeId.Type),
-               TransportTessageType.ExactlyOnceTommand => _handlerMap.InboxHandlingOfTheTommand(tessage.TessageTypeId.Type),
+               TransportTessageType.ExactlyOnceTevent  => _handlerMap.GetTeventInboxHandling(tessage.TessageTypeId.Type),
+               TransportTessageType.ExactlyOnceTommand => _handlerMap.GetTommandInboxHandling(tessage.TessageTypeId.Type),
                TransportTessageType.BestEffortTevent => throw new ArgumentOutOfRangeException(nameof(tessage), "The inbox handles no best-effort tevent."),
                _                                     => throw new ArgumentOutOfRangeException(nameof(tessage))
             };

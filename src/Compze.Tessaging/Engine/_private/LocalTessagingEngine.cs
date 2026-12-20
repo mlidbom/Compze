@@ -28,17 +28,17 @@ sealed partial class LocalTessagingEngine : ILocalTessagingEngine, IDisposable
    ///<summary>Registers the engine, and its parts as the engine creates them, so that the engine exists whenever one of them does.</summary>
    internal static void RegisterWith(IComponentRegistrar registrar) =>
       registrar.Register(Singleton.For<TheEngineOfTheContainer>().CreatedBy(() => new TheEngineOfTheContainer()),
-                         Singleton.For<LocalTessagingEngine>().CreatedBy((TessageHandlerMap roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures, TheEngineOfTheContainer theEngineOfTheContainer, TimeProvider clock)
-                                                                            => new LocalTessagingEngine(roster, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, fatalFailures, theEngineOfTheContainer, clock)),
+                         Singleton.For<LocalTessagingEngine>().CreatedBy((TessageHandlerMap handlerMap, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures, TheEngineOfTheContainer theEngineOfTheContainer, TimeProvider clock)
+                                                                            => new LocalTessagingEngine(handlerMap, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, fatalFailures, theEngineOfTheContainer, clock)),
                          Singleton.For<AdmissionOfUnitsOfWork>().CreatedBy((LocalTessagingEngine engine) => engine.Admission),
                          Singleton.For<TeventObservationDispatcher>().CreatedBy((LocalTessagingEngine engine) => engine.ObservationDispatcher));
 
-   LocalTessagingEngine(TessageHandlerMap roster, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures, TheEngineOfTheContainer theEngineOfTheContainer, TimeProvider clock)
+   LocalTessagingEngine(TessageHandlerMap handlerMap, IScopeFactory scopeFactory, IBackgroundExceptionReporter backgroundExceptionReporter, ITessagesInFlightTracker tessagesInFlightTracker, ITaskRunner taskRunner, FatalFailures fatalFailures, TheEngineOfTheContainer theEngineOfTheContainer, TimeProvider clock)
    {
       _fatalFailures = fatalFailures;
       _clock = clock;
       Admission = new AdmissionOfUnitsOfWork();
-      ObservationDispatcher = new TeventObservationDispatcher(roster, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, AssertADynamicObserverMissesNothing);
+      ObservationDispatcher = new TeventObservationDispatcher(handlerMap, scopeFactory, backgroundExceptionReporter, tessagesInFlightTracker, taskRunner, AssertADynamicObserverMissesNothing);
       StoppingOnTheFirstFatalFailure = StopOnTheFirstFatalFailureAsync();
       theEngineOfTheContainer.Created(this);
    }

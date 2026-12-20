@@ -26,59 +26,59 @@ class TypermediaRouting : ITypermediaRouting
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<ITypermediaRouting>().CreatedBy(
-            (IHandlerAvailability handlerAvailability, ITypermediaTransport transport, TypermediaLoopback loopback, TessageHandlerMap roster)
-               => new TypermediaRouting(handlerAvailability, transport, loopback, roster)));
+            (IHandlerAvailability handlerAvailability, ITypermediaTransport transport, TypermediaLoopback loopback, TessageHandlerMap handlerMap)
+               => new TypermediaRouting(handlerAvailability, transport, loopback, handlerMap)));
 
    readonly IHandlerAvailability _handlerAvailability;
    readonly ITypermediaTransport _transport;
    readonly TypermediaLoopback _loopback;
-   readonly TessageHandlerMap _roster;
+   readonly TessageHandlerMap _handlerMap;
 
-   TypermediaRouting(IHandlerAvailability handlerAvailability, ITypermediaTransport transport, TypermediaLoopback loopback, TessageHandlerMap roster)
+   TypermediaRouting(IHandlerAvailability handlerAvailability, ITypermediaTransport transport, TypermediaLoopback loopback, TessageHandlerMap handlerMap)
    {
       _handlerAvailability = handlerAvailability;
       _transport = transport;
       _loopback = loopback;
-      _roster = roster;
+      _handlerMap = handlerMap;
    }
 
    public async Task PostAsync(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
-      if(ThisEndpointServes(tommand))
+      if(HasLocalHandler(tommand))
          await _loopback.PostAsync(tommand, call).caf();
       else
          await _transport.PostAsync(tommand, await AddressOfTheOneEndpointServingAsync(tommand, call.Token).caf(), call).caf();
    }
 
    public async Task<TTommandResult> PostAsync<TTommandResult>(IRemotableTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class =>
-      ThisEndpointServes(typermediaTommand)
+      HasLocalHandler(typermediaTommand)
          ? await _loopback.PostAsync(typermediaTommand, call).caf()
          : await _transport.PostAsync(typermediaTommand, await AddressOfTheOneEndpointServingAsync(typermediaTommand, call.Token).caf(), call).caf();
 
    public async Task<TTueryResult> GetAsync<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call) where TTueryResult : class =>
-      ThisEndpointServes(tuery)
+      HasLocalHandler(tuery)
          ? await _loopback.GetAsync(tuery, call).caf()
          : await _transport.GetAsync(tuery, await AddressOfTheOneEndpointServingAsync(tuery, call.Token).caf(), call).caf();
 
    public void Post(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
-      if(ThisEndpointServes(tommand))
+      if(HasLocalHandler(tommand))
          _loopback.Post(tommand, call);
       else
          _transport.Post(tommand, AddressOfTheOneEndpointServing(tommand, call.Token), call);
    }
 
    public TTommandResult Post<TTommandResult>(IRemotableTypermediaTommand<TTommandResult> typermediaTommand, RemoteCallLifetime call) where TTommandResult : class =>
-      ThisEndpointServes(typermediaTommand)
+      HasLocalHandler(typermediaTommand)
          ? _loopback.Post(typermediaTommand, call)
          : _transport.Post(typermediaTommand, AddressOfTheOneEndpointServing(typermediaTommand, call.Token), call);
 
    public TTueryResult Get<TTueryResult>(IRemotableTuery<TTueryResult> tuery, RemoteCallLifetime call) where TTueryResult : class =>
-      ThisEndpointServes(tuery)
+      HasLocalHandler(tuery)
          ? _loopback.Get(tuery, call)
          : _transport.Get(tuery, AddressOfTheOneEndpointServing(tuery, call.Token), call);
 
-   bool ThisEndpointServes(ITypermediaTessage tessage) => _roster.HandlesTheSingleHandlerType(tessage.GetType());
+   bool HasLocalHandler(ITypermediaTessage tessage) => _handlerMap.HasTommandOrTueryHandler(tessage.GetType());
 
    async Task<EndpointAddress> AddressOfTheOneEndpointServingAsync(ITypermediaTessage tessage, CancellationToken cancellationToken) =>
       await _handlerAvailability.AwaitAddressOfTypermediaHandlerForAsync(tessage.GetType(), cancellationToken).caf();

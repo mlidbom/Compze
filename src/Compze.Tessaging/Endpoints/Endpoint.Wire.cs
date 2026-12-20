@@ -21,7 +21,7 @@ public abstract partial class Endpoint
       internal Wire(Endpoint endpoint)
       {
          _endpoint = endpoint;
-         _teventTypesSubscribedForDynamicObservers = endpoint.ServiceLocator.Resolve<TessageHandlerMap>().TeventTypesSubscribedForDynamicObservers;
+         _teventTypesSubscribedForDynamicObservers = endpoint.ServiceLocator.Resolve<TessageHandlerMap>().DynamicObserverSubscriptionTypes;
       }
 
       public string WhatItsStopStops => $"Endpoint '{_endpoint._configuration.Name}' ({_endpoint.Id})";
@@ -38,7 +38,7 @@ public abstract partial class Endpoint
       /// dynamic observers with <see cref="EndpointBuilder.SubscribeForDynamicObservers{TTevent}"/>: of what no handler or composed<br/>
       /// observer subscribes to, its peers send it only those.</summary>
       public void AssertADynamicObserverMissesNothingItsPeersPublish(TeventObserverRegistration observer) =>
-         State.Assert(_teventTypesSubscribedForDynamicObservers.Any(observer.ObservesOnlyTeventsCompatibleWith),
+         State.Assert(_teventTypesSubscribedForDynamicObservers.Any(observer.IsSubscriptionCoveredBy),
                       $"{observer.SubscribedTeventType.FullName} isn't subscribed to for dynamic observers in this endpoint, so a dynamic observer of it is rejected, even if only this endpoint's own process publishes it. An endpoint requests the tevent types it subscribes to from its peers only when it starts, and nothing can tell that no peer publishes this one: the observer would observe the tevents published in its own process and, silently, none of those other endpoints publish. Subscribe to it, or to a tevent type it is compatible with, where the endpoint is composed: endpoint.{nameof(EndpointBuilder.SubscribeForDynamicObservers)}<{observer.SubscribedTeventType.Name}>().");
 
       ///<summary>Retracts the address, stops sending and listening, and drains what the endpoint accepted, then runs the engine's own<br/>

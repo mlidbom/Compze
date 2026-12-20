@@ -24,19 +24,19 @@ class TypermediaLoopback
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<TypermediaLoopback>().CreatedBy(
-            (TransportRequestHandlerMap requestHandlers, TypermediaRequestHandlers typermediaRequestHandlers, TessageHandlerMap roster, TypermediaSerializer serializer, ITypeMap typeMap)
-               => new TypermediaLoopback(requestHandlers, typermediaRequestHandlers, roster, new TypermediaRequests(serializer, typeMap))));
+            (TransportRequestHandlerMap requestHandlers, TypermediaRequestHandlers typermediaRequestHandlers, TessageHandlerMap handlerMap, TypermediaSerializer serializer, ITypeMap typeMap)
+               => new TypermediaLoopback(requestHandlers, typermediaRequestHandlers, handlerMap, new TypermediaRequests(serializer, typeMap))));
 
    readonly TransportRequestHandlerMap _requestHandlers;
    readonly TypermediaRequestHandlers _typermediaRequestHandlers;
-   readonly TessageHandlerMap _roster;
+   readonly TessageHandlerMap _handlerMap;
    readonly TypermediaRequests _requests;
 
-   TypermediaLoopback(TransportRequestHandlerMap requestHandlers, TypermediaRequestHandlers typermediaRequestHandlers, TessageHandlerMap roster, TypermediaRequests requests)
+   TypermediaLoopback(TransportRequestHandlerMap requestHandlers, TypermediaRequestHandlers typermediaRequestHandlers, TessageHandlerMap handlerMap, TypermediaRequests requests)
    {
       _requestHandlers = requestHandlers;
       _typermediaRequestHandlers = typermediaRequestHandlers;
-      _roster = roster;
+      _handlerMap = handlerMap;
       _requests = requests;
    }
 
@@ -51,19 +51,19 @@ class TypermediaLoopback
 
    public TResult Get<TResult>(IRemotableTuery<TResult> tuery, RemoteCallLifetime call) where TResult : class
    {
-      SynchronousCall.Get.AssertItCanRunTheHandlerOf(tuery.GetType(), _roster.TueryHandlerOf(tuery.GetType()).IsSynchronous);
+      SynchronousCall.Get.AssertItCanRunTheHandlerOf(tuery.GetType(), _handlerMap.GetRegisteredTueryHandler(tuery.GetType()).IsSynchronous);
       return _requests.ResultFrom<TResult>(Execute(TransportRequestKind.TypermediaTuery, tuery, call));
    }
 
    public TResult Post<TResult>(IRemotableTypermediaTommand<TResult> tommand, RemoteCallLifetime call) where TResult : class
    {
-      SynchronousCall.Post.AssertItCanRunTheHandlerOf(tommand.GetType(), _roster.TypermediaTommandHandlerWithResultIsSynchronous(tommand.GetType()));
+      SynchronousCall.Post.AssertItCanRunTheHandlerOf(tommand.GetType(), _handlerMap.IsTypermediaTommandHandlerWithResultSynchronous(tommand.GetType()));
       return _requests.ResultFrom<TResult>(Execute(TransportRequestKind.TypermediaTommandWithResult, tommand, call));
    }
 
    public void Post(IRemotableTypermediaTommand tommand, RemoteCallLifetime call)
    {
-      SynchronousCall.Post.AssertItCanRunTheHandlerOf(tommand.GetType(), _roster.VoidTypermediaTommandHandlerIsSynchronous(tommand.GetType()));
+      SynchronousCall.Post.AssertItCanRunTheHandlerOf(tommand.GetType(), _handlerMap.IsVoidTypermediaTommandHandlerSynchronous(tommand.GetType()));
       Execute(TransportRequestKind.TypermediaVoidTommand, tommand, call);
    }
 

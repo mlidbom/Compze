@@ -27,12 +27,12 @@ static class LocalTessagingEngineCoreRegistrar
    /// which no testing host awaits.</summary>
    internal static IComponentRegistrar RegisterLocalTessagingEngineCore(this IComponentRegistrar registrar, TessageHandlerRegistrations handlerRegistrations, ITessagesInFlightTracker tessagesInFlightTracker)
    {
-      //The roster is built over the tessage type hierarchy, and the tessages it routes carry entity ids in their payloads.
+      //The handler map is built over the tessage type hierarchy, and the tessages it routes carry entity ids in their payloads.
       return registrar
             .RegisterTypeMap()
             .Register(Singleton.For<TessageHandlerRegistrations>().Instance(handlerRegistrations),
-                      Singleton.For<TessageHandlerMap>().CreatedBy((TessageHandlerRegistrations registrations, ITypeMap typeMap) => registrations.BuildRoster(typeMap)),
-                      Singleton.For<TessageHandlerExecutor>().CreatedBy((TessageHandlerMap roster, IScopeFactory scopeFactory) => new TessageHandlerExecutor(roster, scopeFactory)),
+                      Singleton.For<TessageHandlerMap>().CreatedBy((TessageHandlerRegistrations registrations, ITypeMap typeMap) => registrations.BuildHandlerMap(typeMap)),
+                      Singleton.For<TessageHandlerExecutor>().CreatedBy((TessageHandlerMap handlerMap, IScopeFactory scopeFactory) => new TessageHandlerExecutor(handlerMap, scopeFactory)),
                       Singleton.For<ITessagesInFlightTracker>().Instance(tessagesInFlightTracker),
                       Singleton.For<IDynamicTeventObservers>().CreatedBy((TeventObservationDispatcher observationDispatcher) => new DynamicTeventObservers(observationDispatcher)))
             .Register(LocalTessagingEngine.RegisterWith)

@@ -20,7 +20,7 @@ namespace Compze.Tests.Integration.Tessaging;
 ///<summary>Readiness — the explicit awaitable: an application awaits, at a moment of its own choosing, "complete when this<br/>
 /// endpoint can reach handlers for these types" (<see cref="IEndpoint.AwaitReadinessAsync"/>), front-loading the startup<br/>
 /// discovery wait that a waiting send would otherwise make the first unlucky caller pay. A handler is reachable when the<br/>
-/// endpoint itself serves the type, or when a send of the type would proceed without waiting; exhausted patience throws<br/>
+/// endpoint itself serves the type, or when a send of the type would proceed without waiting; a readiness timeout throws<br/>
 /// <see cref="EndpointNotReadyException"/> naming every type still unavailable<br/>
 /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>).</summary>
 public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
@@ -41,7 +41,7 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
-      //The endpoint's own roster serves these two - what the readiness-for-own-types specification awaits.
+      //The endpoint registers handlers for both types checked for readiness.
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
          .ForTommand((MyExactlyOnceTommand _) => Task.CompletedTask);
 
@@ -78,11 +78,11 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
       await readinessTask;
    }
 
-   [PCT] public async Task readiness_for_types_the_endpoints_own_roster_serves_completes_without_any_other_endpoint() =>
-      //Short patience discriminates: if own-roster types were not counted available, this await would exhaust it and throw.
+   [PCT] public async Task readiness_for_types_in_the_endpoints_own_handler_map_completes_without_any_other_endpoint() =>
+      //The short timeout would expire if readiness ignored the endpoint's own handler map.
       await _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(MyExactlyOnceTommand), typeof(MyTuery)), timeout: TimeSpan.FromMilliseconds(100));
 
-   [PCT] public async Task readiness_patience_exhausted_throws_naming_every_type_still_unavailable()
+   [PCT] public async Task readiness_timeout_throws_naming_every_type_still_unavailable()
    {
       var message = (await InvokingAsync(() => _awaitingEndpoint.AwaitReadinessAsync(
                         ReadinessTypes.From(typeof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint), typeof(MyTueryHandledOnlyByTheLateEndpoint)),

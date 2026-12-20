@@ -44,7 +44,7 @@ sealed partial class TeventObservationDispatcher
          _taskRunner = taskRunner;
       }
 
-      internal bool Observes(Type wrapperTeventType) => _observer.Observes(wrapperTeventType);
+      internal bool Observes(Type wrapperTeventType) => _observer.IsMatchingWrapperType(wrapperTeventType);
 
       ///<summary>Whether a call of its observer is under way, or observations are queued for it, committed or not yet.</summary>
       internal bool IsBusy => _state.Read(it => it.Pumping || it.PendingObservations.Count > 0);
@@ -131,7 +131,7 @@ sealed partial class TeventObservationDispatcher
 
       ///<summary>The observations <paramref name="tevents"/> give this queue's observer, null if none.</summary>
       IReadOnlyList<IReadOnlyList<IPublisherTevent<ITevent>>>? ObservationsOf(IReadOnlyList<IPublisherTevent<ITevent>> tevents) =>
-         _observer.ObservationsOf(tevents).ToList() is { Count: > 0 } observations ? observations : null;
+         _observer.GetObservations(tevents).ToList() is { Count: > 0 } observations ? observations : null;
 
       ///<summary>Ends this queue, for a dynamic observer that was ended, or a dispatcher disposed before it stopped: nothing is<br/>
       /// queued from now on, and what is queued and not yet taken is dropped, no longer counting as in flight. Returns how many<br/>
