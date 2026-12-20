@@ -9,6 +9,7 @@ using Compze.Tessaging.TessageBus.AtLeastOnce;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging._private.Transport;
 using Outcome = Compze.Tessaging.TessageBus._private.AtLeastOnce.NonTransactionalTommandRunner.Outcome;
+using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 
 namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 
@@ -86,7 +87,7 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       {
          var retry = failure.RetryAfter(delay);
          await _runner.Journal.RetryAsync(tommand.Id, failure, retry).caf();
-         return new Outcome(retry.DueUtc);
+         return new Outcome(retry.RetryDueUtc);
       }
 
       var lastFailure = failure.LastFailure;
@@ -97,5 +98,5 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
       return new Outcome(terminalFailure: originalException ?? new InvalidOperationException(lastFailure.ToString()));
    }
 
-   FailingTessage Description(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, _tommand, failed.FailedTries, failed.FailingTime);
+   FailingTessage Description(AttemptState failed) => new(_input.TessageId, _sender, _input.TessageTypeId.Type, _tommand, failed.FailedHandlingAttempts, failed.FailingTime);
 }

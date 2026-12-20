@@ -28,6 +28,12 @@ partial class MySqlInboxSqlLayer
                {T.FailingTimeMilliseconds}      bigint          NOT NULL  DEFAULT 0,
                {T.FailedWrappedTeventTypeId}    int             NULL,
                {T.MarkedFailedUtc}              datetime(6)     NULL,
+               {T.AttemptNumber}                int             NULL,
+               {T.AttemptGeneration}            {MySqlGuidType} NULL,
+               {T.AttemptPhase}                 smallint        NULL,
+               {T.RetryDueUtc}                  datetime(6)     NULL,
+               {T.LastFailureUtc}               datetime(6)     NULL,
+               {T.LastFailureWasTimeout}       bit             NULL,
 
 
                PRIMARY KEY ( {T.GeneratedId} ),
@@ -66,6 +72,5 @@ partial class MySqlInboxSqlLayer
        )
        ENGINE = InnoDB
        DEFAULT CHARACTER SET = utf8mb4;
-       CREATE TABLE IF NOT EXISTS {tables.TommandAttempts} (TommandId {MySqlGuidType} PRIMARY KEY, StateData longtext NOT NULL);
        """;
 }

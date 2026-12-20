@@ -315,7 +315,7 @@ partial class MsSqlInboxSqlLayer(IMsSqlConnectionPool connectionFactory, MsSqlSq
                                 {TessageTable.FailingTimeMilliseconds} = 0
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
                             AND {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
-                            AND NOT EXISTS (SELECT 1 FROM {_tables.TommandAttempts} WHERE TommandId = @{TessageTable.TessageId})
+                            AND {TessageTable.AttemptPhase} IS NULL
                         """)
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
                    .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();

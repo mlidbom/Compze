@@ -6,6 +6,9 @@ using System.Data;
 using Compze.Tessaging._internal.SqlLayer;
 using Compze.Tessaging.TessageBus._internal.AtLeastOnce;
 using Runner = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.TommandRunnerOwnershipSchemaStrings;
+using Microsoft.Data.SqlClient;
+using Compze.Tessaging._private.SqlLayer;
+using TessageTable = Compze.Tessaging._internal.SqlLayer.ITessagingSqlLayer.InboxTessageDatabaseSchemaStrings;
 
 namespace Compze.Tessaging.MicrosoftSql._private;
 
@@ -36,28 +39,38 @@ partial class MsSqlInboxSqlLayer
       Contract.State.Assert(written == 1);
    }
 
-   public async Task ForgetSucceededAttemptAsync(TessageId id, CancellationToken cancellationToken)
+   public async Task<AttemptState?> ReadAttemptAsync(TessageId id, CancellationToken cancellationToken)
    {
-      var removed = await _connectionFactory.UseCommandAsync(async command =>
-         await command.SetCommandText($"DELETE FROM {_tables.TommandAttempts} WHERE TommandId = @TommandId")
-                      .AddParameter("TommandId", id.Value)
-                      .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
-      Contract.State.Assert(removed == 1);
+      var rows = await _connectionFactory.ReadRowsAsync(
+         command => command.SetCommandText($"SELECT {StoredTommandExecution.AttemptColumns} FROM {_tables.InboxTessages} WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}")
+                           .AddParameter(TessageTable.TessageId, id.Value),
+         StoredTommandExecution.ReadAttempt, cancellationToken).caf();
+      return rows.SingleOrDefault();
    }
 
-   public async Task<string?> ReadAttemptAsync(TessageId id, CancellationToken cancellationToken) =>
-      await _connectionFactory.UseCommandAsync(async command =>
-         (string?)await command.SetCommandText($"SELECT StateData FROM {_tables.TommandAttempts} WHERE TommandId = @TommandId")
-                               .AddParameter("TommandId", id.Value)
-                               .ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf();
-
-   public async Task WriteAttemptAsync(TessageId id, string state, bool creating, CancellationToken cancellationToken)
+   public async Task WriteAttemptAsync(TessageId id, AttemptState attempt, CancellationToken cancellationToken)
    {
-      var sql = creating ? $"INSERT INTO {_tables.TommandAttempts} (TommandId, StateData) VALUES (@TommandId, @StateData)"
-                         : $"UPDATE {_tables.TommandAttempts} SET StateData = @StateData WHERE TommandId = @TommandId";
       var written = await _connectionFactory.UseCommandAsync(async command =>
-         await command.SetCommandText(sql).AddParameter("TommandId", id.Value)
-                      .AddNVarcharMaxParameter("StateData", state).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+      {
+         command.SetCommandText($"""
+                                 UPDATE {_tables.InboxTessages}
+                                 SET {StoredTommandExecution.AttemptAssignments}
+                                 WHERE {TessageTable.TessageId} = @{TessageTable.TessageId} AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
+                                 """)
+                .AddParameter(TessageTable.TessageId, id.Value)
+                .AddParameter(TessageTable.AttemptNumber, attempt.Number)
+                .AddParameter(TessageTable.AttemptGeneration, attempt.Generation)
+                .AddParameter(TessageTable.AttemptPhase, SqlDbType.SmallInt, (short)attempt.Phase)
+                .AddParameter(TessageTable.ExceptionCount, attempt.FailedHandlingAttempts)
+                .AddParameter(TessageTable.FailingTimeMilliseconds, (long)attempt.FailingTime.TotalMilliseconds)
+                .AddNullableParameter(TessageTable.RetryDueUtc, SqlDbType.DateTime2, attempt.RetryDueUtc)
+                .AddNullableParameter(TessageTable.LastFailureUtc, SqlDbType.DateTime2, attempt.LastFailureUtc)
+                .AddParameter(TessageTable.LastFailureWasTimeout, SqlDbType.Bit, attempt.LastFailureWasTimeout)
+                .AddNullableParameter(TessageTable.ExceptionMessage, SqlDbType.NVarChar, attempt.Message)
+                .AddNullableParameter(TessageTable.ExceptionStackTrace, SqlDbType.NVarChar, attempt.StackTrace);
+         command.Parameters.Add(new SqlParameter(TessageTable.ExceptionType, SqlDbType.NVarChar, 500) {Value = (object?)attempt.ExceptionType ?? DBNull.Value});
+         return await command.ExecuteNonQueryAsync(cancellationToken).caf();
+      }, cancellationToken).caf();
       Contract.State.Assert(written == 1);
    }
 }

@@ -28,6 +28,12 @@ partial class MsSqlInboxSqlLayer
                {Tessage.FailingTimeMilliseconds}      bigint               NOT NULL  DEFAULT 0,
                {Tessage.FailedWrappedTeventTypeId}    int                  NULL,
                {Tessage.MarkedFailedUtc}              datetime2            NULL,
+               {Tessage.AttemptNumber}                int                  NULL,
+               {Tessage.AttemptGeneration}            uniqueidentifier     NULL,
+               {Tessage.AttemptPhase}                 smallint             NULL,
+               {Tessage.RetryDueUtc}                  datetime2            NULL,
+               {Tessage.LastFailureUtc}               datetime2            NULL,
+               {Tessage.LastFailureWasTimeout}       bit                  NULL,
 
 
                CONSTRAINT PK_{tables.InboxTessages} PRIMARY KEY CLUSTERED ( [{Tessage.GeneratedId}] ASC ),
@@ -61,7 +67,5 @@ partial class MsSqlInboxSqlLayer
                {Runner.Location}     nvarchar(max)    NULL,
                {Runner.MachineId}    nvarchar(max)    NULL
            );
-       IF OBJECT_ID('{tables.TommandAttempts}', 'U') IS NULL
-           CREATE TABLE {tables.TommandAttempts} (TommandId uniqueidentifier PRIMARY KEY, StateData nvarchar(max) NOT NULL);
        """;
 }

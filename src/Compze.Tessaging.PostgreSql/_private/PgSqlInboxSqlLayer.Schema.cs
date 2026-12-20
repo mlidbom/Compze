@@ -22,7 +22,6 @@ partial class PgSqlInboxSqlLayer
            {Runner.MachineId}    text            NULL
        )
        """,
-      $"CREATE TABLE IF NOT EXISTS {tables.TommandAttempts} (TommandId uuid PRIMARY KEY, StateData text NOT NULL)",
       $"""
        CREATE TABLE IF NOT EXISTS {tables.InboxTessages}
        (
@@ -40,6 +39,12 @@ partial class PgSqlInboxSqlLayer
            {Tessage.FailingTimeMilliseconds}      bigint                              NOT NULL  DEFAULT 0,
            {Tessage.FailedWrappedTeventTypeId}    int                                 NULL,
            {Tessage.MarkedFailedUtc}              timestamptz                         NULL,
+           {Tessage.AttemptNumber}                int                                 NULL,
+           {Tessage.AttemptGeneration}            {PgSqlGuidType}                     NULL,
+           {Tessage.AttemptPhase}                 smallint                            NULL,
+           {Tessage.RetryDueUtc}                  timestamptz                         NULL,
+           {Tessage.LastFailureUtc}               timestamptz                         NULL,
+           {Tessage.LastFailureWasTimeout}       boolean                             NULL,
 
 
            PRIMARY KEY ( {Tessage.GeneratedId} ),

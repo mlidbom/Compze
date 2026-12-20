@@ -26,7 +26,6 @@ class EndpointTableSet
 
    public string InboxTessages { get; }
    public string TommandRunnerOwnership { get; }
-   public string TommandAttempts { get; }
    public string InboxDeliveryStreamAdmissions { get; }
    public string OutboxTessages { get; }
    public string OutboxTessageDispatching { get; }
@@ -38,7 +37,6 @@ class EndpointTableSet
    {
       Prefix = prefix;
       TommandRunnerOwnership = $"{prefix}_TommandRunnerOwnership";
-      TommandAttempts = $"{prefix}_TommandAttempts";
       InboxTessages = $"{prefix}_InboxTessages";
       InboxDeliveryStreamAdmissions = $"{prefix}_InboxDeliveryStreamAdmissions";
       OutboxTessages = $"{prefix}_OutboxTessages";
