@@ -182,9 +182,6 @@ another meaning, waits for the internals pass.
 
 **A fact named by a renamed member follows at once:** `GetPath_a_class_the_store_does_not_persist_throws_naming_the_class`.
 
-**History stays as written:** the records of the finished taggregate store spike, in
-`dev_docs/taggregate-improvements`, say the snames decided then.
-
 **`ReadOnly` is two words in a sname,** as .NET spells `IReadOnlyList` and `IsReadOnly`. Decided 2026-12-20 on
 [Public renames, group 13: tessage type markers and the tevent wrapper](cloyt:topic?id=0af2d2b26df94e4ca2b6fc6ec5aeb822):
 "If .NET itself is unable to spell readonly, we do what .NET does".

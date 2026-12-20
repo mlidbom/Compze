@@ -77,6 +77,10 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       var unitOfWork = AmbientUnitOfWork;
       using var call = unitOfWork?.Calls.BeginSynchronous();
       EnsureLoaded();
+      //todo: Inside a unit of work, a taggregate it didn't get for update is read committed: what it reads can change under the
+      //   unit of work, so a decision made from it isn't protected. Recording the version of each such taggregate read, and checking
+      //   them all as the unit of work prepares, would make it correct by construction. Raised by the taggregate store spike's isolation review,
+      //   2026-11-16: not designed.
       var found = FindSession(unitOfWork) is {} session && session.TryGetHeld(id, out var held) ? held : Committed.FindInstance(id);
       return TaggregateLookup<TTaggregate>.FromHeldInstance(id, found);
    }

@@ -5,19 +5,21 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 8637568c-7b58-4dd1-b55c-939a38c15f2a
-  modified: 2026-11-19T05:58:39.686Z
+  modified: 2026-12-20T22:40:00.000Z
 ---
 
 Magnus decided on 2026-11-16 to spike the taggregate store design so that JAStudio's ~80,000 notes can be taggregates
-stored as JSON state. The design and every decision are in `dev_docs/taggregate-improvements/shared/`; the session that
-manages that folder is jastudio-rep-opus.
+stored as JSON state. Its documents, the design and every decision, were deleted from `dev_docs/taggregate-improvements/`
+on 2026-12-20 on Magnus's go, as notes on the effort as it went: git history holds them, and the tag
+`archive/taggregate-effort-2026-11` keeps the prototype branches. The one still edited with the code, the tables storage's
+design, is now `src/Compze.Teventive.MemoryImageStateStore/dev_docs/the-memory-image-state-store-in-tables.md`.
 
 - **Done, 2026-11-19:** the branch `taggregate-store-spike` was fast-forwarded into main (022aa32bb), and Create Releases
   published 17 packages to nuget.org, among them the new Compze.Teventive.MemoryImageStateStore and .MemoryPack
   0.1.0-alpha, and Compze.Teventive 0.7.0-alpha. JAStudio runs on them.
-- **The end review's record:** `shared/reviews/end-review-consolidated.md`: defects D1 to D13, Magnus's decisions Q1 to
-  Q13, the final public API check, and the documentation pass. The store's design as it is: `shared/the-taggregate-store.md`;
-  what each step built: `shared/the-taggregate-store-build-log.md`, a record never updated.
+- **The end review:** defects D1 to D13, Magnus's decisions Q1 to Q13, the final public API check, and the documentation
+  pass, recorded in the deleted `shared/reviews/end-review-consolidated.md`. The store as consumers use it is on the
+  published pages `src/Compze.Teventive/Taggregates/_docs/taggregate-stores.md` and `the-memory-image-state-store.md`.
 - **Supporting JAStudio:** Magnus: "stick around and support the JAStudio agent until they have completed the entire
   migration and everything they can test themselves work." JAStudio's session to work with is taggregates-opus.
 - **How a Compze change reaches JAStudio now:** through packages, not project references: a version bump and changelog

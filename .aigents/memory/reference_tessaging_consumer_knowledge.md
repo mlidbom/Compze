@@ -21,7 +21,8 @@ Cloyt's UI, a .NET desktop application.
 - **JAStudio's tevent hierarchy, as built:** `JAStudio.Core/Note/Tevents/` and `Note/Vocabulary/Tevents/` (one file of
   interfaces, one of classes; `PropertyUpdated` as a `new static class`; appliers only on `PropertyUpdated`), its
   composition in `AppBootStrapper.cs`, the record in `dev_docs/taggregates/shared/` (the-structure-of-the-notes-tevents.md,
-  the-migration.md). Compze's side: `dev_docs/taggregate-improvements/shared/the-taggregate-store.md`.
+  the-migration.md). Compze's side: the published pages `src/Compze.Teventive/Taggregates/_docs/taggregate-stores.md`
+  and `the-memory-image-state-store.md`.
 - **Deskmancer's same-machine Tessaging:** `Deskmancer/ExternalObservation/` and `Deskmancer.RealWindowsDriver`; the
   record in `dev_docs/WIP/Black-Box-Testability.md`. `Deskmancer.Events/README.md` is a second tevent-hierarchy example.
 - **Across machines:** only on the branch `tcp-protocol` (TCP transport, `NetworkEndpointRegistry`), unmerged as of

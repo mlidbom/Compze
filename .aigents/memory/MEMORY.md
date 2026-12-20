@@ -23,7 +23,7 @@
 - [Compze's own tests run on VSTest](project_compze_tests_run_on_vstest.md) — they use xunit.v3.mtp-off; the move to Microsoft Testing Platform is a deferred effort of its own, to raise with Magnus, not to fold into other work.
 - [Traps when moving types between assemblies](project_moving_types_between_assemblies_traps.md) — MapTypesFromAssemblyContaining silently repoints and fails only at runtime; usings needed by cref and by extension methods; two things still open from the UnitOfWork effort.
 - [The across-machines lab runs on threadripper](project_across_machines_lab_on_threadripper.md) — the C-VM-* commands, the lab machine at 10.77.42.10 on Lab NAT; a paused guest goes unreachable
-- [Taggregate store spike](project_taggregate_store_spike.md) — 2026-11-16 to 11-19: merged and released (MemoryImageStateStore 0.1.0-alpha); end review record in dev_docs
+- [Taggregate store spike](project_taggregate_store_spike.md) — 2026-11-16 to 11-19: merged and released (MemoryImageStateStore 0.1.0-alpha); its dev_docs deleted 2026-12-20, git history holds them
 - [Push work branches as you go](feedback_push_work_branches_as_you_go.md) — push every branch worked on after each commit, experiments included; Magnus doesn't want work only on this machine.
 - [Big changes step by step](feedback_big_changes_step_by_step.md) — separate commits that each compile and work, committed and pushed as you go; never one huge uncommitted change (Magnus 2026-11-27)
 - [Which DbPool service the tests use](project_test_database_servers_on_threadripper.md) — since 2026-12-16 tests reserve from their own machine by default. To use threadripper, set CompzeDbPoolService before C-Build.
