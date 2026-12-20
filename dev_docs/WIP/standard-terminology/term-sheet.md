@@ -161,6 +161,15 @@ another meaning, waits for the internals pass.
 **History stays as written:** the records of the finished taggregate store spike, in
 `dev_docs/taggregate-improvements`, say the snames decided then.
 
+## Internal snames Magnus has decided
+
+Internal snames are not put to him. These he was asked about, and they are renamed in the internals pass, which he
+calls "the big renaming drive".
+
+| Today | After | Decided |
+|---|---|---|
+| `Outbox.Forgetting`, in `Outbox.Forgetting.cs`, with its thread "OutboxForgetting" and its storage method `Outbox.ITessageStorage.ForgetWhatNoPredecessorNeedsAsync` | `Outbox.Cleanup`, "the outbox cleanup", the term of outbox implementations such as NServiceBus's. The thread and the storage method follow | 2026-12-20, on compze-head's topic [the outbox forgetting](cloyt:topic?id=9d6158bdb3e34cbd9aa7e2e8bc779d14): "Agreed to the name. It will come along for the ride when we start the big renaming drive" |
+
 ## Stored spellings
 
 - **Decided and done, 2026-12-20:** the 58 constants that spell SQL columns are string literals, each with the comment
