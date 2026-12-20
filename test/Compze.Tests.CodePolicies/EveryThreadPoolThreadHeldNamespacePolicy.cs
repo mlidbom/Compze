@@ -9,8 +9,9 @@ namespace Compze.Tests.CodePolicies;
 ///<summary>Checks that every specification that holds every thread-pool thread (<see cref="EveryThreadPoolThreadHeld"/>) is in the<br/>
 /// <c>WithEveryThreadPoolThreadHeld</c> namespace under its test assembly's root and that every specification there holds every thread-pool thread.<br/>
 /// That namespace lists every guard of a synchronous call against a busy thread pool, and the table in README.md is the<br/>
-/// checklist of what is guarded: Magnus, 2026-12-03, topic 352e23b283c74c5db1eddb71e9ad59b5, wants them "findable and auditable<br/>
-/// without archaeology". It also holds the few specifications that hold the pool for another purpose, which README.md lists too,<br/>
+/// checklist of guarded operations. Magnus wants them "findable and auditable without archaeology"<br/>
+/// ([Making sync -> async specs findable and auditable.](cloyt:topic?id=352e23b283c74c5db1eddb71e9ad59b5)).<br/>
+/// The namespace includes specifications that hold the pool for other purposes,<br/>
 /// such as to prevent a listener from accepting connections.</summary>
 ///<remarks>How: it reads the compiled IL of the test projects. A specification holds the pool when its body, or what it calls in the test<br/>
 /// projects, lambdas and local functions included, calls <see cref="EveryThreadPoolThreadHeld"/>.</remarks>

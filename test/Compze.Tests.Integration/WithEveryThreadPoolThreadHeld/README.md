@@ -5,7 +5,7 @@ Each specification here runs one synchronous operation of a surface while every 
 waits for one stalls whenever the pool is busy, as it is under load, and fails here at once: its timeout names the stack the
 call waited in. Two use the hold for another purpose: see [pending TCP connections](#pending-tcp-connections).
 
-- **The list is complete by policy.** `EveryThreadPoolThreadHeldNamespacePolicy`, in Compze.Tests.CodePolicies, fails when
+- **The list is complete by policy.** `CodePolicies.EveryThreadPoolThreadHeldNamespacePolicy`, in Compze.Tests.CodePolicies, fails when
   a test project holds the pool outside its `WithEveryThreadPoolThreadHeld` namespace, or when a specification here doesn't.
 - **One class per surface, one fact per operation.** A gap is a surface without a class, or an operation without a fact.
 - **A stall not yet fixed is skipped, naming its topic.**
@@ -18,8 +18,8 @@ with that setting. The ordinary test processes and the DbPool service use the ru
 
 ## The checklist, 2026-12-04
 
-Linux CI covers every DI container and all three transports. Windows CI covers SQLite, and threadripper covers the
-servers. “passes” means on both operating systems. SQLite covers SQLite in memory and in a file.
+At the time of this checklist, Linux CI covered every DI container and all three transports. Windows CI covered
+SQLite and threadripper covered the servers. “passes” meant both operating systems. SQLite included memory and files.
 
 | Surface | Operation | SQLite | PostgreSQL | MySQL | SQL Server |
 |---|---|---|---|---|---|
@@ -53,25 +53,29 @@ The stack each timeout named, and the topic each skip names:
 
 - **Document db writes on PostgreSQL**, fixed 2026-12-03 in Compze.DocumentDb.PostgreSql: each write was one command of two
   statements, whose second Npgsql sends from the thread pool. Compze's PostgreSQL connections now reject such a synchronous
-  command at once, naming it. Topic `0d90b1f6553f49d4ba45313bb623533c`.
+  command at once, naming it.
+  [Regression from today's release: synchronous document-db writes on PostgreSQL need a free pool thread](cloyt:topic?id=0d90b1f6553f49d4ba45313bb623533c).
 - **Disposing a memory image stored in tables** used to wait for the keepalive loop on a pool thread.
   The store now rejects synchronous disposal immediately. The container awaits the loop on asynchronous disposal.
   [Synchronous Dispose that waits for asynchronous teardown: do the 2026-11-14 decision now](cloyt:topic?id=8b02c60da62a484099be31acc26b5128).
 - **Handlers that await, called synchronously,** fixed 2026-12-03 in Compze.Tessaging: `LocalTypermediaNavigatorSession.Execute`
   and `UnitOfWorkTeventPublisher.Publish` waited for the handler's task, and a synchronous `Get` or `Post` of a type the
   endpoint serves itself waited for the asynchronous loopback. A synchronous call now runs only handlers registered in their
-  synchronous form, on the calling thread, and rejects one registered asynchronously at once, before any handler runs. Topic
-  `475f0f43cf5e4d8a8340058093a45a76`.
+  synchronous form, on the calling thread, and rejects one registered asynchronously at once, before any handler runs.
+  [A synchronous call that waits for an asynchronous handler: refuse it?](cloyt:topic?id=475f0f43cf5e4d8a8340058093a45a76).
 - **A taggregate's exactly-once tevent in a synchronous unit of work,** fixed 2026-12-03 in Compze.Tessaging and
   Compze.Teventive: `TaggregateUnitOfWork.Dispatch` waited for the asynchronous publish to the outbox. The synchronous
-  `Publish` now writes the outbox with synchronous commands. Topic `1072e44eed7d471b9258b1dda96f180d`.
+  `Publish` now writes the outbox with synchronous commands.
+  [A taggregate's exactly-once tevents: publish them without waiting on asynchronous work](cloyt:topic?id=1072e44eed7d471b9258b1dda96f180d).
 - **A pure client's first `Connect` over HTTP,** until Compze dropped its HTTP transport on 2026-12-05: .NET opens every
   new HTTP/1.1 connection on the pool (`HttpConnectionPool.InjectNewHttp11ConnectionAsync`), and a first `Connect` opened
-  one. Accepted for HTTP, so skipped there; named pipes and TCP pass. Topic `274330df508746019883f3673acaf4b2`.
+  one. Accepted for HTTP, so skipped there; named pipes and TCP pass.
+  [Tessaging: synchronous calls that need no thread-pool thread?](cloyt:topic?id=274330df508746019883f3673acaf4b2).
 - **Linux database sockets.** With the runtime default, a synchronous call on a server connection can wait for a worker
   to receive its reply. CI observed this even on connections used only synchronously. Inline socket completions let the
   socket event thread wake the caller. The [Linux socket investigation](../../../dev_docs/synchronous-database-sockets-on-linux.md)
-  records the driver behavior and the experiments. Topic `f524b819fa394b3895c9023481a26c01`.
+  records the driver behavior and the experiments.
+  [Linux: a synchronous database call after asynchronous use of its connection rarely needs a pool thread](cloyt:topic?id=f524b819fa394b3895c9023481a26c01).
 
 Where each stall was seen before it was skipped or fixed: the disposal and the exactly-once publishing in CI on Linux, the
 handlers that await on Windows with SQLite in memory. Their causes are in Compze's code, so they stall on either OS. The race

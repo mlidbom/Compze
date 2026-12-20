@@ -8,9 +8,10 @@ namespace Compze.Tests.CodePolicies;
 ///<summary>Detects synchronous waits that can miss cancellation on .NET 11. These waits use a<br/>
 /// <see cref="ManualResetEventSlim"/> while they observe a <see cref="CancellationToken"/>. Such a wait checks the token before it takes the<br/>
 /// lock it waits under, so a cancellation that wakes its waiters in between wakes no one, and the wait goes on until its timeout, or for<br/>
-/// good. Compze.Threading waits through a wait of its own instead, which observes the token by a task the token completes.</summary>
+/// good. Compze.Threading observes cancellation through a task that completes when the token is canceled.</summary>
 ///<remarks>Why: the in-process monitor's synchronous condition wait missed its cancellation on CI, and waited 30 seconds for its timeout<br/>
-/// (topic 1e4d8aa91ae14cc6a245309336387b5c). The race needs the waiting thread to stall within a few instructions, so no specification can<br/>
+/// ([A Threading monitor cancellation specification failed once on Windows CI](cloyt:topic?id=1e4d8aa91ae14cc6a245309336387b5c)).<br/>
+/// The race needs the waiting thread to stall within a few instructions, so no specification can<br/>
 /// make it happen every time: this policy is what finds each such wait.</remarks>
 ///<remarks>How: it reads the compiled IL of every method of the library assemblies, and fails on each call to an overload with a<br/>
 /// <see cref="CancellationToken"/> parameter of <see cref="ManualResetEventSlim.Wait()"/>, <see cref="Task.Wait()"/>,<br/>

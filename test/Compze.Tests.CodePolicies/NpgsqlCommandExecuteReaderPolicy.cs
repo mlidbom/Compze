@@ -13,7 +13,8 @@ namespace Compze.Tests.CodePolicies;
 /// <see cref="System.Data.Common.DbCommand.ExecuteReader()"/> instead, which reaches the overridden<br/>
 /// <c>ExecuteDbDataReader</c>.</summary>
 ///<remarks>Why: Npgsql sends a command's statements after the first from the thread pool, so a synchronous command of more than one<br/>
-/// statement stalls while the pool is busy (topic 0d90b1f6553f49d4ba45313bb623533c).</remarks>
+/// statement stalls while the pool is busy.<br/>
+/// [Regression from today's release: synchronous document-db writes on PostgreSQL need a free pool thread](cloyt:topic?id=0d90b1f6553f49d4ba45313bb623533c).</remarks>
 ///<remarks>How: it reads the compiled IL of every method of the library assemblies, and fails on each call to that method, naming the<br/>
 /// member it was written in.</remarks>
 public static class NpgsqlCommandExecuteReaderPolicy
