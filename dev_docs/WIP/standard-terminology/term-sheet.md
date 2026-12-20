@@ -173,10 +173,14 @@ another meaning, waits for the internals pass.
   [Stored spellings 2: a specification that fails when a build changes what Compze stores for itself](cloyt:topic?id=da895802deb3419b8cd32d689bc72da8).
   Magnus asked whether the pow needs it. It doesn't: it is a finding made along the way, tagged `separate-finding`, and
   is done only if he says go there. A topic for a finding that the pow doesn't need gets that tag when it is opened.
-- **Put to Magnus, not decided:** what a JSON key does when its property is renamed,
+- **Settled for this pow, 2026-12-20:**
   [Stored spellings 3: what happens to a JSON key when its property is renamed](cloyt:topic?id=469203e6c1a64c4c96015952be256468).
-  Until he answers, a serialized property is not renamed: `AttemptState.FailedTries`, stored in the `TommandAttempts`
-  table, keeps its sname.
+  Magnus asked why the state of a tommand handling attempt is JSON at all: it is 11 flat values, and nothing records a
+  reason. The pow [use-sql-where-a-good-fit-not-json](pow:9beae39da41448dd84c32a41210512d0) makes an inventory of such
+  JSON and takes it from there. So this pow renames no property of `AttemptState`, in the `TommandAttempts` table, nor
+  of `TommandRunnerOwnership.Ownership`, in the `TommandRunner` table: `AttemptState.FailedTries` keeps its sname here.
+  A property of another type that is stored or sent as JSON, should a group bring one, goes to Magnus as its own
+  question, with the concrete property first.
 - **Compze's own JSON is outside the planned data migration tooling,** by the answer of the aigent that designs it: the
   state of a tommand attempt, the tommand runner's ownership, the commit journal of a memory image state store in files,
   and the same-machine endpoint registry's file.
