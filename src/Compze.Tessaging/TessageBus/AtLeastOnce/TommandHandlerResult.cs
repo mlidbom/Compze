@@ -20,7 +20,7 @@ public sealed class TommandHandlerResult
          Argument.Assert(tessage is IExactlyOnceTevent ^ tessage is IAtLeastOnceTommand,
                          () => "Each result item must be either an exactly-once tevent or an at-least-once tommand.");
          Argument.NotNull(tessage.Id);
-         if(tessage is IExactlyOnceTevent tevent) PublishingFromOutsideATaggregate.AssertIsNotATaggregatesTevent(tevent);
+         if(tessage is IExactlyOnceTevent tevent) TaggregateTeventPublicationGuard.AssertNotTaggregateTevent(tevent);
       }
    }
 }

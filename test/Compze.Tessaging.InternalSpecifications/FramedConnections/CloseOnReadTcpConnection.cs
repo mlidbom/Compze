@@ -14,24 +14,24 @@ namespace Compze.Tessaging.InternalSpecifications.FramedConnections;
 /// instructions, and only a race finds it.</remarks>
 ///<remarks>A later close, such as the one the server makes once it has stopped serving the connection, closes the stream.<br/>
 /// The server reads and writes asynchronously, so the blocking reads and writes are not supported.</remarks>
-sealed class TcpConnectionClosedAsAReadBegins : Stream
+sealed class CloseOnReadTcpConnection : Stream
 {
    readonly NetworkStream _connection;
-   readonly TaskCompletionSource _aReadWaits = new(TaskCreationOptions.RunContinuationsAsynchronously);
+   readonly TaskCompletionSource _pendingRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-   volatile bool _theServerHasWritten;
+   volatile bool _serverWriteCompleted;
    int _closes;
 
-   internal TcpConnectionClosedAsAReadBegins(NetworkStream connection) => _connection = connection;
+   internal CloseOnReadTcpConnection(NetworkStream connection) => _connection = connection;
 
    ///<summary>Completes once a read of the server's waits for the server to close the connection.</summary>
-   internal Task AReadWaitsForTheClose => _aReadWaits.Task;
+   internal Task ReadAwaitingClose => _pendingRead.Task;
 
    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
    {
-      if(_theServerHasWritten)
+      if(_serverWriteCompleted)
       {
-         _aReadWaits.TrySetResult();
+         _pendingRead.TrySetResult();
          await _closed.Task;
       }
       return await _connection.ReadAsync(buffer, cancellationToken);
@@ -40,7 +40,7 @@ sealed class TcpConnectionClosedAsAReadBegins : Stream
    public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
    {
       await _connection.WriteAsync(buffer, cancellationToken);
-      _theServerHasWritten = true;
+      _serverWriteCompleted = true;
    }
 
    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => ReadAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();

@@ -16,7 +16,7 @@ namespace Compze.Tessaging.InternalSpecifications;
 
 public partial class When_forced_stop_races_an_inbox_failure
 {
-   [PCT] public async Task a_failed_writer_shutdown_keeps_the_process_lock_after_endpoint_disposal()
+   [PCT] public async Task a_failed_writer_shutdown_holds_the_process_lock_after_endpoint_disposal()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
@@ -37,7 +37,7 @@ public partial class When_forced_stop_races_an_inbox_failure
       }
       finally
       {
-         //The specification stopped the outbox itself and sent no work. Release its own hold after proving refusal.
+         //The specification stopped the outbox itself and sent no work. Release its own hold after verifying rejection.
          await processLock.ReleaseAsync();
       }
    }
@@ -49,9 +49,9 @@ public partial class When_forced_stop_races_an_inbox_failure
       var endpoint = host.RegisterEndpoint(receiver);
       var sql = endpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
       await sql.InitAsync();
-      await AdmitAsync(endpoint, sql, new MyExactlyOnceTommandWhoseHandlerKeepsFailing(), new EndpointId(Guid.NewGuid()), 1);
+      await AdmitAsync(endpoint, sql, new PersistentlyFailingTommand(), new EndpointId(Guid.NewGuid()), 1);
       await host.StartAsync();
-      var handlerToken = await receiver.Entered.Task.WaitAsync(Patience);
+      var handlerToken = await receiver.Entered.Task.WaitAsync(TestTimeout);
       var cancelled = NewSignal();
       using var observe = handlerToken.Register(() => cancelled.TrySetResult());
       var fatal = new IOException("The endpoint lost its infrastructure connection.");
@@ -60,18 +60,18 @@ public partial class When_forced_stop_races_an_inbox_failure
       try
       {
          endpoint.ServiceLocator.Resolve<FatalFailures>().Report(fatal);
-         await cancelled.Task.WaitAsync(Patience);
-         var early = await host.AwaitFatalStopAsync(endpoint, Patience);
+         await cancelled.Task.WaitAsync(TestTimeout);
+         var early = await host.AwaitFatalStopAsync(endpoint, TestTimeout);
          early.Message.Must().Contain(Receiver.Name).Contain("Work is still running").Contain("process lock is still held");
-         timeout = (await InvokingAsync(() => endpoint.StopAsync().WaitAsync(Patience)).Must().ThrowAsync<TimeoutException>()).Which;
+         timeout = (await InvokingAsync(() => endpoint.StopAsync().WaitAsync(TestTimeout)).Must().ThrowAsync<TimeoutException>()).Which;
          early.Flatten().InnerExceptions.Must().SequenceEqual([fatal, timeout]);
-         (await InvokingAsync(() => host.Stopped.WaitAsync(Patience)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(early);
+         (await InvokingAsync(() => host.Stopped.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(early);
          endpoint.StoppingFinished.IsCompleted.Must().BeFalse();
          endpoint.ServiceLocator.Resolve<FatalFailures>().Report(laterFailure);
       }
       finally { receiver.Release.TrySetResult(); }
 
-      var finished = (await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(Patience)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
+      var finished = (await InvokingAsync(() => endpoint.StoppingFinished.WaitAsync(TestTimeout)).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which;
       finished.Flatten().InnerExceptions.Must().SequenceEqual([fatal, laterFailure, timeout]);
       (await InvokingAsync(() => endpoint.StopAsync()).Must().ThrowAsync<StoppedOnFatalFailureException>()).Which.Must().Be(finished);
       var disposal = (await InvokingAsync(() => host.DisposeWithoutAwaitingTessagesInFlightAsync()).Must().ThrowAsync<AggregateException>()).Which;

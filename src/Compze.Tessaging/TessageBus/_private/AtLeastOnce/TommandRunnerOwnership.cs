@@ -29,7 +29,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       var initial = await TransactionScopeBX.ExecuteAsync(async () =>
       {
          if(await ReadLockedAsync(forUpdate: true, cancellationToken).caf() is {} existing) return existing;
-         var fresh = TommandRunnerOwnershipState.New();
+         var fresh = TommandRunnerOwnershipState.Create();
          await WriteAsync(fresh, creating: true, cancellationToken).caf();
          return fresh;
       }).caf();
@@ -59,7 +59,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
                    : $"Its lock domain is {owner.LockDomainId}, while this process sees {domain} in {directory.FullName}. " +
                      "Restart under the previous account with its original machine-local directory or restore that persistent volume. " +
                      "Complete a clean endpoint stop there before moving it. If that host was lost, verify externally that its work has ended before administrative recovery."));
-            await WriteAsync(owner.Opened(domain, machine, _generation), false, cancellationToken).caf();
+            await WriteAsync(owner.WithOpenGeneration(domain, machine, _generation), false, cancellationToken).caf();
          }).caf();
          _runnerLock = runnerLock;
          ProcessRunnerLocks.Locked(it => it.Add(runnerLock));
@@ -87,7 +87,7 @@ sealed class TommandRunnerOwnership(ITessagingSqlLayer.IInboxSqlLayer storage, E
       {
          var owner = (await ReadLockedAsync(forUpdate: true, CancellationToken.None).caf())._assert().NotNull();
          State.Assert(owner.Generation == _generation);
-         await WriteAsync(owner.Closed(), false, CancellationToken.None).caf();
+         await WriteAsync(owner.WithClosedGeneration(), false, CancellationToken.None).caf();
       }).caf();
       runnerLock.Dispose();
       ProcessRunnerLocks.Locked(it => it.Remove(runnerLock));

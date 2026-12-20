@@ -62,7 +62,7 @@ partial class MsSqlInboxSqlLayer
                 .AddParameter(TessageTable.AttemptGeneration, attempt.Generation)
                 .AddParameter(TessageTable.AttemptPhase, SqlDbType.SmallInt, (short)attempt.Phase)
                 .AddParameter(TessageTable.ExceptionCount, attempt.FailedHandlingAttempts)
-                .AddParameter(TessageTable.FailingDurationMilliseconds, (long)attempt.FailingTime.TotalMilliseconds)
+                .AddParameter(TessageTable.FailingDurationMilliseconds, (long)attempt.FailingDuration.TotalMilliseconds)
                 .AddNullableParameter(TessageTable.RetryDueUtc, SqlDbType.DateTime2, attempt.RetryDueUtc)
                 .AddNullableParameter(TessageTable.LastFailureUtc, SqlDbType.DateTime2, attempt.LastFailureUtc)
                 .AddParameter(TessageTable.LastFailureWasTimeout, SqlDbType.Bit, attempt.LastFailureWasTimeout)

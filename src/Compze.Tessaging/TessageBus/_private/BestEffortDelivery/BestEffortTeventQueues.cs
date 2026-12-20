@@ -29,18 +29,18 @@ partial class BestEffortTeventQueues : IDisposable
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
    readonly IMonitor _monitor = IMonitor.New();
    readonly Dictionary<EndpointId, PeerQueue> _queues = new();
-   readonly HashSet<EndpointId> _peersWithOfflineQueueingDisabled;
+   readonly HashSet<EndpointId> _unqueuedPeers;
 
-   internal BestEffortTeventQueues(IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> peersWithOfflineQueueingDisabled, ITypeMap typeMap, ITessagesInFlightTracker tessagesInFlightTracker)
+   internal BestEffortTeventQueues(IReadOnlyList<EndpointId> requiredPeers, IReadOnlyList<EndpointId> unqueuedPeers, ITypeMap typeMap, ITessagesInFlightTracker tessagesInFlightTracker)
    {
-      State.Assert(!requiredPeers.Intersect(peersWithOfflineQueueingDisabled).Any(),
-                   $"Peers {string.Join(", ", requiredPeers.Intersect(peersWithOfflineQueueingDisabled))} were passed to both EndpointBuilder.RequirePeers and EndpointBuilder.DoNotQueueTeventsFor. The endpoint must queue tevents for required peers until it discovers them.");
+      State.Assert(!requiredPeers.Intersect(unqueuedPeers).Any(),
+                   $"Peers {string.Join(", ", requiredPeers.Intersect(unqueuedPeers))} were passed to both EndpointBuilder.RequirePeers and EndpointBuilder.DoNotQueueTeventsFor. The endpoint must queue tevents for required peers until it discovers them.");
       _typeMap = typeMap;
       _tessagesInFlightTracker = tessagesInFlightTracker;
-      _peersWithOfflineQueueingDisabled = [..peersWithOfflineQueueingDisabled];
+      _unqueuedPeers = [..unqueuedPeers];
       foreach(var requiredPeer in requiredPeers.Distinct())
          _queues.Add(requiredPeer, new PeerQueue(requiredPeer, awaitingFirstContact: true));
-      foreach(var peerId in _peersWithOfflineQueueingDisabled)
+      foreach(var peerId in _unqueuedPeers)
          _queues.Add(peerId, new PeerQueue(peerId, awaitingFirstContact: false, disableOfflineQueueing: true));
    }
 
@@ -49,7 +49,7 @@ partial class BestEffortTeventQueues : IDisposable
    internal PeerQueue GetOrCreateQueue(EndpointId peer) => _monitor.Locked(() =>
    {
       if(!_queues.TryGetValue(peer, out var queue))
-         _queues.Add(peer, queue = new PeerQueue(peer, awaitingFirstContact: false, disableOfflineQueueing: _peersWithOfflineQueueingDisabled.Contains(peer)));
+         _queues.Add(peer, queue = new PeerQueue(peer, awaitingFirstContact: false, disableOfflineQueueing: _unqueuedPeers.Contains(peer)));
       return queue;
    });
 

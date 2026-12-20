@@ -89,7 +89,7 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
       {
          await base.InitializeAsyncInternal();
          ThePublisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(work =>
-            work.Resolve<IUnitOfWorkTeventPublisher>().Publish(new TeventWhoseSetterFails()));
+            work.Resolve<IUnitOfWorkTeventPublisher>().Publish(new TeventWithFailingSetter()));
       }
 
       public class when_the_specification_awaits_the_fatal_stop_of_the_subscriber : after_the_publisher_published_the_tevent
@@ -103,7 +103,7 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
             await DisposeTheHostAsync();
          }
 
-         [PCT] public void what_it_returns_holds_the_deserialization_failure() => _fatalStop.ToString().Must().Contain(TeventWhoseSetterFails.Failure);
+         [PCT] public void what_it_returns_holds_the_deserialization_failure() => _fatalStop.ToString().Must().Contain(TeventWithFailingSetter.Failure);
          [PCT] public void disposing_the_host_throws_nothing() => WhatDisposingTheHostThrew.Must().BeNull();
       }
 
@@ -117,7 +117,7 @@ public class Given_a_testing_host_whose_subscriber_cannot_deserialize_the_tevent
          }
 
          [PCT] public void disposing_the_host_throws_the_failure_the_subscriber_stopped_on() =>
-            WhatDisposingTheHostThrew.Must().Satisfy(it => it != null && it.Contains(TeventWhoseSetterFails.Failure, StringComparison.Ordinal));
+            WhatDisposingTheHostThrew.Must().Satisfy(it => it != null && it.Contains(TeventWithFailingSetter.Failure, StringComparison.Ordinal));
       }
 
       public class when_the_specification_awaits_the_fatal_stop_of_the_publisher_which_the_host_stopped : after_the_publisher_published_the_tevent

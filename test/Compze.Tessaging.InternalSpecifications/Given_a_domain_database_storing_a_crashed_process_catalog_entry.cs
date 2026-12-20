@@ -18,18 +18,18 @@ namespace Compze.Tessaging.InternalSpecifications;
 /// the database session or OS lock dies with the process — but its catalog entry, and its record as the lock's holder,<br/>
 /// linger. The endpoint's next process must not fail loud on that corpse: the lock, not the bookkeeping,<br/>
 /// decides — a free lock is claimed immediately, with no waiting and no manual cleanup.</summary>
-public class Given_a_domain_database_remembering_a_crashed_processes_catalog_entry : UniversalTestBase
+public class Given_a_domain_database_storing_a_crashed_process_catalog_entry : UniversalTestBase
 {
    readonly TestingEndpointHost _host;
    readonly ExactlyOnceEndpoint _rebornEndpoint;
 
-   public Given_a_domain_database_remembering_a_crashed_processes_catalog_entry()
+   public Given_a_domain_database_storing_a_crashed_process_catalog_entry()
    {
       _host = CurrentTestsEndpointHost.Create();
-      _rebornEndpoint = _host.RegisterEndpoint(new RebornEndpointDeclaration());
+      _rebornEndpoint = _host.RegisterEndpoint(new RestartedEndpointDeclaration());
    }
 
-   class RebornEndpointDeclaration : ExactlyOnceEndpointDeclaration<RebornEndpointDeclaration>, IEndpointIdentity
+   class RestartedEndpointDeclaration : ExactlyOnceEndpointDeclaration<RestartedEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "Reborn";
       public static EndpointId Id => new(Guid.Parse("3F8A61D2-5C49-4B70-A8E3-16D9F2B75C08"));
@@ -44,9 +44,9 @@ public class Given_a_domain_database_remembering_a_crashed_processes_catalog_ent
    {
       var catalog = _rebornEndpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IEndpointCatalogSqlLayer>();
       await catalog.InitAsync();
-      (await catalog.TryInsertEntryAsync(RebornEndpointDeclaration.Name, RebornEndpointDeclaration.Id, utcNow: DateTime.UtcNow - TimeSpan.FromHours(1))).Must().BeTrue();
+      (await catalog.TryInsertEntryAsync(RestartedEndpointDeclaration.Name, RestartedEndpointDeclaration.Id, utcNow: DateTime.UtcNow - TimeSpan.FromHours(1))).Must().BeTrue();
 
-      var crashedPredecessorHold = await catalog.TryTakeProcessLockAsync(EndpointProcessLock.LockNameOf(RebornEndpointDeclaration.Name), "running the endpoint as the crashed predecessor", _ => {});
+      var crashedPredecessorHold = await catalog.TryTakeProcessLockAsync(EndpointProcessLock.LockNameOf(RestartedEndpointDeclaration.Name), "running the endpoint as the crashed predecessor", _ => {});
       crashedPredecessorHold.Must().NotBeNull();
       await crashedPredecessorHold!.DisposeAsync();
    }

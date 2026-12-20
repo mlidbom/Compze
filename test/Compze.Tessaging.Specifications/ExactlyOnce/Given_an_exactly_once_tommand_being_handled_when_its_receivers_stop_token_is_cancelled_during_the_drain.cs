@@ -8,46 +8,46 @@ using Compze.Threading;
 
 namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
-///<summary>A stop drains its inbox until its token is cancelled: the try still running goes on until then, and is cancelled<br/>
-/// then, through the token its handler was handed, and the stop returns. The Receiver's next process handles the tommand.</summary>
+///<summary>A stop drains its inbox until its token is cancelled: the active handling attempt goes on until then, and is cancelled<br/>
+/// then, through the token passed to its handler, and the stop returns. The Receiver's next process handles the tommand.</summary>
 public class Given_an_exactly_once_tommand_being_handled_when_its_receivers_stop_token_is_cancelled_during_the_drain() : ExactlyOnceSenderAndReceiverSpecification(RetryPolicy.GiveUpAfter(TimeSpan.Zero))
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
-   bool _theStopHadReturnedBeforeItsTokenWasCancelled;
-   IReadOnlyList<int> _tommandsWhoseTriesWereCancelledBeforeTheStopsTokenWas = [];
-   TimeSpan _timeTheStopTookOnceItsTokenWasCancelled;
+   bool _stopReturnedBeforeCancellation;
+   IReadOnlyList<int> _tommandsCancelledBeforeStopCancellation = [];
+   TimeSpan _stopDurationAfterCancellation;
 
    protected override async Task InitializeAsyncInternal()
    {
-      TheFirstTommandsFirstTryWaitsForItsCancellation = true;
+      WaitForFirstTommandAttemptCancellation = true;
       await StartHostAsync();
       await SendAsync(1);
-      await TriesGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
+      await HandlingAttemptsGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
 
       using var stopsToken = new CancellationTokenSource();
-      var stop = StopTheReceiverAsync(stopsToken.Token);
-      await AwaitTheReceiverHasBegunStoppingAsync(HandlingTimeout);
+      var stop = StopReceiverAsync(stopsToken.Token);
+      await AwaitReceiverStopStartedAsync(HandlingTimeout);
       await Task.Delay(TimeSpan.FromMilliseconds(500));
-      _theStopHadReturnedBeforeItsTokenWasCancelled = stop.IsCompleted;
-      _tommandsWhoseTriesWereCancelledBeforeTheStopsTokenWas = NumbersOfTheTommandsWhoseTriesWereCancelled;
+      _stopReturnedBeforeCancellation = stop.IsCompleted;
+      _tommandsCancelledBeforeStopCancellation = CancelledTommandNumbers;
 
       var cancelledAt = Stopwatch.GetTimestamp();
       await stopsToken.CancelAsync();
       await stop;
-      _timeTheStopTookOnceItsTokenWasCancelled = Stopwatch.GetElapsedTime(cancelledAt);
-      await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync();
+      _stopDurationAfterCancellation = Stopwatch.GetElapsedTime(cancelledAt);
+      await DisposeHostWithoutAwaitingTessagesInFlightAsync();
 
       await StartHostAsync();
       await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
    }
 
-   [PCT] public void the_stop_waits_for_the_running_try_until_its_token_is_cancelled() => _theStopHadReturnedBeforeItsTokenWasCancelled.Must().BeFalse();
+   [PCT] public void the_stop_waits_for_the_running_handling_attempt_until_its_token_is_cancelled() => _stopReturnedBeforeCancellation.Must().BeFalse();
 
-   [PCT] public void the_running_try_is_not_cancelled_before_the_stops_token_is() => _tommandsWhoseTriesWereCancelledBeforeTheStopsTokenWas.Must().BeEmpty();
+   [PCT] public void the_running_handling_attempt_is_not_cancelled_before_the_stops_token_is() => _tommandsCancelledBeforeStopCancellation.Must().BeEmpty();
 
-   [PCT] public void the_running_try_is_cancelled_once_the_stops_token_is() => NumbersOfTheTommandsWhoseTriesWereCancelled.Must().SequenceEqual([1]);
+   [PCT] public void the_running_handling_attempt_is_cancelled_once_the_stops_token_is() => CancelledTommandNumbers.Must().SequenceEqual([1]);
 
-   [PCT] public void the_stop_returns_promptly_once_its_token_is_cancelled() => _timeTheStopTookOnceItsTokenWasCancelled.Must().BeLessThan(TimeSpan.FromSeconds(10));
+   [PCT] public void the_stop_returns_promptly_once_its_token_is_cancelled() => _stopDurationAfterCancellation.Must().BeLessThan(TimeSpan.FromSeconds(10));
 
    [PCT] public void the_receivers_next_process_handles_the_tommand() => HandledTommandNumbers.Must().SequenceEqual([1]);
 }
