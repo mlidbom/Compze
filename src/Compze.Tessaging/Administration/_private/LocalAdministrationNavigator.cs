@@ -6,14 +6,13 @@ using Compze.Tessaging.Validation._internal;
 
 namespace Compze.Tessaging.Administration._private;
 
-///<summary>Navigates the endpoint's own administration API in its own process (<see cref="ITessagingAdministration.Navigator"/>):<br/>
-/// each tuery and tommand of the API is answered or executed against <see cref="EndpointUnderAdministration"/>, with no<br/>
-/// transport and no serialization. As every navigator of remote APIs does, it refuses navigating within a transaction.</summary>
-class ThisEndpointAdministrationNavigator(EndpointUnderAdministration endpoint) : IAdministrationNavigator
+///<summary>Executes administration tueries and tommands locally against <see cref="EndpointUnderAdministration"/>.<br/>
+/// The navigator rejects calls inside a transaction.</summary>
+class LocalAdministrationNavigator(EndpointUnderAdministration endpoint) : IAdministrationNavigator
 {
    internal static void RegisterWith(IComponentRegistrar registrar) =>
-      registrar.Register(Singleton.For<ThisEndpointAdministrationNavigator>()
-                                  .CreatedBy((EndpointUnderAdministration endpoint) => new ThisEndpointAdministrationNavigator(endpoint)));
+      registrar.Register(Singleton.For<LocalAdministrationNavigator>()
+                                  .CreatedBy((EndpointUnderAdministration endpoint) => new LocalAdministrationNavigator(endpoint)));
 
    readonly EndpointUnderAdministration _endpoint = endpoint;
 
@@ -21,7 +20,7 @@ class ThisEndpointAdministrationNavigator(EndpointUnderAdministration endpoint) 
    {
       var tessage = (ITuery<TResult>)tuery;
       TessageValidator.AssertValidToSendRemote(tessage);
-      return TessageValidator.RequireResult(tessage, await tuery.AnswerAsync(_endpoint, cancellationToken).caf());
+      return TessageValidator.RequireResult(tessage, await tuery.ExecuteAsync(_endpoint, cancellationToken).caf());
    }
 
    public async Task PostAsync(IAdministrationTommand tommand, CancellationToken cancellationToken = default)

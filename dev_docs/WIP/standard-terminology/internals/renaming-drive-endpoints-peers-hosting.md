@@ -17,3 +17,15 @@
   A tommand can bind to a sole known offline receiver.
 - A failed **handling attempt** leaves the tessage in flight until handling ends.
   On disposal the testing host reports **unobserved handling failures**.
+
+## Administration
+
+| Before | After | Meaning |
+|---|---|---|
+| `_private.ThisEndpointAdministrationNavigator` | `_private.LocalAdministrationNavigator` | Executes administration tueries and tommands in process. |
+| `DroppingDispatchQueue.NonThreadsafeState` | `DroppingDispatchQueue.QueueState` | Queue and pending drop notifications under one lock. |
+| `Tevents.TypedByTheTessage` | `Tevents.TypedAdministrationTeventFactory` | Creates the typed tevent for the runtime tessage type. |
+| `Given_an_exactly_once_tommand_the_receiver_marked_failed.when_it_is_retried_and_retried_again_while_its_retry_is_being_tried` | `Given_an_exactly_once_tommand_the_receiver_marked_failed.when_it_is_retried_and_retried_again_while_its_retry_is_being_handled` | Concurrent retries. |
+
+- A failed **handling attempt** increments the failed handling attempt count. The **failing duration** measures elapsed time.
+- A full publishing or observer queue reports **dropped tevents**. The earliest drop determines where to resume reading.

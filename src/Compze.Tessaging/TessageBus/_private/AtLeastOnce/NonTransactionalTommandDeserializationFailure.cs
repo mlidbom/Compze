@@ -46,9 +46,9 @@ sealed class NonTransactionalTommandDeserializationFailure
 
    async Task<AttemptState> RecordFailedHandlingAttemptAsync(AttemptState begun)
    {
-      var failed = begun.Failed(HandlingFailure.Of(_deserializationException), TimeSpan.Zero, _runner.Clock.UtcNow, timedOut: false);
+      var failed = begun.Failed(HandlingFailure.FromException(_deserializationException), TimeSpan.Zero, _runner.Clock.UtcNow, timedOut: false);
       await _runner.Journal.RecordFailureAsync(_input.TessageId, begun, failed).caf();
-      _runner.Administration.PublishTessageTryFailed(CreateFailureDescription(failed), _deserializationException);
+      _runner.Administration.PublishTessageHandlingAttemptFailed(CreateFailureDescription(failed), _deserializationException);
       return failed;
    }
 

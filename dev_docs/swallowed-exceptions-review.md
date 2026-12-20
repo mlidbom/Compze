@@ -172,7 +172,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
   Anything else escapes to `TaskRunner.cs:53`, which logs it and reports it to `BackgroundExceptionReporter`.
 - **What it swallows:** any exception the retry loop doesn't expect, such as:
   - a `State.Assert` in the coordinator (`Succeeded`, `OnHandlingAttemptFailed`, `MarkFailedExclusivelyAsync`);
-  - a failure in `_administrationTevents.PublishTessageTryFailed`, which runs after the failed try was recorded,
+  - a failure in `AdministrationTeventDispatcher.PublishTessageHandlingAttemptFailed`, which runs after the failed handling attempt was recorded,
     outside the try.
 - **What it hides:** the task never reaches `DoneWith`, so it stays in the coordinator's `_executing` set
   (`Inbox.HandlerExecutionEngine.Coordinator.cs:391`). If it keeps its place in the order (`HandlingOrder.Ordered`,

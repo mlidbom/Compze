@@ -14,7 +14,7 @@ class NoInboxAdministration : IInboxAdministration
       Task.FromResult<IReadOnlyList<ITessagingSqlLayer.FailedTessage>>([]);
 
    //Unreachable through the administration API: a retry form is taken from a tessage the endpoint listed as marked failed, and
-   //is refused by any other endpoint.
+   //is rejected by any other endpoint.
    public Task RetryAsync(TessageId tessageId, CancellationToken cancellationToken) =>
       throw new InvalidOperationException($"Tessage {tessageId} was retried on a best-effort endpoint, which has no inbox to have marked it failed.");
 }

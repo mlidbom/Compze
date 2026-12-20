@@ -260,7 +260,7 @@ partial class Inbox
             async Task<bool> TryRecordFailedHandlingAttemptAsync(Exception failure)
             {
                var updatedHistory = _failureHistory.WithFailedHandlingAttempt(_failureHistory.FailingDuration + _accumulatedFailingDuration + _coordinator._clock.ElapsedSince(_failingClockStartedAt));
-               var details = HandlingFailure.Of(failure);
+               var details = HandlingFailure.FromException(failure);
                _stopping.ThrowIfCancellationRequested();
                Step.StartStep("recording a failed handling attempt");
                if(!await _tessageStorage.TryRecordFailedHandlingAttemptAsync(TransportTessage, details, updatedHistory.FailingDuration, _stopping).caf()) return false;
@@ -269,7 +269,7 @@ partial class Inbox
                _accumulatedFailingDuration = TimeSpan.Zero;
                _failingClockStartedAt = _coordinator._clock.Timestamp();
                _coordinator.OnHandlingAttemptFailed(this, failure);
-               _administrationTevents.PublishTessageTryFailed(AsFailingTessage(), failure);
+               _administrationTevents.PublishTessageHandlingAttemptFailed(AsFailingTessage(), failure);
                return true;
             }
 

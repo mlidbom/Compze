@@ -30,7 +30,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
 
    [PCT] public async Task the_typed_tevent_page_and_lookup_all_return_the_concrete_inner_tevent()
    {
-      var (administration, tevent) = await PublishAndAwaitTheFailureAsync();
+      var (administration, tevent) = await PublishAndAwaitFailureAsync();
       var page = await administration.GetAsync(EndpointAdministration.FailedTessagesOf<TeventWhoseHandlersAllGiveUpTheirPlace>());
       page.FailedTessages.Single().Tessage.Number.Must().Be(42);
       var byId = await administration.GetAsync(EndpointAdministration.FailedTessageWithId<TeventWhoseHandlersAllGiveUpTheirPlace>(tevent.Id));
@@ -39,8 +39,8 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
 
    [PCT] public async Task reopening_without_the_inner_type_mapping_preserves_untyped_reads_and_replay()
    {
-      var (_, tevent) = await PublishAndAwaitTheFailureAsync();
-      await DisposeTheHostAsync();
+      var (_, tevent) = await PublishAndAwaitFailureAsync();
+      await DisposeHostAsync();
       await using var reopened = CurrentTestsEndpointHost.Create(_rootContainer);
       var observed = new TaskCompletionSource<ITessageMarkedFailed>(TaskCreationOptions.RunContinuationsAsynchronously);
       var receiver = reopened.RegisterEndpoint(new ReceiverWithoutApplicationTypes(observed));
@@ -58,7 +58,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       typed.Must().BeExactType<Option<FailedTessage<TeventWhoseHandlersAllGiveUpTheirPlace>>.None>();
    }
 
-   async Task<(IAdministrationNavigator Administration, TeventWhoseHandlersAllGiveUpTheirPlace Tevent)> PublishAndAwaitTheFailureAsync()
+   async Task<(IAdministrationNavigator Administration, TeventWhoseHandlersAllGiveUpTheirPlace Tevent)> PublishAndAwaitFailureAsync()
    {
       _host = CurrentTestsEndpointHost.Create(_rootContainer);
       var observed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -79,7 +79,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
    {
       try
       {
-         if(_host != null) await DisposeTheHostAsync();
+         if(_host != null) await DisposeHostAsync();
       }
       finally
       {
@@ -87,7 +87,7 @@ public class When_a_failed_publisher_tevent_declares_an_interface_for_its_tevent
       }
    }
 
-   async Task DisposeTheHostAsync()
+   async Task DisposeHostAsync()
    {
       var host = _host!;
       _host = null;
