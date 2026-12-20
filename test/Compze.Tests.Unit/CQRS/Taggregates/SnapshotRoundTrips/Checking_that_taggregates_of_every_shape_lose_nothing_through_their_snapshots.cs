@@ -34,14 +34,14 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
 
    public class a_project_with_a_checklist_of_shared_tentities
    {
-      readonly ProjectTaggregate _project = CreateProjectWithPartiallyCompletedChecklist(ProjectTaggregate.Create());
+      readonly ProjectTaggregate _project = AddTwoChecklistItemsAndCompleteOne(ProjectTaggregate.Create());
 
       [XF] public void loses_nothing() => SnapshotRoundTrip.FindDifferences(_project, ProjectTaggregate.Empty).Must().BeEmpty();
    }
 
    public class a_project_whose_restore_leaves_out_its_checklist
    {
-      readonly ProjectTaggregate _project = CreateProjectWithPartiallyCompletedChecklist(ProjectTaggregate.CreateWithIncompleteChecklistRestore());
+      readonly ProjectTaggregate _project = AddTwoChecklistItemsAndCompleteOne(ProjectTaggregate.CreateWithIncompleteChecklistRestore());
 
       [XF] public void the_differences_name_the_checklist_and_how_many_items_each_holds() =>
          SnapshotRoundTrip.FindDifferences(_project, ProjectTaggregate.CreateEmptyWithIncompleteChecklistRestore)
@@ -85,7 +85,7 @@ public static class Checking_that_taggregates_of_every_shape_lose_nothing_throug
       return taggregate;
    }
 
-   static ProjectTaggregate CreateProjectWithPartiallyCompletedChecklist(ProjectTaggregate project)
+   static ProjectTaggregate AddTwoChecklistItemsAndCompleteOne(ProjectTaggregate project)
    {
       project.AddChecklistItem("write the specification");
       project.AddChecklistItem("build it").Complete();
