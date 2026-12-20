@@ -9,14 +9,14 @@ namespace Compze.Tessaging.Hosting.Testing._private;
 /// the host's one tracker of tessages in flight, the transport the test chose, and an exactly-once endpoint's domain database, when<br/>
 /// the host was given a binding of it.<br/>
 /// The host offers it as <see cref="TestingEndpointHost.EnvironmentWithoutEndpointRegistry"/>, and its<br/>
-/// <see cref="Compze.Hosting.EndpointHost.Environment"/> decorates it (<see cref="EnvironmentInTheTestingHostsEndpointRegistry"/>).</summary>
-sealed class EnvironmentWithoutTheTestingHostsEndpointRegistry : IEndpointEnvironment
+/// <see cref="Compze.Hosting.EndpointHost.Environment"/> decorates it (<see cref="TestingEnvironmentWithEndpointRegistry"/>).</summary>
+sealed class TestingEnvironmentWithoutEndpointRegistry : IEndpointEnvironment
 {
    readonly TessagesInFlightTracker _tessagesInFlightTracker;
    readonly Action<IComponentRegistrar> _registerTransport;
    readonly Action<ExactlyOnceEndpointBuilder>? _configureDomainDatabase;
 
-   internal EnvironmentWithoutTheTestingHostsEndpointRegistry(TessagesInFlightTracker tessagesInFlightTracker, Action<IComponentRegistrar> registerTransport,
+   internal TestingEnvironmentWithoutEndpointRegistry(TessagesInFlightTracker tessagesInFlightTracker, Action<IComponentRegistrar> registerTransport,
                                                               Action<ExactlyOnceEndpointBuilder>? configureDomainDatabase)
    {
       _tessagesInFlightTracker = tessagesInFlightTracker;

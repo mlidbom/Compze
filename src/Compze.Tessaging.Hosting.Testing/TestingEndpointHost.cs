@@ -36,18 +36,18 @@ namespace Compze.Tessaging.Hosting.Testing;
 public class TestingEndpointHost : EndpointHost
 {
    static readonly WaitTimeout NoTessagesInFlightTimeout = WaitTimeout.Seconds(10);
-   static readonly TimeSpan EndpointsDiscoveryTimeout = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan EndpointDiscoveryTimeout = TimeSpan.FromSeconds(30);
    static readonly TimeSpan HandlingFailureTimeout = TimeSpan.FromSeconds(30);
    static readonly TimeSpan FatalStopTimeout = TimeSpan.FromSeconds(30);
 
    readonly TessagesInFlightTracker _tessagesInFlightTracker = new();
-   readonly IThreadShared<HashSet<Endpoint>> _endpointsWhoseFatalStopsWereAwaited = IThreadShared.New(new HashSet<Endpoint>());
+   readonly IThreadShared<HashSet<Endpoint>> _observedFatalStops = IThreadShared.New(new HashSet<Endpoint>());
    readonly IDependencyInjectionContainer _rootContainer;
    readonly bool _ownsRootContainer;
    readonly DirectoryInfo _endpointRegistryDirectory;
    readonly InterprocessEndpointRegistry _endpointRegistry;
-   readonly EnvironmentWithoutTheTestingHostsEndpointRegistry _environmentWithoutItsEndpointRegistry;
-   readonly EnvironmentInTheTestingHostsEndpointRegistry _environmentInItsEndpointRegistry;
+   readonly TestingEnvironmentWithoutEndpointRegistry _environmentWithoutRegistry;
+   readonly TestingEnvironmentWithEndpointRegistry _environmentWithRegistry;
 
    TestingEndpointHost(IDependencyInjectionContainer rootContainer, bool ownsRootContainer,
                        Action<IComponentRegistrar> registerTransport,
@@ -56,11 +56,11 @@ public class TestingEndpointHost : EndpointHost
       _rootContainer = rootContainer;
       _ownsRootContainer = ownsRootContainer;
 
-      _endpointRegistryDirectory = TestProcessDirectory.Subdirectory("TestingHostEndpointRegistries").CreateSubdirectory(Guid.NewGuid().ToString("N"));
+      _endpointRegistryDirectory = TestProcessDirectory.GetOrCreateSubdirectory("TestingHostEndpointRegistries").CreateSubdirectory(Guid.NewGuid().ToString("N"));
       _endpointRegistry = InterprocessEndpointRegistry.OpenOrCreate(_endpointRegistryDirectory.Name, _endpointRegistryDirectory, rootContainer.Resolve<TimeProvider>());
-      _environmentWithoutItsEndpointRegistry = new EnvironmentWithoutTheTestingHostsEndpointRegistry(_tessagesInFlightTracker, registerTransport, configureDomainDatabase);
-      _environmentInItsEndpointRegistry = new EnvironmentInTheTestingHostsEndpointRegistry(_environmentWithoutItsEndpointRegistry, _endpointRegistry);
-      Environment = _environmentInItsEndpointRegistry;
+      _environmentWithoutRegistry = new TestingEnvironmentWithoutEndpointRegistry(_tessagesInFlightTracker, registerTransport, configureDomainDatabase);
+      _environmentWithRegistry = new TestingEnvironmentWithEndpointRegistry(_environmentWithoutRegistry, _endpointRegistry);
+      Environment = _environmentWithRegistry;
    }
 
    ///<summary>Everything <see cref="EndpointHost.Environment"/> gives each endpoint of this host but a place in the host's private<br/>
@@ -75,13 +75,13 @@ public class TestingEndpointHost : EndpointHost
    /// the endpoint in the decorator through <see cref="EndpointHost.RegisterEndpoint(IExactlyOnceEndpointDeclaration, IEndpointEnvironment)"/>.<br/>
    /// <see cref="EndpointHost.Environment"/> can't be decorated so: an endpoint discovers through exactly one registry, and<br/>
    /// that one already declares the host's.</remarks>
-   public IEndpointEnvironment EnvironmentWithoutEndpointRegistry => _environmentWithoutItsEndpointRegistry;
+   public IEndpointEnvironment EnvironmentWithoutEndpointRegistry => _environmentWithoutRegistry;
 
    ///<summary>Stores the tommand runner locks of every endpoint this host builds in the folder of the tommand runner locks of tests,<br/>
    /// whatever environment the endpoint is registered in, and however its domain database is bound: never in the folder of the<br/>
    /// account running the tests, which the account's production endpoints use.</summary>
-   internal override IEndpointEnvironment EnvironmentToBuildIn(IEndpointEnvironment environmentItIsRegisteredIn) =>
-      new EnvironmentWithTheTommandRunnerLocksOfTests(environmentItIsRegisteredIn);
+   internal override IEndpointEnvironment GetBuildEnvironment(IEndpointEnvironment registeredEnvironment) =>
+      new TestTommandRunnerLockEnvironment(registeredEnvironment);
 
    ///<summary>Builds and owns the root whose registrations its endpoints clone. Register the chosen serializers on
    /// <paramref name="rootBuilder"/>. Supply the transport registration for each endpoint and, when hosting an
@@ -131,8 +131,8 @@ public class TestingEndpointHost : EndpointHost
    public async Task AwaitEndpointsHaveDiscoveredEachOtherAsync(CancellationToken cancellationToken = default)
    {
       cancellationToken.ThrowIfCancellationRequested();
-      var endpoints = Endpoints.OfType<Endpoint>().Where(_environmentInItsEndpointRegistry.TakesPartInTheHostsEndpointRegistry).ToList();
-      var deadline = DateTime.UtcNow + EndpointsDiscoveryTimeout;
+      var endpoints = Endpoints.OfType<Endpoint>().Where(_environmentWithRegistry.IsRegistryParticipant).ToList();
+      var deadline = DateTime.UtcNow + EndpointDiscoveryTimeout;
       foreach(var endpoint in endpoints)
       {
          var peerRegistry = endpoint.ServiceLocator.Resolve<IPeerRegistry>();
@@ -140,7 +140,7 @@ public class TestingEndpointHost : EndpointHost
          {
             while(!peerRegistry.Peers.Any(peer => peer.Id.Equals(other.Id)))
             {
-               if(DateTime.UtcNow > deadline) throw new TimeoutException($"Endpoint '{endpoint.Id}' has not discovered endpoint '{other.Id}' within {EndpointsDiscoveryTimeout}.");
+               if(DateTime.UtcNow > deadline) throw new TimeoutException($"Endpoint '{endpoint.Id}' has not discovered endpoint '{other.Id}' within {EndpointDiscoveryTimeout}.");
                await Task.Delay(TimeSpan.FromMilliseconds(10), cancellationToken).caf();
             }
          }
@@ -198,33 +198,33 @@ public class TestingEndpointHost : EndpointHost
    {
       var hostedEndpoint = Endpoints.OfType<Endpoint>().SingleOrDefault(it => ReferenceEquals(it, endpoint));
       Contract.Argument.Assert(hostedEndpoint != null, () => "Only the stop of an endpoint of this host can be awaited.");
-      var patience = timeout ?? FatalStopTimeout;
-      await endpoint.Stopped.WaitAsync(patience).caf(ConfigureAwaitOptions.SuppressThrowing);
-      if(!endpoint.Stopped.IsCompleted) throw new TimeoutException($"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) has not stopped within {patience}.");
+      var effectiveTimeout = timeout ?? FatalStopTimeout;
+      await endpoint.Stopped.WaitAsync(effectiveTimeout).caf(ConfigureAwaitOptions.SuppressThrowing);
+      if(!endpoint.Stopped.IsCompleted) throw new TimeoutException($"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) has not stopped within {effectiveTimeout}.");
       Contract.State.Assert(hostedEndpoint.HasStoppedOnInternalFatalFailure,
                             $"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) stopped, but not on a fatal failure of its own. Its Stopped task ended {endpoint.Stopped.Status}: {endpoint.Stopped.Exception}");
-      _endpointsWhoseFatalStopsWereAwaited.Locked(it => it.Add(hostedEndpoint));
+      _observedFatalStops.Locked(it => it.Add(hostedEndpoint));
       return (AggregateException)endpoint.Stopped.Exception!.InnerExceptions.Single();
    }
 
    ///<summary>What each endpoint of this host that stopped on a fatal failure of its own, and whose stop no call of<br/>
    /// <see cref="AwaitFatalStopAsync"/> awaited, stopped on.</summary>
-   IReadOnlyList<Exception> FailuresOfTheFatalStopsNoTestAwaited() =>
-      _endpointsWhoseFatalStopsWereAwaited.Locked(awaited => Endpoints.OfType<Endpoint>()
+   IReadOnlyList<Exception> GetUnobservedFatalStopExceptions() =>
+      _observedFatalStops.Locked(awaited => Endpoints.OfType<Endpoint>()
                                                                      .Where(it => it.HasStoppedOnInternalFatalFailure && !awaited.Contains(it))
                                                                      .Select(it => it.Stopped.Exception!.InnerExceptions.Single())
                                                                      .ToList());
 
-   protected override ValueTask DisposeAsync(bool disposing) => new(DisposeEndpointsAndHostAsync(WaitForEndpointsUnlessAStopTimedOutAsync));
+   protected override ValueTask DisposeAsync(bool disposing) => new(DisposeEndpointsAndHostAsync(AwaitNoTessagesInFlightUnlessStopTimedOutAsync));
 
-   Task WaitForEndpointsUnlessAStopTimedOutAsync() =>
+   Task AwaitNoTessagesInFlightUnlessStopTimedOutAsync() =>
       Endpoints.OfType<Endpoint>().Any(it => it.IsWaitingAfterStopTimeout) ? Task.CompletedTask : AwaitNoTessagesInFlightAsync();
 
 #pragma warning disable CA1031 // We want to catch all exceptions and throw an aggregate if there are multiple
    internal override async Task ReleaseHostResourcesAsync()
    {
       //After the endpoints have stopped: a stopping endpoint's inbox drains, and a handling attempt still running then may mark its tessage failed.
-      List<Exception> unobservedExceptions = [.._tessagesInFlightTracker.GetUnobservedHandlingExceptions(), ..FailuresOfTheFatalStopsNoTestAwaited()];
+      List<Exception> unobservedExceptions = [.._tessagesInFlightTracker.GetUnobservedHandlingExceptions(), ..GetUnobservedFatalStopExceptions()];
 
       if(_ownsRootContainer)
       {
@@ -246,7 +246,7 @@ public class TestingEndpointHost : EndpointHost
          //   Login_with_the_correct_email_and_password_succeeds): "The process cannot access the file 'EndpointRegistry.mmf' because it is being
          //   used by another process", just after the registry was disposed. Who held it is unknown: perhaps a virus scanner opening a file just
          //   written, which Retried.WhileAnotherProgramHoldsTheFile retries for. Retry the same way, and name who uses the
-         //   file when giving up, as Windows tells it through NtQueryInformationFile's FileProcessIdsUsingFileInformation, so the next failure
+         //   file when giving up, as Windows reports through NtQueryInformationFile's FileProcessIdsUsingFileInformation, so the next failure
          //   says who.
          _endpointRegistryDirectory.Delete(recursive: true);
       }

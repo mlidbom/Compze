@@ -35,7 +35,7 @@ two ids, so of two instances that meet each other, exactly one stops.
 ## Why the newer instance announces itself again
 
 Both registries Compze ships list one address for an endpoint: an announcement replaces the address the endpoint was
-announced at before (`InterprocessEndpointRegistry.AnnounceEndpointAddress`, `NamedRegistry.ReplaceAnnouncementsOf`).
+announced at before (`InterprocessEndpointRegistry.AnnounceEndpointAddress`, `NamedRegistry.ReplaceParticipantAnnouncements`).
 The router leaves its own address out of what it connects to, so the instance the registry lists can't see the other
 one: only the instance the registry dropped meets the other. Who that is depends on the order of the announcements, not
 of the starts:

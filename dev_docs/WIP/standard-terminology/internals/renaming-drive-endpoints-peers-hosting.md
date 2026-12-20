@@ -67,3 +67,21 @@
   **Outbox cleanup** follows acknowledgement. A rejected batch may need an immediate retry after recording
   a previously admitted stranded tessage.
 - An **unqueued peer** has offline queueing disabled. A failed delivery drops the backlog for that peer.
+
+## Endpoint registries and hosts
+
+| Before | After | Meaning |
+|---|---|---|
+| `NamedRegistry.AnnouncementOfAParticipant` | `NamedRegistry.ParticipantAnnouncement` | One participant's current announcement. |
+| `RegistryConnection.FieldsToSend` | `RegistryConnection.OutboundBuffer` | Collects protocol fields in their existing order. |
+| `RegistryState.HandOver` | `RegistryState.Handover` | The endpoint id and its successor announcement deadline. |
+| `_private.ActOnEachEndpoint` | `_private.EndpointOperationBatch` | Runs startup or shutdown across endpoints. |
+| `_private.FailedActOfAnEndpoint` | `_private.EndpointOperationFailure` | A failure attributed to one endpoint and operation. |
+| `_private.EnvironmentInTheTestingHostsEndpointRegistry` | `_private.TestingEnvironmentWithEndpointRegistry` | Registers the host's discovery registry. |
+| `_private.EnvironmentWithoutTheTestingHostsEndpointRegistry` | `_private.TestingEnvironmentWithoutEndpointRegistry` | Provides transport, tracking and optional persistence. |
+| `_private.EnvironmentWithTheTommandRunnerLocksOfTests` | `_private.TestTommandRunnerLockEnvironment` | Supplies the shared test lock folder. |
+
+- A **participant** sends **announcement updates** and receives **membership updates** over a duplex connection.
+  Each update contains the full set for the next observed version.
+- A **fatal stop** stops the remaining endpoints. The testing host reports unobserved fatal stops on disposal.
+- The registry file format, network field order, process directory environment variable, cleanup key and lock paths are unchanged.

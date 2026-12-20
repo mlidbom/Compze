@@ -61,14 +61,14 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    {
       Argument.NotNull(clock);
       _clock = clock;
-      Argument.Assert(IsAFileNameOnEverySystem(registryName), $@"A registry's name is part of its file's name, so it must be a file name, with neither '/' nor '\' in it: '{registryName}'.");
+      Argument.Assert(IsPortableFileName(registryName), $@"A registry's name is part of its file's name, so it must be a file name, with neither '/' nor '\' in it: '{registryName}'.");
       _sharedState = IInterprocessObject.NewGlobal(directory.CreateSubdirectory(RegistryFilesFolderName).File($"{registryName}_{FormatVersion}_f{IInterprocessObject.FileFormatVersion}.mmf"),
                                                    new RegistryState.Serializer(),
                                                    createDefault: () => new RegistryState(),
                                                    MaxRegistryBytes,
                                                    clock);
 
-      static bool IsAFileNameOnEverySystem(string name) => !string.IsNullOrWhiteSpace(name) && name.IndexOfAny([..Path.GetInvalidFileNameChars(), '\\', '/']) < 0;
+      static bool IsPortableFileName(string name) => !string.IsNullOrWhiteSpace(name) && name.IndexOfAny([..Path.GetInvalidFileNameChars(), '\\', '/']) < 0;
    }
 
    ///<summary>The addresses of every announced endpoint whose announcing process is still running.</summary>
@@ -88,8 +88,8 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    {
       try
       {
-         var membershipAtStart = _sharedState.Read(LiveAddressUris, cancellationToken);
-         _sharedState.TryAwait(state => !LiveAddressUris(state).SetEquals(membershipAtStart), cancellationToken, new WaitTimeout(timeout));
+         var membershipAtStart = _sharedState.Read(GetLiveAddressUris, cancellationToken);
+         _sharedState.TryAwait(state => !GetLiveAddressUris(state).SetEquals(membershipAtStart), cancellationToken, new WaitTimeout(timeout));
       }
       catch(OperationCanceledException) when(cancellationToken.IsCancellationRequested) //Cancellation is the caller stopping its reconciliation — one of this method's three return conditions, not a failure.
       {
@@ -97,7 +97,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    }
 
    ///<summary>The address uris of every announced endpoint whose announcing process is still running — the registry's membership as readers see it.</summary>
-   static HashSet<string> LiveAddressUris(RegistryState state) =>
+   static HashSet<string> GetLiveAddressUris(RegistryState state) =>
       [..state.LiveAddresses.Select(address => address.Uri.AbsoluteUri)];
 
    ///<summary>Announces <paramref name="address"/> as where the endpoint listens, on behalf of this process.</summary>
@@ -132,8 +132,8 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    void IHandoverAwareEndpointAddressAnnouncer.RetractEndpointAddressForSuccessor(EndpointId endpointId, EndpointAddress address, TimeSpan successorAnnouncementTimeout)
    {
       var now = UtcNow;
-      var successorAnnouncesBy = DateTime.MaxValue - now > successorAnnouncementTimeout ? now + successorAnnouncementTimeout : DateTime.MaxValue;
-      _sharedState.Update(state => state.RetractForASuccessor(endpointId.Value, address, ProcessIdentity.OfCurrentProcess, successorAnnouncesBy, now));
+      var successorAnnouncementDeadline = DateTime.MaxValue - now > successorAnnouncementTimeout ? now + successorAnnouncementTimeout : DateTime.MaxValue;
+      _sharedState.Update(state => state.RetractForSuccessor(endpointId.Value, address, ProcessIdentity.OfCurrentProcess, successorAnnouncementDeadline, now));
    }
 
    ///<summary>The address <paramref name="endpoint"/> is announced at, for a client that connects to one endpoint by its<br/>
@@ -151,13 +151,13 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    {
       while(true)
       {
-         var (address, handOverEndsAt) = _sharedState.Read(state => (state.LiveAddressOf(endpoint.Value), state.EndOfTheHandOverOf(endpoint.Value)), cancellationToken);
+         var (address, handoverDeadline) = _sharedState.Read(state => (state.FindLiveAddress(endpoint.Value), state.FindHandoverDeadline(endpoint.Value)), cancellationToken);
          if(address != null) return address;
-         if(handOverEndsAt - UtcNow is not {} untilTheHandOverEnds || untilTheHandOverEnds <= TimeSpan.Zero) return null;
-         await _sharedState.TryAwaitAsync(TheLookupCanContinue, cancellationToken, new WaitTimeout(untilTheHandOverEnds)).caf();
+         if(handoverDeadline - UtcNow is not {} remainingHandoverTime || remainingHandoverTime <= TimeSpan.Zero) return null;
+         await _sharedState.TryAwaitAsync(CanResumeLookup, cancellationToken, new WaitTimeout(remainingHandoverTime)).caf();
 
-         bool TheLookupCanContinue(RegistryState state) =>
-            state.LiveAddressOf(endpoint.Value) != null || state.EndOfTheHandOverOf(endpoint.Value) != handOverEndsAt || UtcNow >= handOverEndsAt;
+         bool CanResumeLookup(RegistryState state) =>
+            state.FindLiveAddress(endpoint.Value) != null || state.FindHandoverDeadline(endpoint.Value) != handoverDeadline || UtcNow >= handoverDeadline;
       }
    }
 
@@ -170,25 +170,25 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    class RegistryState
    {
       readonly List<Announcement> _announcements = [];
-      readonly List<HandOver> _handOvers = [];
+      readonly List<Handover> _handovers = [];
 
       ///<summary>The addresses announced by processes that still run.</summary>
       internal IEnumerable<EndpointAddress> LiveAddresses => _announcements.Where(it => it.AnnouncingProcess.IsCurrentlyRunning).Select(it => it.Address);
 
       ///<summary>The address the endpoint whose id is <paramref name="endpointId"/> is announced at by a process that still runs, if any.</summary>
-      internal EndpointAddress? LiveAddressOf(Guid endpointId) =>
+      internal EndpointAddress? FindLiveAddress(Guid endpointId) =>
          _announcements.FirstOrDefault(it => it.EndpointId == endpointId && it.AnnouncingProcess.IsCurrentlyRunning)?.Address;
 
       ///<summary>When the handover of the endpoint whose id is <paramref name="endpointId"/> to a successor ends at the latest, if one is<br/>
       /// marked, whether or not that time has passed.</summary>
-      internal DateTime? EndOfTheHandOverOf(Guid endpointId) => _handOvers.FirstOrDefault(it => it.EndpointId == endpointId)?.SuccessorAnnouncesBy;
+      internal DateTime? FindHandoverDeadline(Guid endpointId) => _handovers.FirstOrDefault(it => it.EndpointId == endpointId)?.SuccessorAnnouncesBy;
 
       ///<summary>Announces the endpoint at <paramref name="address"/>, replacing its announcement and ending its handover, if any, and<br/>
       /// prunes the announcements of processes that have exited and the handovers that ended by <paramref name="now"/>.</summary>
       internal void Announce(Guid endpointId, EndpointAddress address, ProcessIdentity announcingProcess, DateTime now)
       {
          _announcements.RemoveAll(it => it.EndpointId == endpointId || !it.AnnouncingProcess.IsCurrentlyRunning);
-         _handOvers.RemoveAll(it => it.EndpointId == endpointId || it.HasEndedBy(now));
+         _handovers.RemoveAll(it => it.EndpointId == endpointId || it.HasEndedBy(now));
          _announcements.Add(new Announcement(endpointId, address, announcingProcess));
       }
 
@@ -198,12 +198,12 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
          _announcements.RemoveAll(it => it.EndpointId == endpointId && it.Address == address && it.AnnouncingProcess == announcingProcess) > 0;
 
       ///<summary>Retracts as <see cref="Retract"/> does, and, if it retracted the announcement, marks the endpoint as handed over to a successor<br/>
-      /// that announces it by <paramref name="successorAnnouncesBy"/>, pruning the handovers that ended by <paramref name="now"/>.</summary>
-      internal void RetractForASuccessor(Guid endpointId, EndpointAddress address, ProcessIdentity announcingProcess, DateTime successorAnnouncesBy, DateTime now)
+      /// that announces it by <paramref name="successorAnnouncementDeadline"/>, pruning the handovers that ended by <paramref name="now"/>.</summary>
+      internal void RetractForSuccessor(Guid endpointId, EndpointAddress address, ProcessIdentity announcingProcess, DateTime successorAnnouncementDeadline, DateTime now)
       {
          if(!Retract(endpointId, address, announcingProcess)) return;
-         _handOvers.RemoveAll(it => it.EndpointId == endpointId || it.HasEndedBy(now));
-         _handOvers.Add(new HandOver(endpointId, successorAnnouncesBy));
+         _handovers.RemoveAll(it => it.EndpointId == endpointId || it.HasEndedBy(now));
+         _handovers.Add(new Handover(endpointId, successorAnnouncementDeadline));
       }
 
       class Announcement(Guid endpointId, EndpointAddress address, ProcessIdentity announcingProcess)
@@ -214,7 +214,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       }
 
       ///<summary>The handover of an endpoint to a successor, which announces the endpoint by <see cref="SuccessorAnnouncesBy"/> at the latest.</summary>
-      class HandOver(Guid endpointId, DateTime successorAnnouncesBy)
+      class Handover(Guid endpointId, DateTime successorAnnouncesBy)
       {
          internal Guid EndpointId { get; } = endpointId;
          internal DateTime SuccessorAnnouncesBy { get; } = successorAnnouncesBy;
@@ -236,11 +236,11 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
                writer.Write(announcement.AnnouncingProcess.StartTime.Ticks);
             }
 
-            writer.Write(instance._handOvers.Count);
-            foreach(var handOver in instance._handOvers)
+            writer.Write(instance._handovers.Count);
+            foreach(var handover in instance._handovers)
             {
-               writer.Write(handOver.EndpointId.ToByteArray());
-               writer.Write(handOver.SuccessorAnnouncesBy.Ticks);
+               writer.Write(handover.EndpointId.ToByteArray());
+               writer.Write(handover.SuccessorAnnouncesBy.Ticks);
             }
 
             writer.Flush();
@@ -260,18 +260,18 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
                                                           announcingProcess: new ProcessIdentity(reader.ReadInt32(), new DateTime(reader.ReadInt64(), DateTimeKind.Utc))));
             }
 
-            var handOverCount = ReadCount(reader, "handovers");
-            for(var index = 0; index < handOverCount; index++)
-               state._handOvers.Add(new HandOver(endpointId: new Guid(reader.ReadBytes(16)), successorAnnouncesBy: new DateTime(reader.ReadInt64(), DateTimeKind.Utc)));
+            var handoverCount = ReadCount(reader, "handovers");
+            for(var index = 0; index < handoverCount; index++)
+               state._handovers.Add(new Handover(endpointId: new Guid(reader.ReadBytes(16)), successorAnnouncesBy: new DateTime(reader.ReadInt64(), DateTimeKind.Utc)));
 
             if(buffer.Position != buffer.Length) throw new InvalidDataException("The registry has data after its last handover.");
             return state;
          }
 
-         static int ReadCount(BinaryReader reader, string ofWhat)
+         static int ReadCount(BinaryReader reader, string itemDescription)
          {
             var count = reader.ReadInt32();
-            if(count < 0) throw new InvalidDataException($"The registry declares a negative number of {ofWhat} ({count}).");
+            if(count < 0) throw new InvalidDataException($"The registry declares a negative number of {itemDescription} ({count}).");
             return count;
          }
       }

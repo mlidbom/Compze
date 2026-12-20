@@ -18,17 +18,16 @@ sealed class RegistryParticipant
       _registries = registries;
    }
 
-   ///<summary>Serves the participant until its connection ends or <paramref name="serverStops"/> is cancelled: learns which<br/>
-   /// registry it participates in, then keeps that registry's record of what it announces up to date, and keeps it told of<br/>
-   /// the registry's membership.</summary>
-   internal async Task ServeUntilTheConnectionEndsAsync(CancellationToken serverStops)
+   ///<summary>Receives announcements and sends membership updates until the connection ends<br/>
+   /// or <paramref name="serverStops"/> is canceled.</summary>
+   internal async Task ServeConnectionAsync(CancellationToken serverStops)
    {
       NamedRegistry? registry = null;
       try
       {
          var registryName = await _connection.ReceiveRegistryNameAsync(serverStops).caf();
-         registry = _registries.Update(registries => registries.Named(registryName));
-         await RegistryConnection.RunBothDirectionsUntilEitherEndsAsync(sending: connectionEnds => SendMembershipWheneverItChangesAsync(registry, connectionEnds),
+         registry = _registries.Update(registries => registries.GetOrAdd(registryName));
+         await RegistryConnection.RunDuplexAsync(sending: connectionEnds => SendMembershipUpdatesAsync(registry, connectionEnds),
                                                                          receiving: connectionEnds => ReceiveAnnouncementsAsync(registry, connectionEnds),
                                                                          serverStops).caf();
       }
@@ -40,7 +39,7 @@ sealed class RegistryParticipant
       }
       finally
       {
-         if(registry != null) _registries.Update(_ => registry.RemoveAnnouncementsOf(this));
+         if(registry != null) _registries.Update(_ => registry.RemoveParticipantAnnouncements(this));
       }
    }
 
@@ -49,20 +48,20 @@ sealed class RegistryParticipant
       while(!connectionEnds.IsCancellationRequested)
       {
          var announcements = await _connection.ReceiveAnnouncementsAsync(connectionEnds).caf();
-         _registries.Update(_ => registry.ReplaceAnnouncementsOf(this, announcements));
+         _registries.Update(_ => registry.ReplaceParticipantAnnouncements(this, announcements));
       }
    }
 
-   async Task SendMembershipWheneverItChangesAsync(NamedRegistry registry, CancellationToken connectionEnds)
+   async Task SendMembershipUpdatesAsync(NamedRegistry registry, CancellationToken connectionEnds)
    {
       long? versionSent = null;
       while(!connectionEnds.IsCancellationRequested)
-         versionSent = await SendMembershipOnceItIsOfAnotherVersionThanAsync(versionSent, registry, connectionEnds).caf();
+         versionSent = await SendNextMembershipVersionAsync(versionSent, registry, connectionEnds).caf();
    }
 
    ///<summary>Waits until the registry's membership is of another version than <paramref name="versionSent"/>, sends it, and<br/>
    /// returns the version it sent. Sends at once when nothing was sent before.</summary>
-   async Task<long> SendMembershipOnceItIsOfAnotherVersionThanAsync(long? versionSent, NamedRegistry registry, CancellationToken connectionEnds)
+   async Task<long> SendNextMembershipVersionAsync(long? versionSent, NamedRegistry registry, CancellationToken connectionEnds)
    {
       var (membership, version) = await _registries.ReadWhenAsync(_ => registry.MembershipVersion != versionSent,
                                                                   _ => (registry.Membership, registry.MembershipVersion),
