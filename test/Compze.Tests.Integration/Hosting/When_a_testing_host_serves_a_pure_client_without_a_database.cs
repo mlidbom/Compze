@@ -12,11 +12,11 @@ namespace Compze.Tests.Integration.Hosting;
 
 public class When_a_testing_host_serves_a_pure_client_without_a_database
 {
-   [XF] public async Task the_client_connects_over_named_pipes_and_receives_the_endpoints_answer()
+   [XF] public async Task the_client_connects_over_named_pipes_and_receives_the_endpoints_response()
    {
       var builder = new MicrosoftContainerBuilder();
       await using var host = TestingEndpointHost.Create(builder, registrar => registrar.NamedPipeEndpointTransport());
-      var endpoint = host.RegisterEndpoint(new AnsweringEndpointDeclaration());
+      var endpoint = host.RegisterEndpoint(new RespondingEndpointDeclaration());
       await host.StartAsync();
 
       await using var client = TypermediaClient.Build(new MicrosoftContainerBuilder(), configure =>
@@ -25,7 +25,7 @@ public class When_a_testing_host_serves_a_pure_client_without_a_database
          configure.DeclareRequiredTypeMappings(registrar => registrar.RequireIntegrationTestTypeMappings());
       });
       await client.ConnectAsync(endpoint.Address!);
-      (await client.Navigator.GetAsync(new GetTheAnswerTuery())).AnsweredBy.Must().Be(AnsweringEndpointDeclaration.Name);
+      (await client.Navigator.GetAsync(new ResponderIdentityTuery())).AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);
    }
 
    ///<summary>The host was given no binding of its endpoints' databases, so it leaves the binding to the environment an endpoint is<br/>

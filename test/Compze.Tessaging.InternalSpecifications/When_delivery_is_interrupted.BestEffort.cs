@@ -25,8 +25,8 @@ public partial class When_delivery_is_interrupted
 
    [PCT] public async Task retiring_a_stuck_sender_reports_a_fatal_failure_and_retains_ownership_until_its_send_ends()
    {
-      await using var sendersHost = CurrentTestsEndpointHost.Create();
-      await using var receiversHost = CurrentTestsEndpointHost.Create();
+      await using var sendersHost = MatrixEndpointHost.Create();
+      await using var receiversHost = MatrixEndpointHost.Create();
       var sender = sendersHost.RegisterEndpoint(new Sender());
       var target = receiversHost.RegisterEndpoint(new Receiver());
       await sendersHost.StartAsync();
@@ -51,7 +51,7 @@ public partial class When_delivery_is_interrupted
       try
       {
          await sending.Task.WaitAsync(TestTimeout);
-         connection.BeginStoppingDelivery();
+         connection.RequestDeliveryStop();
          retiring = connection.RetireAsync(fatal);
          await fatal.FirstReported.WaitAsync(TestTimeout);
          (fatal.Reported.Single() is TimeoutException).Must().BeTrue();
@@ -67,8 +67,8 @@ public partial class When_delivery_is_interrupted
 
    static async Task BestEffortAsync(bool queueForPeer)
    {
-      await using var sendersHost = CurrentTestsEndpointHost.Create();
-      await using var receiversHost = CurrentTestsEndpointHost.Create();
+      await using var sendersHost = MatrixEndpointHost.Create();
+      await using var receiversHost = MatrixEndpointHost.Create();
       var sender = sendersHost.RegisterEndpoint(new Sender());
       var receiver = new Receiver();
       var target = receiversHost.RegisterEndpoint(receiver);

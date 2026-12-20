@@ -311,10 +311,10 @@ partial class Inbox
                _globalStateTracker = globalStateTracker;
                _endpointId = endpointId;
                _delayedWorkQueue = new DelayedWorkQueue(clock);
-               _readyQueue = new ReadyQueue(onHeldOffline: it => _globalStateTracker.DoneWith(it.TransportTessage, _endpointId, exception: null),
+               _readyQueue = new ReadyQueue(onHeldOffline: it => _globalStateTracker.HandlingEnded(it.TransportTessage, _endpointId, exception: null),
                                 onRequeued: it =>
                                 {
-                                   it.Step.Began("waiting in the inbox ready queue after its ordering partition came online");
+                                   it.Step.StartStep("waiting in the inbox ready queue after its ordering partition came online");
                                    _globalStateTracker.EnqueuedForHandling(it.TransportTessage, _endpointId, it.Step);
                                 });
                _capacityByRegistration = nonTransactionalRegistrations.ToDictionary(it => it, it => new HandlingAttemptCapacity(it.MaximumConcurrentHandlingAttempts));
@@ -393,7 +393,7 @@ partial class Inbox
                if(_delayedWorkQueue.TryPostpone(ready))
                {
                   _readyQueue.Withdraw(ready);
-                  _globalStateTracker.DoneWith(ready.TransportTessage, _endpointId, exception: null);
+                  _globalStateTracker.HandlingEnded(ready.TransportTessage, _endpointId, exception: null);
                   return false;
                }
 
@@ -434,7 +434,7 @@ partial class Inbox
             {
                StopExecuting(execution);
                if(_delayedWorkQueue.TryPostpone(execution))
-                  _globalStateTracker.DoneWith(execution.TransportTessage, _endpointId, exception: null);
+                  _globalStateTracker.HandlingEnded(execution.TransportTessage, _endpointId, exception: null);
                else
                   _readyQueue.Enqueue(execution); //An immediate retry stays in flight.
             }
@@ -535,7 +535,7 @@ partial class Inbox
                Closed
             }
 
-            internal void OnHandlingAttemptFailed(HandlerExecutionTask executing, Exception exception) => _globalStateTracker.FailedTry(executing.TransportTessage, _endpointId, exception);
+            internal void OnHandlingAttemptFailed(HandlerExecutionTask executing, Exception exception) => _globalStateTracker.HandlingAttemptFailed(executing.TransportTessage, _endpointId, exception);
 
             ///<returns>False if the tessage was held offline instead (<see cref="TryHoldOffline"/>).</returns>
             internal bool TryStartRetryDelay(HandlerExecutionTask executing)
@@ -604,7 +604,7 @@ partial class Inbox
             {
                this.Log().Debug($"Done with {doneExecuting.TransportTessage.TessageTypeEnum} tessage {doneExecuting.TessageId}{(exception != null ? " (FAILED)" : "")} (executing: {ExecutingCount - 1}, waiting: {_readyQueue.Count})");
                StopExecuting(doneExecuting);
-               _globalStateTracker.DoneWith(doneExecuting.TransportTessage, _endpointId, exception);
+               _globalStateTracker.HandlingEnded(doneExecuting.TransportTessage, _endpointId, exception);
             }
 
             void StopExecuting(HandlerExecutionTask executing)

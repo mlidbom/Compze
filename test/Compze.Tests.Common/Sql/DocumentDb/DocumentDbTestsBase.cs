@@ -19,7 +19,7 @@ public abstract class DocumentDbTestsBase : UniversalTestBase
    /// test asks for <see cref="PerformanceTestDatabases.CommitDurability"/>.</param>
    protected DocumentDbTestsBase(CommitDurability durability) =>
       Container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireCommonTestTypeMappings(),
-                                                            selectTheDbPool: registrar => registrar.CurrentTestsDbPoolIfNotCloneContainer(durability: durability));
+                                                            selectTheDbPool: registrar => registrar.RegisterMatrixDbPoolIfNeeded(durability: durability));
 
    protected IDependencyInjectionContainer Container { get; }
 

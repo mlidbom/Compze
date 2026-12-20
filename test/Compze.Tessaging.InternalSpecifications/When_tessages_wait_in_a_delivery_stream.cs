@@ -68,8 +68,8 @@ public class When_tessages_wait_in_a_delivery_stream
    /// order they were saved, and that the sender records them all received. Returns the stream's exchanges.</summary>
    static async Task<IReadOnlyList<Exchange>> DeliverAsync(IReadOnlyList<Remotable.ExactlyOnce.Tommand> tommands, int? positionHeldUntilRejection = null)
    {
-      await using var sendersHost = CurrentTestsEndpointHost.Create();
-      await using var receiversHost = CurrentTestsEndpointHost.Create();
+      await using var sendersHost = MatrixEndpointHost.Create();
+      await using var receiversHost = MatrixEndpointHost.Create();
       var sender = sendersHost.RegisterEndpoint(new Sender());
       var receiver = new Receiver(tommands.Count);
       var target = receiversHost.RegisterEndpoint(receiver);

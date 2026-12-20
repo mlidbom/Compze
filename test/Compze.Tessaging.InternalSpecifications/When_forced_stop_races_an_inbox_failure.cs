@@ -29,7 +29,7 @@ public partial class When_forced_stop_races_an_inbox_failure
 
    [PCT] public async Task a_handling_commit_whose_acknowledgement_was_lost_cannot_acquire_a_failed_handling_attempt_or_terminal_mark()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       var endpoint = host.RegisterEndpoint(new Receiver());
       var sql = endpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
       await sql.InitAsync();
@@ -44,7 +44,7 @@ public partial class When_forced_stop_races_an_inbox_failure
 
    [PCT] public async Task recovery_waits_for_an_uncertain_failure_write_and_reads_only_the_committed_state()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       var endpoint = host.RegisterEndpoint(new Receiver());
       var sql = endpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
       var storage = endpoint.ServiceLocator.Resolve<Inbox.ITessageStorage>();
@@ -92,7 +92,7 @@ public partial class When_forced_stop_races_an_inbox_failure
 
    [PCT] public async Task a_writer_that_locks_the_recovered_head_after_the_scan_cannot_make_handling_skip_it()
    {
-      await using var host = CurrentTestsEndpointHost.Create();
+      await using var host = MatrixEndpointHost.Create();
       var endpoint = host.RegisterEndpoint(new Receiver());
       var sql = endpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
       await sql.InitAsync();
@@ -132,9 +132,9 @@ public partial class When_forced_stop_races_an_inbox_failure
    static async Task RunAsync(bool stopBeforeRecording)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var root = builder.Build();
-      await using var host = CurrentTestsEndpointHost.Create(root);
+      await using var host = MatrixEndpointHost.Create(root);
       using var readException = new ManualResetEventSlim();
       var readingException = NewSignal();
       var receiver = new Receiver();
@@ -190,7 +190,7 @@ public partial class When_forced_stop_races_an_inbox_failure
       (await sql.GetFailedTessagesAsync(FailedTessagesQuery.Page(FailedTessagesCursor.First, 10), CancellationToken.None)).Must().BeEmpty();
       await host.DisposeWithoutAwaitingTessagesInFlightAsync();
 
-      await using var successor = CurrentTestsEndpointHost.Create(root);
+      await using var successor = MatrixEndpointHost.Create(root);
       var next = new Receiver();
       successor.RegisterEndpoint(next);
       await successor.StartAsync();

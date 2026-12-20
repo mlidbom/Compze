@@ -33,8 +33,8 @@ public partial class When_delivery_is_interrupted
 
    static async Task InterruptAsync(At boundary)
    {
-      await using var sendersHost = CurrentTestsEndpointHost.Create();
-      await using var receiversHost = CurrentTestsEndpointHost.Create();
+      await using var sendersHost = MatrixEndpointHost.Create();
+      await using var receiversHost = MatrixEndpointHost.Create();
       var sender = sendersHost.RegisterEndpoint(new Sender());
       var receiver = new Receiver();
       var target = receiversHost.RegisterEndpoint(receiver);
@@ -78,7 +78,7 @@ public partial class When_delivery_is_interrupted
          try
          {
             await reached.Task.WaitAsync(TestTimeout);
-            firstConnection.BeginStoppingDelivery();
+            firstConnection.RequestDeliveryStop();
             var joined = firstConnection.AwaitDeliveryStoppedAsync();
             if(boundary is At.BeforeSenderMark or At.AfterSenderMark) joined.IsCompleted.Must().BeFalse();
             var owed = await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id, CancellationToken.None);

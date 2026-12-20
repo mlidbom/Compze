@@ -31,7 +31,7 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_choose_a_tra
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
    static readonly WaitTimeout FirstAttemptTransactionWaitTimeout = WaitTimeout.Seconds(10);
 
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly ExactlyOnceEndpoint _otherEndpoint;
    readonly ConcurrentQueue<string> _handlingAttempts = new();

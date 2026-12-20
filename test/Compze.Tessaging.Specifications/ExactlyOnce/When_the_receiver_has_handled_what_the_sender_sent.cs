@@ -29,14 +29,14 @@ public class When_the_receiver_has_handled_what_the_sender_sent() : ExactlyOnceS
    }
 
    [PCT] public async Task the_receivers_inbox_stores_no_row() =>
-      await this.PollAwaitAsync(_ => ReceiversDatabase.RowsInTheTableWhoseNameEndsWith("InboxTessages") == 0);
+      await this.PollAwaitAsync(_ => ReceiversDatabase.CountRowsByTableSuffix("InboxTessages") == 0);
 
    [PCT] public async Task the_senders_outbox_stores_one_dispatching_row() =>
-      await EndpointClock.AdvanceUntilCompletedAsync(this.PollAwaitAsync(_ => SendersDatabase.RowsInTheTableWhoseNameEndsWith("OutboxTessageDispatching") == 1),
+      await EndpointClock.AdvanceUntilCompletedAsync(this.PollAwaitAsync(_ => SendersDatabase.CountRowsByTableSuffix("OutboxTessageDispatching") == 1),
                                                          OutboxCleanupInterval);
 
    [PCT] public async Task the_senders_outbox_stores_one_tessage() =>
-      await EndpointClock.AdvanceUntilCompletedAsync(this.PollAwaitAsync(_ => SendersDatabase.RowsInTheTableWhoseNameEndsWith("OutboxTessages") == 1),
+      await EndpointClock.AdvanceUntilCompletedAsync(this.PollAwaitAsync(_ => SendersDatabase.CountRowsByTableSuffix("OutboxTessages") == 1),
                                                          OutboxCleanupInterval);
 
    public class and_then_the_receiver_publishes_a_tevent_the_sender_does_not_subscribe_to : When_the_receiver_has_handled_what_the_sender_sent
@@ -48,6 +48,6 @@ public class When_the_receiver_has_handled_what_the_sender_sent() : ExactlyOnceS
             await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(new NumberedExactlyOnceTevent(3)));
       }
 
-      [PCT] public void the_receivers_outbox_has_no_tessage() => ReceiversDatabase.RowsInTheTableWhoseNameEndsWith("OutboxTessages").Must().Be(0L);
+      [PCT] public void the_receivers_outbox_has_no_tessage() => ReceiversDatabase.CountRowsByTableSuffix("OutboxTessages").Must().Be(0L);
    }
 }

@@ -24,11 +24,11 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 /// the pool is busy, as it is under load.</summary>
 public abstract class The_remotable_typermedia_navigator_calling_its_own_endpoint : UniversalTestBase
 {
-   ///<summary>Far longer than <see cref="EveryThreadPoolThreadHeld.PatienceForACallThatNeedsNoPoolThread"/>, so that a call that never<br/>
+   ///<summary>Far longer than <see cref="EveryThreadPoolThreadHeld.CallCompletionTimeout"/>, so that a call that never<br/>
    /// ends fails as late, not as answered.</summary>
    static readonly TimeSpan PatienceForTheCallToEnd = TimeSpan.FromSeconds(30);
 
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly BestEffortEndpoint _endpoint;
    readonly CancellationTokenSource _callersCancellation = new();
    private protected IRemotableTypermediaNavigator Navigator { get; private set; } = null!;

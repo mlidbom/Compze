@@ -18,8 +18,8 @@ static class HandlerAvailabilityRegistrar
 {
    internal static IComponentRegistrar HandlerAvailability(this IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<IHandlerAvailability>().CreatedBy(
-            (ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap roster, HandlerAvailabilityTimeout patience)
-               => new HandlerAvailability(router, peerRegistry, roster, patience)));
+            (ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap handlerMap, HandlerAvailabilityTimeout timeout)
+               => new HandlerAvailability(router, peerRegistry, handlerMap, timeout)));
 }
 
 #pragma warning disable CA1724 // Type name intentionally matches namespace concept
@@ -27,50 +27,46 @@ partial class HandlerAvailability : IHandlerAvailability
 {
    readonly ITessagingRouter _router;
    readonly IPeerRegistry _peerRegistry;
-   readonly TessageHandlerMap _roster;
-   readonly HandlerAvailabilityTimeout _patience;
+   readonly TessageHandlerMap _handlerMap;
+   readonly HandlerAvailabilityTimeout _timeout;
 
-   internal HandlerAvailability(ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap roster, HandlerAvailabilityTimeout patience)
+   internal HandlerAvailability(ITessagingRouter router, IPeerRegistry peerRegistry, TessageHandlerMap handlerMap, HandlerAvailabilityTimeout timeout)
    {
       _router = router;
       _peerRegistry = peerRegistry;
-      _roster = roster;
-      _patience = patience;
+      _handlerMap = handlerMap;
+      _timeout = timeout;
    }
 
-   //Each wait's condition captures what its evaluations see, so an exhausted patience is classified from the same snapshot
-   //whose evaluation exhausted it - a re-read after the wait could see the world having just become right and build a failure
-   //message that lies about it. The condition is re-evaluated on every router state update and peer-advertisement recording
-   //(see ITessagingRouter.TryAwaitConnectionsOrPeerMemorySatisfyingAsync), so nothing that becomes right within patience is
-   //missed and nothing polls. A shutdown mid-wait needs no handling of its own: the router's lookups assert the router is not
-   //stopped, and that failure propagates out of the wait immediately.
-
-   public async Task<EndpointAddress> AwaitAddressOfTypermediaHandlerForAsync(Type tessageType, CancellationToken cancellationToken)
+   //Classify a timeout from the last evaluation. A new lookup could see a handler that connected
+   //after the timeout. The router rechecks the condition on route and advertisement changes.
+   //A lookup during shutdown fails immediately.
+   public async Task<EndpointAddress> AwaitTypermediaHandlerAddressAsync(Type tessageType, CancellationToken cancellationToken)
    {
-      var wait = new WaitForTheOneLiveRoute(this, tessageType);
-      return await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(wait.IsSatisfied, new WaitTimeout(_patience.Duration), cancellationToken).caf()
+      var wait = new SingleLiveRouteWait(this, tessageType);
+      return await _router.TryAwaitRoutingConditionAsync(wait.IsSatisfied, new WaitTimeout(_timeout.Duration), cancellationToken).caf()
                 ? wait.Address
-                : throw wait.PatienceExhausted();
+                : throw wait.CreateTimeoutException();
    }
 
-   public EndpointAddress AddressOfTypermediaHandlerFor(Type tessageType, CancellationToken cancellationToken)
+   public EndpointAddress AwaitTypermediaHandlerAddress(Type tessageType, CancellationToken cancellationToken)
    {
-      var wait = new WaitForTheOneLiveRoute(this, tessageType);
-      return _router.TryAwaitConnectionsOrPeerMemorySatisfying(wait.IsSatisfied, new WaitTimeout(_patience.Duration), cancellationToken)
+      var wait = new SingleLiveRouteWait(this, tessageType);
+      return _router.TryAwaitRoutingCondition(wait.IsSatisfied, new WaitTimeout(_timeout.Duration), cancellationToken)
                 ? wait.Address
-                : throw wait.PatienceExhausted();
+                : throw wait.CreateTimeoutException();
    }
 
-   ///<summary>One wait for the single live route to the handler of a typermedia type: its condition, and what the condition's<br/>
-   /// last evaluation saw, from which the failure of an exhausted patience is described.</summary>
-   sealed class WaitForTheOneLiveRoute
+   ///<summary>Tracks the live routes to one typermedia handler for the duration of a send.<br/>
+   /// The final snapshot determines which exception to report on timeout.</summary>
+   sealed class SingleLiveRouteWait
    {
       readonly HandlerAvailability _availability;
       readonly Type _tessageType;
       IReadOnlyList<TypermediaRoute> _liveRoutes = [];
-      IReadOnlyList<RegisteredEndpointOfAnotherProtocolVersion> _endpointsPassedOver = [];
+      IReadOnlyList<ProtocolIncompatibleEndpoint> _incompatibleEndpoints = [];
 
-      internal WaitForTheOneLiveRoute(HandlerAvailability availability, Type tessageType)
+      internal SingleLiveRouteWait(HandlerAvailability availability, Type tessageType)
       {
          _availability = availability;
          _tessageType = tessageType;
@@ -78,64 +74,61 @@ partial class HandlerAvailability : IHandlerAvailability
 
       internal bool IsSatisfied()
       {
-         _endpointsPassedOver = _availability._router.RegisteredEndpointsOfAnotherProtocolVersion;
-         return (_liveRoutes = _availability._router.TypermediaRoutesFor(_tessageType)).Count == 1;
+         _incompatibleEndpoints = _availability._router.ProtocolIncompatibleEndpoints;
+         return (_liveRoutes = _availability._router.GetTypermediaRoutes(_tessageType)).Count == 1;
       }
 
       internal EndpointAddress Address => _liveRoutes[0].Address;
 
-      internal Exception PatienceExhausted() =>
+      internal Exception CreateTimeoutException() =>
          _liveRoutes.Count == 0
-            ? NoHandlerForTypermediaTypeException.FromHandlerAvailabilityTimeout(_tessageType, _availability._patience.Duration, _availability._peerRegistry.HandlerIdsFor(_tessageType), _endpointsPassedOver)
-            : MultipleHandlersForTypermediaTypeException.FromHandlerAvailabilityTimeout(_tessageType, _availability._patience.Duration, [.._liveRoutes.Select(route => route.HandlerEndpointId)]);
+            ? NoHandlerForTypermediaTypeException.FromHandlerAvailabilityTimeout(_tessageType, _availability._timeout.Duration, _availability._peerRegistry.GetHandlerIds(_tessageType), _incompatibleEndpoints)
+            : MultipleHandlersForTypermediaTypeException.FromHandlerAvailabilityTimeout(_tessageType, _availability._timeout.Duration, [.._liveRoutes.Select(route => route.HandlerEndpointId)]);
    }
 
-   public EndpointId AwaitBindableReceiverOf(Type tommandType, CancellationToken cancellationToken)
+   public EndpointId AwaitBindableReceiver(Type tommandType, CancellationToken cancellationToken)
    {
-      var bind = new BindOfAReceiver(this, tommandType);
-      return bind.TheReceiverOnceBindable(_router.TryAwaitConnectionsOrPeerMemorySatisfying(bind.TryBind, new WaitTimeout(_patience.Duration), cancellationToken));
+      var bind = new ReceiverBinding(this, tommandType);
+      return bind.GetBoundReceiverId(_router.TryAwaitRoutingCondition(bind.TryBind, new WaitTimeout(_timeout.Duration), cancellationToken));
    }
 
-   public async Task<EndpointId> AwaitBindableReceiverOfAsync(Type tommandType, CancellationToken cancellationToken)
+   public async Task<EndpointId> AwaitBindableReceiverAsync(Type tommandType, CancellationToken cancellationToken)
    {
-      var bind = new BindOfAReceiver(this, tommandType);
-      return bind.TheReceiverOnceBindable(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(bind.TryBind, new WaitTimeout(_patience.Duration), cancellationToken).caf());
+      var bind = new ReceiverBinding(this, tommandType);
+      return bind.GetBoundReceiverId(await _router.TryAwaitRoutingConditionAsync(bind.TryBind, new WaitTimeout(_timeout.Duration), cancellationToken).caf());
    }
 
-   public async Task AwaitHandlersForAsync(ReadinessTypes readinessTypes, TimeSpan? patience, CancellationToken cancellationToken)
+   public async Task AwaitHandlersAsync(ReadinessTypes readinessTypes, TimeSpan? timeout, CancellationToken cancellationToken)
    {
-      var effectivePatience = patience ?? _patience.Duration;
+      var effectiveTimeout = timeout ?? _timeout.Duration;
       List<Type> stillUnavailable = [];
-      if(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(
-            () => (stillUnavailable = [..readinessTypes.Types.Where(tessageType => !AHandlerIsAvailableFor(tessageType))]).Count == 0,
-            new WaitTimeout(effectivePatience),
+      if(await _router.TryAwaitRoutingConditionAsync(
+            () => (stillUnavailable = [..readinessTypes.Types.Where(tessageType => !IsHandlerAvailable(tessageType))]).Count == 0,
+            new WaitTimeout(effectiveTimeout),
             cancellationToken).caf())
          return;
 
       throw new EndpointNotReadyException(
-         $"The endpoint could still not reach a handler for every awaited type when its handler-availability timeout expired (waited {effectivePatience.TotalSeconds:0.###}s). Still unavailable: "
-         + string.Join("; ", stillUnavailable.Select(DescribeUnavailabilityOf)));
+         $"The endpoint could still not reach a handler for every awaited type when its handler-availability timeout expired (waited {effectiveTimeout.TotalSeconds:0.###}s). Still unavailable: "
+         + string.Join("; ", stillUnavailable.Select(DescribeHandlerUnavailability)));
    }
 
-   ///<summary>Whether a send of the single-handler type <paramref name="tessageType"/> would proceed without waiting: the<br/>
-   /// endpoint's own roster serves it — reachable in-boundary: inline for tommands, through the typermedia loopback for<br/>
-   /// remotable typermedia — or, per the type's kind, an exactly-once tommand has a bindable receiver (a live handler, or the sole<br/>
-   /// remembered one: known-but-down is served by the outbox waiting out the peer's absence) or a request/response type has<br/>
-   /// exactly one live route.</summary>
-   bool AHandlerIsAvailableFor(Type tessageType) =>
-      _roster.HasTommandOrTueryHandler(tessageType)
+   ///<summary>A local handler, a bindable tommand receiver or exactly one live request/response route<br/>
+   /// allows a send to proceed immediately. The outbox queues a tommand for a single known offline receiver.</summary>
+   bool IsHandlerAvailable(Type tessageType) =>
+      _handlerMap.HasTommandOrTueryHandler(tessageType)
       || (tessageType.Is<IAtLeastOnceTommand>()
-             ? _router.LiveConnectionToHandlerFor(tessageType) != null || _peerRegistry.HandlerIdsFor(tessageType).Count == 1
-             : _router.TypermediaRoutesFor(tessageType).Count == 1);
+             ? _router.FindLiveHandlerConnection(tessageType) != null || _peerRegistry.GetHandlerIds(tessageType).Count == 1
+             : _router.GetTypermediaRoutes(tessageType).Count == 1);
 
-   string DescribeUnavailabilityOf(Type tessageType)
+   string DescribeHandlerUnavailability(Type tessageType)
    {
-      if(!tessageType.Is<IAtLeastOnceTommand>() && _router.TypermediaRoutesFor(tessageType) is { Count: > 1 } ambiguousRoutes)
+      if(!tessageType.Is<IAtLeastOnceTommand>() && _router.GetTypermediaRoutes(tessageType) is { Count: > 1 } ambiguousRoutes)
          return $"{tessageType.GetFullNameCompilable()} (more than one connected endpoint advertises it: {string.Join(", ", ambiguousRoutes.Select(route => route.HandlerEndpointId))})";
 
-      var rememberedHandlerIds = _peerRegistry.HandlerIdsFor(tessageType);
-      return rememberedHandlerIds.Count == 0
+      var knownHandlerIds = _peerRegistry.GetHandlerIds(tessageType);
+      return knownHandlerIds.Count == 0
                 ? $"{tessageType.GetFullNameCompilable()} (nothing this endpoint has ever discovered serves it)"
-                : $"{tessageType.GetFullNameCompilable()} (known peers whose last-known advertisement serves it: {string.Join(", ", rememberedHandlerIds)}, none live)";
+                : $"{tessageType.GetFullNameCompilable()} (known peers whose last-known advertisement serves it: {string.Join(", ", knownHandlerIds)}, none live)";
    }
 }

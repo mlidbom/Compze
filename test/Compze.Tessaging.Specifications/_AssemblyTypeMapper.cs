@@ -39,7 +39,7 @@ class AssemblyTypeMapper : IAssemblyTypeMapper
             .Map<AddTuery>("0b83d4e6-51c9-4a27-8e60-2f9d71c34b58")
             .Map<RecordNumberTommand>("f27a061b-9e34-4c85-b1d0-58e63a2790cf")
             .Map<RecordNumberVoidTommand>("9800db1e-f283-47ca-9ec3-1964c17634df")
-            .Map<Administration.TommandWhoseDeserializedIdentityCannotBeRead>("726d34a2-0115-4588-ba51-1ea080289435")
+            .Map<Administration.InvalidDeserializedIdentityTommand>("726d34a2-0115-4588-ba51-1ea080289435")
             .Map<BestEffort.ICountTevent>("0aef23c6-552d-4ec9-8a44-39818ddab256")
             .Map<BestEffort.ICountTevent.Published>("6f666410-262b-40d2-8e55-24c1eed3e151")
             .Map<BestEffort.CountedPublication>("35aa1fb9-e982-48d0-a6dc-90838a38e9ee")

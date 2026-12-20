@@ -42,7 +42,7 @@ public abstract class When_a_client_introduces_a_connection_that_an_endpoint_can
    {
       const int UnknownIntroductionLength = 40;
 
-      protected override ReadOnlyMemory<byte> ClientHandshake => (byte[])[.. FramedConnectionWire.CreatePreface(SimulatedEndpointOfALaterProtocolVersion.VersionItSpeaks), .. new byte[UnknownIntroductionLength]];
+      protected override ReadOnlyMemory<byte> ClientHandshake => (byte[])[.. FramedConnectionWire.CreatePreface(SimulatedNextVersionEndpoint.ProtocolVersion), .. new byte[UnknownIntroductionLength]];
 
       [PCT] public async Task the_endpoint_responds_with_the_preface_of_its_own_version() => (await ReadEndpointPrefaceAsync()).Must().SequenceEqual(FramedConnectionWire.Preface);
    }

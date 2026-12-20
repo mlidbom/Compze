@@ -31,7 +31,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
    readonly TaskCompletionSource _publishedTwo = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly TaskCompletionSource _subscriberServingAgain = new(TaskCreationOptions.RunContinuationsAsynchronously);
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
-      ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
+      ._mutate(it => it.Registrar.RegisterSingleConnectionMatrixDbPool()).Build();
    readonly ConcurrentQueue<int> _local = new();
    readonly ConcurrentQueue<int> _remote = new();
    readonly TaskCompletionSource _remoteHandledTwo = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -50,7 +50,7 @@ public class When_an_endpoint_schedules_a_tevent : UniversalTestBase
 
    void BuildHost()
    {
-      _host = CurrentTestsEndpointHost.Create(_root);
+      _host = MatrixEndpointHost.Create(_root);
       _publisher = _host.RegisterEndpoint(new Publisher(this));
       _subscriber = _host.RegisterEndpoint(new Subscriber(this));
    }

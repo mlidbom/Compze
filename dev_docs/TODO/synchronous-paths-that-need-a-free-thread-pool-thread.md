@@ -45,7 +45,7 @@ Fixed 2026-12-03 on branch `tessaging-synchronous-calls` (topic `274330df5087460
 synchronous remote calls, `IRemotableTypermediaNavigator.Post` and `Get` and `NavigationSpecification.NavigateOn`, which
 need no pool thread now over named pipes and TCP, and over HTTP on an open connection. The design and what remains are
 in `src/Compze.Tessaging/dev_docs/WIP/synchronous-remote-calls-without-the-thread-pool.md`. It also built the helper that
-holds the pool, `EveryThreadPoolThreadHeld` in Compze.Tests.Infrastructure.
+holds the pool, `Threading.EveryThreadPoolThreadHeld` in Compze.Tests.Infrastructure.
 
 Fixed 2026-12-03 on branch `synchronous-publishing` (topics `475f0f43cf5e4d8a8340058093a45a76` and
 `1072e44eed7d471b9258b1dda96f180d`): a synchronous call runs only handlers registered in their synchronous form, and
@@ -99,7 +99,7 @@ possibly the strange errors, which the commit doesn't describe.
 2. **Done 2026-12-03: pool-held specifications for each synchronous surface and operation,** in the namespace
    `WithEveryThreadPoolThreadHeld` of Compze.Tests.Integration and of Compze.DbPool.Tests, whose `README.md` holds the
    checklist: each surface and operation on each persistence layer and OS, and each stall's cause and topic. A code
-   policy keeps every such specification there. Each runs its call with `EveryThreadPoolThreadHeld`, whose timeout names
+   policy keeps every such specification there. Each runs its call with `Threading.EveryThreadPoolThreadHeld`, whose timeout names
    the stack the call waited in.
 3. **The fixes** of what the policy and the specifications find. Found 2026-12-03: the document db's PostgreSQL writes
    (fixed the same day, topic `0d90b1f6553f49d4ba45313bb623533c`), and the race in Linux's sockets above. Confirmed with

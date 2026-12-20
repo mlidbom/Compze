@@ -21,8 +21,8 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalTestBase
 {
    static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(15);
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
-   readonly EndpointRegistryInATemporaryDirectory _announcements = new();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
+   readonly TemporaryEndpointRegistry _announcements = new();
    Server _server = null!;
    BestEffortEndpoint _endpoint = null!;
    TypermediaClient _client = null!;
@@ -32,7 +32,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
       _server = new Server(_announcements.Registry);
       _endpoint = _host.RegisterEndpoint(_server);
       await _host.StartAsync();
-      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
+      _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireTessagingSpecificationTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -101,7 +101,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
          (await running.WaitAsync(CallTimeout)).Message.Must().Be("admitted");
          await stopping.WaitAsync(CallTimeout);
 
-         await using var successorHost = CurrentTestsEndpointHost.Create();
+         await using var successorHost = MatrixEndpointHost.Create();
          var successor = new Server();
          var serving = successorHost.RegisterEndpoint(successor);
          await successorHost.StartAsync();
@@ -154,7 +154,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls : UniversalT
 
       async Task ConnectToRetiredEndpointAsync()
       {
-         await using var fresh = await CurrentTestsTypermediaClient.ConnectToAsync(address, registrar => registrar.RequireTessagingSpecificationTypeMappings()).WaitAsync(TimeSpan.FromSeconds(5));
+         await using var fresh = await MatrixTypermediaClient.ConnectToAsync(address, registrar => registrar.RequireTessagingSpecificationTypeMappings()).WaitAsync(TimeSpan.FromSeconds(5));
       }
    }
 

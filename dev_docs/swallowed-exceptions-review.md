@@ -100,7 +100,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 ### T1. The lost endpoint process lock is only logged: two processes can run one endpoint (Critical, already known)
 
-- **Where:** `_private/EndpointCatalog/EndpointProcessLock.cs:114` (`ReportTheLockLostWhileHeld`) into
+- **Where:** `_private/EndpointCatalog/EndpointProcessLock.cs:114` (`EndpointProcessLock.ReportLockLoss`) into
   `_private/SystemCE/ThreadingCE/BackgroundExceptionReporter.cs:20`.
 - **What it swallows:** `EndpointProcessLockSessionLostException`. `DatabaseProcessLockSession` converts any keepalive
   failure into "lock lost", which is right. `BackgroundExceptionReporter` then only logs the exception and collects it
@@ -132,8 +132,8 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
   - **Exactly-once tessages pile up:** the outbox's commit hooks find the connection, and enqueue onto a stream nobody
     drains. They stay undelivered in the outbox until a restart.
   - **Best-effort tevents for the peer are never drained:** its peer queue was never attached.
-  - **Stopping the endpoint later throws a `NullReferenceException`:** `BeginStoppingDelivery` sees
-    `_deliveryRunning == true` and calls `DetachFromThePeersQueue`, whose `_peerQueue` was never set.
+  - **Stopping the endpoint later throws a `NullReferenceException`:** `TessagingConnection.RequestDeliveryStop` sees
+    `_deliveryRunning == true` and calls `BestEffortDeliveryStream.DetachFromPeerQueue`, whose `_peerQueue` was never set.
 - **Kind:** improper. The swallowing catch is T3's. What makes this one critical is that the state left behind defeats
   that catch's own retry.
 - **What should happen:**
@@ -172,7 +172,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
   Anything else escapes to `TaskRunner.cs:53`, which logs it and reports it to `BackgroundExceptionReporter`.
 - **What it swallows:** any exception the retry loop doesn't expect, such as:
   - a `State.Assert` in the coordinator (`Succeeded`, `OnHandlingAttemptFailed`, `MarkFailedExclusivelyAsync`);
-  - a failure in `_administrationTevents.PublishTessageTryFailed`, which runs after the failed try was recorded,
+  - a failure in `AdministrationTeventDispatcher.PublishTessageHandlingAttemptFailed`, which runs after the failed handling attempt was recorded,
     outside the try.
 - **What it hides:** the task never reaches `DoneWith`, so it stays in the coordinator's `_executing` set
   (`Inbox.HandlerExecutionEngine.Coordinator.cs:391`). If it keeps its place in the order (`HandlingOrder.Ordered`,

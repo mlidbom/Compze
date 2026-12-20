@@ -10,7 +10,7 @@ public static class EndpointBuilderCE
       ///<summary>Bounds each queue for publishing or observing administration tevents to <paramref name="capacity"/> items.</summary>
       public void LimitAdministrationTeventQueuesTo(int capacity)
       {
-         @this.LimitAdministrationTeventQueuesTo(capacity);
+         @this.SetAdministrationTeventQueueCapacity(capacity);
       }
    }
 }

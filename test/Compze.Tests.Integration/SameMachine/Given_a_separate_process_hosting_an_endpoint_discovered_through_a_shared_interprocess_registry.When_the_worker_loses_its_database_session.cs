@@ -18,11 +18,11 @@ namespace Compze.Tests.Integration.SameMachine;
 
 public partial class Given_a_separate_process_hosting_an_endpoint_discovered_through_a_shared_interprocess_registry
 {
-   [PCT] public async Task a_new_worker_that_owns_the_database_session_still_waits_for_the_old_process_to_finish_its_outside_try()
+   [PCT] public async Task a_new_worker_that_owns_the_database_session_still_waits_for_the_old_process_to_finish_its_outside_handling_attempt()
    {
       Assert.SkipUnless(TestEnv.SqlLayer == SqlLayer.PgSql, "This handover severs PostgreSQL's advisory-lock session.");
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer();
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded();
       await using var poolRoot = builder.Build();
       var database = poolRoot.RootResolver.Resolve<DbPool.IDbPool>().DatabaseFor("externally gated tommand worker");
       var sharedDatabase = await database.SharedWithAnotherProcessAsync();
@@ -31,15 +31,15 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       var account = _workDirectory.Directory.CreateSubdirectory("account");
       await using var previous = StartWorker();
       await previous.AwaitOutsideWorkerStartupAsync(token);
-      var step = new ExternalStepInTheHostProcess();
+      var step = new ExternalStepTommand();
       using var original = OpenReceiptPipe();
       await _specificationEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(step);
       await original.WaitForConnectionAsync(token);
-      (await ReadTryAsync(original)).Must().Be((1, 0));
+      (await ReadHandlingAttemptAsync(original)).Must().Be((1, 0));
       using var successor = OpenReceiptPipe();
       var successorConnecting = successor.WaitForConnectionAsync(token);
 
-      await using var control = (NpgsqlConnection)await database.OpenASessionOfItsOwnAsync();
+      await using var control = (NpgsqlConnection)await database.OpenIndependentSessionAsync();
       //The previous worker's are the only sessions in this reservation's database that hold a process lock yet.
       int[] severed;
       await using(var sever = control.CreateCommand())
@@ -65,7 +65,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
          using var checkAgain = new PeriodicTimer(TimeSpan.FromMilliseconds(20));
          while(await owner.ExecuteScalarAsync(token) is not true)
          {
-            next.ThrowDescribingTheFailureIfTheProcessHasExited();
+            next.ThrowIfProcessExited();
             await checkAgain.WaitForNextTickAsync(token);
          }
       }
@@ -74,7 +74,7 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
       successorConnecting.IsCompleted.Must().BeFalse();
       await original.WriteAsync(new byte[] { 1 }, token);
       await successorConnecting;
-      (await ReadTryAsync(successor)).Must().Be((2, 1));
+      (await ReadHandlingAttemptAsync(successor)).Must().Be((2, 1));
       await successor.WriteAsync(new byte[] { 1 }, token);
       await _replyTommandGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(30));
       await next.StopOutsideWorkCleanlyAsync(token);
@@ -84,11 +84,11 @@ public partial class Given_a_separate_process_hosting_an_endpoint_discovered_thr
             connectionSettings: new NpgsqlConnectionStringBuilder { MaxPoolSize = 1, MinPoolSize = 0 }.ConnectionString);
       NamedPipeServerStream OpenReceiptPipe() => new(step.ReceiptPipe, PipeDirection.InOut, 2, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
 
-      async Task<(int Number, int Previous)> ReadTryAsync(NamedPipeServerStream pipe)
+      async Task<(int Number, int Previous)> ReadHandlingAttemptAsync(NamedPipeServerStream pipe)
       {
-         var tries = new byte[sizeof(int) * 2];
-         await pipe.ReadExactlyAsync(tries, token);
-         return (BitConverter.ToInt32(tries, 0), BitConverter.ToInt32(tries, sizeof(int)));
+         var attemptNumbers = new byte[sizeof(int) * 2];
+         await pipe.ReadExactlyAsync(attemptNumbers, token);
+         return (BitConverter.ToInt32(attemptNumbers, 0), BitConverter.ToInt32(attemptNumbers, sizeof(int)));
       }
    }
 

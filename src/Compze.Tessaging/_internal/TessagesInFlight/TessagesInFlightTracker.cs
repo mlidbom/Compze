@@ -17,28 +17,25 @@ namespace Compze.Tessaging._internal.TessagesInFlight;
 
 class TessagesInFlightTracker : ITessagesInFlightTracker
 {
-   readonly IAwaitableThreadShared<NonThreadSafeImplementation> _implementation = IAwaitableThreadShared.New(new NonThreadSafeImplementation());
+   readonly IAwaitableThreadShared<TrackerState> _state = IAwaitableThreadShared.New(new TrackerState());
 
-   ///<summary>What each tessage's handling that failed for good, and that no call of <see cref="AwaitHandlingFailureAsync"/> took,<br/>
-   /// failed with: the failures nothing awaited, which the testing host rethrows as it is disposed.</summary>
-   public IReadOnlyList<Exception> ExceptionsOfTheHandlingFailuresNotAwaited() => _implementation.Read(it => it.ExceptionsOfTheHandlingFailuresNotAwaited());
+   ///<summary>On disposal the testing host rethrows handling failures that no call to <see cref="AwaitHandlingFailureAsync"/> observed.</summary>
+   public IReadOnlyList<Exception> GetUnobservedHandlingExceptions() => _state.Read(it => it.GetUnobservedHandlingExceptions());
 
-   ///<summary>Completes when an endpoint has marked failed a tessage of <paramref name="tessageType"/>, or of a type assignable to it<br/>
-   /// (<see cref="HandlingFailure.IsOf"/>), and takes that failure, so that it is no longer one nothing awaited. A failure that<br/>
-   /// came before the call is taken at once, the earliest first; each is taken once. Throws when <paramref name="timeout"/> passes<br/>
-   /// first.</summary>
+   ///<summary>Waits for the earliest unobserved handling failure matching <paramref name="tessageType"/>.<br/>
+   /// Each failure is returned once. Throws if <paramref name="timeout"/> expires first.</summary>
    public async Task<HandlingFailure> AwaitHandlingFailureAsync(Type tessageType, WaitTimeout timeout)
    {
       try
       {
-         return await _implementation.UpdateWhenAsync(it => it.HasAHandlingFailureNotAwaitedOf(tessageType),
-                                                      it => it.TakeTheEarliestHandlingFailureNotAwaitedOf(tessageType),
+         return await _state.UpdateWhenAsync(it => it.HasUnobservedHandlingFailure(tessageType),
+                                                      it => it.RemoveFirstUnobservedHandlingFailure(tessageType),
                                                       timeout: timeout).caf();
       }
       catch(AwaitingConditionTimeoutException e)
       {
-         throw _implementation.Read(it => new AwaitHandlingFailureTimeoutException(innerException: e, awaitedTessageType: tessageType, timeout: timeout,
-                                                                                    handlingFailuresNotAwaited: it.HandlingFailuresNotAwaited(), tessagesInFlight: it.GetTessagesInFlight()));
+         throw _state.Read(it => new AwaitHandlingFailureTimeoutException(innerException: e, awaitedTessageType: tessageType, timeout: timeout,
+                                                                                    unobservedHandlingFailures: it.GetUnobservedHandlingFailures(), tessagesInFlight: it.GetTessagesInFlight()));
       }
    }
 
@@ -46,46 +43,46 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
    {
       try
       {
-         await _implementation.AwaitAsync(it => it.NoTessagesInFlight(), timeout: timeoutOverride ?? WaitTimeout.Seconds(10)).caf();
+         await _state.AwaitAsync(it => it.HasNoTessagesInFlight(), timeout: timeoutOverride ?? WaitTimeout.Seconds(10)).caf();
       }
       catch(AwaitingConditionTimeoutException e)
       {
-         throw _implementation.Read(it => new AwaitNoTessagesInFlightTimeoutException(innerException: e, tessagesInFlight: it.GetTessagesInFlight(), pendingObservations: it.GetPendingObservations(), backlogsBeingLoaded: it.BacklogsBeingLoaded, outboxNumberingsDue: it.OutboxNumberingsDue,
-                                                                                      peersOfTheConnectionsBeingInstalled: [..it.PeersOfTheConnectionsBeingInstalled]));
+         throw _state.Read(it => new AwaitNoTessagesInFlightTimeoutException(innerException: e, tessagesInFlight: it.GetTessagesInFlight(), pendingObservations: it.GetPendingObservations(), backlogsBeingLoaded: it.BacklogsBeingLoaded, outboxNumberingsDue: it.OutboxNumberingsDue,
+                                                                                      pendingConnectionPeerIds: [..it.PendingConnectionPeerIds]));
       }
    }
 
-   public void BeganLoadingExactlyOnceBacklog() => _implementation.Update(it => it.BacklogsBeingLoaded++);
-   public void FinishedLoadingExactlyOnceBacklog() => _implementation.Update(it => it.BacklogsBeingLoaded--);
-   public void BeganInstallingAConnectionTo(EndpointId peerId) => _implementation.Update(it => it.PeersOfTheConnectionsBeingInstalled.Add(peerId));
-   public void FinishedInstallingAConnectionTo(EndpointId peerId) => _implementation.Update(it => State.Assert(it.PeersOfTheConnectionsBeingInstalled.Remove(peerId)));
-   public void OutboxNumberingDue() => _implementation.Update(it => it.OutboxNumberingsDue++);
-   public void OutboxNumberingRan() => _implementation.Update(it => it.OutboxNumberingsDue--);
+   public void ExactlyOnceBacklogLoadStarted() => _state.Update(it => it.BacklogsBeingLoaded++);
+   public void ExactlyOnceBacklogLoadFinished() => _state.Update(it => it.BacklogsBeingLoaded--);
+   public void ConnectionInstallationStarted(EndpointId peerId) => _state.Update(it => it.PendingConnectionPeerIds.Add(peerId));
+   public void ConnectionInstallationFinished(EndpointId peerId) => _state.Update(it => State.Assert(it.PendingConnectionPeerIds.Remove(peerId)));
+   public void OutboxNumberingDue() => _state.Update(it => it.OutboxNumberingsDue++);
+   public void OutboxNumberingRan() => _state.Update(it => it.OutboxNumberingsDue--);
 
    public void QueuedForBestEffortDelivery(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) =>
-      _implementation.Update(it => it.QueuedForBestEffortDelivery(transportTessage, remoteEndpointId));
+      _state.Update(it => it.QueuedForBestEffortDelivery(transportTessage, remoteEndpointId));
 
    public void BestEffortDeliveryEnded(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) =>
-      _implementation.Update(it => it.DeliveryEnded(transportTessage, remoteEndpointId));
+      _state.Update(it => it.DeliveryEnded(transportTessage, remoteEndpointId));
 
-   public void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamsStep) =>
-      _implementation.Update(it => it.QueuedForExactlyOnceDelivery(transportTessage, receiverId, deliveryStreamsStep));
+   public void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep) =>
+      _state.Update(it => it.QueuedForExactlyOnceDelivery(transportTessage, receiverId, deliveryStreamStep));
 
    public void ExactlyOnceDeliveryCompleted(TransportTessage.Outgoing transportTessage, EndpointId receiverId) =>
-      _implementation.Update(it => it.DeliveryEnded(transportTessage, receiverId));
+      _state.Update(it => it.DeliveryEnded(transportTessage, receiverId));
 
-   public void EnqueuedForHandling(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingsStep) =>
-      _implementation.Update(it => it.EnqueuedForHandling(tessage, handlingEndpointId, handlingsStep));
+   public void EnqueuedForHandling(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingStep) =>
+      _state.Update(it => it.EnqueuedForHandling(tessage, handlingEndpointId, handlingStep));
 
-   public void DoneWith(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception? exception) =>
-      _implementation.Update(it => it.DoneWith(tessage, handlingEndpointId, exception));
+   public void HandlingEnded(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception? exception) =>
+      _state.Update(it => it.HandlingEnded(tessage, handlingEndpointId, exception));
 
-   public void FailedTry(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception exception) =>
-      _implementation.Update(it => it.FailedTry(tessage, handlingEndpointId, exception));
+   public void HandlingAttemptFailed(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception exception) =>
+      _state.Update(it => it.HandlingAttemptFailed(tessage, handlingEndpointId, exception));
 
-   public void TeventObservationQueued(Type wrapperTeventType) => _implementation.Update(it => it.TeventObservationQueued(wrapperTeventType));
+   public void TeventObservationQueued(Type wrapperTeventType) => _state.Update(it => it.TeventObservationQueued(wrapperTeventType));
 
-   public void TeventObservationDispatched(Type wrapperTeventType) => _implementation.Update(it => it.TeventObservationDispatched(wrapperTeventType));
+   public void TeventObservationDispatched(Type wrapperTeventType) => _state.Update(it => it.TeventObservationDispatched(wrapperTeventType));
 
    public class InFlightTessage
    {
@@ -95,35 +92,33 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       internal required bool IsBestEffort { get; init; }
 
       ///<summary>The receivers whose delivery streams still hold the tessage.</summary>
-      internal Dictionary<EndpointId, Holding> ReceiversItIsBeingDeliveredTo { get; } = [];
+      internal Dictionary<EndpointId, Holding> PendingDeliveries { get; } = [];
 
       ///<summary>The endpoints that are to handle the tessage, and have not yet.</summary>
-      internal Dictionary<EndpointId, Holding> EndpointsThatAreToHandleIt { get; } = [];
+      internal Dictionary<EndpointId, Holding> PendingHandlers { get; } = [];
 
-      ///<summary>What the last failed try of the tessage's handling failed with, in each endpoint where its handling is being<br/>
-      /// tried again.</summary>
-      internal Dictionary<EndpointId, Exception> LastFailedTries { get; } = [];
+      ///<summary>The latest failed handling attempt's exception at each endpoint retrying the tessage.</summary>
+      internal Dictionary<EndpointId, Exception> LastHandlingAttemptFailures { get; } = [];
 
-      internal bool IsInFlight => ReceiversItIsBeingDeliveredTo.Count > 0 || EndpointsThatAreToHandleIt.Count > 0;
+      internal bool IsInFlight => PendingDeliveries.Count > 0 || PendingHandlers.Count > 0;
    }
 
-   ///<summary>A holding of a tessage in flight, by a sender's delivery stream or by an endpoint that is to handle it: since<br/>
-   /// when the tracker was told of it, and what the holder is doing, where the holder tells.</summary>
+   ///<summary>Tracks how long a delivery stream or handler has held a tessage and its current step, if reported.</summary>
    internal sealed class Holding
    {
       readonly DateTime _sinceUtc = DateTime.UtcNow;
       readonly long _since = Stopwatch.GetTimestamp();
-      readonly TessageHolderStep? _holdersStep;
+      readonly TessageHolderStep? _holderStep;
 
-      ///<summary>A holding whose holder tells what it is doing through <paramref name="holdersStep"/>, or doesn't, with null.</summary>
-      internal Holding(TessageHolderStep? holdersStep) => _holdersStep = holdersStep;
+      ///<summary>A null <paramref name="holderStep"/> means the holder reports no step.</summary>
+      internal Holding(TessageHolderStep? holderStep) => _holderStep = holderStep;
 
       ///<summary>Since when, and what the holder is doing with <paramref name="tessageId"/>, the tessage held: such as "since 23:14:05.123 UTC,<br/>
       /// 9.9 s ago: posting it to the receiver, for 9.8 s".</summary>
-      internal string DescribedFor(TessageId tessageId)
+      internal string Describe(TessageId tessageId)
       {
          var since = string.Create(CultureInfo.InvariantCulture, $"since {_sinceUtc:HH:mm:ss.fff} UTC, {Stopwatch.GetElapsedTime(_since).TotalSeconds:F1} s ago");
-         return _holdersStep == null ? since : $"{since}: {_holdersStep.DescribedFor(tessageId)}";
+         return _holderStep == null ? since : $"{since}: {_holderStep.Describe(tessageId)}";
       }
    }
 
@@ -133,15 +128,15 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
    {
       ///<summary>The type the tessage travelled as: for an exactly-once tevent, the <see cref="IPublisherTevent{TTevent}"/> it<br/>
       /// travelled in.</summary>
-      readonly Type _typeItTravelledAs;
+      readonly Type _transportTessageType;
 
       ///<summary>The type of the application tessage, the tevent unwrapped from its <see cref="IPublisherTevent{TTevent}"/>: null<br/>
-      /// when no try deserialized it.</summary>
+      /// when no handling attempt deserialized it.</summary>
       readonly Type? _applicationTessageType;
 
       internal HandlingFailure(TransportTessage.Incoming tessage, EndpointId endpointId, Exception exception)
       {
-         _typeItTravelledAs = tessage.TessageTypeId.Type;
+         _transportTessageType = tessage.TessageTypeId.Type;
          _applicationTessageType = tessage.DeserializedApplicationTessage?.GetType();
          EndpointId = endpointId;
          Exception = exception;
@@ -150,23 +145,23 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       ///<summary>The endpoint that marked the tessage failed.</summary>
       internal EndpointId EndpointId { get; }
 
-      ///<summary>What the last try of the tessage's handling failed with.</summary>
+      ///<summary>The exception from the last handling attempt.</summary>
       internal Exception Exception { get; }
 
-      internal string TessageTypeName => (_applicationTessageType ?? _typeItTravelledAs).GetFullNameCompilable();
+      internal string TessageTypeName => (_applicationTessageType ?? _transportTessageType).GetFullNameCompilable();
 
       ///<summary>Whether the failed tessage is of <paramref name="tessageType"/>: the application tessage is assignable to it, or the<br/>
       /// type it travelled as is, matched as the routing matches it. For a tevent type, the routing matches every<br/>
       /// <see cref="IPublisherTevent{TTevent}"/> of it (<see cref="PublisherTevent.GetWrapperInterfaceType"/>), so a<br/>
-      /// tevent no try deserialized matches the type its wrapper declares.</summary>
-      internal bool IsOf(Type tessageType) =>
+      /// tevent that failed deserialization still matches the type its wrapper declares.</summary>
+      internal bool MatchesTessageType(Type tessageType) =>
          _applicationTessageType?.IsAssignableTo(tessageType) == true
-      || TypeTheRoutingMatches(tessageType).IsAssignableFrom(_typeItTravelledAs);
+      || GetRoutingType(tessageType).IsAssignableFrom(_transportTessageType);
 
-      static Type TypeTheRoutingMatches(Type tessageType) => tessageType.Is<ITevent>() ? PublisherTevent.GetWrapperInterfaceType(tessageType) : tessageType;
+      static Type GetRoutingType(Type tessageType) => tessageType.Is<ITevent>() ? PublisherTevent.GetWrapperInterfaceType(tessageType) : tessageType;
    }
 
-   class NonThreadSafeImplementation
+   class TrackerState
    {
       readonly Dictionary<TessageId, InFlightTessage> _trackedTessages = [];
 
@@ -174,51 +169,51 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       internal int OutboxNumberingsDue;
       ///<summary>The peer of each connection an endpoint is installing: one entry for each, so a peer two endpoints of the host are<br/>
       /// connecting to is listed twice.</summary>
-      internal readonly List<EndpointId> PeersOfTheConnectionsBeingInstalled = [];
+      internal readonly List<EndpointId> PendingConnectionPeerIds = [];
       readonly Dictionary<Type, int> _pendingObservationsByWrapperTeventType = [];
 
-      readonly List<HandlingFailure> _handlingFailuresNotAwaited = [];
+      readonly List<HandlingFailure> _unobservedHandlingFailures = [];
 
-      internal IReadOnlyList<HandlingFailure> HandlingFailuresNotAwaited() => [.._handlingFailuresNotAwaited];
+      internal IReadOnlyList<HandlingFailure> GetUnobservedHandlingFailures() => [.._unobservedHandlingFailures];
 
-      internal IReadOnlyList<Exception> ExceptionsOfTheHandlingFailuresNotAwaited() => [.._handlingFailuresNotAwaited.Select(it => it.Exception)];
+      internal IReadOnlyList<Exception> GetUnobservedHandlingExceptions() => [.._unobservedHandlingFailures.Select(it => it.Exception)];
 
-      internal bool HasAHandlingFailureNotAwaitedOf(Type tessageType) => _handlingFailuresNotAwaited.Any(it => it.IsOf(tessageType));
+      internal bool HasUnobservedHandlingFailure(Type tessageType) => _unobservedHandlingFailures.Any(it => it.MatchesTessageType(tessageType));
 
-      internal HandlingFailure TakeTheEarliestHandlingFailureNotAwaitedOf(Type tessageType)
+      internal HandlingFailure RemoveFirstUnobservedHandlingFailure(Type tessageType)
       {
-         var failure = _handlingFailuresNotAwaited.First(it => it.IsOf(tessageType));
-         _handlingFailuresNotAwaited.Remove(failure);
+         var failure = _unobservedHandlingFailures.First(it => it.MatchesTessageType(tessageType));
+         _unobservedHandlingFailures.Remove(failure);
          return failure;
       }
 
       internal void QueuedForBestEffortDelivery(TransportTessage.Outgoing transportTessage, EndpointId remoteEndpointId) =>
-         Tracked(transportTessage).ReceiversItIsBeingDeliveredTo.Add(remoteEndpointId, new Holding(holdersStep: null));
+         GetOrAddTessage(transportTessage).PendingDeliveries.Add(remoteEndpointId, new Holding(holderStep: null));
 
-      internal void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamsStep) =>
-         Tracked(transportTessage).ReceiversItIsBeingDeliveredTo.TryAdd(receiverId, new Holding(deliveryStreamsStep));
+      internal void QueuedForExactlyOnceDelivery(TransportTessage.Outgoing transportTessage, EndpointId receiverId, TessageHolderStep deliveryStreamStep) =>
+         GetOrAddTessage(transportTessage).PendingDeliveries.TryAdd(receiverId, new Holding(deliveryStreamStep));
 
       internal void DeliveryEnded(TransportTessage.Outgoing transportTessage, EndpointId receiverId) =>
-         State.Assert(_trackedTessages[transportTessage.TessageId].ReceiversItIsBeingDeliveredTo.Remove(receiverId));
+         State.Assert(_trackedTessages[transportTessage.TessageId].PendingDeliveries.Remove(receiverId));
 
-      ///<summary>Replaces a holding of the endpoint's already tracked: the handling of the tessage it enqueued last is the one that tells.</summary>
-      internal void EnqueuedForHandling(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingsStep) =>
-         Tracked(tessage).EndpointsThatAreToHandleIt[handlingEndpointId] = new Holding(handlingsStep);
+      ///<summary>Replaces any previous entry so the timeout report shows the most recently enqueued handling step.</summary>
+      internal void EnqueuedForHandling(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, TessageHolderStep? handlingStep) =>
+         GetOrAddTessage(tessage).PendingHandlers[handlingEndpointId] = new Holding(handlingStep);
 
-      internal void DoneWith(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception? exception)
+      internal void HandlingEnded(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception? exception)
       {
          if(exception != null)
          {
-            _handlingFailuresNotAwaited.Add(new HandlingFailure(tessage, handlingEndpointId, exception));
+            _unobservedHandlingFailures.Add(new HandlingFailure(tessage, handlingEndpointId, exception));
          }
 
          var inFlightTessage = _trackedTessages[tessage.TessageId];
-         inFlightTessage.EndpointsThatAreToHandleIt.Remove(handlingEndpointId);
-         inFlightTessage.LastFailedTries.Remove(handlingEndpointId);
+         inFlightTessage.PendingHandlers.Remove(handlingEndpointId);
+         inFlightTessage.LastHandlingAttemptFailures.Remove(handlingEndpointId);
       }
 
-      internal void FailedTry(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception exception) =>
-         _trackedTessages[tessage.TessageId].LastFailedTries[handlingEndpointId] = exception;
+      internal void HandlingAttemptFailed(TransportTessage.Incoming tessage, EndpointId handlingEndpointId, Exception exception) =>
+         _trackedTessages[tessage.TessageId].LastHandlingAttemptFailures[handlingEndpointId] = exception;
 
       internal void TeventObservationQueued(Type wrapperTeventType) =>
          _pendingObservationsByWrapperTeventType[wrapperTeventType] = _pendingObservationsByWrapperTeventType.GetValueOrDefault(wrapperTeventType) + 1;
@@ -232,9 +227,9 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
             _pendingObservationsByWrapperTeventType[wrapperTeventType] = remaining;
       }
 
-      internal bool NoTessagesInFlight() => BacklogsBeingLoaded == 0
+      internal bool HasNoTessagesInFlight() => BacklogsBeingLoaded == 0
                                          && OutboxNumberingsDue == 0
-                                         && PeersOfTheConnectionsBeingInstalled.Count == 0
+                                         && PendingConnectionPeerIds.Count == 0
                                          && _pendingObservationsByWrapperTeventType.Count == 0
                                          && !_trackedTessages.Values.Any(it => it.IsInFlight);
 
@@ -243,7 +238,7 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
       internal IReadOnlyDictionary<string, int> GetPendingObservations() =>
          _pendingObservationsByWrapperTeventType.ToDictionary(it => it.Key.FullName ?? it.Key.Name, it => it.Value);
 
-      InFlightTessage Tracked(TransportTessage.Outgoing transportTessage) =>
+      InFlightTessage GetOrAddTessage(TransportTessage.Outgoing transportTessage) =>
          _trackedTessages.GetOrAdd(transportTessage.TessageId,
                                    () => new InFlightTessage
                                          {
@@ -253,7 +248,7 @@ class TessagesInFlightTracker : ITessagesInFlightTracker
                                             Body = transportTessage.Body
                                          });
 
-      InFlightTessage Tracked(TransportTessage.Incoming tessage) =>
+      InFlightTessage GetOrAddTessage(TransportTessage.Incoming tessage) =>
          _trackedTessages.GetOrAdd(tessage.TessageId,
                                    () => new InFlightTessage
                                          {

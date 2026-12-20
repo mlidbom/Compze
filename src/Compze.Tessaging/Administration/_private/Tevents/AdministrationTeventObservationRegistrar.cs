@@ -11,7 +11,7 @@ class AdministrationTeventObservationRegistrar(Action<AdministrationTeventObserv
    public IAdministrationTeventObservationRegistrar ForTevent<TAdministrationTevent>(Func<TAdministrationTevent, IScopeResolver, Task> observer)
       where TAdministrationTevent : IAdministrationTevent
    {
-      _addObserver(AdministrationTeventObserver.For(observer));
+      _addObserver(AdministrationTeventObserver.Create(observer));
       return this;
    }
 }

@@ -67,7 +67,7 @@ serialization errors retain their own diagnostics.
   request write and response read the same remaining budget. A shorter route or connect patience
   still wins its own phase. Use monotonic elapsed time for local waits. User-supplied synchronous serialization or
   projection code can only be checked at its boundaries.
-- **At the router.** Pass the token into `TryAwaitConnectionsOrPeerMemorySatisfyingAsync`. If handler-availability
+- **At the router.** Pass the token into `ITessagingRouter.TryAwaitRoutingConditionAsync`. If handler-availability
   patience expires first, preserve the precise no-handler or multiple-handlers exception.
   `TypermediaClient.Navigator` still reports either routing error immediately. A caller repeating a refused post
   resolves the route again. An explicit-address client can call `ConnectAsync` for the successor with the same
@@ -257,7 +257,7 @@ outcome escaping any of the four today can stop the endpoint.
 |---|---|
 | `TessagingRouter.ReconcileConnectionsAsync` (line 167) | A failed discovery exchange or incompatible peer leaves the address unconnected. Retry on reconciliation. A local storage failure recording a valid advertisement still takes the fatal path, as does meeting another instance of this endpoint that is newer, or of an exactly-once endpoint: see [when two instances of an endpoint meet](../when-two-instances-of-an-endpoint-meet.md). |
 | `BestEffortDeliveryStream.SendLoop` (109) | Apply the declared drop policy, including a stopping refusal. |
-| `BestEffortDeliveryStream.DropTheInFlightTessageAndPauseUntilThePeerAnswersAProbe` (167) | Any unsuccessful probe keeps the stream paused. A locally cancelled connection exits. |
+| `BestEffortDeliveryStream.DropInFlightTessageAndPauseUntilProbeSucceeds` (167) | Any unsuccessful probe keeps the stream paused. A locally cancelled connection exits. |
 | `ExactlyOnceDeliveryStream.TrySend` (164) | Any unsuccessful exchange retains the durable head. A locally cancelled connection exits. Sender storage, bookkeeping and invariants are outside the exchange classification. |
 
 The streams and discovery share physical connections with typermedia. Their transport cancellation tokens end

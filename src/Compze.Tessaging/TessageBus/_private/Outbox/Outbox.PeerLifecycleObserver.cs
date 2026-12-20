@@ -35,7 +35,7 @@ partial class Outbox
          _teventTypeClosures = teventTypeClosures;
       }
 
-      public async Task PeerMetForTheFirstTimeAsync(KnownPeer peer, CancellationToken cancellationToken)
+      public async Task PeerDiscoveredAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
          //The registry notifies observers outside any transaction. Only a known peer can have stranded rows,
          //so the recovery backlog covers every possible binding at first discovery.
@@ -61,7 +61,7 @@ partial class Outbox
                //The peer's advertisement leaves out the subscriptions this endpoint doesn't map. The row may have been published
                //by an earlier run of this endpoint, which mapped more, so it is asserted again that whatever subscription matches
                //it resolves here: otherwise a subscription left out could strand the tevent.
-               _teventTypeClosures.AssertThisEndpointMapsTheTypeClosureOf(tessageType);
+               _teventTypeClosures.AssertTypeClosureMapped(tessageType);
                if(!current.SubscribesToTeventsOf(tessageType)) renouncedTevents.Add(tessage);
             } else if(!current.Handles(tessageType))
             {

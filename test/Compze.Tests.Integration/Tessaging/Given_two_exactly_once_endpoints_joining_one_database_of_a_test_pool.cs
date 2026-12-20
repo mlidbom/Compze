@@ -32,11 +32,11 @@ public abstract class Given_two_exactly_once_endpoints_joining_one_database_of_a
    Given_two_exactly_once_endpoints_joining_one_database_of_a_test_pool(TestDatabaseSchemas schemas)
    {
       _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                              ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(schemas))
+                              ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(schemas))
                               .Build();
-      _host = CurrentTestsEndpointHost.Create(_rootContainer);
-      _host.RegisterEndpoint(new AlphaDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_host.Environment, DomainDatabaseName));
-      _host.RegisterEndpoint(new BetaDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_host.Environment, DomainDatabaseName));
+      _host = MatrixEndpointHost.Create(_rootContainer);
+      _host.RegisterEndpoint(new AlphaDeclaration(), new NamedDomainDatabaseEnvironment(_host.Environment, DomainDatabaseName));
+      _host.RegisterEndpoint(new BetaDeclaration(), new NamedDomainDatabaseEnvironment(_host.Environment, DomainDatabaseName));
    }
 
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync();

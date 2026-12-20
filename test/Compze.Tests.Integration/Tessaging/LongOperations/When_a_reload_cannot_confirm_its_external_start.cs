@@ -28,7 +28,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
    static readonly DateTime StartTime = new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc);
    readonly FakeTimeProvider _clock = new(StartTime);
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
-      ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
+      ._mutate(it => it.Registrar.RegisterSingleConnectionMatrixDbPool()).Build();
    readonly EntityId _reload = EntityId.New();
    readonly TaskCompletionSource _stopped = CreateSignal();
    readonly TaskCompletionSource _resumedStepEntered = CreateSignal();
@@ -43,7 +43,7 @@ public class When_a_reload_cannot_confirm_its_external_start : UniversalTestBase
 
    protected override async Task InitializeAsyncInternal()
    {
-      _host = CurrentTestsEndpointHost.Create(_root);
+      _host = MatrixEndpointHost.Create(_root);
       _scopes = _host.RegisterEndpoint(new Worker(this)).ServiceLocator.Resolve<IScopeFactory>();
       await _host.StartAsync();
    }

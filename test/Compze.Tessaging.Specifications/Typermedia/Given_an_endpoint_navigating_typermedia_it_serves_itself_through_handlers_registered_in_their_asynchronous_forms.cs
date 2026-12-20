@@ -28,7 +28,7 @@ public class Given_an_endpoint_navigating_typermedia_it_serves_itself_through_ha
 
    public Given_an_endpoint_navigating_typermedia_it_serves_itself_through_handlers_registered_in_their_asynchronous_forms()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _endpoint = _host.RegisterEndpoint(new EndpointDeclaration(_handlerRuns));
    }
 

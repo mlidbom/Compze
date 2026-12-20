@@ -7,7 +7,7 @@ namespace Compze.Tests.AcrossMachines.Lab;
 /// happened at, on the console. Someone reads the lines; nothing asserts on them.</summary>
 static class LabReport
 {
-   internal static void Line(string whatHappened) => Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {whatHappened}");
+   internal static void WriteLine(string message) => Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {message}");
 
-   internal static string MillisecondsOf(Stopwatch stopwatch) => stopwatch.Elapsed.TotalMilliseconds.ToString("F1", CultureInfo.InvariantCulture);
+   internal static string FormatElapsedMilliseconds(Stopwatch stopwatch) => stopwatch.Elapsed.TotalMilliseconds.ToString("F1", CultureInfo.InvariantCulture);
 }

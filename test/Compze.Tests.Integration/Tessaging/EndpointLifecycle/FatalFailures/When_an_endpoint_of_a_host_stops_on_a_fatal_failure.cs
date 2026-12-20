@@ -26,30 +26,30 @@ namespace Compze.Tests.Integration.Tessaging.EndpointLifecycle.FatalFailures;
 /// host of its own, of a type the endpoint doesn't map.</summary>
 public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTestBase
 {
-   static readonly TimeSpan StoppingPatience = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(30);
 
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
 
    readonly IEndpointHost _host;
-   readonly BestEffortEndpoint _otherEndpointOfTheHost;
-   readonly IEndpointHost _publishersHost;
+   readonly BestEffortEndpoint _otherEndpoint;
+   readonly IEndpointHost _publisherHost;
    readonly BestEffortEndpoint _publisher;
 
    public When_an_endpoint_of_a_host_stops_on_a_fatal_failure()
    {
       _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                             CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry.Registry));
-      _host.RegisterEndpoint(new SubscriberMappingOnlyTheCommonTestTypes());
-      _otherEndpointOfTheHost = _host.RegisterEndpoint(new OtherEndpointOfTheHost());
+                                             MatrixBestEffortEnvironment.WithRegistryParticipation(_registry.Registry));
+      _host.RegisterEndpoint(new CommonTypesOnlySubscriber());
+      _otherEndpoint = _host.RegisterEndpoint(new OtherHostedEndpoint());
 
-      _publishersHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
-                                                       CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry.Registry));
-      _publisher = _publishersHost.RegisterEndpoint(new PublisherMappingTheIntegrationTestTypes());
+      _publisherHost = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(),
+                                                       MatrixBestEffortEnvironment.WithRegistryParticipation(_registry.Registry));
+      _publisher = _publisherHost.RegisterEndpoint(new IntegrationTypesPublisher());
    }
 
-   class SubscriberMappingOnlyTheCommonTestTypes : BestEffortEndpointDeclaration<SubscriberMappingOnlyTheCommonTestTypes>, IEndpointIdentity
+   class CommonTypesOnlySubscriber : BestEffortEndpointDeclaration<CommonTypesOnlySubscriber>, IEndpointIdentity
    {
-      public static string Name => "SubscriberMappingOnlyTheCommonTestTypes";
+      public static string Name => "CommonTypesOnlySubscriber";
       public static EndpointId Id { get; } = new(Guid.Parse("8C3F1A92-6E07-4B5D-9F28-D41B7E05C6A3"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireCommonTestTypeMappings();
@@ -58,17 +58,17 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
          .ForTevent((IMyPriceTevent.Quoted _) => {});
    }
 
-   class OtherEndpointOfTheHost : BestEffortEndpointDeclaration<OtherEndpointOfTheHost>, IEndpointIdentity
+   class OtherHostedEndpoint : BestEffortEndpointDeclaration<OtherHostedEndpoint>, IEndpointIdentity
    {
-      public static string Name => "OtherEndpointOfTheHost";
+      public static string Name => "OtherHostedEndpoint";
       public static EndpointId Id { get; } = new(Guid.Parse("1F6D93B4-0A2C-4E85-B7C1-5E9A28F3D047"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
    }
 
-   class PublisherMappingTheIntegrationTestTypes : BestEffortEndpointDeclaration<PublisherMappingTheIntegrationTestTypes>, IEndpointIdentity
+   class IntegrationTypesPublisher : BestEffortEndpointDeclaration<IntegrationTypesPublisher>, IEndpointIdentity
    {
-      public static string Name => "PublisherMappingTheIntegrationTestTypes";
+      public static string Name => "IntegrationTypesPublisher";
       public static EndpointId Id { get; } = new(Guid.Parse("47B0E5D8-C3A1-4F96-8D2E-A6F17B90C25E"));
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
@@ -77,29 +77,29 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      await _publishersHost.StartAsync();
-      //A best-effort tevent published before the publisher has met the subscriber reaches no one, so the publisher publishes
+      await _publisherHost.StartAsync();
+      //A best-effort tevent published before the publisher has discovered the subscriber reaches no one, so the publisher publishes
       //until one arrives.
-      var publishingDeadline = DateTime.UtcNow + StoppingPatience;
+      var publishingDeadline = DateTime.UtcNow + StopTimeout;
       while(!_host.Stopped.IsCompleted && DateTime.UtcNow < publishingDeadline)
       {
          _publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
             unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(new IntegrationBestEffortTevent()));
          await Task.Delay(TimeSpan.FromMilliseconds(100));
       }
-      await _host.Stopped.AwaitCompletionWithinAsync(StoppingPatience);
-      _whatDisposingTheHostThrew = await _host.DisposeReturningWhatItThrowsAsync();
+      await _host.Stopped.AwaitCompletionWithinAsync(StopTimeout);
+      _hostDisposalException = await _host.DisposeAndCaptureFailureAsync();
    }
 
-   Exception? _whatDisposingTheHostThrew;
+   Exception? _hostDisposalException;
 
    protected override async Task DisposeAsyncInternal()
    {
-      await _publishersHost.DisposeAsync();
+      await _publisherHost.DisposeAsync();
       _registry.Dispose();
    }
 
-   [PCT] public void the_host_has_stopped_its_other_endpoint() => _otherEndpointOfTheHost.IsRunning.Must().BeFalse();
+   [PCT] public void the_host_has_stopped_its_other_endpoint() => _otherEndpoint.IsRunning.Must().BeFalse();
 
    [PCT] public void the_hosts_Stopped_task_has_faulted() => _host.Stopped.Status.Must().Be(TaskStatus.Faulted);
 
@@ -107,5 +107,5 @@ public class When_an_endpoint_of_a_host_stops_on_a_fatal_failure : UniversalTest
       _host.Stopped.Exception!.Flatten().InnerExceptions.Select(it => it.Message)
            .Must().Satisfy(messages => messages.Any(message => message.Contains("which it has no type mapping for, so it stops", StringComparison.Ordinal)));
 
-   [PCT] public void disposing_the_host_does_not_throw_the_failure_its_Stopped_task_reported() => (_whatDisposingTheHostThrew?.ToString()).Must().BeNull();
+   [PCT] public void disposing_the_host_does_not_throw_the_failure_its_Stopped_task_reported() => (_hostDisposalException?.ToString()).Must().BeNull();
 }

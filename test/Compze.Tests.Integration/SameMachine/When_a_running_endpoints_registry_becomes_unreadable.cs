@@ -16,13 +16,13 @@ namespace Compze.Tests.Integration.SameMachine;
 
 public class When_a_running_endpoints_registry_becomes_unreadable : UniversalTestBase
 {
-   readonly EndpointRegistryInATemporaryDirectory _registry = new();
+   readonly TemporaryEndpointRegistry _registry = new();
    readonly IEndpointHost _host;
    readonly BestEffortEndpoint _endpoint;
 
    public When_a_running_endpoints_registry_becomes_unreadable()
    {
-      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.ParticipatingIn(_registry.Registry));
+      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithRegistryParticipation(_registry.Registry));
       _endpoint = _host.RegisterEndpoint(new ListeningEndpoint());
    }
 
@@ -30,12 +30,12 @@ public class When_a_running_endpoints_registry_becomes_unreadable : UniversalTes
    {
       await _host.StartAsync();
       var file = _registry.BackingFile;
-      var damagedBytes = _registry.DamageItsFile();
+      var damagedBytes = _registry.CorruptBackingFile();
       var stopped = await InvokingAsync(() => _endpoint.Stopped.WaitAsync(TimeSpan.FromSeconds(30))).Must().ThrowAsync<AggregateException>();
       var failure = stopped.Which.Flatten().InnerExceptions.OfType<InterprocessObjectDeserializationException>().First();
       failure.Message.Must().Contain(file.FullName);
       failure.Message.Must().Contain("stop every process using this file, delete it, then restart");
-      _registry.BytesOfItsFile().Must().SequenceEqual(damagedBytes);
+      _registry.ReadBackingFile().Must().SequenceEqual(damagedBytes);
    }
 
    protected override async Task DisposeAsyncInternal()

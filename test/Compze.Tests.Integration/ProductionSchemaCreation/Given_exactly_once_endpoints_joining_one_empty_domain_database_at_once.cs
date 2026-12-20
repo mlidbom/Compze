@@ -33,7 +33,7 @@ public class Given_exactly_once_endpoints_joining_one_empty_domain_database_at_o
 
    ///<summary>Holds the DbPool, so that every host reserves the one domain database by its name.</summary>
    readonly IDependencyInjectionContainer _rootContainer = TestEnv.DIContainer.CreateTestingContainerBuilder()
-                                                                   ._mutate(it => it.Registrar.CurrentTestsDbPoolIfNotCloneContainer(TestDatabaseSchemas.CreatedByTheirUsers))
+                                                                   ._mutate(it => it.Registrar.RegisterMatrixDbPoolIfNeeded(TestDatabaseSchemas.CreatedByTheirUsers))
                                                                    .Build();
 
    readonly IReadOnlyList<TestingEndpointHost> _hosts;
@@ -41,13 +41,13 @@ public class Given_exactly_once_endpoints_joining_one_empty_domain_database_at_o
 
    public Given_exactly_once_endpoints_joining_one_empty_domain_database_at_once()
    {
-      _hosts = [..Enumerable.Range(0, 4).Select(_ => CurrentTestsEndpointHost.Create(_rootContainer))];
+      _hosts = [..Enumerable.Range(0, 4).Select(_ => MatrixEndpointHost.Create(_rootContainer))];
       _endpoints =
       [
-         _hosts[0].RegisterEndpoint(new FirstJoinerDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_hosts[0].Environment, DomainDatabaseName)),
-         _hosts[1].RegisterEndpoint(new SecondJoinerDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_hosts[1].Environment, DomainDatabaseName)),
-         _hosts[2].RegisterEndpoint(new ThirdJoinerDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_hosts[2].Environment, DomainDatabaseName)),
-         _hosts[3].RegisterEndpoint(new FourthJoinerDeclaration(), new EnvironmentJoiningANamedDomainDatabase(_hosts[3].Environment, DomainDatabaseName))
+         _hosts[0].RegisterEndpoint(new FirstJoinerDeclaration(), new NamedDomainDatabaseEnvironment(_hosts[0].Environment, DomainDatabaseName)),
+         _hosts[1].RegisterEndpoint(new SecondJoinerDeclaration(), new NamedDomainDatabaseEnvironment(_hosts[1].Environment, DomainDatabaseName)),
+         _hosts[2].RegisterEndpoint(new ThirdJoinerDeclaration(), new NamedDomainDatabaseEnvironment(_hosts[2].Environment, DomainDatabaseName)),
+         _hosts[3].RegisterEndpoint(new FourthJoinerDeclaration(), new NamedDomainDatabaseEnvironment(_hosts[3].Environment, DomainDatabaseName))
       ];
    }
 

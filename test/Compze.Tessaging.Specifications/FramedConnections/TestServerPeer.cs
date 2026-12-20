@@ -57,7 +57,7 @@ abstract class TestServerPeer : IAsyncDisposable
    ///<summary>One instance of a pipe: it is the listener and, once a client has connected, the connection.</summary>
    sealed class NamedPipePeer : TestServerPeer
    {
-      readonly string _pipeName = TheTransportProtocol.AUniquePipeName();
+      readonly string _pipeName = TestTransportProtocol.CreateUniquePipeName();
       readonly NamedPipeServerStream _pipe;
 
       internal NamedPipePeer() => _pipe = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
@@ -72,7 +72,7 @@ abstract class TestServerPeer : IAsyncDisposable
    ///<summary>A socket listening on the loopback address, and the connection it accepted last.</summary>
    sealed class TcpPeer : TestServerPeer
    {
-      readonly TcpListener _listener = TcpListenerOnAFreePort.StartOnLoopback();
+      readonly TcpListener _listener = EphemeralPortTcpListener.StartOnLoopback();
       NetworkStream? _connection;
 
       internal override EndpointAddress Address => new(new Uri($"compze.tcp://{_listener.LocalEndpoint}"));

@@ -32,7 +32,7 @@ public class The_tevent_store_none_has_used_that_sixty_four_units_of_work_add_us
    /// of them than the server accepts would have it refuse some: the providers' pools hold a hundred by default.</summary>
    const int UnitsOfWork = 64;
 
-   ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.PatienceForACallThatNeedsNoPoolThread"/>: reserving the database, and the<br/>
+   ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.CallCompletionTimeout"/>: reserving the database, and the<br/>
    /// units of work waiting for the interner's connections, take seconds on a busy database server.</summary>
    static readonly TimeSpan PatienceForEveryUnitOfWork = TimeSpan.FromSeconds(30);
 

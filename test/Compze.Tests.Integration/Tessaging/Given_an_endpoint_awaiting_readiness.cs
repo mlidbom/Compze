@@ -30,7 +30,7 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
 
    public Given_an_endpoint_awaiting_readiness()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _awaitingEndpoint = _host.RegisterEndpoint(new AwaitingEndpointDeclaration());
    }
 

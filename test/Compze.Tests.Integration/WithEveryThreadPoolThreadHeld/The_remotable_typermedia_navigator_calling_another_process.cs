@@ -27,31 +27,31 @@ public class The_remotable_typermedia_navigator_calling_another_process : Given_
    }
 
    [PCT] public void a_synchronous_Get_is_answered_there() =>
-      EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new TueryAskedByTheSpecificationProcess()))
+      EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new HostEndpointIdentityTuery()))
                                .AnsweredBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
 
    [PCT] public void a_synchronous_Post_of_a_tommand_with_a_result_returns_the_result_of_its_execution_there() =>
-      EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new TommandWithAResultPostedByTheSpecificationProcess()))
+      EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new HostProcessResultTommand()))
                                .ExecutedBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
 
    [PCT] public void a_synchronous_Post_of_a_tommand_without_a_result_returns_once_it_has_executed_there() =>
-      EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new VoidTommandPostedByTheSpecificationProcess()));
+      EveryThreadPoolThreadHeld.Run(() => Navigator.Post(new HostProcessVoidTommand()));
 
    [PCT] public void a_synchronous_navigation_that_gets_a_tuery_then_posts_a_tommand_returns_the_tommands_result() =>
-      EveryThreadPoolThreadHeld.Run(() => NavigationSpecification.Get(new TueryAskedByTheSpecificationProcess())
-                                                                 .Post(_ => new TommandWithAResultPostedByTheSpecificationProcess())
+      EveryThreadPoolThreadHeld.Run(() => NavigationSpecification.Get(new HostEndpointIdentityTuery())
+                                                                 .Post(_ => new HostProcessResultTommand())
                                                                  .NavigateOn(Navigator))
                                .ExecutedBy.Must().Be(EndpointHostProcessEndpointIdentity.Name);
 
    [PCT] public void a_synchronous_Get_whose_deadline_passes_while_its_handler_runs_throws_TessageOutcomeUnknownException() =>
-      Invoking(() => EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new TueryTheEndpointHostProcessNeverAnswers(), deadline: RemoteCallDeadline.Seconds(1))))
+      Invoking(() => EveryThreadPoolThreadHeld.Run(() => Navigator.Get(new NonRespondingHostTuery(), deadline: RemoteCallDeadline.Seconds(1))))
         .Must().Throw<TessageOutcomeUnknownException>();
 
    [PCT] public void a_synchronous_Get_its_caller_cancels_while_its_handler_runs_throws_RemoteCallCanceledException_saying_it_may_have_executed() =>
       Invoking(() => EveryThreadPoolThreadHeld.Run(() =>
                                                    {
                                                       CancelTheCallersTokenFromAnotherThreadAfter(TimeSpan.FromSeconds(1));
-                                                      return Navigator.Get(new TueryTheEndpointHostProcessNeverAnswers(), _callersCancellation.Token);
+                                                      return Navigator.Get(new NonRespondingHostTuery(), _callersCancellation.Token);
                                                    }))
         .Must().Throw<RemoteCallCanceledException>()
         .Which.MayHaveExecuted.Must().BeTrue();

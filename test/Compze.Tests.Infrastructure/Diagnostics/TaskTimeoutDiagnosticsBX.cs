@@ -15,11 +15,11 @@ public static class TaskTimeoutDiagnosticsBX
       ///<remarks>A thread of its own watches the deadline, and writes the dump the moment it passes. A timer's callback, such as<br/>
       /// <see cref="Task.WaitAsync(TimeSpan)"/>'s, runs on the thread pool, so while the pool is starved, which is often why the task<br/>
       /// is late, it would run only once the pool frees up, and the dump would show the process after the stall instead of in it.</remarks>
-      public async Task WaitAsyncDumpingTheProcessOnTimeout(TimeSpan timeout, string whatIsAwaited)
+      public async Task WaitWithTimeoutDumpAsync(TimeSpan timeout, string operationDescription)
       {
          var evidence = await Task.RunOnDedicatedThreadAsync(() => ((IAsyncResult)@this).AsyncWaitHandle.WaitOne(timeout)
                                                                         ? null
-                                                                        : new TimeoutEvidence(ThreadPool.DescribeState(), TestProcessDump.Write($"timeout awaiting {whatIsAwaited}"))).caf();
+                                                                        : new TimeoutEvidence(ThreadPool.DescribeState(), TestProcessDump.Write($"timeout awaiting {operationDescription}"))).caf();
          if(evidence is null)
          {
             await @this.caf();
@@ -27,7 +27,7 @@ public static class TaskTimeoutDiagnosticsBX
          }
 
          throw new TimeoutException($"""
-                                     {whatIsAwaited} did not complete within {timeout}.
+                                     {operationDescription} did not complete within {timeout}.
                                      Thread pool when the timeout ran out: {evidence.ThreadPoolState}
                                      A dump of the process, taken while it was still waiting, was written to: {evidence.DumpFile.FullName}
                                      """);

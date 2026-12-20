@@ -10,20 +10,20 @@ public sealed partial class ServerDatabaseCommandBlocker
    {
       ///<summary>The lock of a session of its own on <paramref name="database"/>, which it opens.</summary>
       internal static async Task<ServerLock> OpenedOnAsync(IReservedDatabase<NpgsqlConnection> database) =>
-         new PostgreSql((NpgsqlConnection)await database.OpenASessionOfItsOwnAsync().ConfigureAwait(false));
+         new PostgreSql((NpgsqlConnection)await database.OpenIndependentSessionAsync().ConfigureAwait(false));
 
       internal override NpgsqlConnection Holder { get; } = holder;
 
       readonly string _lockKeySql = $"hashtextextended('compze-spec-{Guid.NewGuid():N}', 0)";
-      internal override int SessionId(DbConnection connection) => ((NpgsqlConnection)connection).ProcessID;
-      internal override string SqlToTakeTheLock => $"SELECT 1 FROM pg_advisory_lock({_lockKeySql})";
+      internal override int GetSessionId(DbConnection connection) => ((NpgsqlConnection)connection).ProcessID;
+      internal override string TakeLockSql => $"SELECT 1 FROM pg_advisory_lock({_lockKeySql})";
 
       //The waiting lock belongs to the command's transaction, including an implicit transaction.
       //DO returns no rows, so the endpoint still reads the original command's result.
-      internal override string SqlToWaitForTheLock => $"DO $compze$ BEGIN PERFORM pg_advisory_xact_lock({_lockKeySql}); END $compze$; ";
+      internal override string WaitForLockSql => $"DO $compze$ BEGIN PERFORM pg_advisory_xact_lock({_lockKeySql}); END $compze$; ";
 
       static string SelectBlockedSession(int waiter) => $"SELECT pid FROM pg_stat_activity WHERE pid = {waiter} AND pg_backend_pid() = ANY(pg_blocking_pids(pid))";
-      internal override string SqlCountingBlockedSessions(int waiter) => $"SELECT COUNT(*) FROM ({SelectBlockedSession(waiter)}) AS blocked";
+      internal override string GetBlockedSessionCountSql(int waiter) => $"SELECT COUNT(*) FROM ({SelectBlockedSession(waiter)}) AS blocked";
 
       internal override async Task DisconnectAsync(int waiter)
       {

@@ -29,14 +29,14 @@ public class Given_a_client_connected_to_an_endpoint_advertising_types_the_clien
 
    public Given_a_client_connected_to_an_endpoint_advertising_types_the_client_does_not_map()
    {
-      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), CurrentTestsBestEffortEnvironment.DeclaringNoTopology());
+      _host = EndpointHost.Production.Create(() => TestEnv.DIContainer.CreateTestingContainerBuilder(), MatrixBestEffortEnvironment.WithoutTopology());
       _endpoint = _host.RegisterEndpoint(new ClientUnmappedTueryEndpoint());
    }
 
    protected override async Task InitializeAsyncInternal()
    {
       await _host.StartAsync();
-      _client = await CurrentTestsTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
+      _client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address!, registrar => registrar.RequireCommonTestTypeMappings());
    }
 
    protected override async Task DisposeAsyncInternal()

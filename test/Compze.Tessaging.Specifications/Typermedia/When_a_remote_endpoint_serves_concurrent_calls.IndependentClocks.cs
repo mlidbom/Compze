@@ -17,7 +17,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
    {
       readonly FakeTimeProvider _caller = new(new DateTimeOffset(2031, 1, 1, 0, 0, 0, TimeSpan.Zero));
       readonly FakeTimeProvider _receiver = new(new DateTimeOffset(2040, 1, 1, 0, 0, 0, TimeSpan.Zero));
-      readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+      readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
       Server _server = null!;
       TypermediaClient _client = null!;
 
@@ -26,7 +26,7 @@ public partial class When_a_remote_endpoint_serves_concurrent_calls
          _server = new Server(clock: _receiver);
          var endpoint = _host.RegisterEndpoint(_server);
          await _host.StartAsync();
-         _client = await CurrentTestsTypermediaClient.ConnectToAsync(endpoint.Address!, registrar =>
+         _client = await MatrixTypermediaClient.ConnectToAsync(endpoint.Address!, registrar =>
          {
             registrar.RequireTessagingSpecificationTypeMappings();
             registrar.Register(Singleton.For<TimeProvider>().Instance(_caller));

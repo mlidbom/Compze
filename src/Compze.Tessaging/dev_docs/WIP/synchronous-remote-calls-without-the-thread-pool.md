@@ -52,8 +52,8 @@ the result and classifying a failure, is factored out, so that the two members d
 | `RemotableTypermediaNavigator` | `PostAsync`, `GetAsync` | `Post`, `Get`: their own `Navigate`, with `NavigateAsync`'s validation, and one classification of how a call ended that both share (`RemoteCallLifetime.IsCallCancellation`, `RemoteCallLifetime.CreateCallerException`) |
 | `NavigationSpecification`, `NavigationSpecification<TResult>` | `NavigateOnAsync` steps | a synchronous `Navigate` in each step, calling the navigator's `Get` and `Post` |
 | `ITypermediaRouting`: `TypermediaRouting`, `TypermediaClientRouter` | `PostAsync`, `GetAsync` | `Post`, `Get` |
-| `IHandlerAvailability` | `AwaitAddressOfTypermediaHandlerForAsync` | `AddressOfTypermediaHandlerFor`, a blocking wait within the same patience |
-| `ITessagingRouter` | `TryAwaitConnectionsOrPeerMemorySatisfyingAsync` | `TryAwaitConnectionsOrPeerMemorySatisfying`, `IAwaitableMonitor.TryAwait` on the same monitor |
+| `IHandlerAvailability` | `IHandlerAvailability.AwaitTypermediaHandlerAddressAsync` | `IHandlerAvailability.AwaitTypermediaHandlerAddress`, a blocking wait with the same timeout |
+| `ITessagingRouter` | `ITessagingRouter.TryAwaitRoutingConditionAsync` | `ITessagingRouter.TryAwaitRoutingCondition`, `IAwaitableMonitor.TryAwait` on the same monitor |
 | `ITypermediaTransport` | `PostAsync`, `GetAsync` | `Post`, `Get` |
 | `IEndpointTransportClient` | `SendAsync` | `Send`: `FramedConnectionEndpointTransportClient` and `HttpEndpointTransportClient` |
 | `ClientConnection` | `ExchangeAsync` | `ExchangeSynchronously` |
@@ -184,7 +184,7 @@ proves the socket claims there.
 
 ## How the specifications prove it
 
-- **`EveryThreadPoolThreadHeld`, in Compze.Tests.Infrastructure,** holds every worker thread: it lowers the pool's
+- **`Threading.EveryThreadPoolThreadHeld`, in Compze.Tests.Infrastructure,** holds every worker thread: it lowers the pool's
   maximum to the threads it has, blocks each, runs the call under test on a thread of its own, and restores the pool.
   Nothing can then run on the pool, not even a thread the pool adds, so a call that finishes needs no pool thread at all.
   A call that doesn't finish in time fails with the pool's state, and with whether it finished once the pool was
@@ -227,7 +227,7 @@ author, who chose the first (2026-12-03):
 
 Each built with 0 warnings and passed, and each is a commit of its own:
 
-1. `EveryThreadPoolThreadHeld`, and the endpoint host process speaking the test's transport.
+1. `Threading.EveryThreadPoolThreadHeld`, and the endpoint host process speaking the test's transport.
 2. `Transport.DedicatedThreadTimer`, with `RemoteCallLifetime` on it.
 3. `ClientConnection` on its two threads with blocking I/O, one queue for both kinds of caller, the transports' blocking
    open, and `OverlappedPipeStream`: the existing suite green, asynchronous callers unchanged.

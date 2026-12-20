@@ -100,7 +100,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
    /// <see cref="FirstDeliveryCommitGateStorage"/>.</summary>
    async Task OpenReceiverInboxAsync()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       var resolver = _host.RegisterEndpoint(ReceivingEndpoint).ServiceLocator;
       _typeMap = resolver.Resolve<ITypeMap>();
       _serializer = resolver.Resolve<TessagingSerializer>();

@@ -70,7 +70,7 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
    static IDependencyInjectionContainer BuildComposition(TestDatabaseSchemas schemas, Action<MemoryImageStateStoreBuilder> configureStore)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDbPoolIfNotCloneContainer(schemas);
+      builder.Registrar.RegisterMatrixDbPoolIfNeeded(schemas);
       builder.Registrar.RequireIntegrationTestTypeMappings();
       builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer(DomainDatabase);
       builder.Registrar.MemoryImageStateStore(configureStore);
@@ -197,7 +197,7 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
          //the unit of work holding the deck waited for its database's response as long as the pool took to grow (2026-11-25).
          var cardAdditions = Enumerable.Range(0, Cards).Select(card => Task.RunOnDedicatedThreadAsync(() => AddCard($"card {card}"))).ToArray();
          //They take a second or two. Far longer means a unit of work holding the deck's lock is stalled: the dump shows on what.
-         await Task.WhenAll(cardAdditions).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {cardAdditions.Length} units of work adding cards to one deck");
+         await Task.WhenAll(cardAdditions).WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), $"the {cardAdditions.Length} units of work adding cards to one deck");
       }
 
       void AddCard(string text) => RunInUnitOfWork(MemoryImage, taggregates => taggregates.GetForUpdate<StoredDeck>(_deckId).AddCard(text));
@@ -218,7 +218,7 @@ public partial class Given_a_memory_image_state_store_stored_in_the_domain_datab
          var memoryImage = MemoryImage;
          //Rows of taggregates of their own, written at once: each unit of work on a thread of its own, as the deck's are above.
          var sentenceAdditions = _sentenceIds.Select(id => Task.RunOnDedicatedThreadAsync(() => RunInUnitOfWork(memoryImage, taggregates => StoredSentence.Create(taggregates, id, $"sentence {id}")))).ToArray();
-         await Task.WhenAll(sentenceAdditions).WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), $"the {sentenceAdditions.Length} units of work adding a sentence each");
+         await Task.WhenAll(sentenceAdditions).WaitWithTimeoutDumpAsync(TimeSpan.FromSeconds(10), $"the {sentenceAdditions.Length} units of work adding a sentence each");
       }
 
       [PCT] public async Task the_next_memory_image_has_every_sentence() =>

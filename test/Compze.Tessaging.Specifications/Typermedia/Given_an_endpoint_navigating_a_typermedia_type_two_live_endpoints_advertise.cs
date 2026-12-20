@@ -28,7 +28,7 @@ public class Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_a
 
    public Given_an_endpoint_navigating_a_typermedia_type_two_live_endpoints_advertise()
    {
-      _host = CurrentTestsEndpointHost.Create();
+      _host = MatrixEndpointHost.Create();
       _navigatorEndpoint = _host.RegisterEndpoint(new NavigatorEndpointDeclaration());
       _host.RegisterEndpoint(new FirstHandlerEndpointDeclaration());
       _host.RegisterEndpoint(new SecondHandlerEndpointDeclaration());

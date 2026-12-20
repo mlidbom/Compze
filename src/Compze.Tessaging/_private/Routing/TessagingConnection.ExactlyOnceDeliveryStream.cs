@@ -15,7 +15,7 @@ partial class TessagingConnection
    /// The queue is keyed and ordered by each tessage's delivery stream sequence number (see <see cref="Compze.Tessaging._internal.Transport.DeliveryStreamPosition"/>),<br/>
    /// so the send order is the pair's stream order by construction — whatever order the outbox's numbering and the recovery<br/>
    /// backlog load happened to enqueue in, and with the one legitimate double-enqueue (a round of the numbering racing the backlog<br/>
-   /// load) collapsing to a single entry. The loop delivers the run of consecutive tessages at the head of the line in one exchange, and looks past it<br/>
+   /// load) collapsing to a single entry. The loop delivers the run of consecutive tessages at the head of the queue in one exchange, and looks past it<br/>
    /// only once it is delivered and acknowledged, retrying a failed delivery with backoff; the storage bookkeeping (delivered / failed) and the recovery at start — reloading the<br/>
    /// endpoint's undelivered backlog — are what make the guarantee and the ordering survive restarts<br/>
    /// (see <c>src/Compze.Tessaging/dev_docs/tevent-delivery-model.md</c>). A connection carries this stream exactly when the endpoint<br/>
@@ -23,38 +23,38 @@ partial class TessagingConnection
    internal class ExactlyOnceDeliveryStream : IDisposable
    {
       ///<summary>Creates the <see cref="ExactlyOnceDeliveryStream"/> each connection carries. Registered as a component-set member<br/>
-      /// by the outbox's wiring, which owns the storage backing every stream: the set's emptiness is what tells the router that the<br/>
+      /// by the outbox's wiring, which owns the storage backing every stream: an empty set indicates to the router that the<br/>
       /// endpoint wires no exactly-once delivery, so its connections carry no such stream — the same wiring-supplies-the-legs idiom<br/>
       /// as the <c>IExactlyOnceTeventDeliveryLeg</c> set the <c>IUnitOfWorkTeventPublisher</c> routes through.</summary>
       internal class Factory
       {
          readonly Outbox.ITessageStorage _tessageStorage;
          readonly Outbox.Numbering _numbering;
-         readonly Outbox.Cleanup _forgetting;
+         readonly Outbox.Cleanup _cleanup;
 
          ///<param name="tessageStorage">The outbox's storage, which backs every stream.</param>
-         ///<param name="numbering">The outbox's numbering of its committed rows, which each stream asks to number.</param>
-         ///<param name="forgetting">The outbox cleanup worker notified by each stream after marking a batch as received.</param>
-         internal Factory(Outbox.ITessageStorage tessageStorage, Outbox.Numbering numbering, Outbox.Cleanup forgetting)
+         ///<param name="numbering">The outbox's numbering of its committed rows, which each stream requests.</param>
+         ///<param name="cleanup">The outbox cleanup worker notified by each stream after marking a batch as received.</param>
+         internal Factory(Outbox.ITessageStorage tessageStorage, Outbox.Numbering numbering, Outbox.Cleanup cleanup)
          {
             _tessageStorage = tessageStorage;
             _numbering = numbering;
-            _forgetting = forgetting;
+            _cleanup = cleanup;
          }
 
-         internal ExactlyOnceDeliveryStream CreateFor(TessagingConnection connection) => new(connection, _tessageStorage, _numbering, _forgetting);
+         internal ExactlyOnceDeliveryStream Create(TessagingConnection connection) => new(connection, _tessageStorage, _numbering, _cleanup);
       }
 
       ///<summary>The most tessages one exchange delivers.</summary>
-      const int MostTessagesInABatch = 100;
+      const int MaxBatchSize = 100;
 
       ///<summary>The most characters of their bodies the tessages of one exchange have, unless its first tessage alone has more.</summary>
-      const long MostBodyCharactersInABatch = 1_000_000;
+      const long MaxBatchBodyCharacters = 1_000_000;
 
       readonly TessagingConnection _connection;
       readonly Outbox.ITessageStorage _tessageStorage;
       readonly Outbox.Numbering _numbering;
-      readonly Outbox.Cleanup _forgetting;
+      readonly Outbox.Cleanup _cleanup;
       //Keyed by delivery stream sequence number: the send loop always leads with the lowest-sequenced undelivered tessage,
       //and a second offer of an already queued sequence number collapses into the existing entry.
       readonly IThreadShared<SortedDictionary<long, TransportTessage.Outgoing>> _queue = IThreadShared.New(new SortedDictionary<long, TransportTessage.Outgoing>());
@@ -65,34 +65,34 @@ partial class TessagingConnection
       /// times out.</summary>
       readonly TessageHolderStep _step = new("waiting for its send loop to start");
       ///<summary>Reports the failed deliveries of each tessage to the log once per run of them, rather than at every attempt: the head of<br/>
-      /// the line is tried again, backing off, until it is delivered.</summary>
-      readonly IFailuresReportedOncePerRunForEach<TessageId> _failuresToDeliver;
+      /// the queue is retried, backing off, until it is delivered.</summary>
+      readonly IFailuresReportedOncePerRunForEach<TessageId> _deliveryFailures;
 
-      internal ExactlyOnceDeliveryStream(TessagingConnection connection, Outbox.ITessageStorage tessageStorage, Outbox.Numbering numbering, Outbox.Cleanup forgetting)
+      internal ExactlyOnceDeliveryStream(TessagingConnection connection, Outbox.ITessageStorage tessageStorage, Outbox.Numbering numbering, Outbox.Cleanup cleanup)
       {
          _connection = connection;
          _tessageStorage = tessageStorage;
          _numbering = numbering;
-         _forgetting = forgetting;
-         _failuresToDeliver = IFailuresReportedOncePerRunForEach.New<TessageId>(
+         _cleanup = cleanup;
+         _deliveryFailures = IFailuresReportedOncePerRunForEach.New<TessageId>(
             reportAFailure: (tessageId, failure) => this.Log().Warning(failure, $"Delivery failed for tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}. It is retried, backing off, and the log reports again only a failure that differs, and the delivery that succeeds."),
             reportTheRecovery: tessageId => this.Log().Info($"Delivered tessage {tessageId} to endpoint {_connection.EndpointInformation.Id}, after failed deliveries."));
       }
 
       ///<summary>Takes <paramref name="transportTessages"/> into the queue together, each unless the queue holds it already: the send<br/>
-      /// loop finds them all, never the first few alone in a batch of their own. The tessages-in-flight tracker is told under the<br/>
+      /// loop finds them all, never the first few alone in a batch of their own. The tessages-in-flight tracker is notified under the<br/>
       /// queue's lock, both here and as a delivered tessage leaves the queue, so that it counts the tessage in flight to the receiver<br/>
       /// exactly while the queue holds it.</summary>
       internal void Enqueue(IReadOnlyList<TransportTessage.Outgoing> transportTessages)
       {
          _queue.Locked(queue =>
          {
-            foreach(var transportTessage in transportTessages) TakeIntoTheQueue(queue, transportTessage);
+            foreach(var transportTessage in transportTessages) EnqueueIfAbsent(queue, transportTessage);
          });
          _signal.Set();
       }
 
-      void TakeIntoTheQueue(SortedDictionary<long, TransportTessage.Outgoing> queue, TransportTessage.Outgoing transportTessage)
+      void EnqueueIfAbsent(SortedDictionary<long, TransportTessage.Outgoing> queue, TransportTessage.Outgoing transportTessage)
       {
          var sequenceNumber = transportTessage.DeliveryStreamSequenceNumber._assert().NotNull().Value;
          if(queue.TryGetValue(sequenceNumber, out var alreadyQueued))
@@ -109,15 +109,15 @@ partial class TessagingConnection
       internal void Start()
       {
          //The router still holds its monitor. A visible route has already registered its backlog as work in flight.
-         _connection._tessagesInFlightTracker.BeganLoadingExactlyOnceBacklog();
+         _connection._tessagesInFlightTracker.ExactlyOnceBacklogLoadStarted();
          //Registered before the backlog loads, so that what the outbox's numbering numbers from now on reaches the queue, and what it
          //numbered before is in the backlog.
-         _registeredFor = _connection.EndpointInformation.Id;
-         _numbering.Register(_registeredFor, this);
+         _registeredReceiverId = _connection.EndpointInformation.Id;
+         _numbering.Register(_registeredReceiverId, this);
          try { _sendLoop = _connection._taskRunner.RunOnNamedThreadAsync($"ExactlyOnceDelivery-{_connection.EndpointInformation.Id.Value:N}", SendLoop, ThreadPriority.BelowNormal); }
          catch
          {
-            _connection._tessagesInFlightTracker.FinishedLoadingExactlyOnceBacklog();
+            _connection._tessagesInFlightTracker.ExactlyOnceBacklogLoadFinished();
             throw;
          }
       }
@@ -128,11 +128,11 @@ partial class TessagingConnection
       //In-order delivery survives recovery: each backlog tessage re-enters the queue at its delivery stream sequence number,
       //so the send loop leads with the oldest undelivered tessage again - the sequence-keyed queue makes the enqueue order,
       //including a round of the outbox's numbering racing this load, irrelevant. A row the numbering has yet to number is not in
-      //the backlog: the round the registration has run hands it over. The stored body goes out as it is, never deserialized here: this
+      //the backlog: the next numbering round enqueues it. The stored body goes out as it is, never deserialized here: this
       //process may no longer read a body that its receiver reads.
       void LoadUndeliveredTessages()
       {
-         _step.Began("loading the tessages to the receiver that the endpoint's earlier processes left undelivered");
+         _step.StartStep("loading the tessages to the receiver that the endpoint's earlier processes left undelivered");
          //The stream is a dedicated-thread head-of-line pump, deliberately synchronous - it bridges its storage's async calls
          //the same way it already bridges the transport post below.
 #pragma warning disable VSTHRD002 // Runs on the delivery stream's own thread, before it sends its first head.
@@ -153,20 +153,20 @@ partial class TessagingConnection
          try
          {
             try { LoadUndeliveredTessages(); }
-            finally { _connection._tessagesInFlightTracker.FinishedLoadingExactlyOnceBacklog(); }
+            finally { _connection._tessagesInFlightTracker.ExactlyOnceBacklogLoadFinished(); }
             while(!_connection._cancellationSource.IsCancellationRequested)
             {
-               var batch = _queue.Locked(TheBatchAtTheHeadOf);
+               var batch = _queue.Locked(GetNextBatch);
 
                if(batch.Count == 0)
                {
-                  _step.Began("waiting to be woken for a tessage to deliver");
+                  _step.StartStep("waiting to be woken for a tessage to deliver");
                   WaitHandle.WaitAny([_signal, _connection._cancellationSource.Token.WaitHandle]);
                   continue;
                }
 
                var attempt = TrySend(batch);
-               if(attempt == DeliveryAttempt.Delivered)
+               if(attempt == DeliveryAttemptResult.Delivered)
                {
                   _queue.Locked(queue =>
                   {
@@ -178,14 +178,14 @@ partial class TessagingConnection
                   });
 
                   _consecutiveFailures = 0;
-               } else if(attempt == DeliveryAttempt.FailedToBeTriedAgainAtOnce)
+               } else if(attempt == DeliveryAttemptResult.RetryImmediately)
                {
                   _consecutiveFailures = 0;
                } else
                {
                   _consecutiveFailures++;
                   var backoff = TimeSpan.FromSeconds(0.5 * Math.Pow(2, Math.Min(_consecutiveFailures - 1, 7)));
-                  _step.Began("backing off before delivering it again, after a failed delivery", batch[0].TessageId);
+                  _step.StartStep("backing off before delivering it again, after a failed delivery", batch[0].TessageId);
                   this.Log().Debug($"Backing off exactly-once delivery to endpoint {_connection.EndpointInformation.Id} for {backoff.TotalSeconds:F1}s (consecutive failures: {_consecutiveFailures})");
                   WaitHandle.WaitAny([_signal, _connection._cancellationSource.Token.WaitHandle], backoff);
                }
@@ -198,33 +198,33 @@ partial class TessagingConnection
          this.Log().Info($"Stopped exactly-once delivery loop for endpoint {_connection.EndpointInformation.Id}");
       }
 
-      ///<summary>What came of an attempt to deliver the tessage at the head of the line.</summary>
-      enum DeliveryAttempt
+      ///<summary>What came of an attempt to deliver the tessage at the head of the queue.</summary>
+      enum DeliveryAttemptResult
       {
          ///<summary>The receiver admitted it, or had it already.</summary>
          Delivered,
 
-         ///<summary>It failed, and is tried again after a wait that grows with each failure in a row.</summary>
-         FailedToBeTriedAgainLater,
+         ///<summary>It failed, and is retried after a wait that grows with each failure in a row.</summary>
+         RetryWithBackoff,
 
-         ///<summary>It failed, and what failed it is put right: it is tried again at once.</summary>
-         FailedToBeTriedAgainAtOnce
+         ///<summary>It failed, and what failed it is put right: it is retried at once.</summary>
+         RetryImmediately
       }
 
-      ///<summary>The tessages the stream delivers next, in one exchange: the lowest-sequenced waiting tessage, the head of the line in<br/>
+      ///<summary>The tessages the stream delivers next, in one exchange: the lowest-sequenced waiting tessage, the head of the queue in<br/>
       /// the pair's delivery stream, and each waiting tessage whose sequence number follows the previous one's, up to<br/>
-      /// <see cref="MostTessagesInABatch"/> and <see cref="MostBodyCharactersInABatch"/>. A tessage not yet queued, or stranded,<br/>
+      /// <see cref="MaxBatchSize"/> and <see cref="MaxBatchBodyCharacters"/>. A tessage not yet queued, or stranded,<br/>
       /// ends the batch: there is no row between two consecutive sequence numbers, so each tessage after the head declares the one<br/>
       /// before it as its predecessor.</summary>
-      static IReadOnlyList<TransportTessage.Outgoing> TheBatchAtTheHeadOf(SortedDictionary<long, TransportTessage.Outgoing> queue)
+      static IReadOnlyList<TransportTessage.Outgoing> GetNextBatch(SortedDictionary<long, TransportTessage.Outgoing> queue)
       {
          var batch = new List<TransportTessage.Outgoing>();
          var bodyCharacters = 0L;
          foreach(var (sequenceNumber, tessage) in queue)
          {
             if(batch.Count > 0 && (sequenceNumber != batch[^1].DeliveryStreamSequenceNumber + 1
-                                || batch.Count == MostTessagesInABatch
-                                || bodyCharacters + tessage.Body.Length > MostBodyCharactersInABatch)) break;
+                                || batch.Count == MaxBatchSize
+                                || bodyCharacters + tessage.Body.Length > MaxBatchBodyCharacters)) break;
             batch.Add(tessage);
             bodyCharacters += tessage.Body.Length;
          }
@@ -232,22 +232,22 @@ partial class TessagingConnection
       }
 
       ///<summary>Delivers <paramref name="batch"/> in one exchange, and reports whether it was delivered. A delivery the peer's absence<br/>
-      /// or the peer's own failure defeated is recorded on its first tessage, and tried again; a failure of this endpoint's own,<br/>
+      /// or the peer's own failure defeated is recorded on its first tessage, and retried; a failure of this endpoint's own,<br/>
       /// such as of its storage, propagates out of the send loop, and is fatal.</summary>
-      DeliveryAttempt TrySend(IReadOnlyList<TransportTessage.Outgoing> batch)
+      DeliveryAttemptResult TrySend(IReadOnlyList<TransportTessage.Outgoing> batch)
       {
          var pending = batch[0];
 #pragma warning disable VSTHRD002 // On the delivery stream's own named thread (RunOnNamedThreadAsync): the waits hold no thread-pool thread.
-         //Freshly computed per attempt: sender-side stranding can punch a hole below the pending tessage
-         //between attempts, and a refused attempt heals exactly by redeclaring the predecessor the durable rows now name.
-         _step.Began("reading the delivery stream sequence number of its predecessor", pending.TessageId);
+         //Stranding can change the predecessor between delivery attempts. Recompute it from storage
+         //so a retry after rejection declares the current predecessor.
+         _step.StartStep("reading the delivery stream sequence number of its predecessor", pending.TessageId);
          var predecessorSequenceNumber = _tessageStorage.GetDeliveryStreamPredecessorSequenceNumberAsync(_connection.EndpointInformation.Id, pending.DeliveryStreamSequenceNumber._assert().NotNull().Value, _connection._cancellationSource.Token).GetAwaiter().GetResult();
-         _step.Began(batch.Count == 1 ? "posting it to the receiver" : $"posting it to the receiver, with the {batch.Count - 1} tessages after it", pending.TessageId);
+         _step.StartStep(batch.Count == 1 ? "posting it to the receiver" : $"posting it to the receiver, with the {batch.Count - 1} tessages after it", pending.TessageId);
          try
          {
-            _connection._transportMessagePoster.PostAsync(WithTheirPredecessors(batch, predecessorSequenceNumber), _connection.RemoteAddress, _connection._cancellationSource.Token).GetAwaiter().GetResult();
+            _connection._transportMessagePoster.PostAsync(PairWithPredecessors(batch, predecessorSequenceNumber), _connection.RemoteAddress, _connection._cancellationSource.Token).GetAwaiter().GetResult();
          }
-         //The peer isn't there, or answered with a failure of its own, such as refusing the tessage until its predecessor has
+         //The peer isn't there, or responded with a failure of its own, such as rejecting the tessage until its predecessor has
          //arrived. Both are the peer's to resolve, and the next attempt delivers the tessage once it has: the receiver drops a
          //copy it already has.
          catch(PeerExchangeFailedException exception)
@@ -255,57 +255,57 @@ partial class TessagingConnection
             //The stop broke the in-flight send: not a delivery failure. The tessage stays undelivered in the outbox and is
             //delivered at the next start.
             _connection._cancellationSource.Token.ThrowIfCancellationRequested();
-            _failuresToDeliver.Report(pending.TessageId, exception);
-            _step.Began("recording that its delivery failed", pending.TessageId);
+            _deliveryFailures.Report(pending.TessageId, exception);
+            _step.StartStep("recording that its delivery failed", pending.TessageId);
             _tessageStorage.RecordDeliveryFailureAsync(pending.TessageId, _connection.EndpointInformation.Id, exception, _connection._cancellationSource.Token).GetAwaiter().GetResult();
-            if(!TheReceiverAdmittedAStrandedTessage(exception, predecessorSequenceNumber, out var lastAdmitted)) return DeliveryAttempt.FailedToBeTriedAgainLater;
+            if(!HasReceiverAdmittedStrandedTessage(exception, predecessorSequenceNumber, out var lastAdmitted)) return DeliveryAttemptResult.RetryWithBackoff;
 
-            _step.Began("recording as received the stranded tessage that its receiver said it admitted", pending.TessageId);
+            _step.StartStep("recording as received the stranded tessage that its receiver said it admitted", pending.TessageId);
             _tessageStorage.MarkStrandedTessageAsReceivedAsync(_connection.EndpointInformation.Id, lastAdmitted, _connection._cancellationSource.Token).GetAwaiter().GetResult();
-            return DeliveryAttempt.FailedToBeTriedAgainAtOnce;
+            return DeliveryAttemptResult.RetryImmediately;
          }
 
          this.Log().Debug($"Delivered {batch.Count} tessage(s), the first {pending.TessageId}, to endpoint {_connection.EndpointInformation.Id}");
-         _failuresToDeliver.ARoundSucceeded(pending.TessageId);
+         _deliveryFailures.ARoundSucceeded(pending.TessageId);
          //The peer confirmed durable admission. Settle these exact receiver rows before retiring the stream.
-         _step.Began(batch.Count == 1 ? "marking it as received" : $"marking it as received, with the {batch.Count - 1} tessages after it", pending.TessageId);
+         _step.StartStep(batch.Count == 1 ? "marking it as received" : $"marking it as received, with the {batch.Count - 1} tessages after it", pending.TessageId);
          _tessageStorage.MarkAsReceivedAsync([..batch.Select(it => it.TessageId)], _connection.EndpointInformation.Id).GetAwaiter().GetResult();
-         _forgetting.RequestCleanup(_connection.EndpointInformation.Id);
+         _cleanup.RequestCleanup(_connection.EndpointInformation.Id);
 #pragma warning restore VSTHRD002
-         return DeliveryAttempt.Delivered;
+         return DeliveryAttemptResult.Delivered;
       }
 
-      ///<summary>Whether the receiver refused the delivery that <paramref name="failure"/> failed since it admitted a tessage this<br/>
+      ///<summary>Whether the receiver rejected the delivery that <paramref name="failure"/> failed since it admitted a tessage this<br/>
       /// endpoint had not recorded as received, and then stranded: the last it admitted, <paramref name="lastAdmitted"/>, lies above<br/>
       /// the predecessor the delivery declared, <paramref name="declaredPredecessor"/>.</summary>
       ///<remarks>Every row between the declared predecessor and the tessage delivered is stranded and unreceived: that is what the<br/>
-      /// declared predecessor skips. Those of them the receiver admitted were delivered in a batch whose answer was lost, as when this<br/>
+      /// declared predecessor skips. Those of them the receiver admitted were delivered in a batch whose acknowledgement was lost, as when this<br/>
       /// endpoint crashed or the connection broke, before the receiver's advertisement dropped their types and the rows were stranded.<br/>
       /// Once the last the receiver admitted is recorded as received, the next attempt declares it, and the receiver admits by the rule<br/>
-      /// it always does. The other stranded rows stay as they are: this endpoint can't tell those of them that the receiver admitted<br/>
+      /// it always does. The other stranded rows stay as they are: this endpoint can't distinguish those that the receiver admitted<br/>
       /// from those that were never delivered.</remarks>
-      static bool TheReceiverAdmittedAStrandedTessage(PeerExchangeFailedException failure, long declaredPredecessor, out long lastAdmitted)
+      static bool HasReceiverAdmittedStrandedTessage(PeerExchangeFailedException failure, long declaredPredecessor, out long lastAdmitted)
       {
-         //bug: of a batch the receiver admitted, whose answer was lost, and whose rows were then stranded, only the last is recorded as
+         //bug: of a batch the receiver admitted, whose acknowledgement was lost, and whose rows were then stranded, only the last is recorded as
          //   received: the others stay recorded as stranded and never delivered, though the receiver has them. The guarantee holds, since
          //   stranded rows are never delivered again, but this endpoint's record of them is wrong. Only the receiver knows which it
          //   admitted, so a fix needs it to say which of this endpoint's stranded sequence numbers it holds.
-         lastAdmitted = failure.CallerException is DeliveryRejectedAwaitingPredecessorException refusal ? refusal.LastAdmittedSequenceNumber : 0;
+         lastAdmitted = failure.CallerException is DeliveryRejectedAwaitingPredecessorException rejection ? rejection.LastAdmittedSequenceNumber : 0;
          return lastAdmitted > declaredPredecessor;
       }
 
-      ///<summary>Pairs each tessage of <paramref name="batch"/> with the predecessor it declares: the first, <paramref name="predecessorOfTheFirst"/>,<br/>
+      ///<summary>Pairs each tessage of <paramref name="batch"/> with the predecessor it declares: the first, <paramref name="firstPredecessorSequenceNumber"/>,<br/>
       /// read from the durable rows, and each other the one before it in the batch.</summary>
-      static IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)> WithTheirPredecessors(IReadOnlyList<TransportTessage.Outgoing> batch, long predecessorOfTheFirst) =>
-         [..batch.Select((tessage, index) => (tessage, index == 0 ? predecessorOfTheFirst : batch[index - 1].DeliveryStreamSequenceNumber._assert().NotNull().Value))];
+      static IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)> PairWithPredecessors(IReadOnlyList<TransportTessage.Outgoing> batch, long firstPredecessorSequenceNumber) =>
+         [..batch.Select((tessage, index) => (tessage, index == 0 ? firstPredecessorSequenceNumber : batch[index - 1].DeliveryStreamSequenceNumber._assert().NotNull().Value))];
 
       ///<summary>The receiver the stream registered with the outbox's numbering for, as it started: none for a stream that never started,<br/>
       /// such as one whose connection never learned who its endpoint is.</summary>
-      EndpointId? _registeredFor;
+      EndpointId? _registeredReceiverId;
 
       public void Dispose()
       {
-         if(_registeredFor != null) _numbering.Unregister(_registeredFor, this);
+         if(_registeredReceiverId != null) _numbering.Unregister(_registeredReceiverId, this);
          _signal.Dispose();
       }
    }

@@ -19,7 +19,7 @@ namespace Compze.Tessaging.Specifications.Typermedia;
 /// a <see cref="TessageNotExecutedException"/>, whatever the transport. Nothing was sent, so nothing can have executed.</summary>
 public class Given_a_pure_client_connecting_to_an_address_where_nothing_listens : UniversalTestBase
 {
-   readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
+   readonly TestingEndpointHost _host = MatrixEndpointHost.Create();
    readonly BestEffortEndpoint _endpoint;
    EndpointAddress _unusedAddress = null!;
 
@@ -36,7 +36,7 @@ public class Given_a_pure_client_connecting_to_an_address_where_nothing_listens 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
    [PCT] public async Task connecting_throws_TessageNotExecutedException() =>
-      await InvokingAsync(() => CurrentTestsTypermediaClient.ConnectToAsync(_unusedAddress, registrar => registrar.RequireTessagingSpecificationTypeMappings()))
+      await InvokingAsync(() => MatrixTypermediaClient.ConnectToAsync(_unusedAddress, registrar => registrar.RequireTessagingSpecificationTypeMappings()))
            .Must().ThrowAsync<TessageNotExecutedException>();
 
    ///<summary>The address with its port, if the transport's addresses have one, replaced by a port outside the range the<br/>

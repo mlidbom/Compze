@@ -71,9 +71,9 @@ sealed class NonTransactionalTommandExecution(NonTransactionalTommandRunner runn
 
    async Task<AttemptState> RecordFailureAsync(AttemptState begun, Exception exception, TommandHandlingAttemptLifetime lifetime, bool timedOut)
    {
-      var failure = begun.WithFailure(HandlingFailure.Of(exception), lifetime.Elapsed, lifetime.EndedUtc, timedOut);
+      var failure = begun.WithFailure(HandlingFailure.FromException(exception), lifetime.Elapsed, lifetime.EndedUtc, timedOut);
       await _runner.Journal.RecordFailureAsync(_input.TessageId, begun, failure).caf();
-      _runner.Administration.PublishTessageTryFailed(CreateFailureDescription(failure), exception);
+      _runner.Administration.PublishTessageHandlingAttemptFailed(CreateFailureDescription(failure), exception);
       return failure;
    }
 

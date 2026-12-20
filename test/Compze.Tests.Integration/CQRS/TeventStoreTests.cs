@@ -35,7 +35,7 @@ public class TeventStoreTests : UniversalTestBase
    (TestTaggregate Taggregate, IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> Published) CreateTaggregateWithPublishedTevents(int teventCount)
    {
       var taggregate = new TestTaggregate(_container.RootResolver.Resolve<TaggregateDependencies>());
-      var published = new TeventsPublishedBy(taggregate);
+      var published = new PublishedTeventRecorder(taggregate);
       taggregate.PublishTeventsOfTypes(null, [typeof(Ec1), .. Enumerable.Repeat(typeof(E1), teventCount - 1)]);
       return (taggregate, published.All);
    }
@@ -105,7 +105,7 @@ public class TeventStoreTests : UniversalTestBase
       var teventStore = scope.TeventStore();
 
       var user = new User(_container.RootResolver.Resolve<TaggregateDependencies>());
-      var published = new TeventsPublishedBy(user);
+      var published = new PublishedTeventRecorder(user);
       user.Register("email@email.se", "password", EntityId.New());
 
       using(new TransactionScope())
@@ -124,7 +124,7 @@ public class TeventStoreTests : UniversalTestBase
       using var container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings());
 
       var user = new User(container.RootResolver.Resolve<TaggregateDependencies>());
-      var published = new TeventsPublishedBy(user);
+      var published = new PublishedTeventRecorder(user);
       {
          using var scope = container.ScopeFactory.BeginScope();
          var teventStore = scope.Resolver.TeventStore();
