@@ -44,9 +44,9 @@ static class TeventPropertyGetter
       reference.Instance switch
       {
          IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance } =>
-            PropertiesTheSerializerReadsBack.Includes(reference.Property, tevent),
+            DeserializableProperties.Includes(reference.Property, tevent),
          { Type: INamedTypeSymbol ownerType } owner =>
-            ReadsOnlyStoredValues(owner, tevent) && PropertiesTheSerializerReadsBack.Includes(reference.Property, ownerType),
+            ReadsOnlyStoredValues(owner, tevent) && DeserializableProperties.Includes(reference.Property, ownerType),
          _ => false
       };
 }

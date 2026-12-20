@@ -20,22 +20,22 @@ public sealed class TeventInterfaceNestingAnalyzer : DiagnosticAnalyzer
 {
    //review-naming: CompzeTeventive0013 and CompzeTeventive0014, new: the ids of the warnings, which a consumer sees in the build's
    //   log, in the IDE, and in a #pragma or an .editorconfig line that turns one off. In the family of Compze.Teventive's warnings
-   //   of the structure of a taggregate's tevents, as the suppressions here are, since a consumer meets them together.
+   //   of the structure of a taggregate's tevents, as the suppressions here are, since consumers see both together.
    const string Category = "Design";
-   const string ThePageOnTessageTypes = "https://compze.net/Compze/Tessaging/_docs/tessage-types.html";
+   const string TessageTypesPageUrl = "https://compze.net/Compze/Tessaging/_docs/tessage-types.html";
 
-   static readonly DiagnosticDescriptor IsNestedInATypeThatIsNoTeventInterface = Warning(
+   static readonly DiagnosticDescriptor InvalidTeventInterfaceContainer = Warning(
       "CompzeTeventive0013",
       "A tevent interface is nested in a type that is no tevent interface",
       "'{0}' is a tevent interface nested in '{1}', which is no tevent interface. A tevent interface nests only in the tevent interface it is a kind of, so that its name, read from its root down, says what it is, and a subscriber to that tevent interface gets it. If '{0}' is a kind of another tevent, nest it in that tevent's interface, and have it extend that interface. If it roots tevents of its own, declare it in a namespace, not in '{1}'.");
 
-   static readonly DiagnosticDescriptor IsNoTeventNestedInATeventInterface = Warning(
+   static readonly DiagnosticDescriptor NestedNonTeventInterface = Warning(
       "CompzeTeventive0014",
       "An interface that is no tevent is nested in a tevent interface",
       "'{0}' is nested in '{1}', a tevent interface, without being a tevent. Everything nested in a tevent interface reads as a kind of that tevent. If '{0}' says what several tevents of '{1}' have in common, make it a tevent interface that extends '{1}', nest those tevents in it, extending it, and a subscriber to it gets them all. If it is no tevent, move it out of '{1}'.");
 
    /// <inheritdoc/>
-   public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [IsNestedInATypeThatIsNoTeventInterface, IsNoTeventNestedInATeventInterface];
+   public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [InvalidTeventInterfaceContainer, NestedNonTeventInterface];
 
    /// <inheritdoc/>
    public override void Initialize(AnalysisContext context)
@@ -44,7 +44,7 @@ public sealed class TeventInterfaceNestingAnalyzer : DiagnosticAnalyzer
       context.EnableConcurrentExecution();
       context.RegisterCompilationStartAction(compilation =>
       {
-         if(TeventHierarchies.Of(compilation.Compilation) is not {} hierarchies) return;
+         if(TeventHierarchies.FromCompilation(compilation.Compilation) is not {} hierarchies) return;
          compilation.RegisterSymbolAction(type => Check(type, hierarchies), SymbolKind.NamedType);
       });
    }
@@ -54,12 +54,12 @@ public sealed class TeventInterfaceNestingAnalyzer : DiagnosticAnalyzer
       var type = (INamedTypeSymbol)context.Symbol;
       if(type.TypeKind != TypeKind.Interface || type.ContainingType is not {} container) return;
 
-      var isATevent = hierarchies.IsATeventInterface(type);
-      var isNestedInATeventInterface = hierarchies.IsATeventInterface(container);
-      if(isATevent && !isNestedInATeventInterface)
-         context.ReportDiagnostic(Diagnostic.Create(IsNestedInATypeThatIsNoTeventInterface, type.Locations[0], Display(type), Display(container)));
-      else if(!isATevent && isNestedInATeventInterface)
-         context.ReportDiagnostic(Diagnostic.Create(IsNoTeventNestedInATeventInterface, type.Locations[0], Display(type), Display(container)));
+      var isTevent = hierarchies.IsTeventInterface(type);
+      var isNestedInTeventInterface = hierarchies.IsTeventInterface(container);
+      if(isTevent && !isNestedInTeventInterface)
+         context.ReportDiagnostic(Diagnostic.Create(InvalidTeventInterfaceContainer, type.Locations[0], Display(type), Display(container)));
+      else if(!isTevent && isNestedInTeventInterface)
+         context.ReportDiagnostic(Diagnostic.Create(NestedNonTeventInterface, type.Locations[0], Display(type), Display(container)));
    }
 
    static string Display(ISymbol symbol) => symbol.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat);
@@ -71,5 +71,5 @@ public sealed class TeventInterfaceNestingAnalyzer : DiagnosticAnalyzer
           Category,
           DiagnosticSeverity.Warning,
           isEnabledByDefault: true,
-          helpLinkUri: $"{ThePageOnTessageTypes}#{id}");
+          helpLinkUri: $"{TessageTypesPageUrl}#{id}");
 }

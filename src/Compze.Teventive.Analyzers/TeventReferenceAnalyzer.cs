@@ -31,7 +31,7 @@ public sealed class TeventReferenceAnalyzer : DiagnosticAnalyzer
       context.RegisterCompilationStartAction(compilation =>
       {
          if(compilation.Compilation.GetTypeByMetadataName("Compze.Tessaging.TessageTypes.ITevent") is not {} tevent) return;
-         var names = PossibleTeventReferenceNames.In(compilation.Compilation, compilation.CancellationToken);
+         var names = PossibleTeventReferenceNames.GetNames(compilation.Compilation, compilation.CancellationToken);
          compilation.RegisterSyntaxNodeAction(reference =>
          {
             var name = (SimpleNameSyntax)reference.Node;
@@ -46,17 +46,17 @@ public sealed class TeventReferenceAnalyzer : DiagnosticAnalyzer
       if(context.SemanticModel.GetSymbolInfo(name, context.CancellationToken).Symbol is not INamedTypeSymbol { TypeKind: TypeKind.Interface, ContainingType: not null } type
          || !type.AllInterfaces.Contains(tevent, SymbolEqualityComparer.Default)) return;
 
-      var outermost = OutermostContainingInterface(type);
+      var outermost = GetOutermostContainingInterface(type);
       if(outermost is null || outermost.DeclaringSyntaxReferences.Any(it => it.SyntaxTree == name.SyntaxTree && it.Span.Contains(name.Span))
          || name.Ancestors().OfType<UsingDirectiveSyntax>().Any()) return;
 
-      var reference = NestedTypeReference.AsWritten(name);
+      var reference = NestedTypeReference.GetReferenceSyntax(name);
       if(NestedTypeReference.QualifiesAnotherNestedTevent(reference, context.SemanticModel, tevent, context.CancellationToken)) return;
-      if(NestedTypeReference.MissingNesting(name, type, outermost, context.SemanticModel, context.CancellationToken) is null) return;
-      context.ReportDiagnostic(Diagnostic.Create(ShortenedReference, reference.GetLocation(), Display.Of(type)));
+      if(NestedTypeReference.FindMissingNesting(name, type, outermost, context.SemanticModel, context.CancellationToken) is null) return;
+      context.ReportDiagnostic(Diagnostic.Create(ShortenedReference, reference.GetLocation(), Display.Format(type)));
    }
 
-   internal static INamedTypeSymbol? OutermostContainingInterface(INamedTypeSymbol type)
+   internal static INamedTypeSymbol? GetOutermostContainingInterface(INamedTypeSymbol type)
    {
       INamedTypeSymbol? outermost = null;
       for(var parent = type.ContainingType; parent is not null; parent = parent.ContainingType)

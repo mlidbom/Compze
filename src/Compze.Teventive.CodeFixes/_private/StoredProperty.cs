@@ -1,10 +1,10 @@
 namespace Compze.Teventive.CodeFixes._private;
 
 /// <summary>
-/// A property an added tevent class keeps the value of a constructor parameter in, implementing its interface's property of that name:<br/>
+/// A generated property that stores a constructor argument and implements the corresponding interface property.<br/>
 /// <c>public string Name { get; } = name;</c>.
 /// </summary>
-sealed class KeptProperty
+sealed class StoredProperty
 {
    /// <summary>Its type, as the class's file names it.</summary>
    internal string Type { get; }
@@ -13,10 +13,10 @@ sealed class KeptProperty
    /// <summary>Its accessors, those of the interface's property: <c>get;</c>, <c>get; init;</c> or <c>get; set;</c>.</summary>
    internal string Accessors { get; }
 
-   /// <summary>The constructor parameter it keeps.</summary>
+   /// <summary>The constructor parameter that supplies the initial value.</summary>
    internal string Parameter { get; }
 
-   internal KeptProperty(string type, string name, string accessors, string parameter)
+   internal StoredProperty(string type, string name, string accessors, string parameter)
    {
       Type = type;
       Name = name;

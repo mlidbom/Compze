@@ -9,7 +9,7 @@ namespace Compze.Teventive.CodeFixes._private;
 /// The code fix applied to every warning of a tevent interface that no class implements, in a document, a project or the solution:<br/>
 /// the class of each added in turn, each to the solution the one before left, as one may be nested in a class another added.
 /// </summary>
-sealed class TeventClassesForEveryInterfaceWithout : FixAllProvider
+sealed class MissingTeventClassesFixAllProvider : FixAllProvider
 {
    /// <inheritdoc/>
    public override IEnumerable<FixAllScope> GetSupportedFixAllScopes() => [FixAllScope.Document, FixAllScope.Project, FixAllScope.Solution];
@@ -17,10 +17,10 @@ sealed class TeventClassesForEveryInterfaceWithout : FixAllProvider
    /// <inheritdoc/>
    public override Task<CodeAction?> GetFixAsync(FixAllContext fixAllContext) =>
       Task.FromResult<CodeAction?>(CodeAction.Create("Add the tevent class of every tevent interface that has none",
-                                                     cancellation => AddTheClassOfEveryInterfaceWithoutAsync(fixAllContext, cancellation),
-                                                     equivalenceKey: TeventClassCoverageAnalyzer.HasNoTeventClassId));
+                                                     cancellation => AddMissingTeventClassesAsync(fixAllContext, cancellation),
+                                                     equivalenceKey: TeventClassCoverageAnalyzer.MissingTeventClassId));
 
-   static async Task<Solution> AddTheClassOfEveryInterfaceWithoutAsync(FixAllContext context, CancellationToken cancellation)
+   static async Task<Solution> AddMissingTeventClassesAsync(FixAllContext context, CancellationToken cancellation)
    {
       var solution = context.Solution;
       foreach(var project in context.Scope == FixAllScope.Solution ? context.Solution.Projects : [context.Project])
@@ -29,7 +29,7 @@ sealed class TeventClassesForEveryInterfaceWithout : FixAllProvider
                               ? await context.GetDocumentDiagnosticsAsync(document).ConfigureAwait(false)
                               : await context.GetAllDiagnosticsAsync(project).ConfigureAwait(false);
          if(diagnostics.IsEmpty) continue;
-         solution = await TheTeventClassesToAdd.AddToAsync(solution.GetProject(project.Id)!, diagnostics, cancellation).ConfigureAwait(false);
+         solution = await TeventClassAddition.AddToAsync(solution.GetProject(project.Id)!, diagnostics, cancellation).ConfigureAwait(false);
       }
       return solution;
    }

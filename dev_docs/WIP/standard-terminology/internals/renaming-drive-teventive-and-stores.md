@@ -45,3 +45,25 @@ follow the [term sheet](../term-sheet.md).
   collections. Lazy values are compared by value.
 - **Resolve tevent routes** by wrapper type. A part route connects a component or entity collection.
   Subscription changes **clear the handler cache**.
+
+## Analyzers and code fixes
+
+| Previous type | Current type | Responsibility |
+|---|---|---|
+| `TeventClassAnalyzer.CheckOfTheClass` | `TeventClassAnalyzer.TeventClassAnalysis` | Class hierarchy membership and declared interfaces |
+| `TeventInterfaceAnalyzer.CheckOfTheInterface` | `TeventInterfaceAnalyzer.TeventInterfaceAnalysis` | Nesting and inheritance at each level |
+| `TeventInterfaceAnalyzer.CheckOfTheBases` | `TeventInterfaceAnalyzer.BaseInterfaceAnalysis` | Individual base interface declarations |
+| `_internal.TeventClassesOfTheAssembly` | `_internal.AssemblyTeventClasses` | Tevent class lookup in an assembly |
+| `_private.PropertiesTheSerializerReadsBack` | `_private.DeserializableProperties` | Which properties the serializer can restore |
+| `_private.KeptProperty` | `_private.StoredProperty` | A generated property storing a constructor argument |
+| `TeventClassShapes.TheAnchorsText` | `TeventClassShapes.AnchorText` | Location and indentation for a nested declaration |
+| `_private.TeventClassesForEveryInterfaceWithout` | `_private.MissingTeventClassesFixAllProvider` | Fix All for interfaces without a tevent class |
+| `_private.TheTeventClassesToAdd` | `_private.TeventClassAddition` | The change that adds missing tevent classes |
+
+- A **hierarchy root** has no domain base root. A **containing root** follows the nesting of one interface.
+  The **most derived root** can be different from the root of the whole hierarchy.
+- **Find a suppression** for a diagnostic. Check the **declaring class**, **containing interface** and
+  **base interfaces**. An **interface chain** determines the generated classes, their **base constructor
+  arguments** and their **stored properties**.
+- A code fix inserts declarations at an **anchor** or generates a **new file**. The **target class**
+  implements the interface identified by the diagnostic.

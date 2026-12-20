@@ -15,35 +15,35 @@ namespace Compze.Teventive.CodeFixes._private;
 /// classes of the interfaces it is nested in are abstract, as they exist so that the ones below derive from them. Where the root has<br/>
 /// no class either, the root's class is added too, in a new file beside the file of the root.
 /// </remarks>
-sealed class TheTeventClassesToAdd
+sealed class TeventClassAddition
 {
    readonly Project _project;
    readonly TeventClassShapes _shapes;
 
    /// <summary>How the class of the interface the warning is of is named, nested in the classes it is nested in, such as <c>UserTevent.Profile.Renamed</c>.</summary>
-   internal string TheClassOfTheInterface { get; }
+   internal string TargetClassName { get; }
 
-   TheTeventClassesToAdd(Project project, TeventClassShapes shapes, string theClassOfTheInterface)
+   TeventClassAddition(Project project, TeventClassShapes shapes, string targetClassName)
    {
       _project = project;
       _shapes = shapes;
-      TheClassOfTheInterface = theClassOfTheInterface;
+      TargetClassName = targetClassName;
    }
 
    /// <summary>
    /// The classes to add for the tevent interface <paramref name="diagnostic"/> warns has none, or null where the code fix can't add them,<br/>
    /// such as where its class's name is taken, or the class it is to be nested in has no body of braces to add it to.
    /// </summary>
-   internal static async Task<TheTeventClassesToAdd?> ForAsync(Project project, Diagnostic diagnostic, CancellationToken cancellation)
+   internal static async Task<TeventClassAddition?> CreateAsync(Project project, Diagnostic diagnostic, CancellationToken cancellation)
    {
       if(await project.GetCompilationAsync(cancellation).ConfigureAwait(false) is not {} compilation
-         || TaggregateTevents.Of(compilation) is not {} tevents
-         || TheInterfaceOf(diagnostic, compilation) is not {} teventInterface) return null;
+         || TaggregateTevents.FromCompilation(compilation) is not {} tevents
+         || FindTeventInterface(diagnostic, compilation) is not {} teventInterface) return null;
 
-      var classes = new TeventClassesOfTheAssembly(compilation.Assembly);
-      if(classes.AnyImplements(teventInterface)) return null;
-      return TeventClassShapes.For(teventInterface, tevents, classes, compilation, cancellation) is {} shapes
-                ? new TheTeventClassesToAdd(project, shapes, shapes.TheNameOfTheInterfacesClass)
+      var classes = new AssemblyTeventClasses(compilation.Assembly);
+      if(classes.HasImplementation(teventInterface)) return null;
+      return TeventClassShapes.FromInterface(teventInterface, tevents, classes, compilation, cancellation) is {} shapes
+                ? new TeventClassAddition(project, shapes, shapes.TargetClassName)
                 : null;
    }
 
@@ -54,32 +54,32 @@ sealed class TheTeventClassesToAdd
    internal static async Task<Solution> AddToAsync(Project project, IEnumerable<Diagnostic> diagnostics, CancellationToken cancellation)
    {
       var solution = project.Solution;
-      foreach(var diagnostic in diagnostics.Where(it => it.Id == TeventClassCoverageAnalyzer.HasNoTeventClassId))
+      foreach(var diagnostic in diagnostics.Where(it => it.Id == TeventClassCoverageAnalyzer.MissingTeventClassId))
       {
-         if(await ForAsync(solution.GetProject(project.Id)!, diagnostic, cancellation).ConfigureAwait(false) is not {} classes) continue;
-         solution = await classes.AddedAsync(cancellation).ConfigureAwait(false);
+         if(await CreateAsync(solution.GetProject(project.Id)!, diagnostic, cancellation).ConfigureAwait(false) is not {} classes) continue;
+         solution = await classes.ApplyAsync(cancellation).ConfigureAwait(false);
       }
       return solution;
    }
 
-   async Task<Solution> AddedAsync(CancellationToken cancellation)
+   async Task<Solution> ApplyAsync(CancellationToken cancellation)
    {
       if(_shapes.Anchor is {} anchor)
       {
          var document = _project.Solution.GetDocument(anchor.SyntaxTree)!;
          var text = await document.GetTextAsync(cancellation).ConfigureAwait(false);
-         return _project.Solution.WithDocumentText(document.Id, text.WithChanges(_shapes.TheInsertionInto(anchor, text)));
+         return _project.Solution.WithDocumentText(document.Id, text.WithChanges(_shapes.CreateInsertion(anchor, text)));
       }
 
-      var besideIt = _project.Solution.GetDocument(_shapes.TheRootsDeclaration.SyntaxTree)!;
-      return _project.AddDocument(_shapes.TheNewFilesName, SourceText.From(_shapes.TheNewFilesText()), besideIt.Folders, TheNewFilesPath(besideIt)).Project.Solution;
+      var rootDocument = _project.Solution.GetDocument(_shapes.RootDeclaration.SyntaxTree)!;
+      return _project.AddDocument(_shapes.NewFileName, SourceText.From(_shapes.GenerateNewFileText()), rootDocument.Folders, GetNewFilePath(rootDocument)).Project.Solution;
    }
 
-   string? TheNewFilesPath(Document besideIt) =>
-      besideIt.FilePath is {} path ? Path.Combine(Path.GetDirectoryName(path)!, _shapes.TheNewFilesName) : null;
+   string? GetNewFilePath(Document rootDocument) =>
+      rootDocument.FilePath is {} path ? Path.Combine(Path.GetDirectoryName(path)!, _shapes.NewFileName) : null;
 
-   static INamedTypeSymbol? TheInterfaceOf(Diagnostic diagnostic, Compilation compilation) =>
-      diagnostic.Properties.TryGetValue(TeventClassCoverageAnalyzer.TheTeventInterfaceProperty, out var declarationId) && declarationId is not null
+   static INamedTypeSymbol? FindTeventInterface(Diagnostic diagnostic, Compilation compilation) =>
+      diagnostic.Properties.TryGetValue(TeventClassCoverageAnalyzer.TeventInterfaceProperty, out var declarationId) && declarationId is not null
          ? DocumentationCommentId.GetFirstSymbolForDeclarationId(declarationId, compilation) as INamedTypeSymbol
          : null;
 }
