@@ -13,7 +13,7 @@ Magnus's yes on topic `e58f0b6da326407281e06f0da8623a86` ("Another tessaging per
   in a process of its own, what remains lost is four pairs on PostgreSQL and SQL Server, 3 to 7%: see
   [the build, measured with each fact in a process of its own](#the-build-measured-with-each-fact-in-a-process-of-its-own).
 
-- **Where it came from:** [delivering a pair's queued tessages in batches](delivering-a-pairs-queued-tessages-in-batches.md)
+- **Where it came from:** delivering a pair's queued tessages in batches
   (topic `872c58eabf324e46ab959e76e564a287`) lifts the delivery stream's limit, and names the next one: a sender's units
   of work that publish to one receiver commit one at a time.
 - **Done so far:** the design, and the guarantee walked through it. Magnus answered on topic

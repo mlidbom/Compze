@@ -43,16 +43,14 @@ synchronous waiter needs a pool thread to be woken, which Compze's PostgreSQL co
 
 Fixed 2026-12-03 on branch `tessaging-synchronous-calls` (topic `274330df508746019883f3673acaf4b2`): Tessaging's
 synchronous remote calls, `IRemotableTypermediaNavigator.Post` and `Get` and `NavigationSpecification.NavigateOn`, which
-need no pool thread now over named pipes and TCP, and over HTTP on an open connection. The design and what remains are
-in `src/Compze.Tessaging/dev_docs/WIP/synchronous-remote-calls-without-the-thread-pool.md`. It also built the helper that
-holds the pool, `Threading.EveryThreadPoolThreadHeld` in Compze.Tests.Infrastructure.
+need no pool thread now over named pipes and TCP. Discovery still runs on the pool: a `todo:` at
+`TessagingRouter.ReconcileLoopAsync` says so. The same work built the helper that holds the pool, `Threading.EveryThreadPoolThreadHeld` in Compze.Tests.Infrastructure.
 
 Fixed 2026-12-03 on branch `synchronous-publishing` (topics `475f0f43cf5e4d8a8340058093a45a76` and
 `1072e44eed7d471b9258b1dda96f180d`): a synchronous call runs only handlers registered in their synchronous form, and
 rejects an asynchronous one before any runs, in the local navigators, the publishers and the synchronous loopback of
 `IRemotableTypermediaNavigator`. `Publish` writes an exactly-once tevent's outbox rows with synchronous commands, so
-`TaggregateUnitOfWork.Dispatch` lost its bridge, and `IUnitOfWorkTommandSender` got a synchronous `Send`. The design, as
-built, is `src/Compze.Tessaging/dev_docs/WIP/synchronous-calls-run-only-synchronous-handlers.md`.
+`TaggregateUnitOfWork.Dispatch` lost its bridge, and `IUnitOfWorkTommandSender` got a synchronous `Send`.
 
 Fixed 2026-12-04 on branch `synchronous-typermedia-connect` (topic `2170db22a9a5477bb7c9b4ceeb41ee65`): a process's first
 reservation from a DbPool service. `TypermediaClient.Connect` connects a pure client with no pool thread over named pipes

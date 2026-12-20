@@ -272,8 +272,8 @@ its own handler map serves executes inline, in the sender's execution — nothin
 wire, so no discovery is needed for an endpoint's conversation with itself. For processes on one
 machine the registry is the `InterprocessEndpointRegistry`, which is also the announcer, so an endpoint
 declares both sides at once with `ParticipateIn(registry)` — endpoints announce their freshly generated
-addresses and discover each other with zero configuration; the whole story lives in
-[same-machine hosting](wip/same-machine-hosting.md).
+addresses and discover each other with zero configuration; the whole story is the published page
+[on one machine](../../Compze.Tessaging/_docs/on-one-machine.md).
 
 ## Testing hosting
 

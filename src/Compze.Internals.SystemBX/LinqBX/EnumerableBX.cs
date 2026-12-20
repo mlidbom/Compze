@@ -13,11 +13,17 @@ public static partial class EnumerableBX
    /// <typeparam name="T"></typeparam>
    /// <param name="values"></param>
    /// <returns></returns>
-   public static IEnumerable<T> Create<T>(params T[] values) => values;
+   public static IEnumerable<T> Create<T>(params T[] values)
+   {
+      //refactor: A collection expression, such as [a, b], does this as well, since C# 12. Its callers could use one, and then
+      //   it is public, so removing it waits for Magnus's word.
+      return values;
+   }
 
    /// <summary>Adds <paramref name="instances"/> to the end of <paramref name="source"/></summary>
    static IEnumerable<T> Append<T>(this IEnumerable<T> source, params T[] instances) => source.Concat(instances);
 
+   //todo: There is no None() on an IEnumerable<T>, only on the three types below and None(condition) on an IEnumerable<T>.
    //Add these so that we don't waste effort enumerating these types to check if any entries exist.
    public static bool None<T>(this List<T> me) => me.Count == 0;
    public static bool None<T>(this IReadOnlyList<T> me) => me.Count == 0;
@@ -43,6 +49,7 @@ public static partial class EnumerableBX
    /// <returns>All the objects in all the nested collections </returns>
    public static IEnumerable<TChild> Flatten<T, TChild>(this IEnumerable<T> me) where T : IEnumerable<TChild>
    {
+      //todo: The compiler can't infer TChild, so every call names both type arguments.
       Argument.NotNull(me);
 
       return me.SelectMany(obj => obj);

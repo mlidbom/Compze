@@ -7,6 +7,9 @@ namespace Compze.Internals.SystemBX.LinqBX;
 /// <summary/>
 public static partial class EnumerableBX
 {
+   //refactor: A collection expression, [typeof(A), typeof(B)], does what OfTypes does, since C# 12, and
+   //   CollectionsBX.GenericBX.EnumerableBX holds the same OfTypes again. Its callers could use one, and then
+   //   both are public, so removing them waits for Magnus's word.
    ///<summary>Returns a sequence of types matching the supplied type arguments</summary>
    public static IEnumerable<Type> OfTypes<T1>() => Create(typeof(T1));
 

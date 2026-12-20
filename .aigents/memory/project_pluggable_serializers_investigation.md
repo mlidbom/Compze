@@ -25,7 +25,7 @@ Probe (`$TEMP/stj-probe/probe.cs`, SDK 11.0.100), System.Text.Json with reflecti
   `ITaggregateTevent<ITaggregateTevent>`, so the spike has the converter for interfaces and abstract classes.
 
 **The spike (2026-11-30):** branch `spike-system-text-json`, never merged as it is; findings in
-`dev_docs/WIP/system-text-json-spike.md` there. The whole suite passes on System.Text.Json (SqliteMemory, the three
+`dev_docs/WIP/system-text-json-spike.md`, deleted on 2026-12-20 once the serializer had moved onto System.Text.Json. The whole suite passes on System.Text.Json (SqliteMemory, the three
 database servers, all three DI containers) except four id specifications, by design. What it took beyond the probe:
 defaults for constructor parameters no property matches (an added never-written property of the parameter's name),
 the BCL serialization callbacks, and the converter. Magnus will review the code. Speed (threadripper, 2026-11-30, benchmarks in Compze.Tests.Benchmarks):

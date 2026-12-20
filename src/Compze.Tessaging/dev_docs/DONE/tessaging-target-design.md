@@ -396,4 +396,3 @@ observed. The tracker is a testing device; the production-honest await is quiesc
   settled.
 - [durable-peer-topology.md](durable-peer-topology.md) — peer memory, queue-while-down, shrink, and
   decommission, as built.
-- [tessaging-WIP.md](../WIP/tessaging-WIP.md) — the hub.

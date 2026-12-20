@@ -316,7 +316,7 @@ and the specs that implicitly rode first-look-sees-all migrated to explicit awai
 
 [hosting.md](../../../../src/Compze.Hosting/dev_docs/hosting.md),
 [tevent-delivery-model.md](../../../../src/Compze.Tessaging/dev_docs/tevent-delivery-model.md), and
-[same-machine-hosting.md](../../../../src/Compze.Hosting/dev_docs/wip/same-machine-hosting.md) are rewritten
+`same-machine-hosting.md` are rewritten
 as the machinery they describe changes — never left lying — with a final coherence sweep at the end.
 
 ## Size and risk, honestly
@@ -332,4 +332,3 @@ here. Everything else is design already ⚖-settled in the target document.
 - [style-substrate-and-hosting-evaluation.md](style-substrate-and-hosting-evaluation.md) — the rationale
   and evidence; question 9's option space, now settled above.
 - [readiness-and-waiting-sends.md](readiness-and-waiting-sends.md) — phase 8's design, settled.
-- [tessaging-WIP.md](../WIP/tessaging-WIP.md) — the hub.

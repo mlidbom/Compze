@@ -4,13 +4,20 @@ using System.Text;
 
 namespace Compze.Tessaging._private.Transport;
 
+///<summary>How an attempt ended, as the receiver reports it in its response: the response code on the wire.</summary>
 enum TransportOutcome : byte
 {
+   ///<summary>The call completed: the payload is its result, or the acknowledgement of its kind, which may be empty.</summary>
    Success = 1,
+   ///<summary>The receiver certifies that the handler failed, and reports the failure's type and detail.</summary>
    HandlerFailed = 2,
+   ///<summary>The receiver had closed its admission, as it stopped, so the handler never ran.</summary>
    StoppingBeforeExecution = 3,
+   ///<summary>The call's deadline had passed when the receiver got it, so the receiver rejected it before admission and the handler never ran.</summary>
    ExpiredBeforeExecution = 4,
+   ///<summary>The receiver rejected the call before executing it, and reports the reason and detail.</summary>
    RejectedBeforeExecution = 5,
+   ///<summary>The receiver can't certify a terminal result, as when an admitted call was interrupted: the handler may or may not have run.</summary>
    OutcomeUnknown = 6,
    ///<summary>The receiver's inbox rejected an exactly-once tessage whose declared predecessor isn't the last it admitted from the<br/>
    /// sender's delivery stream, and reports its last admission (<see cref="TransportResponse.LastAdmittedSequenceNumber"/>).</summary>

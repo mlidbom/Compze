@@ -12,6 +12,7 @@ namespace Compze.StoredFormats.Specifications;
 /// what their stores hold no longer reads.</remarks>
 public class What_earlier_builds_of_Compze_stored
 {
+   //todo: Compze's internal stored tessages, such as ScheduledTeventPublication, have no samples: the public API can't build them.
    static readonly EntityId AnOrder = new(Guid.Parse("4c2f8a1e-7b3d-4e9a-8f6c-1d5b2a9e0c37"));
    static readonly EntityId ACustomer = new(Guid.Parse("9e1b7c4a-2f8d-4a6e-b3c5-7d0f1e2a8b94"));
    static readonly EntityId AProduct = new(Guid.Parse("2a6d9f3b-8c1e-4b7a-9d2f-5e8c0b3a7f16"));

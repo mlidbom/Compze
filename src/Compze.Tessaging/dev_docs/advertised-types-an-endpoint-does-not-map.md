@@ -3,7 +3,7 @@
 An endpoint's advertisement (`EndpointInformation.HandledTessageTypes`) lists every type it handles, its subscriptions to
 other endpoints' tevents included, as type ids. Until 2026-12-01 every endpoint, and every pure client, resolved every
 type id of every peer's advertisement, so each had to map every type of every endpoint it conversed with, even types it
-never sends or publishes. Since the fatal path (`fatal-failures-stop-the-endpoint.md`), failing to was fatal. Magnus
+never sends or publishes. Since the fatal path (`FatalFailures`), failing to was fatal. Magnus
 (2026-11-24) wants no design that lets routing go wrong, or tevents go undelivered, without an exception.
 
 ## The design

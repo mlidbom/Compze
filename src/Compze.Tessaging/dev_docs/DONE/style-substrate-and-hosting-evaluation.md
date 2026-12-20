@@ -86,7 +86,7 @@ Three conclusions this table forces:
   process. Only the sample and the test suite put two endpoints in one host — and the sample's "production"
   MVC host runs on the testing transport and a `TypermediaTestClient`. Production hosting's total real
   exercise is the multi-process specification (which
-  [same-machine-hosting.md](../../../../src/Compze.Hosting/dev_docs/wip/same-machine-hosting.md) itself calls
+  `same-machine-hosting.md` itself calls
   "the first production-hosting composition exercised end to end", 2026-07-15) plus Deskmancer's optional
   side channel.
 - **The consumer that matters wants the light stack**: named pipes, no database, no web stack, best-effort
@@ -540,4 +540,3 @@ Proposed, awaiting decision:
 - [durable-peer-topology.md](durable-peer-topology.md): complete and unchanged; its peer memory, lifecycle
   observation, and decommission machinery are the pieces migration step 2 moves under the one router and
   generalizes across the siblings.
-- [tessaging-WIP.md](../WIP/tessaging-WIP.md): the hub; links this document.

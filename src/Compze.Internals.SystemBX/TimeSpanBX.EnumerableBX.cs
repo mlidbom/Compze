@@ -3,6 +3,8 @@ namespace Compze.Internals.SystemBX;
 ///<summary>Methods like Sum,Min,Average etc for IEnumerable&lt;TimeSpan&gt;</summary>
 public static partial class TimeSpanBX
 {
+   //bug: Min, Max, Sum and Average go through TotalMilliseconds as a double, so they round: Min and Max may return a value no item had.
+   //   Working in ticks would fix them.
    ///<summary>Returns the smallest timespans</summary>
    public static TimeSpan Min(this IEnumerable<TimeSpan> @this) => @this.Min(currentTimeSpan => currentTimeSpan.TotalMilliseconds).Milliseconds();
 

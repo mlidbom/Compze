@@ -4,9 +4,19 @@ namespace Compze.Internals.SystemBX;
 /// <summary>A collection of extensions to work with timespans</summary>
 public static partial class TimeSpanBX
 {
-   public static TimeSpan MultiplyBy(this TimeSpan @this, double times) => TimeSpan.FromTicks((long)(@this.Ticks * times));
+   public static TimeSpan MultiplyBy(this TimeSpan @this, double times)
+   {
+      //refactor: TimeSpan's * operator with a double does this as well, since .NET Core 2.0. Its callers could use it, and then
+      //   it is public, so removing it waits for Magnus's word.
+      return TimeSpan.FromTicks((long)(@this.Ticks * times));
+   }
 
-   public static TimeSpan DivideBy(this TimeSpan @this, double divideBy) => TimeSpan.FromTicks((long)(@this.Ticks / divideBy));
+   public static TimeSpan DivideBy(this TimeSpan @this, double divideBy)
+   {
+      //refactor: TimeSpan's / operator with a double does this as well, since .NET Core 2.0. Its callers could use it, and then
+      //   it is public, so removing it waits for Magnus's word.
+      return TimeSpan.FromTicks((long)(@this.Ticks / divideBy));
+   }
 
    public static string FormatReadable(this TimeSpan? time) => time == null ? "" : time.Value.FormatReadable();
 

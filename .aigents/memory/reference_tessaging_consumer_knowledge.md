@@ -13,7 +13,7 @@ Gathered 2026-11-20 for answering the sessions tessaging-in-tooling (Claude tool
 Cloyt's UI, a .NET desktop application.
 
 - **Compze's design, current:** `src/Compze.Tessaging/dev_docs/` (tessaging.md, tevent-delivery-model.md, peers.md,
-  endpoint-declarations.md) and `src/Compze.Hosting/dev_docs/` (hosting.md, wip/same-machine-hosting.md). Since
+  endpoint-declarations.md) and `src/Compze.Hosting/dev_docs/hosting.md`, and the published `src/Compze.Tessaging/_docs/on-one-machine.md`. Since
   2026-11-24 Tessaging has public `_docs` too (`src/Compze.Tessaging/_docs`, 8 pages written from the code), on the
   branch website-and-docs until merged.
 - **compze.net is a December 2024 build:** pre-"T" names (`IEvent`, `IWrapperEvent`), reusable components unfinished.

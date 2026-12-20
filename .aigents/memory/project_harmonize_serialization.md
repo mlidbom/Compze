@@ -18,8 +18,8 @@ types serializes through Compze's serializer. The rule is `.claude/rules/02-univ
   never released, Magnus's "zero trace" constraint) and runs on the release. compze-owner-rep cleaned up the migration
   build's packages, branches and worktree, 2026-12-01.
 - **Open when this was written:** JAStudio still pinned the store at 0.1.0-alpha, its corpus move to Compze's System.Text.Json
-  serializer under way in its own repository. The design `dev_docs/WIP/consumer-types-serialize-through-compzes-serializer.md`
-  still describes the first design (collections without `$type`, ids as objects): it should be cut down to what shipped.
+  serializer under way in its own repository. The design document was deleted on 2026-12-20 with the work built: rule 016,
+  the serializer's README.md and the changelogs say what shipped.
   Two findings from Cloyt's real data were never decided: a value object whose only constructor is private can't be
   read, and Compze.Must's `DeepEqual` failed on collections behind interfaces (since 2026-12-09 plain BCL collections behind interfaces are written without `$type` again, so it may bite again).
 
