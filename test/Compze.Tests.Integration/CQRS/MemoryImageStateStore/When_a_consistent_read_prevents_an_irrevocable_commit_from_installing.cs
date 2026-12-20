@@ -25,11 +25,11 @@ public class When_a_consistent_read_prevents_an_irrevocable_commit_from_installi
    {
       if(Environment.GetEnvironmentVariable(ChildProcess) != "yes") return;
       var readStarted = IThreadGate.NewOpen(WaitTimeout.Seconds(10));
-      var holdingTheRead = IThreadGate.NewClosed(WaitTimeout.Infinite);
+      var readGate = IThreadGate.NewClosed(WaitTimeout.Infinite);
       var reading = Task.RunOnDedicatedThreadAsync(() => MemoryImage.ConsistentRead(() =>
       {
          readStarted.AwaitPassThrough();
-         holdingTheRead.AwaitPassThrough();
+         readGate.AwaitPassThrough();
          return VocabId;
       }));
       try
@@ -38,7 +38,7 @@ public class When_a_consistent_read_prevents_an_irrevocable_commit_from_installi
          RunInUnitOfWork(updater => updater.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion("kuu"));
       } finally
       {
-         holdingTheRead.Open();
+         readGate.Open();
          await reading;
       }
    }

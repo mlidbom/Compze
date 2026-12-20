@@ -99,7 +99,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
    protected static ITaggregateStoreReader GetReader(IDependencyInjectionContainer memoryImage) => memoryImage.RootResolver.Resolve<ITaggregateStoreReader>();
 
    ///<summary>How many rows the tables hold, as <paramref name="session"/> reads them.</summary>
-   protected static async Task<long> RowsIn(DbConnection session, CancellationToken cancellation)
+   protected static async Task<long> CountRowsAsync(DbConnection session, CancellationToken cancellation)
    {
       await using var command = session.CreateCommand();
       command.CommandText = "SELECT COUNT(*) FROM MemoryImageStateStoreTaggregate";
@@ -131,7 +131,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
          await base.InitializeAsyncInternal();
          _batchResult = await Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Zero, async (session, cancellation) =>
          {
-            var rows = await RowsIn(session, cancellation);
+            var rows = await CountRowsAsync(session, cancellation);
             await DeleteAllRows(session, cancellation);
             return rows;
          });
@@ -279,7 +279,7 @@ public abstract class Given_the_tables_of_a_memory_image_state_store_stored_in_t
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            var batchTask = Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Seconds(10), RowsIn);
+            var batchTask = Tables.RunHoldingTheTablesAsync(Purpose, WaitTimeout.Seconds(10), CountRowsAsync);
             await Task.Delay(TimeSpan.FromMilliseconds(300)); //The batch has begun waiting by then, far more often than not; if not, it takes the free tables later.
             await DisposeMemoryImageAsync(MemoryImage);
             await batchTask.WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "the batch waiting for the memory image to release the tables");

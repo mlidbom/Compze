@@ -21,11 +21,11 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store persisting vocabs in JSON files on a file system in memory, starting from a MemoryPack cache that is on it too, under<br/>
+///<summary>A memory image state store persisting vocabs in JSON files on an in-memory file system, starting from a MemoryPack cache that is on it too, under<br/>
 /// a folder that doesn't exist on the disk and must never come to. Each store started next is a container of its own on the same file system in<br/>
 /// memory, as the next start of an application is, and the store started before it stays open unless a specification closes it, as a process<br/>
 /// that crashed or lost its power leaves its store.</summary>
-public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache : UniversalTestBase
+public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system_starting_from_a_MemoryPack_cache : UniversalTestBase
 {
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory-cached", Guid.NewGuid().ToString("N")));
    readonly List<IDependencyInjectionContainer> _containers = [];
@@ -33,7 +33,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    readonly FakeTimeProvider _clock = new();
    IDependencyInjectionContainer _store;
 
-   protected Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache()
+   protected Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system_starting_from_a_MemoryPack_cache()
    {
       _store = StartStore(files => files.OnAFileSystemInMemory());
       _files = _store.RootResolver.Resolve<IFileSystemInMemory>();
@@ -53,7 +53,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    }
 
    ///<summary>Starts a store on the same files, leaving the store started before as it is.</summary>
-   public class when_a_second_store_reuses_the_files_and_the_clock_advances : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache
+   public class when_a_second_store_reuses_the_files_and_the_clock_advances : Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system_starting_from_a_MemoryPack_cache
    {
       string _path = null!;
 
@@ -123,7 +123,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       foreach(var container in _containers) await container.StopTheEngineAndDisposeAsync();
    }
 
-   public class after_a_unit_of_work_adds_a_vocab_and_the_store_reloads_reading_its_file : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache
+   public class after_a_unit_of_work_adds_a_vocab_and_the_store_reloads_reading_its_file : Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system_starting_from_a_MemoryPack_cache
    {
       public after_a_unit_of_work_adds_a_vocab_and_the_store_reloads_reading_its_file()
       {

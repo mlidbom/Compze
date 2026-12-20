@@ -41,14 +41,14 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_star
    /// and has it load, as an application's start does, having forgotten which vocab snapshots were read from their JSON before.</summary>
    protected async Task RestartAndLoadMemoryImageAsync()
    {
-      VocabSnapshotsReadFromJson.Forget(VocabId.Value);
+      VocabSnapshotJsonReads.ResetReadCount(VocabId.Value);
       GetStore(await RestartMemoryImageAsync()).LoadFromStorage();
    }
 
    protected string GetVocabMeaning(IDependencyInjectionContainer memoryImage) => GetReader(memoryImage).Get<CachedVocab>(VocabId).Meaning;
 
    ///<summary>How many times the memory images started since <see cref="RestartAndLoadMemoryImageAsync"/> last did read the vocab's snapshot from its JSON.</summary>
-   protected int VocabJsonReadCount => VocabSnapshotsReadFromJson.TimesReadOf(VocabId.Value);
+   protected int VocabJsonReadCount => VocabSnapshotJsonReads.GetReadCount(VocabId.Value);
 
    protected static IReadOnlyCollection<EntityId> GetCachedVocabIdsByQuestion(IDependencyInjectionContainer memoryImage, string question) =>
       [..memoryImage.RootResolver.Resolve<ITaggregateIndex<CachedVocab, string>>().Lookup(question).Select(it => it.Id)];
@@ -134,14 +134,14 @@ public class Given_a_memory_image_state_store_stored_in_the_domain_database_star
             await base.InitializeAsyncInternal();
             RunInUnitOfWork(MemoryImage, taggregates => CachedVocab.Create(taggregates, _synonymId, "kuu", "to eat", synonymOf: VocabId));
             await RestartAndLoadMemoryImageAsync();
-            VocabSnapshotsReadFromJson.Forget(_synonymId.Value);
+            VocabSnapshotJsonReads.ResetReadCount(_synonymId.Value);
             await RestartAndLoadMemoryImageAsync();
          }
 
          CachedVocab Synonym => GetReader(MemoryImage).Get<CachedVocab>(_synonymId);
 
          [PCT] public void the_last_memory_image_takes_both_vocabs_from_the_cache_reading_neither_ones_row() =>
-            (VocabJsonReadCount + VocabSnapshotsReadFromJson.TimesReadOf(_synonymId.Value)).Must().Be(0);
+            (VocabJsonReadCount + VocabSnapshotJsonReads.GetReadCount(_synonymId.Value)).Must().Be(0);
 
          [PCT] public void the_vocab_is_a_synonym_of_no_vocab() => GetReader(MemoryImage).Get<CachedVocab>(VocabId).SynonymOf.Must().BeNull();
 

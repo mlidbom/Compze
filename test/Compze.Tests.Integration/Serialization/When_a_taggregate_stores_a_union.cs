@@ -63,34 +63,34 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
 
    [XF] public async Task the_snapshot_files_hold_the_case_identity_and_value_and_another_container_restores_both()
    {
-      await Snapshots().UseThenStopTheEngineAndDisposeAsync(writer =>
+      await CreateSnapshotStore().UseThenStopTheEngineAndDisposeAsync(writer =>
       {
          BookBoth(writer);
          var files = writer.RootResolver.Resolve<ITaggregateJsonFiles>();
-         DestinationIn(files.GetPath<Delivery>(_address)).ToJsonString().Must().Be($$$"""{"$type":"{{{AddressId}}}","$value":{"Street":"High Street"}}""");
-         DestinationIn(files.GetPath<Delivery>(_depot)).ToJsonString().Must().Be($$$"""{"$type":"{{{DepotId}}}","$value":{}}""");
+         ReadDestination(files.GetPath<Delivery>(_address)).ToJsonString().Must().Be($$$"""{"$type":"{{{AddressId}}}","$value":{"Street":"High Street"}}""");
+         ReadDestination(files.GetPath<Delivery>(_depot)).ToJsonString().Must().Be($$$"""{"$type":"{{{DepotId}}}","$value":{}}""");
       });
 
-      await Snapshots().UseThenStopTheEngineAndDisposeAsync(CheckBoth);
+      await CreateSnapshotStore().UseThenStopTheEngineAndDisposeAsync(CheckBoth);
    }
 
    [XF] public async Task a_snapshot_using_the_identity_of_the_case_before_its_rename_restores_the_StreetAddress()
    {
       // The persisted contract of PostalAddress(string street), now StreetAddress with the same TypeId.
       var json = $$$"""{"Id":"{{{_address.Value}}}","ShipTo":{"$value":{"Street":"Old Road"},"$type":"{{{AddressId}}}"}}""";
-      await Snapshots().UseThenStopTheEngineAndDisposeAsync(reader =>
+      await CreateSnapshotStore().UseThenStopTheEngineAndDisposeAsync(reader =>
       {
          var read = (Delivery)reader.RootResolver.Resolve<ITaggregateJsonFiles>().TaggregateFromFileText(typeof(Delivery), json);
          ((StreetAddress)read.ShipTo.Value).Street.Must().Be("Old Road");
       });
    }
 
-   [XF] public async Task a_missing_member_or_an_invalid_case_envelope_is_refused_naming_the_snapshot_member()
+   [XF] public async Task a_missing_member_or_an_invalid_case_envelope_is_rejected_naming_the_snapshot_member()
    {
-      await Snapshots().UseThenStopTheEngineAndDisposeAsync(reader =>
+      await CreateSnapshotStore().UseThenStopTheEngineAndDisposeAsync(reader =>
       {
          var files = reader.RootResolver.Resolve<ITaggregateJsonFiles>();
-         Refuses($$$"""{"Id":"{{{_address.Value}}}"}""");
+         AssertSnapshotRejected($$$"""{"Id":"{{{_address.Value}}}"}""");
          string[] invalidEnvelopes =
          [
             "null", "{}", """{"Value":{}}""", """{"$type":42,"$value":{}}""", $$$"""{"$type":"{{{DepotId}}}"}""",
@@ -105,10 +105,10 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
             $$$"""{"$type":"{{{AddressId}}}","$value":7}""", $$$"""{"$type":"{{{AddressId}}}","$value":null}"""
          ];
          foreach(var envelope in invalidEnvelopes)
-            Refuses($$$"""{"Id":"{{{_address.Value}}}","ShipTo":{{{envelope}}}}""");
+            AssertSnapshotRejected($$$"""{"Id":"{{{_address.Value}}}","ShipTo":{{{envelope}}}}""");
          return;
 
-         void Refuses(string json) =>
+         void AssertSnapshotRejected(string json) =>
             Invoking(() => files.TaggregateFromFileText(typeof(Delivery), json)).Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
       });
    }
@@ -124,14 +124,14 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
 
    [XF] public async Task an_unwritable_snapshot_leaves_no_delivery_for_a_fresh_store()
    {
-      await Snapshots().UseThenStopTheEngineAndDisposeAsync(writer =>
+      await CreateSnapshotStore().UseThenStopTheEngineAndDisposeAsync(writer =>
          Invoking(() => writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, default)))
            .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo"));
-      await Snapshots().UseThenStopTheEngineAndDisposeAsync(reader =>
+      await CreateSnapshotStore().UseThenStopTheEngineAndDisposeAsync(reader =>
          reader.RootResolver.Resolve<ITaggregateStoreReader>().TryGet<Delivery>(_address, out _).Must().BeFalse());
    }
 
-   static JsonNode DestinationIn(string path) => JsonNode.Parse(File.ReadAllText(path))!["ShipTo"]!;
+   static JsonNode ReadDestination(string path) => JsonNode.Parse(File.ReadAllText(path))!["ShipTo"]!;
 
    void BookBoth(IDependencyInjectionContainer writer) => writer.ScopeFactory.ExecuteUnitOfWork(scope =>
    {
@@ -147,7 +147,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
       deliveries.Get<Delivery>(_depot).ShipTo.Value.Must().BeExactType<CollectAtDepot>();
    }
 
-   IDependencyInjectionContainer Snapshots()
+   IDependencyInjectionContainer CreateSnapshotStore()
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
       builder.Registrar.RequireIntegrationTestTypeMappings().LocalTessagingEngine(_ => {}).MemoryImageStateStore(store => store.Taggregate(dependencies => new Delivery(dependencies))

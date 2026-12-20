@@ -26,7 +26,7 @@ public class When_a_new_memory_image_loads_while_the_database_is_finishing_a_wri
       var reading = Task.RunOnDedicatedThreadAsync(() => GetReader(successor).TryGet<StoredVocab>(VocabId, out _));
       try
       {
-         await WaitForTheDatabaseToBlockTheReader(command, reading);
+         await AwaitBlockedReaderAsync(command, reading);
       }
       finally
       {
@@ -37,9 +37,9 @@ public class When_a_new_memory_image_loads_while_the_database_is_finishing_a_wri
 
    ///<summary>Releases the writer only once the database confirms a reader is waiting for it. If the read already finished,
    /// the assertion observes which version it returned.</summary>
-   static async Task WaitForTheDatabaseToBlockTheReader(DbCommand writersCommand, Task reading)
+   static async Task AwaitBlockedReaderAsync(DbCommand writerCommand, Task reading)
    {
-      writersCommand.CommandText = TestEnv.SqlLayer switch
+      writerCommand.CommandText = TestEnv.SqlLayer switch
       {
          SqlLayer.PgSql => "SELECT COUNT(*) FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))",
          SqlLayer.MsSql => "SELECT COUNT(*) FROM sys.dm_exec_requests WHERE blocking_session_id = @@SPID",
@@ -51,7 +51,7 @@ public class When_a_new_memory_image_loads_while_the_database_is_finishing_a_wri
          _ => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
       using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-      while(!reading.IsCompleted && Convert.ToInt64(await writersCommand.ExecuteScalarAsync(deadline.Token), CultureInfo.InvariantCulture) == 0)
+      while(!reading.IsCompleted && Convert.ToInt64(await writerCommand.ExecuteScalarAsync(deadline.Token), CultureInfo.InvariantCulture) == 0)
          await Task.Delay(TimeSpan.FromMilliseconds(20), deadline.Token);
    }
 }

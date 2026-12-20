@@ -24,7 +24,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store with its storage in JSON files on a file system in memory, whose files hold one vocab, "taberu", and one sentence, when the container is<br/>
+///<summary>A memory image state store with its storage in JSON files on an in-memory file system, whose files hold one vocab, "taberu", and one sentence, when the container is<br/>
 /// built. The files' folder is given by a service of the container. Another program's changes to the files are files written or<br/>
 /// deleted behind the store's back, through <see cref="IFileSystemInMemory"/>. A sentence's snapshot type has no Equals of its<br/>
 /// own, which a reload doesn't need.</summary>
@@ -57,7 +57,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       WriteSentenceFile("taberu yo");
    }
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
+   void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    ITaggregateStoreReader Reader => _container.RootResolver.Resolve<ITaggregateStoreReader>();
@@ -166,7 +166,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       IReadOnlyList<EntityId> _vocabIdsInsideUnitOfWork = [];
 
       public when_a_unit_of_work_that_added_a_new_vocab_and_deleted_the_stored_one_retrieves_every_vocab() =>
-         InUnitOfWork(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
             StoredVocab.Create(taggregates, _newVocabId, "kuu");
             taggregates.GetForUpdate<StoredVocab>(VocabId).Delete();
@@ -185,7 +185,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       {
          _ = CommittedVocab;
          WriteSentenceFile("taberu ne");
-         InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine"));
+         RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine"));
       }
 
       [PCT] public void the_vocabs_file_holds_the_new_meaning() => StoredVocabs.Select(it => it.Meaning).Must().SequenceEqual(["to dine"]);
@@ -207,14 +207,14 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
    public class after_a_unit_of_work_adds_a_new_vocab : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      public after_a_unit_of_work_adds_a_new_vocab() => InUnitOfWork(taggregates => StoredVocab.Create(taggregates, new EntityId(Guid.NewGuid()), "kuu"));
+      public after_a_unit_of_work_adds_a_new_vocab() => RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, new EntityId(Guid.NewGuid()), "kuu"));
 
       [PCT] public void the_vocab_files_hold_both_vocabs() => StoredVocabs.Select(it => it.Question).Order().Must().SequenceEqual(["kuu", "taberu"]);
    }
 
    public class after_a_unit_of_work_deletes_the_vocab : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
-      public after_a_unit_of_work_deletes_the_vocab() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
+      public after_a_unit_of_work_deletes_the_vocab() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
 
       [PCT] public void no_vocab_file_is_left() => StoredVocabs.Must().BeEmpty();
       [PCT] public void the_sentences_file_alone_is_left() => SortedPaths.Must().SequenceEqual([SentenceFile]);
@@ -225,7 +225,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       readonly EntityId _newVocabId = new(Guid.NewGuid());
 
       public after_a_unit_of_work_adds_a_new_vocab_and_deletes_it() =>
-         InUnitOfWork(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
             var vocab = StoredVocab.Create(taggregates, _newVocabId, "kuu");
             vocab.Delete();
@@ -244,7 +244,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       {
          _ = CommittedVocab;
          WriteVocabFile(VocabId, "taberu", "to eat, rudely");
-         InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId));
+         RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId));
       }
 
       [PCT] public void the_store_wrote_nothing_so_the_vocabs_file_holds_what_the_other_program_wrote() => StoredVocabs.Select(it => it.Meaning).Must().SequenceEqual(["to eat, rudely"]);
@@ -253,7 +253,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
    public class when_another_participant_of_the_transaction_rolls_it_back_after_the_store_has_prepared : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
       public when_another_participant_of_the_transaction_rolls_it_back_after_the_store_has_prepared() =>
-         Invoking(() => InUnitOfWork(taggregates =>
+         Invoking(() => RunInUnitOfWork(taggregates =>
                  {
                     taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine");
                     Transaction.Current!.EnlistVolatile(new RollbackParticipant(), EnlistmentOptions.None);
@@ -401,7 +401,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          //The unit of work records, as the last thing it does before it commits, whether the write has returned: a write that
          //waits for it can't have. Whether its task has completed when the write returns cannot prove this because the write may return between
          //the unit of work leaving the store and its task being marked completed.
-         var unitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
+         var unitOfWork = Task.RunOnDedicatedThreadAsync(() => RunInUnitOfWork(taggregates =>
          {
             var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
             _vocabLockAcquired.Set();
@@ -423,7 +423,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
    public class when_a_unit_of_work_that_changed_the_vocab_has_the_store_write_every_taggregate_anew : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
       [PCT] public void it_is_rejected() =>
-         Invoking(() => InUnitOfWork(taggregates =>
+         Invoking(() => RunInUnitOfWork(taggregates =>
          {
             taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine");
             MemoryImageStateStore.WriteAllToStorage();
@@ -454,7 +454,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         var unitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
+         var unitOfWork = Task.RunOnDedicatedThreadAsync(() => RunInUnitOfWork(taggregates =>
          {
             var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
             _vocabLockAcquired.Set();
@@ -497,7 +497,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          AssertWaitEndsWithTransactionAsync(waitForRelease => MemoryImageStateStore.LoadFromStorage(waitForRelease),
                                          taggregates => taggregates.GetForUpdateAsync<StoredVocab>(VocabId), "reload");
 
-      void HoldVocabLock(Action waitForRelease) => InUnitOfWork(taggregates =>
+      void HoldVocabLock(Action waitForRelease) => RunInUnitOfWork(taggregates =>
       {
          taggregates.GetForUpdate<StoredVocab>(VocabId);
          waitForRelease();
@@ -553,7 +553,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
          MemoryImageStateStore.LoadFromStorage(() =>
          {
             WriteVocabFile(VocabId, "kuu", "to eat, rudely");
-            unitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine")));
+            unitOfWork = Task.RunOnDedicatedThreadAsync(() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine")));
             //refactor: Synchronize with the unit of work. A delay cannot guarantee that it starts during the reload.
             Thread.Sleep(200);
          });
@@ -584,7 +584,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
 
       public class and_a_unit_of_work_then_changes_the_vocab : when_the_change_before_a_reload_throws
       {
-         public and_a_unit_of_work_then_changes_the_vocab() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine"));
+         public and_a_unit_of_work_then_changes_the_vocab() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine"));
 
          [PCT] public void the_reader_gets_the_change() => CommittedVocab.Meaning.Must().Be("to dine");
       }
@@ -593,7 +593,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sen
    public class when_a_unit_of_work_that_changed_the_vocab_reloads_the_store : Given_a_memory_image_state_store_whose_files_hold_a_vocab_and_a_sentence
    {
       [PCT] public void the_reload_throws() =>
-         Invoking(() => InUnitOfWork(taggregates =>
+         Invoking(() => RunInUnitOfWork(taggregates =>
          {
             taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to dine");
             MemoryImageStateStore.LoadFromStorage();

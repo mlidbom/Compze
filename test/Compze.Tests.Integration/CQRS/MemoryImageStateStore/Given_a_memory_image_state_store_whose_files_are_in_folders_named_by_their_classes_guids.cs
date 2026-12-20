@@ -19,7 +19,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store persisting vocabs, sentences and tagged notes in JSON files on a file system in memory: the vocabs in the<br/>
+///<summary>A memory image state store persisting vocabs, sentences and tagged notes in JSON files on an in-memory file system: the vocabs in the<br/>
 /// folder named by the GUID the type map maps their class to, declared with no name, the sentences in "sentences", and the tagged notes<br/>
 /// as each nested class declares.</summary>
 public abstract class Given_a_memory_image_state_store_whose_files_are_in_folders_named_by_their_classes_guids : UniversalTestBase
@@ -53,7 +53,7 @@ public abstract class Given_a_memory_image_state_store_whose_files_are_in_folder
 
    IFileSystemInMemory Files => _store.RootResolver.Resolve<IFileSystemInMemory>();
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
+   void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    protected override async Task DisposeAsyncInternal() => await _store.StopTheEngineAndDisposeAsync();
@@ -63,7 +63,7 @@ public abstract class Given_a_memory_image_state_store_whose_files_are_in_folder
    {
       public whose_tagged_notes_are_in_a_folder_named_for_them_after_a_unit_of_work_adds_a_vocab_and_a_sentence()
          : base(files => files.FolderOf<StoredTaggedNote>("tagged-notes")) =>
-         InUnitOfWork(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
             StoredVocab.Create(taggregates, VocabId, "taberu");
             StoredSentence.Create(taggregates, SentenceId, "pan wo taberu");

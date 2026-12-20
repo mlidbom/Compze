@@ -74,10 +74,10 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
    static void DeclareFiles(TaggregateFilesBuilder files) => files.FolderOf<StoredVocab>("vocab")
                                                           .FolderOf<StoredSentence>("sentences");
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
+   void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       Store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
-   void AddVocab(string question) => InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, question));
+   void AddVocab(string question) => RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, question));
 
    ///<summary>Every file under the vocab folder, at any depth, as paths relative to it.</summary>
    IReadOnlyList<string> VocabFiles => VocabFolder.Exists ? [..Directory.EnumerateFiles(VocabFolder.FullName, "*", SearchOption.AllDirectories).Select(it => Path.GetRelativePath(VocabFolder.FullName, it))] : [];
@@ -141,7 +141,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
 
       public class and_a_unit_of_work_changes_its_meaning : after_a_unit_of_work_adds_a_vocab
       {
-         public and_a_unit_of_work_changes_its_meaning() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
+         public and_a_unit_of_work_changes_its_meaning() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
 
          [PCT] public void the_file_holds_the_new_meaning() => File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabJson(VocabId, "taberu", "to eat"));
 
@@ -177,7 +177,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
 
       public class and_a_unit_of_work_deletes_it : after_a_unit_of_work_adds_a_vocab
       {
-         public and_a_unit_of_work_deletes_it() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
+         public and_a_unit_of_work_deletes_it() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
 
          [PCT] public void its_file_is_gone() => File.Exists(DefaultVocabPath).Must().BeFalse();
 
@@ -191,7 +191,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
       public class and_a_unit_of_work_changing_it_rolls_back_after_the_store_has_prepared_its_write : after_a_unit_of_work_adds_a_vocab
       {
          public and_a_unit_of_work_changing_it_rolls_back_after_the_store_has_prepared_its_write() =>
-            Invoking(() => InUnitOfWork(taggregates =>
+            Invoking(() => RunInUnitOfWork(taggregates =>
                     {
                        taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat");
                        Transaction.Current!.EnlistVolatile(new RollbackParticipant(), EnlistmentOptions.None);
@@ -215,7 +215,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
             if(!OnUnix) return;
             Directory.Delete(MetadataFolder, recursive: true);
             File.WriteAllText(MetadataFolder, "");
-            _exception = Invoking(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))
+            _exception = Invoking(() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))
                         .Must().Throw<TransactionAbortedException>().Which;
          }
 
@@ -236,7 +236,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
          readonly Exception _exception;
 
          public and_a_unit_of_work_changing_it_holds_another_durable_participant_as_a_SQL_Server_connection_would_be() =>
-            _exception = Invoking(() => InUnitOfWork(taggregates =>
+            _exception = Invoking(() => RunInUnitOfWork(taggregates =>
                          {
                             Transaction.Current!.EnlistDurable(Guid.NewGuid(), new DurableDatabaseParticipant(), EnlistmentOptions.None);
                             taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat");
@@ -266,7 +266,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
          public and_a_unit_of_work_changing_it_fails_to_write_its_journal()
          {
             if(!OnUnix) return;
-            _exception = Invoking(() => InUnitOfWork(taggregates =>
+            _exception = Invoking(() => RunInUnitOfWork(taggregates =>
                          {
                             taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat");
                             Transaction.Current!.EnlistVolatile(new FolderReplacementParticipant(MetadataFolder), EnlistmentOptions.None);
@@ -287,7 +287,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
          public void once_the_file_is_gone_a_unit_of_work_changing_it_commits()
          {
             File.Delete(MetadataFolder);
-            InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to drink"));
+            RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to drink"));
             File.ReadAllText(DefaultVocabPath).Must().Be(GetExpectedVocabJson(VocabId, "taberu", "to drink"));
          }
       }

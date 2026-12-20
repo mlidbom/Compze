@@ -21,14 +21,14 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store persisting vocabs and sentences in JSON files on a file system in memory, under a folder that doesn't exist on the disk and<br/>
+///<summary>A memory image state store persisting vocabs and sentences in JSON files on an in-memory file system, under a folder that doesn't exist on the disk and<br/>
 /// must never come to: vocabs in "vocab", sentences in "sentences", each in the default layout.</summary>
-public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory : UniversalTestBase
+public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system : UniversalTestBase
 {
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory", Guid.NewGuid().ToString("N")));
    readonly IDependencyInjectionContainer _store;
 
-   protected Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory(Action<MemoryImageStateStoreBuilder>? declareIndexes = null)
+   protected Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system(Action<MemoryImageStateStoreBuilder>? declareIndexes = null)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.MemoryImageStateStore(store =>
@@ -57,19 +57,19 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    ChangesFoundInStorage Reload() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
+   void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    static string GetExpectedVocabJson(EntityId id, string question, string meaning) => SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(id, question, meaning));
 
    protected override async Task DisposeAsyncInternal() => await _store.StopTheEngineAndDisposeAsync();
 
-   public class when_a_reload_cannot_file_a_vocab_in_its_second_index() : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory(
+   public class when_a_reload_cannot_file_a_vocab_in_its_second_index() : Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system(
       store => store.Index<StoredVocab, string>(it => [it.Question]).Index<StoredVocab, char>(it => [it.Question[0]]))
    {
       [PCT] public void a_consistent_read_still_sees_the_previous_vocab_and_both_previous_indexes()
       {
-         InUnitOfWork(updater => StoredVocab.Create(updater, VocabId, "taberu"));
+         RunInUnitOfWork(updater => StoredVocab.Create(updater, VocabId, "taberu"));
          Files.WriteAllText(VocabFile, GetExpectedVocabJson(VocabId, "", ""));
          Invoking(() => Reload()).Must().Throw<IndexOutOfRangeException>();
 
@@ -81,9 +81,9 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
       }
    }
 
-   public class after_a_unit_of_work_adds_a_vocab : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory
+   public class after_a_unit_of_work_adds_a_vocab : Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system
    {
-      public after_a_unit_of_work_adds_a_vocab() => InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+      public after_a_unit_of_work_adds_a_vocab() => RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
       [PCT] public void the_files_are_the_vocabs_file_alone_in_the_default_layout() => WrittenFilePaths.Must().SequenceEqual([VocabFile]);
 
@@ -162,13 +162,13 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
       public class and_a_unit_of_work_deletes_it : after_a_unit_of_work_adds_a_vocab
       {
-         public and_a_unit_of_work_deletes_it() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
+         public and_a_unit_of_work_deletes_it() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
 
          [PCT] public void there_are_no_files() => WrittenFilePaths.Must().BeEmpty();
       }
    }
 
-   public class whose_files_hold_a_vocab_written_before_the_stores_first_use_which_then_gets_it : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory
+   public class whose_files_hold_a_vocab_written_before_the_stores_first_use_which_then_gets_it : Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system
    {
       readonly StoredVocab _loadedVocab;
 
@@ -185,7 +185,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    ///<summary>A power loss or a system crash came as a commit adding a vocab had written its temporary file and its journal: the journal's<br/>
    /// rename reached the disk, and its text didn't, so it holds as many zero bytes as it was long, as such a loss can leave a file.</summary>
-   public class when_a_power_loss_tore_the_journal_of_a_commit : Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory
+   public class when_a_power_loss_tore_the_journal_of_a_commit : Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system
    {
       readonly InvalidOperationException _failure;
 

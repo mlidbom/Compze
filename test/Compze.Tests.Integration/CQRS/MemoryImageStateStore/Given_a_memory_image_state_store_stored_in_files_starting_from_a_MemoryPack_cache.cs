@@ -77,7 +77,7 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
       }
    }
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
+   void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       Store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    ///<summary>Changes the vocab's meaning in its file behind the store, as another program could, to text of the same length.</summary>
@@ -100,7 +100,7 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
       {
          await base.InitializeAsyncInternal();
          await StartStoreAsync();
-         InUnitOfWork(taggregates => CachedVocab.Create(taggregates, VocabId, "taberu", "to eat"));
+         RunInUnitOfWork(taggregates => CachedVocab.Create(taggregates, VocabId, "taberu", "to eat"));
          await StartStoreAsync();
       }
 
@@ -140,7 +140,7 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            InUnitOfWork(taggregates => CachedVocab.Create(taggregates, _otherVocabId, "nomu", "to drink"));
+            RunInUnitOfWork(taggregates => CachedVocab.Create(taggregates, _otherVocabId, "nomu", "to drink"));
             await StartStoreAsync();
          }
 
@@ -152,7 +152,7 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            InUnitOfWork(taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).Delete());
+            RunInUnitOfWork(taggregates => taggregates.GetForUpdate<CachedVocab>(VocabId).Delete());
             await StartStoreAsync();
          }
 
@@ -186,19 +186,19 @@ public class Given_a_memory_image_state_store_stored_in_files_starting_from_a_Me
       {
          await base.InitializeAsyncInternal();
          await StartStoreAsync();
-         InUnitOfWork(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
             CachedVocab.Create(taggregates, VocabId, "taberu", "to eat", examples: _examples, deckIds: _deckIds);
             CachedVocab.Create(taggregates, _synonymId, "kuu", "to eat", synonymOf: VocabId, deckIds: []);
          });
          await StartStoreAsync();
-         VocabSnapshotsReadFromJson.Forget(VocabId.Value);
-         VocabSnapshotsReadFromJson.Forget(_synonymId.Value);
+         VocabSnapshotJsonReads.ResetReadCount(VocabId.Value);
+         VocabSnapshotJsonReads.ResetReadCount(_synonymId.Value);
          await StartStoreAsync();
       }
 
       [PCT] public void the_last_store_takes_both_vocabs_from_the_cache_reading_neither_ones_file() =>
-         (VocabSnapshotsReadFromJson.TimesReadOf(VocabId.Value) + VocabSnapshotsReadFromJson.TimesReadOf(_synonymId.Value)).Must().Be(0);
+         (VocabSnapshotJsonReads.GetReadCount(VocabId.Value) + VocabSnapshotJsonReads.GetReadCount(_synonymId.Value)).Must().Be(0);
 
       [PCT] public void the_vocab_has_its_id() => Reader.Get<CachedVocab>(VocabId).Id.Must().Be(VocabId);
 

@@ -25,8 +25,8 @@ namespace Compze.Tests.Integration.Serialization;
 /// folder, as each start of an application is.</summary>
 public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_piles_up_books : UniversalTestBase
 {
-   static readonly string[] TitlesFromTheBottomUp = ["Dune", "Emma", "Ulysses"];
-   static readonly string[] TitlesFromTheTopDown = ["Ulysses", "Emma", "Dune"];
+   static readonly string[] BottomUpTitles = ["Dune", "Emma", "Ulysses"];
+   static readonly string[] TopDownTitles = ["Ulysses", "Emma", "Dune"];
 
    readonly TemporaryDirectory _folder = new();
    readonly EntityId _pileId = EntityId.New();
@@ -34,16 +34,16 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
 
    public Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_work_piles_up_books()
    {
-      _store = StartAStore();
-      _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => BookPile.PileUp(unitOfWork.Resolve<ITaggregateStoreUpdater>(), _pileId, TitlesFromTheBottomUp));
+      _store = StartStore();
+      _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => BookPile.PileUp(unitOfWork.Resolve<ITaggregateStoreUpdater>(), _pileId, BottomUpTitles));
    }
 
    ///<summary>The pile's file: &lt;first two hex digits of the id&gt;/&lt;id&gt;.json under the piles folder.</summary>
-   string ThePilesFile => Path.Combine(_folder.Directory.FullName, "piles", _pileId.Value.ToString("N")[..2], $"{_pileId.Value}.json");
+   string PileFile => Path.Combine(_folder.Directory.FullName, "piles", _pileId.Value.ToString("N")[..2], $"{_pileId.Value}.json");
 
-   PiledTitles TheTitles => _store.RootResolver.Resolve<ITaggregateStoreReader>().Get<BookPile>(_pileId).Titles;
+   PiledTitles PileTitles => _store.RootResolver.Resolve<ITaggregateStoreReader>().Get<BookPile>(_pileId).Titles;
 
-   IDependencyInjectionContainer StartAStore()
+   IDependencyInjectionContainer StartStore()
    {
       var builder = DIContainer.Microsoft.CreateTestingContainerBuilder();
       builder.Registrar.RequireIntegrationTestTypeMappings()
@@ -60,7 +60,7 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
    }
 
    [XF] public void the_piles_file_holds_each_collection_as_the_json_array_of_its_items_in_the_order_it_enumerates_them_so_each_stack_top_first() =>
-      File.ReadAllText(ThePilesFile).Must().Be($$"""
+      File.ReadAllText(PileFile).Must().Be($$"""
                                                  {
                                                    "Id": "{{_pileId.Value}}",
                                                    "Titles": {
@@ -162,41 +162,41 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
       {
          await base.InitializeAsyncInternal();
          await _store.StopTheEngineAndDisposeAsync();
-         _store = StartAStore();
+         _store = StartStore();
       }
 
       [XF] public void the_titles_in_a_ReadOnlyCollection_read_back_as_a_ReadOnlyCollection_of_them_from_the_bottom_up() =>
-         TheTitles.InAReadOnlyCollection.Must().SequenceEqual(TitlesFromTheBottomUp);
+         PileTitles.InAReadOnlyCollection.Must().SequenceEqual(BottomUpTitles);
 
       [XF] public void the_titles_in_a_ReadOnlyCollection_declared_as_an_IReadOnlyList_read_back_as_a_ReadOnlyCollection_of_them_from_the_bottom_up() =>
-         TheTitles.InAReadOnlyCollectionDeclaredAsAnIReadOnlyList.Must().Satisfy(it => it is ReadOnlyCollection<string> and ["Dune", "Emma", "Ulysses"]);
+         PileTitles.InAReadOnlyCollectionDeclaredAsAnIReadOnlyList.Must().Satisfy(it => it is ReadOnlyCollection<string> and ["Dune", "Emma", "Ulysses"]);
 
       [XF] public void the_novels_in_a_ReadOnlyCollection_of_books_read_back_as_novels_from_the_bottom_up() =>
-         TheTitles.AsNovelsInAReadOnlyCollectionOfBooks.Must().Satisfy(it => it is [Novel { Title: "Dune" }, Novel { Title: "Emma" }, Novel { Title: "Ulysses" }]);
+         PileTitles.AsNovelsInAReadOnlyCollectionOfBooks.Must().Satisfy(it => it is [Novel { Title: "Dune" }, Novel { Title: "Emma" }, Novel { Title: "Ulysses" }]);
 
       [XF] public void the_titles_in_a_ReadOnlyObservableCollection_read_back_as_a_ReadOnlyObservableCollection_of_them_from_the_bottom_up() =>
-         TheTitles.InAReadOnlyObservableCollection.Must().SequenceEqual(TitlesFromTheBottomUp);
+         PileTitles.InAReadOnlyObservableCollection.Must().SequenceEqual(BottomUpTitles);
 
       [XF] public void the_titles_in_a_ReadOnlySet_read_back_as_a_ReadOnlySet_of_them() =>
-         TheTitles.InAReadOnlySet.Must().Satisfy(it => it.SetEquals(TitlesFromTheBottomUp));
+         PileTitles.InAReadOnlySet.Must().Satisfy(it => it.SetEquals(BottomUpTitles));
 
       [XF] public void the_positions_in_a_ReadOnlyDictionary_read_back_as_a_ReadOnlyDictionary_of_them() =>
-         TheTitles.PositionsFromTheBottomInAReadOnlyDictionary.Must().Satisfy(it => it is { Count: 3 } && it["Dune"] == 0 && it["Emma"] == 1 && it["Ulysses"] == 2);
+         PileTitles.PositionsFromTheBottomInAReadOnlyDictionary.Must().Satisfy(it => it is { Count: 3 } && it["Dune"] == 0 && it["Emma"] == 1 && it["Ulysses"] == 2);
 
       [XF] public void the_positions_in_a_ReadOnlyDictionary_declared_as_an_IReadOnlyDictionary_read_back_as_a_ReadOnlyDictionary_of_them() =>
-         TheTitles.PositionsFromTheBottomInAReadOnlyDictionaryDeclaredAsAnIReadOnlyDictionary
+         PileTitles.PositionsFromTheBottomInAReadOnlyDictionaryDeclaredAsAnIReadOnlyDictionary
                   .Must().Satisfy(it => it is ReadOnlyDictionary<string, int> { Count: 3 } && it["Dune"] == 0 && it["Emma"] == 1 && it["Ulysses"] == 2);
 
       [XF] public void the_titles_in_a_ConcurrentBag_read_back_as_a_ConcurrentBag_of_them() =>
-         TheTitles.InAConcurrentBag.Must().Satisfy(it => it.Count == 3 && it.ToHashSet().SetEquals(TitlesFromTheBottomUp));
+         PileTitles.InAConcurrentBag.Must().Satisfy(it => it.Count == 3 && it.ToHashSet().SetEquals(BottomUpTitles));
 
       [XF] public void the_titles_in_a_Stack_read_back_as_a_Stack_with_the_title_piled_last_on_top() =>
-         TheTitles.InAStack.Must().SequenceEqual(TitlesFromTheTopDown);
+         PileTitles.InAStack.Must().SequenceEqual(TopDownTitles);
 
       [XF] public void the_titles_in_an_ImmutableStack_read_back_as_an_ImmutableStack_with_the_title_piled_last_on_top() =>
-         TheTitles.InAnImmutableStack.Must().SequenceEqual(TitlesFromTheTopDown);
+         PileTitles.InAnImmutableStack.Must().SequenceEqual(TopDownTitles);
 
       [XF] public void the_titles_in_a_ConcurrentStack_read_back_as_a_ConcurrentStack_with_the_title_piled_last_on_top() =>
-         TheTitles.InAConcurrentStack.Must().SequenceEqual(TitlesFromTheTopDown);
+         PileTitles.InAConcurrentStack.Must().SequenceEqual(TopDownTitles);
    }
 }

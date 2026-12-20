@@ -21,7 +21,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store persisting 2,500 vocabs in JSON files on a file system in memory, starting from a MemoryPack cache: more vocabs<br/>
+///<summary>A memory image state store persisting 2,500 vocabs in JSON files on an in-memory file system, starting from a MemoryPack cache: more vocabs<br/>
 /// than a loading thread takes at a time, and than one part of the cache holds. A unit of work added them, each with a meaning of its own. Each<br/>
 /// vocab's restore reports to the container's <see cref="RecordedThreads"/> the thread it runs on. Two indexes file them: one by the keys each<br/>
 /// meaning gives, <see cref="GetMeaningKeys"/>, whose key function reports to <see cref="_keyFunctionThreads"/> the thread it runs on, and one<br/>
@@ -77,7 +77,7 @@ public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocab
    IReadOnlyList<string> GetExpectedMeaningsById(int? changedIndex = null, string? changedMeaning = null) =>
       [.._vocabIds.Select((id, index) => $"{id.Value}: {(index == changedIndex ? changedMeaning : $"meaning {index}")}").Order(StringComparer.Ordinal)];
 
-   const string EveryVocab = "every vocab";
+   const string SharedVocabKey = "every vocab";
    const string InvalidIndexMeaning = "a meaning the key function throws for";
 
    ///<summary>The keys the index by meaning files a vocab of <paramref name="meaning"/> under: the meaning, the meanings that end in the same<br/>
@@ -85,7 +85,7 @@ public class Given_a_memory_image_state_store_stored_in_files_holding_2500_vocab
    static IReadOnlyList<string> GetMeaningKeys(string meaning) =>
       meaning == InvalidIndexMeaning
          ? throw new InvalidOperationException($"The key function throws for \"{meaning}\".")
-         : [meaning, $"meanings ending in {meaning[^1]}", EveryVocab];
+         : [meaning, $"meanings ending in {meaning[^1]}", SharedVocabKey];
 
    ITaggregateIndex<ThreadRecordingVocab, string> ByMeaning => _store.RootResolver.Resolve<ITaggregateIndex<ThreadRecordingVocab, string>>();
 

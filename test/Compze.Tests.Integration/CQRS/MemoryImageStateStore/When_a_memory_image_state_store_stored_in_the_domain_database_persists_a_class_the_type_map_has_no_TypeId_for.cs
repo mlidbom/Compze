@@ -20,7 +20,7 @@ public class When_a_memory_image_state_store_stored_in_the_domain_database_persi
    const string DomainDatabase = "memory-image-state-store-keeping-an-unmapped-class";
 
    readonly IDependencyInjectionContainer _container;
-   readonly Exception _theFirstLoadsFailure;
+   readonly Exception _initialLoadFailure;
 
    public When_a_memory_image_state_store_stored_in_the_domain_database_persists_a_class_the_type_map_has_no_TypeId_for()
    {
@@ -31,14 +31,14 @@ public class When_a_memory_image_state_store_stored_in_the_domain_database_persi
                                                            .StoreInDomainDatabase());
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
-      _theFirstLoadsFailure = Invoking(() => _container.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage()).Must().Throw<Exception>().Which;
+      _initialLoadFailure = Invoking(() => _container.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage()).Must().Throw<Exception>().Which;
    }
 
-   [PCT] public void the_first_load_fails_naming_the_tagged_note_class() => TheFailuresMessage.Must().Contain(typeof(StoredTaggedNote).FullName!);
-   [PCT] public void the_failure_says_to_map_the_class() => TheFailuresMessage.Must().Contain($"map.Map<{nameof(StoredTaggedNote)}>");
-   [PCT] public void the_failure_doesnt_name_the_vocab_class() => TheFailuresMessage.Must().NotContain(typeof(StoredVocab).FullName!);
+   [PCT] public void the_first_load_fails_naming_the_tagged_note_class() => FailureMessage.Must().Contain(typeof(StoredTaggedNote).FullName!);
+   [PCT] public void the_failure_says_to_map_the_class() => FailureMessage.Must().Contain($"map.Map<{nameof(StoredTaggedNote)}>");
+   [PCT] public void the_failure_doesnt_name_the_vocab_class() => FailureMessage.Must().NotContain(typeof(StoredVocab).FullName!);
 
-   string TheFailuresMessage => _theFirstLoadsFailure.GetBaseException().Message;
+   string FailureMessage => _initialLoadFailure.GetBaseException().Message;
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 }

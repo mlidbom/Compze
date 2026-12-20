@@ -53,7 +53,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       _container = builder.Build();
    }
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
+   void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    ITaggregateStoreReader Reader => Container.RootResolver.Resolve<ITaggregateStoreReader>();
@@ -88,7 +88,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          Compose(participation: handle => handle.ForTevent((IStoredVocabTevent.Created it) => ParticipationLog.Enqueue($"created {it.Question}, add had returned: {_hasAddReturned}")),
                  observation: observe => observe.ForTevent((IStoredVocabTevent.Created it) => ObservationLog.Enqueue($"created {it.Question}")));
 
-         InUnitOfWork(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
             StoredVocab.Create(taggregates, VocabId, "taberu");
             _hasAddReturned = true;
@@ -109,7 +109,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public after_a_tevent_is_published_on_the_instance_the_reader_gets_of_an_added_vocab()
       {
          Compose();
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
          _thrown = Invoking(() => GetCommittedVocab(VocabId).ChangeMeaning("to eat")).Must().Throw<Exception>().Which;
       }
 
@@ -129,7 +129,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       {
          Compose(participation: handle => handle.ForTevent((IStoredVocabTevent.MeaningChanged it, ITaggregateStoreUpdater taggregates) =>
             ParticipationLog.Enqueue($"{it.Meaning}; both domain calls had returned: {_haveBothDomainCallsReturned}; the copy's meaning: {taggregates.GetForUpdate<StoredVocab>(VocabId).Meaning}")));
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
          _previousCommittedInstance = GetCommittedVocab(VocabId);
 
          string inside = "", outside = "";
@@ -165,9 +165,9 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public after_a_unit_of_work_gets_a_vocab_for_update_and_changes_nothing()
       {
          Compose();
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
          _previousCommittedInstance = GetCommittedVocab(VocabId);
-         InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId));
+         RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId));
       }
 
       [PCT] public void the_reader_gets_the_instance_committed_before() => ReferenceEquals(GetCommittedVocab(VocabId), _previousCommittedInstance).Must().BeTrue();
@@ -180,9 +180,9 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          await base.InitializeAsyncInternal();
          Compose(participation: handle => handle.ForTevent((IStoredVocabTevent.MeaningChanged it) => ParticipationLog.Enqueue(it.Meaning)),
                  observation: observe => observe.ForTevent((IStoredVocabTevent.MeaningChanged it) => ObservationLog.Enqueue(it.Meaning)));
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
-         Invoking(() => InUnitOfWork(taggregates =>
+         Invoking(() => RunInUnitOfWork(taggregates =>
                  {
                     taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat");
                     throw new InvalidOperationException("The unit of work fails.");
@@ -208,13 +208,13 @@ public class Given_a_memory_image_state_store : UniversalTestBase
                     if(it.TaggregateId == VocabId) taggregates.GetForUpdate<StoredVocab>(_followingVocabId).ChangeMeaning($"follows: {it.Meaning}");
                  }),
                  observation: observe => observe.ForTevent((IStoredVocabTevent.MeaningChanged it) => ObservationLog.Enqueue(it.Meaning)));
-         InUnitOfWork(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
             StoredVocab.Create(taggregates, VocabId, "taberu");
             StoredVocab.Create(taggregates, _followingVocabId, "kuu");
          });
 
-         InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
+         RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat"));
          await AwaitObserversAsync();
       }
 
@@ -234,9 +234,9 @@ public class Given_a_memory_image_state_store : UniversalTestBase
                                           })
                                          .ForTevent((IStoredVocabTevent.MeaningChanged it) => ParticipationLog.Enqueue(it.Meaning)),
                  observation: observe => observe.ForTevent((IStoredVocabTevent.MeaningChanged it) => ObservationLog.Enqueue(it.Meaning)));
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
-         InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("  to eat  "));
+         RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("  to eat  "));
          await AwaitObserversAsync();
       }
 
@@ -252,15 +252,15 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public after_code_catches_the_exception_of_a_failing_publish_and_completes_the_unit_of_work()
       {
          Compose();
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
-         _exception = Invoking(() => InUnitOfWork(taggregates =>
+         _exception = Invoking(() => RunInUnitOfWork(taggregates =>
                                 {
                                    var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
                                    vocab.ChangeMeaning("to eat");
                                    try
                                    {
-                                      vocab.ChangeMeaning(StoredVocab.MeaningThatFailsToApply);
+                                      vocab.ChangeMeaning(StoredVocab.MeaningTriggeringApplierFailure);
                                    }
                                    catch(InvalidOperationException) {}
                                 }))
@@ -278,9 +278,9 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public after_a_participation_handler_throws_when_a_vocab_changes_its_meaning()
       {
          Compose(participation: handle => handle.ForTevent<IStoredVocabTevent.MeaningChanged>(ThrowHandlerException));
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
-         _exception = Invoking(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))
+         _exception = Invoking(() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))
                      .Must().Throw<InvalidOperationException>().Which;
       }
 
@@ -302,13 +302,13 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       {
          Compose(participation: handle => handle.ForTevent((IStoredVocabTevent.MeaningChanged it, ITaggregateStoreUpdater taggregates) =>
             taggregates.GetForUpdate<StoredVocab>(it.TaggregateId == VocabId ? _otherVocabId : VocabId).ChangeMeaning($"change {++_changes}")));
-         InUnitOfWork(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
             StoredVocab.Create(taggregates, VocabId, "taberu");
             StoredVocab.Create(taggregates, _otherVocabId, "kuu");
          });
 
-         _exception = Invoking(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))
+         _exception = Invoking(() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning("to eat")))
                      .Must().Throw<Exception>().Which;
       }
 
@@ -324,7 +324,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          Compose(participation: handle => handle
                    .ForTevent((IStoredVocabTevent.Created it, ITaggregateStoreUpdater taggregates) => taggregates.GetForUpdate<StoredVocab>(it.TaggregateId).ChangeMeaning("to eat"))
                    .ForTevent((IStoredVocabTevent it) => ParticipationLog.Enqueue(it.GetType().Name)));
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
       }
 
       [PCT] public void the_handler_got_the_vocab_being_added_so_the_reader_gets_its_change() => GetCommittedVocab(VocabId).Meaning.Must().Be("to eat");
@@ -339,10 +339,10 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public after_a_unit_of_work_deletes_a_vocab()
       {
          Compose();
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
          bool inside = true, outside = false;
-         InUnitOfWork(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
             taggregates.GetForUpdate<StoredVocab>(VocabId).Delete();
             inside = Reader.TryGet(VocabId, out StoredVocab? _);
@@ -370,7 +370,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public when_a_unit_of_work_gets_for_update_a_class_no_store_persists()
       {
          Compose(declare: store => store.Taggregate(dependencies => new StoredVocab(dependencies)));
-         _exception = Invoking(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredSentence>(VocabId))).Must().Throw<Exception>().Which;
+         _exception = Invoking(() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredSentence>(VocabId))).Must().Throw<Exception>().Which;
       }
 
       [PCT] public void the_exception_names_the_class() => _exception.Message.Must().Contain($"No taggregate store persists {typeof(StoredSentence).FullName}");
@@ -426,10 +426,10 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       {
          await base.InitializeAsyncInternal();
          Compose();
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
 
          using var firstCommitPermission = new ManualResetEventSlim();
-         var first = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
+         var first = Task.RunOnDedicatedThreadAsync(() => RunInUnitOfWork(taggregates =>
          {
             var vocab = taggregates.GetForUpdate<StoredVocab>(VocabId);
             _firstVocabLockAcquired.Set();
@@ -470,7 +470,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public when_one_vocab_is_referred_to_as_a_taggregate_and_then_as_a_vocab()
       {
          Compose();
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
          _taggregateReference = Reader.Reference<ITaggregate>(VocabId);
          _vocabReference = Reader.Reference<StoredVocab>(VocabId);
       }
@@ -493,18 +493,18 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public when_a_unit_of_work_adds_a_card_without_its_tevent_to_a_deck_it_got_for_update()
       {
          Compose(declare: store => store.Taggregate(StoredDeck.Empty));
-         InUnitOfWork(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
             var deck = StoredDeck.Create(taggregates, _deckId);
             deck.AddCard("the first card");
          });
 
          var copyCardCount = 0;
-         _thrown = Invoking(() => InUnitOfWork(taggregates =>
+         _thrown = Invoking(() => RunInUnitOfWork(taggregates =>
          {
             var copy = taggregates.GetForUpdate<StoredDeck>(_deckId);
             copyCardCount = copy.Cards.InCreationOrder.Count;
-            copy.AddARestoredCard();
+            copy.AddRestoredCard();
          })).Must().Throw<Exception>().Which;
          _copyCardCount = copyCardCount;
       }
@@ -521,7 +521,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public after_a_unit_of_work_finds_no_vocab_to_get_for_update_and_then_adds_a_new_vocab_with_that_id()
       {
          Compose();
-         InUnitOfWork(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
             taggregates.TryGetForUpdate(VocabId, out StoredVocab? _).Must().BeFalse();
             StoredVocab.Create(taggregates, VocabId, "taberu");
@@ -538,7 +538,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public after_a_unit_of_work_tries_twice_to_get_for_update_a_vocab_the_store_does_not_hold()
       {
          Compose();
-         InUnitOfWork(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
             taggregates.TryGetForUpdate(VocabId, out StoredVocab? _);
             _isFoundOnSecondAttempt = taggregates.TryGetForUpdate(VocabId, out StoredVocab? _);
@@ -556,7 +556,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public when_a_store_with_no_storage_is_reloaded_from_its_storage()
       {
          Compose();
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
          _thrown = Invoking(() => Container.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage()).Must().Throw<Exception>().Which;
       }
 
@@ -572,7 +572,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
       public when_a_store_with_no_storage_is_to_write_every_taggregate_anew()
       {
          Compose();
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
          _thrown = Invoking(() => Container.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage()).Must().Throw<Exception>().Which;
       }
 
@@ -590,7 +590,7 @@ public class Given_a_memory_image_state_store : UniversalTestBase
                                         .Taggregate(dependencies => new StoredSentence(dependencies))
                                         .Index<ITaggregate, string>(taggregate => [taggregate.GetType().Name])
                                         .Index<StoredVocab, string>(vocab => [vocab.Question]));
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
       }
 
       [PCT] public void the_index_of_every_taggregate_files_the_vocab_under_its_class() =>
@@ -623,14 +623,14 @@ public class Given_a_memory_image_state_store : UniversalTestBase
          if(reportFile == null) return;
 
          Compose(participation: handle => handle.ForTevent((IStoredVocabTevent.MeaningChanged _) => {}));
-         InUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
          var committed = GetCommittedVocab(VocabId);
          var instantiator = Container.RootResolver.Resolve<ITaggregateInstantiator>();
 
          var report = new List<string>
          {
             Measure("an empty unit of work", _ => Container.ScopeFactory.ExecuteUnitOfWork(_ => {})),
-            Measure("a unit of work that gets one vocab for update and changes it", iteration => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning(iteration.ToString(CultureInfo.InvariantCulture)))),
+            Measure("a unit of work that gets one vocab for update and changes it", iteration => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeMeaning(iteration.ToString(CultureInfo.InvariantCulture)))),
             Measure("copying a vocab through its snapshot", _ => instantiator.Create<StoredVocab>().RestoreFrom(committed.TakeSnapshot())),
             Measure("a new vocab, created by its creation tevent", _ => instantiator.Create<StoredVocab>().PublishCreated(new EntityId(Guid.NewGuid()), "taberu"))
          };

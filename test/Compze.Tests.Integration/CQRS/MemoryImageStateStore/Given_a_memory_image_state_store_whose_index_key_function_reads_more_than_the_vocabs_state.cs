@@ -33,10 +33,10 @@ public class Given_a_memory_image_state_store_whose_index_key_function_reads_mor
                                                  .Index<StoredVocab, string>(vocab => [_externalKeyPrefix + vocab.Question]));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
-      InUnitOfWork(taggregates => StoredVocab.Create(taggregates, _vocabId, "taberu"));
+      RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, _vocabId, "taberu"));
    }
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
+   void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    ITaggregateStoreReader Reader => _container.RootResolver.Resolve<ITaggregateStoreReader>();
@@ -52,7 +52,7 @@ public class Given_a_memory_image_state_store_whose_index_key_function_reads_mor
       public when_the_prefix_changes_and_a_unit_of_work_then_changes_the_vocab()
       {
          _externalKeyPrefix = "second:";
-         _exception = Invoking(() => InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(_vocabId).ChangeMeaning("to dine")))
+         _exception = Invoking(() => RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(_vocabId).ChangeMeaning("to dine")))
                      .Must().Throw<TransactionAbortedException>().Which;
       }
 

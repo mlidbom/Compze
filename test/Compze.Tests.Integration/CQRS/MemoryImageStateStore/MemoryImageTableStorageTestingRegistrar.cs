@@ -10,7 +10,7 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>Declares a domain database of the current test's persistence layer, and the memory image state store's tables in it, the way a<br/>
 /// consumer declares them: the database's public registrar extension, then the store's SQL layer for it.</summary>
-static class MemoryImageStateStoreInTablesTestingRegistrar
+static class MemoryImageTableStorageTestingRegistrar
 {
    internal static IComponentRegistrar RegisterTestDomainDatabaseWithMemoryImageSqlLayer(this IComponentRegistrar registrar, string connectionStringName)
    {

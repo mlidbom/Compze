@@ -99,8 +99,8 @@ public class Given_a_memory_image_state_store_stored_in_files_after_a_unit_of_wo
 
       [PCT] public void the_tags_declared_as_the_type_itself_equal_an_immutable_value_equality_list_of_red_and_green() => Note.Tags.Must().Be(RedAndGreen);
 
-      [PCT] public void the_serializer_lost_nothing_of_the_tags_declared_as_an_IReadOnlyList_which_are_still_an_immutable_value_equality_list() => Note.TagsDeclaredAsAReadOnlyList.Must().BeExactType<ImmutableValueEqualityList<string>>();
+      [PCT] public void the_serializer_lost_nothing_of_the_tags_declared_as_an_IReadOnlyList_which_are_still_an_immutable_value_equality_list() => Note.ReadOnlyListTags.Must().BeExactType<ImmutableValueEqualityList<string>>();
 
-      [PCT] public void the_tags_declared_as_an_IReadOnlyList_still_equal_an_immutable_value_equality_list_of_red_and_green() => Note.TagsDeclaredAsAReadOnlyList.Must().Be(RedAndGreen);
+      [PCT] public void the_tags_declared_as_an_IReadOnlyList_still_equal_an_immutable_value_equality_list_of_red_and_green() => Note.ReadOnlyListTags.Must().Be(RedAndGreen);
    }
 }

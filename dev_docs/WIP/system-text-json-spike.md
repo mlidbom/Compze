@@ -147,7 +147,7 @@ memory. Each cold load composes a fresh store. At `93810d336`, with every optimi
 - **A serializer composed fresh reads only 6–8 ms slower than a warm one,** Newtonsoft's static settings or not: building
   System.Text.Json's contracts for each store doesn't explain the cold load. An earlier run's even plain cold load, with a spread
   of ±30 ms, was noise.
-- **A dotTrace profile of the store benchmark** (local, sampling) puts about half of writing in the store: the file system in memory
+- **A dotTrace profile of the store benchmark** (local, sampling) puts about half of writing in the store: the in-memory file system
   writing, stamping and renaming the temporary files, and the commit journal, with full and relative paths computed for every file.
   For a cold load it showed most of the time in deserializing, which the benchmark doesn't leave room for. The cold load allocates
   58 MB beyond the read's, about 12 KB a note; the garbage collections that costs, triggered while deserializing, may be counted

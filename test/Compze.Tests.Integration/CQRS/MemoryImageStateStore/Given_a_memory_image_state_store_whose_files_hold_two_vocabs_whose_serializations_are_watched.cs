@@ -18,7 +18,7 @@ using Compze.Tests.Common.Wiring;
 
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
-///<summary>A memory image state store with its storage in JSON files on a file system in memory, whose files hold two vocabs, "taberu" and "nomu", and which has been used once.<br/>
+///<summary>A memory image state store with its storage in JSON files on an in-memory file system, whose files hold two vocabs, "taberu" and "nomu", and which has been used once.<br/>
 /// <see cref="VocabSnapshotSerializations"/> records whose snapshots the store serializes, so a specification sees them, and can have one<br/>
 /// rejected, as a snapshot that can't be serialized.</summary>
 public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_serializations_are_watched : UniversalTestBase
@@ -47,7 +47,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
 
    IFileSystemInMemory Files => _container.RootResolver.Resolve<IFileSystemInMemory>();
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
+   void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    string GetVocabPath(EntityId id) => Path.Combine(_folder.FullName, "vocab", id.Value.ToString("N")[..2], $"{id.Value}.json");
@@ -55,9 +55,9 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
    ///<summary>Writes a vocab's file behind the store's back, as another program would.</summary>
    void WriteVocabFile(EntityId id, string question, string meaning) => Files.WriteAllText(GetVocabPath(id), SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(id, question, meaning)));
 
-   IReadOnlyList<EntityId> SnapshotsWritten => VocabSnapshotSerializations.WrittenOf(TaberuId, NomuId);
+   IReadOnlyList<EntityId> SnapshotsWritten => VocabSnapshotSerializations.GetWrittenIds(TaberuId, NomuId);
 
-   void ResetWriteCounts() => VocabSnapshotSerializations.ForgetWhatWasWrittenOf(TaberuId, NomuId);
+   void ResetWriteCounts() => VocabSnapshotSerializations.ResetWriteCounts(TaberuId, NomuId);
 
    ///<summary>Every file and its text, sorted by path.</summary>
    IReadOnlyList<(string Path, string Text)> SortedFileContents => [..Files.Paths.Order(StringComparer.OrdinalIgnoreCase).Select(it => (it, Files.ReadAllText(it)))];
@@ -80,7 +80,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
 
       public after_a_unit_of_work_changes_a_vocab_and_the_store_reloads()
       {
-         InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(TaberuId).ChangeMeaning("to dine"));
+         RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(TaberuId).ChangeMeaning("to dine"));
          ResetWriteCounts();
          _reloaded = MemoryImageStateStore.LoadFromStorage();
       }
@@ -111,7 +111,7 @@ public class Given_a_memory_image_state_store_whose_files_hold_two_vocabs_whose_
       public when_a_snapshot_cant_be_serialized_as_the_store_writes_every_taggregate_anew()
       {
          _filesBefore = SortedFileContents;
-         VocabSnapshotSerializations.RefuseToWrite(NomuId);
+         VocabSnapshotSerializations.RejectWrites(NomuId);
          _thrown = Invoking(() => MemoryImageStateStore.WriteAllToStorage()).Must().Throw<Exception>().Which;
       }
 

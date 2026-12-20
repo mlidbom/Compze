@@ -22,14 +22,14 @@ class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTeven
      .For<IStoredVocabTevent.QuestionChanged>(static (vocab, tevent) => vocab.Question = tevent.Question)
      .For<IStoredVocabTevent.MeaningChanged>(static (vocab, tevent) =>
       {
-         if(tevent.Meaning == MeaningThatFailsToApply) throw new InvalidOperationException("This meaning fails to apply.");
+         if(tevent.Meaning == MeaningTriggeringApplierFailure) throw new InvalidOperationException("This meaning fails to apply.");
          vocab.Meaning = tevent.Meaning;
       })
      .For<IStoredVocabTevent.Deleted>(static (_, _) => {}));
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   public const string MeaningThatFailsToApply = "a meaning that fails to apply";
+   public const string MeaningTriggeringApplierFailure = "a meaning that fails to apply";
 
    public string Question { get; private set; } = "";
    public string Meaning { get; private set; } = "";
@@ -86,7 +86,7 @@ class StoredVocabSnapshot(EntityId id, string question, string meaning)
    public string Meaning { get; } = meaning;
 
    ///<summary>Notifies <see cref="VocabSnapshotSerializations"/> that the serializer writes this snapshot.</summary>
-   [OnSerializing] void TellTheWatch(StreamingContext _) => VocabSnapshotSerializations.Writing(Id);
+   [OnSerializing] void OnSerializing(StreamingContext _) => VocabSnapshotSerializations.RecordWrite(Id);
 }
 
 interface IStoredVocabTevent<out T> : ITaggregateTevent<T> where T : IStoredVocabTevent;

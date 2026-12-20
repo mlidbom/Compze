@@ -90,9 +90,9 @@ partial class CachedVocabSnapshot
    public ImmutableValueEqualityList<string>? Examples { get; init; }
    public ImmutableValueEqualityList<EntityId>? DeckIds { get; init; }
 
-   ///<summary>Notifies <see cref="VocabSnapshotsReadFromJson"/> that the store's serializer has read this snapshot from its JSON: MemoryPack, which<br/>
+   ///<summary>Notifies <see cref="VocabSnapshotJsonReads"/> that the store's serializer has read this snapshot from its JSON: MemoryPack, which<br/>
    /// reads it from a load cache, calls no such method.</summary>
-   [OnDeserialized] void TellTheWatch(StreamingContext _) => VocabSnapshotsReadFromJson.Read(Id.Value);
+   [OnDeserialized] void OnDeserialized(StreamingContext _) => VocabSnapshotJsonReads.RecordRead(Id.Value);
 }
 
 ///<summary>The same vocab note, as a later version of the program stores it: its snapshot has one field more, so a cache written for<br/>

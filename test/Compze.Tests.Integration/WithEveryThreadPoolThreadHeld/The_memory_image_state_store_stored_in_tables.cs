@@ -23,9 +23,9 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 /// memory image holds until its container is disposed.</remarks>
 public class The_memory_image_state_store_stored_in_tables : Given_a_memory_image_state_store_stored_in_the_domain_database
 {
-   const string QuestionOfTheVocab = "taberu";
+   const string VocabQuestion = "taberu";
 
-   static IReadOnlyList<EntityId> IdsOfTheVocabsIn(IDependencyInjectionContainer memoryImage) =>
+   static IReadOnlyList<EntityId> GetVocabIds(IDependencyInjectionContainer memoryImage) =>
       [..memoryImage.RootResolver.Resolve<ITaggregateStoreBulkReader>().GetAllReferences<StoredVocab>().Select(it => it.Id)];
 
    public The_memory_image_state_store_stored_in_tables() {}
@@ -39,7 +39,7 @@ public class The_memory_image_state_store_stored_in_tables : Given_a_memory_imag
    {
       ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.PatienceForACallThatNeedsNoPoolThread"/>: creating the tables takes<br/>
       /// seconds on a busy database server.</summary>
-      static readonly TimeSpan PatienceForCreatingTheTables = TimeSpan.FromSeconds(30);
+      static readonly TimeSpan TableCreationTimeout = TimeSpan.FromSeconds(30);
 
       public on_an_empty_domain_database() : base(TestDatabaseSchemas.CreatedByTheirUsers)
       {
@@ -48,26 +48,26 @@ public class The_memory_image_state_store_stored_in_tables : Given_a_memory_imag
       }
 
       [PCT] public void the_memory_images_synchronous_first_load_creates_its_tables_and_finds_nothing_added() =>
-         EveryThreadPoolThreadHeld.Run(() => GetStore(MemoryImage).LoadFromStorage().Added, PatienceForCreatingTheTables).Must().BeEmpty();
+         EveryThreadPoolThreadHeld.Run(() => GetStore(MemoryImage).LoadFromStorage().Added, TableCreationTimeout).Must().BeEmpty();
    }
 
    ///<summary>A unit of work of the first memory image has added a vocab.</summary>
    public class holding_a_vocab : The_memory_image_state_store_stored_in_tables
    {
-      public holding_a_vocab() => RunInUnitOfWork(MemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, QuestionOfTheVocab));
+      public holding_a_vocab() => RunInUnitOfWork(MemoryImage, taggregates => StoredVocab.Create(taggregates, VocabId, VocabQuestion));
 
       ///<summary>The memory image that added the vocab, which holds its tables' lock.</summary>
       [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
       public class in_the_memory_image_that_added_it : holding_a_vocab
       {
          [PCT] public void a_synchronous_read_gets_the_vocab() =>
-            EveryThreadPoolThreadHeld.Run(() => GetReader(MemoryImage).Get<StoredVocab>(VocabId).Question).Must().Be(QuestionOfTheVocab);
+            EveryThreadPoolThreadHeld.Run(() => GetReader(MemoryImage).Get<StoredVocab>(VocabId).Question).Must().Be(VocabQuestion);
 
          [PCT] public void a_synchronous_bulk_read_gets_the_vocab() =>
-            EveryThreadPoolThreadHeld.Run(() => IdsOfTheVocabsIn(MemoryImage)).Must().SequenceEqual([VocabId]);
+            EveryThreadPoolThreadHeld.Run(() => GetVocabIds(MemoryImage)).Must().SequenceEqual([VocabId]);
 
          [PCT] public void a_synchronous_lookup_in_its_index_finds_the_vocab_by_its_question() =>
-            EveryThreadPoolThreadHeld.Run(() => GetVocabIdsByQuestion(MemoryImage, QuestionOfTheVocab)).Must().SequenceEqual([VocabId]);
+            EveryThreadPoolThreadHeld.Run(() => GetVocabIdsByQuestion(MemoryImage, VocabQuestion)).Must().SequenceEqual([VocabId]);
 
          [PCT] public void a_synchronous_unit_of_work_adds_a_vocab() =>
             EveryThreadPoolThreadHeld.Run(() =>
@@ -89,7 +89,7 @@ public class The_memory_image_state_store_stored_in_tables : Given_a_memory_imag
             EveryThreadPoolThreadHeld.Run(() =>
             {
                RunInUnitOfWork(MemoryImage, taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
-               return IdsOfTheVocabsIn(MemoryImage);
+               return GetVocabIds(MemoryImage);
             }).Must().BeEmpty();
 
          [PCT] public void a_synchronous_load_again_from_its_tables_reports_nothing_changed() =>
@@ -122,7 +122,7 @@ public class The_memory_image_state_store_stored_in_tables : Given_a_memory_imag
             EveryThreadPoolThreadHeld.Run(() => GetStore(MemoryImage).LoadFromStorage().Added).Must().Contain(VocabId);
 
          [PCT] public void its_synchronous_first_read_loads_the_vocab() =>
-            EveryThreadPoolThreadHeld.Run(() => GetReader(MemoryImage).Get<StoredVocab>(VocabId).Question).Must().Be(QuestionOfTheVocab);
+            EveryThreadPoolThreadHeld.Run(() => GetReader(MemoryImage).Get<StoredVocab>(VocabId).Question).Must().Be(VocabQuestion);
       }
    }
 }

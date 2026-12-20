@@ -22,29 +22,29 @@ using Compze.Tests.Common.Wiring;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 ///<summary>The <see cref="ITaggregateJsonFiles"/> of a memory image state store persisting vocabs in "vocab" and sentences in "sentences", in a<br/>
-/// fresh folder of its own, after a unit of work has added a vocab, "taberu", and a sentence: on the disk, and on a file system in memory.<br/>
-/// What the store wrote is specified on both. How the paths are read is the same on either, and is specified on a file system in memory.</summary>
+/// fresh folder of its own, after a unit of work has added a vocab, "taberu", and a sentence: on the disk, and on an in-memory file system.<br/>
+/// What the store wrote is specified on both. How the paths are read is the same on either, and is specified on an in-memory file system.</summary>
 public abstract class Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence : UniversalTestBase
 {
    readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-memory-image-state-store-json-files");
    readonly IComponentRegistrar _registrar;
    readonly IDependencyInjectionContainer _container;
 
-   Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(bool onAFileSystemInMemory)
+   Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(bool useInMemoryFileSystem)
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
       builder.Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
                                                  .Taggregate(dependencies => new StoredSentence(dependencies))
                                                  .StoreInJsonFiles(_folder, files =>
                                                   {
-                                                     if(onAFileSystemInMemory) files.OnAFileSystemInMemory();
+                                                     if(useInMemoryFileSystem) files.OnAFileSystemInMemory();
                                                      files.FolderOf<StoredVocab>("vocab")
                                                           .FolderOf<StoredSentence>("sentences");
                                                   }));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _registrar = builder.Registrar;
       _container = builder.Build();
-      InUnitOfWork(taggregates =>
+      RunInUnitOfWork(taggregates =>
       {
          StoredVocab.Create(taggregates, VocabId, "taberu");
          StoredSentence.Create(taggregates, SentenceId, "taberu yo");
@@ -66,7 +66,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
    ///<summary>The paths <see cref="ITaggregateJsonFiles.GetPath{TTaggregate}"/> gives the vocab's class and id, and the sentence's.</summary>
    IReadOnlyList<string> VocabAndSentencePathsByClassAndId => [JsonFiles.GetPath<StoredVocab>(VocabId), JsonFiles.GetPath<StoredSentence>(SentenceId)];
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
+   void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    ///<summary>The full path of every file in the class folder <paramref name="classFolder"/>, at any depth, as the file system lists them.</summary>
@@ -94,7 +94,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 
-   public class on_the_disk() : Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(onAFileSystemInMemory: false)
+   public class on_the_disk() : Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(useInMemoryFileSystem: false)
    {
       private protected override IReadOnlyList<string> GetFiles(string classFolder) =>
          Directory.Exists(GetClassFolder(classFolder)) ? [..Directory.EnumerateFiles(GetClassFolder(classFolder), "*", SearchOption.AllDirectories)] : [];
@@ -120,7 +120,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
          public and_a_unit_of_work_deletes_the_vocab()
          {
             _vocabFile = GetFiles("vocab").Single();
-            InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
+            RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
          }
 
          [PCT] public void the_vocab_folder_holds_no_file() => GetFiles("vocab").Must().BeEmpty();
@@ -129,7 +129,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
       }
    }
 
-   public class on_a_file_system_in_memory() : Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(onAFileSystemInMemory: true)
+   public class on_an_in_memory_file_system() : Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(useInMemoryFileSystem: true)
    {
       IFileSystemInMemory FileSystem => _container.RootResolver.Resolve<IFileSystemInMemory>();
 
@@ -229,14 +229,14 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
          }
       }
 
-      public sealed class and_a_unit_of_work_deletes_the_vocab : on_a_file_system_in_memory
+      public sealed class and_a_unit_of_work_deletes_the_vocab : on_an_in_memory_file_system
       {
          readonly string _vocabFile;
 
          public and_a_unit_of_work_deletes_the_vocab()
          {
             _vocabFile = GetFiles("vocab").Single();
-            InUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
+            RunInUnitOfWork(taggregates => taggregates.GetForUpdate<StoredVocab>(VocabId).Delete());
          }
 
          [PCT] public void the_vocab_folder_holds_no_file() => GetFiles("vocab").Must().BeEmpty();
@@ -244,7 +244,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
          [PCT] public void FindTaggregate_the_deleted_file_is_still_the_vocab() => FindTaggregate(_vocabFile).Must().DeepEqual(VocabFileTaggregate);
       }
 
-      public class when_FindTaggregate_is_called_with_the_vocabs_path_and_its_upper_case_form : on_a_file_system_in_memory
+      public class when_FindTaggregate_is_called_with_the_vocabs_path_and_its_upper_case_form : on_an_in_memory_file_system
       {
          readonly TaggregateOfAFile _vocabByPath;
          readonly TaggregateOfAFile _vocabByUppercasePath;
