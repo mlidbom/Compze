@@ -126,8 +126,9 @@ handlers.ForTevent<IOrderTevent.IShipped>(async (shipped, unitOfWork, cancellati
 
 If the shipping, the stock release or the tommand's outbox rows fail, all of it rolls back together.
 
-The AccountManagement sample shows the need in real code: `EmailToAccountMapper.UpdateMappingWhenEmailChanges` maintains the
-email-to-account mapping in the same transaction as the account's change, so two accounts can't commit the same email.
+The AccountManagement sample shows the need in real code: the handler registered by
+`EmailToAccountMapper.RegisterEmailMappingUpdateHandler` maintains the email-to-account mapping in the
+same transaction as the account's change, so two accounts can't commit the same email.
 It was asynchronous, and becomes synchronous under the synchronous-publishing design. Under option A, or option B, it
 could stay asynchronous.
 
