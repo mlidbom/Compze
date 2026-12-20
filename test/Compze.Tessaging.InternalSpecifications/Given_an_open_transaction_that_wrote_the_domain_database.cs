@@ -28,8 +28,8 @@ namespace Compze.Tessaging.InternalSpecifications;
 /// to queue behind that transaction, it would deadlock here until the timeout fails the specification.</summary>
 public class Given_an_open_transaction_that_wrote_the_domain_database : UniversalTestBase
 {
-   static readonly EndpointId NeverMetPeerId = new(Guid.Parse("CEA2F22C-1E90-438D-9318-5A46774ABF9A"));
-   static readonly EndpointId AdmittedTommandsSenderPeerId = new(Guid.Parse("0599BC53-7A41-461C-968B-37C7D73F9B75"));
+   static readonly EndpointId UndiscoveredPeerId = new(Guid.Parse("CEA2F22C-1E90-438D-9318-5A46774ABF9A"));
+   static readonly EndpointId AdmittedTommandSenderId = new(Guid.Parse("0599BC53-7A41-461C-968B-37C7D73F9B75"));
 
    readonly TestingEndpointHost _host;
    readonly ExactlyOnceEndpoint _endpoint;
@@ -51,30 +51,30 @@ public class Given_an_open_transaction_that_wrote_the_domain_database : Universa
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync();
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   [PCT] public async Task recording_a_never_met_peers_advertisement_completes_while_the_transaction_is_still_open()
+   [PCT] public async Task recording_a_never_discovered_peers_advertisement_completes_while_the_transaction_is_still_open()
    {
       var inbox = _endpoint.ServiceLocator.Resolve<ITessagingSqlLayer.IInboxSqlLayer>();
       var peerRegistry = _endpoint.ServiceLocator.Resolve<IPeerRegistry>();
 
-      var tommand = new MyExactlyOnceTommandWhoseAdmissionIsTheOpenTransactionsWrite();
+      var tommand = new OpenTransactionTommand();
       var serializedTommand = _endpoint.ServiceLocator.Resolve<TessagingSerializer>().SerializeTessage(tommand);
       var tommandTypeId = _endpoint.ServiceLocator.Resolve<ITypeMap>().GetId(tommand.GetType());
 
       await TransactionScopeBX.ExecuteAsync(async () =>
       {
          //The transaction's write: an inbox admission, the same kind of write a handling transaction's claim performs.
-         var position = new DeliveryStreamPosition(AdmittedTommandsSenderPeerId, sequenceNumber: 1, predecessorSequenceNumber: 0);
+         var position = new DeliveryStreamPosition(AdmittedTommandSenderId, sequenceNumber: 1, predecessorSequenceNumber: 0);
          var batch = new InboxBatch([(tommand.Id, tommandTypeId, serializedTommand, position)]);
          (await inbox.AdmitAsync(batch)).NewTessages.Must().Be(1);
 
          //Awaited inside the still-open scope: a recording that queued behind the domain database's write path could never
          //complete before this scope does, so it would burn the whole timeout and fail the specification.
-         await peerRegistry.RecordAdvertisementAsync(new EndpointInformation("NeverMetPeer", NeverMetPeerId, []), CancellationToken.None)
-                           .WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "recording a never-met peer's advertisement inside an open transaction that wrote the domain database");
+         await peerRegistry.RecordAdvertisementAsync(new EndpointInformation("NeverMetPeer", UndiscoveredPeerId, []), CancellationToken.None)
+                           .WaitAsyncDumpingTheProcessOnTimeout(TimeSpan.FromSeconds(10), "recording an undiscovered peer's advertisement inside an open transaction that wrote the domain database");
       });
 
-      peerRegistry.Peers.Single().Id.Must().Be(NeverMetPeerId);
+      peerRegistry.Peers.Single().Id.Must().Be(UndiscoveredPeerId);
    }
 }
 
-public class MyExactlyOnceTommandWhoseAdmissionIsTheOpenTransactionsWrite : Remotable.ExactlyOnce.Tommand;
+public class OpenTransactionTommand : Remotable.ExactlyOnce.Tommand;

@@ -1,24 +1,23 @@
 namespace Compze.Tessaging.TessageBus._private.TessageHandling;
 
-///<summary>The delays between the tries of something that keeps failing, such as a tessage's handling: a few tries at once,<br/>
-/// which is what a deadlock needs, then a delay that doubles from 1 second up to 1 minute, so that a failure lasting minutes,<br/>
-/// such as a database failover, costs few tries.</summary>
+///<summary>Runs the first three handling attempts without delay. Subsequent delays double from one second to a<br/>
+/// maximum of one minute, allowing immediate recovery from deadlocks and slower retries during failover.</summary>
 class HandlingRetrySchedule
 {
-   const int TriesAtOnce = 3;
+   const int ImmediateHandlingAttempts = 3;
    static readonly TimeSpan FirstDelay = TimeSpan.FromSeconds(1);
    static readonly TimeSpan LongestDelay = TimeSpan.FromMinutes(1);
 
-   int _failuresInARow;
+   int _consecutiveFailures;
 
-   ///<summary>Counts one more failure in a row, and answers how long to wait before trying again.</summary>
-   internal TimeSpan DelayAfterAnotherFailure() => DelayAfter(++_failuresInARow);
+   ///<summary>Records a consecutive failure and returns the delay before the next handling attempt.</summary>
+   internal TimeSpan RecordFailureAndGetRetryDelay() => GetRetryDelay(++_consecutiveFailures);
 
-   internal static TimeSpan DelayAfter(int failedTries)
+   internal static TimeSpan GetRetryDelay(int failedHandlingAttempts)
    {
-      if(failedTries < TriesAtOnce) return TimeSpan.Zero;
+      if(failedHandlingAttempts < ImmediateHandlingAttempts) return TimeSpan.Zero;
 
-      var doublings = Math.Min(failedTries - TriesAtOnce, 10);
+      var doublings = Math.Min(failedHandlingAttempts - ImmediateHandlingAttempts, 10);
       var delay = FirstDelay * (1 << doublings);
       return delay < LongestDelay ? delay : LongestDelay;
    }

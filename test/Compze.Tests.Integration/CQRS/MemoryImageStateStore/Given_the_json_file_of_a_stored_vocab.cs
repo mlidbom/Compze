@@ -41,20 +41,20 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
       Encoding.UTF8.GetBytes(_files.GetFileText(_vocab)).Must().SequenceEqual(File.ReadAllBytes(_path));
 
    [XF] public void GetFileText_uses_the_supplied_vocabs_state_even_when_the_file_holds_another_version() =>
-      _files.GetFileText(AVocabInNoStore(_vocab.Id, "nomu")).Must().Contain("nomu");
+      _files.GetFileText(CreateUnstoredVocab(_vocab.Id, "nomu")).Must().Contain("nomu");
 
-   [XF] public void DeserializeTaggregate_refuses_an_unknown_member_naming_how_to_declare_it_removed() =>
-      Invoking(() => _files.DeserializeTaggregate(typeof(StoredVocab), FileWithMember("Misspelled", "to eat").ToJsonString()))
+   [XF] public void DeserializeTaggregate_rejects_an_unknown_member_naming_how_to_declare_it_removed() =>
+      Invoking(() => _files.DeserializeTaggregate(typeof(StoredVocab), CreateFileWithMember("Misspelled", "to eat").ToJsonString()))
         .Must().Throw<Exception>().Which.Message.Must().Contain("""[RemovedMembers("Misspelled")]""");
 
-   StoredVocab AVocabInNoStore(EntityId id, string question)
+   StoredVocab CreateUnstoredVocab(EntityId id, string question)
    {
       var vocab = _container.RootResolver.Resolve<ITaggregateInstantiator>().Create<StoredVocab>();
       vocab.PublishCreated(id, question);
       return vocab;
    }
 
-   JsonObject FileWithMember(string member, string value)
+   JsonObject CreateFileWithMember(string member, string value)
    {
       var json = JsonNode.Parse(File.ReadAllText(_path))!.AsObject();
       json[member] = value;
@@ -63,27 +63,27 @@ public class Given_the_json_file_of_a_stored_vocab : UniversalTestBase
 
    public sealed class when_reading_an_earlier_version_with_a_removed_member : Given_the_json_file_of_a_stored_vocab
    {
-      readonly StoredVocab _fromText;
-      readonly StoredVocab _fromTheStore;
+      readonly StoredVocab _vocabFromText;
+      readonly StoredVocab _vocabFromStore;
       readonly StoredVocab _beforeReload;
 
       public when_reading_an_earlier_version_with_a_removed_member()
       {
-         var earlier = FileWithMember("Reading", "たべる");
+         var earlier = CreateFileWithMember("Reading", "たべる");
          earlier["Meaning"] = "to eat";
          File.WriteAllText(_path, earlier.ToJsonString(), Encoding.UTF8);
          var taggregateClass = _files.FindTaggregate(_path)!.Class;
-         _fromText = (StoredVocab)_files.DeserializeTaggregate(taggregateClass, Encoding.UTF8.GetString(File.ReadAllBytes(_path)));
+         _vocabFromText = (StoredVocab)_files.DeserializeTaggregate(taggregateClass, Encoding.UTF8.GetString(File.ReadAllBytes(_path)));
          var reader = _container.RootResolver.Resolve<ITaggregateStoreReader>();
          _beforeReload = reader.Get<StoredVocab>(_vocab.Id);
          _container.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
-         _fromTheStore = reader.Get<StoredVocab>(_vocab.Id);
+         _vocabFromStore = reader.Get<StoredVocab>(_vocab.Id);
       }
 
       [XF] public void DeserializeTaggregate_restores_the_same_state_as_the_store_loads_from_the_file() =>
-         _fromText.TakeSnapshot().Must().DeepEqual(_fromTheStore.TakeSnapshot());
+         _vocabFromText.TakeSnapshot().Must().DeepEqual(_vocabFromStore.TakeSnapshot());
 
-      [XF] public void DeserializeTaggregate_recovers_the_earlier_meaning() => _fromText.Meaning.Must().Be("to eat");
+      [XF] public void DeserializeTaggregate_recovers_the_earlier_meaning() => _vocabFromText.Meaning.Must().Be("to eat");
 
       [XF] public void reading_the_text_leaves_the_stores_vocab_unchanged() => _beforeReload.Meaning.Must().Be("");
    }

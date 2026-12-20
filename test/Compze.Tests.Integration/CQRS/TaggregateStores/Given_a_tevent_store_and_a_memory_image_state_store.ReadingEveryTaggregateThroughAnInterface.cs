@@ -8,8 +8,8 @@ using Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 
 namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 
-///<summary><see cref="ITaggregateStoreBulkReader.GetAllReferences{TTaggregate}"/> through an interface that two classes the memory image state<br/>
-/// store keeps implement: <see cref="IStoredNote"/>, which the vocab and the sentence are, and the deck is not.</summary>
+///<summary><see cref="ITaggregateStoreBulkReader.GetAllReferences{TTaggregate}"/> through the <see cref="IStoredNote"/> interface. The memory image state<br/>
+/// store persists three classes. The vocab and the sentence implement the interface. The deck does not.</summary>
 public partial class Given_a_tevent_store_and_a_memory_image_state_store
 {
    public partial class after_one_unit_of_work_adds_a_user_and_a_vocab
@@ -25,10 +25,10 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
                StoredDeck.Create(taggregates, new EntityId(Guid.NewGuid()));
             });
 
-         IReadOnlyList<EntityId> EveryNote => [..BulkReader.GetAllReferences<IStoredNote>().Select(it => it.Id)];
+         IReadOnlyList<EntityId> AllNoteIds => [..BulkReader.GetAllReferences<IStoredNote>().Select(it => it.Id)];
 
          [PCT] public void the_bulk_reader_gives_every_note_as_the_vocab_and_the_sentence() =>
-            EveryNote.Must().Satisfy(it => it.Count == 2 && it.ToHashSet().SetEquals([_vocabId, _sentenceId]));
+            AllNoteIds.Must().Satisfy(it => it.Count == 2 && it.ToHashSet().SetEquals([_vocabId, _sentenceId]));
 
          [PCT] public void each_note_the_bulk_reader_gives_reads_as_its_own_class() =>
             BulkReader.GetAllReferences<IStoredNote>().Select(it => it.Current.GetType()).ToHashSet().Must().Satisfy(it => it.SetEquals([typeof(StoredVocab), typeof(StoredSentence)]));
@@ -36,21 +36,21 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
          public class and_a_third_unit_of_work_deletes_the_vocab_adds_a_second_sentence_and_reads_every_note : and_a_second_unit_of_work_adds_a_sentence_and_a_deck
          {
             readonly EntityId _secondSentenceId = new(Guid.NewGuid());
-            IReadOnlyList<EntityId> _everyNoteInsideTheUnitOfWork = [];
+            IReadOnlyList<EntityId> _noteIdsInUnitOfWork = [];
 
             public and_a_third_unit_of_work_deletes_the_vocab_adds_a_second_sentence_and_reads_every_note() =>
                InUnitOfWork(taggregates =>
                {
                   taggregates.GetForUpdate<StoredVocab>(_vocabId).Delete();
                   StoredSentence.Create(taggregates, _secondSentenceId, "watashi wa nomu");
-                  _everyNoteInsideTheUnitOfWork = EveryNote;
+                  _noteIdsInUnitOfWork = AllNoteIds;
                });
 
             [PCT] public void inside_the_unit_of_work_every_note_is_the_two_sentences() =>
-               _everyNoteInsideTheUnitOfWork.Must().Satisfy(it => it.Count == 2 && it.ToHashSet().SetEquals([_sentenceId, _secondSentenceId]));
+               _noteIdsInUnitOfWork.Must().Satisfy(it => it.Count == 2 && it.ToHashSet().SetEquals([_sentenceId, _secondSentenceId]));
 
             [PCT] public void after_the_commit_every_note_is_the_two_sentences() =>
-               EveryNote.Must().Satisfy(it => it.Count == 2 && it.ToHashSet().SetEquals([_sentenceId, _secondSentenceId]));
+               AllNoteIds.Must().Satisfy(it => it.Count == 2 && it.ToHashSet().SetEquals([_sentenceId, _secondSentenceId]));
          }
       }
    }

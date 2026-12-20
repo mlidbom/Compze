@@ -20,11 +20,11 @@ partial class MySqlDocumentDbSqlLayer(IMySqlConnectionPool connectionPool, MySql
       // UseAffectedRows can count changes only. A matching row already holding the requested values is a successful update.
       var matched = $"CASE WHEN ROW_COUNT() > 0 OR EXISTS (SELECT 1 FROM {Schema.TableName} WHERE {mutation.UniqueKeyPredicate} AND {Schema.ValueTypeId} = @{Schema.ValueTypeId} AND {Schema.Updated} = @{Schema.Updated} AND CAST({Schema.Value} AS BINARY) = CAST(@{Schema.Value} AS BINARY)) THEN 1 ELSE 0 END";
       return _connectionPool.UseReader(
-         command => DocumentKeyMutation.QueryItsResult(command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.ValueTypeId} = @{Schema.ValueTypeId}, {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {mutation.UniqueKeyPredicate}")
+         command => DocumentKeyMutation.AppendResultQueries(command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.ValueTypeId} = @{Schema.ValueTypeId}, {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {mutation.UniqueKeyPredicate}")
                            .AddVarcharParameter(Schema.Id, 500, row.Id)
                            .AddDateTime2Parameter(Schema.Updated, row.UpdateTime)
                            .AddParameter(Schema.ValueTypeId, row.TypeId)
-                           .AddMediumTextParameter(Schema.Value, row.SerializedDocument), matched), DocumentKeyMutation.ResultOf);
+                           .AddMediumTextParameter(Schema.Value, row.SerializedDocument), matched), DocumentKeyMutation.ReadResult);
    }
 
    public IReadOnlyList<(int TypeId, string? Value)> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock)
@@ -52,12 +52,12 @@ partial class MySqlDocumentDbSqlLayer(IMySqlConnectionPool connectionPool, MySql
       {
          var values = mutation.InsertValues($"@{Schema.Id}, @{Schema.ValueTypeId}, @{Schema.Value}, @{Schema.Created}, @{Schema.Updated}");
          return _connectionPool.UseReader(command =>
-            DocumentKeyMutation.QueryItsResult(command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) {values}")
+            DocumentKeyMutation.AppendResultQueries(command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) {values}")
                    .AddVarcharParameter(Schema.Id, 500, row.Id)
                    .AddParameter(Schema.ValueTypeId, row.TypeId)
                    .AddDateTime2Parameter(Schema.Created, row.UpdateTime)
                    .AddDateTime2Parameter(Schema.Updated, row.UpdateTime)
-                   .AddMediumTextParameter(Schema.Value, row.SerializedDocument), "ROW_COUNT()"), DocumentKeyMutation.ResultOf);
+                   .AddMediumTextParameter(Schema.Value, row.SerializedDocument), "ROW_COUNT()"), DocumentKeyMutation.ReadResult);
       }
       catch(MySqlException exception)when(SqlExceptions.MySql.IsPrimaryKeyViolation(exception))
       {
@@ -69,8 +69,8 @@ partial class MySqlDocumentDbSqlLayer(IMySqlConnectionPool connectionPool, MySql
    {
       EnsureInitialized();
       return _connectionPool.UseReader(
-         command => DocumentKeyMutation.QueryItsResult(command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {mutation.UniqueKeyPredicate}")
-                           .AddVarcharParameter(Schema.Id, 500, key), "ROW_COUNT()"), DocumentKeyMutation.ResultOf);
+         command => DocumentKeyMutation.AppendResultQueries(command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {mutation.UniqueKeyPredicate}")
+                           .AddVarcharParameter(Schema.Id, 500, key), "ROW_COUNT()"), DocumentKeyMutation.ReadResult);
    }
 
    public IReadOnlyList<IDocumentDbSqlLayer.ReadKey> GetAllKeys(DocumentTypeFilter filter)

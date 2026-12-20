@@ -25,13 +25,13 @@ class EntityCollection<TEntity> : IReadOnlyEntityCollection<TEntity> where TEnti
    }
 
    ///<summary>Each entity, paired with its id, in the order the entities were created.</summary>
-   internal IReadOnlyList<KeyValuePair<EntityId, TEntity>> InCreationOrderWithTheirIds
+   internal IReadOnlyList<KeyValuePair<EntityId, TEntity>> EntriesInCreationOrder
    {
       get
       {
-         var idOf = new Dictionary<TEntity, EntityId>(ReferenceEqualityComparer.Instance);
-         foreach(var (id, entity) in _entities) idOf.Add(entity, id);
-         return [.._entitiesInCreationOrder.Select(entity => new KeyValuePair<EntityId, TEntity>(idOf[entity], entity))];
+         var idsByEntity = new Dictionary<TEntity, EntityId>(ReferenceEqualityComparer.Instance);
+         foreach(var (id, entity) in _entities) idsByEntity.Add(entity, id);
+         return [.._entitiesInCreationOrder.Select(entity => new KeyValuePair<EntityId, TEntity>(idsByEntity[entity], entity))];
       }
    }
 

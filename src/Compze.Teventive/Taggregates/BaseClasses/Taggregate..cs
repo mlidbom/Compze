@@ -16,14 +16,14 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    ITaggregate<TTaggregateTevent>,
    ITeventiveInternals<TTaggregateTevent, TTaggregateTeventImplementation>,
    ITaggregateStoreInternals,
-   ITeventiveInATaggregate
+   ITaggregateRestoreState
    where TWrapperTeventImplementation : TWrapperTeventInterface
    where TWrapperTeventInterface : ITaggregateTevent<TTaggregateTevent>
    where TTaggregate : Taggregate<TTaggregate, TTaggregateTevent, TTaggregateTeventImplementation, TWrapperTeventInterface, TWrapperTeventImplementation>
    where TTaggregateTevent : class, ITaggregateTevent
    where TTaggregateTeventImplementation : TaggregateTevent, TTaggregateTevent
 {
-   static Taggregate() => TaggregateTypeValidator<TTaggregate, TTaggregateTeventImplementation, TTaggregateTevent>.AssertStaticStructureIsValid();
+   static Taggregate() => TaggregateTypeValidator<TTaggregate, TTaggregateTeventImplementation, TTaggregateTevent>.AssertValidStaticStructure();
 
    ///<summary>Only <typeparamref name="TTaggregate"/> constructs its base class, passing on the <paramref name="dependencies"/> Compze passes to it.</summary>
    protected Taggregate(TaggregateDependencies dependencies)
@@ -31,7 +31,7 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
       Argument.NotNull(dependencies);
       _dependencies = dependencies;
       // ReSharper disable once VirtualMemberCallInConstructor The routing is a table in a static field, and the assertion that the class declares its own must run at construction.
-      TeventHandlers?.AssertDeclaredForTheClassOf(this);
+      TeventHandlers?.AssertMatchingDeclaringType(this);
    }
 
    readonly TaggregateDependencies _dependencies;
@@ -62,41 +62,41 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    ///<summary>Whether this instance is being restored from a snapshot: from <see cref="RestoreIdentity"/> until the store that restores it<br/>
    /// has its restoring code return, or else until its first publish.</summary>
    bool _isBeingRestored;
-   bool _aPublishHasFailed;
+   bool _hasPublicationFailure;
 
    ///<summary>Whether this taggregate has published, or been loaded with, a tevent that deletes it, an <see cref="ITaggregateDeletedTevent"/>.</summary>
    bool _isDeleted;
 
    ///<summary>The tevents of publish cascades that have ended, yet to be delivered to the observers of <see cref="ITaggregate.TeventStream"/>,<br/>
    /// in the order published.</summary>
-   readonly Queue<TWrapperTeventInterface> _teventsToHandOut = new();
+   readonly Queue<TWrapperTeventInterface> _pendingTevents = new();
 
    ///<summary>Whether tevents are being delivered to the observers of <see cref="ITaggregate.TeventStream"/>, so that a publish an observer<br/>
    /// makes meanwhile, on this taggregate, has its tevents delivered after those before them, not from inside the observer.</summary>
-   bool _handingOutTevents;
+   bool _isDeliveringTevents;
 
-   ///<summary>How many tevents the handlers that one hand-out reaches may publish on this taggregate before it gives up: two handlers<br/>
-   /// that cause each other's tevents would otherwise hand out tevents without end.</summary>
-   const int MaximumTeventsPublishedWhileHandingOut = 100;
+   ///<summary>The limit on additional tevents handlers may publish on this taggregate during delivery. Without a limit, handlers<br/>
+   /// that trigger each other could publish indefinitely.</summary>
+   const int MaximumAdditionalTeventsPerDelivery = 100;
 
    ///<summary>Throws unless this instance may be changed. A committed instance, which a taggregate store serves to readers, is read<br/>
    /// only: it is changed by getting it for update, inside a unit of work.</summary>
-   void AssertCanBeChanged() =>
+   void AssertMutable() =>
       State.Assert(!_isReadOnly, $"{GetType().Name} {Id} is an instance a taggregate store serves to readers, which is read only. Get it for update from an ITaggregateStoreUpdater, inside a unit of work, to change it.");
 
    protected TTevent Publish<TTevent>(TTevent tevent) where TTevent : TTaggregateTeventImplementation
    {
       var unitOfWork = _unitOfWork;
       using var publishing = unitOfWork?.Calls.BeginSynchronous();
-      unitOfWork?.AssertHasNotPrepared();
-      AssertCanBeChanged();
+      unitOfWork?.AssertPreparationNotStarted();
+      AssertMutable();
       try
       {
          return PublishCore(tevent);
       }
       catch
       {
-         _aPublishHasFailed = true;
+         _hasPublicationFailure = true;
          throw;
       }
    }
@@ -139,14 +139,14 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
             ((IMutableTaggregateTevent)tevent).SetTaggregateIdInternal(Id);
          }
          Apply(wrapped);
-         _teventsToHandOut.Enqueue(wrapped);
+         _pendingTevents.Enqueue(wrapped);
          TeventHandlers?.Dispatch(this, wrapped);
       }
 
       if(_reentrancyLevel == 0)
       {
          AssertInvariants(); //It is allowed to enter a temporarily invalid state that will be corrected by new tevents published by tevent handlers. So we only check invariants once this tevent has been fully published including tevents published by handlers of the original tevent.
-         HandOutTheTeventsUnlessHandingOutAlready();
+         DeliverPendingTevents();
       }
 
       return tevent;
@@ -171,16 +171,16 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
    /// the order published, until none is left. Called by a publish that an observer makes on this taggregate, it returns at once: the<br/>
    /// delivery under way delivers that publish's tevents after those before them.</summary>
    ///<remarks>When an observer throws, the tevents not yet delivered stay queued, and go out before the next publish's.</remarks>
-   void HandOutTheTeventsUnlessHandingOutAlready()
+   void DeliverPendingTevents()
    {
-      if(_handingOutTevents) return;
+      if(_isDeliveringTevents) return;
 
-      var maximumToHandOut = _teventsToHandOut.Count + MaximumTeventsPublishedWhileHandingOut;
-      using(ScopedChange.Enter(() => _handingOutTevents = true, () => _handingOutTevents = false))
-         for(var handedOut = 1; _teventsToHandOut.TryDequeue(out var next); handedOut++)
+      var deliveryLimit = _pendingTevents.Count + MaximumAdditionalTeventsPerDelivery;
+      using(ScopedChange.Enter(() => _isDeliveringTevents = true, () => _isDeliveringTevents = false))
+         for(var deliveryNumber = 1; _pendingTevents.TryDequeue(out var next); deliveryNumber++)
          {
-            State.Assert(handedOut <= maximumToHandOut,
-                         $"While {GetType().Name} {Id} handed out its tevents, the handlers they reached published {MaximumTeventsPublishedWhileHandingOut} more on it, so handlers seem to cause each other's tevents without end. The last: {next.Tevent.GetType().FullName}.");
+            State.Assert(deliveryNumber <= deliveryLimit,
+                         $"While {GetType().Name} {Id} delivered its tevents, the handlers they reached published {MaximumAdditionalTeventsPerDelivery} more on it, so handlers seem to cause each other's tevents without end. The last: {next.Tevent.GetType().FullName}.");
             _teventStream.OnNext(next);
          }
    }
@@ -208,9 +208,9 @@ public abstract partial class Taggregate<TTaggregate, TTaggregateTevent, TTaggre
 
    TaggregateUnitOfWork? ITaggregateStoreInternals.UnitOfWork { set => _unitOfWork = value; }
    void ITaggregateStoreInternals.MakeReadOnly() => _isReadOnly = true;
-   void ITaggregateStoreInternals.EndTheRestore() => _isBeingRestored = false;
-   bool ITeventiveInATaggregate.ItsTaggregateIsBeingRestored => _isBeingRestored && !_isReadOnly;
-   bool ITaggregateStoreInternals.APublishHasFailed => _aPublishHasFailed;
+   void ITaggregateStoreInternals.CompleteRestore() => _isBeingRestored = false;
+   bool ITaggregateRestoreState.IsRestoringTaggregate => _isBeingRestored && !_isReadOnly;
+   bool ITaggregateStoreInternals.HasPublicationFailure => _hasPublicationFailure;
    TaggregateDependencies ITaggregateStoreInternals.Dependencies => _dependencies;
    void ITaggregateStoreInternals.ContinueVersion(int version) => Version = version;
    Type ITaggregateStoreInternals.WrapperTeventImplementation => WrapperTeventImplementation;

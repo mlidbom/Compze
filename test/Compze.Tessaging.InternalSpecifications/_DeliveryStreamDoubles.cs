@@ -33,22 +33,22 @@ static class DeliveryStreamConnection
 /// exactly-once tessages a batch at a time.</summary>
 sealed class Posting : ITransportMessagePoster
 {
-   readonly Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task>? _postABestEffortTevent;
+   readonly Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task>? _postBestEffortTevent;
    readonly Func<IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task>? _postExactlyOnceTessages;
 
-   Posting(Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task>? postABestEffortTevent,
+   Posting(Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task>? postBestEffortTevent,
            Func<IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task>? postExactlyOnceTessages)
    {
-      _postABestEffortTevent = postABestEffortTevent;
+      _postBestEffortTevent = postBestEffortTevent;
       _postExactlyOnceTessages = postExactlyOnceTessages;
    }
 
-   internal static Posting OfBestEffortTevents(Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task> post) => new(post, null);
+   internal static Posting ForBestEffortTevents(Func<TransportTessage.Outgoing, EndpointAddress, CancellationToken, Task> post) => new(post, null);
 
-   internal static Posting OfExactlyOnceTessages(Func<IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task> post) => new(null, post);
+   internal static Posting ForExactlyOnceTessages(Func<IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)>, EndpointAddress, CancellationToken, Task> post) => new(null, post);
 
    public Task PostAsync(TransportTessage.Outgoing bestEffortTevent, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
-      _postABestEffortTevent._assert().NotNull()(bestEffortTevent, endPointAddress, cancellationToken);
+      _postBestEffortTevent._assert().NotNull()(bestEffortTevent, endPointAddress, cancellationToken);
 
    public Task PostAsync(IReadOnlyList<(TransportTessage.Outgoing Tessage, long PredecessorSequenceNumber)> exactlyOnceTessages, EndpointAddress endPointAddress, CancellationToken cancellationToken) =>
       _postExactlyOnceTessages._assert().NotNull()(exactlyOnceTessages, endPointAddress, cancellationToken);

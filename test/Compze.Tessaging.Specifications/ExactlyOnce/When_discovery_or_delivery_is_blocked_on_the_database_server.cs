@@ -13,7 +13,7 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 
 public class When_discovery_or_delivery_is_blocked_on_the_database_server() : ExactlyOnceSenderAndReceiverSpecification(null)
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+   static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);
 
    protected override Task InitializeAsyncInternal()
    {
@@ -21,18 +21,18 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
       return Task.CompletedTask;
    }
 
-   [PCT] public async Task stopping_before_the_advertisement_write_commits_leaves_the_peer_unknown_until_it_is_met_again()
+   [PCT] public async Task stopping_before_the_advertisement_write_commits_leaves_the_peer_unknown_until_it_is_discovered_again()
    {
       BuildHost();
       await Sender.StartAsync();
       await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(SendersDatabase, sql => sql.ContainsOrdinal("DELETE FROM") && sql.ContainsOrdinal("PeerHandledTessageTypes"), afterMatchedSql: true))
       {
          await Receiver.StartAsync();
-         await blocked.AwaitBlockedAsync(Patience);
-         await Sender.StopAsync().WaitAsync(Patience);
+         await blocked.AwaitBlockedAsync(TestTimeout);
+         await Sender.StopAsync().WaitAsync(TestTimeout);
          Sender.ServiceLocator.Resolve<IKnownPeers>().Peers.Must().BeEmpty();
       }
-      (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().BeNull();
+      (await DisposeHostWithoutAwaitingTessagesInFlightAsync()).Must().BeNull();
       var restarted = BuildHost();
       await Sender.StartAsync();
       Sender.ServiceLocator.Resolve<IKnownPeers>().Peers.Must().BeEmpty();
@@ -48,10 +48,10 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
       await using(var blocked = await ServerDatabaseCommandBlocker.HoldAsync(SendersDatabase, sql => sql.ContainsOrdinal("SELECT COALESCE(MAX(DeliveryStreamSequenceNumber)")))
       {
          await SendAsync(1);
-         await blocked.AwaitBlockedAsync(Patience);
+         await blocked.AwaitBlockedAsync(TestTimeout);
          await SendAsync(2);
-         await StopTheReceiverAsync(CancellationToken.None);
-         await blocked.AwaitNoLongerBlockedAsync(Patience);
+         await StopReceiverAsync(CancellationToken.None);
+         await blocked.AwaitNoLongerBlockedAsync(TestTimeout);
       }
       await AssertBothTommandsRecoverAsync();
    }
@@ -59,10 +59,10 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
    [PCT] public async Task losing_the_peer_while_its_stream_loads_the_backlog_preserves_the_head_for_its_return()
    {
       await StartHostAsync();
-      await StopTheReceiverAsync(CancellationToken.None);
+      await StopReceiverAsync(CancellationToken.None);
       await SendAsync(1);
       await SendAsync(2);
-      (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().BeNull();
+      (await DisposeHostWithoutAwaitingTessagesInFlightAsync()).Must().BeNull();
 
       BuildHost();
       var backlogReads = 0;
@@ -72,9 +72,9 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
       {
          await Sender.StartAsync();
          await Receiver.StartAsync();
-         await blocked.AwaitBlockedAsync(Patience);
-         await StopTheReceiverAsync(CancellationToken.None);
-         await blocked.AwaitNoLongerBlockedAsync(Patience);
+         await blocked.AwaitBlockedAsync(TestTimeout);
+         await StopReceiverAsync(CancellationToken.None);
+         await blocked.AwaitNoLongerBlockedAsync(TestTimeout);
       }
       await AssertBothTommandsRecoverAsync();
    }
@@ -82,9 +82,9 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
    [PCT] public async Task graceful_testing_host_disposal_waits_for_the_visible_connections_backlog_before_it_declares_rest()
    {
       await StartHostAsync();
-      await StopTheReceiverAsync(CancellationToken.None);
+      await StopReceiverAsync(CancellationToken.None);
       await SendAsync(1);
-      (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().BeNull();
+      (await DisposeHostWithoutAwaitingTessagesInFlightAsync()).Must().BeNull();
 
       var restarted = BuildHost();
       var backlogReads = 0;
@@ -94,17 +94,17 @@ public class When_discovery_or_delivery_is_blocked_on_the_database_server() : Ex
       {
          await restarted.StartAsync();
          await restarted.AwaitEndpointsHaveDiscoveredEachOtherAsync();
-         await blocked.AwaitBlockedAsync(Patience);
+         await blocked.AwaitBlockedAsync(TestTimeout);
          disposal = DisposeHostAsync();
          await InvokingAsync(() => disposal.WaitAsync(TimeSpan.FromMilliseconds(250))).Must().ThrowAsync<TimeoutException>();
       }
-      (await disposal.WaitAsync(Patience)).Must().BeNull();
+      (await disposal.WaitAsync(TestTimeout)).Must().BeNull();
       HandledTommandNumbers.Must().SequenceEqual([1]);
    }
 
    async Task AssertBothTommandsRecoverAsync()
    {
-      (await DisposeHostWithoutWaitingForItsEndpointsToBeAtRestAsync()).Must().BeNull();
+      (await DisposeHostWithoutAwaitingTessagesInFlightAsync()).Must().BeNull();
       await StartHostAsync();
       await HandledGate.AwaitPassedThroughCountEqualToAsync(2, timeout: WaitTimeout.Seconds(15));
       HandledTommandNumbers.Must().SequenceEqual([1, 2]);

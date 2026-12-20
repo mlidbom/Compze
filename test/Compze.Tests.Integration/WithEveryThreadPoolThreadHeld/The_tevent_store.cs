@@ -71,10 +71,10 @@ public class The_tevent_store : UniversalTestBase
       [.._container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_userId).Select(it => it.Tevent.GetType().Name)];
 
    IReadOnlyList<EntityId> TaggregateIdsASynchronousStreamInCreationOrderReturns() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().StreamTaggregateIdsInCreationOrder().ToList()));
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().StreamTaggregateIdsInCreationOrder().ToList()));
 
    IReadOnlyList<string> TeventTypesASynchronousStreamOfEveryTeventReturns() =>
-      EveryThreadPoolThreadHeld.Run(() => _container.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()
                                                                                                     .Select(it => it.Tevent.GetType().Name)
                                                                                                     .ToList()));
 

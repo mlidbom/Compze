@@ -18,12 +18,12 @@ namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 public class Given_a_container_composing_only_a_domain_database_and_the_memory_image_state_stores_sql_layer : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
-   long _rowsTheBatchCounted = -1;
+   long _batchRowCount = -1;
 
    public Given_a_container_composing_only_a_domain_database_and_the_memory_image_state_stores_sql_layer()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      builder.Registrar.CurrentTestsDomainDatabaseWithTheMemoryImageStateStoresSqlLayer("tables-held-with-no-store-composed");
+      builder.Registrar.RegisterTestDomainDatabaseWithMemoryImageSqlLayer("tables-held-with-no-store-composed");
       _container = builder.Build();
    }
 
@@ -34,11 +34,11 @@ public class Given_a_container_composing_only_a_domain_database_and_the_memory_i
       {
          await using var command = session.CreateCommand();
          command.CommandText = "SELECT COUNT(*) FROM MemoryImageStateStoreTaggregate";
-         _rowsTheBatchCounted = Convert.ToInt64(await command.ExecuteScalarAsync(cancellation), CultureInfo.InvariantCulture);
+         _batchRowCount = Convert.ToInt64(await command.ExecuteScalarAsync(cancellation), CultureInfo.InvariantCulture);
       });
    }
 
    protected override async Task DisposeAsyncInternal() => await _container.DisposeAsync();
 
-   [PCT] public void a_batch_holding_the_tables_counts_no_rows_in_them() => _rowsTheBatchCounted.Must().Be(0L);
+   [PCT] public void a_batch_holding_the_tables_counts_no_rows_in_them() => _batchRowCount.Must().Be(0L);
 }

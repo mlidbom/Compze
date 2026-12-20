@@ -8,14 +8,14 @@ namespace Compze.Teventive.Specifications.In_a_consumers_build;
 
 public class The_code_fix_of_a_tevent_interface_no_class_implements
 {
-   static ConsumerProject TheUserWithOnlyItsRootsClass() => ConsumerProject.With(("IUserTevent.cs", TheInterfaces), ("UserTevent.cs", TheRootsClass));
+   static ConsumerProject CreateUserWithRootClassOnly() => ConsumerProject.With(("IUserTevent.cs", TeventInterfaces), ("UserTevent.cs", RootTeventClass));
 
    [XF] public async Task is_offered_as_adding_the_tevent_class_named_as_it_will_be_nested() =>
-      (await TheUserWithOnlyItsRootsClass().TheFixesOfferedFor("Renamed"))
+      (await CreateUserWithRootClassOnly().TheFixesOfferedFor("Renamed"))
      .Must().SequenceEqual(["Add the tevent class 'UserTevent.Profile.Renamed'"]);
 
    [XF] public async Task adds_its_class_and_the_abstract_class_of_each_interface_it_is_nested_in_that_has_none_before_the_end_of_the_class_they_are_nested_in() =>
-      (await (await TheUserWithOnlyItsRootsClass().AfterTheFixOf("Renamed")).TheFile("UserTevent.cs"))
+      (await (await CreateUserWithRootClassOnly().AfterTheFixOf("Renamed")).TheFile("UserTevent.cs"))
      .Must().Be("""
                 using Compze.Abstractions;
                 using Compze.Teventive.Taggregates.Tevents;
@@ -38,7 +38,7 @@ public class The_code_fix_of_a_tevent_interface_no_class_implements
                 """);
 
    [XF] public async Task gives_the_class_of_a_created_tevent_the_taggregates_id_for_the_constructor_that_takes_it() =>
-      (await (await TheUserWithOnlyItsRootsClass().AfterTheFixOf("Registered")).TheFile("UserTevent.cs"))
+      (await (await CreateUserWithRootClassOnly().AfterTheFixOf("Registered")).TheFile("UserTevent.cs"))
      .Must().Be("""
                 using Compze.Abstractions;
                 using Compze.Teventive.Taggregates.Tevents;
@@ -58,11 +58,11 @@ public class The_code_fix_of_a_tevent_interface_no_class_implements
                 """);
 
    [XF] public async Task changes_no_character_of_the_file_it_adds_to_only_adds() =>
-      (await (await TheUserWithOnlyItsRootsClass().AfterTheFixOf("Renamed")).TheFile("UserTevent.cs"))
-     .Must().Satisfy(it => it.StartsWith(TheRootsClass[..^1], StringComparison.Ordinal) && it[^1] == TheRootsClass[^1]);
+      (await (await CreateUserWithRootClassOnly().AfterTheFixOf("Renamed")).TheFile("UserTevent.cs"))
+     .Must().Satisfy(it => it.StartsWith(RootTeventClass[..^1], StringComparison.Ordinal) && it[^1] == RootTeventClass[^1]);
 
    [XF] public async Task adds_the_roots_class_too_in_a_new_file_beside_the_interfaces_where_the_root_has_none() =>
-      (await (await ConsumerProject.With(("IUserTevent.cs", TheInterfaces)).AfterTheFixOf("Renamed")).TheFile("UserTevent.cs"))
+      (await (await ConsumerProject.With(("IUserTevent.cs", TeventInterfaces)).AfterTheFixOf("Renamed")).TheFile("UserTevent.cs"))
      .Must().Be("""
                 using Compze.Teventive.Taggregates.Tevents;
                 using Compze.Abstractions;
@@ -86,18 +86,18 @@ public class The_code_fix_of_a_tevent_interface_no_class_implements
                 """);
 
    [XF] public async Task leaves_the_interfaces_file_as_it_was() =>
-      (await (await TheUserWithOnlyItsRootsClass().AfterTheFixOf("Renamed")).TheFile("IUserTevent.cs"))
-     .Must().Be(TheInterfaces);
+      (await (await CreateUserWithRootClassOnly().AfterTheFixOf("Renamed")).TheFile("IUserTevent.cs"))
+     .Must().Be(TeventInterfaces);
 
    [XF] public async Task is_not_offered_where_the_name_of_the_class_is_taken() =>
-      (await ConsumerProject.With(("IUserTevent.cs", TheInterfaces),
-                                  ("UserTevent.cs", TheRootsClass.Replace("protected UserTevent() {}", "protected UserTevent() {}\n   public static int Profile => 0;", StringComparison.Ordinal)))
+      (await ConsumerProject.With(("IUserTevent.cs", TeventInterfaces),
+                                  ("UserTevent.cs", RootTeventClass.Replace("protected UserTevent() {}", "protected UserTevent() {}\n   public static int Profile => 0;", StringComparison.Ordinal)))
                             .TheFixesOfferedFor("Renamed"))
      .Must().BeEmpty();
 
    public class applied_to_every_warning_at_once
    {
-      readonly Task<ConsumerProject> _fixed = TheUserWithOnlyItsRootsClass().AfterFixingEveryWarning();
+      readonly Task<ConsumerProject> _fixed = CreateUserWithRootClassOnly().AfterFixingEveryWarning();
 
       [XF] public async Task adds_the_class_of_each_and_nests_those_of_one_level_in_one_class_of_it() =>
          (await (await _fixed).TheFile("UserTevent.cs"))

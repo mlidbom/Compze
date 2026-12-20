@@ -103,6 +103,6 @@ public class When_a_document_holds_a_union
          Invoking(() => writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(key, manifest)))
            .Must().Throw<Exception>().Which.Message.Must().Contain(member).Contain(reason);
       using var reader = DocumentRoundTrip.Documents(root);
-      reader.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet<Manifest>(key, out _)).Must().BeFalse();
+      reader.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().TryGet<Manifest>(key, out _)).Must().BeFalse();
    }
 }

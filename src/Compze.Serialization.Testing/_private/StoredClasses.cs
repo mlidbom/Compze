@@ -12,7 +12,7 @@ namespace Compze.Serialization.Testing._private;
 static class StoredClasses
 {
    ///<summary>The classes of <paramref name="assemblies"/> whose instances Compze stores.</summary>
-   internal static IEnumerable<Type> In(IEnumerable<Assembly> assemblies) =>
+   internal static IEnumerable<Type> GetStoredClasses(IEnumerable<Assembly> assemblies) =>
       assemblies.SelectMany(it => it.GetTypes())
                 .Where(it => it is { IsClass: true, IsAbstract: false, IsGenericTypeDefinition: false } && !it.IsDefined(typeof(CompilerGeneratedAttribute)))
                 .Where(it => IsSnapshotable(it) || typeof(IExactlyOnceTessage).IsAssignableFrom(it) || typeof(ITaggregateTeventWithIdentity).IsAssignableFrom(it));

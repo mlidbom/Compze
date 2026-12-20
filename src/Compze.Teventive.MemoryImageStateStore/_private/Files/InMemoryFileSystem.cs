@@ -7,10 +7,10 @@ using Compze.Threading.ResourceAccess;
 
 namespace Compze.Teventive.MemoryImageStateStore._private.Files;
 
-///<summary>A file system in memory, for specifications: a memory image state store composed with<br/>
+///<summary>An in-memory file system, for specifications: a memory image state store composed with<br/>
 /// <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/> writes and reads its files here instead of on the disk, one such<br/>
 /// file system for each container. It is also the <see cref="IInMemoryFileSystem"/> through which a specification reads and changes them.</summary>
-///<remarks>The store's lock is always free: a store composed on another container's file system in memory, to start again on the same files,<br/>
+///<remarks>The store's lock is always free: a store composed on another container's in-memory file system, to start again on the same files,<br/>
 /// takes it whether or not that container's store is still open.<br/>
 /// A folder exists only as the paths of the files in it. Paths are compared as full paths, ignoring case, as on Windows.<br/>
 /// Each write gives the file a last write time later than any given before, so that two writes within one tick of the container's<br/>
@@ -91,7 +91,7 @@ sealed class InMemoryFileSystem(TimeProvider clock) : IFileSystem, IInMemoryFile
    public IDisposable TryTakeStoreLock(string metadataFolder, string purpose, WaitTimeout waitTimeout) => NoOpStoreLock.Instance;
 
    ///<summary>Never called because the store's lock is always free.</summary>
-   public string FindStoreLockHolder(string metadataFolder) => throw new UnreachableException("The lock of a store whose files are on a file system in memory is always free.");
+   public string FindStoreLockHolder(string metadataFolder) => throw new UnreachableException("The lock of a store whose files are on an in-memory file system is always free.");
 
    static string GetFullPath(string path) => Path.GetFullPath(path);
 

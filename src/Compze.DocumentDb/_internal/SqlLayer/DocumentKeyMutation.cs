@@ -7,7 +7,7 @@ using Schema = Compze.DocumentDb._internal.SqlLayer.IDocumentDbSqlLayer.Document
 namespace Compze.DocumentDb._internal.SqlLayer;
 
 /// <summary>A mutation may disregard only type ids actually seen at this document key and resolved as
-/// another type or found unmapped in this deployment. Both keep their rows. An id the caller has yet to
+/// another type or found unmapped in this deployment. Both retain their rows. An id the caller has yet to
 /// examine prevents the mutation until the caller has looked it up.</summary>
 sealed class DocumentKeyMutation
 {
@@ -41,20 +41,20 @@ sealed class DocumentKeyMutation
    static string SqlIds(IEnumerable<int> ids) => string.Join(",", ids.Select(it => it.ToString(CultureInfo.InvariantCulture)));
 
    /// <summary>Appends to <paramref name="command"/>, which holds the mutation, the queries of its <see cref="Result"/>, which<br/>
-   /// <see cref="ResultOf"/> reads: <paramref name="affectedRows"/>, an expression of the rows the mutation affected, such as<br/>
+   /// <see cref="ReadResult"/> reads: <paramref name="affectedRows"/>, an expression of the rows the mutation affected, such as<br/>
    /// <c>@@ROWCOUNT</c>, and the key-index lookup. The mutation and the lookup travel in one batch. The caller can resolve an<br/>
    /// unexpected id after closing this connection and retry with the identities it has now seen.</summary>
    /// <remarks>Not for PostgreSQL: Npgsql sends a batch's statements after the first from the thread pool, so a synchronous batch
    /// waits for a free pool thread. <c>PgSqlDocumentDbSqlLayer</c> sends the mutation and the lookup as two commands.</remarks>
-   internal static void QueryItsResult(DbCommand command, string affectedRows)
+   internal static void AppendResultQueries(DbCommand command, string affectedRows)
    {
 #pragma warning disable CA2100 //review: The document db's sql layers wrote the command's SQL and pass affectedRows as a constant, such as @@ROWCOUNT: every value is a parameter, and the type ids are integers it formats.
       command.CommandText = $"{command.CommandText}; SELECT {affectedRows}; SELECT {Schema.ValueTypeId} FROM {Schema.TableName} WHERE {Schema.Id} = @{Schema.Id}";
 #pragma warning restore CA2100
    }
 
-   /// <summary>The <see cref="Result"/> that <paramref name="reader"/> reads, of the queries <see cref="QueryItsResult"/> appended.</summary>
-   internal static Result ResultOf(DbDataReader reader)
+   /// <summary>The <see cref="Result"/> that <paramref name="reader"/> reads, of the queries <see cref="AppendResultQueries"/> appended.</summary>
+   internal static Result ReadResult(DbDataReader reader)
    {
       if(!reader.Read()) throw new InvalidOperationException("The document mutation did not return its affected row count.");
       var changed = Convert.ToInt64(reader.GetValue(0), CultureInfo.InvariantCulture) > 0;

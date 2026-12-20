@@ -27,12 +27,12 @@ public class TeventStoreTests : UniversalTestBase
 
    protected override void DisposeInternal() => _container.Dispose();
 
-   static IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> WithIdentity(IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> committedTevents) =>
+   static IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> RequireTeventIdentities(IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> committedTevents) =>
       [.. committedTevents.Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>()];
 
    ///<summary>A new <see cref="TestTaggregate"/>, in no store, that has published <paramref name="teventCount"/> tevents: the <see cref="Ec1"/> that<br/>
    /// creates it, then <see cref="E1"/>s. And the tevents, as published.</summary>
-   (TestTaggregate Taggregate, IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> Published) ATaggregateThatPublished(int teventCount)
+   (TestTaggregate Taggregate, IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> Published) CreateTaggregateWithPublishedTevents(int teventCount)
    {
       var taggregate = new TestTaggregate(_container.RootResolver.Resolve<TaggregateDependencies>());
       var published = new TeventsPublishedBy(taggregate);
@@ -41,12 +41,12 @@ public class TeventStoreTests : UniversalTestBase
    }
 
    static void Save(IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> tevents, ITeventStore teventStore) =>
-      teventStore.SaveSingleTaggregateTevents(WithIdentity(tevents));
+      teventStore.SaveSingleTaggregateTevents(RequireTeventIdentities(tevents));
 
    [PCT]
-   public void StreamTeventsSinceReturnsWholeTeventLogWhenFromTeventIdIsNull() => _container.ExecuteInIsolatedScope(scope =>
+   public void StreamTeventsSinceReturnsWholeTeventLogWhenFromTeventIdIsNull() => _container.ScopeFactory.ExecuteInIsolatedScope(scope =>
    {
-      var (taggregate, published) = ATaggregateThatPublished(10);
+      var (taggregate, published) = CreateTaggregateWithPublishedTevents(10);
       TransactionScopeBX.Execute(() => Save(published, scope.TeventStore()));
 
       scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().Tevents()
@@ -56,11 +56,11 @@ public class TeventStoreTests : UniversalTestBase
    });
 
    [PCT]
-   public void StreamTeventsSinceReturnsWholeTeventLogWhenFetchingALargeNumberOfTevents_EnsureBatchingDoesNotBreakThings() => _container.ExecuteInIsolatedScope(scope =>
+   public void StreamTeventsSinceReturnsWholeTeventLogWhenFetchingALargeNumberOfTevents_EnsureBatchingDoesNotBreakThings() => _container.ScopeFactory.ExecuteInIsolatedScope(scope =>
    {
       const int batchSize = 100;
-      const int moreTeventsThanTheBatchSizeForStreamingTevents = batchSize + 10;
-      var (taggregate, published) = ATaggregateThatPublished(moreTeventsThanTheBatchSizeForStreamingTevents);
+      const int multiBatchTeventCount = batchSize + 10;
+      var (taggregate, published) = CreateTaggregateWithPublishedTevents(multiBatchTeventCount);
 
       TransactionScopeBX.Execute(() => Save(published, scope.TeventStore()));
 
@@ -72,9 +72,9 @@ public class TeventStoreTests : UniversalTestBase
    });
 
    [PCT]
-   public void GetListOfTaggregateIds() => _container.ExecuteInIsolatedScope(scope =>
+   public void GetListOfTaggregateIds() => _container.ScopeFactory.ExecuteInIsolatedScope(scope =>
    {
-      var taggregates = 1.Through(10).Select(_ => ATaggregateThatPublished(10)).ToList();
+      var taggregates = 1.Through(10).Select(_ => CreateTaggregateWithPublishedTevents(10)).ToList();
 
       TransactionScopeBX.Execute(() => taggregates.ForEach(it => Save(it.Published, scope.TeventStore())));
 
@@ -85,9 +85,9 @@ public class TeventStoreTests : UniversalTestBase
 
    //todo: This does not check that only taggregates of the correct type are returned, since the store holds only the tevents of TestTaggregates.
    [PCT]
-   public void GetListOfTaggregateIdsUsingTeventType() => _container.ExecuteInIsolatedScope(scope =>
+   public void GetListOfTaggregateIdsUsingTeventType() => _container.ScopeFactory.ExecuteInIsolatedScope(scope =>
    {
-      var taggregates = 1.Through(10).Select(_ => ATaggregateThatPublished(10)).ToList();
+      var taggregates = 1.Through(10).Select(_ => CreateTaggregateWithPublishedTevents(10)).ToList();
 
       TransactionScopeBX.Execute(() => taggregates.ForEach(it => Save(it.Published, scope.TeventStore())));
       var allTaggregateIds = scope.TeventStore().StreamTaggregateIdsInCreationOrder<ITestTaggregateTevent>()
@@ -97,10 +97,10 @@ public class TeventStoreTests : UniversalTestBase
    });
 
    [PCT]
-   public void Does_not_call_db_in_constructor() => _container.ExecuteInIsolatedScope(scope => scope.TaggregateStoreUpdater());
+   public void Does_not_call_db_in_constructor() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TaggregateStoreUpdater());
 
    [PCT]
-   public void ShouldNotCacheTeventsSavedDuringFailedTransactionEvenIfReadDuringSameTransaction() => _container.ExecuteInIsolatedScope(scope =>
+   public void ShouldNotCacheTeventsSavedDuringFailedTransactionEvenIfReadDuringSameTransaction() => _container.ScopeFactory.ExecuteInIsolatedScope(scope =>
    {
       var teventStore = scope.TeventStore();
 
@@ -126,7 +126,7 @@ public class TeventStoreTests : UniversalTestBase
       var user = new User(container.RootResolver.Resolve<TaggregateDependencies>());
       var published = new TeventsPublishedBy(user);
       {
-         using var scope = container.BeginScope();
+         using var scope = container.ScopeFactory.BeginScope();
          var teventStore = scope.Resolver.TeventStore();
 
          user.Register("email@email.se", "password", EntityId.New());
@@ -139,9 +139,9 @@ public class TeventStoreTests : UniversalTestBase
          });
       }
 
-      var firstRead = container.ExecuteInIsolatedScope(scope => scope.TeventStore().GetTaggregateHistory(user.Id).Single());
+      var firstRead = container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().GetTaggregateHistory(user.Id).Single());
 
-      var secondRead = container.ExecuteInIsolatedScope(scope => scope.TeventStore().GetTaggregateHistory(user.Id).Single());
+      var secondRead = container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().GetTaggregateHistory(user.Id).Single());
 
       firstRead.Must().ReferenceEqual(secondRead);
    }

@@ -17,7 +17,7 @@ static class EndpointTessagesMigrationRegistrar
       ///<remarks>Generic, since Compze.Tessaging doesn't reference the type id interner: each provider names it.</remarks>
       internal IComponentRegistrar EndpointTessagesMigration<TTypeIdInterner>(Func<TTypeIdInterner, int, TypeId?> typeIdOfAnInternedId)
          where TTypeIdInterner : class =>
-         TessagingSerializer.RequireTheTypeMappingsItNeeds(@this)
+         TessagingSerializer.RequireSerializationTypeMappings(@this)
                             .Register(Singleton.For<EndpointTessagesMigration>()
                                                .CreatedBy((ITessagingSqlLayer.IEndpointCatalogSqlLayer catalog, EndpointTableNumbering numbering, ITypeMap typeMap, TTypeIdInterner interner)
                                                              => new EndpointTessagesMigration(catalog, numbering, typeMap, internedId => typeIdOfAnInternedId(interner, internedId))));

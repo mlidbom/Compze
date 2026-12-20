@@ -13,47 +13,47 @@ namespace Compze.Tessaging.Specifications.ExactlyOnce;
 /// and sends a tommand again until the receiver has acknowledged it. When its connection fails it opens another, with a<br/>
 /// higher connection number, which the receiver serves in place of the first. Whatever the receiver had read from the<br/>
 /// first connection by then, it handles each tommand once, in order.</summary>
-///<remarks>The sender is played by hand, on the wire of the framed-connection transports, and keeps the connection it<br/>
+///<remarks>The sender is played by hand, on the wire of the framed-connection transports, and holds the connection it<br/>
 /// replaces open: over TCP a receiver can go on holding a connection whose client has closed it, whenever the close<br/>
 /// could not reach the receiver's machine.</remarks>
 public abstract class When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands() : ExactlyOnceSenderAndReceiverSpecification(receiversRetryPolicy: null)
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
 
-   readonly CancellationTokenSource _patience = new();
+   readonly CancellationTokenSource _timeout = new();
    readonly Guid _clientInstance = Guid.NewGuid();
    readonly NumberedExactlyOnceTommand _firstTommand = new(1);
    readonly NumberedExactlyOnceTommand _secondTommand = new(2);
-   readonly List<(ulong Id, byte Outcome)> _outcomesOnTheReplacement = [];
+   readonly List<(ulong Id, byte Outcome)> _replacementConnectionOutcomes = [];
    TestClientConnection? _replacedConnection;
    TestClientConnection? _replacement;
    ExactlyOnceTommandFrames _frames = null!;
 
-   protected CancellationToken Patience => _patience.Token;
+   protected CancellationToken TestTimeout => _timeout.Token;
 
    ///<summary>What the client has said of the first tommand on the connection it then replaces.</summary>
-   private protected abstract Task SayOfTheFirstTommandOnTheConnectionToBeReplacedAsync(TestClientConnection connection);
+   private protected abstract Task RespondToFirstTommandOnOriginalConnectionAsync(TestClientConnection connection);
 
    ///<summary>The whole request frame of the first tommand, sent as exchange 1 of a connection: the first of its sender's<br/>
    /// delivery stream.</summary>
-   protected ReadOnlyMemory<byte> FrameOfTheFirstTommand => _frames.Batch(1, 1, 0, _firstTommand);
+   protected ReadOnlyMemory<byte> FirstTommandFrame => _frames.Batch(1, 1, 0, _firstTommand);
 
    protected override async Task InitializeAsyncInternal()
    {
       await StartHostAsync();
       _frames = new ExactlyOnceTommandFrames(Receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(NumberedExactlyOnceTommand)).CanonicalString);
 
-      _patience.CancelAfter(TimeSpan.FromSeconds(30));
-      _replacedConnection = await TestClientConnection.OpenAsync(Receiver.Address!, Patience);
-      await _replacedConnection.IntroduceAndAwaitAcceptanceAsync(_clientInstance, connectionNumber: 1, Patience);
-      await SayOfTheFirstTommandOnTheConnectionToBeReplacedAsync(_replacedConnection);
+      _timeout.CancelAfter(TimeSpan.FromSeconds(30));
+      _replacedConnection = await TestClientConnection.OpenAsync(Receiver.Address!, TestTimeout);
+      await _replacedConnection.IntroduceAndAwaitAcceptanceAsync(_clientInstance, connectionNumber: 1, TestTimeout);
+      await RespondToFirstTommandOnOriginalConnectionAsync(_replacedConnection);
 
-      _replacement = await TestClientConnection.OpenAsync(Receiver.Address!, Patience);
-      await _replacement.IntroduceAndAwaitAcceptanceAsync(_clientInstance, connectionNumber: 2, Patience);
-      await _replacement.Stream.WriteAsync(FrameOfTheFirstTommand, Patience);
-      _outcomesOnTheReplacement.Add(await _replacement.ReadOutcomeAsync(Patience));
-      await _replacement.Stream.WriteAsync(_frames.Batch(2, 2, 1, _secondTommand), Patience);
-      _outcomesOnTheReplacement.Add(await _replacement.ReadOutcomeAsync(Patience));
+      _replacement = await TestClientConnection.OpenAsync(Receiver.Address!, TestTimeout);
+      await _replacement.IntroduceAndAwaitAcceptanceAsync(_clientInstance, connectionNumber: 2, TestTimeout);
+      await _replacement.Stream.WriteAsync(FirstTommandFrame, TestTimeout);
+      _replacementConnectionOutcomes.Add(await _replacement.ReadOutcomeAsync(TestTimeout));
+      await _replacement.Stream.WriteAsync(_frames.Batch(2, 2, 1, _secondTommand), TestTimeout);
+      _replacementConnectionOutcomes.Add(await _replacement.ReadOutcomeAsync(TestTimeout));
 
       //The receiver handles its exactly-once tessages in the order it admitted them, so a first tommand admitted twice
       //would have been handled twice before the second.
@@ -65,30 +65,30 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
       if(_replacement != null) await _replacement.DisposeAsync();
       if(_replacedConnection != null) await _replacedConnection.DisposeAsync();
       await base.DisposeAsyncInternal();
-      _patience.Dispose();
+      _timeout.Dispose();
    }
 
    public class after_the_receiver_handled_the_first_tommand_and_the_client_never_read_its_acknowledgement : When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands
    {
-      private protected override async Task SayOfTheFirstTommandOnTheConnectionToBeReplacedAsync(TestClientConnection connection)
+      private protected override async Task RespondToFirstTommandOnOriginalConnectionAsync(TestClientConnection connection)
       {
-         await connection.Stream.WriteAsync(FrameOfTheFirstTommand, Patience);
+         await connection.Stream.WriteAsync(FirstTommandFrame, TestTimeout);
          await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
       }
 
       [PCT] public void the_receiver_acknowledges_the_first_tommand_sent_again_and_then_the_second() =>
-         _outcomesOnTheReplacement.Must().SequenceEqual([(1UL, FramedConnectionWire.Success), (2UL, FramedConnectionWire.Success)]);
+         _replacementConnectionOutcomes.Must().SequenceEqual([(1UL, FramedConnectionWire.Success), (2UL, FramedConnectionWire.Success)]);
 
       [PCT] public void the_receiver_handles_each_tommand_once_in_order() => HandledTommandNumbers.Must().SequenceEqual([1, 2]);
    }
 
    public class after_the_client_wrote_only_half_of_the_first_tommands_frame : When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands
    {
-      private protected override async Task SayOfTheFirstTommandOnTheConnectionToBeReplacedAsync(TestClientConnection connection) =>
-         await connection.Stream.WriteAsync(FrameOfTheFirstTommand[..(FrameOfTheFirstTommand.Length / 2)], Patience);
+      private protected override async Task RespondToFirstTommandOnOriginalConnectionAsync(TestClientConnection connection) =>
+         await connection.Stream.WriteAsync(FirstTommandFrame[..(FirstTommandFrame.Length / 2)], TestTimeout);
 
       [PCT] public void the_receiver_acknowledges_the_first_tommand_and_then_the_second() =>
-         _outcomesOnTheReplacement.Must().SequenceEqual([(1UL, FramedConnectionWire.Success), (2UL, FramedConnectionWire.Success)]);
+         _replacementConnectionOutcomes.Must().SequenceEqual([(1UL, FramedConnectionWire.Success), (2UL, FramedConnectionWire.Success)]);
 
       [PCT] public void the_receiver_handles_each_tommand_once_in_order() => HandledTommandNumbers.Must().SequenceEqual([1, 2]);
    }

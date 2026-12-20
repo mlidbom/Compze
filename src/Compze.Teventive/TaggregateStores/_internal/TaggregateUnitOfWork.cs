@@ -15,14 +15,14 @@ namespace Compze.Teventive.TaggregateStores._internal;
 /// through Tessaging's <see cref="ITaggregateTeventPublisher"/> as each publish cascade ends, so participation handlers run synchronously,<br/>
 /// inside the transaction, and what they publish is dispatched as it's published. Just before an asynchronous unit of work commits, or<br/>
 /// else when the transaction prepares, each session prepares its write, and when the transaction commits, each makes it.</summary>
-///<remarks>A tevent reaches the handlers once its taggregate is at rest: its own cascade has ended and its invariants hold. A tevent<br/>
+///<remarks>A tevent reaches the handlers once the publish cascade ends and the taggregate's invariants hold. A tevent<br/>
 /// a handler publishes on the same taggregate goes out after those before it, in the order published.</remarks>
 sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
 {
    readonly IUnitOfWorkResolver _unitOfWork;
    readonly Transaction _transaction;
    readonly Dictionary<ITaggregateStore, ITaggregateStoreSession> _sessions = new();
-   readonly List<ITaggregateStoreSession> _sessionsThatBeganPreparing = [];
+   readonly List<ITaggregateStoreSession> _preparingSessions = [];
    bool _hasBegunPreparing;
    internal TaggregateStoreCalls Calls { get; } = new();
 
@@ -44,12 +44,12 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
    }
 
    ///<summary>The session of <paramref name="store"/> in this unit of work, if the unit of work has needed the store yet.</summary>
-   internal ITaggregateStoreSession? ExistingSessionOf(ITaggregateStore store) => _sessions.GetValueOrDefault(store);
+   internal ITaggregateStoreSession? FindSession(ITaggregateStore store) => _sessions.GetValueOrDefault(store);
 
    ///<summary>The session of <paramref name="store"/> in this unit of work, begun now if the unit of work hasn't needed the store yet.</summary>
-   internal ITaggregateStoreSession SessionOf(ITaggregateStore store)
+   internal ITaggregateStoreSession GetOrCreateSession(ITaggregateStore store)
    {
-      AssertHasNotPrepared();
+      AssertPreparationNotStarted();
       if(_sessions.TryGetValue(store, out var session)) return session;
       //A read participates in the call guard. The transaction enlists the stores in their original prepare order, at the first update.
       if(_sessions.Count == 0) EnsureEnlistedInAnyAmbientTransaction();
@@ -61,11 +61,11 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
    ///<summary>Publishes a tevent that a taggregate of this unit of work published, synchronously, as the taggregate did: its<br/>
    /// participation handlers run on the calling thread, which runs only handlers registered in their synchronous form, and an<br/>
    /// exactly-once tevent's outbox rows are written by synchronous commands, in the unit of work's transaction.</summary>
-   ///<remarks>It publishes through <see cref="ITaggregateTeventPublisher"/>, since <see cref="IUnitOfWorkTeventPublisher"/> refuses a<br/>
+   ///<remarks>It publishes through <see cref="ITaggregateTeventPublisher"/>, since <see cref="IUnitOfWorkTeventPublisher"/> rejects a<br/>
    /// taggregate's tevent: the publication is the same.</remarks>
    internal void Dispatch(ITaggregateTevent<ITaggregateTevent> tevent)
    {
-      AssertHasNotPrepared();
+      AssertPreparationNotStarted();
       _unitOfWork.Resolve<ITaggregateTeventPublisher>().Publish(tevent);
    }
 
@@ -73,9 +73,9 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
    /// code that called does next, the unit of work commits nothing. After a cancelled command, what a database's transaction can still<br/>
    /// do differs between databases: PostgreSQL's fails every later command and rolls back at its commit; SQL Server's and MySQL's go on.<br/>
    /// So the unit of work rolls back in every store and database alike, and releases the locks it holds at once.</summary>
-   internal void RollBackAfter(OperationCanceledException cancelled) => _transaction.Rollback(cancelled);
+   internal void RollBackOnCancellation(OperationCanceledException cancelled) => _transaction.Rollback(cancelled);
 
-   internal void AssertHasNotPrepared() =>
+   internal void AssertPreparationNotStarted() =>
       State.Assert(!_hasBegunPreparing, () => "This unit of work has prepared to commit its taggregates, so it changes no taggregate any more.");
 
    ///<summary>As it enlists, to prepare the sessions' writes as the transaction prepares, registers preparing them asynchronously before,<br/>
@@ -88,7 +88,7 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
    /// enlisted in. The locks a write takes, such as a database's on the rows, are then taken here, and held through the commit.</summary>
    async Task PrepareAsync()
    {
-      using var preparing = Calls.TryBeginPreparingAsynchronously();
+      using var preparing = Calls.TryBeginAsynchronousPrepare();
       if(preparing == null) return;
       foreach(var session in BeginPreparing()) await session.PrepareAsync().caf();
    }
@@ -97,37 +97,37 @@ sealed class TaggregateUnitOfWork : VolatileTransactionParticipant
    protected override void OnPrepare()
    {
       using var preparing = Calls.BeginPrepare();
-      foreach(var session in _hasBegunPreparing ? _sessionsThatBeganPreparing : BeginPreparing()) session.Prepare();
+      foreach(var session in _hasBegunPreparing ? _preparingSessions : BeginPreparing()) session.Prepare();
    }
 
    ///<summary>Begins preparing every session's write, once no publish has failed: from now on the unit of work changes no taggregate.</summary>
    IReadOnlyList<ITaggregateStoreSession> BeginPreparing()
    {
-      AssertNoPublishHasFailed();
+      AssertNoPublicationFailures();
       _hasBegunPreparing = true;
-      _sessionsThatBeganPreparing.AddRange(_sessions.Values);
-      return _sessionsThatBeganPreparing;
+      _preparingSessions.AddRange(_sessions.Values);
+      return _preparingSessions;
    }
 
-   void AssertNoPublishHasFailed()
+   void AssertNoPublicationFailures()
    {
-      foreach(var session in _sessions.Values) session.AssertNoPublishHasFailed();
+      foreach(var session in _sessions.Values) session.AssertNoPublicationFailures();
    }
 
    protected override void OnCommit()
    {
-      foreach(var session in _sessionsThatBeganPreparing) session.Commit();
+      foreach(var session in _preparingSessions) session.Commit();
    }
 
    protected override void OnInDoubt()
    {
-      foreach(var session in _sessionsThatBeganPreparing) session.InDoubt();
+      foreach(var session in _preparingSessions) session.InDoubt();
    }
 
    ///<summary>Rolls back the sessions that began preparing, once the asynchronous prepare, if under way, has ended: the transaction can<br/>
    /// roll back meanwhile, as at its timeout, and a session rolls back the write it prepared.</summary>
-   protected override void OnRollback() => Calls.WhenIdle(() =>
+   protected override void OnRollback() => Calls.OnIdle(() =>
    {
-      foreach(var session in _sessionsThatBeganPreparing) session.Rollback();
+      foreach(var session in _preparingSessions) session.Rollback();
    });
 }

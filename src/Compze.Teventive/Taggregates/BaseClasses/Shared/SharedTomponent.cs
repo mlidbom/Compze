@@ -26,7 +26,7 @@ public abstract class SharedTomponent<TTomponentTevent> : ISharedTomponentIntern
    protected SharedTomponent(SharedTomponentSlotInAnOwner<TTomponentTevent> slot) : this(slot.Owner, slot.Slot)
    {
       // ReSharper disable once VirtualMemberCallInConstructor The routing is a table in a static field, and the assertion that the class declares its own must run at construction.
-      TeventRouting.AssertDeclaresItsTeventAppliers(this, TeventAppliers);
+      TeventRouting.AssertTeventAppliersDeclared(this, TeventAppliers);
    }
 
    ///<summary>For a shared tomponent that routes the tevents its slot delivers in code of its own, instead of through a <see cref="TeventRouting"/>.</summary>
@@ -53,10 +53,10 @@ public abstract class SharedTomponent<TTomponentTevent> : ISharedTomponentIntern
       TeventRouting<TTomponent, TTomponentTevent>.DeclareAppliers(declare);
 
    ///<summary>Whether the taggregate this tomponent is in is being restored from a snapshot, as its owner reports.</summary>
-   private protected bool ItsTaggregateIsBeingRestored => ((ITeventiveInATaggregate)_owner).ItsTaggregateIsBeingRestored;
+   private protected bool IsRestoringTaggregate => ((ITaggregateRestoreState)_owner).IsRestoringTaggregate;
 
    ///<summary>Whether this tomponent was constructed with <paramref name="slot"/>: what a slot's route asserts of the tomponent it gets from an owner.</summary>
-   internal bool IsIn(ISharedTomponentSlot<TTomponentTevent> slot) => ReferenceEquals(_slot, slot);
+   internal bool IsInSlot(ISharedTomponentSlot<TTomponentTevent> slot) => ReferenceEquals(_slot, slot);
 
    ///<summary>Publishes <paramref name="tevent"/> through the tomponent's slot: the slot wraps it in the owner's adopting wrapper tevent and publishes it<br/>
    /// as an owner tevent, and the owner's routing routes it back through the slot to this tomponent's tevent appliers. State changes only in the<br/>

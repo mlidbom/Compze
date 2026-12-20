@@ -43,7 +43,7 @@ static class StoredTommandExecution
                             generation: reader.GetGuid(1),
                             phase: (Phase)reader.GetInt16(2),
                             failedHandlingAttempts: reader.GetInt32(3),
-                            failingTime: TimeSpan.FromMilliseconds(reader.GetInt64(4)),
+                            failingDuration: TimeSpan.FromMilliseconds(reader.GetInt64(4)),
                             retryDueUtc: UtcOrNull(reader, 5),
                             lastFailureUtc: UtcOrNull(reader, 6),
                             lastFailureWasTimeout: reader.GetBoolean(7),

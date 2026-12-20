@@ -28,8 +28,8 @@ public class TypermediaClient : IAsyncDisposable
    internal TypermediaClient(IDependencyInjectionContainer container)
    {
       _container = container;
-      _typermediaClientRouter = container.Resolve<ITypermediaClientRouter>();
-      Navigator = container.Resolve<IRemotableTypermediaNavigator>();
+      _typermediaClientRouter = container.RootResolver.Resolve<ITypermediaClientRouter>();
+      Navigator = container.RootResolver.Resolve<IRemotableTypermediaNavigator>();
       _typermediaClientRouter.Start();
    }
 

@@ -44,11 +44,11 @@ class ExactlyOnceTessagingRequestHandlers : ITransportRequestHandlerContribution
       {
          var tessages = request.ExactlyOnceTessages._assert().NotNull();
          foreach(var tessage in tessages) receivedTessageTypes.AssertTessageTypeMapped(tessage);
-         await inbox.ReceiveAsync([..tessages.Select(InComing)]).caf();
+         await inbox.ReceiveAsync([..tessages.Select(CreateIncomingTessage)]).caf();
          return "";
       }
 
-      TransportTessage.Incoming InComing(TransportRequest.ExactlyOnceTessage tessage) =>
+      TransportTessage.Incoming CreateIncomingTessage(TransportRequest.ExactlyOnceTessage tessage) =>
          new(tessage.Body, tessage.TypeIdString, tessage.TessageId, typeMap, serializer, tessage.DeliveryStreamPosition);
    }
 }

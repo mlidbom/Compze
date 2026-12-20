@@ -21,13 +21,13 @@ sealed class PreparedFileWrite : IPreparedWrite
    readonly string _storeFolder;
    readonly string _metadataFolder;
    readonly IThreadShared<StoredFiles> _storedFiles;
-   readonly StorageLock.WriteUnderWay _activeWrite;
+   readonly StorageLock.ActiveWrite _activeWrite;
    readonly List<SavedFile> _saved = [];
    readonly List<(Guid Id, string File)> _deleted = [];
    bool _isSinglePhaseParticipant;
    bool _hasCommitted;
 
-   internal PreparedFileWrite(IFileSystem files, string storeFolder, string metadataFolder, IThreadShared<StoredFiles> storedFiles, StorageLock.WriteUnderWay activeWrite)
+   internal PreparedFileWrite(IFileSystem files, string storeFolder, string metadataFolder, IThreadShared<StoredFiles> storedFiles, StorageLock.ActiveWrite activeWrite)
    {
       _files = files;
       _storeFolder = storeFolder;

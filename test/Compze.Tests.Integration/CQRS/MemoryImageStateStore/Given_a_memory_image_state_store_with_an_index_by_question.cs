@@ -38,23 +38,23 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
                                                  .Index<StoredVocab, string>(vocab => [vocab.Question]));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _container = builder.Build();
-      InUnitOfWorkWithItsUpdater(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
+      RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, VocabId, "taberu"));
    }
 
-   protected void InUnitOfWorkWithItsUpdater(Action<ITaggregateStoreUpdater> work) =>
+   protected void RunInUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
 
    ITaggregateStoreReader Reader => Container.RootResolver.Resolve<ITaggregateStoreReader>();
 
    ITaggregateIndex<StoredVocab, string> ByQuestion => Container.RootResolver.Resolve<ITaggregateIndex<StoredVocab, string>>();
 
-   ITaggregateReference<StoredVocab> ReferenceTo(EntityId id) => Reader.Reference<StoredVocab>(id);
+   ITaggregateReference<StoredVocab> GetVocabReference(EntityId id) => Reader.Reference<StoredVocab>(id);
 
-   IReadOnlyList<EntityId> IdsFiledUnder(string question) => [..ByQuestion.Lookup(question).Select(it => it.Id)];
+   IReadOnlyList<EntityId> GetVocabIdsByQuestion(string question) => [..ByQuestion.Lookup(question).Select(it => it.Id)];
 
    ///<summary>Runs <paramref name="read"/> on a thread of its own, with no ambient transaction flowing to it. Not a task: waiting<br/>
    /// for a task that hasn't started may run it inline, on the waiting thread, inside the transaction.</summary>
-   static TResult OnAThreadOutsideTheUnitOfWork<TResult>(Func<TResult> read)
+   static TResult ReadOnSeparateThreadOutsideUnitOfWork<TResult>(Func<TResult> read)
    {
       var result = default(TResult)!;
       var thread = new Thread(() => result = read());
@@ -73,77 +73,77 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
       public after_three_units_of_work_each_add_a_vocab_with_the_same_question()
       {
          foreach(var id in _firstThree)
-            InUnitOfWorkWithItsUpdater(taggregates => StoredVocab.Create(taggregates, id, "kuu"));
+            RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, id, "kuu"));
       }
 
-      [PCT] public void the_lookup_gives_the_three() => IdsFiledUnder("kuu").Must().Satisfy(it => it.Count == 3 && _firstThree.All(it.Contains));
+      [PCT] public void the_lookup_gives_the_three() => GetVocabIdsByQuestion("kuu").Must().Satisfy(it => it.Count == 3 && _firstThree.All(it.Contains));
 
       public class and_a_unit_of_work_adds_a_fourth : after_three_units_of_work_each_add_a_vocab_with_the_same_question
       {
-         IReadOnlyList<EntityId> _filedInsideTheUnitOfWork = [];
+         IReadOnlyList<EntityId> _indexedIdsInsideUnitOfWork = [];
 
          public and_a_unit_of_work_adds_a_fourth() =>
-            InUnitOfWorkWithItsUpdater(taggregates =>
+            RunInUnitOfWork(taggregates =>
             {
                StoredVocab.Create(taggregates, _fourth, "kuu");
-               _filedInsideTheUnitOfWork = IdsFiledUnder("kuu");
+               _indexedIdsInsideUnitOfWork = GetVocabIdsByQuestion("kuu");
             });
 
-         [PCT] public void inside_the_unit_of_work_the_lookup_gives_all_four() => _filedInsideTheUnitOfWork.Must().Satisfy(it => it.Count == 4 && _firstThree.Append(_fourth).All(it.Contains));
-         [PCT] public void after_it_commits_the_lookup_gives_all_four() => IdsFiledUnder("kuu").Must().Satisfy(it => it.Count == 4 && _firstThree.Append(_fourth).All(it.Contains));
+         [PCT] public void inside_the_unit_of_work_the_lookup_gives_all_four() => _indexedIdsInsideUnitOfWork.Must().Satisfy(it => it.Count == 4 && _firstThree.Append(_fourth).All(it.Contains));
+         [PCT] public void after_it_commits_the_lookup_gives_all_four() => GetVocabIdsByQuestion("kuu").Must().Satisfy(it => it.Count == 4 && _firstThree.Append(_fourth).All(it.Contains));
       }
    }
 
    public class while_a_unit_of_work_renames_the_vocab_and_after_it_commits : Given_a_memory_image_state_store_with_an_index_by_question
    {
-      readonly ITaggregateReference<StoredVocab> _referenceHeldThroughout;
-      readonly IReadOnlyList<EntityId> _filedUnderTheOldQuestionInside;
-      readonly IReadOnlyList<EntityId> _filedUnderTheNewQuestionInside;
-      readonly IReadOnlyList<EntityId> _filedUnderTheOldQuestionOutside;
-      readonly string _questionTheReferenceGaveInside;
-      readonly string _questionTheReferenceGaveOutside;
+      readonly ITaggregateReference<StoredVocab> _retainedReference;
+      readonly IReadOnlyList<EntityId> _oldQuestionIdsInsideUnitOfWork;
+      readonly IReadOnlyList<EntityId> _newQuestionIdsInsideUnitOfWork;
+      readonly IReadOnlyList<EntityId> _oldQuestionIdsOutsideUnitOfWork;
+      readonly string _referencedQuestionInsideUnitOfWork;
+      readonly string _referencedQuestionOutsideUnitOfWork;
 
       public while_a_unit_of_work_renames_the_vocab_and_after_it_commits()
       {
-         _referenceHeldThroughout = ReferenceTo(VocabId);
+         _retainedReference = GetVocabReference(VocabId);
          IReadOnlyList<EntityId> oldInside = [], newInside = [], oldOutside = [];
          string referenceInside = "", referenceOutside = "";
-         InUnitOfWorkWithItsUpdater(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
-            taggregates.GetForUpdate<StoredVocab>(_referenceHeldThroughout.Id).ChangeQuestion("kuu");
-            oldInside = IdsFiledUnder("taberu");
-            newInside = IdsFiledUnder("kuu");
-            oldOutside = OnAThreadOutsideTheUnitOfWork(() => IdsFiledUnder("taberu"));
-            referenceInside = _referenceHeldThroughout.Current.Question;
-            referenceOutside = OnAThreadOutsideTheUnitOfWork(() => _referenceHeldThroughout.Current.Question);
+            taggregates.GetForUpdate<StoredVocab>(_retainedReference.Id).ChangeQuestion("kuu");
+            oldInside = GetVocabIdsByQuestion("taberu");
+            newInside = GetVocabIdsByQuestion("kuu");
+            oldOutside = ReadOnSeparateThreadOutsideUnitOfWork(() => GetVocabIdsByQuestion("taberu"));
+            referenceInside = _retainedReference.Current.Question;
+            referenceOutside = ReadOnSeparateThreadOutsideUnitOfWork(() => _retainedReference.Current.Question);
          });
-         (_filedUnderTheOldQuestionInside, _filedUnderTheNewQuestionInside, _filedUnderTheOldQuestionOutside) = (oldInside, newInside, oldOutside);
-         (_questionTheReferenceGaveInside, _questionTheReferenceGaveOutside) = (referenceInside, referenceOutside);
+         (_oldQuestionIdsInsideUnitOfWork, _newQuestionIdsInsideUnitOfWork, _oldQuestionIdsOutsideUnitOfWork) = (oldInside, newInside, oldOutside);
+         (_referencedQuestionInsideUnitOfWork, _referencedQuestionOutsideUnitOfWork) = (referenceInside, referenceOutside);
       }
 
-      [PCT] public void inside_the_unit_of_work_a_lookup_of_the_old_question_finds_nothing() => _filedUnderTheOldQuestionInside.Must().BeEmpty();
-      [PCT] public void inside_the_unit_of_work_a_lookup_of_the_new_question_finds_the_vocab() => _filedUnderTheNewQuestionInside.Must().SequenceEqual([VocabId]);
-      [PCT] public void outside_the_unit_of_work_a_lookup_of_the_old_question_still_finds_the_vocab() => _filedUnderTheOldQuestionOutside.Must().SequenceEqual([VocabId]);
-      [PCT] public void inside_the_unit_of_work_the_reference_gives_its_copy() => _questionTheReferenceGaveInside.Must().Be("kuu");
-      [PCT] public void outside_the_unit_of_work_the_reference_gives_the_committed_instance() => _questionTheReferenceGaveOutside.Must().Be("taberu");
-      [PCT] public void after_the_commit_a_lookup_of_the_new_question_finds_the_vocab() => IdsFiledUnder("kuu").Must().SequenceEqual([VocabId]);
-      [PCT] public void after_the_commit_a_lookup_of_the_old_question_finds_nothing() => IdsFiledUnder("taberu").Must().BeEmpty();
-      [PCT] public void after_the_commit_the_reference_held_throughout_gives_the_new_committed_instance() => _referenceHeldThroughout.Current.Question.Must().Be("kuu");
+      [PCT] public void inside_the_unit_of_work_a_lookup_of_the_old_question_finds_nothing() => _oldQuestionIdsInsideUnitOfWork.Must().BeEmpty();
+      [PCT] public void inside_the_unit_of_work_a_lookup_of_the_new_question_finds_the_vocab() => _newQuestionIdsInsideUnitOfWork.Must().SequenceEqual([VocabId]);
+      [PCT] public void outside_the_unit_of_work_a_lookup_of_the_old_question_still_finds_the_vocab() => _oldQuestionIdsOutsideUnitOfWork.Must().SequenceEqual([VocabId]);
+      [PCT] public void inside_the_unit_of_work_the_reference_gives_its_copy() => _referencedQuestionInsideUnitOfWork.Must().Be("kuu");
+      [PCT] public void outside_the_unit_of_work_the_reference_gives_the_committed_instance() => _referencedQuestionOutsideUnitOfWork.Must().Be("taberu");
+      [PCT] public void after_the_commit_a_lookup_of_the_new_question_finds_the_vocab() => GetVocabIdsByQuestion("kuu").Must().SequenceEqual([VocabId]);
+      [PCT] public void after_the_commit_a_lookup_of_the_old_question_finds_nothing() => GetVocabIdsByQuestion("taberu").Must().BeEmpty();
+      [PCT] public void after_the_commit_the_reference_held_throughout_gives_the_new_committed_instance() => _retainedReference.Current.Question.Must().Be("kuu");
    }
 
    public class after_a_unit_of_work_that_renamed_the_vocab_throws : Given_a_memory_image_state_store_with_an_index_by_question
    {
       public after_a_unit_of_work_that_renamed_the_vocab_throws() =>
-         Invoking(() => InUnitOfWorkWithItsUpdater(taggregates =>
+         Invoking(() => RunInUnitOfWork(taggregates =>
                  {
                     taggregates.GetForUpdate<StoredVocab>(VocabId).ChangeQuestion("kuu");
                     throw new InvalidOperationException("The unit of work fails.");
                  }))
            .Must().Throw<InvalidOperationException>();
 
-      [PCT] public void a_lookup_of_the_old_question_finds_the_vocab() => IdsFiledUnder("taberu").Must().SequenceEqual([VocabId]);
-      [PCT] public void a_lookup_of_the_new_question_finds_nothing() => IdsFiledUnder("kuu").Must().BeEmpty();
-      [PCT] public void the_reference_gives_the_old_question() => ReferenceTo(VocabId).Current.Question.Must().Be("taberu");
+      [PCT] public void a_lookup_of_the_old_question_finds_the_vocab() => GetVocabIdsByQuestion("taberu").Must().SequenceEqual([VocabId]);
+      [PCT] public void a_lookup_of_the_new_question_finds_nothing() => GetVocabIdsByQuestion("kuu").Must().BeEmpty();
+      [PCT] public void the_reference_gives_the_old_question() => GetVocabReference(VocabId).Current.Question.Must().Be("taberu");
    }
 
    public class after_a_unit_of_work_twice_creates_a_vocab_for_a_question_unless_one_is_filed_under_it : Given_a_memory_image_state_store_with_an_index_by_question
@@ -152,21 +152,21 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
             var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
-            CreateUnlessOneIsFiledUnder("kuu");
-            CreateUnlessOneIsFiledUnder("kuu");
+            CreateVocabIfQuestionMissing("kuu");
+            CreateVocabIfQuestionMissing("kuu");
 
-            void CreateUnlessOneIsFiledUnder(string question)
+            void CreateVocabIfQuestionMissing(string question)
             {
                if(ByQuestion.Lookup(question).Count == 0) StoredVocab.Create(taggregates, new EntityId(Guid.NewGuid()), question);
             }
          });
 
-      [PCT] public void one_vocab_is_filed_under_the_question() => IdsFiledUnder("kuu").Must().HaveCount(1);
+      [PCT] public void one_vocab_is_filed_under_the_question() => GetVocabIdsByQuestion("kuu").Must().HaveCount(1);
    }
 
    public class after_a_unit_of_work_deletes_the_vocab : Given_a_memory_image_state_store_with_an_index_by_question
    {
-      readonly IReadOnlyList<EntityId> _filedUnderItsQuestionInside;
+      readonly IReadOnlyList<EntityId> _indexedIdsInsideUnitOfWork;
 
       public after_a_unit_of_work_deletes_the_vocab()
       {
@@ -174,14 +174,14 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
          Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
          {
             unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(VocabId).Delete();
-            inside = IdsFiledUnder("taberu");
+            inside = GetVocabIdsByQuestion("taberu");
          });
-         _filedUnderItsQuestionInside = inside;
+         _indexedIdsInsideUnitOfWork = inside;
       }
 
-      [PCT] public void inside_the_unit_of_work_a_lookup_of_its_question_found_nothing() => _filedUnderItsQuestionInside.Must().BeEmpty();
-      [PCT] public void a_lookup_of_its_question_finds_nothing() => IdsFiledUnder("taberu").Must().BeEmpty();
-      [PCT] public void its_reference_throws() => Invoking(() => ReferenceTo(VocabId).Current).Must().Throw<Exception>();
+      [PCT] public void inside_the_unit_of_work_a_lookup_of_its_question_found_nothing() => _indexedIdsInsideUnitOfWork.Must().BeEmpty();
+      [PCT] public void a_lookup_of_its_question_finds_nothing() => GetVocabIdsByQuestion("taberu").Must().BeEmpty();
+      [PCT] public void its_reference_throws() => Invoking(() => GetVocabReference(VocabId).Current).Must().Throw<Exception>();
    }
 
    public class after_looking_up_two_vocab_with_the_same_question : Given_a_memory_image_state_store_with_an_index_by_question
@@ -191,7 +191,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
 
       public after_looking_up_two_vocab_with_the_same_question()
       {
-         InUnitOfWorkWithItsUpdater(taggregates => StoredVocab.Create(taggregates, _survivingId, "taberu"));
+         RunInUnitOfWork(taggregates => StoredVocab.Create(taggregates, _survivingId, "taberu"));
          _lookup = ByQuestion.Lookup("taberu");
       }
 
@@ -200,15 +200,15 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
          var reference = _lookup.Single(it => it.Id == VocabId);
          var stillPresent = _lookup.StillPresent();
 
-         InUnitOfWorkWithItsUpdater(taggregates =>
+         RunInUnitOfWork(taggregates =>
          {
             taggregates.GetForUpdate<StoredVocab>(VocabId).Delete();
-            OnlyTheSurvivingVocabIsPresent();
-            OnAThreadOutsideTheUnitOfWork(() => reference.CurrentIfPresent).Must().Satisfy(it => it is Option<StoredVocab>.Some);
+            AssertOnlySurvivingVocabPresent();
+            ReadOnSeparateThreadOutsideUnitOfWork(() => reference.CurrentIfPresent).Must().Satisfy(it => it is Option<StoredVocab>.Some);
          });
-         OnlyTheSurvivingVocabIsPresent();
+         AssertOnlySurvivingVocabPresent();
 
-         void OnlyTheSurvivingVocabIsPresent()
+         void AssertOnlySurvivingVocabPresent()
          {
             reference.CurrentIfPresent.Must().Satisfy(it => it is Option<StoredVocab>.None);
             stillPresent.Select(it => it.Id).Must().SequenceEqual([_survivingId]);
@@ -219,7 +219,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
    public class outside_any_unit_of_work : Given_a_memory_image_state_store_with_an_index_by_question
    {
       [PCT] public void getting_the_vocab_for_update_through_an_updater_resolved_in_a_scope_throws() =>
-         Invoking(() => Container.ExecuteInIsolatedScope(scope => scope.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(VocabId))).Must().Throw<Exception>();
+         Invoking(() => Container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(VocabId))).Must().Throw<Exception>();
    }
 
    public partial class when_measuring : Given_a_memory_image_state_store_with_an_index_by_question
@@ -229,7 +229,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
          var reportFile = Environment.GetEnvironmentVariable("TAGGREGATE_STORE_MEASUREMENT_FILE");
          if(reportFile == null) return;
 
-         var reference = ReferenceTo(VocabId);
+         var reference = GetVocabReference(VocabId);
          var byQuestion = ByQuestion; //Resolved once: resolving from the container allocates, and is no part of a lookup.
          var report = new List<string>
          {
@@ -238,8 +238,8 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
          };
 
          var sentenceId = new EntityId(Guid.NewGuid());
-         InUnitOfWorkWithItsUpdater(taggregates => StoredSentence.Create(taggregates, sentenceId, "taberu"));
-         InUnitOfWorkWithItsUpdater(taggregates =>
+         RunInUnitOfWork(taggregates => StoredSentence.Create(taggregates, sentenceId, "taberu"));
+         RunInUnitOfWork(taggregates =>
          {
             taggregates.GetForUpdate<StoredSentence>(sentenceId);
             report.Add(Measure("a lookup of vocab inside a unit of work holding only a sentence", 20_000, () => byQuestion.Lookup("taberu")));
@@ -248,8 +248,8 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
          foreach(var copiesHeld in (int[])[1, 100, 1_000])
          {
             var ids = Enumerable.Range(0, copiesHeld).Select(_ => new EntityId(Guid.NewGuid())).ToList();
-            InUnitOfWorkWithItsUpdater(taggregates => ids.ForEach(id => StoredVocab.Create(taggregates, id, id.ToString())));
-            InUnitOfWorkWithItsUpdater(taggregates =>
+            RunInUnitOfWork(taggregates => ids.ForEach(id => StoredVocab.Create(taggregates, id, id.ToString())));
+            RunInUnitOfWork(taggregates =>
             {
                ids.ForEach(id => taggregates.GetForUpdate<StoredVocab>(id));
                report.Add(Measure($"a lookup inside a unit of work holding {copiesHeld.ToString(CultureInfo.InvariantCulture)} copies", 2_000, () => byQuestion.Lookup("taberu")));
@@ -259,7 +259,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
          File.AppendAllLines(reportFile, report);
       }
 
-      static string Measure(string what, int iterations, Action operation)
+      static string Measure(string operationDescription, int iterations, Action operation)
       {
          for(var iteration = 0; iteration < iterations / 10; iteration++) operation();
          var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
@@ -267,7 +267,7 @@ public partial class Given_a_memory_image_state_store_with_an_index_by_question 
          for(var iteration = 0; iteration < iterations; iteration++) operation();
          stopwatch.Stop();
          var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-         return $"{what}: {stopwatch.Elapsed.TotalMicroseconds / iterations:F3} µs and {allocated / iterations:N0} B allocated, each, over {iterations:N0}";
+         return $"{operationDescription}: {stopwatch.Elapsed.TotalMicroseconds / iterations:F3} µs and {allocated / iterations:N0} B allocated, each, over {iterations:N0}";
       }
    }
 }

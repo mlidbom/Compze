@@ -14,22 +14,22 @@ interface ITaggregateStoreSession
    ///<remarks><paramref name="cancellationToken"/> ends a wait for the taggregate's lock with an <see cref="OperationCanceledException"/>.</remarks>
    TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate;
 
-   ///<summary>As <see cref="LookupForUpdate{TTaggregate}"/>, holding no thread while another unit of work holds the taggregate. See<br/>
+   ///<summary>As <see cref="LookupForUpdate{TTaggregate}"/>, without blocking a thread while another unit of work holds the taggregate. See<br/>
    /// <see cref="ITaggregateStoreUpdater.GetForUpdateAsync{TTaggregate}"/>.</summary>
    Task<TaggregateLookup<TTaggregate>> LookupForUpdateAsync<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate;
 
-   ///<summary>As <see cref="ITaggregateStoreUpdater.Create{TTaggregate}"/>, for a class this store keeps.</summary>
+   ///<summary>As <see cref="ITaggregateStoreUpdater.Create{TTaggregate}"/>, for a class this store persists.</summary>
    TTaggregate Create<TTaggregate>() where TTaggregate : class, ITaggregate;
 
    ///<summary>Throws if a publish has failed on a taggregate of this session, whose state then can't be trusted: the unit of work<br/>
    /// rolls back, even if the code that published caught the exception.</summary>
-   void AssertNoPublishHasFailed();
+   void AssertNoPublicationFailures();
 
    ///<summary>Prepares this session's write as the transaction prepares, once every tevent of the unit of work is dispatched: what of it<br/>
    /// <see cref="PrepareAsync"/> didn't. Everything that can fail is done in the two, so that <see cref="Commit"/> can't.</summary>
    void Prepare();
 
-   ///<summary>Prepares what of this session's write the store can prepare before the transaction prepares, holding no thread while it<br/>
+   ///<summary>Prepares what of this session's write the store can prepare before the transaction prepares, without blocking a thread while it<br/>
    /// writes: called just before an asynchronous unit of work commits, before <see cref="Prepare"/>. The transaction can roll back<br/>
    /// meanwhile, as at its timeout, so only a write that the rollback undoes, such as one in a database the transaction holds, is<br/>
    /// prepared here. By default nothing is.</summary>

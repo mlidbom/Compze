@@ -26,11 +26,11 @@ static class DocumentRoundTrip
       using(var writer = Documents(root))
       {
          writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(key, document));
-         check(writer.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<T>(key)));
+         check(writer.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<T>(key)));
       }
 
       using var reader = Documents(root);
-      check(reader.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<T>(key)));
+      check(reader.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<T>(key)));
    }
 
    internal static IDependencyInjectionContainer Root()

@@ -19,7 +19,7 @@ namespace Compze.Tessaging.InternalSpecifications;
 /// tracker of tessages in flight that throws once. Nothing a consumer does can fail a pump, so only a specification of internals can.</summary>
 public class When_the_pump_of_a_tevent_observers_queue_fails
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+   static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);
 
    [PCT] public async Task the_endpoint_stops_on_it_completing_its_stop_so_that_its_next_process_claims_it_once_it_is_disposed()
    {
@@ -28,17 +28,17 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
       await using var root = builder.Build();
       await using var host = CurrentTestsEndpointHost.Create(root);
       var observer = new HeldObserver();
-      var endpoint = host.RegisterEndpoint(new ObservingEndpoint(observer, new TrackerThatThrowsOnTheFirstObservationDispatched()));
+      var endpoint = host.RegisterEndpoint(new ObservingEndpoint(observer, new FirstObservationFailureTracker()));
       await host.StartAsync();
 
       var publisher = endpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>();
       await publisher.PublishAsync(new SequencedBestEffortTevent { SequenceNumber = 1 });
-      await observer.Entered.Task.WaitAsync(Patience);
+      await observer.Entered.Task.WaitAsync(TestTimeout);
       await publisher.PublishAsync(new SequencedBestEffortTevent { SequenceNumber = 2 });
       await publisher.PublishAsync(new SequencedBestEffortTevent { SequenceNumber = 3 });
       observer.Release.SetResult();
 
-      var failure = await host.AwaitFatalStopAsync(endpoint, Patience);
+      var failure = await host.AwaitFatalStopAsync(endpoint, TestTimeout);
       failure.Flatten().InnerExceptions.Must().Satisfy(it => it is [TaskRunnerException]);
       failure.Flatten().InnerExceptions[0].InnerException!.Message.Must().Contain(nameof(INumberTevent.Published)).Contain("dropped the 2 observations");
       observer.ObservedSequenceNumbers.Must().SequenceEqual([1]);
@@ -65,7 +65,7 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
          });
    }
 
-   sealed class TrackerThatThrowsOnTheFirstObservationDispatched : NullOpTessagesInFlightTracker, ITessagesInFlightTracker
+   sealed class FirstObservationFailureTracker : NullOpTessagesInFlightTracker, ITessagesInFlightTracker
    {
       int _observationsDispatched;
 

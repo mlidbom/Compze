@@ -21,15 +21,15 @@ sealed class TommandRunnerOwnershipState(Guid storeId, Guid? lockDomainId, Guid?
    ///<summary>The id the operating system gives the machine the generation was opened on, where it gives one.</summary>
    internal string? MachineId { get; } = machineId;
 
-   internal static TommandRunnerOwnershipState New() => new(Guid.NewGuid(), null, null, null, null);
+   internal static TommandRunnerOwnershipState Create() => new(Guid.NewGuid(), null, null, null, null);
 
    internal bool IsFrom(Guid lockDomainId, string? machineId) => LockDomainId == lockDomainId && MachineId == machineId;
 
    ///<summary>True if a generation is open, from <paramref name="lockDomainId"/> on <paramref name="machineId"/>: false for no domain.</summary>
    internal bool IsOpenIn(Guid? lockDomainId, string? machineId) => Generation != null && lockDomainId is {} domain && IsFrom(domain, machineId);
 
-   internal TommandRunnerOwnershipState Opened(Guid lockDomainId, string? machineId, Guid generation) =>
+   internal TommandRunnerOwnershipState WithOpenGeneration(Guid lockDomainId, string? machineId, Guid generation) =>
       new(StoreId, lockDomainId, generation, $"{Environment.MachineName} ({Environment.UserName})", machineId);
 
-   internal TommandRunnerOwnershipState Closed() => new(StoreId, LockDomainId, null, Location, MachineId);
+   internal TommandRunnerOwnershipState WithClosedGeneration() => new(StoreId, LockDomainId, null, Location, MachineId);
 }

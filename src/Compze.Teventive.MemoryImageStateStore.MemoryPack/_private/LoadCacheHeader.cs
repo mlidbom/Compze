@@ -7,7 +7,7 @@ namespace Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 [MemoryPackable]
 sealed partial class LoadCacheHeader
 {
-   ///<summary>The <see cref="SnapshotTypeShape.FingerprintOf"/> of the snapshot type the snapshots were written as.</summary>
+   ///<summary>The <see cref="SnapshotTypeShape.GetFingerprint"/> of the snapshot type the snapshots were written as.</summary>
    public string Fingerprint { get; init; } = "";
 
    public List<int> PartLengths { get; init; } = [];

@@ -46,12 +46,12 @@ public static class MemoryImageStateStoreRegistrar
    {
       var builder = new MemoryImageStateStoreBuilder(@this);
       declare(builder);
-      builder.AssertDeclarationsFitTogether();
-      builder.RequireTheTypeMapToCoverTheClassesKeptByTheirTypeIds();
+      builder.ValidateDeclarations();
+      builder.RequireMappingsForClassesStoredByTypeId();
       TaggregateSnapshotSerializer.RegisterWith(@this);
       @this.Register(Singleton.For<IMemoryImageStateStore, TaggregateMemoryImageStateStore>()
                               .CreatedBy((TaggregateUnitsOfWork unitsOfWork, IRootResolver resolver, TaggregateInstantiator instantiator) => builder.Build(unitsOfWork, resolver, instantiator)));
-      @this.RegisterTaggregateStore<TaggregateMemoryImageStateStore>(builder.ClassDeclarations);
+      @this.RegisterTaggregateStore<TaggregateMemoryImageStateStore>(builder.GetClassDeclarations);
       return @this;
    }
 }

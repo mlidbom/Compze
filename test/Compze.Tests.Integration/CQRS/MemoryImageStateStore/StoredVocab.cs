@@ -11,7 +11,7 @@ using JetBrains.Annotations;
 namespace Compze.Tests.Integration.CQRS.MemoryImageStateStore;
 #pragma warning disable CA1812 //Uninstantiated class (used via reflection)
 
-///<summary>A vocab note, much reduced: a taggregate that a memory image state store keeps as its state.</summary>
+///<summary>A vocab note, much reduced: a taggregate that a memory image state store persists as a snapshot.</summary>
 class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTevent, IStoredVocabTevent<IStoredVocabTevent>, StoredVocabTevent<StoredVocabTevent>>,
                     ISnapshotable<StoredVocab, StoredVocabSnapshot>,
                     IStoredNote
@@ -22,14 +22,14 @@ class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTeven
      .For<IStoredVocabTevent.QuestionChanged>(static (vocab, tevent) => vocab.Question = tevent.Question)
      .For<IStoredVocabTevent.MeaningChanged>(static (vocab, tevent) =>
       {
-         if(tevent.Meaning == MeaningThatFailsToApply) throw new InvalidOperationException("This meaning fails to apply.");
+         if(tevent.Meaning == MeaningTriggeringApplierFailure) throw new InvalidOperationException("This meaning fails to apply.");
          vocab.Meaning = tevent.Meaning;
       })
      .For<IStoredVocabTevent.Deleted>(static (_, _) => {}));
 
    protected override TeventRouting TeventAppliers => Appliers;
 
-   public const string MeaningThatFailsToApply = "a meaning that fails to apply";
+   public const string MeaningTriggeringApplierFailure = "a meaning that fails to apply";
 
    public string Question { get; private set; } = "";
    public string Meaning { get; private set; } = "";
@@ -77,7 +77,7 @@ class StoredVocab : Taggregate<StoredVocab, IStoredVocabTevent, StoredVocabTeven
    }
 }
 
-///<summary>A vocab's whole state, as a memory image state store's storage keeps it. It doesn't override Equals, which a reload doesn't need.</summary>
+///<summary>A vocab's whole state, as a memory image state store persists it. It doesn't override Equals, which a reload doesn't need.</summary>
 [RemovedMembers("Reading")]
 class StoredVocabSnapshot(EntityId id, string question, string meaning)
 {
@@ -85,8 +85,8 @@ class StoredVocabSnapshot(EntityId id, string question, string meaning)
    public string Question { get; } = question;
    public string Meaning { get; } = meaning;
 
-   ///<summary>Tells <see cref="VocabSnapshotSerializations"/> that the serializer writes this snapshot.</summary>
-   [OnSerializing] void TellTheWatch(StreamingContext _) => VocabSnapshotSerializations.Writing(Id);
+   ///<summary>Notifies <see cref="VocabSnapshotSerializations"/> that the serializer writes this snapshot.</summary>
+   [OnSerializing] void OnSerializing(StreamingContext _) => VocabSnapshotSerializations.RecordWrite(Id);
 }
 
 interface IStoredVocabTevent<out T> : ITaggregateTevent<T> where T : IStoredVocabTevent;

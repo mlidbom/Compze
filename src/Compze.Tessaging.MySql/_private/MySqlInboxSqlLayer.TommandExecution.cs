@@ -61,7 +61,7 @@ partial class MySqlInboxSqlLayer
                 .AddParameter(TessageTable.AttemptGeneration, attempt.Generation)
                 .AddParameter(TessageTable.AttemptPhase, MySqlDbType.Int16, (short)attempt.Phase)
                 .AddParameter(TessageTable.ExceptionCount, attempt.FailedHandlingAttempts)
-                .AddParameter(TessageTable.FailingDurationMilliseconds, (long)attempt.FailingTime.TotalMilliseconds)
+                .AddParameter(TessageTable.FailingDurationMilliseconds, (long)attempt.FailingDuration.TotalMilliseconds)
                 .AddNullableParameter(TessageTable.RetryDueUtc, MySqlDbType.DateTime, attempt.RetryDueUtc)
                 .AddNullableParameter(TessageTable.LastFailureUtc, MySqlDbType.DateTime, attempt.LastFailureUtc)
                 .AddParameter(TessageTable.LastFailureWasTimeout, MySqlDbType.Bit, attempt.LastFailureWasTimeout)

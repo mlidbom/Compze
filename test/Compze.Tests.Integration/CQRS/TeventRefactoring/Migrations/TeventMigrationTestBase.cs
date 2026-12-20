@@ -59,8 +59,8 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
 
       IReadOnlyList<ITaggregateTeventWithIdentity> teventsInStoreAtStart;
       {
-         using var scope = container.BeginScope(); //Why is this needed? It fails without it but I do not understand why...
-         var teventStore = scope.Resolve<ITeventStore>();
+         using var scope = container.ScopeFactory.BeginScope(); //Why is this needed? It fails without it but I do not understand why...
+         var teventStore = scope.Resolver.Resolve<ITeventStore>();
          teventsInStoreAtStart = [.. teventStore.ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().Tevents()];
       }
 
@@ -115,7 +115,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
          AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "Loaded taggregate");
 
          Log.Info("  Persisting migrations");
-         using var persistScope = container.BeginScope();
+         using var persistScope = container.ScopeFactory.BeginScope();
          persistScope.Resolver.TeventStore()
                      .PersistMigrations();
 
@@ -181,15 +181,15 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
 
    protected static void ClearCache(IDependencyInjectionContainer container)
    {
-      container.ExecuteInIsolatedScope(scope =>
+      container.ScopeFactory.ExecuteInIsolatedScope(scope =>
       {
          scope.Resolve<ITeventCache>().Clear();
       });
    }
 
-   ///<summary>A container whose tevent store keeps <see cref="TestTaggregate"/>, with the migrations <paramref name="migrationsFactory"/><br/>
+   ///<summary>A container whose tevent store persists <see cref="TestTaggregate"/>, with the migrations <paramref name="migrationsFactory"/><br/>
    /// gives, and whose clock is <paramref name="clock"/>, so that its tevents' stamps are the clock's time, not the moment they were published.<br/>
-   /// Its database's commits wait for the disk as <paramref name="durability"/> says: a performance test asks for<br/>
+   /// Its database's commits wait for the disk as <paramref name="durability"/> says: a performance test requests<br/>
    /// <see cref="PerformanceTestDatabases.CommitDurability"/>.</summary>
    protected static IDependencyInjectionContainer CreateContainerForTeventStoreType(Func<IReadOnlyList<ITeventMigration>> migrationsFactory, TimeProvider clock,
                                                                                     CommitDurability durability = CommitDurability.Fastest)

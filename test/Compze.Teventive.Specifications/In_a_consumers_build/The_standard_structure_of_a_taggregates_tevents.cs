@@ -7,13 +7,13 @@ namespace Compze.Teventive.Specifications.In_a_consumers_build;
 public class The_standard_structure_of_a_taggregates_tevents
 {
    [XF] public async Task gets_no_tevent_structure_warning_for_a_taggregate() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling(ConsumerCode.AUser)).Must().BeEmpty();
+      (await ConsumerBuild.GetTeventStructureWarningsAsync(ConsumerCode.UserSource)).Must().BeEmpty();
 
    [XF] public async Task gets_no_tevent_structure_warning_for_a_taggregate_and_one_inheriting_it_with_tevents_of_its_own() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling(ConsumerCode.AnAnimalAndACatInheritingIt)).Must().BeEmpty();
+      (await ConsumerBuild.GetTeventStructureWarningsAsync(ConsumerCode.AnimalAndDerivedCatSource)).Must().BeEmpty();
 
    [XF] public async Task gets_no_tevent_structure_warning_for_a_subscriber_in_another_assembly() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling(ConsumerCode.AUser, inAnotherAssembly: """
+      (await ConsumerBuild.GetTeventStructureWarningsAsync(ConsumerCode.UserSource, inAnotherAssembly: """
                                                                                                     public static class Subscriber
                                                                                                     {
                                                                                                        public static string TheNameAfter(IUserTevent.Profile.Renamed renamed) => renamed.Name;
@@ -21,7 +21,7 @@ public class The_standard_structure_of_a_taggregates_tevents
                                                                                                     """)).Must().BeEmpty();
 
    [XF] public async Task gets_no_tevent_structure_warning_for_a_shared_tomponents_tevents_adopted_by_a_wrapper_tevent_nested_in_the_level_it_extends() =>
-      (await ConsumerBuild.TeventStructureWarningsCompiling("""
+      (await ConsumerBuild.GetTeventStructureWarningsAsync("""
                                                             public interface IPriceTevent : ITevent
                                                             {
                                                                interface Changed : IPriceTevent

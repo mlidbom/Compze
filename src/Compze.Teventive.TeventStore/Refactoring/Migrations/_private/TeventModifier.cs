@@ -52,7 +52,7 @@ class TeventModifier(Action<IReadOnlyList<TeventModifier.RefactoredTevent>> teve
       }
    }
 
-   void AssertNoPriorModificationsHaveBeenMade()
+   void AssertCurrentTeventUnmodified()
    {
       if(_replacementTevents != null || _insertedTevents != null)
       {
@@ -63,7 +63,7 @@ class TeventModifier(Action<IReadOnlyList<TeventModifier.RefactoredTevent>> teve
 
    public void Replace(params ITaggregateTevent<ITaggregateTeventWithIdentity>[] wrappedTevents)
    {
-      AssertNoPriorModificationsHaveBeenMade();
+      AssertCurrentTeventUnmodified();
       if(_inspectedWrappedTevent?.Tevent is EndOfTaggregateHistoryTeventPlaceHolder)
       {
          throw new Exception("You cannot call replace on the tevent that signifies the end of the stream");
@@ -116,7 +116,7 @@ class TeventModifier(Action<IReadOnlyList<TeventModifier.RefactoredTevent>> teve
 
    public void InsertBefore(params ITaggregateTevent<ITaggregateTeventWithIdentity>[] insert)
    {
-      AssertNoPriorModificationsHaveBeenMade();
+      AssertCurrentTeventUnmodified();
 
       _insertedTevents = insert.Select(wrappedTevent => new RefactoredTevent(wrappedTevent, new TaggregateTeventStorageInformation())).ToArray();
 

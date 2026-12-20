@@ -56,7 +56,7 @@ public sealed class RetryPolicy : IRetryPolicy<IAtLeastOnceTommand>
    ITommandRetryDecision IRetryPolicy<IAtLeastOnceTommand>.Decide(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failedAttempt)
    {
       if(GivesUpAfterFailingFor(failedAttempt.FailingDuration)) return ITommandRetryDecision.GiveUp;
-      var delay = HandlingRetrySchedule.DelayAfter(failedAttempt.FailedHandlingAttempts);
+      var delay = HandlingRetrySchedule.GetRetryDelay(failedAttempt.FailedHandlingAttempts);
       return ITommandRetryDecision.RetryAfter(TimeLeftAfterFailingFor(failedAttempt.FailingDuration) is {} left && left < delay ? left : delay);
    }
 
