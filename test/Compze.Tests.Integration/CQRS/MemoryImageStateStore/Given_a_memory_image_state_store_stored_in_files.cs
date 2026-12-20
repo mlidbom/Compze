@@ -49,7 +49,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
    /// does: one memory image at a time uses a store's files.</summary>
    async Task StartAnotherStoreAsync()
    {
-      await Store.StopTheEngineAndDisposeAsync();
+      await Store.StopEngineAndDisposeAsync();
       _containers.Remove(Store);
       _store = StartStore();
    }
@@ -95,7 +95,7 @@ public class Given_a_memory_image_state_store_stored_in_files : UniversalTestBas
 
    protected override async Task DisposeAsyncInternal()
    {
-      foreach(var container in _containers) await container.StopTheEngineAndDisposeAsync();
+      foreach(var container in _containers) await container.StopEngineAndDisposeAsync();
       if(_folder.Exists) _folder.Delete(recursive: true);
    }
 

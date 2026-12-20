@@ -27,5 +27,5 @@ public class When_cancelling_an_exactly_once_publication : EndpointHostTestBase
    }
 
    Task PublishIndependently(CancellationToken cancellationToken) =>
-      BackendEndPoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyExactlyOnceTevent(), cancellationToken);
+      BackendEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new MyExactlyOnceTevent(), cancellationToken);
 }

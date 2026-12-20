@@ -38,7 +38,7 @@ public class When_persisting_migrations_and_a_migration_throws_an_exception_that
       _thrown = Invoking(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations())).Must().Throw<AggregateException>().Which;
    }
 
-   protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _container.StopEngineAndDisposeAsync();
 
    [PCT] public void the_migration_is_given_a_tevent_of_the_taggregate_once() => _migration.TeventsGiven.Must().Be(1);
 

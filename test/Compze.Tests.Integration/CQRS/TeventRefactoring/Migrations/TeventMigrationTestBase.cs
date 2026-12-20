@@ -48,7 +48,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       }
       finally
       {
-         await container.StopTheEngineAsync();
+         await container.StopEngineAsync();
       }
    }
 
@@ -130,7 +130,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       }
       finally
       {
-         await clonedContainer.StopTheEngineAndDisposeAsync();
+         await clonedContainer.StopEngineAndDisposeAsync();
       }
 
       AssertStreamsAreIdenticalExceptForEventIds(expected, migratedHistory, "Loaded taggregate");
@@ -175,7 +175,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       }
       finally
       {
-         await clonedContainer2.StopTheEngineAndDisposeAsync();
+         await clonedContainer2.StopEngineAndDisposeAsync();
       }
    }
 
@@ -197,7 +197,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
       var container = TestEnv.DIContainer.CreateContainerForTesting(registrar => registrar.RequireIntegrationTestTypeMappings()
                                                                                           .Register(Singleton.For<TimeProvider>().Instance(clock)),
                                                                     register => register.TeventStoreForFlexibleTesting(migrationsFactory, store => store.Taggregate(dependencies => new TestTaggregate(dependencies))),
-                                                                    selectTheDbPool: registrar => registrar.RegisterMatrixDbPoolIfNeeded(durability: durability));
+                                                                    selectDbPool: registrar => registrar.RegisterMatrixDbPoolIfNeeded(durability: durability));
 
       return container;
    }

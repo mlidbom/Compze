@@ -63,9 +63,9 @@ public class Given_a_memory_image_stored_by_the_build_of_version_0 : Application
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            ReceiptBookSnapshot.ForgetTheReadsOf(BookId);
+            ReceiptBookSnapshot.ResetJsonReadCount(BookId);
             _receipts = GetReceipts(CreateMemoryImage(1, LoadCache));
-            _snapshotRowReadCount = ReceiptBookSnapshot.TimesReadFromJson(BookId);
+            _snapshotRowReadCount = ReceiptBookSnapshot.GetJsonReadCount(BookId);
          }
 
          [PCT] public void it_has_the_receipts() => _receipts.Must().SequenceEqual(Receipts);

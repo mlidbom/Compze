@@ -43,9 +43,9 @@ public class SmallTaggregateLoadBenchmarks
       writer.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
-         foreach(var note in Enumerable.Range(0, Notes)) Note.Create(taggregates, NoteContents.ShapedLikeJAStudios(note, conditions: 0));
+         foreach(var note in Enumerable.Range(0, Notes)) Note.Create(taggregates, NoteContents.CreateJAStudioStyleContent(note, conditions: 0));
       });
-      await writer.StopTheEngineAndDisposeAsync();
+      await writer.StopEngineAndDisposeAsync();
 
       _store = BuildStoreContainer(Threads);
    }
@@ -53,7 +53,7 @@ public class SmallTaggregateLoadBenchmarks
    [GlobalCleanup]
    public async Task DisposeStoreAndDeleteNoteFilesAsync()
    {
-      await _store.StopTheEngineAndDisposeAsync();
+      await _store.StopEngineAndDisposeAsync();
       NotesFolder.Delete(recursive: true);
    }
 

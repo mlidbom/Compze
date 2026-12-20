@@ -20,20 +20,20 @@ public sealed class AnalyzerAssembly
    /// The assembly <paramref name="fileName"/>, such as <c>Compze.Teventive.Analyzers.dll</c>, beside the specifications, where their<br/>
    /// build copies it.
    /// </summary>
-   public static AnalyzerAssembly BesideTheSpecifications(string fileName) => new(Path.Combine(AppContext.BaseDirectory, fileName));
+   public static AnalyzerAssembly FromTestOutput(string fileName) => new(Path.Combine(AppContext.BaseDirectory, fileName));
 
    /// <summary>Its analyzers of C#, loaded as a compiler loads them.</summary>
-   public IReadOnlyList<DiagnosticAnalyzer> Analyzers() =>
-      new AnalyzerFileReference(_path, new LoaderOfThisProcess()).GetAnalyzers(LanguageNames.CSharp);
+   public IReadOnlyList<DiagnosticAnalyzer> LoadAnalyzers() =>
+      new AnalyzerFileReference(_path, new InProcessAnalyzerAssemblyLoader()).GetAnalyzers(LanguageNames.CSharp);
 
    /// <summary>The code fixes it exports, as an IDE finds them.</summary>
-   internal IReadOnlyList<CodeFixProvider> CodeFixes() =>
+   internal IReadOnlyList<CodeFixProvider> LoadCodeFixes() =>
       [..Assembly.LoadFrom(_path).GetTypes()
                  .Where(it => it.GetCustomAttribute<ExportCodeFixProviderAttribute>() is not null)
                  .Select(it => (CodeFixProvider)Activator.CreateInstance(it)!)];
 
    /// <summary>Loads an analyzer's assembly into this process, as a compiler host loads one into its own.</summary>
-   sealed class LoaderOfThisProcess : IAnalyzerAssemblyLoader
+   sealed class InProcessAnalyzerAssemblyLoader : IAnalyzerAssemblyLoader
    {
       public void AddDependencyLocation(string fullPath) {}
       public Assembly LoadFromPath(string fullPath) => Assembly.LoadFrom(fullPath);

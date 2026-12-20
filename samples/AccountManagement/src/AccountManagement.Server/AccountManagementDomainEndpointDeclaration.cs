@@ -27,7 +27,7 @@ public class AccountManagementDomainEndpointDeclaration : ExactlyOnceEndpointDec
    protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireAccountManagementTypeMappings();
 
    protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) =>
-      EmailToAccountMapper.UpdateMappingWhenEmailChanges(handle);
+      EmailToAccountMapper.RegisterEmailMappingUpdateHandler(handle);
 
    protected override void RegisterTypermediaTommandHandlers(ITypermediaTommandHandlerRegistrar handle) =>
       UIAdapterLayer.RegisterTommandHandlers(handle);
@@ -36,7 +36,7 @@ public class AccountManagementDomainEndpointDeclaration : ExactlyOnceEndpointDec
    {
       UIAdapterLayer.RegisterTueryHandlers(handle);
       AccountQueryModel.Api.RegisterHandlers(handle);
-      EmailToAccountMapper.TryGetAccountByEmail(handle);
+      EmailToAccountMapper.RegisterAccountLookupByEmailHandler(handle);
    }
 
    //The stores this endpoint's domain database holds: the Account taggregate's tevent store, and the email-to-account

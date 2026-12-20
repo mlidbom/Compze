@@ -62,7 +62,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_fi
 
    static string GetExpectedVocabJson(EntityId id, string question, string meaning) => SnapshotTexts.GetExpectedSnapshotJson(new StoredVocabSnapshot(id, question, meaning));
 
-   protected override async Task DisposeAsyncInternal() => await _store.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _store.StopEngineAndDisposeAsync();
 
    public class when_a_reload_cannot_file_a_vocab_in_its_second_index() : Given_a_memory_image_state_store_whose_files_are_on_an_in_memory_file_system(
       store => store.Index<StoredVocab, string>(it => [it.Question]).Index<StoredVocab, char>(it => [it.Question[0]]))

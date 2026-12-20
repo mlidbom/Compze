@@ -26,13 +26,13 @@ public class The_interner : UniversalTestBase
 
    protected override void DisposeInternal() => _container.Dispose();
 
-   static ITypeMap StableDeployment() => new TypeMapBuilder().UseStableNameStrategyForAssemblyContaining<CQRS.UserRegistered>().Build();
+   static ITypeMap CreateStableNameTypeMap() => new TypeMapBuilder().UseStableNameStrategyForAssemblyContaining<CQRS.UserRegistered>().Build();
 
-   static ITypeMap MappedDeployment() => new TypeMapBuilder().MapTypesFromAssemblyContaining<AssemblyTypeMapper>().Build();
+   static ITypeMap CreateMappedTypeMap() => new TypeMapBuilder().MapTypesFromAssemblyContaining<AssemblyTypeMapper>().Build();
 
-   ITypeIdInterner InternerOver(ITypeMap typeMap) => TypeIdInterner.For(_container.RootResolver.Resolve<ITypeIdInternerPersistence>(), typeMap);
+   ITypeIdInterner CreateInterner(ITypeMap typeMap) => TypeIdInterner.For(_container.RootResolver.Resolve<ITypeIdInternerPersistence>(), typeMap);
 
-   static TypeId IdOf(ITypeMap map) => map.GetId(typeof(CQRS.UserRegistered));
+   static TypeId GetUserRegisteredTypeId(ITypeMap map) => map.GetId(typeof(CQRS.UserRegistered));
 
    ///<summary>Nothing has used the database yet: the first call reserves it from the DbPool and creates the interner's tables.</summary>
    [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
@@ -40,15 +40,15 @@ public class The_interner : UniversalTestBase
    {
       ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.CallCompletionTimeout"/>: reserving the database and<br/>
       /// creating the tables takes seconds on a busy database server.</summary>
-      static readonly TimeSpan PatienceForReservingTheDatabaseAndCreatingTheTables = TimeSpan.FromSeconds(30);
+      static readonly TimeSpan DatabaseInitializationTimeout = TimeSpan.FromSeconds(30);
 
       [PCT] public void a_synchronous_GetOrInternId_of_a_type_interns_it_as_an_id_that_GetTypeId_gives_the_type_for() =>
          EveryThreadPoolThreadHeld.Run(() =>
          {
-            var map = MappedDeployment();
-            var interner = InternerOver(map);
-            return interner.GetTypeId(interner.GetOrInternId(IdOf(map))).Type;
-         }, PatienceForReservingTheDatabaseAndCreatingTheTables).Must().Be(typeof(CQRS.UserRegistered));
+            var map = CreateMappedTypeMap();
+            var interner = CreateInterner(map);
+            return interner.GetTypeId(interner.GetOrInternId(GetUserRegisteredTypeId(map))).Type;
+         }, DatabaseInitializationTimeout).Must().Be(typeof(CQRS.UserRegistered));
    }
 
    ///<summary>A deployment that classifies the type as stable interned it: the database holds its stable spelling only.</summary>
@@ -59,15 +59,15 @@ public class The_interner : UniversalTestBase
 
       public after_a_type_was_interned_under_its_stable_spelling()
       {
-         var map = StableDeployment();
-         _internedId = InternerOver(map).GetOrInternId(IdOf(map));
+         var map = CreateStableNameTypeMap();
+         _internedId = CreateInterner(map).GetOrInternId(GetUserRegisteredTypeId(map));
       }
 
       [PCT] public void a_synchronous_GetOrInternId_of_it_under_its_mapped_spelling_links_that_spelling_to_its_id() =>
          EveryThreadPoolThreadHeld.Run(() =>
          {
-            var map = MappedDeployment();
-            return InternerOver(map).GetOrInternId(IdOf(map));
+            var map = CreateMappedTypeMap();
+            return CreateInterner(map).GetOrInternId(GetUserRegisteredTypeId(map));
          }).Must().Be(_internedId);
    }
 
@@ -79,18 +79,18 @@ public class The_interner : UniversalTestBase
 
       public after_a_type_was_interned_under_its_mapped_spelling()
       {
-         var map = MappedDeployment();
-         _internedId = InternerOver(map).GetOrInternId(IdOf(map));
+         var map = CreateMappedTypeMap();
+         _internedId = CreateInterner(map).GetOrInternId(GetUserRegisteredTypeId(map));
       }
 
       [PCT] public void a_synchronous_GetTypeId_of_its_id_through_a_new_interner_gives_the_type() =>
-         EveryThreadPoolThreadHeld.Run(() => InternerOver(MappedDeployment()).GetTypeId(_internedId).Type).Must().Be(typeof(CQRS.UserRegistered));
+         EveryThreadPoolThreadHeld.Run(() => CreateInterner(CreateMappedTypeMap()).GetTypeId(_internedId).Type).Must().Be(typeof(CQRS.UserRegistered));
 
       [PCT] public void a_synchronous_GetOrInternId_of_it_through_a_new_interner_gives_its_id() =>
          EveryThreadPoolThreadHeld.Run(() =>
          {
-            var map = MappedDeployment();
-            return InternerOver(map).GetOrInternId(IdOf(map));
+            var map = CreateMappedTypeMap();
+            return CreateInterner(map).GetOrInternId(GetUserRegisteredTypeId(map));
          }).Must().Be(_internedId);
    }
 }

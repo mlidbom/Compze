@@ -23,7 +23,7 @@ public class Testing
       //bus.SendAsyncAsync(new CreateAccountTommand)
       createAccountHandler.Started.Wait();
       accountQueryModelUpdater.IsStarted.Must().Be(false);
-      createAccountHandler.AllowToComplete.Set();
+      createAccountHandler.CompletionGate.Set();
       accountQueryModelUpdater.Started.Wait();
    }
 
@@ -84,7 +84,7 @@ public class Testing
    {
       public readonly TestingResetTevent Started = new TestingResetTevent(nameof(Started));
       public readonly  TestingResetTevent Completed = new TestingResetTevent(nameof(Completed));
-      public  readonly  TestingResetTevent AllowToComplete = new TestingResetTevent(nameof(AllowToComplete));
+      public  readonly  TestingResetTevent CompletionGate = new TestingResetTevent(nameof(CompletionGate));
 
       public bool IsStarted = false;
       public bool IsCompleted = false;
@@ -99,8 +99,8 @@ public class Testing
          IsStarted = true;
                 
 
-         AllowToComplete.Wait();
-         AllowToComplete.Reset();
+         CompletionGate.Wait();
+         CompletionGate.Reset();
 
          Completed.Set();
          IsCompleted = true;                

@@ -9,13 +9,13 @@ namespace Compze.Tests.Infrastructure.ConsumerProjects;
 /// </summary>
 public sealed class ConsumerFile
 {
-   readonly string _pathInTheProject;
+   readonly string _relativePath;
    readonly string _code;
 
-   /// <summary>The file at <paramref name="pathInTheProject"/>, its folders separated by <c>/</c>, of the code <paramref name="code"/>.</summary>
-   public ConsumerFile(string pathInTheProject, string code)
+   /// <summary>The file at <paramref name="relativePath"/>, its folders separated by <c>/</c>, of the code <paramref name="code"/>.</summary>
+   public ConsumerFile(string relativePath, string code)
    {
-      _pathInTheProject = pathInTheProject;
+      _relativePath = relativePath;
       _code = code;
    }
 
@@ -23,9 +23,9 @@ public sealed class ConsumerFile
    /// <paramref name="project"/> with this file added, in its folders, at its path below the project's folder, as an IDE adds a file:<br/>
    /// <c>/Consumer/Tevents/IUserTevent.cs</c>.
    /// </summary>
-   internal Project AddedTo(Project project)
+   internal Project AddTo(Project project)
    {
-      var foldersAndName = _pathInTheProject.Split('/');
-      return project.AddDocument(foldersAndName[^1], SourceText.From(_code), foldersAndName[..^1], $"/{project.Name}/{_pathInTheProject}").Project;
+      var foldersAndName = _relativePath.Split('/');
+      return project.AddDocument(foldersAndName[^1], SourceText.From(_code), foldersAndName[..^1], $"/{project.Name}/{_relativePath}").Project;
    }
 }

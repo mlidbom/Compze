@@ -39,7 +39,7 @@ public class Given_a_memory_image_state_store_holding_a_committed_vocab : Univer
       InUnitOfWork(updater => StoredVocab.Create(updater, _committedVocab, "taberu"));
    }
 
-   protected override async Task DisposeAsyncInternal() => await _store.StopTheEngineAndDisposeAsync();
+   protected override async Task DisposeAsyncInternal() => await _store.StopEngineAndDisposeAsync();
 
    ITaggregateStoreReader Reader => _store.RootResolver.Resolve<ITaggregateStoreReader>();
 

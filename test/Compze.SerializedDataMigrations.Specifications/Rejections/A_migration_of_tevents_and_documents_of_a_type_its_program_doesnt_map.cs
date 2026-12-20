@@ -26,8 +26,8 @@ public abstract class A_migration_of_tevents_and_documents_of_a_type_its_program
          unitOfWork.Resolve<IDocumentDbUpdater>().Save("the-refused-receipt", Receipts[1].AsOfVersion0());
       });
       await EndAsync(build0);
-      Rejection = await GetRejectionAsync(() => CreateMigrator(TheBuilds.TypeMapOf(TheBuilds.Version1, leftUnmapped: UnmappedType),
-                                                                        alsoDeclaring: it => it.ConfigureTeventStoreSqlLayer().ConfigureDocumentDbSqlLayer())
+      Rejection = await GetRejectionAsync(() => CreateMigrator(ApplicationBuilds.CreateTypeMap(ApplicationBuilds.Version1, excludedTypes: UnmappedType),
+                                                                        configureServices: it => it.ConfigureTeventStoreSqlLayer().ConfigureDocumentDbSqlLayer())
                                               .MigrateAsync());
    }
 

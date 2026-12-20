@@ -50,7 +50,7 @@ static class InOneProcessExample
       await container.RootResolver.Resolve<ILocalTessagingEngine>().StopAsync();
       #endregion
 
-      Console.WriteLine($"{container.RootResolver.Resolve<AccountStatistics>().TeventsRecorded} account tevents recorded");
+      Console.WriteLine($"{container.RootResolver.Resolve<AccountStatistics>().RecordedTeventCount} account tevents recorded");
    }
 }
 
@@ -80,9 +80,9 @@ static class AccountHandlers
 }
 #endregion
 
-static class ComposingFromAMethodExample
+static class HandlerRegistrationExample
 {
-   internal static IDependencyInjectionContainer Composed(IContainerBuilder containerBuilder)
+   internal static IDependencyInjectionContainer BuildContainer(IContainerBuilder containerBuilder)
    {
       containerBuilder.Registrar.LocalTessagingEngine(AccountHandlers.Declare);
       return containerBuilder.Build();
@@ -91,7 +91,7 @@ static class ComposingFromAMethodExample
 
 class AccountStatistics
 {
-   public int TeventsRecorded { get; private set; }
+   public int RecordedTeventCount { get; private set; }
 
-   public void Record(IAccountTevent tevent) => TeventsRecorded++;
+   public void Record(IAccountTevent tevent) => RecordedTeventCount++;
 }

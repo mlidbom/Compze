@@ -1,10 +1,10 @@
 namespace Compze.Tests.Benchmarks.Serialization;
 
 ///<summary>The content of the benchmarks' notes, shaped like JAStudio's: a question, an answer, five sentences, three flags, and as many<br/>
-/// conditions, values declared as an interface, as a benchmark asks for.</summary>
+/// conditions, values declared as an interface, as the benchmark requests.</summary>
 static class NoteContents
 {
-   internal static NoteContent ShapedLikeJAStudios(int noteIndex, int conditions) =>
+   internal static NoteContent CreateJAStudioStyleContent(int noteIndex, int conditions) =>
       new(question: $"食べる{noteIndex}",
           answer: "to eat",
           sentences: [..Enumerable.Range(0, 5).Select(position => new Sentence($"毎朝パンを食べる。{noteIndex}-{position}", "I eat bread every morning.", position))],

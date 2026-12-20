@@ -74,7 +74,7 @@ publish a tevent of its own, which they subscribe to.
 
 [!code-csharp[](tevent-structure.cs#CompzeTeventive0001)]
 
-`IRenamedByAnAdministrator` is a `IUserTevent.IProfile.IRenamed`, so every subscriber to a user's renaming gets it, though the
+`IRenamedByAdministrator` is a `IUserTevent.IProfile.IRenamed`, so every subscriber to a user's renaming gets it, though the
 user's root doesn't show it.
 
 * **If the taggregate publishes it,** nest it in the level it extends: `IUserTevent.IProfile.IRenamed.IByAnAdministrator`.
@@ -151,7 +151,7 @@ extends the other's root.
 [!code-csharp[](tevent-structure.cs#CompzeTeventive0011)]
 
 Subscribers get tevents by their interfaces, so a tevent's interface says in full what it is, and its class only implements it.
-What `RenamedByAnAdministrator` is apart from a renaming, no subscriber can tell: give it a tevent interface of its own,
+What `RenamedByAdministrator` is apart from a renaming, no subscriber can tell: give it a tevent interface of its own,
 extending `IUserTevent.IProfile.IRenamed`. What `RegisteredAndRenamed` is, its class alone says: declare one tevent interface
 that extends both, and have the class implement it.
 

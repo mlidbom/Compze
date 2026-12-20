@@ -37,7 +37,7 @@ public class When_a_tapi_adds_a_member : UniversalTestBase
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   [PCT] public async Task the_older_client_reads_the_members_it_knows_in_each_result_and_the_extension_data_it_asked_for()
+   [PCT] public async Task the_older_client_reads_the_members_it_knows_in_each_result_and_the_extension_data_it_requested()
    {
       var runs = await _older.ServiceLocator.Resolve<IRemotableTypermediaNavigator>().GetAsync(new Older.Runs());
       runs.Select(it => it.Number).Must().SequenceEqual([17, 18]);
@@ -50,7 +50,7 @@ public class When_a_tapi_adds_a_member : UniversalTestBase
       (await _subscriber.Completed.Task.WaitAsync(TimeSpan.FromSeconds(15))).Must().Be(17);
    }
 
-   [PCT] public async Task sending_the_result_back_omits_the_skipped_member_but_keeps_explicit_extension_data()
+   [PCT] public async Task sending_the_result_back_omits_the_skipped_member_but_preserves_explicit_extension_data()
    {
       var client = _older.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
       var run = (await client.GetAsync(new Older.Runs()))[0];
@@ -66,18 +66,18 @@ public class When_a_tapi_adds_a_member : UniversalTestBase
       (await _subscriber.Progress.Task.WaitAsync(TimeSpan.FromSeconds(15))).Must().Be(75);
    }
 
-   [PCT] public async Task the_older_endpoint_tells_the_caller_which_tuery_member_it_refused()
+   [PCT] public async Task the_older_endpoint_reports_to_the_caller_which_tuery_member_it_rejected()
    {
       var caller = _newer.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
-      var refusal = await InvokingAsync(() => caller.GetAsync(new Newer.Find { Worker = "Ada" })).Must().ThrowAsync<TessageNotExecutedException>();
-      refusal.Which.Message.Must().Contain("Worker");
+      var rejection = await InvokingAsync(() => caller.GetAsync(new Newer.Find { Worker = "Ada" })).Must().ThrowAsync<TessageNotExecutedException>();
+      rejection.Which.Message.Must().Contain("Worker");
    }
 
-   [PCT] public async Task the_older_endpoint_tells_the_caller_which_tommand_member_it_refused()
+   [PCT] public async Task the_older_endpoint_reports_to_the_caller_which_tommand_member_it_rejected()
    {
       var caller = _newer.ServiceLocator.Resolve<IRemotableTypermediaNavigator>();
-      var refusal = await InvokingAsync(() => caller.PostAsync(new Newer.Cancel { Worker = "Ada" })).Must().ThrowAsync<TessageNotExecutedException>();
-      refusal.Which.Message.Must().Contain("Worker");
+      var rejection = await InvokingAsync(() => caller.PostAsync(new Newer.Cancel { Worker = "Ada" })).Must().ThrowAsync<TessageNotExecutedException>();
+      rejection.Which.Message.Must().Contain("Worker");
    }
 
    [PCT] public async Task the_older_inbox_marks_the_durable_tommand_failed()
