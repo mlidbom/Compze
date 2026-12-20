@@ -71,12 +71,12 @@ sealed class TaggregateTeventStore : ITaggregateStore
    ///<summary>The taggregate <paramref name="id"/> that <paramref name="history"/> is the history of, as a <typeparamref name="TTaggregate"/>,<br/>
    /// which may be changed. None if the history is empty or ends with a deletion, since the store then holds no such taggregate.</summary>
    internal TaggregateLookup<TTaggregate> RestoreInstance<TTaggregate>(EntityId id, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate =>
-      history.None() || history[^1].Tevent is ITaggregateDeletedTevent ? TaggregateLookup<TTaggregate>.NotHeld(id) : BuildFromHistory<TTaggregate>(id, history);
+      history.None() || history[^1].Tevent is ITaggregateDeletedTevent ? TaggregateLookup<TTaggregate>.NotFound(id) : BuildFromHistory<TTaggregate>(id, history);
 
    ///<summary>The taggregate <paramref name="id"/> as it was after the tevents of <paramref name="history"/>, a deletion included, read<br/>
    /// only: a version of it, for a reader of its history. None if the history is empty.</summary>
    internal TaggregateLookup<TTaggregate> RestoreReadOnlyVersion<TTaggregate>(EntityId id, IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) where TTaggregate : class, ITaggregate =>
-      MakeReadOnly(history.None() ? TaggregateLookup<TTaggregate>.NotHeld(id) : BuildFromHistory<TTaggregate>(id, history));
+      MakeReadOnly(history.None() ? TaggregateLookup<TTaggregate>.NotFound(id) : BuildFromHistory<TTaggregate>(id, history));
 
    static TaggregateLookup<TTaggregate> MakeReadOnly<TTaggregate>(TaggregateLookup<TTaggregate> lookup) where TTaggregate : class, ITaggregate
    {
@@ -100,7 +100,7 @@ sealed class TaggregateTeventStore : ITaggregateStore
       var taggregateClass = GetDeclaredClass(typeof(TTaggregate));
       var firstTevent = history[0].Tevent;
       if(!_teventsByClass[taggregateClass].IsInstanceOfType(firstTevent))
-         return TaggregateLookup<TTaggregate>.HeldAsAnotherClass(id, FindDeclaredClassByCreationTevent(firstTevent));
+         return TaggregateLookup<TTaggregate>.ClassMismatch(id, FindDeclaredClassByCreationTevent(firstTevent));
 
       var taggregate = (TTaggregate)_instantiator.CreateInstance(taggregateClass);
       taggregate.LoadFromHistory(history);

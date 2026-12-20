@@ -27,7 +27,7 @@ public class TeventStoreTests : UniversalTestBase
 
    protected override void DisposeInternal() => _container.Dispose();
 
-   static IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> WithIdentity(IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> committedTevents) =>
+   static IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> RequireTeventIdentities(IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> committedTevents) =>
       [.. committedTevents.Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>()];
 
    ///<summary>A new <see cref="TestTaggregate"/>, in no store, that has published <paramref name="teventCount"/> tevents: the <see cref="Ec1"/> that<br/>
@@ -41,7 +41,7 @@ public class TeventStoreTests : UniversalTestBase
    }
 
    static void Save(IReadOnlyList<ITaggregateTevent<ITaggregateTevent>> tevents, ITeventStore teventStore) =>
-      teventStore.SaveSingleTaggregateTevents(WithIdentity(tevents));
+      teventStore.SaveSingleTaggregateTevents(RequireTeventIdentities(tevents));
 
    [PCT]
    public void StreamTeventsSinceReturnsWholeTeventLogWhenFromTeventIdIsNull() => _container.ExecuteInIsolatedScope(scope =>

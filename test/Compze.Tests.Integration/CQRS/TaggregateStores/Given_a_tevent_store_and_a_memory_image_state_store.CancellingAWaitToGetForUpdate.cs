@@ -129,8 +129,8 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
                await ReservedDatabase.AwaitSessionsWaitingForALockAsync(TeventStoreWaiterCount, CompletionTimeout);
                _completedWaitsBeforeCancellation = [..waits.Where(it => it.Value.IsCompleted).Select(it => it.Key)];
                await cancellation.CancelAsync();
-               _waitOutcomes = (await Task.WhenAll(waits.Select(async it => (Wait: it.Key, HowItEnded: await GetCompletionOutcomeAsync(it.Value, token)))))
-                 .ToDictionary(it => it.Wait, it => it.HowItEnded);
+               _waitOutcomes = (await Task.WhenAll(waits.Select(async it => (Wait: it.Key, Outcome: await GetCompletionOutcomeAsync(it.Value, token)))))
+                 .ToDictionary(it => it.Wait, it => it.Outcome);
             }
 
             [PCT] public void no_wait_ended_before_the_cancellation() => _completedWaitsBeforeCancellation.Must().BeEmpty();

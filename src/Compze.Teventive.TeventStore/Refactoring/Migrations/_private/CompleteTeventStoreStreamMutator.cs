@@ -52,7 +52,7 @@ abstract class CompleteTeventStoreStreamMutator
          // ReSharper disable once ForeachCanBePartlyConvertedToTueryUsingAnotherGetEnumerator
          foreach (var mutator in _taggregateMutatorsCache)
          {
-            foreach (var finalTevent in mutator.Value.EndOfTaggregate())
+            foreach (var finalTevent in mutator.Value.CompleteTaggregateHistory())
             {
                yield return finalTevent;
             }

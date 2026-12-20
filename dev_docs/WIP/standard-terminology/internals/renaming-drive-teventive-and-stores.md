@@ -171,3 +171,10 @@ A **document key mutation** appends result queries and reads the affected row co
 | `_private.TheBuildsVersions` | `_private.BuildDataVersions` |
 | `StoredValues.ReadingAtVersions` | `StoredValues.VersionedReader` |
 | `StoredValues.TheStoresSerializers` | `StoredValues.StoreSerializers` |
+
+## Store lookup and migration details
+
+- **Found**, **not found** and **class mismatch** are the typed lookup outcomes. A mismatched lookup
+  includes the actual class when the store can identify it.
+- **Complete a taggregate history** by applying the final migration step. Distinguish superseded original
+  tevents from superseded refactoring rows.

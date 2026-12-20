@@ -74,10 +74,10 @@ class SingleTaggregateInstanceTeventStreamMutator : ISingleTaggregateInstanceTev
       return newHistory;
    }
 
-   public IEnumerable<ITaggregateTevent<ITaggregateTeventWithIdentity>> EndOfTaggregate()
+   public IEnumerable<ITaggregateTevent<ITaggregateTeventWithIdentity>> CompleteTaggregateHistory()
    {
-      ITaggregateTevent<ITaggregateTeventWithIdentity> endOfHistoryPlaceHolder = new TaggregateTevent<EndOfTaggregateHistoryTeventPlaceHolder>(new EndOfTaggregateHistoryTeventPlaceHolder(_taggregateId, _taggregateVersion));
-      return EnumerableBX.Create(endOfHistoryPlaceHolder)
+      ITaggregateTevent<ITaggregateTeventWithIdentity> endOfHistoryPlaceholder = new TaggregateTevent<EndOfTaggregateHistoryTeventPlaceHolder>(new EndOfTaggregateHistoryTeventPlaceHolder(_taggregateId, _taggregateVersion));
+      return EnumerableBX.Create(endOfHistoryPlaceholder)
                          .SelectMany(Mutate)
                          .Where(wrappedTevent => wrappedTevent.Tevent.GetType() != typeof(EndOfTaggregateHistoryTeventPlaceHolder));
    }
@@ -101,7 +101,7 @@ class SingleTaggregateInstanceTeventStreamMutator : ISingleTaggregateInstanceTev
 
       var result = wrappedTevents
                   .SelectMany(mutator.Mutate)
-                  .Concat(mutator.EndOfTaggregate())
+                  .Concat(mutator.CompleteTaggregateHistory())
                   .ToArray();
 
       AssertMigrationsAreIdempotent(teventMigrations, result);

@@ -34,9 +34,9 @@ sealed class TeventStoreSession : ITaggregateStoreSession
    ///<summary>Whether this unit of work holds the taggregate <paramref name="id"/>, and if so its instance, or null when it is deleted.</summary>
    internal bool TryGetHeld(EntityId id, out ITaggregate? held)
    {
-      var holds = _heldTaggregates.TryGetValue(id, out held);
+      var isHeld = _heldTaggregates.TryGetValue(id, out held);
       if(_deletedTaggregates.Contains(id)) held = null;
-      return holds;
+      return isHeld;
    }
 
    public TaggregateLookup<TTaggregate> LookupForUpdate<TTaggregate>(EntityId id, CancellationToken cancellationToken) where TTaggregate : class, ITaggregate

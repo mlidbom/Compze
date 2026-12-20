@@ -26,19 +26,19 @@ readonly struct TaggregateLookup<TTaggregate> where TTaggregate : class, ITaggre
    internal static TaggregateLookup<TTaggregate> Found(EntityId id, TTaggregate taggregate) => new(id, taggregate, null);
 
    ///<summary>The store holds no taggregate <paramref name="id"/>.</summary>
-   internal static TaggregateLookup<TTaggregate> NotHeld(EntityId id) => new(id, null, null);
+   internal static TaggregateLookup<TTaggregate> NotFound(EntityId id) => new(id, null, null);
 
    ///<summary>The store holds the taggregate <paramref name="id"/> as another class than <typeparamref name="TTaggregate"/>:<br/>
-   /// <paramref name="anotherClass"/>, or null when the store can't determine which.</summary>
-   internal static TaggregateLookup<TTaggregate> HeldAsAnotherClass(EntityId id, Type? anotherClass) => new(id, null, anotherClass);
+   /// <paramref name="actualClass"/>, or null when the store can't determine which.</summary>
+   internal static TaggregateLookup<TTaggregate> ClassMismatch(EntityId id, Type? actualClass) => new(id, null, actualClass);
 
    ///<summary>What the store found, when it holds <paramref name="held"/> as the taggregate <paramref name="id"/>, of whatever class, or<br/>
    /// holds none when it is null.</summary>
    internal static TaggregateLookup<TTaggregate> FromHeldInstance(EntityId id, ITaggregate? held) => held switch
    {
       TTaggregate taggregate => Found(id, taggregate),
-      null => NotHeld(id),
-      _ => HeldAsAnotherClass(id, held.GetType())
+      null => NotFound(id),
+      _ => ClassMismatch(id, held.GetType())
    };
 
    ///<summary>The taggregate found, or null when none was.</summary>

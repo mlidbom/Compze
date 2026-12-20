@@ -34,7 +34,7 @@ sealed class PgSqlTeventStoreMigrator : ISerializedDataStoreMigrator
 
    public Task MigrateAsync(ISerializedDataMigration migration, CancellationToken cancellationToken)
    {
-      var rewriting = _tevents.CreateTeventRewriter(migration.From, migration.VerifyRewrittenValue);
+      var rewriter = _tevents.CreateTeventRewriter(migration.From, migration.VerifyRewrittenValue);
       return migration.RewriteInBatchesAsync(prepareRead: (command, after, batchSize) => ((NpgsqlCommand)command).SetCommandText($"""
                                                                                                                        SELECT {Tevent.InsertionOrder}, {Tevent.TeventId}, {Tevent.TeventType}, {Tevent.Tevent} FROM {Tevent.TableName}
                                                                                                                        WHERE {Tevent.InsertionOrder} > @after AND {TeventTableMigration.EffectiveTeventFilter}
@@ -44,7 +44,7 @@ sealed class PgSqlTeventStoreMigrator : ISerializedDataStoreMigrator
                                              readRow: reader => (Key: reader.GetInt64(0), TeventId: reader.GetGuid(1), TypeId: reader.GetInt32(2), Tevent: reader.GetString(3)),
                                              keyOf: row => row.Key,
                                              prepareUpdate: (command, row) => ((NpgsqlCommand)command).SetCommandText($"UPDATE {Tevent.TableName} SET {Tevent.Tevent} = @tevent WHERE {Tevent.InsertionOrder} = @key")
-                                                                                            .AddMediumTextParameter("tevent", rewriting.Rewrite(row.TeventId, row.TypeId, row.Tevent))
+                                                                                            .AddMediumTextParameter("tevent", rewriter.Rewrite(row.TeventId, row.TypeId, row.Tevent))
                                                                                             .AddParameter("key", row.Key),
                                              cancellationToken: cancellationToken);
    }

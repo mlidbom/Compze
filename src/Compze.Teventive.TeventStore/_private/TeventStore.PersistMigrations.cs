@@ -137,11 +137,11 @@ partial class TeventStore
    void FixManualVersions(TaggregateTeventWithRefactoringInformation[] originalHistory, ITaggregateTevent<ITaggregateTeventWithIdentity>[] newHistory, IReadOnlyList<List<TeventDataRow>> refactorings)
    {
       var versionUpdates = new List<VersionSpecification>();
-      var replacedOrRemoved = originalHistory.Where(it => newHistory.None(wrappedTevent => wrappedTevent.Tevent.Id == it.WrappedTevent.Tevent.Id)).ToList();
-      versionUpdates.AddRange(replacedOrRemoved.Select(it => new VersionSpecification(it.WrappedTevent.Tevent.Id, -it.StorageInformation.EffectiveVersion)));
+      var supersededOriginalTevents = originalHistory.Where(it => newHistory.None(wrappedTevent => wrappedTevent.Tevent.Id == it.WrappedTevent.Tevent.Id)).ToList();
+      versionUpdates.AddRange(supersededOriginalTevents.Select(it => new VersionSpecification(it.WrappedTevent.Tevent.Id, -it.StorageInformation.EffectiveVersion)));
 
-      var replacedOrRemoved2 = refactorings.SelectMany(it =>it).Where(it => newHistory.None(wrappedTevent => wrappedTevent.Tevent.Id == it.TeventId));
-      versionUpdates.AddRange(replacedOrRemoved2.Select(it => new VersionSpecification(it.TeventId, -it.StorageInformation.EffectiveVersion)));
+      var supersededRefactoringRows = refactorings.SelectMany(it =>it).Where(it => newHistory.None(wrappedTevent => wrappedTevent.Tevent.Id == it.TeventId));
+      versionUpdates.AddRange(supersededRefactoringRows.Select(it => new VersionSpecification(it.TeventId, -it.StorageInformation.EffectiveVersion)));
 
       //Performance: Filter out rows where the new value equals the old value. We don't want to go updating every tevent in every refactored taggregate if only a few, or none, have actually changed.
       versionUpdates.AddRange(newHistory.Select((it , index) => new VersionSpecification(it.Tevent.Id, index + 1)));
