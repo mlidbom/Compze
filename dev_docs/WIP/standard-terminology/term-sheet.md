@@ -21,7 +21,15 @@ Only what is decided is here. A row is added when Magnus has answered its group,
   the review: [A shared skill for standard naming: before and after, and what to avoid](cloyt:topic?id=a58a7ef619434b4e9eee1f428ad8bc92).
 - **Stored spellings** are on
   [Stored spellings: what a rename in Compze must not change, and what we do about them](cloyt:topic?id=bdd32bae16bb4faf8e872d453df978be)
-  and its three topics. Nothing of them is decided yet.
+  and its three topics: see "Stored spellings" below.
+- **Which internals follow a public rename at once:** the internal class that implements a renamed public type under the
+  same sname, such as `KnownPeers` for `IKnownPeers`. Every other internal sname, parameter and local waits for the
+  internals pass.
+- **Texts that follow a public rename at once:** the doc comments of the renamed symbols, the published pages and package
+  READMEs that describe them, the live documents in `dev_docs` that mention them, and a changelog entry per package,
+  `src/<PackageId>/changelog-entries/standard-terminology-renames.md`, that lists each old and new sname for consumers.
+  Released changelog sections, documents under `DONE` and memories stay as history.
+- **A `review-naming:` comment on a sname Magnus has now decided is deleted.**
 
 ## Terms: one for each concept
 
@@ -70,6 +78,36 @@ already says "attempt": the table `TommandAttempts` and the column `LastAttemptT
 
 Put to Magnus on [Public renames, group 2: the recurring shapes](cloyt:topic?id=18f84ea106824c468cb9b413b062d051).
 Not decided yet.
+
+## Stored spellings
+
+- **Decided and done, 2026-12-20:** the 58 constants that spell SQL columns are string literals, each with the comment
+  `//Not nameof so that code refactoring does not break storage`, and so is the folder of the same-machine endpoint
+  registry's files:
+  [Stored spellings 1: column spellings become literals, so that a C# rename cannot rename a column](cloyt:topic?id=bada80d7fdfa4bc0be71b33ddd51c227).
+  Renaming such a constant no longer changes what is stored. Its literal is never changed with it.
+- **Put to Magnus, not decided:** a specification of Compze's tables and columns and of the JSON it writes for itself,
+  [Stored spellings 2: a specification that fails when a build changes what Compze stores for itself](cloyt:topic?id=da895802deb3419b8cd32d689bc72da8).
+- **Put to Magnus, not decided:** what a JSON key does when its property is renamed,
+  [Stored spellings 3: what happens to a JSON key when its property is renamed](cloyt:topic?id=469203e6c1a64c4c96015952be256468).
+  Until he answers, a serialized property is not renamed: `AttemptState.FailedTries`, stored in the `TommandAttempts`
+  table, keeps its sname.
+- **Compze's own JSON is outside the planned data migration tooling,** by the answer of the aigent that designs it: the
+  state of a tommand attempt, the tommand runner's ownership, the commit journal of a memory image state store in files,
+  and the same-machine endpoint registry's file.
+- **The orientation rule now says that Cloyt and JAStudio have stored data,** and that a change that breaks it is made
+  knowingly, with a changelog entry that says what it breaks.
+
+## State of the groups
+
+| Group | Topic | State |
+|---|---|---|
+| 1, the recurring terms | [Public renames, group 1: the recurring terms](cloyt:topic?id=c4347ace98614e8da4edec174ef66391) | Decided 2026-12-20. Renamed in the commit "Standard terms in the public API, group 1". Row 2's `OnHandoverRequested` waits for group 2 |
+| 2, the recurring shapes | [Public renames, group 2: the recurring shapes](cloyt:topic?id=18f84ea106824c468cb9b413b062d051) | Put to Magnus |
+| 3 to 14 | listed on [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919) | Not yet put to him: handover between processes; peers, discovery and readiness; retrying an at-least-once tommand; failed tessages and administration; handling order and tevent observation; endpoint registries; the testing host; declaring a memory image state store; its files and tables; taggregates and taggregate stores; tessage type markers; small utilities |
+
+Two snames of group 1 were derived from his choices and shown to him afterwards:
+`TestingEndpointHost.DisposeWithoutAwaitingTessagesInFlightAsync` and `Exceptions.EndpointNotReadyException`.
 
 ## How the public surface was listed
 
