@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+   <!-- The design of Compze's serialized data migrations, as compiling types for review. In no solution, and packed nowhere:
+        build it by itself, with dotnet build on this file. Each folder is named after the sproj its types would be built in,
+        and its types have the namespaces they would have there. AnApplication is a consumer's code. -->
+   <PropertyGroup>
+      <TargetFramework>net11.0</TargetFramework>
+      <LangVersion>latest</LangVersion>
+      <Nullable>enable</Nullable>
+      <ImplicitUsings>enable</ImplicitUsings>
+      <IsPackable>false</IsPackable>
+      <GenerateDocumentationFile>true</GenerateDocumentationFile>
+      <RootNamespace>Compze</RootNamespace>
+      <!-- The repository's Directory.Build.targets gives every project that takes Compze.Teventive or Compze.Tessaging.Abstractions
+           as a project their analyzers, built from source. This one takes neither. -->
+      <UsePackageReference_Compze_Teventive>true</UsePackageReference_Compze_Teventive>
+      <UsePackageReference_Compze_Tessaging_Abstractions>true</UsePackageReference_Compze_Tessaging_Abstractions>
+   </PropertyGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.Internals.Serialization" Version="$(CompzeInternalsSerializationVersion)" />
+      <PackageReference Include="Compze.TypeIdentifiers" Version="$(CompzeTypeIdentifiersVersion)" />
+   </ItemGroup>
+</Project>
