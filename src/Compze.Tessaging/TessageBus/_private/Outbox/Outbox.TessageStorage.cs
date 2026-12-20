@@ -66,6 +66,14 @@ partial class Outbox
             this.Log().Info($"{tessageIds.Count - marked} of the {tessageIds.Count} tessages to endpoint {receiverId.Value} were already marked as received. Batch: {string.Join(", ", tessageIds)}");
       }
 
+      public Task<int> ForgetWhatNoPredecessorNeedsAsync(EndpointId receiverId, int most, CancellationToken cancellationToken) =>
+         RetryDeadlockVictimAsync("forgetting received tessages", () => TransactionScopeBX.ExecuteAsync(async () =>
+         {
+            var forgettable = await _sqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync(receiverId, most, cancellationToken).caf();
+            await _sqlLayer.ForgetAsync(receiverId, forgettable, cancellationToken).caf();
+            return forgettable.Count;
+         }), cancellationToken);
+
       public async Task RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
       {
          var recorded = await _sqlLayer.RecordTheStrandedTessageAtAsReceivedAsync(receiverId, sequenceNumber, cancellationToken).caf();

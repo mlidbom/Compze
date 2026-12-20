@@ -21,16 +21,19 @@
     <CompzeThreadingTestingVersion>0.29.0-alpha</CompzeThreadingTestingVersion>
     <!-- mlidbom/Compze.DependencyInjection: one version for the core, both adapters and their hosting packages. -->
     <CompzeDependencyInjectionVersion>0.70.0-alpha</CompzeDependencyInjectionVersion>
-    <!-- mlidbom/Compze.TypeIdentifiers supplies the core and DI, and the interner with its three SQL backends. -->
-    <CompzeTypeIdentifiersVersion>0.70.2-alpha</CompzeTypeIdentifiersVersion>
+    <!-- mlidbom/Compze.TypeIdentifiers supplies the core and DI, and the interner with its three SQL backends. The interner
+         requires the core's exact version, so the two move together; its backends have a version of their own. -->
+    <CompzeTypeIdentifiersVersion>0.71.0-alpha</CompzeTypeIdentifiersVersion>
     <CompzeTypeIdentifiersDependencyInjectionVersion>0.70.1-alpha</CompzeTypeIdentifiersDependencyInjectionVersion>
-    <CompzeTypeIdentifiersInterningVersion>0.71.0-alpha</CompzeTypeIdentifiersInterningVersion>
+    <CompzeTypeIdentifiersInterningVersion>0.72.0-alpha</CompzeTypeIdentifiersInterningVersion>
+    <CompzeTypeIdentifiersInterningBackendsVersion>0.71.0-alpha</CompzeTypeIdentifiersInterningBackendsVersion>
     <!-- mlidbom/Compze.Infrastructure releases the SQL plumbing, domain database declarations and testing packages together.
          Logging and its Serilog backend have their own version, and so does Compze's serializer, which Compze released last
-         at 0.77.0-alpha. -->
-    <CompzeInternalsSqlVersion>0.77.0-alpha</CompzeInternalsSqlVersion>
+         at 0.77.0-alpha. So does Compze.SerializedData, what an application declares about its serialized data. -->
+    <CompzeInternalsSqlVersion>0.79.0-alpha</CompzeInternalsSqlVersion>
     <CompzeInternalsLoggingVersion>0.75.0-alpha</CompzeInternalsLoggingVersion>
-    <CompzeInternalsSerializationVersion>0.77.0-alpha</CompzeInternalsSerializationVersion>
+    <CompzeInternalsSerializationVersion>0.78.0-alpha</CompzeInternalsSerializationVersion>
+    <CompzeSerializedDataVersion>0.1.0-alpha</CompzeSerializedDataVersion>
     <!-- The unit of work, released from there since 0.78.0-alpha, with its hooks for Compze's frameworks in a package of
          their own, and Compze's helpers for System.Transactions, which it and the SQL plumbing build on. -->
     <CompzeInternalsTransactionsBXVersion>0.78.0-alpha</CompzeInternalsTransactionsBXVersion>

@@ -17,6 +17,6 @@ doc comments and rules use it throughout, about 400 lines under `src/` by a roug
 pick it up.
 
 **How to apply:** in posts, documents, doc comments and commit messages. When touching a comment or rule that says "keep"
-of stored data, reword it. On that topic I recommended adding "keep" to the vocabulary rule's banned terms: once that line
-is there, this memory can go. My own reading of the scope: he objected to "keep" for storing, not to its other senses,
+of stored data, reword it. No ban goes into the vocabulary rule for it, though I
+recommended one on that topic: see [[feedback-no-bans-for-odd-terms]]. My own reading of the scope: he objected to "keep" for storing, not to its other senses,
 such as "keeps its stored name" or "keeps running".

@@ -24,15 +24,17 @@ below.
 
 ## Each endpoint owns a prefixed table-set
 
-`EndpointTableSet` (`Compze.Tessaging.Transport.SqlLayer`) names the seven tables an endpoint owns, each
+`EndpointTableSet` (`Compze.Tessaging._internal.SqlLayer`) names the nine tables an endpoint owns, each
 prefixed with the endpoint's name:
 
 | Table | Holds |
 |---|---|
-| `«Name»_InboxTessages` | Admitted tessages: dedup identity, delivery stream position, body, handling status |
+| `«Name»_InboxTessages` | Admitted tessages still owed handling, and those marked failed: identity, delivery stream position, body, handling status. The unit of work that handles a tessage deletes its row |
+| `«Name»_TommandRunner` | The right to run the endpoint's tommands that act outside the database: the generation of the runner that holds it, which fences its database transitions |
+| `«Name»_TommandAttempts` | The recovery state of each admitted tommand that acts outside the database: its tries, its recorded failures and the deadline of a delayed retry |
 | `«Name»_InboxDeliveryStreamAdmissions` | Per-sender admission high-water marks: the inbox admits a tessage exactly when the pair's mark equals its declared predecessor |
-| `«Name»_OutboxTessages` | Sent tessages: durable rows awaiting delivery |
-| `«Name»_OutboxTessageDispatching` | Per-receiver delivery bookkeeping: each row's `DeliveryStreamSequenceNumber`, null until the outbox's numbering assigns it, receipt, and `IsStranded` |
+| `«Name»_OutboxTessages` | Sent tessages that a receiver's dispatching row still refers to. A tessage bound to no receiver, such as a tevent no peer subscribes to, has no row |
+| `«Name»_OutboxTessageDispatching` | Per-receiver delivery bookkeeping: each row's `DeliveryStreamSequenceNumber`, null until the outbox's numbering assigns it, receipt, and `IsStranded`. The outbox's forgetting, in passes a second apart, deletes each receiver's received rows that no declared predecessor can need any more: of each receiver, the last received row before its first unreceived one stays |
 | `«Name»_OutboxDeliveryStreamCounters` | Per-receiver delivery stream counters: a round of the outbox's numbering advances one as it gives the pair's committed dispatching rows their sequence numbers. One row, under an id no receiver has, is the lock that runs the rounds one at a time |
 | `«Name»_Peers` | Durable peer memory: each remembered peer's identity |
 | `«Name»_PeerHandledTessageTypes` | Each remembered peer's advertisement, one row per type |
@@ -56,7 +58,8 @@ awaiting its first consumer.
 ## The domain-level tables are deliberately unprefixed
 
 The **type-id interner**, the **tevent store**, the **document db**, and the **endpoint catalog** carry no
-endpoint prefix: they are the domain's data, shared by every endpoint that joins. Two endpoints sharing
+endpoint prefix: they are the domain's data, shared by every endpoint that joins. The **memory image state store**'s
+table has none either: a domain database has at most one memory image state store. Two endpoints sharing
 tevent-store tables in one domain database is the design, not a collision — the database is the domain's.
 
 One interner per domain database means co-located endpoints agree on interned type-ids by construction: the
@@ -75,8 +78,8 @@ Its SQL surface is `ITessagingSqlLayer.IEndpointCatalogSqlLayer`, implemented pe
   endpoint means decommissioning the old storage. Also loud and immediate.
 - **One process per endpoint**: the process lock, below.
 
-The catalog also tells administration which endpoints inhabit the database
-(`IEndpointCatalogSqlLayer.GetEntriesAsync`).
+The catalog also lists the endpoints that inhabit the database (`IEndpointCatalogSqlLayer.GetEntriesAsync`): a migration of
+the database's serialized data finds each endpoint's inbox and outbox by it.
 
 ## The process lock
 

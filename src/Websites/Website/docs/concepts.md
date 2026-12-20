@@ -108,6 +108,11 @@ What lets tessages cross between the parts of a system that don't share a contai
 through which the other endpoints reach it, and an identity that stays the same across processes and restarts.
 See [Endpoints](~/Compze/Tessaging/_docs/endpoints.md).
 
+### Domain database
+The database of an application's domain: its exactly-once endpoints join it, Compze's stores have their tables in it, and
+the domain stores its own data there too, so that one transaction covers them all. Any number of endpoints can share one.
+See [Endpoints](~/Compze/Tessaging/_docs/endpoints.md#the-environment).
+
 ### Ordering partition
 A set of an endpoint's exactly-once tessages that it handles one at a time, in the order they arrived, at the same time
 as the tessages of its other partitions: such as the tevents of one order. The endpoint's ordering partitioner names
@@ -120,6 +125,15 @@ handles its other partitions' tessages. [Offline ordering partitions](~/Compze/T
 ### Type id
 The GUID by which Compze stores and sends a type, which the type's assembly maps it to in its type mapper: a type renamed or
 moved retains it, so what was stored and sent before still reads as that type. [Type ids](~/docs/type-ids.md)
+
+### Serialized data version
+A number an assembly declares, and raises with each change to how its types are serialized that what was stored before
+doesn't match, such as a renamed member. Each change is declared where it was made, with the version it was made in. [Serialized data versions](~/docs/serialized-data/serialized-data-versions.md)
+
+### Migration of a domain database
+What an application's migration program runs at every deploy, with the application stopped and a backup taken: it
+rewrites what Compze's stores have stored in the domain database as the types are now, and records the build's
+serialized data versions there. [Migrating a domain database](~/docs/serialized-data/migrating-a-domain-database.md)
 
 ### Scheduled tevent
 A plain exactly-once tevent an endpoint commits to publish once its UTC clock reaches a specified time. The

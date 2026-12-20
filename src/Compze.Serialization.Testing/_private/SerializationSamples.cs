@@ -18,6 +18,7 @@ sealed class SerializationSamples : ISerializationSamples
    readonly ITypeMap _typeMap;
    readonly IReadOnlyCollection<Assembly> _assembliesOfTheStoredClasses;
    readonly StoredValues _storedValues;
+   readonly TheBuildsVersions _theBuildsVersions;
    readonly List<ListedValue> _listed = [];
    readonly Dictionary<string, Type> _snapshotTypesByStoredName = [];
 
@@ -27,6 +28,7 @@ sealed class SerializationSamples : ISerializationSamples
       _assembliesOfTheStoredClasses = assembliesOfTheStoredClasses;
       _typeMap = StoredValues.RequireWhatTheStoresRequire(declareTypes(new TypeMapBuilder())).Build();
       _storedValues = new StoredValues(_typeMap);
+      _theBuildsVersions = new TheBuildsVersions(_typeMap);
    }
 
    public ISerializationSamples Snapshot<TTaggregate, TSnapshot>(TSnapshot snapshot)
@@ -50,7 +52,7 @@ sealed class SerializationSamples : ISerializationSamples
       Argument.Assert(!_snapshotTypesByStoredName.TryGetValue(storedAs, out var listedAlready) || listedAlready == typeof(TSnapshot),
                       $"Snapshots of two snapshot types are listed as stored as {storedAs}: {listedAlready?.FullName} and {typeof(TSnapshot).FullName}.");
       _snapshotTypesByStoredName[storedAs] = typeof(TSnapshot);
-      return Listing(typeof(TTaggregate), Sample.Of(StoredValueKind.Snapshot, storedAs, ReadableNameOf(typeof(TSnapshot)), _storedValues.OfSnapshot(snapshot, typeof(TSnapshot))), fileName);
+      return Listing(typeof(TTaggregate), Sample.Of(StoredValueKind.Snapshot, storedAs, ReadableNameOf(typeof(TSnapshot)), _theBuildsVersions.Versions, _storedValues.OfSnapshot(snapshot, typeof(TSnapshot))), fileName);
    }
 
    public ISerializationSamples Tevent<TTaggregate>(ITaggregateTeventWithIdentity tevent) where TTaggregate : ITaggregate
@@ -67,21 +69,22 @@ sealed class SerializationSamples : ISerializationSamples
 
    public void AssertEachReadsBack()
    {
-      var kept = KeptSamples();
-      var newlyKept = KeepASampleOfEachListedValueOfANewShape(kept);
+      var stored = StoredSamples();
+      var newlyStored = StoreASampleOfEachListedValueOfANewShape(stored);
 
       var findings = new Findings(_folder);
-      var readBack = kept.Concat(newlyKept).Where(it => ReadsBack(it, findings)).ToList();
-      foreach(var unlisted in ClassesTheStoresKeep.In(_assembliesOfTheStoredClasses).Except(_listed.Select(it => it.Class)).OrderBy(it => it.FullName, StringComparer.Ordinal))
+      var readBack = stored.Concat(newlyStored).Where(it => ReadsBack(it, findings)).ToList();
+      foreach(var unlisted in StoredClasses.In(_assembliesOfTheStoredClasses).Except(_listed.Select(it => it.Class)).OrderBy(it => it.FullName, StringComparer.Ordinal))
          findings.NoValueListedOf(unlisted);
       foreach(var (member, listed) in MembersNoSampleHoldsAValueIn(readBack)) findings.NoSampleHoldsAValueIn(member, listed);
-      foreach(var sample in newlyKept) findings.Kept(sample);
+      foreach(var sample in newlyStored) findings.NewlyStored(sample);
 
       findings.AssertThereAreNone();
    }
 
    ///<summary>Each member today's build writes of the values listed that no sample holds a value in, with a value listed that writes it: a<br/>
-   /// value listed must fill it, for a sample to guard it. A member is of its type wherever the type sits, so a value in it anywhere guards it.</summary>
+   /// value listed must fill it, for a sample to guard it. A member is of its type wherever the type sits, so a value in it anywhere guards it,<br/>
+   /// and a member renamed since a sample was stored is the same member in it under the name it was stored as.</summary>
    IEnumerable<(StoredMember Member, Sample Listed)> MembersNoSampleHoldsAValueIn(IEnumerable<Sample> readBack)
    {
       var listed = _listed.Select(it => it.Sample).ToList();
@@ -92,20 +95,26 @@ sealed class SerializationSamples : ISerializationSamples
                    .OrderBy(it => it.member.OfItsType, StringComparer.Ordinal);
    }
 
-   IReadOnlyList<StoredMember> MembersOf(Sample sample) => _storedValues.MembersIn(TypeOf(sample)!, sample.Json);
+   IReadOnlyList<StoredMember> MembersOf(Sample sample) => _storedValues.MembersIn(TypeOf(sample)!, sample.Json, sample.SerializedDataVersions);
 
-   ///<summary>Keeps a sample of each listed value whose shape no sample of its type has, kept or listed before it, and returns them.</summary>
-   IReadOnlyList<Sample> KeepASampleOfEachListedValueOfANewShape(IEnumerable<Sample> kept)
+   ///<summary>Stores a sample of each listed value whose shape no sample of its type has, stored or listed before it, and returns them.</summary>
+   IReadOnlyList<Sample> StoreASampleOfEachListedValueOfANewShape(IEnumerable<Sample> stored)
    {
-      var shapesGuarded = kept.Select(it => it.WhatItGuards).ToHashSet(StringComparer.Ordinal);
+      var shapesGuarded = stored.Select(it => it.WhatItGuards).ToHashSet(StringComparer.Ordinal);
       return [.._listed.Where(it => shapesGuarded.Add(it.Sample.WhatItGuards))
-                       .Select(it => Sample.KeptIn(it.Sample.KeepIn(_folder, it.FileName)))];
+                       .Select(it => Sample.StoredIn(it.Sample.StoreIn(_folder, it.FileName)))];
    }
 
-   ///<summary>Whether <paramref name="sample"/> reads back, as today's build would read what it holds, noting in <paramref name="findings"/><br/>
-   /// what doesn't: a sample that reads may still lose a value.</summary>
+   ///<summary>Whether <paramref name="sample"/> reads back, as a migration would read what it holds, at the versions it was stored at, and<br/>
+   /// today's build would write it again, noting in <paramref name="findings"/> what doesn't: a sample that reads may still lose a value.</summary>
    bool ReadsBack(Sample sample, Findings findings)
    {
+      if(_theBuildsVersions.WhyItDoesntRead(sample.SerializedDataVersions) is { Count: > 0 } whyNot)
+      {
+         foreach(var why in whyNot) findings.StoredAtAVersionTheBuildDoesNotRead(sample, why);
+         return false;
+      }
+
       if(TypeOf(sample) is not {} type)
       {
          findings.TypeNotKnown(sample);
@@ -114,7 +123,7 @@ sealed class SerializationSamples : ISerializationSamples
 
       try
       {
-         foreach(var loss in _storedValues.WhatReadingBackLoses(sample.Kind, type, sample.Json)) findings.Lost(sample, loss);
+         foreach(var loss in _storedValues.WhatReadingBackLoses(sample.Kind, type, sample.Json, sample.SerializedDataVersions)) findings.Lost(sample, loss);
          return true;
       }
       catch(JsonException memberOrValueThatDoesNotFitTheType)
@@ -136,9 +145,9 @@ sealed class SerializationSamples : ISerializationSamples
          ? _snapshotTypesByStoredName.GetValueOrDefault(sample.StoredAs)
          : _typeMap.TryGetId(sample.StoredAs, out var typeId) ? typeId.Type : null;
 
-   IReadOnlyList<Sample> KeptSamples() =>
+   IReadOnlyList<Sample> StoredSamples() =>
       _folder.Exists
-         ? [.._folder.EnumerateFiles("*.json", SearchOption.AllDirectories).OrderBy(it => it.FullName, StringComparer.Ordinal).Select(Sample.KeptIn)]
+         ? [.._folder.EnumerateFiles("*.json", SearchOption.AllDirectories).OrderBy(it => it.FullName, StringComparer.Ordinal).Select(Sample.StoredIn)]
          : [];
 
    ISerializationSamples Listing(Type @class, Sample sample, string fileName)
@@ -147,7 +156,8 @@ sealed class SerializationSamples : ISerializationSamples
       return this;
    }
 
-   Sample SampleOf(StoredValueKind kind, Type type, string json) => Sample.Of(kind, _typeMap.GetId(type).CanonicalString, ReadableNameOf(type), json);
+   Sample SampleOf(StoredValueKind kind, Type type, string json) =>
+      Sample.Of(kind, _typeMap.GetId(type).CanonicalString, ReadableNameOf(type), _theBuildsVersions.Versions, json);
 
    ///<summary>A name for a sample file of <paramref name="type"/>: its name, with those of the types it is nested in, without generic arities.</summary>
    static string FileNameOf(Type type) => type.DeclaringType is {} outer ? $"{FileNameOf(outer)}.{WithoutArity(type.Name)}" : WithoutArity(type.Name);
@@ -159,7 +169,7 @@ sealed class SerializationSamples : ISerializationSamples
 
    static string WithoutArity(string name) => name.Split('`')[0];
 
-   ///<summary>A value the specification listed: of a class the stores keep, as a sample not yet kept, and the name a file of it gets.</summary>
+   ///<summary>A value the specification listed: of a stored class, as a sample not yet stored, and the name a file of it gets.</summary>
    sealed class ListedValue(Type @class, Sample sample, string fileName)
    {
       internal Type Class { get; } = @class;

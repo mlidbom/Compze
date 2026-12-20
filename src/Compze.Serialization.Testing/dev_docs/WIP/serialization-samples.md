@@ -117,6 +117,42 @@ array behind a collection interface. Its samples are checked in beside it.
   consumers that what their stores hold no longer reads.
 - **Left out:** Compze's internal stored tessages, such as `ScheduledTeventPublication`, which the public API can't build.
 
+## Serialized data versions: step 5 of the data migrations (2026-12-20)
+
+The design of topic [Automated data-upgrade migrations](cloyt:topic?id=52f340630065403485558b65c688653a) ignores the
+declarations of Compze.SerializedData at run time: only a migration applies them. A build past a rename could then no
+longer read a sample stored before it. Step 5,
+[Data migrations step 5: serialization samples say which versions they were stored at](cloyt:topic?id=9c2581f71c754d9c838bfb447b953042),
+in the pow [data-migrations-samples-and-page](pow:5f099d8e1aa1d25cf10c5892a3b3e705):
+
+- **A sample's file records the versions it was stored at,** `SerializedDataVersions`: those the storing build declares, of
+  the assemblies `ITypeMapCE.AssembliesOfItsTypes` gives, which is what a domain database records too. Left out at
+  version 0 of every assembly, so that every sample stored before, and those of a consumer that declares no version, are
+  unchanged.
+- **A sample is read as a migration reads a stored value:** with each store's serializer at the sample's versions, its
+  `At(versions, typeMap)`, and written with the store's own serializer. It is compared through `IStoredJson.At` at the
+  sample's versions, so that a renamed member under its new name is no loss. The stores' migrators, step 4, use the same
+  `At` forms. No sample reads a tessage skipping unknown members, so `SkippingUnknownMembersAt` is used only in
+  `TessagingSerializer.At`, for the inbox's migrator.
+- **The coverage of members** lists a sample's members through `IStoredJson.At` at its versions too, so a member renamed
+  since a sample was stored holds a value in it under its current name.
+- **A sample below an assembly's `MinimumSupportedVersion`, or above the build's version, fails the check** in a section of
+  its own, without being read. Below the minimum, the message says to delete it with the declarations only it needed.
+- **What a failing sample's message recommends** stayed `[JsonPropertyName]` and `[RemovedMembers]`, as did the README,
+  until the stores' migrators were released: `[RenamedFrom]` alone would have left a consumer with containers that refuse
+  their old rows and nothing to run (serialized-data-migration-tooling, 2026-12-20). Step 6,
+  [Data migrations step 6: the published page and the changelogs](cloyt:topic?id=730d5d15ff8c43478d3d4fdca86baa70),
+  released after them, has both recommend `[RenamedFrom("…", version: n)]` and `[RemovedMember("…", version: n)]`,
+  raising the assembly's `SerializedDataVersion`, and running the migration, for what a domain database stores. A memory
+  image state store in JSON files is outside the migrations, so a snapshot whose sample doesn't read back gets
+  `[JsonPropertyName]` and `[RemovedMembers]` recommended too: the samples can't tell where a snapshot is stored, while
+  tevents, tessages and documents are only ever in a domain database (compze-head's review, 2026-12-20).
+- **The specifications' domain** declares version 2, with `MinimumSupportedVersion = 1`: renames on a tessage and on a
+  tevent interface's property, and a member removed from a document. The cat's snapshot keeps `[JsonPropertyName]` and
+  `[RemovedMembers]`: `When_the_stored_classes_are_named_by_their_assembly` lists it with no type map of the domain's
+  assembly, which a type with declarations would be refused in, and those attributes must go on working until they are
+  removed.
+
 ## Weighed and not chosen
 
 - **Samples taken from real stored data,** a row of each type from a database or a file of JAStudio's corpus: realistic,
@@ -129,8 +165,8 @@ array behind a collection interface. Its samples are checked in beside it.
 ## Not part of this
 
 - **`[SerializedAs]`,** Magnus's decision of 2026-11-16 to declare a stored name on the tevent interface's property:
-  samples don't need it. A failing sample's message names what keeps a stored name today, `[JsonPropertyName]` on the
-  class's property, and `[RemovedMembers]`.
+  samples don't need it. A failing sample's message names Compze.SerializedData's declarations, `[RenamedFrom]` on the
+  class's property, and `[RemovedMember]`.
 - **The check against a real database** of topic
   [A check that a new build reads everything an endpoint stores](cloyt:topic?id=a463da1523f24081bec1942f6cc649f2), closed.
   `StoredValues.WhatReadingBackLoses` is the check it would run over every row: building it would be cheap now.

@@ -10,7 +10,7 @@ namespace Compze.Serialization.Testing;
 
 ///<summary>The serialization samples of a specification: what Compze's stores wrote of values of your types, each sample stored in a file<br/>
 /// of its own, checked in with your code, and read back by every later build. A change that would prevent a new build from reading what an<br/>
-/// earlier build stored, such as a stored member renamed without retaining its stored name, then fails the specification, not the first<br/>
+/// earlier build stored, such as a stored member renamed without its stored name declared, then fails the specification, not the first<br/>
 /// read in production.</summary>
 ///<remarks>A specification lists a value of each shape your stores persist, and asserts that every sample reads back:<br/>
 /// <code>
@@ -70,14 +70,20 @@ public interface ISerializationSamples
    ISerializationSamples Document(object document);
 
    ///<summary>Asserts that every sample in the folder reads back with nothing lost, that a value is listed of every class your stores<br/>
-   /// persist, and that every member today's build writes of a value listed holds a value in some sample. First stores a new sample of each value listed whose shape no sample of its type has: the same members holding values, nested<br/>
-   /// the same way, holding values of the same types. It then fails, listing the new samples, so that they are committed with the change<br/>
-   /// that made them.</summary>
+   /// persist, and that every member today's build writes of a value listed holds a value in some sample. First stores a new sample of each<br/>
+   /// value listed whose shape no sample of its type has: the same members holding values, nested the same way, holding values of the same<br/>
+   /// types. It then fails, listing the new samples, so that they are committed with the change that made them.</summary>
    ///<remarks>A sample reads back when its type is still known, by its type id or, for a snapshot, by its class's name; when it reads as<br/>
-   /// the store would read it, rejecting a member the type no longer has; and when what was read, written again, holds every member the<br/>
-   /// sample holds with a value, with an equal value. Member order, formatting, members the sample doesn't hold or holds as null, members<br/>
-   /// only today's build writes and members the type names as removed with<br/>
+   /// a migration of a domain database would read it, rejecting a member the type no longer has; and when what was read, written again by<br/>
+   /// the store, holds every member the sample holds with a value, with an equal value. Member order, formatting, members the sample<br/>
+   /// doesn't hold or holds as null, members only today's build writes and members the type names as removed with<br/>
    /// <see cref="Compze.Internals.Serialization.RemovedMembersAttribute"/> make no difference.</remarks>
+   ///<remarks>A sample is read at the serialized data versions it was stored at: those that the build that stored it declared with<br/>
+   /// <see cref="Compze.SerializedData.SerializedDataVersionAttribute"/>, of the assemblies the type map has types of, which its file records.<br/>
+   /// A member renamed or removed in a later version, as Compze.SerializedData's declarations say, is read as it was stored then, and is no<br/>
+   /// loss. A sample whose file records no versions was stored at version 0 of every assembly. A sample stored at a version of an assembly<br/>
+   /// below its <see cref="Compze.SerializedData.SerializedDataVersionAttribute.MinimumSupportedVersion"/>, or above the version the build<br/>
+   /// declares, doesn't read back.</remarks>
    ///<remarks>The classes your stores persist are, in the assemblies of the stored classes, the taggregates that are<br/>
    /// <see cref="ISnapshotable{TSelf,TSnapshot}"/>, the <see cref="IExactlyOnceTessage"/>s and the <see cref="ITaggregateTeventWithIdentity"/>s.</remarks>
    ///<remarks>A member holds no value when it holds null, <see cref="Compze.Abstractions.Option{T}.None"/>, or a collection with no items: a<br/>

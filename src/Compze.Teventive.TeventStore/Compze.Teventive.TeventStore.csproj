@@ -9,6 +9,9 @@
       <InternalsVisibleTo Include="Compze.Teventive.TeventStore.InternalSpecifications" />
       <InternalsVisibleTo Include="Compze.Tests.Performance.Internals" />
       <InternalsVisibleTo Include="Compze.Serialization.Testing" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MicrosoftSql" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.MySql" />
+      <InternalsVisibleTo Include="Compze.Teventive.TeventStore.PostgreSql" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="JetBrains.Annotations.Sources" Version="2025.2.4" PrivateAssets="all" />
@@ -25,12 +28,16 @@
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.TypeIdentifiers.DependencyInjection" Version="$(CompzeTypeIdentifiersDependencyInjectionVersion)" />
+      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersInterningVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Internals.Logging" Version="$(CompzeInternalsLoggingVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Internals.Serialization" Version="$(CompzeInternalsSerializationVersion)" />
+   </ItemGroup>
+   <ItemGroup>
+      <PackageReference Include="Compze.SerializedData" Version="$(CompzeSerializedDataVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Internals.TransactionsBX" Version="$(CompzeInternalsTransactionsBXVersion)" />

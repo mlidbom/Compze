@@ -32,8 +32,8 @@ class InboxTessageStorage(ITessagingSqlLayer.IInboxSqlLayer sqlLayer, EndpointId
    public async Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken)
       => await _sqlLayer.GetUnHandledTessagesAsync(cancellationToken).caf();
 
-   public async Task MarkAsSucceededAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken)
-      => (await _sqlLayer.MarkAsSucceededAsync(tessage.TessageId, cancellationToken).caf())
+   public async Task ForgetHandledAsync(TransportTessage.InComing tessage, CancellationToken cancellationToken)
+      => (await _sqlLayer.ForgetHandledAsync(tessage.TessageId, cancellationToken).caf())
                ._assert(affectedRows => affectedRows == 1);
 
    //A commit is attempted only after the database acknowledges the update that holds the row lock. After an

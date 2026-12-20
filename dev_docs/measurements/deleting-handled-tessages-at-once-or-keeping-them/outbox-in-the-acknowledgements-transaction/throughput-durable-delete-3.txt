@@ -1,0 +1,250 @@
+Runs the test projects the filter can match: Compze.Tests.Performance.Internals
+Passed!  - Failed:     0, Passed:    21, Skipped:     0, Total:    21, Duration: 2 m 55 s - Compze.Tests.Performance.Internals.dll (net11.0)
+
+=== The output of the tests that passed ===
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.A_backlog_published_in_one_unit_of_work_goes_through_to_a_remote_handler_that_gives_up_its_handling_order_after_its_commit_at_480_a_second_on_MySql_600_on_PgSql_and_340_on_MsSql(MsSql:Microsoft:NamedPipes)
+    Exactly-once tevents of a backlog handled a second: 1899, 10000 in 5265 ms, the limit 340 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.A_backlog_published_in_one_unit_of_work_goes_through_to_a_remote_handler_that_gives_up_its_handling_order_after_its_commit_at_480_a_second_on_MySql_600_on_PgSql_and_340_on_MsSql(MySql:Microsoft:NamedPipes)
+    10:19:38.946 WRN Outbox+.RetryDeadlockVictimAsync              ### "MySQL" rolled back the transaction "numbering the committed outbox rows" as a deadlock victim. Retrying, attempt 2 of 5.
+    MySqlConnector.MySqlException (0x80004005): Deadlock found when trying to get lock; try restarting transaction
+       at MySqlConnector.Core.ServerSession.ReceiveReplyAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ServerSession.cs:line 1185
+       at MySqlConnector.Core.ResultSet.ReadResultSetHeaderAsync(IOBehavior ioBehavior) in /_/src/MySqlConnector/Core/ResultSet.cs:line 37
+       at MySqlConnector.MySqlDataReader.ActivateResultSet(CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 133
+       at MySqlConnector.MySqlDataReader.InitAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, IDictionary`2 cachedProcedures, IMySqlCommand command, CommandBehavior behavior, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 489
+       at MySqlConnector.Core.CommandExecutor.ExecuteReaderAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, CommandBehavior behavior, Activity activity, MySqlConnectorSemanticConventionsKinds conventionsKinds, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/CommandExecutor.cs:line 58
+       at MySqlConnector.MySqlCommand.ExecuteNonQueryAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlCommand.cs:line 304
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.<>c__DisplayClass23_0.<NumberAsync>b__0(MySqlCommand command) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 108
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.<>c__DisplayClass18_0`1.<UseCommandAsync>b__0(TConnection connection)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.<>c__DisplayClass7_0`1.<LockedAsync>b__0()
+       at Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async.IThrowOnReentrancyAsyncLock.ThrowOnReentrancyAsyncLock.LockedAsync[TReturn](Func`1 lockedAction, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.LockedAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.MySql.Connections.IMySqlConnectionPool.MySqlConnectionPool.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.UseCommandAsync[TResult](Func`2 action, CancellationToken cancellationToken)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.NumberAsync(EndpointId receiverId, IReadOnlyList`1 numbers, Int64 lastAssigned, CancellationToken cancellationToken) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 83
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.<>c__DisplayClass20_0.<NumberOneRoundAsync>b__0() in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 129
+       at Compze.Internals.TransactionsBX.TransactionScopeBX.ExecuteAsync[TResult](Func`1 action, TransactionScopeOption option)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.RetryDeadlockVictimAsync[TResult](String operation, Func`1 attempt, CancellationToken stopping) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 144
+    10:19:40.534 WRN Outbox+.RetryDeadlockVictimAsync              ### "MySQL" rolled back the transaction "numbering the committed outbox rows" as a deadlock victim. Retrying, attempt 2 of 5.
+    MySqlConnector.MySqlException (0x80004005): Deadlock found when trying to get lock; try restarting transaction
+       at MySqlConnector.Core.ServerSession.ReceiveReplyAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ServerSession.cs:line 1185
+       at MySqlConnector.Core.ResultSet.ReadResultSetHeaderAsync(IOBehavior ioBehavior) in /_/src/MySqlConnector/Core/ResultSet.cs:line 37
+       at MySqlConnector.MySqlDataReader.ActivateResultSet(CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 133
+       at MySqlConnector.MySqlDataReader.InitAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, IDictionary`2 cachedProcedures, IMySqlCommand command, CommandBehavior behavior, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 489
+       at MySqlConnector.Core.CommandExecutor.ExecuteReaderAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, CommandBehavior behavior, Activity activity, MySqlConnectorSemanticConventionsKinds conventionsKinds, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/CommandExecutor.cs:line 58
+       at MySqlConnector.MySqlCommand.ExecuteNonQueryAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlCommand.cs:line 304
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.<>c__DisplayClass23_0.<NumberAsync>b__0(MySqlCommand command) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 108
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.<>c__DisplayClass18_0`1.<UseCommandAsync>b__0(TConnection connection)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.<>c__DisplayClass7_0`1.<LockedAsync>b__0()
+       at Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async.IThrowOnReentrancyAsyncLock.ThrowOnReentrancyAsyncLock.LockedAsync[TReturn](Func`1 lockedAction, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.LockedAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.MySql.Connections.IMySqlConnectionPool.MySqlConnectionPool.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.UseCommandAsync[TResult](Func`2 action, CancellationToken cancellationToken)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.NumberAsync(EndpointId receiverId, IReadOnlyList`1 numbers, Int64 lastAssigned, CancellationToken cancellationToken) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 83
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.<>c__DisplayClass20_0.<NumberOneRoundAsync>b__0() in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 129
+       at Compze.Internals.TransactionsBX.TransactionScopeBX.ExecuteAsync[TResult](Func`1 action, TransactionScopeOption option)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.RetryDeadlockVictimAsync[TResult](String operation, Func`1 attempt, CancellationToken stopping) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 144
+    10:19:41.218 WRN Outbox+.RetryDeadlockVictimAsync              ### "MySQL" rolled back the transaction "numbering the committed outbox rows" as a deadlock victim. Retrying, attempt 2 of 5.
+    MySqlConnector.MySqlException (0x80004005): Deadlock found when trying to get lock; try restarting transaction
+       at MySqlConnector.Core.ServerSession.ReceiveReplyAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ServerSession.cs:line 1185
+       at MySqlConnector.Core.ResultSet.ReadResultSetHeaderAsync(IOBehavior ioBehavior) in /_/src/MySqlConnector/Core/ResultSet.cs:line 37
+       at MySqlConnector.MySqlDataReader.ActivateResultSet(CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 133
+       at MySqlConnector.MySqlDataReader.InitAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, IDictionary`2 cachedProcedures, IMySqlCommand command, CommandBehavior behavior, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 489
+       at MySqlConnector.Core.CommandExecutor.ExecuteReaderAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, CommandBehavior behavior, Activity activity, MySqlConnectorSemanticConventionsKinds conventionsKinds, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/CommandExecutor.cs:line 58
+       at MySqlConnector.MySqlCommand.ExecuteNonQueryAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlCommand.cs:line 304
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.<>c__DisplayClass23_0.<NumberAsync>b__0(MySqlCommand command) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 108
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.<>c__DisplayClass18_0`1.<UseCommandAsync>b__0(TConnection connection)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.<>c__DisplayClass7_0`1.<LockedAsync>b__0()
+       at Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async.IThrowOnReentrancyAsyncLock.ThrowOnReentrancyAsyncLock.LockedAsync[TReturn](Func`1 lockedAction, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.LockedAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.MySql.Connections.IMySqlConnectionPool.MySqlConnectionPool.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.UseCommandAsync[TResult](Func`2 action, CancellationToken cancellationToken)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.NumberAsync(EndpointId receiverId, IReadOnlyList`1 numbers, Int64 lastAssigned, CancellationToken cancellationToken) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 83
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.<>c__DisplayClass20_0.<NumberOneRoundAsync>b__0() in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 129
+       at Compze.Internals.TransactionsBX.TransactionScopeBX.ExecuteAsync[TResult](Func`1 action, TransactionScopeOption option)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.RetryDeadlockVictimAsync[TResult](String operation, Func`1 attempt, CancellationToken stopping) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 144
+    10:19:43.454 WRN Outbox+.RetryDeadlockVictimAsync              ### "MySQL" rolled back the transaction "numbering the committed outbox rows" as a deadlock victim. Retrying, attempt 2 of 5.
+    MySqlConnector.MySqlException (0x80004005): Deadlock found when trying to get lock; try restarting transaction
+       at MySqlConnector.Core.ServerSession.ReceiveReplyAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ServerSession.cs:line 1185
+       at MySqlConnector.Core.ResultSet.ReadResultSetHeaderAsync(IOBehavior ioBehavior) in /_/src/MySqlConnector/Core/ResultSet.cs:line 37
+       at MySqlConnector.MySqlDataReader.ActivateResultSet(CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 133
+       at MySqlConnector.MySqlDataReader.InitAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, IDictionary`2 cachedProcedures, IMySqlCommand command, CommandBehavior behavior, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 489
+       at MySqlConnector.Core.CommandExecutor.ExecuteReaderAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, CommandBehavior behavior, Activity activity, MySqlConnectorSemanticConventionsKinds conventionsKinds, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/CommandExecutor.cs:line 58
+       at MySqlConnector.MySqlCommand.ExecuteNonQueryAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlCommand.cs:line 304
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.<>c__DisplayClass23_0.<NumberAsync>b__0(MySqlCommand command) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 108
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.<>c__DisplayClass18_0`1.<UseCommandAsync>b__0(TConnection connection)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.<>c__DisplayClass7_0`1.<LockedAsync>b__0()
+       at Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async.IThrowOnReentrancyAsyncLock.ThrowOnReentrancyAsyncLock.LockedAsync[TReturn](Func`1 lockedAction, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.LockedAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.MySql.Connections.IMySqlConnectionPool.MySqlConnectionPool.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.UseCommandAsync[TResult](Func`2 action, CancellationToken cancellationToken)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.NumberAsync(EndpointId receiverId, IReadOnlyList`1 numbers, Int64 lastAssigned, CancellationToken cancellationToken) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 83
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.<>c__DisplayClass20_0.<NumberOneRoundAsync>b__0() in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 129
+       at Compze.Internals.TransactionsBX.TransactionScopeBX.ExecuteAsync[TResult](Func`1 action, TransactionScopeOption option)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.RetryDeadlockVictimAsync[TResult](String operation, Func`1 attempt, CancellationToken stopping) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 144
+    10:19:44.231 WRN Outbox+.RetryDeadlockVictimAsync              ### "MySQL" rolled back the transaction "numbering the committed outbox rows" as a deadlock victim. Retrying, attempt 2 of 5.
+    MySqlConnector.MySqlException (0x80004005): Deadlock found when trying to get lock; try restarting transaction
+       at MySqlConnector.Core.ServerSession.ReceiveReplyAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ServerSession.cs:line 1185
+       at MySqlConnector.Core.ResultSet.ReadResultSetHeaderAsync(IOBehavior ioBehavior) in /_/src/MySqlConnector/Core/ResultSet.cs:line 37
+       at MySqlConnector.MySqlDataReader.ActivateResultSet(CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 133
+       at MySqlConnector.MySqlDataReader.InitAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, IDictionary`2 cachedProcedures, IMySqlCommand command, CommandBehavior behavior, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 489
+       at MySqlConnector.Core.CommandExecutor.ExecuteReaderAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, CommandBehavior behavior, Activity activity, MySqlConnectorSemanticConventionsKinds conventionsKinds, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/CommandExecutor.cs:line 58
+       at MySqlConnector.MySqlCommand.ExecuteNonQueryAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlCommand.cs:line 304
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.<>c__DisplayClass23_0.<NumberAsync>b__0(MySqlCommand command) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 108
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.<>c__DisplayClass18_0`1.<UseCommandAsync>b__0(TConnection connection)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.<>c__DisplayClass7_0`1.<LockedAsync>b__0()
+       at Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async.IThrowOnReentrancyAsyncLock.ThrowOnReentrancyAsyncLock.LockedAsync[TReturn](Func`1 lockedAction, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.LockedAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.MySql.Connections.IMySqlConnectionPool.MySqlConnectionPool.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.UseCommandAsync[TResult](Func`2 action, CancellationToken cancellationToken)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.NumberAsync(EndpointId receiverId, IReadOnlyList`1 numbers, Int64 lastAssigned, CancellationToken cancellationToken) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 83
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.<>c__DisplayClass20_0.<NumberOneRoundAsync>b__0() in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 129
+       at Compze.Internals.TransactionsBX.TransactionScopeBX.ExecuteAsync[TResult](Func`1 action, TransactionScopeOption option)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.RetryDeadlockVictimAsync[TResult](String operation, Func`1 attempt, CancellationToken stopping) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 144
+    10:19:45.343 WRN Outbox+.RetryDeadlockVictimAsync              ### "MySQL" rolled back the transaction "numbering the committed outbox rows" as a deadlock victim. Retrying, attempt 2 of 5.
+    MySqlConnector.MySqlException (0x80004005): Deadlock found when trying to get lock; try restarting transaction
+       at MySqlConnector.Core.ServerSession.ReceiveReplyAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ServerSession.cs:line 1185
+       at MySqlConnector.Core.ResultSet.ReadResultSetHeaderAsync(IOBehavior ioBehavior) in /_/src/MySqlConnector/Core/ResultSet.cs:line 37
+       at MySqlConnector.MySqlDataReader.ActivateResultSet(CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 133
+       at MySqlConnector.MySqlDataReader.InitAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, IDictionary`2 cachedProcedures, IMySqlCommand command, CommandBehavior behavior, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 489
+       at MySqlConnector.Core.CommandExecutor.ExecuteReaderAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, CommandBehavior behavior, Activity activity, MySqlConnectorSemanticConventionsKinds conventionsKinds, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/CommandExecutor.cs:line 58
+       at MySqlConnector.MySqlCommand.ExecuteNonQueryAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlCommand.cs:line 304
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.<>c__DisplayClass23_0.<NumberAsync>b__0(MySqlCommand command) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 108
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.<>c__DisplayClass18_0`1.<UseCommandAsync>b__0(TConnection connection)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.<>c__DisplayClass7_0`1.<LockedAsync>b__0()
+       at Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async.IThrowOnReentrancyAsyncLock.ThrowOnReentrancyAsyncLock.LockedAsync[TReturn](Func`1 lockedAction, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.LockedAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.MySql.Connections.IMySqlConnectionPool.MySqlConnectionPool.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.UseCommandAsync[TResult](Func`2 action, CancellationToken cancellationToken)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.NumberAsync(EndpointId receiverId, IReadOnlyList`1 numbers, Int64 lastAssigned, CancellationToken cancellationToken) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 83
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.<>c__DisplayClass20_0.<NumberOneRoundAsync>b__0() in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 129
+       at Compze.Internals.TransactionsBX.TransactionScopeBX.ExecuteAsync[TResult](Func`1 action, TransactionScopeOption option)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.RetryDeadlockVictimAsync[TResult](String operation, Func`1 attempt, CancellationToken stopping) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 144
+    Exactly-once tevents of a backlog handled a second: 1007, 10000 in 9933 ms, the limit 480 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.A_backlog_published_in_one_unit_of_work_goes_through_to_a_remote_handler_that_gives_up_its_handling_order_after_its_commit_at_480_a_second_on_MySql_600_on_PgSql_and_340_on_MsSql(PgSql:Microsoft:NamedPipes)
+    Exactly-once tevents of a backlog handled a second: 3768, 10000 in 2654 ms, the limit 600 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_150_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all(MsSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 1020, 13000 in 12745 ms, the limit 1300 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_150_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all(MySql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 150, 1500 in 10004 ms, the limit 150 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.FourPairsAtOnce_each_publish_exactly_once_tevents_one_after_another_through_to_their_remote_handler_at_150_a_second_on_MySql_1_400_on_PgSql_and_1_300_on_MsSql_in_all(PgSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 1373, 14000 in 10196 ms, the limit 1400 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.OneAfterAnother_publishes_exactly_once_tevents_through_to_the_remote_handler_at_60_a_second_on_MySql_and_360_on_PgSql_and_MsSql(MsSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 335, 3600 in 10740 ms, the limit 360 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.OneAfterAnother_publishes_exactly_once_tevents_through_to_the_remote_handler_at_60_a_second_on_MySql_and_360_on_PgSql_and_MsSql(MySql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 91, 600 in 6601 ms, the limit 60 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.OneAfterAnother_publishes_exactly_once_tevents_through_to_the_remote_handler_at_60_a_second_on_MySql_and_360_on_PgSql_and_MsSql(PgSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 642, 3600 in 5607 ms, the limit 360 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.OneAfterAnother_sends_exactly_once_tommands_through_to_the_remote_handler_at_60_a_second_on_MySql_480_on_PgSql_and_350_on_MsSql(MsSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 529, 3500 in 6618 ms, the limit 350 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.OneAfterAnother_sends_exactly_once_tommands_through_to_the_remote_handler_at_60_a_second_on_MySql_480_on_PgSql_and_350_on_MsSql(MySql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 90, 600 in 6683 ms, the limit 60 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.OneAfterAnother_sends_exactly_once_tommands_through_to_the_remote_handler_at_60_a_second_on_MySql_480_on_PgSql_and_350_on_MsSql(PgSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 682, 4800 in 7036 ms, the limit 480 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_of_100_keys_through_to_a_remote_handler_that_takes_20_ms_in_order_per_key_at_260_a_second_on_MySql_540_on_PgSql_and_590_on_MsSql(MsSql:Microsoft:NamedPipes)
+    Exactly-once tevents handled a second in order per key: 543, 5900 in 10862 ms, the limit 590 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_of_100_keys_through_to_a_remote_handler_that_takes_20_ms_in_order_per_key_at_260_a_second_on_MySql_540_on_PgSql_and_590_on_MsSql(MySql:Microsoft:NamedPipes)
+    10:21:12.605 WRN Outbox+.RetryDeadlockVictimAsync              ### "MySQL" rolled back the transaction "numbering the committed outbox rows" as a deadlock victim. Retrying, attempt 2 of 5.
+    MySqlConnector.MySqlException (0x80004005): Deadlock found when trying to get lock; try restarting transaction
+       at MySqlConnector.Core.ServerSession.ReceiveReplyAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ServerSession.cs:line 1185
+       at MySqlConnector.Core.ResultSet.ReadResultSetHeaderAsync(IOBehavior ioBehavior) in /_/src/MySqlConnector/Core/ResultSet.cs:line 37
+       at MySqlConnector.MySqlDataReader.ActivateResultSet(CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 133
+       at MySqlConnector.MySqlDataReader.InitAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, IDictionary`2 cachedProcedures, IMySqlCommand command, CommandBehavior behavior, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 489
+       at MySqlConnector.Core.CommandExecutor.ExecuteReaderAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, CommandBehavior behavior, Activity activity, MySqlConnectorSemanticConventionsKinds conventionsKinds, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/CommandExecutor.cs:line 58
+       at MySqlConnector.MySqlCommand.ExecuteNonQueryAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlCommand.cs:line 304
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.<>c__DisplayClass23_0.<NumberAsync>b__0(MySqlCommand command) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 108
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.<>c__DisplayClass18_0`1.<UseCommandAsync>b__0(TConnection connection)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.<>c__DisplayClass7_0`1.<LockedAsync>b__0()
+       at Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async.IThrowOnReentrancyAsyncLock.ThrowOnReentrancyAsyncLock.LockedAsync[TReturn](Func`1 lockedAction, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.LockedAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.MySql.Connections.IMySqlConnectionPool.MySqlConnectionPool.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.UseCommandAsync[TResult](Func`2 action, CancellationToken cancellationToken)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.NumberAsync(EndpointId receiverId, IReadOnlyList`1 numbers, Int64 lastAssigned, CancellationToken cancellationToken) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 83
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.<>c__DisplayClass20_0.<NumberOneRoundAsync>b__0() in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 129
+       at Compze.Internals.TransactionsBX.TransactionScopeBX.ExecuteAsync[TResult](Func`1 action, TransactionScopeOption option)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.RetryDeadlockVictimAsync[TResult](String operation, Func`1 attempt, CancellationToken stopping) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 144
+    10:21:22.255 WRN LongDatabaseWaits.SayIfTheStatementTookLong   ### A SQL statement took 9.0 s, on "192.168.0.11", database "compze_dbpool_000540": "SELECT m.TessageId FROM (SELECT @TessageId_0 AS TessageId UNION ALL SELECT @TessageId_1 AS TessageId UNION ALL SELECT @TessageId_2 AS TessageId UNION ALL SELECT @TessageId_3 AS TessageId UNION ALL SELECT @TessageId_4 AS TessageId UNION ALL SELECT @TessageId_5 AS TessageId UNION ALL SELECT @TessageId…"
+    10:21:22.284 WRN LongDatabaseWaits.SayIfTheStatementTookLong   ### A SQL statement took 9.1 s, on "192.168.0.11", database "compze_dbpool_000540": "UPDATE E1_OutboxDeliveryStreamCounters SET LastAssignedSequenceNumber = @LastAssigned WHERE EndpointId = @EndpointId; UPDATE E1_OutboxTessageDispatching SET DeliveryStreamSequenceNumber = @Sequence_0 WHERE TessageId = @Tessage_0 AND EndpointId = @EndpointId AND DeliveryStreamSequenceNumber IS NULL; …"
+    Exactly-once tevents handled a second in order per key: 182, 2600 in 14261 ms, the limit 260 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_of_100_keys_through_to_a_remote_handler_that_takes_20_ms_in_order_per_key_at_260_a_second_on_MySql_540_on_PgSql_and_590_on_MsSql(PgSql:Microsoft:NamedPipes)
+    Exactly-once tevents handled a second in order per key: 629, 5400 in 8580 ms, the limit 540 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_through_to_a_remote_handler_that_gives_up_its_handling_order_at_50_a_second_on_MySql_400_on_PgSql_and_340_on_MsSql(MsSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 1554, 3400 in 2187 ms, the limit 340 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_through_to_a_remote_handler_that_gives_up_its_handling_order_at_50_a_second_on_MySql_400_on_PgSql_and_340_on_MsSql(MySql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 211, 500 in 2370 ms, the limit 50 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_through_to_a_remote_handler_that_gives_up_its_handling_order_at_50_a_second_on_MySql_400_on_PgSql_and_340_on_MsSql(PgSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 2302, 4000 in 1738 ms, the limit 400 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_through_to_the_remote_handler_at_50_a_second_on_MySql_400_on_PgSql_and_320_on_MsSql(MsSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 550, 3200 in 5819 ms, the limit 320 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_through_to_the_remote_handler_at_50_a_second_on_MySql_400_on_PgSql_and_320_on_MsSql(MySql:Microsoft:NamedPipes)
+    10:19:14.523 WRN Outbox+.RetryDeadlockVictimAsync              ### "MySQL" rolled back the transaction "numbering the committed outbox rows" as a deadlock victim. Retrying, attempt 2 of 5.
+    MySqlConnector.MySqlException (0x80004005): Deadlock found when trying to get lock; try restarting transaction
+       at MySqlConnector.Core.ServerSession.ReceiveReplyAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/ServerSession.cs:line 1185
+       at MySqlConnector.Core.ResultSet.ReadResultSetHeaderAsync(IOBehavior ioBehavior) in /_/src/MySqlConnector/Core/ResultSet.cs:line 37
+       at MySqlConnector.MySqlDataReader.ActivateResultSet(CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 133
+       at MySqlConnector.MySqlDataReader.InitAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, IDictionary`2 cachedProcedures, IMySqlCommand command, CommandBehavior behavior, Activity activity, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlDataReader.cs:line 489
+       at MySqlConnector.Core.CommandExecutor.ExecuteReaderAsync(CommandListPosition commandListPosition, ICommandPayloadCreator payloadCreator, CommandBehavior behavior, Activity activity, MySqlConnectorSemanticConventionsKinds conventionsKinds, IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/Core/CommandExecutor.cs:line 58
+       at MySqlConnector.MySqlCommand.ExecuteNonQueryAsync(IOBehavior ioBehavior, CancellationToken cancellationToken) in /_/src/MySqlConnector/MySqlCommand.cs:line 304
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.<>c__DisplayClass23_0.<NumberAsync>b__0(MySqlCommand command) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 108
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.ICompzeDbConnection`2.UseCommandAsync[TResult](Func`2 action)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.<>c__DisplayClass18_0`1.<UseCommandAsync>b__0(TConnection connection)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.<>c__DisplayClass7_0`1.<LockedAsync>b__0()
+       at Compze.Internals.Sql.Common._private.SystemBX.ThreadingBX.Async.IThrowOnReentrancyAsyncLock.ThrowOnReentrancyAsyncLock.LockedAsync[TReturn](Func`1 lockedAction, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.TransactionSpecificConnection.LockedAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common._private.DbConnectionPool`3.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.MySql.Connections.IMySqlConnectionPool.MySqlConnectionPool.UseConnectionAsync[TResult](Func`2 func, CancellationToken cancellationToken)
+       at Compze.Internals.Sql.Common.Connections.IDbConnectionPool`3.UseCommandAsync[TResult](Func`2 action, CancellationToken cancellationToken)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.MySql._private.MySqlOutboxSqlLayer.NumberAsync(EndpointId receiverId, IReadOnlyList`1 numbers, Int64 lastAssigned, CancellationToken cancellationToken) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging.MySql\_private\MySqlOutboxSqlLayer.Numbering.cs:line 83
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.<>c__DisplayClass20_0.<NumberOneRoundAsync>b__0() in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 129
+       at Compze.Internals.TransactionsBX.TransactionScopeBX.ExecuteAsync[TResult](Func`1 action, TransactionScopeOption option)
+       at Compze.Threading.Tasks.TaskAwaitableResumingOnTheThreadPool`1.GetResult()
+       at Compze.Tessaging.TessageBus._private.Outbox.Outbox.TessageStorage.RetryDeadlockVictimAsync[TResult](String operation, Func`1 attempt, CancellationToken stopping) in C:\Dev\AgentTMP\runs\Compze\clean-out-old-tessages\src\Compze.Tessaging\TessageBus\_private\Outbox\Outbox.TessageStorage.cs:line 144
+    Exactly-once tessages handled a second: 122, 500 in 4085 ms, the limit 50 a second
+Compze.Tests.Performance.Internals.Tessaging.ExactlyOnce.ExactlyOnceThroughputPerformanceTests.TenAtOnce_publish_exactly_once_tevents_through_to_the_remote_handler_at_50_a_second_on_MySql_400_on_PgSql_and_320_on_MsSql(PgSql:Microsoft:NamedPipes)
+    Exactly-once tessages handled a second: 596, 4000 in 6710 ms, the limit 400 a second
+Failed: 0, Passed: 21, Skipped: 0, Total: 21, Elapsed: 181.3 seconds
+

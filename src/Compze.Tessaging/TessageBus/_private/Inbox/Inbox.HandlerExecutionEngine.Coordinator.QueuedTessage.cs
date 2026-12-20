@@ -230,7 +230,7 @@ partial class Inbox
                await MarkFailedAsync(failureNoTryCanMend, "the endpoint can't deserialize it, which no attempt can fix").caf();
             }
 
-            ///<summary>One try: a unit of work that claims the tessage, runs its handlers and marks it succeeded, all of which<br/>
+            ///<summary>One try: a unit of work that claims the tessage, runs its handlers and deletes its row, all of which<br/>
             /// commit or roll back as one.</summary>
             ///<returns>Null when the tessage was handled, or was not this execution's to handle; otherwise what the try failed with.</returns>
             async Task<Exception?> TryHandleAsync()
@@ -251,10 +251,10 @@ partial class Inbox
                         claimed = false;
                         return;
                      }
-                     //The success write is provisional until the handler's transaction commits. Do the cancellable SQL
+                     //The delete is provisional until the handler's transaction commits. Do the cancellable SQL
                      //before entering the handler: a handler that completes despite forced stop can still commit its work.
-                     Step.Began("marking it as succeeded, in the unit of work that handles it");
-                     await _tessageStorage.MarkAsSucceededAsync(TransportTessage, _stopping).caf();
+                     Step.Began("forgetting it as handled, in the unit of work that handles it");
+                     await _tessageStorage.ForgetHandledAsync(TransportTessage, _stopping).caf();
                      _stopping.ThrowIfCancellationRequested();
                      Step.Began("running its handlers");
                      await _tessageTask(TransportTessage.DeserializeTessageAndCacheForNextCall(), unitOfWork, _stopping).caf();

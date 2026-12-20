@@ -11,11 +11,12 @@
       <PackageReference Include="Compze.Underscore" Version="$(CompzeUnderscoreVersion)" />
    </ItemGroup>
    <ItemGroup>
-      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning.MicrosoftSql" Version="$(CompzeTypeIdentifiersInterningVersion)" />
+      <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning.MicrosoftSql" Version="$(CompzeTypeIdentifiersInterningBackendsVersion)" />
       <PackageReference Include="Compze.Internals.TypeIdentifiers.Interning" Version="$(CompzeTypeIdentifiersInterningVersion)" />
    </ItemGroup>
    <ItemGroup>
       <PackageReference Include="Compze.Internals.Sql.Common" Version="$(CompzeInternalsSqlVersion)" />
+      <PackageReference Include="Compze.Internals.Sql.SerializedData" Version="$(CompzeInternalsSqlVersion)" />
       <PackageReference Include="Compze.Internals.Sql.MicrosoftSql" Version="$(CompzeInternalsSqlVersion)" />
    </ItemGroup>
    <!-- Compze.DocumentDb — flex reference -->

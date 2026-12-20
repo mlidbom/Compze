@@ -108,6 +108,84 @@ partial class MySqlOutboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlS
             return await command.ExecuteNonQueryAsync().caf();
          }).caf();
 
+   public async Task<IReadOnlyList<TessageId>> GetTheReceivedTessagesNoPredecessorNeedsAsync(EndpointId receiverId, int most, CancellationToken cancellationToken) =>
+      await _connectionFactory.ReadRowsAsync(
+         command =>
+         {
+            command.SetCommandText(
+                       $"""
+
+                        SELECT d.{DispatchingTable.TessageId}
+                        FROM {_tables.OutboxTessageDispatching} d
+                        WHERE d.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                          AND d.{DispatchingTable.IsReceived} = 1
+                          AND d.{DispatchingTable.IsStranded} = 0
+                          AND d.{DispatchingTable.DeliveryStreamSequenceNumber} < ({TheFloorOfTheStream})
+                        ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber}
+                        LIMIT @Most
+
+                        """)
+                   .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
+                   .AddParameter("Most", most);
+         },
+         reader => new TessageId(reader.GetGuid(0)),
+         cancellationToken).caf();
+
+   ///<summary>The pair's floor, as <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync"/> says:<br/>
+   /// its last received sequence number below its first unreceived one. Null when nothing below the first unreceived one is received.</summary>
+   string TheFloorOfTheStream =>
+      $"""
+       SELECT MAX(received.{DispatchingTable.DeliveryStreamSequenceNumber})
+       FROM {_tables.OutboxTessageDispatching} received
+       WHERE received.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+         AND received.{DispatchingTable.IsReceived} = 1
+         AND received.{DispatchingTable.DeliveryStreamSequenceNumber} < COALESCE((SELECT MIN(unreceived.{DispatchingTable.DeliveryStreamSequenceNumber})
+                                                                              FROM {_tables.OutboxTessageDispatching} unreceived
+                                                                              WHERE unreceived.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                                                                                AND unreceived.{DispatchingTable.IsReceived} = 0
+                                                                                AND unreceived.{DispatchingTable.DeliveryStreamSequenceNumber} IS NOT NULL),
+                                                                             9223372036854775807)
+       """;
+
+   //An IN list can scan the receiver's index, locking even the unnumbered rows a round is updating, as in MarkAsReceivedAsync.
+   //Each statement drives one lookup of a whole unique key per id, in the order of the ids.
+   public async Task ForgetAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
+   {
+      if(tessageIds.Count == 0) return;
+      var ordered = tessageIds.OrderBy(it => it.Value).ToList();
+      var batch = $"({string.Join(" UNION ALL ", Enumerable.Range(0, ordered.Count).Select(index => $"SELECT @{DispatchingTable.TessageId}_{index} AS TessageId"))}) AS batch";
+      var byTessageId = $"IX_{_tables.OutboxTessages}_Unique_{TessageTable.TessageId}";
+      await _connectionFactory.UseCommandAsync(
+         async command =>
+         {
+            command.SetCommandText(
+                       $"""
+
+                        SELECT m.{TessageTable.TessageId}
+                        FROM {batch}
+                        STRAIGHT_JOIN {_tables.OutboxTessages} AS m FORCE INDEX ({byTessageId}) ON m.{TessageTable.TessageId} = batch.TessageId
+                        FOR UPDATE OF m;
+
+                        DELETE d
+                        FROM {batch}
+                        STRAIGHT_JOIN {_tables.OutboxTessageDispatching} AS d FORCE INDEX (PRIMARY)
+                                   ON d.{DispatchingTable.TessageId} = batch.TessageId
+                                  AND d.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
+                        WHERE d.{DispatchingTable.IsReceived} = 1
+                          AND d.{DispatchingTable.IsStranded} = 0;
+
+                        DELETE m
+                        FROM {batch}
+                        STRAIGHT_JOIN {_tables.OutboxTessages} AS m FORCE INDEX ({byTessageId}) ON m.{TessageTable.TessageId} = batch.TessageId
+                        WHERE NOT EXISTS (SELECT 1 FROM {_tables.OutboxTessageDispatching} AS d WHERE d.{DispatchingTable.TessageId} = m.{TessageTable.TessageId});
+
+                        """)
+                   .AddParameter(DispatchingTable.EndpointId, receiverId.Value);
+            ordered.ForEach((tessageId, index) => command.AddParameter($"{DispatchingTable.TessageId}_{index}", tessageId.Value));
+            return await command.ExecuteNonQueryAsync(cancellationToken).caf();
+         }, cancellationToken).caf();
+   }
+
    public async Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(

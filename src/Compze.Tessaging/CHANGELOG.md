@@ -4,6 +4,48 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.86.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.85.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
+## 0.84.0-alpha
+
+- **The Tessaging SQL layers work in a container that hosts no endpoint,** such as the one an application's migration of
+  its serialized data runs in: an exactly-once endpoint now contributes its tables to the domain database's schema only in
+  its own container.
+
+## 0.83.0-alpha
+
+- **An exactly-once endpoint's inbox and outbox no longer grow with what it has handled and delivered.** The inbox deletes a
+  handled tessage's row in the unit of work that handles it, where it stored it, marked succeeded, before. The outbox deletes,
+  in passes a second apart, what a receiver has received, but for the one received tessage of each receiver that the next
+  tessage's declared predecessor may be, and stores no rows for a tevent no peer subscribes to. Tessages marked failed and
+  stranded tessages are stored as before. Measured with commits that wait for the disk, delivery is as fast as before or
+  faster on PostgreSQL and SQL Server, and on MySQL but for two of seven scenarios, which measured up to a fifth slower.
+  A database that endpoints used before still stores two kinds of rows they wrote, which nothing reads. With the endpoint
+  stopped, delete them, `«Name»` being its tables' prefix, its name: `DELETE FROM «Name»_InboxTessages WHERE Status = 1`,
+  and `DELETE FROM «Name»_OutboxTessages WHERE TessageId NOT IN (SELECT TessageId FROM «Name»_OutboxTessageDispatching)`.
+  The outbox deletes its other received rows by itself, up to 500 a second, while their receiver acknowledges tessages.
+
+## 0.82.0-alpha
+
+- **Requires Compze.Internals.Serialization 0.78.0-alpha (was 0.77.0-alpha), and Compze.SerializedData 0.1.0-alpha, a new
+  dependency:** what an application declares about its serialized data. The serializer of what an endpoint sends, and
+  stores in its inbox and outbox, refuses an invalid declaration, made with Compze.SerializedData's attributes, as it
+  first serializes the type, with a message that says what to correct, and otherwise serializes as before: the
+  declarations take effect only in a migration, which a later release brings.
+
+## 0.81.0-alpha
+
+- **Requires Compze.TypeIdentifiers 0.71.0-alpha (was 0.70.2-alpha), and Compze.Internals.TypeIdentifiers.Interning
+  0.72.0-alpha (was 0.71.0-alpha),** where it uses the interner; the interner's SQL backends stay at 0.71.0-alpha. The
+  interner requires the core's exact version, so an application that pins Compze.TypeIdentifiers or the interner
+  raises the two together.
+
 ## 0.80.0-alpha
 
 - No changes of its own: every release publishes all of Compze's packages.
