@@ -25,8 +25,8 @@ public interface ITeventSubscriber<in TTevent> : IDisposable
    /// </summary>
    ITeventSubscriber<TTevent> ForGenericTevent<THandledTevent>(Action<THandledTevent> handler) where THandledTevent : ITevent;
 
-   ITeventSubscriber<TTevent> BeforeHandlers<THandledTevent>(Action<THandledTevent> runBeforeHandlers) where THandledTevent : TTevent;
-   ITeventSubscriber<TTevent> AfterHandlers<THandledTevent>(Action<THandledTevent> runAfterHandlers) where THandledTevent : TTevent;
+   ITeventSubscriber<TTevent> BeforeHandlers<THandledTevent>(Action<THandledTevent> action) where THandledTevent : TTevent;
+   ITeventSubscriber<TTevent> AfterHandlers<THandledTevent>(Action<THandledTevent> action) where THandledTevent : TTevent;
 }
 
 public static class TeventSubscriberCE

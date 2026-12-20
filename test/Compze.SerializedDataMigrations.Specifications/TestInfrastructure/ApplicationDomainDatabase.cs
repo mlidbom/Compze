@@ -108,7 +108,7 @@ public abstract class ApplicationDomainDatabase : UniversalTestBase
    {
       var builder = CreateContainerBuilder(version);
       ConfigureDomainDatabase(builder.Registrar).ConfigureTeventStoreSqlLayer().ConfigureDocumentDbSqlLayer();
-      builder.Registrar.TeventStoreForFlexibleTesting(migrations ?? (() => []),
+      builder.Registrar.TeventStoreWithMigrations(migrations ?? (() => []),
                                                       store => _ = version == 0 ? store.Taggregate(dependencies => new ReceiptBookAsOfVersion0(dependencies))
                                                                                 : store.Taggregate(dependencies => new ReceiptBook(dependencies)));
       builder.Registrar.DocumentDb();

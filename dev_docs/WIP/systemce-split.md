@@ -92,7 +92,7 @@ and `ThreadPool.DescribeState()`. `ContinueWithAsync` stays out of Compze.Thread
 | `TimeSpanBX.FormatReadable`, `TimeSpanBX.None` | Compze's output format; `None` for "zero or negative" says less than the truth. |
 | `StringIndenter` | Indents by three spaces, Compze's house style. |
 | `StringBX.RemoveLinesWhere`, `StringBX.Pluralize` | Line handling shaped for Compze's messages; English plurals by adding "s". |
-| `CollectionsBX.GenericBX.LinkedListBX`, `ReadonlyCollectionsBX`, `ReadOnlyDictionaryBX` | Narrow, a few uses in Compze. `AddToCopy` returns a mutable `Dictionary` from a read-only one, where the BCL's `ImmutableDictionary.Add` does the job. |
+| `CollectionsBX.GenericBX.LinkedListBX`, `ReadOnlyCollectionsBX`, `ReadOnlyDictionaryBX` | Narrow, a few uses in Compze. `AddToCopy` returns a mutable `Dictionary` from a read-only one, where the BCL's `ImmutableDictionary.Add` does the job. |
 | `DisposableBXCollections.DisposeAll` | Stopped at the first `Dispose` that threw, leaving the rest undisposed. It gathers the failures with `FailureGatherer` since Compze.Internals.SystemCE 0.33.0-internal. |
 | `ObjectBX.ToStringNotNull`, `CastBX.CastTo` | Compze's convention of asserting non-null; a cast does the rest. |
 | `LinqBX.ExpressionUtil` | Nothing calls it; Must maintains a copy of its own. |

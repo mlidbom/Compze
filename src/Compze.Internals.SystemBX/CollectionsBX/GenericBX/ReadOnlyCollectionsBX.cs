@@ -1,6 +1,6 @@
 namespace Compze.Internals.SystemBX.CollectionsBX.GenericBX;
 
-public static class ReadonlyCollectionsBX
+public static class ReadOnlyCollectionsBX
 {
    public static Dictionary<TKey, TValue> AddToCopy<TKey, TValue>(this IReadOnlyDictionary<TKey, TValue> @this, TKey key, TValue value) where TKey : notnull => new(@this) { { key, value } };
 

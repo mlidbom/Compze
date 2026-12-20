@@ -19,5 +19,5 @@ public static partial class StringBX
                                                                                                   .Where(it => !predicate(it))
                                                                                                   .JoinLines();
 
-   public static string Pluralize(this int count, string theString) => count == 1 ? theString : $"{theString}s";
+   public static string Pluralize(this int count, string singular) => count == 1 ? singular : $"{singular}s";
 }

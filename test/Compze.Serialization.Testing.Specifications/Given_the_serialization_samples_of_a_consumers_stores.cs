@@ -17,7 +17,7 @@ public class Given_the_serialization_samples_of_a_consumers_stores : IDisposable
    protected DirectoryInfo SamplesFolder => _folder.Directory;
 
    ///<summary>The samples in the folder, of the types of the consumer's domain.</summary>
-   protected ISerializationSamples CreateSamples() => ISerializationSamples.In(SamplesFolder.FullName, [typeof(FeedTheCat).Assembly], types => types.MapTypesFromAssemblyContaining<FeedTheCat>());
+   protected ISerializationSamples CreateSamples() => ISerializationSamples.FromFolder(SamplesFolder.FullName, [typeof(FeedTheCat).Assembly], types => types.MapTypesFromAssemblyContaining<FeedTheCat>());
 
    ///<summary>A snapshot of Tom, with a value in every member.</summary>
    private protected static CatSnapshot TomsSnapshot { get; } = new(Tom, "Tom", nickname: "Tommy", collar: "red", toys: [new Toy("ball", squeak: "eek")], favourite: new Toy("mouse", squeak: "squeak"), livesLeft: 9);

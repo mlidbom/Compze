@@ -38,7 +38,7 @@ public static class TestEnv
 
    ///<summary>Whether performance tests assert their timings: not when they run as stress tests only, as in CI and <c>C-Test</c> by default,<br/>
    /// which the environment variable <c>COMPZE_PERFORMANCE_TESTS_STRESS_TEST_ONLY</c> says.</summary>
-   public static bool PerformanceTestsAssertTheirTimings => !Performance.StressTestOnly;
+   public static bool PerformanceTimingAssertionsEnabled => !Performance.StressTestOnly;
 
 #pragma warning disable CA1724 // Type names should not match namespaces
    internal static class Performance

@@ -14,13 +14,13 @@ public class Given_a_query_model_of_vocab_notes
 {
    readonly VocabQueryModel _queryModel = new();
 
-   [XF] public void it_handles_a_renaming_which_its_routing_has_an_applier_of() => _queryModel.HandlesTevent(new NoteTevent.Renamed("taberu")).Must().BeTrue();
-   [XF] public void it_does_not_handle_an_archiving_which_its_routing_lets_go_unhandled() => _queryModel.HandlesTevent(new NoteTevent.Archived()).Must().BeFalse();
-   [XF] public void it_does_not_handle_a_count_of_forms_which_its_routing_has_no_applier_of() => _queryModel.HandlesTevent(new VocabTevent.Forms.Counted(2)).Must().BeFalse();
+   [XF] public void it_handles_a_renaming_which_its_routing_has_an_applier_of() => _queryModel.CanApplyTevent(new NoteTevent.Renamed("taberu")).Must().BeTrue();
+   [XF] public void it_does_not_handle_an_archiving_which_its_routing_lets_go_unhandled() => _queryModel.CanApplyTevent(new NoteTevent.Archived()).Must().BeFalse();
+   [XF] public void it_does_not_handle_a_count_of_forms_which_its_routing_has_no_applier_of() => _queryModel.CanApplyTevent(new VocabTevent.Forms.Counted(2)).Must().BeFalse();
 
-   [XF] public void applying_a_count_of_forms_after_calling_HandlesTevent_still_throws_TeventUnhandledException()
+   [XF] public void applying_a_count_of_forms_after_calling_CanApplyTevent_still_throws_TeventUnhandledException()
    {
-      _queryModel.HandlesTevent(new VocabTevent.Forms.Counted(2));
+      _queryModel.CanApplyTevent(new VocabTevent.Forms.Counted(2));
       Invoking(() => _queryModel.ApplyTevent(new VocabTevent.Forms.Counted(2))).Must().Throw<TeventUnhandledException>();
    }
 

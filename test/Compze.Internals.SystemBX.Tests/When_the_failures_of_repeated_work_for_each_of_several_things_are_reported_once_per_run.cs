@@ -6,10 +6,10 @@ public class When_the_failures_of_repeated_work_for_each_of_several_things_are_r
    const string FileB = "b.txt";
 
    readonly List<string> _reported = [];
-   readonly IFailuresReportedOncePerRunForEach<string> _failures;
+   readonly IDeduplicatingFailureReporter<string> _failures;
 
    protected When_the_failures_of_repeated_work_for_each_of_several_things_are_reported_once_per_run() =>
-      _failures = IFailuresReportedOncePerRunForEach.New<string>((file, failure) => _reported.Add($"{file} failed: {failure.Message}"),
+      _failures = IDeduplicatingFailureReporter.New<string>((file, failure) => _reported.Add($"{file} failed: {failure.Message}"),
                                                                   file => _reported.Add($"{file} recovered"),
                                                                   StringComparer.OrdinalIgnoreCase);
 
@@ -37,7 +37,7 @@ public class When_the_failures_of_repeated_work_for_each_of_several_things_are_r
       {
          public and_then_the_work_for_the_first_file_succeeds_and_the_work_for_the_second_fails_the_same_way_again()
          {
-            _failures.ARoundSucceeded(FileA);
+            _failures.ReportSuccess(FileA);
             _failures.Report(FileB, new IOException("The file is locked."));
          }
 
@@ -47,7 +47,7 @@ public class When_the_failures_of_repeated_work_for_each_of_several_things_are_r
 
       public class and_then_the_first_file_is_forgotten : and_the_work_for_two_files_fails_twice_the_same_way
       {
-         public and_then_the_first_file_is_forgotten() => _failures.Forget(FileA);
+         public and_then_the_first_file_is_forgotten() => _failures.Reset(FileA);
 
          [XF] public void nothing_more_is_reported() => _reported.Must().SequenceEqual(["a.txt failed: The file is locked.", "b.txt failed: The file is locked."]);
 
@@ -65,7 +65,7 @@ public class When_the_failures_of_repeated_work_for_each_of_several_things_are_r
 
          public class and_then_the_work_for_the_first_file_succeeds : and_then_the_first_file_is_forgotten
          {
-            public and_then_the_work_for_the_first_file_succeeds() => _failures.ARoundSucceeded(FileA);
+            public and_then_the_work_for_the_first_file_succeeds() => _failures.ReportSuccess(FileA);
 
             [XF] public void no_recovery_is_reported() => _reported.Must().SequenceEqual(["a.txt failed: The file is locked.", "b.txt failed: The file is locked."]);
          }
@@ -82,7 +82,7 @@ public class When_the_failures_of_repeated_work_for_each_of_several_things_are_r
 
    public class and_the_work_for_a_file_succeeds_with_no_failure_before_it : When_the_failures_of_repeated_work_for_each_of_several_things_are_reported_once_per_run
    {
-      public and_the_work_for_a_file_succeeds_with_no_failure_before_it() => _failures.ARoundSucceeded(FileA);
+      public and_the_work_for_a_file_succeeds_with_no_failure_before_it() => _failures.ReportSuccess(FileA);
 
       [XF] public void nothing_is_reported() => _reported.Must().BeEmpty();
    }

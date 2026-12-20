@@ -35,18 +35,18 @@ public static class TeventStoreRegistrar
    /// or as the one declared class derived from it: requested as a base class from which several declared classes derive, it throws.<br/>
    /// Get a taggregate as its own class.</remarks>
    public static IComponentRegistrar TeventStore(this IComponentRegistrar registrar, Action<TeventStoreBuilder>? declare = null) =>
-      registrar.TeventStoreForFlexibleTesting(() => EmptyMigrationsArray, declare);
+      registrar.TeventStoreWithMigrations(() => EmptyMigrationsArray, declare);
 
-   ///<summary>As <see cref="TeventStore"/>, with the migrations <paramref name="migrations"/> gives, which it calls at each use, so<br/>
+   ///<summary>As <see cref="TeventStore"/>, with the migrations <paramref name="getMigrations"/> gives, which it calls at each use, so<br/>
    /// that a specification may change them while the container lives.</summary>
-   public static IComponentRegistrar TeventStoreForFlexibleTesting(this IComponentRegistrar registrar,
-                                                                   Func<IReadOnlyList<ITeventMigration>> migrations,
-                                                                   Action<TeventStoreBuilder>? declare = null)
+   public static IComponentRegistrar TeventStoreWithMigrations(this IComponentRegistrar registrar,
+                                                               Func<IReadOnlyList<ITeventMigration>> getMigrations,
+                                                               Action<TeventStoreBuilder>? declare = null)
    {
       var builder = new TeventStoreBuilder();
       declare?.Invoke(builder);
 
-      _private.TeventStore.RegisterWith(registrar, migrations);
+      _private.TeventStore.RegisterWith(registrar, getMigrations);
       TeventStoreSerializer.RegisterWith(registrar);
 
       //Everything the store persists needs identity that survives renames: its own stored types, the taggregate tevent

@@ -22,7 +22,7 @@ public interface IAsyncLock
    Unit Locked(Action lockedAction, CancellationToken cancellationToken = default);
    TReturn Locked<TReturn>(Func<TReturn> lockedAction, CancellationToken cancellationToken = default);
 
-   void SetTimeToWaitForStackTrace(WaitTimeout timeToWaitForStackTrace);
+   void SetStackTraceFetchTimeout(WaitTimeout timeout);
 
 
 #pragma warning disable CA1001 // The semaphore holds nothing to dispose: SemaphoreSlim allocates only its AvailableWaitHandle, which this never accesses. See IAsyncLock's remarks.
@@ -37,7 +37,7 @@ public interface IAsyncLock
 
       internal AsyncLock(LockTimeout timeout) => _timeouts = new AsyncLockTimeouts(timeout);
 
-      public void SetTimeToWaitForStackTrace(WaitTimeout timeToWaitForStackTrace) => _timeouts.SetStackTraceFetchTimeout(timeToWaitForStackTrace);
+      public void SetStackTraceFetchTimeout(WaitTimeout timeout) => _timeouts.SetStackTraceFetchTimeout(timeout);
 
       public async Task<Unit> LockedAsync(Func<Task> lockedAction, CancellationToken cancellationToken = default) => await LockedAsync(lockedAction.ToAsyncFunc(), cancellationToken).caf();
 

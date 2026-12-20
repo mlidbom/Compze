@@ -20,10 +20,10 @@ public static partial class TimeAsserter
                                                            TimeSpan? maxTotal = null,
                                                            string description = "",
                                                            CancellationToken cancellationToken = default,
-                                                           uint maxTries = DefaultMaxAttempts,
+                                                           uint maxAttempts = DefaultMaxAttempts,
                                                            [InstantHandle] Action? setup = null,
                                                            [InstantHandle] Action? tearDown = null) =>
-      RunAttemptsUnderLock(() => StopwatchBX.TimeExecution(action, iterations), iterations, maxAverage, maxTotal, description, setup, tearDown, maxTries, cancellationToken);
+      RunAttemptsUnderLock(() => StopwatchBX.TimeExecution(action, iterations), iterations, maxAverage, maxTotal, description, setup, tearDown, maxAttempts, cancellationToken);
 
    public static StopwatchBX.TimedThreadedExecutionSummary ExecuteThreaded([InstantHandle] Action action,
                                                                            int iterations = 1,
@@ -33,9 +33,9 @@ public static partial class TimeAsserter
                                                                            CancellationToken cancellationToken = default,
                                                                            [InstantHandle] Action? setup = null,
                                                                            [InstantHandle] Action? tearDown = null,
-                                                                           uint maxTries = DefaultMaxAttempts,
+                                                                           uint maxAttempts = DefaultMaxAttempts,
                                                                            int maxDegreeOfParallelism = -1) =>
-      RunAttemptsUnderLock(() => StopwatchBX.TimeExecutionThreaded(action, iterations, maxDegreeOfParallelism), iterations, maxAverage, maxTotal, description, setup, tearDown, maxTries, cancellationToken);
+      RunAttemptsUnderLock(() => StopwatchBX.TimeExecutionThreaded(action, iterations, maxDegreeOfParallelism), iterations, maxAverage, maxTotal, description, setup, tearDown, maxAttempts, cancellationToken);
 
    public static StopwatchBX.TimedExecutionSummary ExecuteThreadedLowOverhead([InstantHandle] Action action,
                                                                               int iterations = 1,
@@ -45,9 +45,9 @@ public static partial class TimeAsserter
                                                                               CancellationToken cancellationToken = default,
                                                                               [InstantHandle] Action? setup = null,
                                                                               [InstantHandle] Action? tearDown = null,
-                                                                              uint maxTries = DefaultMaxAttempts,
+                                                                              uint maxAttempts = DefaultMaxAttempts,
                                                                               int maxDegreeOfParallelism = -1) =>
-      RunAttemptsUnderLock(() => StopwatchBX.TimeExecutionThreadedLowOverhead(action, iterations, maxDegreeOfParallelism), iterations, maxAverage, maxTotal, description, setup, tearDown, maxTries, cancellationToken);
+      RunAttemptsUnderLock(() => StopwatchBX.TimeExecutionThreadedLowOverhead(action, iterations, maxDegreeOfParallelism), iterations, maxAverage, maxTotal, description, setup, tearDown, maxAttempts, cancellationToken);
 
    public static async Task<StopwatchBX.TimedExecutionSummary> ExecuteAsync([InstantHandle] Func<Task> action,
                                                                             int iterations = 1,
@@ -55,11 +55,11 @@ public static partial class TimeAsserter
                                                                             TimeSpan? maxTotal = null,
                                                                             string description = "",
                                                                             CancellationToken cancellationToken = default,
-                                                                            uint maxTries = DefaultMaxAttempts,
+                                                                            uint maxAttempts = DefaultMaxAttempts,
                                                                             [InstantHandle] Action? setup = null,
                                                                             [InstantHandle] Action? tearDown = null,
                                                                             [InstantHandle] Func<Task>? tearDownAsync = null) =>
-      await RunAttemptsUnderLockAsync(() => StopwatchBX.TimeExecutionAsync(action, iterations), iterations, maxAverage, maxTotal, description, setup, tearDown, maxTries, tearDownAsync, cancellationToken).caf();
+      await RunAttemptsUnderLockAsync(() => StopwatchBX.TimeExecutionAsync(action, iterations), iterations, maxAverage, maxTotal, description, setup, tearDown, maxAttempts, tearDownAsync, cancellationToken).caf();
 
 #pragma warning restore CA1068
 

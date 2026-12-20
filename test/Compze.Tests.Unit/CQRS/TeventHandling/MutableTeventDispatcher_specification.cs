@@ -102,13 +102,13 @@ public static class MutableTeventDispatcher_specification
       {
          public with_a_handler_for_IUserRegistered() => _dispatcher.Register().For<IUserTevent.IUserRegistered>(_ => {});
 
-         [XF] public void it_handles_an_IUserRegistered() => _dispatcher.Handles(new UserRegistered()).Must().BeTrue();
+         [XF] public void it_handles_an_IUserRegistered() => _dispatcher.CanHandle(new UserRegistered()).Must().BeTrue();
 
-         [XF] public void it_does_not_handle_a_tevent_without_a_handler() => _dispatcher.Handles(new UnHandledUserTevent()).Must().BeFalse();
+         [XF] public void it_does_not_handle_a_tevent_without_a_handler() => _dispatcher.CanHandle(new UnHandledUserTevent()).Must().BeFalse();
 
          [XF] public void dispatching_a_tevent_without_a_handler_throws_even_after_checking_for_handlers()
          {
-            _dispatcher.Handles(new UnHandledUserTevent());
+            _dispatcher.CanHandle(new UnHandledUserTevent());
             _dispatcher.Invoking(it => it.Dispatch(new UnHandledUserTevent())).Must().Throw<TeventUnhandledException>();
          }
       }

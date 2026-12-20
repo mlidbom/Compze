@@ -101,7 +101,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
       [..state.LiveAddresses.Select(address => address.Uri.AbsoluteUri)];
 
    ///<summary>Announces <paramref name="address"/> as where the endpoint listens, on behalf of this process.</summary>
-   public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address) => AnnounceEndpointAddress(endpointId, address, ProcessIdentity.OfCurrentProcess);
+   public void AnnounceEndpointAddress(EndpointId endpointId, EndpointAddress address) => AnnounceEndpointAddress(endpointId, address, ProcessIdentity.Current);
 
    ///<summary>Announces <paramref name="address"/> as where the endpoint listens, replacing any address the endpoint announced before,<br/>
    /// and ending a handover of the endpoint to this, its successor. Also prunes every announcement whose announcing process has exited,<br/>
@@ -111,7 +111,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
 
    ///<summary>Retracts <paramref name="address"/>, which this process announced for the endpoint — what an endpoint does when it stops<br/>
    /// listening. An address announced for the endpoint since stays, in this process or another.</summary>
-   public void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address) => RetractEndpointAddress(endpointId, address, ProcessIdentity.OfCurrentProcess);
+   public void RetractEndpointAddress(EndpointId endpointId, EndpointAddress address) => RetractEndpointAddress(endpointId, address, ProcessIdentity.Current);
 
    ///<summary>Retracts <paramref name="address"/>, which <paramref name="announcingProcess"/> announced for the endpoint. An address<br/>
    /// announced for the endpoint since stays, in this process or another.</summary>
@@ -133,7 +133,7 @@ public class InterprocessEndpointRegistry : IEndpointRegistryAndAnnouncer, ICanc
    {
       var now = UtcNow;
       var successorAnnouncementDeadline = DateTime.MaxValue - now > successorAnnouncementTimeout ? now + successorAnnouncementTimeout : DateTime.MaxValue;
-      _sharedState.Update(state => state.RetractForSuccessor(endpointId.Value, address, ProcessIdentity.OfCurrentProcess, successorAnnouncementDeadline, now));
+      _sharedState.Update(state => state.RetractForSuccessor(endpointId.Value, address, ProcessIdentity.Current, successorAnnouncementDeadline, now));
    }
 
    ///<summary>The address <paramref name="endpoint"/> is announced at, for a client that connects to one endpoint by its<br/>

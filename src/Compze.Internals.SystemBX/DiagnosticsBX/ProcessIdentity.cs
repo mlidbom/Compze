@@ -19,7 +19,7 @@ namespace Compze.Internals.SystemBX.DiagnosticsBX;
 public sealed class ProcessIdentity : IEquatable<ProcessIdentity>
 {
    ///<summary>The identity of the process this code is running in — what a process identifying itself passes.</summary>
-   public static ProcessIdentity OfCurrentProcess
+   public static ProcessIdentity Current
    {
       get
       {

@@ -37,16 +37,16 @@ partial class RegistrationOrderTeventDispatcher<TTevent> where TTevent : class, 
          return Subscribe(new RegisteredWrappedHandler<TWrapperTevent>(handler), static (subscriptions, subscription) => subscriptions.AddHandler(subscription));
       }
 
-      TeventSubscriber BeforeHandlers<THandledTevent>(Action<THandledTevent> runBeforeHandlers) where THandledTevent : ITevent
+      TeventSubscriber BeforeHandlers<THandledTevent>(Action<THandledTevent> action) where THandledTevent : ITevent
       {
          AssertValidInnerTeventSubscription<THandledTevent>();
-         return Subscribe(new RegisteredHandler<THandledTevent>(runBeforeHandlers), static (subscriptions, subscription) => subscriptions.AddRunBeforeHandlers(subscription));
+         return Subscribe(new RegisteredHandler<THandledTevent>(action), static (subscriptions, subscription) => subscriptions.AddRunBeforeHandlers(subscription));
       }
 
-      TeventSubscriber AfterHandlers<THandledTevent>(Action<THandledTevent> runAfterHandlers) where THandledTevent : ITevent
+      TeventSubscriber AfterHandlers<THandledTevent>(Action<THandledTevent> action) where THandledTevent : ITevent
       {
          AssertValidInnerTeventSubscription<THandledTevent>();
-         return Subscribe(new RegisteredHandler<THandledTevent>(runAfterHandlers), static (subscriptions, subscription) => subscriptions.AddRunAfterHandlers(subscription));
+         return Subscribe(new RegisteredHandler<THandledTevent>(action), static (subscriptions, subscription) => subscriptions.AddRunAfterHandlers(subscription));
       }
 
       ///<summary>Removes every subscription made through this subscriber from the owning dispatcher. Disposing again does nothing.</summary>
@@ -85,8 +85,8 @@ partial class RegistrationOrderTeventDispatcher<TTevent> where TTevent : class, 
       void AssertNotDisposed() => State.Assert(!_isDisposed, () => "This subscriber has been disposed: its subscriptions were removed from the dispatcher and no new ones can be registered through it.");
 
       ITeventSubscriber<TTevent> ITeventSubscriber<TTevent>.ForGenericTevent<THandledTevent>(Action<THandledTevent> handler) => ForGenericTevent(handler);
-      ITeventSubscriber<TTevent> ITeventSubscriber<TTevent>.BeforeHandlers<THandledTevent>(Action<THandledTevent> runBeforeHandlers) => BeforeHandlers(runBeforeHandlers);
-      ITeventSubscriber<TTevent> ITeventSubscriber<TTevent>.AfterHandlers<THandledTevent>(Action<THandledTevent> runAfterHandlers) => AfterHandlers(runAfterHandlers);
+      ITeventSubscriber<TTevent> ITeventSubscriber<TTevent>.BeforeHandlers<THandledTevent>(Action<THandledTevent> action) => BeforeHandlers(action);
+      ITeventSubscriber<TTevent> ITeventSubscriber<TTevent>.AfterHandlers<THandledTevent>(Action<THandledTevent> action) => AfterHandlers(action);
       ITeventSubscriber<TTevent> ITeventSubscriber<TTevent>.For<THandledTevent>(Action<THandledTevent> handler) => For(handler);
       ITeventSubscriber<TTevent> ITeventSubscriber<TTevent>.ForWrapped<TWrapperTevent>(Action<TWrapperTevent> handler) => ForWrapped(handler);
       ITeventSubscriber<TTevent> ITeventSubscriber<TTevent>.ForWrappedGeneric<TWrapperTevent>(Action<TWrapperTevent> handler) => ForWrappedGeneric(handler);

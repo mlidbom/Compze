@@ -196,7 +196,7 @@ public abstract class TeventMigrationTestBase : UniversalTestBase
    {
       var container = TestEnv.DIContainer.CreateContainerForTesting(registrar => registrar.RequireIntegrationTestTypeMappings()
                                                                                           .Register(Singleton.For<TimeProvider>().Instance(clock)),
-                                                                    register => register.TeventStoreForFlexibleTesting(migrationsFactory, store => store.Taggregate(dependencies => new TestTaggregate(dependencies))),
+                                                                    register => register.TeventStoreWithMigrations(migrationsFactory, store => store.Taggregate(dependencies => new TestTaggregate(dependencies))),
                                                                     selectDbPool: registrar => registrar.RegisterMatrixDbPoolIfNeeded(durability: durability));
 
       return container;
