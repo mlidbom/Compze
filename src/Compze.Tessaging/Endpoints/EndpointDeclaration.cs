@@ -76,7 +76,7 @@ public abstract class EndpointDeclaration<TIdentity> where TIdentity : IEndpoint
    /// committed facts only, an administration tevent may report a unit of work that rolled back.</summary>
    protected virtual void ObserveAdministrationTevents(IAdministrationTeventObservationRegistrar observe)
    {
-      //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/WIP/tessaging-administration-bus.md names it.
+      //review-naming:administration: ObserveAdministrationTevents, as src/Compze.Tessaging/dev_docs/TODO/tessaging-administration-bus.md names it.
    }
 
    ///<summary>Declares everything the tiers share onto the builder: the scalar aspects and the shared registration overrides. The tier's own<br/>

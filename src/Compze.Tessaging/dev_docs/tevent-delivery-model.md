@@ -270,7 +270,7 @@ The observation contract — the fine print a subscriber accepts by dropping to 
 Administration tevents (`IAdministrationTevent`) are outside this ladder: Compze publishes them about an endpoint
 itself, they may report a unit of work that rolled back, a full queue drops them and says so, and they are observed
 only through `ObserveAdministrationTevents`, never through `ObserveTevents`. See
-[the administration bus's design](WIP/tessaging-administration-bus.md), section 3.
+[the administration bus's design](TODO/tessaging-administration-bus.md), section 3.
 
 ### Wiring rules — loud failure, one direction
 
@@ -309,7 +309,7 @@ On the exactly-once rung the order is enforced by construction, at both ends of 
   order the rows were written, from a per-receiver counter row. So a unit of work that committed before another
   wrote its rows comes before it in every stream, two whose commits overlapped come in either order, the same in
   every stream they share, and a row that commits late is never skipped: it has no number until a round finds it.
-  The design and its proof: [assigning sequence numbers to a pair's committed rows](WIP/assigning-sequence-numbers-to-a-pairs-committed-rows.md). The connection's
+  The design and its proof: [how the outbox numbers each pair's tessages](how-the-outbox-numbers-each-pairs-tessages.md). The connection's
   send queue is keyed by that sequence number: the loop always leads with the lowest-sequenced undelivered tessage, one exchange in flight
   per destination, never looking past it until it is delivered and acknowledged.
 - **The sender delivers queued tessages in one exchange.** An exchange carries the run of consecutive sequence
@@ -373,7 +373,7 @@ Per rung:
   flight handled, or its connection ended, or ten seconds passed — and what the previous instance delivers after that
   is dropped. Which instance is newer is decided by when each started, never by arrival
   (`DeliveringPublisherInstances`; walked through in
-  [best-effort delivery across a publisher's instances](WIP/best-effort-delivery-across-a-publishers-instances.md)).
+  [best-effort delivery across a publisher's instances](best-effort-delivery-across-a-publishers-instances.md)).
 - **Receive side: failing to *receive* is fatal.** An endpoint that cannot register an arriving guaranteed
   tevent in its inbox has a fatal bug — the system goes down rather than lose the tevent. Failing to
   *handle* (handler exceptions, retries exhausted) is a separate concern with its own policy.
@@ -385,8 +385,7 @@ Per rung:
   reaches the endpoint's declared `RetryPolicy` (giving up after 5 minutes by default), it is marked failed and the
   endpoint goes on with the tessages behind it. Marking failed is the only point where the order is given
   up, and it is recorded on the tessage's inbox row; `RetryPolicy.RetryForever` never gives it up.
-  Retrying a failed tessage later, by an administrator, handles it out of order (see
-  `TODO/failed-tessage-administration.md`). A handling attempt counts only when the endpoint could record it: when the
+  Retrying a failed tessage later, by an administrator, handles it out of order: see the next point. A handling attempt counts only when the endpoint could record it: when the
   endpoint's own database is unreachable, it is the endpoint failing, not the tessage, so the tessage waits
   in the same position and the time doesn't count. Stopping the endpoint ends a retry delay and
   stops handling before the process lock is released: the queued tessage and those behind it are left
@@ -394,6 +393,26 @@ Per rung:
   is cancelled (`IEndpoint.StopAsync(CancellationToken)`) stops handling at once, in whichever phase it is,
   and cancels the token passed to the running handlers. A handling attempt that fails once handling has
   stopped doesn't count, and its tessage is left UnHandled the same way.
+- **Retrying a failed tessage handles it exactly once, out of order.** An administrator's retry (`FailedTessage.Retry`) is
+  one conditional update from `Failed` to `UnHandled`, with the failing duration back to zero. The update that changed the
+  row then reads the row's type and body, which never change, and the inbox enqueues the tessage as any other: at the end
+  of the queue for `HandlingOrder.Ordered`, dispatched as soon as it is ready for `HandlingOrder.Unordered`.
+  - **Exactly once, by construction:** a row marked failed was never handled successfully, since every handling attempt's
+    unit of work rolled back. The claim still requires `UnHandled`, and the claim, the handler's work and the success mark
+    still commit together.
+  - **Two retries at once,** or one delivered twice: only the update that changes the row enqueues the tessage. The other
+    finds nothing marked failed and does nothing.
+  - **The window between marking failed and releasing, closed by construction:** the inbox marks a tessage failed in the
+    database, then releases it from its ready queue. So the changes of a failed mark take turns, each with the change of the
+    queue that goes with it (`Coordinator.MarkFailedExclusivelyAsync` and `RetryExclusivelyAsync`). A retry that finds the
+    ready queue holding the tessage, as while a handling attempt runs, does nothing, without touching the row.
+  - **Out of order:** marking failed gave up the tessage's place in its pair's order, and a retry handles it after whatever
+    the pair's later tessages have reached. The pair's admission is untouched: the high-water mark never moves back, so the
+    sender's stream goes on.
+  - **Crash windows:** before the commit, the tessage is still failed and nothing is lost. After the commit and before the
+    enqueue, the row is `UnHandled`, and the next start's recovery scan enqueues it.
+  - **Bound to its endpoint:** a failed tessage stays with the endpoint whose inbox admitted it, as an outbox row stays with
+    its receiver. A `Retry` taken before a restart reaches the endpoint's next process, which has the same `EndpointId`.
 - **A handler registration can select unordered handling.** Every handler registration the inbox serves accepts a
   `HandlingOrder`. The default, `HandlingOrder.Ordered`, processes the queue one tessage at a time as described above.
   `HandlingOrder.Unordered` lets the inbox dispatch a tessage as soon as it is ready, alongside any other tessage.

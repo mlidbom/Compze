@@ -21,6 +21,8 @@ namespace Compze.Tessaging._private.Transport.FramedConnections;
 /// completes.</remarks>
 sealed class ClientConnection : IAsyncDisposable
 {
+   //review: Within a second of failing in the across-machines lab on 2026-12-02, with wire version 2, while the server's acceptance
+   //   waited for a superseded connection's reader. Since version 3 the acceptance no longer waits for it, but the budget deserves a look.
    static readonly TimeSpan OpenAndNegotiateTimeout = TimeSpan.FromSeconds(10);
 
    readonly IConnectionOpener _opener;

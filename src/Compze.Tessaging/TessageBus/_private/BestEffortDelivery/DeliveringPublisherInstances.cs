@@ -24,7 +24,7 @@ namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
 /// delivering instance's connection has ended and nothing of it is being handled, as when a new instance crashed while the old<br/>
 /// one runs on: a handover of its own, whose start-notice handlers this endpoint requests itself, since the old instance sends<br/>
 /// no new start notice. The design and its walk-through through the delivery guarantees are in<br/>
-/// <c>src/Compze.Tessaging/dev_docs/WIP/best-effort-delivery-across-a-publishers-instances.md</c>.</remarks>
+/// <c>src/Compze.Tessaging/dev_docs/best-effort-delivery-across-a-publishers-instances.md</c>.</remarks>
 sealed class DeliveringPublisherInstances : IDisposable
 {
    ///<summary>How long, at most, a handover waits for the previous instance's tevent in flight, while that instance stays<br/>

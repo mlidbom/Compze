@@ -174,7 +174,7 @@ Magnus's, put to him on 2026-11-20 and deferred with the work:
 - **The scope above:** a partial join, with discovery and calls first, conversation streams later and pushed.
 - **A protocol version in the discovery response, and a document of the wire protocol.** The sidecar ships with the plugin,
   and Cloyt's processes are built on their own, so their Compze versions can differ. A mismatch fails obscurely
-  today, and the wire is defined only by the code.
+  today. The wire is described in [the wire protocol](../the-wire-protocol.md).
 - **An ephemeral subscriber:** a subscriber declares in its advertisement that publishers neither queue for it while
   it is absent nor retain it as a known peer once it has gone. A sidecar that restarts with each reload needs it.
 

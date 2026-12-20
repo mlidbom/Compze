@@ -76,6 +76,8 @@ public abstract partial class Endpoint
             await stop.RunPhaseAsync("stopping its outbox", endpoint.StopOutboxAsync).caf();
             await stop.RunPhaseAsync("stopping its transport", endpoint.StopListeningAsync).caf();
             await stop.RunPhaseAsync("draining its inbox", () => endpoint.DrainInboxAsync(stop.ForcedStopToken)).caf();
+            //After the inbox, which publishes them, and before the engine's tevent observation, since an observer of administration
+            //tevents may publish application tevents. What a handling attempt that outlived the inbox's drain publishes after this is dropped.
             await stop.RunPhaseAsync("draining administration tevents", () => endpoint.ServiceLocator.Resolve<AdministrationTeventDispatcher>().StopAsync()).caf();
             await runEngineStopPhasesAsync(unitsOfWork => stop.ReportPhase(DescribePendingUnitsOfWork(unitsOfWork))).caf();
          }

@@ -19,6 +19,9 @@ partial class Outbox
    /// stream to start requests a round for any remaining rows.</remarks>
    internal sealed class Numbering : IDisposable
    {
+      //todo: Two specifications planned with the rounds are missing: that every receiver gets the tessages it shares with
+      //   another in the same relative order, and that a numbering reads only after it holds the numbering row's lock, which a
+      //   read from an earlier snapshot broke on PostgreSQL in a prototype.
       ///<summary>Maximum rows per round. A full batch schedules another round immediately.<br/>
       /// Well below SQL Server's lock escalation threshold of 5,000 locks on a table, so a round doesn't take the table.</summary>
       const int MaxRowsPerRound = 500;

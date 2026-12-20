@@ -8,7 +8,7 @@ namespace Compze.Tessaging.TessageBus.Exceptions;
 /// so hitting the bound means the peer has been down — or unable to keep up — for a long time. This is deliberate backpressure:<br/>
 /// failing the publish loud, inside the caller's transaction, loses nothing, while silently shedding queued tevents does<br/>
 /// (see <c>src/Compze.Tessaging/dev_docs/peers.md</c>). Removing a peer that is gone for good from the endpoint's memory<br/>
-/// awaits the peer-administration design (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>).</summary>
+/// awaits the design of peer administration.</summary>
 public class BestEffortTeventQueueOverflowException : Exception
 {
    internal BestEffortTeventQueueOverflowException(EndpointId peerId) : base(

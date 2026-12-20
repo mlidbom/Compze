@@ -28,7 +28,7 @@ which is on main and released since 2026-12-03:
 
 On 2026-12-02 main replaced the named-pipe transport: one connection to each peer carries many exchanges, each
 with an id, and a call has a deadline, a cancellation and one of a fixed set of outcomes
-([multiplexed-named-pipe-transport](../WIP/multiplexed-named-pipe-transport.md)). The branch's TCP transport was the pooled transport
+([the wire protocol](../the-wire-protocol.md)). The branch's TCP transport was the pooled transport
 with another way to connect, so it was built again:
 
 - **The transport-neutral part has a home of its own again,** `Compze.Tessaging._private.Transport.FramedConnections`:
