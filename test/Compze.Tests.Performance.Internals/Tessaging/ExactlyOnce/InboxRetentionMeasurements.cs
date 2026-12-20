@@ -88,6 +88,23 @@ public class InboxRetentionMeasurements : UniversalTestBase
       await measured.WriteStorageAsync($"{TimeForTheEnginesBackgroundCleanup.TotalSeconds:F0} s after");
    }
 
+   ///<summary>What the database server does for each handled tessage: the log it writes, the rows it changes, the lock waits.<br/>
+   /// PostgreSQL's and MySQL's counters are the server's, so they include the Sender's database, whose work is the same in both<br/>
+   /// models; SQL Server's are the Receiver's database's own.</summary>
+   [PCT] public async Task Server_work_per_handled_tessage()
+   {
+      Write($"Commit durability: {PerformanceTestDatabases.CommitDurability}. The inbox {(InboxDeletesAtOnce ? "deletes each handled tessage at once" : "marks each handled tessage succeeded")}.");
+      var tessages = Trial ? 200 : TestEnv.SqlLayer.ValueFor(msSql: 4_000, mySql: 2_000, pgSql: 4_000);
+
+      var tenAtOnce = await StartAPairAsync();
+      await tenAtOnce.WriteServerWorkAsync($"{tessages:N0} tevents, ten units of work at once", tessages,
+                                           () => tenAtOnce.Pair.TransmitAndAwaitTheirHandlingAsync(TessageKind.Tevent, tessages, unitsOfWorkAtOnce: 10));
+
+      var backlog = await StartAPairAsync(HandlingOrder.None);
+      await backlog.WriteServerWorkAsync($"a backlog of {tessages:N0} tevents in one unit of work, to handlers with HandlingOrder.None", tessages,
+                                         () => backlog.Pair.PublishABacklogInOneUnitOfWork(tessages));
+   }
+
    static readonly (string Scenario, int UnitsOfWorkAtOnce)[] Scenarios = [("One after another", 1), ("Ten at once", 10)];
 
    static async Task CompareThroughputAsync(string when, MeasuredPair empty, MeasuredPair retaining)
@@ -108,9 +125,9 @@ public class InboxRetentionMeasurements : UniversalTestBase
       static string Rates(List<double> rates) => $"median {rates.Order().ElementAt(rates.Count / 2):F0} ({string.Join(", ", rates.Select(it => it.ToString("F0", CultureInfo.InvariantCulture)))})";
    }
 
-   async Task<MeasuredPair> StartAPairAsync()
+   async Task<MeasuredPair> StartAPairAsync(HandlingOrder receiversHandlingOrder = HandlingOrder.AsAdmitted)
    {
-      var pair = new SenderAndReceiver(HandlingOrder.AsAdmitted);
+      var pair = new SenderAndReceiver(receiversHandlingOrder);
       _pairs.Add(pair);
       await pair.StartAsync();
       await pair.TransmitAndAwaitTheirHandlingAsync(TessageKind.Tevent, 20, unitsOfWorkAtOnce: 10); //Warmup
@@ -207,6 +224,77 @@ public class InboxRetentionMeasurements : UniversalTestBase
                                                            WHERE Status = 1 AND SenderEndpointId = '{SenderOfTheRetainedTessages}'::uuid
                                                            ORDER BY GeneratedId LIMIT {RowsACleanupBatchDeletes})
                  """);
+
+      ///<summary>Runs <paramref name="workload"/>, and writes how much each of the server's counters grew over it, for each of its<br/>
+      /// <paramref name="tessages"/>. Waits before each read for PostgreSQL's sessions to report their counts.</summary>
+      internal async Task WriteServerWorkAsync(string workloadDescription, int tessages, Func<Task> workload)
+      {
+         var before = await ServerCountersAsync();
+         var stopwatch = Stopwatch.StartNew();
+         await workload();
+         var seconds = stopwatch.Elapsed.TotalSeconds;
+         var after = await ServerCountersAsync();
+         var report = new StringBuilder($"Server work for {workloadDescription}: {tessages / seconds:F0} a second. Each counter's growth, in all, and for each tessage:");
+         foreach(var (name, value) in after)
+         {
+            var growth = value - before.GetValueOrDefault(name);
+            report.AppendLine().Append(CultureInfo.InvariantCulture, $"  {name}: {growth:F0}, {growth / tessages:F2} a tessage");
+         }
+
+         Write(report.ToString());
+      }
+
+      async Task<Dictionary<string, decimal>> ServerCountersAsync()
+      {
+         if(TestEnv.SqlLayer == SqlLayer.PgSql) await Task.Delay(TimeSpan.FromSeconds(12));
+         await using var session = await Database.OpenASessionOfItsOwnAsync();
+         var counters = new Dictionary<string, decimal>();
+         foreach(var sql in CounterQueries())
+            foreach(var row in await QueryAsync(session, sql))
+               counters[Convert.ToString(row[0], CultureInfo.InvariantCulture)!] = Convert.ToDecimal(row[1], CultureInfo.InvariantCulture);
+         return counters;
+      }
+
+      string[] CounterQueries() => TestEnv.SqlLayer.ValueFor<string[]>(
+         msSql:
+         [
+            """
+            SELECT 'log_bytes_written' AS name, CAST(num_of_bytes_written AS decimal(20, 0)) AS value FROM sys.dm_io_virtual_file_stats(DB_ID(), 2)
+            UNION ALL SELECT 'log_writes', CAST(num_of_writes AS decimal(20, 0)) FROM sys.dm_io_virtual_file_stats(DB_ID(), 2)
+            UNION ALL SELECT 'data_bytes_written', CAST(num_of_bytes_written AS decimal(20, 0)) FROM sys.dm_io_virtual_file_stats(DB_ID(), 1)
+            """,
+            $"""
+             SELECT 'inbox_' + name, CAST(value AS decimal(20, 0)) FROM
+                 (SELECT SUM(leaf_insert_count) AS leaf_inserts, SUM(leaf_update_count) AS leaf_updates, SUM(leaf_delete_count) AS leaf_deletes,
+                         SUM(leaf_ghost_count) AS leaf_ghosts, SUM(leaf_allocation_count) AS leaf_page_splits, SUM(row_lock_wait_count) AS row_lock_waits,
+                         SUM(row_lock_wait_in_ms) AS row_lock_wait_ms, SUM(page_latch_wait_count) AS page_latch_waits, SUM(page_latch_wait_in_ms) AS page_latch_wait_ms
+                  FROM sys.dm_db_index_operational_stats(DB_ID(), OBJECT_ID('{Table}'), NULL, NULL)) totals
+             UNPIVOT (value FOR name IN (leaf_inserts, leaf_updates, leaf_deletes, leaf_ghosts, leaf_page_splits, row_lock_waits, row_lock_wait_ms, page_latch_waits, page_latch_wait_ms)) unpivoted
+             """
+         ],
+         mySql:
+         [
+            """
+            SHOW GLOBAL STATUS WHERE Variable_name IN ('Innodb_os_log_written', 'Innodb_os_log_fsyncs', 'Innodb_data_written', 'Innodb_data_fsyncs',
+                                                       'Innodb_pages_written', 'Innodb_rows_inserted', 'Innodb_rows_updated', 'Innodb_rows_deleted',
+                                                       'Innodb_row_lock_waits', 'Innodb_row_lock_time', 'Innodb_buffer_pool_write_requests', 'Com_commit')
+            """,
+            "SELECT NAME, COUNT FROM information_schema.INNODB_METRICS WHERE NAME IN ('lock_deadlocks', 'lock_timeouts', 'lock_row_lock_waits')"
+         ],
+         pgSql:
+         [
+            """
+            SELECT 'wal_records' AS name, wal_records::numeric AS value FROM pg_stat_wal
+            UNION ALL SELECT 'wal_full_page_images', wal_fpi::numeric FROM pg_stat_wal
+            UNION ALL SELECT 'wal_bytes', wal_bytes FROM pg_stat_wal
+            UNION ALL SELECT 'commits', sum(xact_commit)::numeric FROM pg_stat_database
+            UNION ALL SELECT 'rows_inserted', sum(tup_inserted)::numeric FROM pg_stat_database
+            UNION ALL SELECT 'rows_updated', sum(tup_updated)::numeric FROM pg_stat_database
+            UNION ALL SELECT 'rows_deleted', sum(tup_deleted)::numeric FROM pg_stat_database
+            UNION ALL SELECT 'deadlocks', sum(deadlocks)::numeric FROM pg_stat_database
+            UNION ALL SELECT 'buffers_hit', sum(blks_hit)::numeric FROM pg_stat_database
+            """
+         ]);
 
       internal async Task WriteStorageAsync(string when)
       {
