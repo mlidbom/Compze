@@ -26,7 +26,7 @@ namespace Compze.Tests.Integration.CQRS.TeventStore;
 public class Given_a_tevent_store_holding_a_user : UniversalTestBase
 {
    ///<summary>How many units of work at once get the user for update below: more than the database provider's connection pool has<br/>
-   /// connections, on a test database pool that gives the database one pooled connection (<see cref="OnOnePooledConnection"/>).</summary>
+   /// connections, on a test database pool that gives the database one pooled connection (<see cref="ConfigureSinglePooledConnection"/>).</summary>
    ///<remarks>A unit of work holds a connection of the pool, its transaction's, until it completes, and the others wait for it, some for the<br/>
    /// user's lock too. So each completes only if it needs no connection but its transaction's.<br/>
    /// Twenty, not more: the units of work get a connection one at a time, and those queued for one behind them time out after the<br/>
@@ -36,36 +36,36 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
    readonly IDependencyInjectionContainer _container;
    readonly EntityId _userId = EntityId.New();
 
-   protected Given_a_tevent_store_holding_a_user() : this(selectTheDbPool: null) {}
+   protected Given_a_tevent_store_holding_a_user() : this(selectDbPool: null) {}
 
-   ///<summary>The tevent store, on the test database pool <paramref name="selectTheDbPool"/> selects, or the current test's default when it's null.</summary>
-   protected Given_a_tevent_store_holding_a_user(Action<IComponentRegistrar>? selectTheDbPool)
+   ///<summary>The tevent store, on the test database pool <paramref name="selectDbPool"/> selects, or the current test's default when it's null.</summary>
+   protected Given_a_tevent_store_holding_a_user(Action<IComponentRegistrar>? selectDbPool)
    {
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new User(dependencies)),
-                                                             selectTheDbPool: selectTheDbPool);
+                                                             selectTheDbPool: selectDbPool);
       InUnitOfWork(taggregates => User.Register(taggregates, "registered@example.com", "password", _userId));
    }
 
    ///<summary>Selects a test database pool that gives the database one pooled connection: see <see cref="UnitsOfWork"/>.</summary>
-   static void OnOnePooledConnection(IComponentRegistrar registrar) => registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase();
+   static void ConfigureSinglePooledConnection(IComponentRegistrar registrar) => registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase();
 
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => _container.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
 
-   int EmailChangesInTheUsersHistory => _container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_userId).Count(it => it.Tevent is IUserTevent.ChangedEmail);
+   int UserEmailChangeCount => _container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_userId).Count(it => it.Tevent is IUserTevent.ChangedEmail);
 
    ///<summary>Each of <see cref="UnitsOfWork"/> units of work, on a thread of its own, gets the user for update and changes its email. A thread<br/>
    /// of its own, as each waits for the user's lock blocking its thread: on thread-pool threads, they would starve the pool.</summary>
-   async Task EachGetTheUserForUpdateAndChangeItsEmailAtOnce() =>
+   async Task ChangeEmailConcurrentlyOnDedicatedThreadsAsync() =>
       await Task.WhenAll(Enumerable.Range(0, UnitsOfWork)
                                    .Select(number => Task.RunOnDedicatedThreadAsync(
                                               () => InUnitOfWork(taggregates => taggregates.GetForUpdate<User>(_userId).ChangeEmail($"user{number}@example.com")))));
 
    ///<summary>Each of <see cref="UnitsOfWork"/> units of work, started on a thread-pool thread, as an ASP.NET Core route's is, gets the user for<br/>
    /// update asynchronously, awaits while it holds it, and changes its email.</summary>
-   async Task EachGetTheUserForUpdateAsynchronouslyAndChangeItsEmailAfterAnAwaitAtOnce() =>
+   async Task ChangeEmailConcurrentlyAfterAsyncLookupAndYieldAsync() =>
       await Task.WhenAll(Enumerable.Range(0, UnitsOfWork)
                                    .Select(number => Task.Run(() => _container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
                                     {
@@ -78,17 +78,17 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
    /// stored before.</summary>
    public class whose_email_has_never_changed : Given_a_tevent_store_holding_a_user
    {
-      protected whose_email_has_never_changed() : base(OnOnePooledConnection) {}
+      protected whose_email_has_never_changed() : base(ConfigureSinglePooledConnection) {}
 
       public class and_more_units_of_work_at_once_than_the_connection_pool_has_connections_each_get_it_for_update_and_change_its_email : whose_email_has_never_changed
       {
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await EachGetTheUserForUpdateAndChangeItsEmailAtOnce();
+            await ChangeEmailConcurrentlyOnDedicatedThreadsAsync();
          }
 
-         [PCT] public void the_users_history_has_an_email_change_from_each_unit_of_work() => EmailChangesInTheUsersHistory.Must().Be(UnitsOfWork);
+         [PCT] public void the_users_history_has_an_email_change_from_each_unit_of_work() => UserEmailChangeCount.Must().Be(UnitsOfWork);
       }
 
       public class and_more_units_of_work_at_once_than_the_connection_pool_has_connections_each_get_it_for_update_asynchronously_and_change_its_email_after_an_await : whose_email_has_never_changed
@@ -96,27 +96,27 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await EachGetTheUserForUpdateAsynchronouslyAndChangeItsEmailAfterAnAwaitAtOnce();
+            await ChangeEmailConcurrentlyAfterAsyncLookupAndYieldAsync();
          }
 
-         [PCT] public void the_users_history_has_an_email_change_from_each_unit_of_work() => EmailChangesInTheUsersHistory.Must().Be(UnitsOfWork);
+         [PCT] public void the_users_history_has_an_email_change_from_each_unit_of_work() => UserEmailChangeCount.Must().Be(UnitsOfWork);
       }
    }
 
    ///<summary>The user's email has changed once, so the units of work below store no type of tevent that the store hasn't stored before.</summary>
    public class whose_email_a_unit_of_work_has_changed : Given_a_tevent_store_holding_a_user
    {
-      protected whose_email_a_unit_of_work_has_changed() : base(OnOnePooledConnection) => InUnitOfWork(taggregates => taggregates.GetForUpdate<User>(_userId).ChangeEmail("changed@example.com"));
+      protected whose_email_a_unit_of_work_has_changed() : base(ConfigureSinglePooledConnection) => InUnitOfWork(taggregates => taggregates.GetForUpdate<User>(_userId).ChangeEmail("changed@example.com"));
 
       public class and_more_units_of_work_at_once_than_the_connection_pool_has_connections_each_get_it_for_update_and_change_its_email : whose_email_a_unit_of_work_has_changed
       {
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await EachGetTheUserForUpdateAndChangeItsEmailAtOnce();
+            await ChangeEmailConcurrentlyOnDedicatedThreadsAsync();
          }
 
-         [PCT] public void the_users_history_has_an_email_change_from_each_unit_of_work_and_the_first_change() => EmailChangesInTheUsersHistory.Must().Be(UnitsOfWork + 1);
+         [PCT] public void the_users_history_has_an_email_change_from_each_unit_of_work_and_the_first_change() => UserEmailChangeCount.Must().Be(UnitsOfWork + 1);
       }
 
       public class and_more_units_of_work_at_once_than_the_connection_pool_has_connections_each_get_it_for_update_asynchronously_and_change_its_email_after_an_await : whose_email_a_unit_of_work_has_changed
@@ -124,10 +124,10 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            await EachGetTheUserForUpdateAsynchronouslyAndChangeItsEmailAfterAnAwaitAtOnce();
+            await ChangeEmailConcurrentlyAfterAsyncLookupAndYieldAsync();
          }
 
-         [PCT] public void the_users_history_has_an_email_change_from_each_unit_of_work_and_the_first_change() => EmailChangesInTheUsersHistory.Must().Be(UnitsOfWork + 1);
+         [PCT] public void the_users_history_has_an_email_change_from_each_unit_of_work_and_the_first_change() => UserEmailChangeCount.Must().Be(UnitsOfWork + 1);
       }
    }
 
@@ -140,17 +140,17 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
          user.ChangeEmail("changed@example.com");
       });
 
-      [PCT] public void the_users_history_has_the_email_change() => EmailChangesInTheUsersHistory.Must().Be(1);
+      [PCT] public void the_users_history_has_the_email_change() => UserEmailChangeCount.Must().Be(1);
    }
 
    ///<summary>A unit of work, on a thread of its own, changes the user's email, and is held after its transaction has committed, before it<br/>
-   /// completes, until <see cref="LetTheHeldUnitOfWorkComplete"/>: as when the thread completing a transaction is descheduled after the<br/>
+   /// completes, until <see cref="ReleaseHeldUnitOfWorkAsync"/>: as when the thread completing a transaction is descheduled after the<br/>
    /// database has committed it and released the user's lock, before the transaction's completion handlers run.</summary>
    ///<remarks>It's held in a handler of <see cref="Transaction.TransactionCompleted"/> that it subscribes before it gets the user for update,<br/>
    /// so before any the tevent store subscribes: the handlers run in the order they were subscribed.</remarks>
    public class when_a_unit_of_work_that_changes_its_email_is_held_between_its_commit_and_its_completion : Given_a_tevent_store_holding_a_user
    {
-      readonly IThreadGate _completionOfTheHeldUnitOfWork = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
+      readonly IThreadGate _unitOfWorkCompletionGate = IThreadGate.NewClosed(WaitTimeout.Seconds(10));
       Task _heldUnitOfWork = Task.CompletedTask;
 
       protected override async Task InitializeAsyncInternal()
@@ -158,21 +158,21 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
          await base.InitializeAsyncInternal();
          _heldUnitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
          {
-            Transaction.Current._assert().NotNull().TransactionCompleted += (_, _) => _completionOfTheHeldUnitOfWork.AwaitPassThrough();
+            Transaction.Current._assert().NotNull().TransactionCompleted += (_, _) => _unitOfWorkCompletionGate.AwaitPassThrough();
             taggregates.GetForUpdate<User>(_userId).ChangeEmail("held@example.com");
          }));
-         await _completionOfTheHeldUnitOfWork.AwaitQueueLengthEqualToAsync(1);
+         await _unitOfWorkCompletionGate.AwaitQueueLengthEqualToAsync(1);
       }
 
-      async Task LetTheHeldUnitOfWorkComplete()
+      async Task ReleaseHeldUnitOfWorkAsync()
       {
-         _completionOfTheHeldUnitOfWork.Open();
+         _unitOfWorkCompletionGate.Open();
          await _heldUnitOfWork;
       }
 
       protected override async Task DisposeAsyncInternal()
       {
-         await LetTheHeldUnitOfWorkComplete();
+         await ReleaseHeldUnitOfWorkAsync();
          await base.DisposeAsyncInternal();
       }
 
@@ -189,10 +189,10 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
             protected override async Task InitializeAsyncInternal()
             {
                await base.InitializeAsyncInternal();
-               await LetTheHeldUnitOfWorkComplete();
+               await ReleaseHeldUnitOfWorkAsync();
             }
 
-            [PCT] public void a_read_of_the_users_history_finds_both_email_changes() => EmailChangesInTheUsersHistory.Must().Be(2);
+            [PCT] public void a_read_of_the_users_history_finds_both_email_changes() => UserEmailChangeCount.Must().Be(2);
          }
 
          public class and_a_third_unit_of_work_gets_it_for_update_before_the_held_unit_of_work_completes_and_changes_its_email_after : and_another_unit_of_work_changes_its_email_meanwhile
@@ -203,12 +203,12 @@ public class Given_a_tevent_store_holding_a_user : UniversalTestBase
                await _container.ScopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork =>
                {
                   var user = await unitOfWork.TaggregateStoreUpdater().GetForUpdateAsync<User>(_userId);
-                  await LetTheHeldUnitOfWorkComplete();
+                  await ReleaseHeldUnitOfWorkAsync();
                   user.ChangeEmail("third@example.com");
                });
             }
 
-            [PCT] public void the_users_history_has_the_email_changes_of_all_three_units_of_work() => EmailChangesInTheUsersHistory.Must().Be(3);
+            [PCT] public void the_users_history_has_the_email_changes_of_all_three_units_of_work() => UserEmailChangeCount.Must().Be(3);
          }
       }
    }

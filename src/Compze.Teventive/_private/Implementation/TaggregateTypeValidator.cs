@@ -4,13 +4,13 @@ namespace Compze.Teventive._private.Implementation;
 
 static class TaggregateTypeValidator<TDomainClass, TTeventImplementation, TTevent>
 {
-   public static void AssertStaticStructureIsValid()
+   public static void AssertValidStaticStructure()
    {
       var typesToInspect = EnumerableBX.OfTypes<TDomainClass, TTeventImplementation, TTevent>().ToList();
 
-      typesToInspect.AddRange(GetAllInheritingClassesOrInterfaces(typeof(TDomainClass)));
-      typesToInspect.AddRange(GetAllInheritingClassesOrInterfaces(typeof(TTeventImplementation)));
-      typesToInspect.AddRange(GetAllInheritingClassesOrInterfaces(typeof(TTevent)));
+      typesToInspect.AddRange(GetAssignableTypesInAssembly(typeof(TDomainClass)));
+      typesToInspect.AddRange(GetAssignableTypesInAssembly(typeof(TTeventImplementation)));
+      typesToInspect.AddRange(GetAssignableTypesInAssembly(typeof(TTevent)));
 
       typesToInspect = typesToInspect.Distinct().ToList();
 
@@ -43,7 +43,7 @@ static class TaggregateTypeValidator<TDomainClass, TTeventImplementation, TTeven
       return publicFields.Concat(publicProperties).ToList();
    }
 
-   static IReadOnlyList<Type> GetAllInheritingClassesOrInterfaces(Type type) => type.Assembly.GetTypes()
+   static IReadOnlyList<Type> GetAssignableTypesInAssembly(Type type) => type.Assembly.GetTypes()
                                                                                     .Where(type.IsAssignableFrom)
                                                                                     .ToList();
 }

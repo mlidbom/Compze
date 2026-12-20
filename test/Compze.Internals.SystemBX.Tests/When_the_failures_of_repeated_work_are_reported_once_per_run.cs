@@ -65,10 +65,10 @@ public class When_the_failures_of_repeated_work_are_reported_once_per_run
    {
       public and_no_way_to_report_the_recovery_is_given()
       {
-         var failuresWithNoRecoveryReported = IFailuresReportedOncePerRun.New(failure => _reported.Add($"failed: {failure.Message}"));
-         failuresWithNoRecoveryReported.Report(new IOException("The file is locked."));
-         failuresWithNoRecoveryReported.ARoundSucceeded();
-         failuresWithNoRecoveryReported.Report(new IOException("The file is locked."));
+         var failureOnlyReporter = IFailuresReportedOncePerRun.New(failure => _reported.Add($"failed: {failure.Message}"));
+         failureOnlyReporter.Report(new IOException("The file is locked."));
+         failureOnlyReporter.ARoundSucceeded();
+         failureOnlyReporter.Report(new IOException("The file is locked."));
       }
 
       [XF] public void the_failures_are_reported_once_for_each_run_and_nothing_of_the_recovery() =>
@@ -79,24 +79,24 @@ public class When_the_failures_of_repeated_work_are_reported_once_per_run
    /// the lock that decides each report.</summary>
    public class and_the_failure_s_callback_reports_a_round_that_succeeded_from_another_thread_and_waits_for_it : When_the_failures_of_repeated_work_are_reported_once_per_run
    {
-      readonly IFailuresReportedOncePerRun _failuresCallingBackIn;
-      bool _theCallbacksWaitEndedWithTheRoundReported;
+      readonly IFailuresReportedOncePerRun _reentrantReporter;
+      bool _recoveryReportedBeforeTimeout;
 
       public and_the_failure_s_callback_reports_a_round_that_succeeded_from_another_thread_and_waits_for_it()
       {
-         _failuresCallingBackIn = IFailuresReportedOncePerRun.New(
+         _reentrantReporter = IFailuresReportedOncePerRun.New(
             failure =>
             {
                _reported.Add($"failed: {failure.Message}");
 #pragma warning disable VSTHRD002 // The callback is synchronous: waiting in it for the other thread is what this specifies.
-               _theCallbacksWaitEndedWithTheRoundReported = Task.Run(() => _failuresCallingBackIn!.ARoundSucceeded()).Wait(TimeSpan.FromSeconds(10));
+               _recoveryReportedBeforeTimeout = Task.Run(() => _reentrantReporter!.ARoundSucceeded()).Wait(TimeSpan.FromSeconds(10));
 #pragma warning restore VSTHRD002
             },
             () => _reported.Add("recovered"));
-         _failuresCallingBackIn.Report(new IOException("The file is locked."));
+         _reentrantReporter.Report(new IOException("The file is locked."));
       }
 
-      [XF] public void the_callback_s_wait_ends_with_the_round_reported() => _theCallbacksWaitEndedWithTheRoundReported.Must().BeTrue();
+      [XF] public void the_callback_s_wait_ends_with_the_round_reported() => _recoveryReportedBeforeTimeout.Must().BeTrue();
 
       [XF] public void the_recovery_is_reported() => _reported.Must().SequenceEqual(["failed: The file is locked.", "recovered"]);
    }

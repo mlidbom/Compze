@@ -49,19 +49,19 @@ public sealed class TeventReferenceCodeFix : CodeFixProvider
          // Replacing an inherited qualifier also replaces any type arguments written inside that qualifier.
          if(changes.Count > 0 && changes[changes.Count - 1].Span.Contains(diagnostic.Location.SourceSpan)) continue;
          var reference = root.FindNode(diagnostic.Location.SourceSpan, findInsideTrivia: true, getInnermostNodeForTie: true);
-         if(NestedTypeReference.LastName(reference) is not {} name
+         if(NestedTypeReference.FindLastName(reference) is not {} name
             || model.GetSymbolInfo(name, cancellation).Symbol is not INamedTypeSymbol type
-            || TeventReferenceAnalyzer.OutermostContainingInterface(type) is not {} outermost
-            || NestedTypeReference.MissingNesting(name, type, outermost, model, cancellation) is not {} missing) continue;
+            || TeventReferenceAnalyzer.GetOutermostContainingInterface(type) is not {} outermost
+            || NestedTypeReference.FindMissingNesting(name, type, outermost, model, cancellation) is not {} missing) continue;
          var inExpression = reference is MemberAccessExpressionSyntax || reference.Parent is MemberAccessExpressionSyntax or ArgumentSyntax;
-         var spelling = SpellingOf(missing.Type, model, missing.Span.Start, inExpression);
+         var spelling = GetTypeSpelling(missing.Type, model, missing.Span.Start, inExpression);
          if(name.IsPartOfStructuredTrivia()) spelling = spelling.Replace('<', '{').Replace('>', '}');
          changes.Add(new TextChange(missing.Span, missing.IsPrefix ? spelling + "." : spelling));
       }
       return document.WithText(text.WithChanges(changes));
    }
 
-   static string SpellingOf(INamedTypeSymbol type, SemanticModel model, int position, bool inExpression)
+   static string GetTypeSpelling(INamedTypeSymbol type, SemanticModel model, int position, bool inExpression)
    {
       var shortSpelling = type.ToDisplayString(WithoutNamespace);
       if(BindsToType(shortSpelling)) return shortSpelling;

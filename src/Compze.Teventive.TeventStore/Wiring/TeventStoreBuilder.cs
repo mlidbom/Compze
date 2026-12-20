@@ -25,7 +25,7 @@ public sealed class TeventStoreBuilder
    {
       State.Assert(!_taggregateClasses.ContainsKey(typeof(TTaggregate)), $"{typeof(TTaggregate).FullName} is declared twice for the tevent store.");
       _taggregateClasses.Add(typeof(TTaggregate), validator => validator.AssertIsValid<TTaggregate>());
-      _classDeclarations.Add(TaggregateClassDeclaration.BuiltBy(createEmpty));
+      _classDeclarations.Add(TaggregateClassDeclaration.FromFactory(createEmpty));
       return this;
    }
 

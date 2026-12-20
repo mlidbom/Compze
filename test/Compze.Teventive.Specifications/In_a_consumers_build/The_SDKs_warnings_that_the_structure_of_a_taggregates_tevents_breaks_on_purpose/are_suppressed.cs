@@ -7,7 +7,7 @@ namespace Compze.Teventive.Specifications.In_a_consumers_build.The_SDKs_warnings
 public class are_suppressed
 {
    [XF] public async Task on_the_levels_of_a_tevent_hierarchy_and_on_the_tevent_classes_nested_in_the_tevent_classes_they_derive_from() =>
-      (await ConsumerBuild.TheSdksWarningsCompiling(ConsumerCode.AUser))
+      (await ConsumerBuild.GetSdkWarningsAsync(ConsumerCode.UserSource))
      .Must().SequenceEqual([
          "CA1034 at PropertyUpdated is suppressed",
          "CA1715 at PropertyUpdated is suppressed",
@@ -27,7 +27,7 @@ public class are_suppressed
       ]);
 
    [XF] public async Task on_the_levels_and_nested_tevent_classes_of_a_shared_tomponents_tevent_hierarchy_which_is_no_taggregates() =>
-      (await ConsumerBuild.TheSdksWarningsCompiling("""
+      (await ConsumerBuild.GetSdkWarningsAsync("""
                                                     public interface IPriceTevent : ITevent
                                                     {
                                                        interface Changed : IPriceTevent
@@ -47,7 +47,7 @@ public class are_suppressed
      .Must().SequenceEqual(["CA1034 at Changed is suppressed", "CA1715 at Changed is suppressed", "CA1034 at Changed is suppressed"]);
 
    [XF] public async Task on_the_levels_and_nested_tevent_classes_of_a_plain_tevent_hierarchy_in_a_project_that_doesnt_reference_Compze_Teventive() =>
-      (await ConsumerBuild.TheSdksWarningsCompilingWithoutCompzeTeventive("""
+      (await ConsumerBuild.GetSdkWarningsWithoutTeventiveAsync("""
                                                                          public interface IDisplayTevent : ITevent
                                                                          {
                                                                             interface Connected : IDisplayTevent
@@ -67,7 +67,7 @@ public class are_suppressed
      .Must().SequenceEqual(["CA1034 at Connected is suppressed", "CA1715 at Connected is suppressed", "CA1034 at Connected is suppressed"]);
 
    [XF] public async Task as_CA1812_on_an_internal_wrapper_tevent_class_and_an_internal_adopting_wrapper_tevent_class() =>
-      (await ConsumerBuild.TheSdksWarningsCompiling("""
+      (await ConsumerBuild.GetSdkWarningsAsync("""
                                                     interface IPriceTevent : ITevent;
 
                                                     interface IProductTevent : ITaggregateTevent
@@ -92,7 +92,7 @@ public class are_suppressed
      .Must().SequenceEqual(["CA1812 at ProductTevent is suppressed", "CA1812 at ProductListPriceTevent is suppressed"]);
 
    [XF] public async Task as_CA1034_on_the_getter_and_setter_of_a_tentitys_id_nested_in_the_tentitys_tevent_class() =>
-      (await ConsumerBuild.TheSdksWarningsCompiling("""
+      (await ConsumerBuild.GetSdkWarningsAsync("""
                                                     public interface IUserTevent : ITaggregateTevent
                                                     {
                                                        interface Address : IUserTevent

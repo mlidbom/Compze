@@ -25,7 +25,7 @@ public static partial class Constructor
    {
       readonly Type _genericType = genericType;
 
-      //Per instance, NOT static: each instance compiles constructors for its own generic type, so a shared cache keyed only by argument type would hand one generic type's constructor to another.
+      //Per instance, NOT static: each instance compiles constructors for its own generic type, so a shared cache keyed only by argument type would return one generic type's constructor for another.
       readonly ConcurrentDictionary<Type, Func<object, object>> _argumentTypeConstructorCache = new();
 
       //urgent: The lambda passed to GetOrAdd captures argumentType, so every call allocates a closure, about 90 B, even when

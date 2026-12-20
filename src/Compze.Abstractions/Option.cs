@@ -34,7 +34,7 @@ public sealed class Option
 
    ///<summary>Whether a value of <paramref name="type"/> is an absence of a value: an <see cref="Option{T}.None"/>. A member of a stored value<br/>
    /// that holds one holds no value, as a migration of the stored data compares what it rewrote with what was stored.</summary>
-   internal static bool IsAnAbsenceOfAValue(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Option<>.None);
+   internal static bool IsNoneType(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Option<>.None);
 }
 
 ///<summary>Either <see cref="Some"/> carrying a value or <see cref="None"/>. A switch on the two cases is exhaustive.</summary>

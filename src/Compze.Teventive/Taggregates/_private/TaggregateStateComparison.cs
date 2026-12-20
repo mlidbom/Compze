@@ -14,7 +14,7 @@ sealed class TaggregateStateComparison
 {
    readonly List<string> _differences = [];
 
-   ///<summary>The pairs whose comparison has begun and not ended. A pair met again inside its own comparison, through a reference back,<br/>
+   ///<summary>The pairs whose comparison has begun and not ended. A pair encountered again inside its own comparison, through a reference back,<br/>
    /// such as a component's to its taggregate, is taken for equal there: whatever differs in it is found where its comparison began.</summary>
    readonly HashSet<ComparedPair> _beingCompared;
 
@@ -22,7 +22,7 @@ sealed class TaggregateStateComparison
 
    ///<summary>Each difference between <paramref name="original"/> and <paramref name="copy"/>, as a line naming the path from the<br/>
    /// taggregate to the field or item, and its value in each.</summary>
-   internal static IReadOnlyList<string> DifferencesBetween(ITaggregate original, ITaggregate copy)
+   internal static IReadOnlyList<string> GetDifferences(ITaggregate original, ITaggregate copy)
    {
       var comparison = new TaggregateStateComparison([]);
       comparison.Compare(original, copy, original.GetType().Name);
@@ -34,13 +34,13 @@ sealed class TaggregateStateComparison
       if(ReferenceEquals(original, copy)) return;
       if(original is null || copy is null || original.GetType() != copy.GetType())
       {
-         Differ(path, original, copy);
+         ReportDifference(path, original, copy);
          return;
       }
 
-      if(IsComparedByItsOwnEquality(original.GetType()))
+      if(HasValueEquality(original.GetType()))
       {
-         if(!original.Equals(copy)) Differ(path, original, copy);
+         if(!original.Equals(copy)) ReportDifference(path, original, copy);
          return;
       }
 
@@ -48,13 +48,13 @@ sealed class TaggregateStateComparison
 
       if(original is IEntityCollectionState originalEntities)
       {
-         Compare(originalEntities.EntitiesWithTheirIdsInCreationOrder, ((IEntityCollectionState)copy).EntitiesWithTheirIdsInCreationOrder, path);
+         Compare(originalEntities.EntriesInCreationOrder, ((IEntityCollectionState)copy).EntriesInCreationOrder, path);
          return;
       }
 
-      if(IsCreatedOnFirstRead(original.GetType()))
+      if(IsLazy(original.GetType()))
       {
-         Compare(ValueOf(original), ValueOf(copy), path);
+         Compare(GetLazyValue(original), GetLazyValue(copy), path);
          return;
       }
 
@@ -69,8 +69,8 @@ sealed class TaggregateStateComparison
 
    void CompareFields(object original, object copy, string path)
    {
-      foreach(var field in StateFieldsOf(original.GetType()))
-         Compare(field.GetValue(original), field.GetValue(copy), $"{path}.{NameOf(field)}");
+      foreach(var field in GetStateFields(original.GetType()))
+         Compare(field.GetValue(original), field.GetValue(copy), $"{path}.{GetMemberName(field)}");
    }
 
    void CompareCollections(IEnumerable original, IEnumerable copy, string path)
@@ -109,34 +109,34 @@ sealed class TaggregateStateComparison
       return trial._differences.Count == 0;
    }
 
-   void Differ(string path, object? original, object? copy) => _differences.Add($"{path}: {Describe(original)} in the original, {Describe(copy)} in the copy");
+   void ReportDifference(string path, object? original, object? copy) => _differences.Add($"{path}: {Describe(original)} in the original, {Describe(copy)} in the copy");
 
    ///<summary>The fields of <paramref name="type"/> and its base classes, up to the first of Compze's, whose fields aren't state.</summary>
-   static IEnumerable<FieldInfo> StateFieldsOf(Type type)
+   static IEnumerable<FieldInfo> GetStateFields(Type type)
    {
-      for(var current = type; current != null && !IsCompzesMachinery(current); current = current.BaseType)
+      for(var current = type; current != null && !IsTeventiveType(current); current = current.BaseType)
          foreach(var field in current.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
             yield return field;
    }
 
    ///<summary>Whether <paramref name="type"/> is one of Compze.Teventive's, such as the base classes of taggregates and of their parts:<br/>
    /// what their fields hold is how tevents are published and applied, not the consumer's state.</summary>
-   static bool IsCompzesMachinery(Type type) => type.Assembly == typeof(TaggregateStateComparison).Assembly;
+   static bool IsTeventiveType(Type type) => type.Assembly == typeof(TaggregateStateComparison).Assembly;
 
    ///<summary>A field's name as the code declares it: a property's, for the field the compiler generates behind it.</summary>
-   static string NameOf(FieldInfo field) => field.Name.StartsWithOrdinal("<") ? field.Name[1..field.Name.IndexOfOrdinal('>')] : field.Name;
+   static string GetMemberName(FieldInfo field) => field.Name.StartsWithOrdinal("<") ? field.Name[1..field.Name.IndexOfOrdinal('>')] : field.Name;
 
    ///<summary>Whether <paramref name="type"/> is a value created on its first read, a <see cref="LazyBX{TValue}"/> or a <see cref="Lazy{T}"/>:<br/>
    /// its state is its value, which the comparison reads in both instances, creating it where no read has yet. Whether a read has<br/>
    /// created it is no state of the taggregate's, and a value derived from the state that comes out different is a real difference.</summary>
-   static bool IsCreatedOnFirstRead(Type type) => type.IsGenericType && ValuesCreatedOnFirstRead.Contains(type.GetGenericTypeDefinition());
+   static bool IsLazy(Type type) => type.IsGenericType && LazyTypes.Contains(type.GetGenericTypeDefinition());
 
-   static readonly HashSet<Type> ValuesCreatedOnFirstRead = [typeof(LazyBX<>), typeof(Lazy<>)];
+   static readonly HashSet<Type> LazyTypes = [typeof(LazyBX<>), typeof(Lazy<>)];
 
-   static object? ValueOf(object createdOnFirstRead) =>
-      createdOnFirstRead.GetType().GetProperty(nameof(Lazy<object>.Value))._assert().NotNull().GetValue(createdOnFirstRead);
+   static object? GetLazyValue(object lazy) =>
+      lazy.GetType().GetProperty(nameof(Lazy<object>.Value))._assert().NotNull().GetValue(lazy);
 
-   static bool IsComparedByItsOwnEquality(Type type) => type.IsPrimitive || type.IsEnum || SimpleValueTypes.Contains(type) || typeof(MemberInfo).IsAssignableFrom(type);
+   static bool HasValueEquality(Type type) => type.IsPrimitive || type.IsEnum || SimpleValueTypes.Contains(type) || typeof(MemberInfo).IsAssignableFrom(type);
 
    ///<summary>.NET's simple values, apart from primitives and enums, whose own equality compares the whole of their value.</summary>
    static readonly HashSet<Type> SimpleValueTypes = [typeof(string), typeof(decimal), typeof(DateTime), typeof(DateTimeOffset), typeof(TimeSpan), typeof(DateOnly), typeof(TimeOnly), typeof(Guid), typeof(Uri)];
@@ -152,7 +152,7 @@ sealed class TaggregateStateComparison
    {
       null => "null",
       string text => $"\"{text}\"",
-      _ when value.GetType().IsValueType || IsComparedByItsOwnEquality(value.GetType()) => value.ToString() ?? "",
+      _ when value.GetType().IsValueType || HasValueEquality(value.GetType()) => value.ToString() ?? "",
       _ => $"a {value.GetType().Name}"
    };
 

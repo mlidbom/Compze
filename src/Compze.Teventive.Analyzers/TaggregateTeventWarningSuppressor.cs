@@ -29,47 +29,47 @@ public sealed class TaggregateTeventWarningSuppressor : DiagnosticSuppressor
    //review-naming: CompzeTeventive1003, released in Compze.Teventive 0.21.0-alpha, and CompzeTeventive1005, new: the ids of the
    //   suppressions, which a consumer sees beside each warning they suppress. 1005 took the tentity's id getter and setter over from
    //   1004, which moved to Compze.Tessaging.Abstractions' suppressor with the tevent classes of every hierarchy.
-   static readonly SuppressionDescriptor CompzeInstantiatesWrapperTevents = new(
+   static readonly SuppressionDescriptor ReflectedWrapperTeventConstruction = new(
       "CompzeTeventive1003",
       InternalClassNeverInstantiated,
       "Compze makes the instances of a wrapper tevent class by reflection, wrapping each tevent a taggregate publishes.");
 
-   static readonly SuppressionDescriptor ATentityTeventClassNestsItsIdGetterSetter = new(
+   static readonly SuppressionDescriptor NestedTentityTeventIdAccessor = new(
       "CompzeTeventive1005",
       VisibleNestedType,
       "A tentity's tevent class nests the getter and setter of the tentity's id that Compze uses on its tevents.");
 
    /// <inheritdoc/>
    public override ImmutableArray<SuppressionDescriptor> SupportedSuppressions { get; } =
-      [CompzeInstantiatesWrapperTevents, ATentityTeventClassNestsItsIdGetterSetter];
+      [ReflectedWrapperTeventConstruction, NestedTentityTeventIdAccessor];
 
    /// <inheritdoc/>
    public override void ReportSuppressions(SuppressionAnalysisContext context)
    {
-      if(TaggregateTevents.Of(context.Compilation) is not {} taggregateTevents) return;
+      if(TaggregateTevents.FromCompilation(context.Compilation) is not {} taggregateTevents) return;
 
       foreach(var warning in context.ReportedDiagnostics)
       {
-         if(TheTypeDeclaredAt(warning, context) is not {} type) continue;
+         if(FindDeclaredType(warning, context) is not {} type) continue;
 
-         if(SuppressionOf(warning, type, taggregateTevents) is {} suppression) context.ReportSuppression(Suppression.Create(suppression, warning));
+         if(FindSuppression(warning, type, taggregateTevents) is {} suppression) context.ReportSuppression(Suppression.Create(suppression, warning));
       }
    }
 
-   static SuppressionDescriptor? SuppressionOf(Diagnostic warning, INamedTypeSymbol type, TaggregateTevents taggregateTevents) => warning.Id switch
+   static SuppressionDescriptor? FindSuppression(Diagnostic warning, INamedTypeSymbol type, TaggregateTevents taggregateTevents) => warning.Id switch
    {
-      InternalClassNeverInstantiated when taggregateTevents.IsAWrapperTeventClass(type) => CompzeInstantiatesWrapperTevents,
-      VisibleNestedType when IsATentityTeventIdGetterSetterNestedInATeventClass(type, taggregateTevents) => ATentityTeventClassNestsItsIdGetterSetter,
+      InternalClassNeverInstantiated when taggregateTevents.IsWrapperTeventClass(type) => ReflectedWrapperTeventConstruction,
+      VisibleNestedType when IsNestedTentityTeventIdAccessor(type, taggregateTevents) => NestedTentityTeventIdAccessor,
       _ => null
    };
 
-   static bool IsATentityTeventIdGetterSetterNestedInATeventClass(INamedTypeSymbol type, TaggregateTevents taggregateTevents) =>
+   static bool IsNestedTentityTeventIdAccessor(INamedTypeSymbol type, TaggregateTevents taggregateTevents) =>
       type.ContainingType is { TypeKind: TypeKind.Class } teventClass
-      && taggregateTevents.IsATaggregatesTevent(teventClass)
-      && taggregateTevents.IsATentityTeventIdGetterSetter(type);
+      && taggregateTevents.IsTaggregateTevent(teventClass)
+      && taggregateTevents.IsTentityTeventIdAccessor(type);
 
    /// <summary>The type whose declaration <paramref name="warning"/> is reported at, its name: null for a warning about anything else, such as a type parameter.</summary>
-   static INamedTypeSymbol? TheTypeDeclaredAt(Diagnostic warning, SuppressionAnalysisContext context)
+   static INamedTypeSymbol? FindDeclaredType(Diagnostic warning, SuppressionAnalysisContext context)
    {
       if(warning.Location.SourceTree is not {} tree) return null;
       var node = tree.GetRoot(context.CancellationToken).FindNode(warning.Location.SourceSpan, getInnermostNodeForTie: true);

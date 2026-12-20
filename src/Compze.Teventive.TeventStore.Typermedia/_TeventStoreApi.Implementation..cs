@@ -40,11 +40,11 @@ public partial class TeventStoreApi
          internal GetTaggregateHistory(EntityId id) => Id = id;
          public EntityId Id { get; private set; }
 
-         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery((GetTaggregateHistory<TTevent> tuery, ITeventStoreReader reader) => TheHistoryIfOfTevents(reader.GetHistory(tuery.Id)));
+         internal static void RegisterHandler(ITueryHandlerRegistrar registrar) => registrar.ForTuery((GetTaggregateHistory<TTevent> tuery, ITeventStoreReader reader) => GetMatchingHistory(reader.GetHistory(tuery.Id)));
 
          ///<summary><paramref name="history"/> as a history of <typeparamref name="TTevent"/>s, if its creation tevent is one, which makes it<br/>
          /// the history of a taggregate whose tevents they are; otherwise none.</summary>
-         static IEnumerable<ITaggregateTevent<TTevent>> TheHistoryIfOfTevents(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) =>
+         static IEnumerable<ITaggregateTevent<TTevent>> GetMatchingHistory(IReadOnlyList<ITaggregateTevent<ITaggregateTeventWithIdentity>> history) =>
             history.Count > 0 && history[0].Tevent is TTevent ? history.Cast<ITaggregateTevent<TTevent>>() : [];
       }
 

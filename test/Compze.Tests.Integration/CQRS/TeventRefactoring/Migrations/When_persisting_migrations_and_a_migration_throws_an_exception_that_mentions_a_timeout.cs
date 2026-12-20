@@ -43,11 +43,11 @@ public class When_persisting_migrations_and_a_migration_throws_an_exception_that
    [PCT] public void the_migration_is_given_a_tevent_of_the_taggregate_once() => _migration.TeventsGiven.Must().Be(1);
 
    [PCT] public void PersistMigrations_throws_an_AggregateException_holding_the_migrations_exception() =>
-      _thrown.InnerExceptions.Select(it => it.Message).Must().SequenceEqual([ThrowsAnExceptionThatMentionsATimeout.TheExceptionsMessage]);
+      _thrown.InnerExceptions.Select(it => it.Message).Must().SequenceEqual([ThrowsAnExceptionThatMentionsATimeout.ExceptionMessage]);
 
    class ThrowsAnExceptionThatMentionsATimeout() : TeventMigration<ITestTaggregateTevent>(Guid.Parse("5D3A8E21-6B47-4F09-9C2E-7A1B4D8F6E30"), nameof(ThrowsAnExceptionThatMentionsATimeout), "Throws at the first tevent it is given")
    {
-      internal const string TheExceptionsMessage = "4C1E9A72 the migration gave up waiting: TIMEOUT";
+      internal const string ExceptionMessage = "4C1E9A72 the migration gave up waiting: TIMEOUT";
 
       readonly Migrator _migrator = new();
 
@@ -62,7 +62,7 @@ public class When_persisting_migrations_and_a_migration_throws_an_exception_that
          public void MigrateTevent(ITaggregateTevent<ITaggregateTeventWithIdentity> wrappedTevent, ITeventModifier modifier)
          {
             TeventsGiven++;
-            throw new TimeoutException(TheExceptionsMessage);
+            throw new TimeoutException(ExceptionMessage);
          }
       }
    }

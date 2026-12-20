@@ -13,7 +13,7 @@ namespace Compze.Tests.Unit.CQRS.Taggregates.SharedTomponentSlots;
 /// each owner. The vocab has one such slot itself, and its component has two of one class, declared below the component's routing.</summary>
 public class Given_a_vocab_whose_shared_tomponents_are_in_slots_that_belong_to_its_classes
 {
-   readonly Vocab _vocab = new(ContainerTaggregateDependencies.WithTheSystemClock);
+   readonly Vocab _vocab = new(ContainerTaggregateDependencies.SystemClockDependencies);
    readonly TeventsPublishedBy _published;
 
    public Given_a_vocab_whose_shared_tomponents_are_in_slots_that_belong_to_its_classes()
@@ -60,28 +60,28 @@ public class Given_a_vocab_whose_shared_tomponents_are_in_slots_that_belong_to_i
 
          public class and_the_tevents_it_published_are_dispatched_to_subscribers : and_words_are_added_to_the_antonyms_and_to_the_see_also_words
          {
-            readonly List<string> _receivedBySubscriberToTheVocabsOwnMeaning = [];
-            readonly List<string> _receivedBySubscriberToTheSynonymsPublicationPath = [];
-            readonly List<string> _receivedBySubscriberToTheSharedTomponentsOwnTeventType = [];
+            readonly List<string> _vocabMeaningDeliveries = [];
+            readonly List<string> _synonymPathDeliveries = [];
+            readonly List<string> _sharedTomponentTeventDeliveries = [];
 
             public and_the_tevents_it_published_are_dispatched_to_subscribers()
             {
                var dispatcher = IMutableTeventDispatcher<ITevent>.New(TeventDispatcherConfig.IgnoreAllUnhandled);
                dispatcher.Register()
-                         .For<IVocabTevent.ChangeToWhatItMatches>(tevent => _receivedBySubscriberToTheVocabsOwnMeaning.Add(tevent.GetType().Name))
-                         .ForWrapped<IVocabTevent<IVocabTevent.Related.Synonyms<IWordSetTevent.Added>>>(wrapped => _receivedBySubscriberToTheSynonymsPublicationPath.Add(wrapped.Tevent.Tevent.Word))
-                         .For<IWordSetTevent.Added>(tevent => _receivedBySubscriberToTheSharedTomponentsOwnTeventType.Add(tevent.Word));
+                         .For<IVocabTevent.ChangeToWhatItMatches>(tevent => _vocabMeaningDeliveries.Add(tevent.GetType().Name))
+                         .ForWrapped<IVocabTevent<IVocabTevent.Related.Synonyms<IWordSetTevent.Added>>>(wrapped => _synonymPathDeliveries.Add(wrapped.Tevent.Tevent.Word))
+                         .For<IWordSetTevent.Added>(tevent => _sharedTomponentTeventDeliveries.Add(tevent.Word));
                foreach(var wrapped in _published.All) dispatcher.Dispatch(wrapped);
             }
 
             [XF] public void the_subscriber_to_the_meaning_only_the_synonyms_adopting_wrapper_tevent_has_receives_that_adopting_wrapper_tevent_alone() =>
-               string.Join(", ", _receivedBySubscriberToTheVocabsOwnMeaning).Must().Be("SynonymsTevent`1");
+               string.Join(", ", _vocabMeaningDeliveries).Must().Be("SynonymsTevent`1");
 
             [XF] public void the_subscriber_to_the_synonyms_publication_path_receives_the_synonym() =>
-               string.Join(", ", _receivedBySubscriberToTheSynonymsPublicationPath).Must().Be("synonym");
+               string.Join(", ", _synonymPathDeliveries).Must().Be("synonym");
 
             [XF] public void the_subscriber_to_the_shared_tomponents_own_tevent_type_receives_nothing() =>
-               _receivedBySubscriberToTheSharedTomponentsOwnTeventType.Must().BeEmpty();
+               _sharedTomponentTeventDeliveries.Must().BeEmpty();
          }
       }
    }

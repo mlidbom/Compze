@@ -166,7 +166,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    }
 
    [PCT]
-   public void RefusesChangesToTaggregatesLoadedViaSpecificVersion()
+   public void RejectsChangesToTaggregatesLoadedViaSpecificVersion()
    {
       var user = UseInTransactionalScope(session => User.Register(session, "OriginalEmail", "password", EntityId.New()));
 
@@ -279,7 +279,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    }
 
    [PCT]
-   public void When_a_taggregate_saved_in_one_unit_of_work_is_deleted_in_the_next_its_history_is_kept_ending_with_the_deleted_tevent_and_the_store_holds_no_such_taggregate()
+   public void When_a_taggregate_saved_in_one_unit_of_work_is_deleted_in_the_next_its_history_is_retained_ending_with_the_deleted_tevent_and_the_store_holds_no_such_taggregate()
    {
       var userId = EntityId.New();
 
@@ -295,7 +295,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    }
 
    [PCT]
-   public void When_a_taggregate_is_saved_and_deleted_in_one_unit_of_work_its_history_is_kept_ending_with_the_deleted_tevent_and_the_store_holds_no_such_taggregate()
+   public void When_a_taggregate_is_saved_and_deleted_in_one_unit_of_work_its_history_is_retained_ending_with_the_deleted_tevent_and_the_store_holds_no_such_taggregate()
    {
       var userId = EntityId.New();
 
@@ -478,36 +478,36 @@ public class TeventStoreUpdaterTest : UniversalTestBase
    ///<summary>ITaggregateStoreUpdater.TryGetForUpdate promises that a unit of work that finds no taggregate holds its id's lock all the<br/>
    /// same, so that no other unit of work adds one before it completes: what makes a get-or-create safe.</summary>
    [PCT]
-   public async Task A_unit_of_work_that_finds_no_taggregate_to_get_for_update_keeps_another_from_getting_it_for_update_until_it_completes()
+   public async Task A_unit_of_work_that_finds_no_taggregate_to_get_for_update_prevents_another_from_getting_it_for_update_until_it_completes()
    {
       var userId = EntityId.New();
-      var firstHasLookedForTheUser = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "firstHasLookedForTheUser");
-      var firstMayAddTheUser = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "firstMayAddTheUser");
+      var firstLookupCompletionGate = IThreadGate.NewOpen(WaitTimeout.Seconds(30), "firstLookupCompletionGate");
+      var firstUserCreationGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "firstUserCreationGate");
       var firstIsCompleting = false;
-      var firstWasCompletingWhenTheSecondGotItsAnswer = false;
-      var secondFoundTheUser = false;
+      var firstCompletingAtSecondLookup = false;
+      var secondLookupSucceeded = false;
 
       var first = Task.RunOnDedicatedThreadAsync(() => UseInTransactionalScope(session =>
       {
          session.TryGetForUpdate(userId, out User? _).Must().BeFalse();
-         firstHasLookedForTheUser.AwaitPassThrough();
-         firstMayAddTheUser.AwaitPassThrough();
+         firstLookupCompletionGate.AwaitPassThrough();
+         firstUserCreationGate.AwaitPassThrough();
          User.Register(session, "added@example.com", "password", userId);
          Volatile.Write(ref firstIsCompleting, true);
       }));
-      await firstHasLookedForTheUser.AwaitPassedThroughCountEqualToAsync(1);
+      await firstLookupCompletionGate.AwaitPassedThroughCountEqualToAsync(1);
 
       var second = Task.RunOnDedicatedThreadAsync(() => UseInTransactionalScope(session =>
       {
-         secondFoundTheUser = session.TryGetForUpdate(userId, out User? _);
-         firstWasCompletingWhenTheSecondGotItsAnswer = Volatile.Read(ref firstIsCompleting);
+         secondLookupSucceeded = session.TryGetForUpdate(userId, out User? _);
+         firstCompletingAtSecondLookup = Volatile.Read(ref firstIsCompleting);
       }));
       await Task.Delay(500.Milliseconds());
-      firstMayAddTheUser.Open();
+      firstUserCreationGate.Open();
       await Task.WhenAll(first, second);
 
-      firstWasCompletingWhenTheSecondGotItsAnswer.Must().BeTrue("the second unit of work should have waited for the first to complete");
-      secondFoundTheUser.Must().BeTrue("the second unit of work should have found the user the first added");
+      firstCompletingAtSecondLookup.Must().BeTrue("the second unit of work should have waited for the first to complete");
+      secondLookupSucceeded.Must().BeTrue("the second unit of work should have found the user the first added");
    }
 
    [PCT]

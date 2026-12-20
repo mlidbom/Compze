@@ -16,7 +16,7 @@ public class When_waiting_synchronously_through_TaskBX_for_a_task_that_failed
       throw new InvalidOperationException(message);
    }
 
-   static async Task<int> FailWithAResult(string message)
+   static async Task<int> FailWithResult(string message)
    {
       await Task.Yield();
       throw new InvalidOperationException(message);
@@ -30,7 +30,7 @@ public class When_waiting_synchronously_through_TaskBX_for_a_task_that_failed
            .Which.Message.Must().Be("the only one");
 
       [XF] public void ResultUnwrappingException_throws_that_exception() =>
-         Invoking(() => FailWithAResult("the only one").ResultUnwrappingException())
+         Invoking(() => FailWithResult("the only one").ResultUnwrappingException())
            .Must().Throw<InvalidOperationException>()
            .Which.Message.Must().Be("the only one");
    }
@@ -43,7 +43,7 @@ public class When_waiting_synchronously_through_TaskBX_for_a_task_that_failed
            .Which.InnerExceptions.Select(it => it.Message).Order().Must().SequenceEqual(["the first", "the second"]);
 
       [XF] public void ResultUnwrappingException_throws_an_AggregateException_holding_both() =>
-         Invoking(() => Task.WhenAll(FailWithAResult("the first"), FailWithAResult("the second")).ResultUnwrappingException())
+         Invoking(() => Task.WhenAll(FailWithResult("the first"), FailWithResult("the second")).ResultUnwrappingException())
            .Must().Throw<AggregateException>()
            .Which.InnerExceptions.Select(it => it.Message).Order().Must().SequenceEqual(["the first", "the second"]);
    }

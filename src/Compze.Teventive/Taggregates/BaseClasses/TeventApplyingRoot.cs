@@ -19,7 +19,7 @@ public abstract class TeventApplyingRoot<TRoot, TTevent> : VersionedEntity<TRoot
    {
       Argument.Assert(typeof(TTevent).IsInterface);
       // ReSharper disable once VirtualMemberCallInConstructor The routing is a table in a static field, and the assertion that the class declares its own must run at construction.
-      TeventRouting.AssertDeclaresItsTeventAppliers(this, TeventAppliers);
+      TeventRouting.AssertTeventAppliersDeclared(this, TeventAppliers);
    }
 
    ///<summary>The routing of this root's class to its tevent appliers: the table the class declares with <see cref="DeclareAppliers"/>, or a subclass<br/>
@@ -61,7 +61,7 @@ public abstract class TeventApplyingRoot<TRoot, TTevent> : VersionedEntity<TRoot
    }
 
    ///<summary>Whether <paramref name="tevent"/>, published by a publisher that declares no wrapper of its own, would reach any of the appliers of this root's class.</summary>
-   private protected bool HasAnApplierOf(TTevent tevent) => TeventAppliers.HasRoutesFor(PublisherTevent.WrapperTypeFor(tevent.GetType()));
+   private protected bool HasApplier(TTevent tevent) => TeventAppliers.HasRoutesFor(PublisherTevent.WrapperTypeFor(tevent.GetType()));
 
    ///<summary>Asserts every invariant of this root: those of <see cref="AssertInvariantsAreMet"/>, and those its base class adds.</summary>
    private protected virtual void AssertInvariants() => AssertInvariantsAreMet();

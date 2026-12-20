@@ -42,7 +42,7 @@ sealed class TaggregateTevents
    }
 
    /// <summary>The taggregate tevents as <paramref name="compilation"/> sees them, or null when it references no Compze.Teventive.</summary>
-   internal static TaggregateTevents? Of(Compilation compilation) =>
+   internal static TaggregateTevents? FromCompilation(Compilation compilation) =>
       compilation.GetTypeByMetadataName("Compze.Tessaging.TessageTypes.ITevent") is {} teventInterface
       && compilation.GetTypeByMetadataName("Compze.Teventive.Taggregates.Tevents.ITaggregateTevent") is {} taggregateTeventInterface
       && compilation.GetTypeByMetadataName("Compze.Teventive.Taggregates.Tevents.TaggregateTevent") is {} taggregateTeventClass
@@ -59,9 +59,9 @@ sealed class TaggregateTevents
    /// Whether <paramref name="type"/> is a tevent interface of a taggregate's: an interface that extends <c>ITaggregateTevent</c>,<br/>
    /// declared outside Compze.
    /// </summary>
-   internal bool IsATeventInterface(ITypeSymbol? type) =>
+   internal bool IsTaggregateTeventInterface(ITypeSymbol? type) =>
       type is INamedTypeSymbol { TypeKind: TypeKind.Interface } namedType
-      && !IsCompzes(namedType)
+      && !IsCompzeSymbol(namedType)
       && namedType.AllInterfaces.Any(IsITaggregateTevent);
 
    /// <summary>
@@ -76,46 +76,46 @@ sealed class TaggregateTevents
    /// Whether <paramref name="type"/> is what only the root of a taggregate's tevents directly extends of Compze's interfaces:<br/>
    /// <c>ITaggregateTevent</c> or <c>ITaggregateTeventWithIdentity</c>.
    /// </summary>
-   internal bool IsWhatOnlyARootDirectlyExtends(ITypeSymbol type) =>
+   internal bool IsRootOnlyBaseInterface(ITypeSymbol type) =>
       IsITaggregateTevent(type) || SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, _taggregateTeventWithIdentityInterface);
 
    /// <summary>
    /// The tevent interface of a taggregate's that <paramref name="type"/> is nested in, directly or in a type nested in it, the<br/>
    /// innermost: null when it is nested in none, so that a tevent interface of a taggregate's is its root.
    /// </summary>
-   internal INamedTypeSymbol? TheTeventInterfaceItIsWithin(INamedTypeSymbol type)
+   internal INamedTypeSymbol? FindContainingTeventInterface(INamedTypeSymbol type)
    {
       for(var container = type.ContainingType; container is not null; container = container.ContainingType)
       {
-         if(IsATeventInterface(container)) return container;
+         if(IsTaggregateTeventInterface(container)) return container;
       }
       return null;
    }
 
    /// <summary>Whether <paramref name="type"/> is nested, however deep, in a tevent interface of a taggregate's.</summary>
-   internal bool IsWithinATaggregatesTevents(INamedTypeSymbol type) => TheTeventInterfaceItIsWithin(type) is not null;
+   internal bool IsNestedInTaggregateTeventInterface(INamedTypeSymbol type) => FindContainingTeventInterface(type) is not null;
 
    /// <summary>
    /// Whether <paramref name="teventInterface"/> is a root: a tevent interface of a taggregate's, nested in no other, however<br/>
    /// deep. One nested in a class nested in a taggregate's tevent interface is no root.
    /// </summary>
-   internal bool IsARoot(INamedTypeSymbol teventInterface) => IsATeventInterface(teventInterface) && !IsWithinATaggregatesTevents(teventInterface);
+   internal bool IsRoot(INamedTypeSymbol teventInterface) => IsTaggregateTeventInterface(teventInterface) && !IsNestedInTaggregateTeventInterface(teventInterface);
 
    /// <summary>
    /// Whether <paramref name="type"/> is an innermost level: a level of a taggregate's tevents, not generic, with no tevent interface of a<br/>
    /// taggregate's nested in it, so that only a tevent class of its own implements it, not the classes of levels nested in it.
    /// </summary>
-   internal bool IsAnInnermostLevel(INamedTypeSymbol type) =>
-      IsATeventInterface(type) && !type.IsGenericType && IsWithinATaggregatesTevents(type) && !type.GetTypeMembers().Any(IsATeventInterface);
+   internal bool IsInnermostLevel(INamedTypeSymbol type) =>
+      IsTaggregateTeventInterface(type) && !type.IsGenericType && IsNestedInTaggregateTeventInterface(type) && !type.GetTypeMembers().Any(IsTaggregateTeventInterface);
 
    /// <summary>
    /// The root <paramref name="teventInterface"/> is nested in, however deep: the outermost tevent interface of a taggregate's that holds it;<br/>
    /// <paramref name="teventInterface"/> itself where it is a root.
    /// </summary>
-   internal INamedTypeSymbol TheRootItIsNestedIn(INamedTypeSymbol teventInterface)
+   internal INamedTypeSymbol GetContainingRoot(INamedTypeSymbol teventInterface)
    {
       var root = teventInterface;
-      while(root.ContainingType is {} container && IsATeventInterface(container)) root = container;
+      while(root.ContainingType is {} container && IsTaggregateTeventInterface(container)) root = container;
       return root;
    }
 
@@ -123,10 +123,10 @@ sealed class TaggregateTevents
    /// The roots <paramref name="type"/> is, or implements: those of the taggregate whose tevent it is, and of each taggregate that<br/>
    /// one inherits, unless the code mixes the tevents of taggregates.
    /// </summary>
-   internal IReadOnlyList<INamedTypeSymbol> RootsOf(ITypeSymbol type) =>
-      ItAndItsInterfaces(type)
+   internal IReadOnlyList<INamedTypeSymbol> GetRoots(ITypeSymbol type) =>
+      GetTypeAndInterfaces(type)
           .Select(it => it.OriginalDefinition)
-          .Where(IsARoot)
+          .Where(IsRoot)
           .Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default)
           .ToList();
 
@@ -134,14 +134,14 @@ sealed class TaggregateTevents
    /// The roots of the whole hierarchies <paramref name="type"/> belongs to: the roots it is, or implements, that extend no other root.<br/>
    /// A tevent of a taggregate's belongs to one: that of the taggregate, or of the taggregate it inherits, however deep.
    /// </summary>
-   internal IReadOnlyList<INamedTypeSymbol> TheRootsOfTheWholeHierarchiesOf(ITypeSymbol type) =>
-      RootsOf(type).Where(root => !root.AllInterfaces.Any(IsATeventInterface)).ToList();
+   internal IReadOnlyList<INamedTypeSymbol> GetHierarchyRoots(ITypeSymbol type) =>
+      GetRoots(type).Where(root => !root.AllInterfaces.Any(IsTaggregateTeventInterface)).ToList();
 
    /// <summary>
    /// The root among <paramref name="roots"/> that extends all the others: the root of the own tevents of the most derived<br/>
    /// taggregate. Null when two of them belong to unrelated hierarchies, which no taggregate's tevent does.
    /// </summary>
-   internal static INamedTypeSymbol? TheMostDerivedOf(IReadOnlyList<INamedTypeSymbol> roots) =>
+   internal static INamedTypeSymbol? FindMostDerivedRoot(IReadOnlyList<INamedTypeSymbol> roots) =>
       roots.FirstOrDefault(candidate => roots.All(other => IsOrExtends(candidate, other)));
 
    /// <summary>Whether <paramref name="teventInterface"/> is <paramref name="other"/>, or extends it.</summary>
@@ -165,16 +165,16 @@ sealed class TaggregateTevents
 
    /// <summary>
    /// Whether <paramref name="type"/> is one of the tevent classes of the taggregate whose whole hierarchy of tevents<br/>
-   /// <paramref name="rootOfTheWholeHierarchy"/> roots: it derives from <c>TaggregateTevent</c>, and it, or a class it derives from, lists<br/>
-   /// <paramref name="rootOfTheWholeHierarchy"/> among the interfaces it implements. That class, which implements the root, each of the<br/>
+   /// <paramref name="hierarchyRoot"/> roots: it derives from <c>TaggregateTevent</c>, and it, or a class it derives from, lists<br/>
+   /// <paramref name="hierarchyRoot"/> among the interfaces it implements. That class, which implements the root, each of the<br/>
    /// taggregate's tevent classes derives from, or is, as the taggregate publishes only their instances.
    /// </summary>
-   internal bool IsOneOfTheTeventClassesOf(INamedTypeSymbol type, INamedTypeSymbol rootOfTheWholeHierarchy)
+   internal bool IsTeventClassInHierarchy(INamedTypeSymbol type, INamedTypeSymbol hierarchyRoot)
    {
       if(!DerivesFromTaggregateTevent(type)) return false;
-      for(var classOfIt = type; classOfIt is not null; classOfIt = classOfIt.BaseType)
+      for(var currentClass = type; currentClass is not null; currentClass = currentClass.BaseType)
       {
-         if(classOfIt.Interfaces.Any(it => SymbolEqualityComparer.Default.Equals(it.OriginalDefinition, rootOfTheWholeHierarchy))) return true;
+         if(currentClass.Interfaces.Any(it => SymbolEqualityComparer.Default.Equals(it.OriginalDefinition, hierarchyRoot))) return true;
       }
       return false;
    }
@@ -183,18 +183,18 @@ sealed class TaggregateTevents
    /// Whether <paramref name="type"/> is a tevent class: a class that derives from <c>TaggregateTevent</c> and implements a tevent<br/>
    /// interface of a taggregate's.
    /// </summary>
-   internal bool IsATeventClass(INamedTypeSymbol type) =>
-      type.TypeKind == TypeKind.Class && DerivesFromTaggregateTevent(type) && type.AllInterfaces.Any(IsATeventInterface);
+   internal bool IsTeventClass(INamedTypeSymbol type) =>
+      type.TypeKind == TypeKind.Class && DerivesFromTaggregateTevent(type) && type.AllInterfaces.Any(IsTaggregateTeventInterface);
 
    /// <summary>
    /// The tevent interfaces of any kind that <paramref name="type"/> declares: those it lists among what it implements, not those<br/>
    /// it implements through them or through its base class.
    /// </summary>
-   internal IReadOnlyList<INamedTypeSymbol> TheTeventInterfacesDeclaredBy(INamedTypeSymbol type) =>
+   internal IReadOnlyList<INamedTypeSymbol> GetDeclaredTeventInterfaces(INamedTypeSymbol type) =>
       type.Interfaces.Where(IsAnyTeventInterface).ToList();
 
    /// <summary>Whether <paramref name="symbol"/> is Compze's own: declared in Compze.Teventive or in Tessaging's tessage types' assembly.</summary>
-   internal bool IsCompzes(ISymbol symbol) =>
+   internal bool IsCompzeSymbol(ISymbol symbol) =>
       SymbolEqualityComparer.Default.Equals(symbol.ContainingAssembly, _taggregateTeventInterface.ContainingAssembly)
       || SymbolEqualityComparer.Default.Equals(symbol.ContainingAssembly, _teventInterface.ContainingAssembly);
 
@@ -203,12 +203,12 @@ sealed class TaggregateTevents
    /// that wraps a tevent, deriving from Compze's <c>TaggregateTevent&lt;T&gt;</c>, or a tevent class that adopts a shared<br/>
    /// tomponent's tevent, implementing <c>IPublisherTevent&lt;T&gt;</c>.
    /// </summary>
-   internal bool IsAWrapperTeventClass(INamedTypeSymbol type) =>
+   internal bool IsWrapperTeventClass(INamedTypeSymbol type) =>
       type.TypeKind == TypeKind.Class
-      && (DerivesFromCompzesWrapperTeventClass(type) || IsATeventClass(type) && type.AllInterfaces.Any(IsIPublisherTevent));
+      && (IsDerivedFromCompzeWrapperTevent(type) || IsTeventClass(type) && type.AllInterfaces.Any(IsIPublisherTevent));
 
    /// <summary>Whether <paramref name="type"/> gets and sets the id of a tentity's tevents: it implements Compze's <c>IGetSetTaggregateEntityTeventEntityId</c>.</summary>
-   internal bool IsATentityTeventIdGetterSetter(INamedTypeSymbol type) =>
+   internal bool IsTentityTeventIdAccessor(INamedTypeSymbol type) =>
       _entityIdGetterSetterInterface is not null
       && type.AllInterfaces.Any(it => SymbolEqualityComparer.Default.Equals(it.OriginalDefinition, _entityIdGetterSetterInterface));
 
@@ -216,33 +216,33 @@ sealed class TaggregateTevents
    /// Whether a value of <paramref name="type"/> is a taggregate's tevent: it is, or implements, <c>ITaggregateTevent</c>, or it is<br/>
    /// a publisher tevent, <c>IPublisherTevent&lt;T&gt;</c>, that wraps one.
    /// </summary>
-   internal bool IsATaggregatesTevent(ITypeSymbol? type) =>
+   internal bool IsTaggregateTevent(ITypeSymbol? type) =>
       type is not null
-      && TheTypesAValueOfItIs(type).Any(it => IsITaggregateTevent(it) || IsAPublisherTeventWrappingATaggregatesTevent(it));
+      && GetTypesAndConstraints(type).Any(it => IsITaggregateTevent(it) || IsWrappedTaggregateTevent(it));
 
-   bool IsAPublisherTeventWrappingATaggregatesTevent(INamedTypeSymbol type) =>
-      IsIPublisherTevent(type) && IsATaggregatesTevent(type.TypeArguments[0]);
+   bool IsWrappedTaggregateTevent(INamedTypeSymbol type) =>
+      IsIPublisherTevent(type) && IsTaggregateTevent(type.TypeArguments[0]);
 
    /// <summary>The types a value of <paramref name="type"/> is an instance of, the interfaces among them: <paramref name="type"/> itself, the<br/>
    /// interfaces it implements, and, for a type parameter, its constraints and theirs.</summary>
-   static IEnumerable<INamedTypeSymbol> TheTypesAValueOfItIs(ITypeSymbol type) =>
+   static IEnumerable<INamedTypeSymbol> GetTypesAndConstraints(ITypeSymbol type) =>
       type is ITypeParameterSymbol typeParameter
-         ? typeParameter.ConstraintTypes.SelectMany(TheTypesAValueOfItIs)
-         : ItAndItsInterfaces(type);
+         ? typeParameter.ConstraintTypes.SelectMany(GetTypesAndConstraints)
+         : GetTypeAndInterfaces(type);
 
-   static IEnumerable<INamedTypeSymbol> ItAndItsInterfaces(ITypeSymbol type) =>
+   static IEnumerable<INamedTypeSymbol> GetTypeAndInterfaces(ITypeSymbol type) =>
       type is INamedTypeSymbol namedType ? new[] { namedType }.Concat(namedType.AllInterfaces) : type.AllInterfaces;
 
-   bool DerivesFromCompzesWrapperTeventClass(INamedTypeSymbol type)
+   bool IsDerivedFromCompzeWrapperTevent(INamedTypeSymbol type)
    {
       for(var baseType = type.BaseType; baseType is not null; baseType = baseType.BaseType)
       {
-         if(IsCompzesWrapperTeventClass(baseType)) return true;
+         if(IsCompzeWrapperTeventClass(baseType)) return true;
       }
       return false;
    }
 
-   bool IsCompzesWrapperTeventClass(INamedTypeSymbol type) =>
+   bool IsCompzeWrapperTeventClass(INamedTypeSymbol type) =>
       type.OriginalDefinition is { Name: "TaggregateTevent", Arity: 1 } wrapper
       && SymbolEqualityComparer.Default.Equals(wrapper.ContainingAssembly, _taggregateTeventInterface.ContainingAssembly);
 

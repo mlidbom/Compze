@@ -14,5 +14,5 @@ sealed class Spelling
       _position = position;
    }
 
-   internal string Of(ITypeSymbol type) => type.ToMinimalDisplayString(_semanticModel, _position);
+   internal string FormatType(ITypeSymbol type) => type.ToMinimalDisplayString(_semanticModel, _position);
 }

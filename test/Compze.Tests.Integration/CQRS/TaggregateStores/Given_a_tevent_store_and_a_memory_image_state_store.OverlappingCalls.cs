@@ -18,19 +18,19 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
 {
    public partial class after_one_unit_of_work_adds_a_user_and_a_vocab
    {
-      [PCT] public Task while_one_get_for_update_is_waiting_a_second_is_refused_and_can_be_retried_after_the_first_returns()
+      [PCT] public Task while_one_get_for_update_is_waiting_a_second_is_rejected_and_can_be_retried_after_the_first_returns()
       {
          var other = EntityId.New();
-         return WhileAnotherUnitOfWorkHoldsAVocabLock(async (lockedId, release) =>
+         return RunWithContendedVocabLockAsync(async (lockedId, release) =>
             await InUnitOfWorkAsync(async taggregates =>
             {
                var first = taggregates.TryGetForUpdateAsync<StoredVocab>(lockedId);
                try
                {
                   first.IsCompleted.Must().BeFalse();
-                  var refused = await InvokingAsync(() => taggregates.TryGetForUpdateAsync<StoredVocab>(other))
+                  var rejection = await InvokingAsync(() => taggregates.TryGetForUpdateAsync<StoredVocab>(other))
                                      .Must().ThrowAsync<InvalidOperationException>();
-                  refused.Which.Message.Must().Contain("one at a time");
+                  rejection.Which.Message.Must().Contain("one at a time");
                }
                finally
                {
@@ -41,9 +41,9 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
             }));
       }
 
-      [PCT] public async Task while_the_memory_image_state_store_is_waiting_a_read_or_publish_on_a_held_user_is_refused_before_it_changes()
+      [PCT] public async Task while_the_memory_image_state_store_is_waiting_a_read_or_publish_on_a_held_user_is_rejected_before_it_changes()
       {
-         await WhileAnotherUnitOfWorkHoldsAVocabLock(async (lockedId, release) =>
+         await RunWithContendedVocabLockAsync(async (lockedId, release) =>
             await InUnitOfWorkAsync(async taggregates =>
             {
                var user = await taggregates.GetForUpdateAsync<User>(_userId);
@@ -80,7 +80,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
       }
 
       [PCT] public Task returning_from_the_unit_of_work_with_a_get_for_update_still_pending_rolls_back_its_changes() =>
-         WhileAnotherUnitOfWorkHoldsAVocabLock(async (lockedId, _) =>
+         RunWithContendedVocabLockAsync(async (lockedId, _) =>
          {
             Task<StoredVocab?> pending = null!;
             var rollback = await InvokingAsync(() => InUnitOfWorkAsync(async taggregates =>
@@ -95,7 +95,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
 
       ///<summary>Holds the lock of an absent vocab in a separate transaction. The first get for its ID waits until
       /// <paramref name="work"/> releases it or returns.</summary>
-      async Task WhileAnotherUnitOfWorkHoldsAVocabLock(Func<EntityId, Action, Task> work)
+      async Task RunWithContendedVocabLockAsync(Func<EntityId, Action, Task> work)
       {
          var lockedId = EntityId.New();
          var release = IThreadGate.NewClosed(WaitTimeout.Seconds(30));

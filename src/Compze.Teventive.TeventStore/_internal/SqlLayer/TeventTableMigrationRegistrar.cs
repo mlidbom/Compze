@@ -12,7 +12,7 @@ static class TeventTableMigrationRegistrar
       ///<summary>Registers the <see cref="SqlLayer.TeventTableMigration"/> of the container's domain database, with the type mappings the<br/>
       /// tevents' serialization requires: called by each database engine's SQL layer of the tevent store as it registers its migrator.</summary>
       internal IComponentRegistrar TeventTableMigration() =>
-         TeventStoreSerializer.RequireTheTypeMappingsItNeeds(@this)
+         TeventStoreSerializer.RequireTeventTypeMappings(@this)
                               .Register(Singleton.For<TeventTableMigration>()
                                                  .CreatedBy((ITypeMap typeMap, ITypeIdInterner interner) => new TeventTableMigration(typeMap, interner)));
    }

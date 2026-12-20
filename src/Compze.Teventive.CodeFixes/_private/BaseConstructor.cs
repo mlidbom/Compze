@@ -7,20 +7,20 @@ namespace Compze.Teventive.CodeFixes._private;
 sealed class BaseConstructor
 {
    internal IReadOnlyList<ConstructorParameter> Parameters { get; }
-   internal bool TakesTheTaggregatesId { get; }
+   internal bool HasTaggregateIdParameter { get; }
 
-   internal BaseConstructor(IReadOnlyList<ConstructorParameter> parameters, bool takesTheTaggregatesId)
+   internal BaseConstructor(IReadOnlyList<ConstructorParameter> parameters, bool hasTaggregateIdParameter)
    {
       Parameters = parameters;
-      TakesTheTaggregatesId = takesTheTaggregatesId;
+      HasTaggregateIdParameter = hasTaggregateIdParameter;
    }
 
    /// <summary>
    /// The constructor an added class calls, of <paramref name="constructors"/>: for a created tevent, the one that takes the taggregate's<br/>
    /// id, where there is one; otherwise the one that takes nothing; otherwise the one that takes the fewest arguments.
    /// </summary>
-   internal static BaseConstructor? TheOneToCall(IReadOnlyList<BaseConstructor> constructors, bool isACreatedTevent) =>
-      (isACreatedTevent ? constructors.FirstOrDefault(it => it.TakesTheTaggregatesId) : null)
+   internal static BaseConstructor? FindPreferredConstructor(IReadOnlyList<BaseConstructor> constructors, bool isCreationTevent) =>
+      (isCreationTevent ? constructors.FirstOrDefault(it => it.HasTaggregateIdParameter) : null)
    ?? constructors.FirstOrDefault(it => it.Parameters.Count == 0)
    ?? constructors.OrderBy(it => it.Parameters.Count).FirstOrDefault();
 }
