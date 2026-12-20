@@ -4,6 +4,10 @@ All notable changes to Compze.DocumentDb will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.83.0-alpha
+
+- No changes of its own: every release publishes all of Compze's packages.
+
 ## 0.82.0-alpha
 
 - **Requires Compze.Internals.Serialization 0.78.0-alpha (was 0.77.0-alpha), and Compze.SerializedData 0.1.0-alpha, a new

@@ -1,1 +1,0 @@
-- Deletes what an exactly-once endpoint's inbox has handled and its outbox has delivered: see Compze.Tessaging's changelog.
