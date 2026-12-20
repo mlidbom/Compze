@@ -1,9 +1,8 @@
 namespace Compze.Teventive.MemoryImageStateStore.Testing;
 
-///<summary>The file system in memory of a memory image state store whose files are on one (<see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/>),<br/>
-/// for a specification: to read what the store wrote, and to change the files behind the store's back, as another program changing<br/>
-/// them on the disk would, such as to specify what a reload does.</summary>
-///<remarks>Resolvable from the container when the store's files are on a file system in memory. Each path is a full path, under the<br/>
+///<summary>The in-memory file system configured with <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder)"/>.<br/>
+/// A specification can inspect files written by the store and change them before a reload to simulate edits by another program.</summary>
+///<remarks>Resolvable from the container when the store's files are on an in-memory file system. Each path is a full path, under the<br/>
 /// folder the store was composed with, as <see cref="ITaggregateJsonFiles.GetPath{TTaggregate}"/> gives a taggregate's, and paths<br/>
 /// are compared ignoring case, as on Windows. A folder exists only as the paths of the files in it. The files written before the<br/>
 /// store's first use are what it loads.</remarks>

@@ -36,7 +36,7 @@ sealed class TaggregateFileStorage : ITaggregateStorage
    readonly StorageLock _storeLock;
 
    ///<summary>The storage of the files <paramref name="jsonFiles"/> describes, on <paramref name="files"/>:<br/>
-   /// the disk, or a file system in memory for specifications. <paramref name="allowNonAtomicCommitsWithDatabase"/>: as<br/>
+   /// the disk, or an in-memory file system for specifications. <paramref name="allowNonAtomicCommitsWithDatabase"/>: as<br/>
    /// <see cref="TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase"/> declares. The first load waits at most<br/>
    /// <paramref name="storeLockTimeout"/> for another memory image to release them. Each load reads, deserializes and restores on<br/>
    /// <paramref name="loadingThreads"/>.</summary>

@@ -10,7 +10,7 @@ The store persists taggregates. Its storage is in files or in the domain databas
 | Folder and file paths for one taggregate class | `Files.FilesOfAClass` | `Files.TaggregateClassFiles` |
 | Single-phase durable participant in the transaction | `Files.FilesAsADurableParticipant` | `Files.DurableFileParticipant` |
 | Retries on file contention | `Files.Retried` | `Files.FileOperationRetry` |
-| Store lock in the in-memory file system | `FileSystemInMemory.NoLockToRelease` | `FileSystemInMemory.NoOpStoreLock` |
+| Store lock in the in-memory file system | `FileSystemInMemory.NoLockToRelease` | `InMemoryFileSystem.NoOpStoreLock` |
 | Store folder lock and marker lifetime | `TaggregateFileStorage.HeldFolder` | `TaggregateFileStorage.StoreFolderLock` |
 
 - The **store folder** contains class folders and the **metadata folder**, `.state-store`.
