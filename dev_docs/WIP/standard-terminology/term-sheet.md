@@ -215,10 +215,12 @@ Two snames of group 1 were derived from his choices and shown to him afterwards:
 Decided 2026-12-20, by Magnus's "go" on
 [Compze.TypeIdentifiers: ITypeMap should list the assemblies it maps](cloyt:topic?id=0950ea04a2314ff2aa871ac7235bb7b3),
 for the rows put to him on [More of them](cloyt:topic?id=b00957b4fedb4cc38c0f70113199bb2c). ti-head's haigent makes them,
-in one release of Compze.TypeIdentifiers, 0.72.0-alpha. They are not part of this pow's work. Since Compze
-0.86.0-alpha, Compze reads one of them in one line: `ITypeMapCE.AssembliesOfItsTypes()`, in `TheBuildsVersions.cs` of
-Compze.Serialization.Testing. That line moves with compze-head when Compze takes the release. `FilesOfAClass.cs` no
-longer reads `ITypeMap.TypesMappedToAGuidOfTheirOwn`.
+in one release of Compze.TypeIdentifiers, 0.72.0-alpha. They are not part of this pow's work. Magnus approved the five
+snames on [More of them](cloyt:topic?id=b00957b4fedb4cc38c0f70113199bb2c) too: "Those names are all approved. Go :)".
+
+**Released, 2026-12-20:** Compze.TypeIdentifiers 0.72.0-alpha has all five. Compze takes it since 0.87.0-alpha, where
+`TheBuildsVersions.cs` of Compze.Serialization.Testing reads `ITypeMap.Assemblies`. Compze.Infrastructure's main has
+none of the old snames left in its source.
 
 | Today | After |
 |---|---|
