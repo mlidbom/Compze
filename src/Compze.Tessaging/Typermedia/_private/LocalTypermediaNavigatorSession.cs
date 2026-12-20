@@ -41,7 +41,7 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
 
       // ReSharper disable once SuspiciousTypeConversion.Global
       //Todo: Test and stop disabling ReSharper warning
-      if(tuery is ICreateMyOwnResultTuery<TResult> selfCreating)
+      if(tuery is IResultCreatingTuery<TResult> selfCreating)
          return TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult());
 
       return _executor.ExecuteTueryHandler(tuery, _scopeResolver, SynchronousCall.Execute);
@@ -65,7 +65,7 @@ class LocalTypermediaNavigatorSession : ILocalTypermediaNavigatorSession
 
       // ReSharper disable once SuspiciousTypeConversion.Global
       //Todo: Test and stop disabling ReSharper warning
-      if(tuery is ICreateMyOwnResultTuery<TResult> selfCreating)
+      if(tuery is IResultCreatingTuery<TResult> selfCreating)
          return TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult());
 
       return await _executor.ExecuteTueryHandlerAsync(tuery, _scopeResolver, cancellationToken).caf();

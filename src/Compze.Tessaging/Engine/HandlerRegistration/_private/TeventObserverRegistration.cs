@@ -20,7 +20,7 @@ abstract partial class TeventObserverRegistration
    TeventObserverRegistration(Type subscribedTeventType)
    {
       SubscribedTeventType = subscribedTeventType;
-      SubscribedWrapperType = PublisherTevent.WrapperTypeMatchingAllWrappingsOf(subscribedTeventType);
+      SubscribedWrapperType = PublisherTevent.GetWrapperInterfaceType(subscribedTeventType);
    }
 
    ///<summary>An observer called once for each tevent compatible with <typeparamref name="TTevent"/>. A subscription to a wrapper<br/>
@@ -54,7 +54,7 @@ abstract partial class TeventObserverRegistration
    ///<summary>Whether every tevent this observer observes is compatible with <paramref name="teventType"/>, such as a tevent type<br/>
    /// an endpoint subscribed to for its dynamic observers: its subscription is to that type or to one compatible with it.</summary>
    internal bool ObservesOnlyTeventsCompatibleWith(Type teventType) =>
-      PublisherTevent.WrapperTypeMatchingAllWrappingsOf(teventType).IsAssignableFrom(SubscribedWrapperType);
+      PublisherTevent.GetWrapperInterfaceType(teventType).IsAssignableFrom(SubscribedWrapperType);
 
    ///<summary>The observations that <paramref name="committedTevents"/>, the tevents one unit of work committed, in publish order,<br/>
    /// give this observer.</summary>

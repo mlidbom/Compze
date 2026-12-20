@@ -66,5 +66,5 @@ sealed class TessageBusHandlerRegistrar : HandlerRegistrar, ITessageBusHandlerRe
                    $"A subscription to {typeof(TTevent).FullName} demands exactly-once delivery, so it belongs in {nameof(ExactlyOnceTevents)} or RegisterExactlyOnceTeventHandlers.");
 
    static bool IsExactlyOnceSubscription<TTevent>() where TTevent : ITevent =>
-      PublisherTevent.WrapperTypeMatchingAllWrappingsOf(typeof(TTevent)).Is<IPublisherTevent<IExactlyOnceTevent>>();
+      PublisherTevent.GetWrapperInterfaceType(typeof(TTevent)).Is<IPublisherTevent<IExactlyOnceTevent>>();
 }

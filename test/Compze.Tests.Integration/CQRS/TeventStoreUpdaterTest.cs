@@ -361,7 +361,7 @@ public class TeventStoreUpdaterTest : UniversalTestBase
          var dispatchedTevents = _teventSpy.DispatchedTessages.OfType<ITaggregateTeventWithIdentity>().ToList();
          dispatchedTevents.Select(e => e.Id).Distinct().Count().Must().Be(18);
 
-         var allPersistedTevents = unitOfWork.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().Tevents().ToList();
+         var allPersistedTevents = unitOfWork.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize().SelectTevents().ToList();
 
          allPersistedTevents.Must().DeepEqual(dispatchedTevents);
       });

@@ -1,0 +1,5 @@
+- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
+  - `TessageTypes.ICreateMyOwnResultTuery<TResult>` → `IResultCreatingTuery<TResult>`
+  - `TessageTypes.IRemotableCreateMyOwnResultTuery<TResult>` → `IRemotableResultCreatingTuery<TResult>`
+  - `PublisherTevent.WrapperTypeMatchingAllWrappingsOf` → `GetWrapperInterfaceType`
+  - `PublisherTeventCE.Tevents()` → `SelectTevents()`

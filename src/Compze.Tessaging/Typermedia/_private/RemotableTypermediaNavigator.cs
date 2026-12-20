@@ -51,12 +51,12 @@ static class RemotableTypermediaNavigatorRegistrar
       NavigateAsync(tommand, deadline, cancellationToken, call => _typermediaRouting.PostAsync(tommand, call));
 
    public TResult Get<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
-      Navigate(tuery, deadline, cancellationToken, call => tuery is ICreateMyOwnResultTuery<TResult> selfCreating
+      Navigate(tuery, deadline, cancellationToken, call => tuery is IResultCreatingTuery<TResult> selfCreating
                                                              ? TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult())
                                                              : _typermediaRouting.Get(tuery, call));
 
    public Task<TResult> GetAsync<TResult>(IRemotableTuery<TResult> tuery, CancellationToken cancellationToken, RemoteCallDeadline? deadline) where TResult : class =>
-      NavigateAsync(tuery, deadline, cancellationToken, call => tuery is ICreateMyOwnResultTuery<TResult> selfCreating
+      NavigateAsync(tuery, deadline, cancellationToken, call => tuery is IResultCreatingTuery<TResult> selfCreating
                                                                   ? Task.FromResult(TessageValidator.RequireResult(selfCreating, selfCreating.CreateResult()))
                                                                   : _typermediaRouting.GetAsync(tuery, call));
 

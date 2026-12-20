@@ -10,7 +10,7 @@ namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 /// routing key its subscription translates to, and how an exactly-once endpoint's inbox handles the tevents it runs it for. A<br/>
 /// published tevent runs it when the tevent's wrapper type is compatible with that key.</summary>
 ///<remarks>Routing operates on wrapper types only, so a subscription to an inner tevent type is keyed under the wrapper type matching<br/>
-/// every wrapping of it (<see cref="PublisherTevent.WrapperTypeMatchingAllWrappingsOf"/>) and receives the unwrapped tevent, while a<br/>
+/// every wrapping of it (<see cref="PublisherTevent.GetWrapperInterfaceType"/>) and receives the unwrapped tevent, while a<br/>
 /// subscription to a wrapper type is keyed as it stands and receives the wrapper: publisher-conscious subscription.</remarks>
 sealed class TeventHandlerRegistration
 {
@@ -19,7 +19,7 @@ sealed class TeventHandlerRegistration
    TeventHandlerRegistration(Type subscribedTeventType, TessageHandler<ITevent, IUnitOfWorkResolver> handler, InboxHandlingChoices inboxHandling)
    {
       SubscribedTeventType = subscribedTeventType;
-      _subscribedWrapperType = PublisherTevent.WrapperTypeMatchingAllWrappingsOf(subscribedTeventType);
+      _subscribedWrapperType = PublisherTevent.GetWrapperInterfaceType(subscribedTeventType);
       Handler = handler;
       InboxHandling = inboxHandling;
    }

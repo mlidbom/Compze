@@ -81,9 +81,11 @@ Done in the published pages, the packages' READMEs, the doc comments of every fi
 text. The internals pass follows the same table.
 
 Also done, 2026-12-20: Compze's own rules under `.claude/rules` and its skills `releasing-compze-packages` and
-`diagnosing-ci-flakiness`. Not yet: the live documents under `dev_docs` and `src/*/dev_docs`, which wait for the
-renaming drive, since its haigents change the snames those documents cite; `DevScripts`, whose command parameters
-and help texts are a surface of their own; the website's example code and the samples.
+`diagnosing-ci-flakiness`. Under way, each by a haigent of the renaming drive: the pages' example code and the samples
+([renaming-drive-examples-samples-tests](pow:04dba2159f67a6487099a8c0787cef41)), `DevScripts` and the CI scripts
+([renaming-drive-scripts](pow:8241ee0cfcea5b28be9934088beff454)), whose command snames and parameters come to Magnus as
+a group of their own, and the live documents under `dev_docs`, `src/*/dev_docs` and `src/TODO`
+([renaming-drive-documents](pow:6fab289f25c11e0e311ebcf0e50e0ffb)).
 
 Main is merged into the branch at Compze 0.86.0-alpha, 2026-12-20. What it added for consumers to read follows the
 table too: the pages "Serialized data versions" and "Migrating a domain database", Compze.Serialization.Testing's doc
@@ -183,6 +185,15 @@ another meaning, waits for the internals pass.
 **History stays as written:** the records of the finished taggregate store spike, in
 `dev_docs/taggregate-improvements`, say the snames decided then.
 
+**`ReadOnly` is two words in a sname,** as .NET spells `IReadOnlyList` and `IsReadOnly`. Decided 2026-12-20 on
+[Public renames, group 13: tessage type markers and the tevent wrapper](cloyt:topic?id=0af2d2b26df94e4ca2b6fc6ec5aeb822):
+"If .NET itself is unable to spell readonly, we do what .NET does".
+
+**A marker interface that speaks in the first person becomes a noun with a participle,** from the same group:
+`TessageTypes.ICreateMyOwnResultTuery` is `TessageTypes.IResultCreatingTuery`. The `IMustBeSentTransactionally` family
+stays: each states a rule about the tessage type that implements it, and reads as a sentence with the type as its
+subject.
+
 ## Internal snames Magnus has decided
 
 Internal snames are not put to him. These he was asked about, and they are renamed in the internals pass, which he
@@ -237,12 +248,12 @@ calls "the big renaming drive".
 | 10, declaring a memory image state store | [Public renames, group 10: declaring a memory image state store](cloyt:topic?id=147c8e62baaf40dfbc8b554765fcf7c4) | Decided 2026-12-20: "go". `MemoryImageStateStoreBuilder.WaitForStorageRelease(timeout)`, the parameters `maxThreads`, `getFolder` and `getKeys`, `TaggregateFilesBuilder.UseFolder`, `UseMemoryPackCache` on both builders, `TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(fileSystem)`. A declaration named by a bare noun stays: `MemoryImageStateStoreBuilder.Taggregate` and `Index`. Renamed in the commit "Declaring a memory image state store, group 10" |
 | 11, a memory image state store's files and tables | [Public renames, group 11: a memory image state store's files and tables](cloyt:topic?id=62be1c3000264a3f98381ddb5030ceda) | Decided 2026-12-20: "go". `ITaggregateJsonFiles.GetFileText` and `DeserializeTaggregate`, `TaggregateFileIdentity`, `ITaggregateTables.RunWithTablesLockedAsync(purpose, timeout, batch, cancellationToken)`, `StorageChanges`, the parameter `beforeLoad` of `IMemoryImageStateStore.LoadFromStorage`, `Testing.IInMemoryFileSystem`. Its members named as .NET's `File` has them stay. Renamed in the commit "A memory image state store's files and tables, group 11" |
 | 12, taggregates and taggregate stores | [Public renames, group 12: taggregates and taggregate stores](cloyt:topic?id=83b6cb2415da4e98ae648374e14439b7) | Decided 2026-12-20: "go". `ITaggregateStoreReader.GetReference`, `ITaggregateReferenceCE.CurrentOrNone` and `SelectExisting`, `SnapshotRoundTrip.FindDifferences`, `BoundSharedTomponentSlot` with `SharedTomponentSlot.BindTo(owner)` and the parameter `getTomponent`, `ITeventEntityIdGetterSetter` and `ITeventEntityIdGetter` with `GetEntityId`, and the spelling `ReadOnly` in `ITeventStoreReader.GetReadOnlyCopyOfVersion` and the tuery `GetReadOnlyCopyOfTaggregateVersion`. Stay: `IEntityCollectionManager.AddByPublishing` and `AddWhileRestoring`, the `…Internal` members, `IReadOnlyEntityCollection.InCreationOrder`, and declarations that are the noun of what they declare. Renamed in the commit "Taggregates and taggregate stores, group 12", for the release after 0.90.0-alpha |
-| 13, tessage type markers and the tevent wrapper | [Public renames, group 13: tessage type markers and the tevent wrapper](cloyt:topic?id=0af2d2b26df94e4ca2b6fc6ec5aeb822) | Put to Magnus: 4 renames, and 3 rows to confirm as staying, among them the `IMustBeSentTransactionally` family |
+| 13, tessage type markers and the tevent wrapper | [Public renames, group 13: tessage type markers and the tevent wrapper](cloyt:topic?id=0af2d2b26df94e4ca2b6fc6ec5aeb822) | Decided 2026-12-20: "Otherwise it looks good", and of the spelling: "If .NET itself is unable to spell readonly, we do what .NET does". `TessageTypes.IResultCreatingTuery` and `IRemotableResultCreatingTuery`, `PublisherTevent.GetWrapperInterfaceType`, `PublisherTeventCE.SelectTevents`, the tuery `DocumentDbApi.TueryApi.GetReadOnlyCopyOfDocument`. Stay: the `IMustBeSentTransactionally` family, `IExactlyOneReceiverTessage`, `NewableResultLink`. Renamed in the commit "Tessage type markers and the tevent wrapper, group 13" |
 | 14 | listed on [Public renames in Compze: how many, and the groups you would review](cloyt:topic?id=5fe16a46440c420d89d43df5fd185919) | Not yet put to him: small utilities, with tevent dispatch (`IMutableTeventDispatcher.Handles`, the parameters of `ITeventSubscriber<TTevent>.BeforeHandlers` and `AfterHandlers`) and `ReadonlyCollectionsBX` |
 
 Groups 4 to 9 are renamed in the commit "Standard terms and shapes in the public API, groups 4 to 9". Groups 4 to 11
 are released as Compze 0.90.0-alpha, on main since 2026-12-20 17:08 UTC. Groups 1 to 3 went out as 0.88.0-alpha.
-Group 12 and what follows it come in a later release.
+Groups 12 and 13 come in the next release.
 
 | Group 1's prose | the same topic | Reworded in the published pages, the READMEs, the public types' doc comments and the exception, log and analyzer messages. Not yet: internals, the inbox coordinator's assertions, specifications' own texts, `dev_docs`, the rules |
 
