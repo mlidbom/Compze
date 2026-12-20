@@ -28,15 +28,6 @@ public class Given_a_memory_image_stored_by_the_build_of_version_0 : AnApplicati
       await EndAsync(secondStart);
    }
 
-   ///<summary>The snapshot the book's row stores, as another program reads it.</summary>
-   protected string TheStoredSnapshot()
-   {
-      using var session = TheDatabaseAsAnotherProgramReachesIt.OpenASessionOfItsOwn();
-      using var command = session.CreateCommand();
-      command.CommandText = "SELECT Snapshot FROM MemoryImageStateStoreTaggregate";
-      return (string)command.ExecuteScalar()!;
-   }
-
    protected override async Task DisposeAsyncInternal()
    {
       await base.DisposeAsyncInternal();

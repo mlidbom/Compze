@@ -9,6 +9,9 @@ using Compze.Sql.Testing;
 using Compze.Tests.Infrastructure.Sql;
 using Compze.Tessaging.Engine;
 using Compze.Tessaging.Engine.Wiring;
+using Compze.DocumentDb.MicrosoftSql.Wiring;
+using Compze.DocumentDb.MySql.Wiring;
+using Compze.DocumentDb.PostgreSql.Wiring;
 using Compze.Tessaging.MicrosoftSql.Wiring;
 using Compze.Tessaging.MySql.Wiring;
 using Compze.Tessaging.PostgreSql.Wiring;
@@ -18,6 +21,9 @@ using Compze.Teventive.MemoryImageStateStore.MicrosoftSql.Wiring;
 using Compze.Teventive.MemoryImageStateStore.MySql.Wiring;
 using Compze.Teventive.MemoryImageStateStore.PostgreSql.Wiring;
 using Compze.Teventive.TaggregateStores;
+using Compze.Teventive.TeventStore.MicrosoftSql.Wiring;
+using Compze.Teventive.TeventStore.MySql.Wiring;
+using Compze.Teventive.TeventStore.PostgreSql.Wiring;
 using Compze.Tests.Infrastructure.Matrix;
 using Compze.Internals.Testing;
 using Compze.Tests.Infrastructure;
@@ -58,10 +64,10 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
 
    ///<summary>A container builder of the build of <paramref name="version"/>, 0 or 1, cloned from a root whose test database pool every container<br/>
    /// shares: with the build's type map, and as a build of version 0, the version it declares of this assembly's serialized data.</summary>
-   protected IContainerBuilder ABuilderOfTheBuild(int version)
+   protected IContainerBuilder ABuilderOfTheBuild(int version, ITypeMap? typeMap = null)
    {
       var builder = _root.CreateCloneContainerBuilder();
-      builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(TheBuilds.TypeMapOf(version)));
+      builder.Registrar.Register(Singleton.For<ITypeMap>().Instance(typeMap ?? TheBuilds.TypeMapOf(version)));
       if(version == 0) builder.Registrar.OverrideSerializedDataVersionOfAssemblyContaining<Receipt>(version: 0);
       return builder;
    }
@@ -105,6 +111,10 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
    protected IReadOnlyList<Receipt> TheReceiptsIn(IDependencyInjectionContainer memoryImage) =>
       memoryImage.RootResolver.Resolve<ITaggregateStoreReader>().Get<ReceiptBook>(TheBooksId).Receipts;
 
+   ///<summary>The receipts of the book that <paramref name="memoryImage"/>, of the build of version 0, has.</summary>
+   protected IReadOnlyList<ReceiptAsOfVersion0> TheReceiptsAsOfVersion0In(IDependencyInjectionContainer memoryImage) =>
+      memoryImage.RootResolver.Resolve<ITaggregateStoreReader>().Get<ReceiptBookAsOfVersion0>(TheBooksId).Receipts;
+
    ///<summary>Stops the engine of <paramref name="memoryImage"/> and disposes it, as an application's process ends: once, however often it is<br/>
    /// called.</summary>
    protected async Task EndAsync(IDependencyInjectionContainer memoryImage)
@@ -117,9 +127,11 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
 
    ///<summary>The migrator of the application's migration program, of the build of version 1: its container declares the domain database, the<br/>
    /// SQL layers of the stores the application's builds use, and the build's type map, as the program declares them.</summary>
-   protected ISerializedDataMigrator TheMigrationProgramsMigrator(Action<IComponentRegistrar>? alsoDeclaring = null)
+   ///<param name="typeMap">The program's type map: the build's, unless given.</param>
+   ///<param name="alsoDeclaring">What the program's container declares besides.</param>
+   protected ISerializedDataMigrator TheMigrationProgramsMigrator(ITypeMap? typeMap = null, Action<IComponentRegistrar>? alsoDeclaring = null)
    {
-      var builder = ABuilderOfTheBuild(TheBuilds.Version1);
+      var builder = ABuilderOfTheBuild(TheBuilds.Version1, typeMap);
       TheDomainDatabase(builder.Registrar).TheTessagingSqlLayer().TheMemoryImageStateStoresSqlLayer();
       alsoDeclaring?.Invoke(builder.Registrar);
       return Built(builder).RootResolver.Resolve<ISerializedDataMigrator>();
@@ -143,6 +155,15 @@ public abstract class AnApplicationsDomainDatabase : UniversalTestBase
    ///<summary>The domain database, as another program reaches it.</summary>
    protected IReservedDatabase TheDatabaseAsAnotherProgramReachesIt => _root.RootResolver.Resolve<IDbPool>().DatabaseFor(DatabaseName);
 
+   ///<summary>The snapshot the book's row stores, as another program reads it.</summary>
+   protected string TheStoredSnapshot()
+   {
+      using var session = TheDatabaseAsAnotherProgramReachesIt.OpenASessionOfItsOwn();
+      using var command = session.CreateCommand();
+      command.CommandText = "SELECT Snapshot FROM MemoryImageStateStoreTaggregate";
+      return (string)command.ExecuteScalar()!;
+   }
+
    ///<summary>Declares the domain database the application's containers share.</summary>
    protected static IComponentRegistrar TheDomainDatabase(IComponentRegistrar registrar) => TestEnv.SqlLayer.DeclareDatabase(registrar, DatabaseName);
 
@@ -164,6 +185,22 @@ static class CurrentTestsSqlLayers
          SqlLayer.MsSql => @this.MsSqlMemoryImageStateStoreSqlLayer(),
          SqlLayer.MySql => @this.MySqlMemoryImageStateStoreSqlLayer(),
          SqlLayer.PgSql => @this.PgSqlMemoryImageStateStoreSqlLayer(),
+         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
+      };
+
+      internal IComponentRegistrar TheTeventStoresSqlLayer() => TestEnv.SqlLayer switch
+      {
+         SqlLayer.MsSql => @this.MsSqlTeventStoreSqlLayer(),
+         SqlLayer.MySql => @this.MySqlTeventStoreSqlLayer(),
+         SqlLayer.PgSql => @this.PgSqlTeventStoreSqlLayer(),
+         _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
+      };
+
+      internal IComponentRegistrar TheDocumentDbsSqlLayer() => TestEnv.SqlLayer switch
+      {
+         SqlLayer.MsSql => @this.MsSqlDocumentDbSqlLayer(),
+         SqlLayer.MySql => @this.MySqlDocumentDbSqlLayer(),
+         SqlLayer.PgSql => @this.PgSqlDocumentDbSqlLayer(),
          _              => throw new UnreachableException($"{TestEnv.SqlLayer} is not a {nameof(SqlLayer)}.")
       };
 

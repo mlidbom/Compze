@@ -79,6 +79,8 @@ sealed class ReceiptBookAsOfVersion0 : Taggregate<ReceiptBookAsOfVersion0, IRece
 
    public ReceiptBookAsOfVersion0(TaggregateDependencies dependencies) : base(dependencies) {}
 
+   public IReadOnlyList<ReceiptAsOfVersion0> Receipts => _receipts;
+
    ///<summary>A new book, <paramref name="id"/>, holding <paramref name="receipts"/>.</summary>
    public static void Create(ITaggregateStoreUpdater taggregates, EntityId id, IEnumerable<Receipt> receipts)
    {
