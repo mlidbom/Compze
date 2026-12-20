@@ -57,4 +57,4 @@ This decouples project classification from directory structure, which is importa
 ## Open Questions
 
 1. **Test decomposition timeline**: Splitting the monolithic test projects is gradual, hard work. Each test needs to find its natural sub-product home.
-2. **Directory restructuring**: The classification informs decisions; directory moves can happen incrementally as sub-products mature. Current `src/` + `test/` flat layout is kept for now.
+2. **Directory restructuring**: The classification informs decisions; directory moves can happen incrementally as sub-products mature. Current `src/` + `test/` flat layout is retained for now.
