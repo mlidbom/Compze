@@ -38,7 +38,10 @@ This page composes it for the `User` of [Taggregate stores](taggregate-stores.md
   dependencies, Dictionary dictionary) => new User(dependencies, dictionary))`.
 - **`StoredInJsonFiles`** keeps a file for each taggregate, in a folder of its class's own, which
   `files => files.FolderOf<User>("users")` declares: a user's file is
-  `users/<the first two hex digits of its id>/<its id>.json`. It holds the snapshot as Compze's serializer writes it:
+  `users/<the first two hex digits of its id>/<its id>.json`. Declared with no name, `FolderOf<User>()`, the folder is
+  named by the GUID `User` is mapped to in the type map, such as `12c90a36-c746-4abc-9073-05cbef8a9cf1`, so that renaming
+  or moving the class changes no path. A name of the folder's own suits files that people read by their paths, as in
+  version control. The file holds the snapshot as Compze's serializer writes it:
 
   ```json
   {
@@ -60,8 +63,8 @@ snapshot:
 
 Each class the store keeps is mapped to a [type identity](~/Compze/Tessaging/_docs/endpoints.md#type-identities) of
 its own, as [the tevent store's tevents are](the-tevent-store.md): `.Map<User>("12c90a36-c746-4abc-9073-05cbef8a9cf1")`.
-So the class can be renamed or moved, and its rows are still read. A store that keeps a class with no mapping fails at
-its first use, naming the class. A store reads only the rows of the classes it keeps, and leaves the rows of a class it
+So the class can be renamed or moved, and its rows are still read. The store declares the class's assembly to the type
+map itself, and a store that keeps a class with no mapping fails at its first use, naming the class. A store reads only the rows of the classes it keeps, and leaves the rows of a class it
 no longer keeps as they are.
 
 `PgSqlMemoryImageStateStoreSqlLayer()` is the store's SQL for PostgreSQL. Compze.Teventive.MemoryImageStateStore.MicrosoftSql

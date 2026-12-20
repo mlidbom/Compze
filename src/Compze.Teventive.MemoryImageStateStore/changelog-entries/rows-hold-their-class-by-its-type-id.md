@@ -11,3 +11,7 @@
   - The load cache of a store kept in tables names each class's file by the class's `TypeId`, so its first start
     after the upgrade reads every row once, and writes the cache anew. Delete the files the earlier version left in
     the cache's folder.
+- **A store kept in files can keep a class's files in the folder named by the GUID the type map maps the class to:**
+  `FolderOf<User>()`, with no name. So renaming or moving the class changes no path. The store declares the class's
+  assembly to the type map itself, and a class mapped to no GUID of its own makes the store's first use throw, naming it.
+  `FolderOf<User>("users")` keeps a folder of the name you give.

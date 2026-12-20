@@ -2,6 +2,7 @@ using Compze.Contracts;
 using Compze.Teventive.MemoryImageStateStore._internal;
 using Compze.Teventive.MemoryImageStateStore._private.Files;
 using Compze.Teventive.MemoryImageStateStore.Testing;
+using Compze.TypeIdentifiers;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore;
@@ -20,8 +21,14 @@ public sealed class TaggregateFilesBuilder
    internal TaggregateFilesBuilder() {}
 
    ///<summary>Declares that the files of <typeparamref name="TTaggregate"/> are in <paramref name="folder"/>, a folder under the store's<br/>
-   /// folder. The file of each is <c>&lt;first two hex digits of the id&gt;/&lt;id&gt;.json</c> in it, for the taggregate's whole life.</summary>
-   public TaggregateFilesBuilder FolderOf<TTaggregate>(string folder) where TTaggregate : class, ITaggregate
+   /// folder: by default, the folder named by the GUID that the <see cref="ITypeMap"/> maps the class to, such as<br/>
+   /// <c>b9d058e1-dcf9-4657-9a1e-e4f38da826d0</c>, so that the class can be renamed or moved freely. Name the folder for files that people<br/>
+   /// read by their paths, such as in version control: <c>FolderOf&lt;VocabNote&gt;("vocab")</c>. The file of each taggregate is<br/>
+   /// <c>&lt;first two hex digits of the id&gt;/&lt;id&gt;.json</c> in it, for the taggregate's whole life.</summary>
+   ///<remarks>A class whose folder is named by its GUID needs a mapping to a GUID of its own in its assembly's <see cref="IAssemblyTypeMapper"/>:<br/>
+   /// <c>map.Map&lt;VocabNote&gt;("&lt;a GUID of its own&gt;")</c>. The store declares the class's assembly to the type map itself. Without<br/>
+   /// a mapping, the store's first use throws, naming the class.</remarks>
+   public TaggregateFilesBuilder FolderOf<TTaggregate>(string? folder = null) where TTaggregate : class, ITaggregate
    {
       State.Assert(!_declarations.ContainsKey(typeof(TTaggregate)), $"The files of {typeof(TTaggregate).FullName} are declared twice.");
       _declarations.Add(typeof(TTaggregate), new FilesOfAClass.Declaration(typeof(TTaggregate), folder));

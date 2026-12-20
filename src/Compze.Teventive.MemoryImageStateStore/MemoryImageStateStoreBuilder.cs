@@ -18,6 +18,7 @@ using Compze.Teventive.Taggregates.BaseClasses;
 using Compze.Teventive.Taggregates._internal;
 using Compze.Threading;
 using Compze.TypeIdentifiers;
+using Compze.TypeIdentifiers.DependencyInjection;
 using static Compze.Contracts.Contract;
 
 namespace Compze.Teventive.MemoryImageStateStore;
@@ -33,6 +34,7 @@ public sealed class MemoryImageStateStoreBuilder
    readonly Dictionary<Type, Type> _snapshotTypes = new();
    readonly List<Func<TaggregateMemoryImageStateStore, ITaggregateIndexMaintenance>> _indexes = [];
    readonly HashSet<(Type TaggregateClass, Type KeyType)> _indexTypes = [];
+   readonly Dictionary<Type, Action<IComponentRegistrar>> _requiringTheTypeMapToCoverEachClass = new();
    Func<IRootResolver, IReadOnlyList<SnapshotableTaggregateClass>, ITaggregateStorage>? _storage;
    TaggregateFilesBuilder? _files;
    TaggregateRowsBuilder? _rows;
@@ -117,6 +119,7 @@ public sealed class MemoryImageStateStoreBuilder
       _taggregateClasses.Add(typeof(TTaggregate), instantiator => SnapshotableTaggregateClass.For(() => instantiator.Create<TTaggregate>()));
       _classDeclarations.Add(declaration);
       _snapshotTypes.Add(typeof(TTaggregate), typeof(TSnapshot));
+      _requiringTheTypeMapToCoverEachClass.Add(typeof(TTaggregate), registrar => registrar.RequireMappedTypesFromAssemblyContaining<TTaggregate>());
       return this;
    }
 
@@ -200,8 +203,8 @@ public sealed class MemoryImageStateStoreBuilder
                                                                 WaitForAnotherMemoryImageToReleaseTheStorage,
                                                                 LoadingThreads));
       _registrar.Register(Singleton.For<ITaggregateJsonFiles, TaggregateJsonFiles>()
-                                   .CreatedBy((IRootResolver resolver, TaggregateSnapshotSerializer serializer, TaggregateInstantiator instantiator) =>
-                                                 new TaggregateJsonFiles(folderWith(resolver), files.Declarations, new SnapshotJson(serializer, DeclaredClasses(instantiator)))));
+                                   .CreatedBy((IRootResolver resolver, TaggregateSnapshotSerializer serializer, TaggregateInstantiator instantiator, ITypeMap typeMap) =>
+                                                 new TaggregateJsonFiles(folderWith(resolver), files.Declarations, typeMap, new SnapshotJson(serializer, DeclaredClasses(instantiator)))));
       if(files.IsOnAFileSystemInMemory)
          _registrar.Register(files.FileSystemInMemoryOfAnotherContainer is {} anotherContainers
                                 ? Singleton.For<IFileSystemInMemory, FileSystemInMemory>().Instance(anotherContainers)
@@ -217,10 +220,11 @@ public sealed class MemoryImageStateStoreBuilder
    /// <paramref name="declare"/>, if given, declares the cache the store starts from.<br/>
    /// A unit of work commits as one database transaction, which also holds whatever else the unit of work writes to the<br/>
    /// domain database, such as an exactly-once endpoint's inbox and outbox.</summary>
-   ///<remarks><b>Each class the store keeps needs a mapping in the <see cref="ITypeMap"/>,</b> as a tevent does:<br/>
-   /// <c>map.Map&lt;User&gt;("&lt;a GUID of its own&gt;")</c>. So the class can be renamed or moved freely, and its rows still be read.<br/>
-   /// Without a mapping, the store's first use throws, naming the class. A store reads only the rows of the classes it keeps: the rows of a<br/>
-   /// class it no longer keeps are left as they are.</remarks>
+   ///<remarks><b>Each class the store keeps needs a mapping in the <see cref="ITypeMap"/>,</b> as a tevent does, in its assembly's<br/>
+   /// <see cref="IAssemblyTypeMapper"/>: <c>map.Map&lt;User&gt;("&lt;a GUID of its own&gt;")</c>. So the class can be renamed or moved freely,<br/>
+   /// and its rows still be read. The store declares each class's assembly to the type map itself. Without a mapping, the store's first<br/>
+   /// use throws, naming the class. A store reads only the rows of the classes it keeps: the rows of a class it no longer keeps are left<br/>
+   /// as they are.</remarks>
    ///<remarks><b>One memory image at a time uses the tables,</b> whichever process, on whichever machine, it is in: the store is built to be<br/>
    /// fast for one process. Its first load takes a process lock of the domain database, the kind an exactly-once endpoint holds, and holds<br/>
    /// it until the container is disposed: the database releases it when the holder's process dies. A second memory image is refused at its<br/>
@@ -310,6 +314,19 @@ public sealed class MemoryImageStateStoreBuilder
       var sharingAFolder = filesDeclared.SelectMany(one => filesDeclared.Where(other => other != one && one.SharesFilesWith(other)).Select(other => new[] { one, other })).FirstOrDefault();
       State.Assert(sharingAFolder == null,
                    $"The files of {sharingAFolder![0].TaggregateClass.FullName}, in \"{sharingAFolder[0].Folder}\", and of {sharingAFolder[1].TaggregateClass.FullName}, in \"{sharingAFolder[1].Folder}\", share a folder. Each class's files need a folder of their own.");
+   }
+
+   ///<summary>Declares that the container's <see cref="ITypeMap"/> covers the assembly of each class the storage keeps by the class's<br/>
+   /// <see cref="TypeId"/>, as that assembly maps its types: every class of a store kept in tables, whose rows hold it, and each class of a<br/>
+   /// store kept in files whose folder is named by the class's GUID.</summary>
+   internal void RequireTheTypeMapToCoverTheClassesKeptByTheirTypeIds()
+   {
+      foreach(var keptByItsTypeId in ClassesKeptByTheirTypeIds()) _requiringTheTypeMapToCoverEachClass[keptByItsTypeId](_registrar);
+
+      IEnumerable<Type> ClassesKeptByTheirTypeIds() =>
+         _rows != null ? _taggregateClasses.Keys
+         : _files != null ? _files.Declarations.Where(it => it.IsInAFolderNamedByTheGuidOfItsClass).Select(it => it.TaggregateClass)
+         : [];
    }
 
    void AssertTheCacheCanHoldEachClass(ILoadCacheFormat? cache)
