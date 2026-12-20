@@ -24,8 +24,8 @@ $ErrorActionPreference = "Stop"
 
 . "$PSScriptRoot/lib/CiTestJobs.ps1"
 
-AssertEveryPairIsTested
-$chosenJobs = @(SelectCiTestJobs $PersistenceLayers $Transports $OperatingSystems $TestFilter)
+Assert-CiPairCoverage
+$chosenJobs = @(Select-CiMatrixJobs $PersistenceLayers $Transports $OperatingSystems $TestFilter)
 if ($chosenJobs.Count -eq 0) {
     throw "The choices choose no test job: no job of the full matrix has a persistence layer, transport and operating system that are each chosen. Windows runs no MySql."
 }
@@ -38,9 +38,9 @@ function Get-OperatingSystemMatrix([string]$OperatingSystem) {
             transport       = $_.Transport
             combinations    = @($_.Combinations | ForEach-Object { TextOfCiCombination $_ }) -join "`n"
             configuration   = $_.Configuration
-            'test-projects' = TestProjectsOfCiTestJob $_
-            build           = BuildOfCiTestJob $_
-            'dumps-artifact-label' = DumpsArtifactLabelOfCiTestJob $_
+            'test-projects' = Get-CiTestProjectSelection $_
+            build           = Get-CiBuildScope $_
+            'dumps-artifact-label' = Get-CiDumpArtifactLabel $_
             'test-filter'   = $_.TestFilter
         }
     })
