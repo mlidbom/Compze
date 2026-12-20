@@ -14,18 +14,18 @@ public class When_many_clients_connect_to_an_endpoint_at_the_same_moment : Greet
 {
    const int NumberOfClients = 32;
 
-   readonly string[] _namesTheClientsSend = [..Enumerable.Range(1, NumberOfClients).Select(client => $"client-{client}")];
+   readonly string[] _sentNames = [..Enumerable.Range(1, NumberOfClients).Select(client => $"client-{client}")];
    TypermediaClient[] _clients = [];
-   string[] _greetingsTheClientsReceive = [];
+   string[] _receivedGreetings = [];
 
    protected override async Task InitializeAsyncInternal()
    {
       await base.InitializeAsyncInternal();
       _clients = [..Enumerable.Range(0, NumberOfClients).Select(_ => CurrentTestsTypermediaClient.Build(registrar => registrar.RequireTessagingSpecificationTypeMappings()))];
 
-      await Task.WhenAll(_clients.Select(client => client.ConnectAsync(EndpointAddress, Patience)));
-      var greetings = await Task.WhenAll(_clients.Select((client, index) => client.Navigator.GetAsync(new GreetingTuery { Name = _namesTheClientsSend[index] }))).WaitAsync(Patience);
-      _greetingsTheClientsReceive = [..greetings.Select(greeting => greeting.Message)];
+      await Task.WhenAll(_clients.Select(client => client.ConnectAsync(EndpointAddress, TimeoutToken)));
+      var greetings = await Task.WhenAll(_clients.Select((client, index) => client.Navigator.GetAsync(new GreetingTuery { Name = _sentNames[index] }))).WaitAsync(TimeoutToken);
+      _receivedGreetings = [..greetings.Select(greeting => greeting.Message)];
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -34,5 +34,5 @@ public class When_many_clients_connect_to_an_endpoint_at_the_same_moment : Greet
       await base.DisposeAsyncInternal();
    }
 
-   [PCT] public void every_client_receives_the_answer_to_its_own_tuery() => _greetingsTheClientsReceive.Must().SequenceEqual(_namesTheClientsSend);
+   [PCT] public void every_client_receives_the_result_of_its_own_tuery() => _receivedGreetings.Must().SequenceEqual(_sentNames);
 }

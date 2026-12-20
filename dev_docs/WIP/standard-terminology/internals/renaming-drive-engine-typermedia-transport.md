@@ -118,3 +118,15 @@ The public design rules, mapping identifiers and serialized properties are uncha
 | `TessageValidator.AttemptToSendStrictlyLocalTessageRemotelyException` | `TessageValidator.StrictlyLocalTessageRemoteSendException` |
 | `Validation.ITessageThatIsBothATommandAndATevent` | `Validation.ITommandTevent` |
 | `Validation.TessageThatMustBeSentTransactionallyYetIsTypermedia` | `Validation.TransactionRequiredTypermediaTessage` |
+
+## Framed connection specifications
+
+| Before | After |
+|---|---|
+| `FramedConnections.HandPlayedClientConnection` | `FramedConnections.TestClientConnection` |
+| `FramedConnections.HandPlayedPeer` | `FramedConnections.TestServerPeer` |
+| `HandPlayedPeer.OnANamedPipe` | `TestServerPeer.NamedPipePeer` |
+| `HandPlayedPeer.OnTcp` | `TestServerPeer.TcpPeer` |
+
+The **client handshake** consists of the preface and introduction. A **timeout token** bounds the specification's
+wait. The **handler deadline offsets** use the send and response times.

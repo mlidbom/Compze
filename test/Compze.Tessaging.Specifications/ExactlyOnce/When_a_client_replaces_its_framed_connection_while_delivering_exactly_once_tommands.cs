@@ -25,14 +25,14 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
    readonly NumberedExactlyOnceTommand _firstTommand = new(1);
    readonly NumberedExactlyOnceTommand _secondTommand = new(2);
    readonly List<(ulong Id, byte Outcome)> _outcomesOnTheReplacement = [];
-   HandPlayedClientConnection? _replacedConnection;
-   HandPlayedClientConnection? _replacement;
+   TestClientConnection? _replacedConnection;
+   TestClientConnection? _replacement;
    ExactlyOnceTommandFrames _frames = null!;
 
    protected CancellationToken Patience => _patience.Token;
 
    ///<summary>What the client has said of the first tommand on the connection it then replaces.</summary>
-   private protected abstract Task SayOfTheFirstTommandOnTheConnectionToBeReplacedAsync(HandPlayedClientConnection connection);
+   private protected abstract Task SayOfTheFirstTommandOnTheConnectionToBeReplacedAsync(TestClientConnection connection);
 
    ///<summary>The whole request frame of the first tommand, sent as exchange 1 of a connection: the first of its sender's<br/>
    /// delivery stream.</summary>
@@ -44,12 +44,12 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
       _frames = new ExactlyOnceTommandFrames(Receiver.ServiceLocator.Resolve<ITypeMap>().GetId(typeof(NumberedExactlyOnceTommand)).CanonicalString);
 
       _patience.CancelAfter(TimeSpan.FromSeconds(30));
-      _replacedConnection = await HandPlayedClientConnection.OpenToAsync(Receiver.Address!, Patience);
-      await _replacedConnection.IntroduceAndBeAcceptedAsync(_clientInstance, connectionNumber: 1, Patience);
+      _replacedConnection = await TestClientConnection.OpenAsync(Receiver.Address!, Patience);
+      await _replacedConnection.IntroduceAndAwaitAcceptanceAsync(_clientInstance, connectionNumber: 1, Patience);
       await SayOfTheFirstTommandOnTheConnectionToBeReplacedAsync(_replacedConnection);
 
-      _replacement = await HandPlayedClientConnection.OpenToAsync(Receiver.Address!, Patience);
-      await _replacement.IntroduceAndBeAcceptedAsync(_clientInstance, connectionNumber: 2, Patience);
+      _replacement = await TestClientConnection.OpenAsync(Receiver.Address!, Patience);
+      await _replacement.IntroduceAndAwaitAcceptanceAsync(_clientInstance, connectionNumber: 2, Patience);
       await _replacement.Stream.WriteAsync(FrameOfTheFirstTommand, Patience);
       _outcomesOnTheReplacement.Add(await _replacement.ReadOutcomeAsync(Patience));
       await _replacement.Stream.WriteAsync(_frames.Batch(2, 2, 1, _secondTommand), Patience);
@@ -70,7 +70,7 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
 
    public class after_the_receiver_handled_the_first_tommand_and_the_client_never_read_its_acknowledgement : When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands
    {
-      private protected override async Task SayOfTheFirstTommandOnTheConnectionToBeReplacedAsync(HandPlayedClientConnection connection)
+      private protected override async Task SayOfTheFirstTommandOnTheConnectionToBeReplacedAsync(TestClientConnection connection)
       {
          await connection.Stream.WriteAsync(FrameOfTheFirstTommand, Patience);
          await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
@@ -84,7 +84,7 @@ public abstract class When_a_client_replaces_its_framed_connection_while_deliver
 
    public class after_the_client_wrote_only_half_of_the_first_tommands_frame : When_a_client_replaces_its_framed_connection_while_delivering_exactly_once_tommands
    {
-      private protected override async Task SayOfTheFirstTommandOnTheConnectionToBeReplacedAsync(HandPlayedClientConnection connection) =>
+      private protected override async Task SayOfTheFirstTommandOnTheConnectionToBeReplacedAsync(TestClientConnection connection) =>
          await connection.Stream.WriteAsync(FrameOfTheFirstTommand[..(FrameOfTheFirstTommand.Length / 2)], Patience);
 
       [PCT] public void the_receiver_acknowledges_the_first_tommand_and_then_the_second() =>
