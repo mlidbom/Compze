@@ -7,11 +7,11 @@ namespace Compze.Serialization.Testing._private;
 ///<summary>The serialized data versions declared by the assemblies in <see cref="ITypeMap.Assemblies"/>.<br/>
 /// A sample records the same versions as a domain database. <see cref="SerializedDataVersionAttribute"/> determines<br/>
 /// which versions of stored data this build can read.</summary>
-sealed class TheBuildsVersions
+sealed class BuildDataVersions
 {
    readonly IReadOnlyList<Assembly> _assemblies;
 
-   internal TheBuildsVersions(ITypeMap typeMap)
+   internal BuildDataVersions(ITypeMap typeMap)
    {
       _assemblies = [..typeMap.Assemblies.OrderBy(it => it.GetName().Name, StringComparer.Ordinal)];
       Versions = SerializedDataVersions.FromAssemblies(_assemblies);
@@ -23,10 +23,10 @@ sealed class TheBuildsVersions
    ///<summary>Why the build doesn't read what was stored at <paramref name="storedAt"/>: a line for each assembly it was stored at a version of<br/>
    /// below the assembly's <see cref="SerializedDataVersionAttribute.MinimumSupportedVersion"/>, or above the version the build declares.<br/>
    /// None where it reads it, as a migration does.</summary>
-   internal IReadOnlyList<string> WhyItDoesntRead(SerializedDataVersions storedAt) =>
-      [.._assemblies.Select(assembly => WhyItDoesntRead(assembly, storedAt.VersionOf(assembly))).OfType<string>()];
+   internal IReadOnlyList<string> GetVersionErrors(SerializedDataVersions storedAt) =>
+      [.._assemblies.Select(assembly => FindVersionError(assembly, storedAt.VersionOf(assembly))).OfType<string>()];
 
-   string? WhyItDoesntRead(Assembly assembly, int storedAt)
+   string? FindVersionError(Assembly assembly, int storedAt)
    {
       var declared = assembly.GetCustomAttribute<SerializedDataVersionAttribute>();
       var name = assembly.GetName().Name;

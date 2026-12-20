@@ -37,7 +37,7 @@ public interface ISerializationSamples
                                    IEnumerable<Assembly> assembliesOfTheStoredClasses,
                                    Func<TypeMapBuilder, TypeMapBuilder>? declareTypes = null,
                                    [CallerFilePath] string specificationFile = "") =>
-      new _private.SerializationSamples(_private.TheSamplesFolder.Of(folder, specificationFile), [..assembliesOfTheStoredClasses], declareTypes ?? (types => types));
+      new _private.SerializationSamples(_private.SampleFolder.GetFolder(folder, specificationFile), [..assembliesOfTheStoredClasses], declareTypes ?? (types => types));
 
    ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store persists it,<br/>
    /// among the samples of the class, which are known by the class's <see cref="TypeId"/>: renaming or moving the class changes nothing.<br/>

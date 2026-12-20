@@ -155,3 +155,19 @@ A **document key mutation** appends result queries and reads the affected row co
 |---|---|
 | `_private.RunOfFailures` | `_private.FailureRun` |
 | `TimeAssertion.TimingsExceededTheLimitsException` | `TimeAssertion.TimingLimitExceededException` |
+
+## Serialization testing
+
+- A sample's **coverage key** combines its kind, stored identity and JSON shape. The **coverage hash**
+  contributes to the file path. Neither the calculation nor the sample format changes.
+- The **build data versions** determine which stored versions can be read. **Store serializers** write
+  current values. A **versioned reader** reads values as stored at a given set of versions.
+- **Report findings** for unlisted classes, unsupported versions, read failures, missing sample values,
+  round-trip losses and newly stored samples.
+
+| Previous type | Current type |
+|---|---|
+| `_private.TheSamplesFolder` | `_private.SampleFolder` |
+| `_private.TheBuildsVersions` | `_private.BuildDataVersions` |
+| `StoredValues.ReadingAtVersions` | `StoredValues.VersionedReader` |
+| `StoredValues.TheStoresSerializers` | `StoredValues.StoreSerializers` |

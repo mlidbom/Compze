@@ -168,4 +168,4 @@ in the pow [data-migrations-samples-and-page](pow:5f099d8e1aa1d25cf10c5892a3b3e7
   class's property, and `[RemovedMember]`.
 - **The check against a real database** of topic
   [A check that a new build reads everything an endpoint stores](cloyt:topic?id=a463da1523f24081bec1942f6cc649f2), closed.
-  `StoredValues.WhatReadingBackLoses` is the check it would run over every row: building it would be cheap now.
+  `StoredValues.GetRoundTripLosses` is the check it would run over every row: building it would be cheap now.
