@@ -46,7 +46,7 @@ public abstract partial class Endpoint : IEndpoint
    readonly TransportRequestHandlerMap _requestHandlers;
 #pragma warning restore CA2213
    readonly EndpointAddressAnnouncement _addressAnnouncement;
-   //Null when the endpoint declares no discovery registry: it serves whatever reaches it, and its own roster serves its sends inline, but it connects to no other endpoint.
+   //Null when the endpoint declares no discovery registry: it serves whatever reaches it, and its own handler map serves its sends inline, but it connects to no other endpoint.
    readonly IEndpointRegistry? _endpointRegistry;
    readonly ITessagingRouter _router;
    readonly IPeerRegistry _peerRegistry;
@@ -258,7 +258,7 @@ public abstract partial class Endpoint : IEndpoint
       _isSending = true;
 
       //The router converges on the registry's membership - minus the endpoint's own announced address: routes lead only to
-      //other endpoints, since the roster serves in-roster tommands inline and the endpoint's own tevent subscriptions by
+      //other endpoints, since the handler map serves the tommands in the handler map inline and the endpoint's own tevent subscriptions by
       //in-boundary participation. The endpoint's own listening phase already ran: the transport server's address exists here,
       //and so does every durable storage the exactly-once tier initialized - which is what lets the connections' exactly-once
       //streams load their recovery backlogs when delivery starts.

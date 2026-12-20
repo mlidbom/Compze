@@ -4,7 +4,7 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tessaging.Engine.HandlerRegistration._private;
 
-///<summary>The handler of a tommand type that declares no result, as the <see cref="TessageHandlerRoster"/> holds it: the handler,<br/>
+///<summary>The handler of a tommand type that declares no result, as the <see cref="TessageHandlerMap"/> holds it: the handler,<br/>
 /// whether it is deferred, and how the endpoint's inbox handles its tommands.</summary>
 sealed class VoidTommandHandlerRegistration
 {

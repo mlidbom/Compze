@@ -7,11 +7,11 @@ namespace Compze.Tessaging.Endpoints.ExactlyOnce;
 
 ///<summary>How an exactly-once endpoint retries a tessage whose handling fails: with a delay that grows, until it gives up and<br/>
 /// marks the tessage failed, <see cref="GiveUpAfter"/> a time, 5 minutes unless the endpoint declares otherwise, or never, with<br/>
-/// <see cref="RetryForever"/>. Declared on the endpoint, through <see cref="ExactlyOnceEndpointBuilder.RetryPolicy"/> or<br/>
+/// <see cref="RetryForever"/>. Declared on the endpoint, through <see cref="ExactlyOnceEndpointBuilder.UseRetryPolicy"/> or<br/>
 /// <see cref="ExactlyOnceEndpointDeclaration{TIdentity}.RetryPolicy"/>.</summary>
 ///<remarks>An exactly-once endpoint handles its exactly-once tessages one at a time, in the order they arrived, so every<br/>
 /// tessage behind one that is being retried waits for it. Marking a tessage failed lets the endpoint go on with them, and<br/>
-/// gives up the failed tessage's place in the order: it isn't handled again, not after a restart either, until an<br/>
+/// takes the failed tessage out of the order: it isn't handled again, not after a restart either, until an<br/>
 /// administrator retries it, once the cause of its failure is fixed. <see cref="RetryForever"/> preserves the order whatever it<br/>
 /// costs the tessages behind it.<br/>
 /// A tessage whose body the endpoint can't deserialize is marked failed at its first handling attempt, whatever time the policy allows: no<br/>
@@ -26,12 +26,12 @@ public sealed class RetryPolicy : IRetryPolicy<IAtLeastOnceTommand>
 
    RetryPolicy(TimeSpan? failingTimeAllowed) => _failingTimeAllowed = failingTimeAllowed;
 
-   ///<summary>Retries a tessage whose handling fails until it has been retried for <paramref name="maxTimeToRetry"/>, then gives<br/>
+   ///<summary>Retries a tessage whose handling fails until it has been retried for <paramref name="maxRetryDuration"/>, then gives<br/>
    /// up and marks it failed. <see cref="TimeSpan.Zero"/> gives up at its first failure.</summary>
-   public static RetryPolicy GiveUpAfter(TimeSpan maxTimeToRetry)
+   public static RetryPolicy GiveUpAfter(TimeSpan maxRetryDuration)
    {
-      Argument.Assert(maxTimeToRetry >= TimeSpan.Zero);
-      return new RetryPolicy(maxTimeToRetry);
+      Argument.Assert(maxRetryDuration >= TimeSpan.Zero);
+      return new RetryPolicy(maxRetryDuration);
    }
 
    ///<summary>Retries a tessage whose handling fails until it is handled, however long that takes: the endpoint never gives up<br/>
@@ -53,11 +53,11 @@ public sealed class RetryPolicy : IRetryPolicy<IAtLeastOnceTommand>
    /// retries run out; null for <see cref="RetryForever"/>.</summary>
    internal TimeSpan? TimeLeftAfterFailingFor(TimeSpan failingTime) => _failingTimeAllowed - failingTime;
 
-   ITommandRetryDecision IRetryPolicy<IAtLeastOnceTommand>.AfterFailure(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failedAttempt)
+   ITommandRetryDecision IRetryPolicy<IAtLeastOnceTommand>.Decide(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failedAttempt)
    {
-      if(GivesUpAfterFailingFor(failedAttempt.FailingTime)) return ITommandRetryDecision.GiveUp;
+      if(GivesUpAfterFailingFor(failedAttempt.FailingDuration)) return ITommandRetryDecision.GiveUp;
       var delay = HandlingRetrySchedule.DelayAfter(failedAttempt.FailedHandlingAttempts);
-      return ITommandRetryDecision.RetryAfter(TimeLeftAfterFailingFor(failedAttempt.FailingTime) is {} left && left < delay ? left : delay);
+      return ITommandRetryDecision.RetryAfter(TimeLeftAfterFailingFor(failedAttempt.FailingDuration) is {} left && left < delay ? left : delay);
    }
 
    public override string ToString() => _failingTimeAllowed is {} allowed ? $"giving up after {allowed} of retrying" : "retrying forever";

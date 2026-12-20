@@ -61,7 +61,7 @@ sealed class LoadCacheOfTheRows
          stream.Flush(flushToDisk: true);
       }
 
-      Retried.WhileAnotherProgramHoldsTheFile(() => File.Move(temporaryFile, file, overwrite: true));
+      FileOperationRetry.RetryOnFileContention(() => File.Move(temporaryFile, file, overwrite: true));
    }
 
    ///<summary>The file of the class whose TypeId is <paramref name="typeId"/>: named by it, escaped for the file system, and each upper-case letter<br/>

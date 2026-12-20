@@ -4,7 +4,7 @@ using Compze.Teventive.MemoryImageStateStore.MemoryPack._private;
 
 namespace Compze.Teventive.MemoryImageStateStore.MemoryPack;
 
-///<summary>Has a memory image state store with its storage in files start from a MemoryPack cache: <c>files.StartingFromAMemoryPackCache().FolderOf&lt;VocabNote&gt;("vocab")</c>.</summary>
+///<summary>Has a memory image state store with its storage in files start from a MemoryPack cache: <c>files.UseMemoryPackCache().UseFolder&lt;VocabNote&gt;("vocab")</c>.</summary>
 public static class TaggregateFilesBuilderMemoryPackCE
 {
    extension(TaggregateFilesBuilder @this)
@@ -19,6 +19,6 @@ public static class TaggregateFilesBuilderMemoryPackCE
       /// the cache anew. So does a power loss or a system crash while a store was open on the files, or within a minute of its writing a file,<br/>
       /// for every class, since it can tear a file and leave its length and last write time as they were: see<br/>
       /// <see cref="MemoryImageStateStoreBuilder.StoreInJsonFiles"/>.</remarks>
-      public TaggregateFilesBuilder StartingFromAMemoryPackCache() => @this.StartFrom(new MemoryPackLoadCacheFormat());
+      public TaggregateFilesBuilder UseMemoryPackCache() => @this.StartFrom(new MemoryPackLoadCacheFormat());
    }
 }

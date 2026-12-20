@@ -234,7 +234,7 @@ public partial class Given_a_container_composing_a_LocalTessagingEngine
          ComposeContainerWithEngine(_ => {});
          DynamicTeventObservers.ObserveTevents(observe => observe
                                             .ForTevent((IMyGreetingTevent.SpeciallyRequested tevent) => _observedTevents.Enqueue(tevent))
-                                            .ForTeventsOfEachUnitOfWork((IReadOnlyList<IMyGreetingTevent.Requested> tevents) => _observedLists.Enqueue(tevents)));
+                                            .ForTeventsPerUnitOfWork((IReadOnlyList<IMyGreetingTevent.Requested> tevents) => _observedLists.Enqueue(tevents)));
          PublishInAUnitOfWork(_publishedTevent);
       }
 

@@ -24,7 +24,7 @@ static class LabEndpoint
    /// there, which need not be up yet. Serves until the process is told to stop (Ctrl+C) or is killed.</summary>
    public static async Task ServeAsync(IPAddress listenOn, FileInfo addressFile, IPEndPoint? registryServerListensAt)
    {
-      await using var registry = registryServerListensAt is null ? null : NetworkEndpointRegistry.OpenOnServerAt(LabRegistry.Name, registryServerListensAt);
+      await using var registry = registryServerListensAt is null ? null : NetworkEndpointRegistry.Open(LabRegistry.Name, registryServerListensAt);
       var host = EndpointHost.Production.Create(() => new MicrosoftContainerBuilder());
       await using(host)
       {

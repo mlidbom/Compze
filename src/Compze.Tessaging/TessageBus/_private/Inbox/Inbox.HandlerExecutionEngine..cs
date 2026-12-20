@@ -19,7 +19,7 @@ partial class Inbox
    internal partial class HandlerExecutionEngine(
       ITessagesInFlightTracker globalStateTracker,
       TessageHandlerExecutor executor,
-      TessageHandlerRoster roster,
+      TessageHandlerMap roster,
       OrderingPartitioner orderingPartitioner,
       IScopeFactory scopeFactory,
       ITessageStorage storage,

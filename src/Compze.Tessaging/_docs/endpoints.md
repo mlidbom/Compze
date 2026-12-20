@@ -63,7 +63,7 @@ that can register only that kind, so a handler of the wrong kind can't be regist
 | `ObserveTevents` | [observers](observing-tevents.md) | both |
 | `RegisterTueryHandlers`, `RegisterTypermediaTommandHandlers` | Typermedia's handlers | both |
 | `RegisterComponents` | the endpoint's other components, and the type identities it needs | both |
-| `RequiredPeers`, `PeersNotQueuedFor`, `HandlerAvailabilityTimeout` | how it treats other endpoints: see [Delivery guarantees](delivery-guarantees.md) and [Readiness and waiting sends](readiness-and-waiting-sends.md) | both |
+| `RequiredPeers`, `UnqueuedPeers`, `HandlerAvailabilityTimeout` | how it treats other endpoints: see [Delivery guarantees](delivery-guarantees.md) and [Readiness and waiting sends](readiness-and-waiting-sends.md) | both |
 | `Declare` | anything else, on the endpoint's whole builder, such as a tevent store | both |
 
 The builder `Declare` gets is an `ILocalTessagingEngineBuilder` too, the interface a container without endpoints

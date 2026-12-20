@@ -24,15 +24,15 @@ class TypermediaLoopback
 {
    public static void RegisterWith(IComponentRegistrar registrar)
       => registrar.Register(Singleton.For<TypermediaLoopback>().CreatedBy(
-            (TransportRequestHandlerMap requestHandlers, TypermediaRequestHandlers typermediaRequestHandlers, TessageHandlerRoster roster, TypermediaSerializer serializer, ITypeMap typeMap)
+            (TransportRequestHandlerMap requestHandlers, TypermediaRequestHandlers typermediaRequestHandlers, TessageHandlerMap roster, TypermediaSerializer serializer, ITypeMap typeMap)
                => new TypermediaLoopback(requestHandlers, typermediaRequestHandlers, roster, new TypermediaRequests(serializer, typeMap))));
 
    readonly TransportRequestHandlerMap _requestHandlers;
    readonly TypermediaRequestHandlers _typermediaRequestHandlers;
-   readonly TessageHandlerRoster _roster;
+   readonly TessageHandlerMap _roster;
    readonly TypermediaRequests _requests;
 
-   TypermediaLoopback(TransportRequestHandlerMap requestHandlers, TypermediaRequestHandlers typermediaRequestHandlers, TessageHandlerRoster roster, TypermediaRequests requests)
+   TypermediaLoopback(TransportRequestHandlerMap requestHandlers, TypermediaRequestHandlers typermediaRequestHandlers, TessageHandlerMap roster, TypermediaRequests requests)
    {
       _requestHandlers = requestHandlers;
       _typermediaRequestHandlers = typermediaRequestHandlers;

@@ -108,7 +108,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       var runner = resolver.Resolve<ITaskRunner>();
       var storage = new StorageHoldingTheFirstDeliveryWhereItsAdmissionHasCommitted(resolver.Resolve<Inbox.ITessageStorage>(), FirstId, _whereTheFirstDeliverysAdmissionHasCommitted);
       _engine = new Inbox.HandlerExecutionEngine(new NullOpTessagesInFlightTracker(), resolver.Resolve<TessageHandlerExecutor>(),
-         resolver.Resolve<TessageHandlerRoster>(), resolver.Resolve<OrderingPartitioner>(), resolver.Resolve<IScopeFactory>(), storage, runner,
+         resolver.Resolve<TessageHandlerMap>(), resolver.Resolve<OrderingPartitioner>(), resolver.Resolve<IScopeFactory>(), storage, runner,
          resolver.Resolve<RetryPolicy>(), _administration, Receiver.Id, resolver.Resolve<InboxClock>());
       _inbox = new Inbox(_engine, storage, resolver.Resolve<TeventObservationDispatcher>(), _administration, runner, _typeMap, _serializer,
          resolver.Resolve<FatalFailures>(), resolver.Resolve<EndpointConfiguration>());

@@ -10,6 +10,6 @@ public interface ITommandHandlingAttempt
    TommandHandlingAttemptId? PreviousAttemptWithoutOutcome { get; }
    CancellationToken CancellationToken { get; }
    ///<summary>Commits <paramref name="record"/> in its own local unit of work before returning.</summary>
-   void RecordAtOnce(IStrictlyLocalTommand record);
-   Task RecordAtOnceAsync(IStrictlyLocalTommand record);
+   void CommitRecord(IStrictlyLocalTommand record);
+   Task CommitRecordAsync(IStrictlyLocalTommand record);
 }

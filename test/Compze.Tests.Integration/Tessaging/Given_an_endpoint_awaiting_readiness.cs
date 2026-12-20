@@ -71,7 +71,7 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
    {
       //The await begins now: nothing this endpoint has ever met serves either type - the serving endpoint does not even exist yet.
       var readinessTask = _awaitingEndpoint.AwaitReadinessAsync(
-         ReadinessTypes.These(typeof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint), typeof(MyTueryHandledOnlyByTheLateEndpoint)));
+         ReadinessTypes.From(typeof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint), typeof(MyTueryHandledOnlyByTheLateEndpoint)));
 
       await StartTheLateHandlerEndpointAsync();
 
@@ -80,12 +80,12 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
 
    [PCT] public async Task readiness_for_types_the_endpoints_own_roster_serves_completes_without_any_other_endpoint() =>
       //Short patience discriminates: if own-roster types were not counted available, this await would exhaust it and throw.
-      await _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.These(typeof(MyExactlyOnceTommand), typeof(MyTuery)), timeout: TimeSpan.FromMilliseconds(100));
+      await _awaitingEndpoint.AwaitReadinessAsync(ReadinessTypes.From(typeof(MyExactlyOnceTommand), typeof(MyTuery)), timeout: TimeSpan.FromMilliseconds(100));
 
    [PCT] public async Task readiness_patience_exhausted_throws_naming_every_type_still_unavailable()
    {
       var message = (await InvokingAsync(() => _awaitingEndpoint.AwaitReadinessAsync(
-                        ReadinessTypes.These(typeof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint), typeof(MyTueryHandledOnlyByTheLateEndpoint)),
+                        ReadinessTypes.From(typeof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint), typeof(MyTueryHandledOnlyByTheLateEndpoint)),
                         timeout: TimeSpan.FromMilliseconds(100)))
                     .Must().ThrowAsync<EndpointNotReadyException>()).Which.Message;
 

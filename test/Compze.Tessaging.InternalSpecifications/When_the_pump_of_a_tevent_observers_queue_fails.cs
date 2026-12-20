@@ -38,7 +38,7 @@ public class When_the_pump_of_a_tevent_observers_queue_fails
       await publisher.PublishAsync(new SequencedBestEffortTevent { SequenceNumber = 3 });
       observer.Release.SetResult();
 
-      var failure = await host.AwaitFatalStopOfAsync(endpoint, Patience);
+      var failure = await host.AwaitFatalStopAsync(endpoint, Patience);
       failure.Flatten().InnerExceptions.Must().Satisfy(it => it is [TaskRunnerException]);
       failure.Flatten().InnerExceptions[0].InnerException!.Message.Must().Contain(nameof(INumberTevent.Published)).Contain("dropped the 2 observations");
       observer.ObservedSequenceNumbers.Must().SequenceEqual([1]);

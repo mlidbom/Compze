@@ -9,7 +9,7 @@ unfinished by a previous process.
   left no committed outcome. The action may already have taken effect.
 - `CancellationToken` is cancelled when the endpoint stops the attempt or its time expires. End the work the
   handler owns before returning.
-- `RecordAtOnce` and `RecordAtOnceAsync` execute a strictly local tommand in an independent unit of work.
+- `CommitRecord` and `CommitRecordAsync` execute a strictly local tommand in an independent unit of work.
   Its commit completes before the call returns and survives a crash before the handler result commits.
 
 ## Deploying and restarting a worker

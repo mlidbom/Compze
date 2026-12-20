@@ -81,7 +81,7 @@ public class When_three_tries_share_two_database_connections : UniversalTestBase
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand(_specification.RunAsync, new TommandExecutionPolicy<OutsideStep>
          {
-            CancelHandlingAttemptAfter = TimeSpan.FromMinutes(1), MaximumConcurrentHandlingAttempts = 3, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
+            HandlingAttemptTimeout = TimeSpan.FromMinutes(1), MaximumConcurrentHandlingAttempts = 3, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero)
          });
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar registrar) =>

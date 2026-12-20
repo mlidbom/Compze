@@ -100,7 +100,7 @@ class KeyedSenderAndReceiver : IAsyncDisposable
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequirePerformanceTestTypeMappings();
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) =>
-         endpoint.PartitionTheHandlingOrderBy(tessage => tessage is IKeyedThroughputTevent keyed ? keyed.Key : null);
+         endpoint.PartitionHandlingOrderBy(tessage => tessage is IKeyedThroughputTevent keyed ? keyed.Key : null);
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
          .ForTevent((IKeyedThroughputTevent.Published tevent, IUnitOfWorkResolver _, CancellationToken cancellationToken) => _pair.HandleAsync(tevent, cancellationToken));

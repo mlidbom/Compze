@@ -27,7 +27,7 @@ Every way delivers a remote tevent on commit: a tevent whose publisher's transac
 endpoint.
 
 A nontransactional at-least-once tommand uses the same durable admission stream as exactly-once tessages.
-Its outside work gives up its place in handling order, unless the endpoint's ordering partitioner puts it in a partition
+Its outside work is unordered, unless the endpoint's ordering partitioner puts it in a partition
 ([Ordering partitions](ordering-partitions.md)). Later ordered tessages can finish while it runs, and its committed result
 takes its place in the output streams when the completion commits.
 [Nontransactional tommand handlers](nontransactional-tommand-handlers.md)
@@ -49,13 +49,13 @@ handles it in a transaction that also records that it was handled, so its handle
   another has committed, what it sends comes after what the other sent. Two transactions that commit at the same time, so
   that neither could see the other's work, may come in either order, but in the same order to every endpoint they both
   send to. Transactions that send to the same endpoint don't wait for each other to commit. An endpoint handles its
-  exactly-once tessages one at a time, in the order they arrived, unless their handlers give up their place in that order
+  exactly-once tessages one at a time, in the order they arrived, unless their handlers are unordered
   (below), or the endpoint preserves the order for each key instead: see [Ordering partitions](ordering-partitions.md). An
   application can take a key's partition offline, and its tessages then wait, unhandled, until it is back online: see
   [Offline ordering partitions](offline-ordering-partitions.md).
 - **A failing handler is retried, for 5 minutes unless the endpoint declares otherwise.** When a handler throws, its
   transaction rolls back and the tessage is retried: a few times at once, then with a delay that grows from a second
-  up to a minute. The tessages behind it that keep their place in the order wait. When its handling has failed
+  up to a minute. The ordered tessages behind it wait. When its handling has failed
   for 5 minutes, the tessage is marked failed, and isn't handled again, not after a restart either; the endpoint goes on
   with the next. The time counts while the endpoint runs and can reach its database, across restarts: when the
   endpoint can't reach its database, it is the endpoint that is failing, not the tessage, and nothing counts.
@@ -63,13 +63,13 @@ handles it in a transaction that also records that it was handled, so its handle
   `RetryPolicy.GiveUpAfter(...)` gives up after another time, and `RetryPolicy.RetryForever` never gives up on a tessage:
   the order is preserved, whatever that costs the tessages behind it.
 - **A tessage the endpoint can't deserialize is marked failed at its first handling attempt,** since no attempt can fix that, and the
-  endpoint goes on with the next. Under `RetryPolicy.RetryForever` it keeps its place, for a deployment of the endpoint
+  endpoint goes on with the next. Under `RetryPolicy.RetryForever` it stays in the order, for a deployment of the endpoint
   that can read it to handle it in its turn.
-- **A handler can give up its place in the order:** with `HandlingOrder.None`, an argument of each handler verb, the
+- **A handler can be unordered:** with `HandlingOrder.Unordered`, an argument of each handler verb, the
   endpoint handles its tessages as soon as it can, up to 20 at once, at the same time as anything else, whatever arrived
   before them, and one that keeps failing blocks nothing. Its handler then runs at the same time as the endpoint's
-  other handlers, so what it shares with them in memory needs locking. A tevent gives up its place only when every
-  handler it runs in the endpoint gives it up.
+  other handlers, so what it shares with them in memory needs locking. A tevent is unordered only when every
+  handler it runs in the endpoint is.
 - **A handler can have a longer transaction, or a shorter one:** `transactionTimeout`, an argument of each handler verb,
   sets how long the transaction in which the endpoint handles one of its tessages may run, where it is 45 seconds by
   default. So a handler that waits a minute on something outside the database runs as any other. A handling whose
@@ -121,7 +121,7 @@ Two declarations adjust this for chosen endpoints:
 
 - **`RequiredPeers`:** endpoints this one requires. Everything published before a required endpoint is first discovered is
   held for it, so tevents aren't lost to the moments it takes the endpoints to find each other at startup.
-- **`PeersNotQueuedFor`** lists subscribers for which the publisher queues nothing while they are away. A subscriber
+- **`UnqueuedPeers`** lists subscribers for which the publisher queues nothing while they are away. A subscriber
   detached when the publisher reserves queue space misses that publication, even if it reconnects before commit.
   Detaching discards its unsent queue. A failed send discards the tevent in flight and its queued tail.
 
@@ -174,7 +174,7 @@ Where a handler lives decides when it runs:
   exactly-once declaration's `RegisterDeferredTommandHandlers` is never run within its sender's unit of work. The
   endpoint stores the tommand in its own inbox within the sender's transaction, and handles it in a unit of work of its
   own once the sender has committed: exactly once, what the endpoint sends itself in the order the senders committed
-  unless the handler gives up its place in it, and retried while it fails, as the endpoint's retry policy says. The sender neither waits for it nor sees it fail.
+  unless the handler is unordered, and retried while it fails, as the endpoint's retry policy says. The sender neither waits for it nor sees it fail.
 - **In another endpoint, eventually,** with the guarantee its type declares.
 
 So moving a handler to another endpoint, or deferring it, is a decision about consistency, and it is visible where it is

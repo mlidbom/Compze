@@ -60,13 +60,13 @@ sealed class Archive(int version) : ExactlyOnceEndpointDeclaration<Archive>, IEn
 
    protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle)
    {
-      if(_version == 0) handle.ForTommand((FileReceiptAsOfVersion0 it, IUnitOfWorkResolver _) => FailHandlingAttempt(it), HandlingOrder.None);
+      if(_version == 0) handle.ForTommand((FileReceiptAsOfVersion0 it, IUnitOfWorkResolver _) => FailHandlingAttempt(it), HandlingOrder.Unordered);
       else handle.ForTommand((FileReceipt it, IUnitOfWorkResolver _) => File(it.Receipt));
    }
 
    protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle)
    {
-      if(_version == 0) handle.ForTevent((IReceiptTevent it, IUnitOfWorkResolver _) => FailHandlingAttempt(it), HandlingOrder.None);
+      if(_version == 0) handle.ForTevent((IReceiptTevent it, IUnitOfWorkResolver _) => FailHandlingAttempt(it), HandlingOrder.Unordered);
       else handle.ForTevent((IReceiptTevent it, IUnitOfWorkResolver _) => File(((ReceiptFiled)it).Receipt));
    }
 
@@ -87,7 +87,7 @@ sealed class ApplicationEnvironment(InterprocessEndpointRegistry registry) : IEn
 
    public void Configure(EndpointBuilder builder)
    {
-      builder.TransportProtocol(registrar => registrar.CurrentTestsEndpointTransport());
+      builder.ConfigureTransport(registrar => registrar.CurrentTestsEndpointTransport());
       builder.ParticipateIn(_registry);
    }
 

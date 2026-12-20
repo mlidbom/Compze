@@ -7,7 +7,7 @@ namespace Compze.Tessaging.Administration;
 ///<remarks>Nothing waits for an observer: publishing an administration tevent never slows the handling it reports. Each<br/>
 /// observer has a bounded queue of its own, and gets the tevents it observes one at a time, in the order they were published,<br/>
 /// off the thread that published them, each in a fresh scope with no transaction. A slow observer fills only its own queue:<br/>
-/// what doesn't fit is dropped for it, and the observers of <see cref="IAdministrationTeventsMayHaveBeenMissed"/> are notified.<br/>
+/// what doesn't fit is dropped for it, and the observers of <see cref="IAdministrationTeventsDropped"/> are notified.<br/>
 /// A throwing observer is reported through the endpoint's background-exception reporter, never called again with that tevent,<br/>
 /// and goes on to the next.</remarks>
 public interface IAdministrationTeventObservationRegistrar

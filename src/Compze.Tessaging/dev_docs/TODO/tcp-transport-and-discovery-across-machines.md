@@ -189,7 +189,7 @@ own listener, opener, address and registrars.
 
 ### What is new for TCP
 
-- **The address it listens on and announces** (built: `TcpEndpointTransport(listenOn)`). Listen on one named
+- **The address it listens on and announces** (built: `TcpEndpointTransport(listenAddress)`). Listen on one named
   local IP address, the machine's address on the shared network, never on all interfaces, with a port the
   operating system picks. The server's `Address` is then `compze.tcp://<that address>:<port>`, and it is
   announced as it is. An address that stands for every network interface is refused when the endpoint is built.
@@ -233,7 +233,7 @@ What each of these looks like to a conversation was observed, not only reasoned:
 ### What is built (2026-11-13)
 
 - **The transport**, in `Compze.Tessaging` beside the named-pipe transport, with no new package and no new
-  dependency: `TcpEndpointTransport(listenOn)` (public, `Compze.Tessaging.Transport.Tcp`), and behind it
+  dependency: `TcpEndpointTransport(listenAddress)` (public, `Compze.Tessaging.Transport.Tcp`), and behind it
   `TcpConnectionListener`, `TcpConnectionOpener`, `TcpConnection`, `TcpAddress` and the registrars.
 - **A frame is one write** (`ExchangeFraming`), for named pipes too, so that on a socket a frame is one send.
 - **Every connection, at both ends, has Nagle's algorithm off and TCP keepalive on** (`TcpConnection`): a

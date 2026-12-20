@@ -178,7 +178,7 @@ type has a bindable receiver, or a request/response type has exactly one live ro
 availability a send would not have to wait for, so the two mechanisms compose instead of overlapping.
 
 - **Awaited on types, never on peers** — deployment topology stays out of application code. The type sets
-  are `ReadinessTypes` reflection factories (`InAssemblyContaining`, `InNamespaceOf`), which admit only the
+  are `ReadinessTypes` reflection factories ((`FromAssemblyContaining`, `FromNamespaceOf`)), which admit only the
   remotable single-handler kinds; a set that is empty or would include anything else fails loud at
   composition. Tevents are excluded — multi-subscriber, no "available" concept, fully served by the
   queue/persist machinery above.

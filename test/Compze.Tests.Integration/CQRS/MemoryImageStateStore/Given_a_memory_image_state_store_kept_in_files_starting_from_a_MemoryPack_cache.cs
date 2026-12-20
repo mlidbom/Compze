@@ -60,10 +60,10 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       {
          if(_keepsVocabsWithTags)
             store.Taggregate(dependencies => new CachedVocabWithTags(dependencies))
-                 .StoreInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<CachedVocabWithTags>("vocab"));
+                 .StoreInJsonFiles(_folder, files => files.UseMemoryPackCache().UseFolder<CachedVocabWithTags>("vocab"));
          else
             store.Taggregate(dependencies => new CachedVocab(dependencies))
-                 .StoreInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<CachedVocab>("vocab"));
+                 .StoreInJsonFiles(_folder, files => files.UseMemoryPackCache().UseFolder<CachedVocab>("vocab"));
       });
       builder.Registrar.LocalTessagingEngine(_ => {});
       _store = builder.Build();
@@ -222,7 +222,7 @@ public class Given_a_memory_image_state_store_kept_in_files_starting_from_a_Memo
       [PCT] public void fails_naming_the_snapshot_type() =>
          Invoking(() => TestEnv.DIContainer.CreateTestingContainerBuilder()
                                .Registrar.MemoryImageStateStore(store => store.Taggregate(dependencies => new StoredVocab(dependencies))
-                                                                   .StoreInJsonFiles(_folder, files => files.StartingFromAMemoryPackCache().FolderOf<StoredVocab>("vocab"))))
+                                                                   .StoreInJsonFiles(_folder, files => files.UseMemoryPackCache().UseFolder<StoredVocab>("vocab"))))
            .Must().Throw<InvalidOperationException>()
            .Which.Message.Must().Contain(nameof(StoredVocabSnapshot));
    }

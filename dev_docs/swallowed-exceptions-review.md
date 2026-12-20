@@ -175,7 +175,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
   - a failure in `_administrationTevents.PublishTessageTryFailed`, which runs after the failed try was recorded,
     outside the try.
 - **What it hides:** the task never reaches `DoneWith`, so it stays in the coordinator's `_executing` set
-  (`Inbox.HandlerExecutionEngine.Coordinator.cs:391`). If it keeps its place in the order (`HandlingOrder.AsAdmitted`,
+  (`Inbox.HandlerExecutionEngine.Coordinator.cs:391`). If it keeps its place in the order (`HandlingOrder.Ordered`,
   the default ordering), `_aTessageKeepingItsPlaceExecutes` stays true, and `TryGetDispatchableTessage` never
   dispatches another in-order tessage. The endpoint keeps receiving and storing tessages, and handles none of them in
   order, ever. At stop, the drain times out and logs "a handler is likely hung".
@@ -476,8 +476,8 @@ So Magnus can see these were checked. Each either surfaces the failure or is fil
   - `Compze.Must`'s `MustActions`: catching the expected exception is the assertion.
 - **Converting a failure to its meaning, then surfacing it:** `DatabaseProcessLockSession`'s keepalive (any failure
   means the lock is presumed lost, and is reported: right; Tessaging's reaction to it is T1).
-- **The model fatal path:** `PreparedFileWrite.Commit` and `WriteTheJournalThenCarryItOut` (`Environment.FailFast` once
-  the journal is written), and `FilesAsADurableParticipant.SinglePhaseCommit` (aborts the transaction with the cause).
+- **The model fatal path:** `PreparedFileWrite.Commit` and `PreparedFileWrite.WriteAndApplyJournal` (`Environment.FailFast` once
+  the journal is written), and `DurableFileParticipant.SinglePhaseCommit` (aborts the transaction with the cause).
 - **The `System.Transactions` enlistment protocol:** `DatabaseTransactionAsTheDecision.SinglePhaseCommit`
   (`Aborted`/`InDoubt` with the cause), `VolatileTransactionParticipant.Prepare` (`ForceRollback` with the cause), and
   `DatabaseTransactionAsTheDecision.Dispose`, filtered by the connection's state (SQLite back in autocommit mode).
@@ -490,7 +490,7 @@ So Magnus can see these were checked. Each either surfaces the failure or is fil
   - DbPool: the MsSql and PgSql reset's pool clearing.
   - Logging: `LevelLoggerExtensions.ExecutionTime*`.
 - **Wrapped with context, then rethrown:** `TessagesInFlightTracker.AwaitNoTessagesInFlightAsync`,
-  `TaggregateFileStorage.Load` and `OpenTheLoadCache`, `TaggregateTableStorage.SnapshotIn`, `ExpressionUtil`,
+  `TaggregateFileStorage.Load` and `TaggregateFileStorage.OpenLoadCache`, `TaggregateTableStorage.SnapshotIn`, `ExpressionUtil`,
   `MatrixCombination.NameToEnum`, `TransactionScopeCE.CompleteAndDispose`, `IThreadGate`'s timeouts, and
   `CompzeMsSqlConnection.Open`, which turns `NotSupportedException` into `DurableResourceAlreadyInTheTransactionException`.
 - **Filtered by error code:**

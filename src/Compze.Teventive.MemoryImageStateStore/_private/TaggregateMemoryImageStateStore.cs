@@ -109,7 +109,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       State.Assert(!Committed.ThisThreadIsInAConsistentRead, () => "Only reads are allowed inside ConsistentRead.");
    }
 
-   public ChangesFoundInStorage LoadFromStorage(Action? changeTheStorageFirst = null)
+   public StorageChanges LoadFromStorage(Action? beforeLoad = null)
    {
       AssertCanChangeStore();
       State.Assert(Storage is not NoStorage,
@@ -117,7 +117,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
       State.Assert(!HasAmbientSession(), () => "A unit of work that has changed taggregates of the memory image state store can't reload it: the reload waits for every such unit of work to complete, this one included.");
       return _gate.WhileNoUnitOfWorkIsOpen(() =>
       {
-         changeTheStorageFirst?.Invoke();
+         beforeLoad?.Invoke();
          return _loadingMonitor.Locked(() =>
          {
             var before = _loadState != LoadState.NeverLoaded ? Committed.Instances : new Dictionary<EntityId, ITaggregate>();
@@ -125,7 +125,7 @@ sealed class TaggregateMemoryImageStateStore : ITaggregateStore, IMemoryImageSta
             var changed = stored.Where(it => before.TryGetValue(it.Id, out var held) && HoldsAnotherState(it, held)).Select(it => it.Id).ToList();
             var loadedIds = stored.Select(it => it.Id).ToHashSet();
             Install(stored);
-            return new ChangesFoundInStorage(added: [..loadedIds.Where(id => !before.ContainsKey(id))],
+            return new StorageChanges(added: [..loadedIds.Where(id => !before.ContainsKey(id))],
                                            changed: changed,
                                            removed: [..before.Keys.Where(id => !loadedIds.Contains(id))]);
          });

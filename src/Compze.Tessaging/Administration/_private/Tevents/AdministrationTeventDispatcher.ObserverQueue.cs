@@ -11,7 +11,7 @@ sealed partial class AdministrationTeventDispatcher
 {
    ///<summary>One observer's bounded queue: the tevents it observes, handed to it one at a time, in order, each in a fresh scope<br/>
    /// with no transaction. When the queue drops a tevent, the observer, if it observes<br/>
-   /// <see cref="IAdministrationTeventsMayHaveBeenMissed"/>, is told so before its next tevent.</summary>
+   /// <see cref="IAdministrationTeventsDropped"/>, is told so before its next tevent.</summary>
    sealed class ObserverQueue
    {
       readonly AdministrationTeventObserver _observer;
@@ -39,7 +39,7 @@ sealed partial class AdministrationTeventDispatcher
 
       async Task TellThatTeventsMayHaveBeenMissedAsync(DateTime readFromUtc)
       {
-         var mayHaveBeenMissed = new AdministrationTeventsMayHaveBeenMissed(_endpointId, readFromUtc);
+         var mayHaveBeenMissed = new AdministrationTeventsDropped(_endpointId, readFromUtc);
          if(Observes(mayHaveBeenMissed)) await ObserveAsync(mayHaveBeenMissed).caf();
       }
    }

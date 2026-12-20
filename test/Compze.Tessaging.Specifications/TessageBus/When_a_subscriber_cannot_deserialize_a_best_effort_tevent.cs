@@ -24,7 +24,7 @@ public class When_a_subscriber_cannot_deserialize_a_best_effort_tevent
       publisher.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(work =>
          work.Resolve<IUnitOfWorkTeventPublisher>().Publish(new TeventWhoseSetterFails()));
       //Awaited, so disposing the host doesn't throw it: the host's disposal throws only what went wrong besides, such as a stop that timed out.
-      var fault = await host.AwaitFatalStopOfAsync(subscriber, TimeSpan.FromSeconds(15));
+      var fault = await host.AwaitFatalStopAsync(subscriber, TimeSpan.FromSeconds(15));
       fault.ToString().Must().Contain(TeventWhoseSetterFails.Failure);
    }
 

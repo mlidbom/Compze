@@ -7,7 +7,7 @@ public interface IFailedTommandHandlingAttempt
 {
    TommandHandlingAttemptId Id { get; }
    int FailedHandlingAttempts { get; }
-   TimeSpan FailingTime { get; }
+   TimeSpan FailingDuration { get; }
    bool TimedOut { get; }
    HandlingFailure Failure { get; }
 }

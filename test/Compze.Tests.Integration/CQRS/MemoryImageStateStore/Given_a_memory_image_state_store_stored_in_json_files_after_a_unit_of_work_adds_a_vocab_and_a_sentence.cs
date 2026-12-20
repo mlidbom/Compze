@@ -37,9 +37,9 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
                                                  .Taggregate(dependencies => new StoredSentence(dependencies))
                                                  .StoreInJsonFiles(_folder, files =>
                                                   {
-                                                     if(onAFileSystemInMemory) files.OnAFileSystemInMemory();
-                                                     files.FolderOf<StoredVocab>("vocab")
-                                                          .FolderOf<StoredSentence>("sentences");
+                                                     if(onAFileSystemInMemory) files.UseInMemoryFileSystem();
+                                                     files.UseFolder<StoredVocab>("vocab")
+                                                          .UseFolder<StoredSentence>("sentences");
                                                   }));
       builder.Registrar.LocalTessagingEngine(_ => {});
       _registrar = builder.Registrar;
@@ -131,7 +131,7 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
    public class on_a_file_system_in_memory() : Given_a_memory_image_state_store_stored_in_json_files_after_a_unit_of_work_adds_a_vocab_and_a_sentence(onAFileSystemInMemory: true)
    {
-      IFileSystemInMemory FileSystem => _container.RootResolver.Resolve<IFileSystemInMemory>();
+      IInMemoryFileSystem FileSystem => _container.RootResolver.Resolve<IInMemoryFileSystem>();
 
       private protected override IReadOnlyList<string> FilesIn(string classFolder) =>
          [..FileSystem.Paths.Where(it => it.StartsWith(ClassFolder(classFolder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))];
@@ -246,9 +246,9 @@ public abstract class Given_a_memory_image_state_store_stored_in_json_files_afte
 
       public class when_FindTaggregate_is_asked_for_the_vocabs_path_and_for_it_in_upper_case : on_a_file_system_in_memory
       {
-         readonly TaggregateOfAFile _fromThePath;
-         readonly TaggregateOfAFile _fromThePathInUpperCase;
-         readonly TaggregateOfAFile _fromTheSentencesPath;
+         readonly TaggregateFileIdentity _fromThePath;
+         readonly TaggregateFileIdentity _fromThePathInUpperCase;
+         readonly TaggregateFileIdentity _fromTheSentencesPath;
 
          public when_FindTaggregate_is_asked_for_the_vocabs_path_and_for_it_in_upper_case()
          {

@@ -51,7 +51,7 @@ public interface ISerializationSamples
 
    ///<summary>Lists <paramref name="snapshot"/>, a snapshot of a <typeparamref name="TTaggregate"/>, as a memory image state store persists it,<br/>
    /// among the samples of the class it calls <paramref name="storedAs"/>: a name of the class's own that outlives renaming it, such as the<br/>
-   /// folder <c>TaggregateFilesBuilder.FolderOf</c> gives the class. Without a name, the samples are known by the class's<br/>
+   /// folder <c>TaggregateFilesBuilder.UseFolder</c> gives the class. Without a name, the samples are known by the class's<br/>
    /// <see cref="TypeId"/>: see <see cref="Snapshot{TTaggregate,TSnapshot}(TSnapshot)"/>.</summary>
    ///<remarks>The samples of a class are known by that name: they are read as the snapshot type the class has when they are read, whatever<br/>
    /// its type had when they were written.</remarks>

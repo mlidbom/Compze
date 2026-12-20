@@ -69,7 +69,7 @@ sealed class AttemptState(int number, Guid generation, Phase phase, int failedHa
    {
       public TommandHandlingAttemptId Id { get; } = id;
       public int FailedHandlingAttempts { get; } = state.FailedHandlingAttempts;
-      public TimeSpan FailingTime { get; } = state.FailingTime;
+      public TimeSpan FailingDuration { get; } = state.FailingTime;
       public bool TimedOut { get; } = state.LastFailureWasTimeout;
       public HandlingFailure Failure { get; } = state.LastFailure;
    }

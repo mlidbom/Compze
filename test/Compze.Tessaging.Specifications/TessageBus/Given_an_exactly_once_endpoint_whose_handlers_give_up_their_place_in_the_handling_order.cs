@@ -235,18 +235,18 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_give_up_thei
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
-         .ForTommand((StepGivingUpItsPlace step, IUnitOfWorkResolver _) => _specification.HandleAsync(step), HandlingOrder.None)
+         .ForTommand((StepGivingUpItsPlace step, IUnitOfWorkResolver _) => _specification.HandleAsync(step), HandlingOrder.Unordered)
          .ForTommand((StepKeepingItsPlace step, IUnitOfWorkResolver _) => _specification.HandleAsync(step));
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((TommandGivingUpItsPlace tommand, IUnitOfWorkResolver _) => _specification.HandleAsync(tommand), HandlingOrder.None);
+         .ForTommand((TommandGivingUpItsPlace tommand, IUnitOfWorkResolver _) => _specification.HandleAsync(tommand), HandlingOrder.Unordered);
 
       protected override void RegisterBestEffortTeventHandlers(IBestEffortTeventHandlerRegistrar handle) => handle
-         .ForTevent((IRemotableTevent _, IUnitOfWorkResolver _, CancellationToken _) => Task.CompletedTask, HandlingOrder.None);
+         .ForTevent((IRemotableTevent _, IUnitOfWorkResolver _, CancellationToken _) => Task.CompletedTask, HandlingOrder.Unordered);
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((IHandlingOrderTevent.WhoseHandlersAllGiveUpTheirPlace tevent, IUnitOfWorkResolver _) => _specification.HandleAsync(tevent), HandlingOrder.None)
-         .ForTevent((IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace tevent, IUnitOfWorkResolver _) => _specification.HandleAsync(tevent), HandlingOrder.None)
+         .ForTevent((IHandlingOrderTevent.WhoseHandlersAllGiveUpTheirPlace tevent, IUnitOfWorkResolver _) => _specification.HandleAsync(tevent), HandlingOrder.Unordered)
+         .ForTevent((IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace tevent, IUnitOfWorkResolver _) => _specification.HandleAsync(tevent), HandlingOrder.Unordered)
          .ForTevent((IHandlingOrderTevent.OneOfWhoseHandlersKeepsItsPlace _, IUnitOfWorkResolver _) => Task.CompletedTask);
    }
 }
