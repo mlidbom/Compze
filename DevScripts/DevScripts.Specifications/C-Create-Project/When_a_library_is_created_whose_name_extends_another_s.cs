@@ -86,6 +86,33 @@ public class When_a_library_is_created_whose_name_extends_another_s : DevScripts
                                                                              """    <Project Path="test/Compze.Library.Specifications/Compze.Library.Specifications.csproj" />"""));
    }
 
+   /// <summary>The repository has Compze.Tests.CodePolicies, whose code policies inspect the assemblies it loads.</summary>
+   public class and_the_repository_has_the_code_policies_sproj : When_a_library_is_created_whose_name_extends_another_s
+   {
+      const string CodePoliciesProjectFile = "test/Compze.Tests.CodePolicies/Compze.Tests.CodePolicies.csproj";
+
+      public and_the_repository_has_the_code_policies_sproj() => Given(repository =>
+      {
+         repository.AddSpecifications("Compze.Tests.CodePolicies");
+         repository.Commit("The code policies' sproj");
+      });
+
+      [XF] public void Compze_Tests_CodePolicies_does_not_reference_a_library() => TextOf(CodePoliciesProjectFile).Must().NotContain("Compze.Library.Testing");
+
+      [ChecksTheRepositoryAfterTheCommand]
+      public class and_its_name_is_that_of_a_specifications_sproj : and_the_repository_has_the_code_policies_sproj
+      {
+         protected override string CommandLine => "C-Create-Project -ProjectName Compze.Library.Specifications";
+
+         [XF] public void Compze_Tests_CodePolicies_references_it() =>
+            TextOf(CodePoliciesProjectFile).Must().Contain("""<ProjectReference Include="..\Compze.Library.Specifications\Compze.Library.Specifications.csproj" />""");
+
+         [XF] public void the_solution_builds_with_the_reference() => Outcome.Build.Must().Satisfy(it => it.ExitCode == 0);
+
+         [XF] public void C_FlexRef_Sync_finds_nothing_left_to_change_after_it() => Outcome.FlexRefSyncAfterIt.Must().Satisfy(it => it is { Run.ExitCode: 0, ChangedFiles.Count: 0 });
+      }
+   }
+
    /// <summary>Its name, Compze.Unrelated, shares only its first part, Compze, with the name of any other sproj.</summary>
    public class and_no_sproj_shares_more_than_the_first_part_of_its_name : When_a_library_is_created_whose_name_extends_another_s
    {

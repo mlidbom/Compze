@@ -12,6 +12,8 @@ function C-Create-Project {
     - Adds it to every .slnx that holds its neighbour, the project whose name shares the most leading parts with its
       name, in the neighbour's solution folder: Compze.Teventive.MemoryImageStateStore.MemoryPack goes beside
       Compze.Teventive.MemoryImageStateStore. A project no solution holds is restored as a NuGet package, which a new one has not.
+    - Adds a test project as a project reference of Compze.Tests.CodePolicies, whose code policies inspect only the
+      assemblies it loads: its AssemblyScanCoveragePolicy fails for a test project it doesn't reference
     - Runs C-FlexRef-Sync, so FlexRef's properties, conditions and NCrunch solutions include the new project
     
     Test projects are detected by name: contains ".Tests." or ends with ".Tests", "Specifications" (which covers ".Specifications" and ".InternalSpecifications")
@@ -86,6 +88,12 @@ function C-Create-Project {
     # Step 4: Add the project beside its neighbour in every solution that holds it
     Add-ProjectBesideItsNeighbour -ProjectName $ProjectName -ProjectPath ([System.IO.Path]::GetRelativePath($script:CompzeRoot, $csprojPath))
 
-    # Step 5: Sync FlexRef, which the new project's references and the solutions' NCrunch files need
+    # Step 5: Have the code policies scan a test project's assembly
+    $codePoliciesProject = Join-Path $script:CompzeRoot "test" "Compze.Tests.CodePolicies" "Compze.Tests.CodePolicies.csproj"
+    if ($isTest -and (Test-Path $codePoliciesProject)) {
+        Add-ProjectReference -CsprojPath $codePoliciesProject -ReferencePath "..\$ProjectName\$ProjectName.csproj"
+    }
+
+    # Step 6: Sync FlexRef, which the new project's references and the solutions' NCrunch files need
     C-FlexRef-Sync | Out-Null
 }
