@@ -291,7 +291,8 @@ follows with a package upgrade that moves its callers. Nothing in another fproj 
 | 2, Compze.Infrastructure's stored JSON and serialized data migrations | [Public renames, sibling group 2: Compze.Infrastructure's stored JSON and serialized data migrations](cloyt:topic?id=f4c1a70253234ceaadba7ac86b8267cc) | Decided 2026-12-20: "go", the table below. infra-head makes it together with sibling group 3, as one breaking release of its packages after the lock renames. Compze follows, and Cloyt, which uses both values of `TestDatabaseSchemas` in five files |
 | 3, Compze.Infrastructure's unit of work participation | [Public renames, sibling group 3: Compze.Infrastructure's unit of work participation](cloyt:topic?id=c9837c863ba046aeb8311c5147451aca) | Decided 2026-12-20: "go", the table below. infra-head makes it in one change with sibling group 2. Compze follows: Compze.Tessaging calls three of the four in 12 places, Compze.Teventive the fourth in 2 |
 | 4, Compze.TypeIdentifiers' mapper attribute and interner | [Public renames, sibling group 4: Compze.TypeIdentifiers' mapper attribute and interner](cloyt:topic?id=ca991c8ecc5b4208b4576f44b3f1179d) | Decided 2026-12-20: "go", the table below. ti-head makes it and releases the four together as one breaking release, with a trial pack first. Compze follows in Compze.DocumentDb, two specification classes and the AccountManagement sample |
-| 5, Compze.Threading's locks, awaitables and exceptions | [Public renames, sibling group 5: Compze.Threading's locks, awaitables and exceptions](cloyt:topic?id=44457789af13411f9c47533fcaf47817) | Put to Magnus 2026-12-20, 9 rows |
+| 5, Compze.Threading's locks, awaitables and exceptions | [Public renames, sibling group 5: Compze.Threading's locks, awaitables and exceptions](cloyt:topic?id=44457789af13411f9c47533fcaf47817) | Decided 2026-12-20: "go", the table below. threading-head makes it and releases Compze.Threading, Compze.Threading.Interprocess and Compze.Threading.Testing. Compze follows in the 13 files that use these snames |
+| 6, Compze.DependencyInjection's registration chain | [Public renames, sibling group 6: Compze.DependencyInjection's registration chain](cloyt:topic?id=63ace58ee3fd4257bbb3d0fb541c4a1b) | Put to Magnus 2026-12-20, 8 rows |
 
 Sibling group 1, as decided:
 
@@ -367,6 +368,25 @@ Sibling group 4, as decided:
   `ITypeIdInternerPersistence.MutateUnderWriteLock`, `TypeIdInterner.For(persistence, typeMap)`,
   `TypeMappingRegistrar.RequireMappedTypesFromAssemblyContaining<T>()` and
   `TypeMapBuilder.UseStableNameStrategyForAssemblyContaining<T>()`.
+
+Sibling group 5, as decided:
+
+| Today | After |
+|---|---|
+| `IProcessLock.LastHoldersDescription()` | `FindLastHolderDescription()` |
+| `IProcessLockFamily.LockNamed(lockName)` | `CreateLock(lockName)`: in a lock library "get the lock" reads as acquiring it |
+| `ILockInternals.SetTimeToWaitForStackTrace(timeToWaitForStackTrace)` | `SetStackTraceFetchTimeout(timeout)`, unless threading-head makes `ILockInternals` internal |
+| `TaskAwaitableResumingOnTheThreadPool` and `ValueTaskAwaitableResumingOnTheThreadPool`, each with its `<TResult>` form, `AsyncDisposableResumingOnTheThreadPool`, `AsyncEnumerableResumingOnTheThreadPool<T>` and `AsyncEnumeratorResumingOnTheThreadPool<T>` | `ThreadPoolResumingTaskAwaitable`, `ThreadPoolResumingValueTaskAwaitable`, `ThreadPoolResumingAsyncDisposable`, `ThreadPoolResumingAsyncEnumerable<T>` and `ThreadPoolResumingAsyncEnumerator<T>`: modifier first, as .NET's `ConfiguredTaskAwaitable` |
+| `IMutex.Global` and `Local`, `IAwaitableMutex.Global`, `IProcessShared.Global` and `Local`, `IAwaitableProcessShared.Global` | `NewGlobal` and `NewLocal` |
+| `TakeLockTimeoutException` | `LockTimeoutException` |
+| `AwaitingConditionTimeoutException` | `ConditionWaitTimeoutException` |
+| `TestingTaskRunner.WithTimeout(timeout)` | `Create(timeout)`, a factory on a class |
+| `IAwaitableMonitor.WithDefaultTimeout()` | Removed: the same as `IAwaitableMonitor.New()` |
+
+- **Stay:** the `…When` family, such as `ReadWhen`, `UpdateWhen` and `TakeReadLockWhen`, where "when" is a condition as
+  "while" in LINQ's `TakeWhile`; `RunOnce` with `RunIfFirstCall` and `IsFirstCall`; the members of `IThreadGate`;
+  `IGatedCodeSection.LetOneThreadEnterAndReachExit`; `ICriticalSection.Locked(…)` and `IShared<T>.Locked(…)`;
+  `LazyBX.ValueIfCreated`, `IProcessLockHold` and `caf()`.
 
 The list of candidates was read from the packages of the morning of 2026-12-20. Each group's table is read again from
 its fproj's main before it is posted.
