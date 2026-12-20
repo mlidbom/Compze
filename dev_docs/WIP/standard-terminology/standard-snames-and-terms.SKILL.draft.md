@@ -50,6 +50,22 @@ stays as it is. Every pair below is from Compze or Cloyt: the "before" was in th
 | `Coordinator.Line`, `Coordinator.WorkAwaitingItsTime` | `ReadyQueue`, `DelayedWorkQueue` |
 | `Why` | `Reason` |
 
+## A sname that looks conventional and tells less
+
+The new sname tells someone who has never used the thing at least as much as the old one did. Shorter is no reason.
+
+| Before | First choice, turned down | After |
+|---|---|---|
+| `Aigents.ChangesSubscribedTo` | `Aigents.Subscriptions` | `Aigents.ChangeSubscriptions` |
+| `Ui.GoingBackAndForward` | `Ui.Navigation` | `Ui.HistoryNavigation` |
+| `Records.InTheMemoryImage` | `Records.Storage` | `Records.MemoryImageStorage` |
+| `Ui.Hub` | `Ui.Client` | `Ui.TapiClient` |
+| `src/HostingAnInstallation` | `src/Hosting` | `src/InstallationHosting` |
+| `SpecificationRunner.WatchingClasses` | `Monitoring` | `ClassWatching`, since its type is `WatchedSpecificationRun` |
+| `aigents what-ending-would-lose` | `aigents preview-end` | `aigents show-end-losses`, after `ClaudeCodeEndLosses` |
+| `Cloyt.ClaudesSetupForCodex.csproj` | `Cloyt.CodexSetup.csproj` | kept: its types and its program say `ClaudesSetupForCodex` |
+| `rehearse-a-publish-over-the-published-build` | `rehearse-publish-upgrade` | kept. The user: "rehearse what? If you had not told me I would have had no clue whatsoever what those commands where for" |
+
 ## Standard terms, in snames, comments, messages and documents
 
 | What happens | The term | Not |
@@ -95,6 +111,14 @@ In a sentence:
 - **An article, a possessive or a clause in a sname:** `ITypeMap.TypesMappedToAGuidOfTheirOwn`. The user: "OfTheirOwn
   makes my head explode." Of `IStoredJson.WhatTheRewriteLost`: "reading that sure is a What-the-F moment."
 - **A sname that needs its doc comment to be understood.**
+- **A second word for what the types already say:** "monitoring" beside `WatchedSpecificationRun`, "end previews" beside
+  `ClaudeCodeEndLosses`.
+- **A suffix made up to get past a collision,** or a namespace named for the kind of its types, such as `…Operations`,
+  where the domain has a word.
+- **A coined word in prose for something that has a sname:** "pin" for a `JsonPropertyName` attribute. The user: "Please
+  stop using the name pin. Use the actual property name. Not some made up term that you came up with."
+- **A message that calls an argument something else than its sname:** "A topic needs a title" while the parameter was
+  `line`.
 
 ## What stays
 
@@ -114,3 +138,4 @@ In a sentence:
 - **New snames are spelled in American English.**
 - **A rename never changes what is stored or sent:** a SQL column, a JSON key, an enum member stored as text, a file's
   name. The stored spelling is a literal: `public const string Id = "Id"; //Not nameof so that code refactoring does not break storage`.
+  Nor a literal that is compared with what an installed build wrote, such as a type's stored name in a SQL `LIKE`.
