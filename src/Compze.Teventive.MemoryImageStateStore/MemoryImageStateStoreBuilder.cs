@@ -332,7 +332,7 @@ public sealed class MemoryImageStateStoreBuilder
    void AssertCacheSupportsSnapshotTypes(ILoadCacheFormat? cache)
    {
       if(cache == null) return;
-      foreach(var snapshotType in _snapshotTypes.Values) cache.AssertCanHold(snapshotType);
+      foreach(var snapshotType in _snapshotTypes.Values) cache.AssertSupportsSnapshotType(snapshotType);
    }
 
    ///<summary>The store, persisting the classes declared, and building their instances through <paramref name="instantiator"/>.</summary>

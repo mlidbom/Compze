@@ -34,12 +34,12 @@ sealed class RowLoadCache
    ///<summary>What the cache holds of the rows of the class whose TypeId is <paramref name="typeId"/>, as the rows hold it, whose snapshots are of<br/>
    /// <paramref name="snapshotType"/>, its parts read on <paramref name="threads"/>: nothing before its first write. Whatever fails is rethrown<br/>
    /// naming the file, and saying to delete it.</summary>
-   internal CachedSnapshotsOfAClass LoadClassSnapshots(string typeId, Type snapshotType, LoadingThreads threads)
+   internal CachedClassSnapshots LoadClassSnapshots(string typeId, Type snapshotType, LoadingThreads threads)
    {
       var file = GetFilePath(typeId);
       try
       {
-         return CachedSnapshotsOfAClass.In(File.Exists(file) ? File.ReadAllBytes(file) : null, Format, snapshotType, threads);
+         return CachedClassSnapshots.FromContent(File.Exists(file) ? File.ReadAllBytes(file) : null, Format, snapshotType, threads);
       }
       catch(Exception exception)
       {

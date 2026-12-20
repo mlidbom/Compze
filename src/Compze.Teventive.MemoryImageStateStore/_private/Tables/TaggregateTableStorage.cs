@@ -86,20 +86,20 @@ sealed class TaggregateTableStorage : ITransactionalTaggregateStorage
                                                                               load => load());
       var loadedByClass = loaded.ToLookup(it => it.TypeId);
       foreach(var typeId in _classTypeIds.All)
-         if(cached[typeId].ContentAfter([..loadedByClass[typeId]], it => it.IsFromLoadCache, it => it.CachedSnapshot) is {} content)
+         if(cached[typeId].GetUpdatedContent([..loadedByClass[typeId]], it => it.IsFromLoadCache, it => it.CachedSnapshot) is {} content)
             loadCache.Write(typeId, content);
       return [..loaded.Select(it => it.Snapshot)];
    }
 
    ///<summary>Lists every row, then submits each row for loading: from the snapshot <paramref name="cached"/> holds of it, where it holds it with the<br/>
    /// row's hash, and else of the row as it is read. With one query of every row when the cache holds none of them.</summary>
-   void ListAndRead(IReadOnlyDictionary<string, CachedSnapshotsOfAClass> cached, Action<Func<LoadedRow>> submitRowLoad)
+   void ListAndRead(IReadOnlyDictionary<string, CachedClassSnapshots> cached, Action<Func<LoadedRow>> submitRowLoad)
    {
       var listed = _sqlLayer.ListAll(_classTypeIds.All);
       var toRead = new List<EntityId>();
       foreach(var row in listed)
       {
-         if(cached[row.TypeId].SnapshotOf(RowLoadCache.GetKey(row.Id), row.SnapshotHash.ToLoadCacheStamp()) is {} snapshot)
+         if(cached[row.TypeId].FindSnapshot(RowLoadCache.GetKey(row.Id), row.SnapshotHash.ToLoadCacheStamp()) is {} snapshot)
             submitRowLoad(() => RestoreCachedRow(row, snapshot));
          else
             toRead.Add(row.Id);

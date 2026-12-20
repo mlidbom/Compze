@@ -116,18 +116,18 @@ sealed class TaggregateFileStorage : ITaggregateStorage
       var cacheFile = GetLoadCachePath(files);
       if(discardLoadCache) FileOperationRetry.RetryOnFileContention(() => _files.Delete(cacheFile));
       var cached = OpenLoadCache(cacheFile, taggregateClass);
-      var loaded = _loadingThreads.Map(listed, LoadingThreads.TaggregatesPerBatch, file => Load(taggregateClass, file, cached.SnapshotOf(file.RelativePath, FileStamp.FromFile(file).ToLoadCacheStamp()), previousFiles));
-      if(cached.ContentAfter(loaded, it => it.IsFromLoadCache, it => it.CachedSnapshot) is {} content) WriteAtomically(cacheFile, content);
+      var loaded = _loadingThreads.Map(listed, LoadingThreads.TaggregatesPerBatch, file => Load(taggregateClass, file, cached.FindSnapshot(file.RelativePath, FileStamp.FromFile(file).ToLoadCacheStamp()), previousFiles));
+      if(cached.GetUpdatedContent(loaded, it => it.IsFromLoadCache, it => it.CachedSnapshot) is {} content) WriteAtomically(cacheFile, content);
       return loaded;
    }
 
    ///<summary>What the load cache holds of <paramref name="taggregateClass"/>, its parts read on the loading threads. Whatever fails is<br/>
    /// rethrown naming <paramref name="cacheFile"/>, and saying to delete it.</summary>
-   CachedSnapshotsOfAClass OpenLoadCache(string cacheFile, SnapshotableTaggregateClass taggregateClass)
+   CachedClassSnapshots OpenLoadCache(string cacheFile, SnapshotableTaggregateClass taggregateClass)
    {
       try
       {
-         return CachedSnapshotsOfAClass.In(_files.FileExists(cacheFile) ? _files.ReadAllBytes(cacheFile) : null, _loadCache!, taggregateClass.SnapshotType, _loadingThreads);
+         return CachedClassSnapshots.FromContent(_files.FileExists(cacheFile) ? _files.ReadAllBytes(cacheFile) : null, _loadCache!, taggregateClass.SnapshotType, _loadingThreads);
       }
       catch(Exception exception)
       {

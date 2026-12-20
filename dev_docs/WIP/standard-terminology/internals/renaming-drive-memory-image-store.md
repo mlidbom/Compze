@@ -58,3 +58,10 @@ The store persists taggregates. Its storage is in files or in the domain databas
   The **pending batches** queue contains only unassigned work.
 - On reload, **extract keys** and **build the lookup by key** before installing replacement indexes.
   On commit, **prepare index changes** and **install the commit** with those changes.
+
+## Load cache and MemoryPack
+
+`Storage.CachedSnapshotsOfAClass` becomes `Storage.CachedClassSnapshots`. A load looks up each **cached snapshot**
+by key and stamp. The **load cache format** reads parts, deserializes snapshots and assembles the cache from
+serialized parts. The **snapshot type fingerprint** identifies the field layout, including inherited instance fields
+in base-first order. The serialized types `_private.CachedListing` and `_private.LoadCacheHeader` are unchanged.
