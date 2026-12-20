@@ -169,7 +169,7 @@ function C-Merge-Project {
 
     # Step 5: Give the target the merged project's own references and grants. The target's grant to the merged project goes:
     # the code that used its internals is the target's own now.
-    Copy-ReferencesToTheProjectItIsMergedInto -CsprojPath $projectCsprojPath -TargetCsprojPath $targetProjectFile.FullName -TargetProjectName $targetProjectName
+    Copy-ReferencesToMergeTarget -CsprojPath $projectCsprojPath -TargetCsprojPath $targetProjectFile.FullName -TargetProjectName $targetProjectName
     Remove-InternalsVisibleToGrant -CsprojPath $targetProjectFile.FullName -To $Project
 
     # Step 6: Move its files, then delete what is left of the project but the documents that are the caller's to place
@@ -278,7 +278,7 @@ function Remove-InternalsVisibleToGrant {
     Save-XmlWithThreeSpacesIndentation -Xml $xml -Path $CsprojPath
 }
 
-function Copy-ReferencesToTheProjectItIsMergedInto {
+function Copy-ReferencesToMergeTarget {
     # The merged project's code needs what it referenced: its project references, other than to the target, which
     # C-FlexRef-Sync then pairs; its package references outside the FlexRef pairs, such as MemoryPack; and its grants
     # of access to its internals, which its code moves into the target with.
@@ -312,7 +312,7 @@ function Copy-ReferencesToTheProjectItIsMergedInto {
         if ($targetXml.SelectSingleNode("//PackageReference[@Include='$packageId']")) {
             continue
         }
-        Add-ToAnUnconditionalItemGroupHolding -Xml $targetXml -ElementName "PackageReference" -Element $targetXml.ImportNode($packageReference, $true)
+        Add-UnconditionalProjectItem -Xml $targetXml -ElementName "PackageReference" -Element $targetXml.ImportNode($packageReference, $true)
         $targetChanged = $true
     }
 
@@ -321,7 +321,7 @@ function Copy-ReferencesToTheProjectItIsMergedInto {
         if ($grantee -eq $TargetProjectName -or $targetXml.SelectSingleNode("//InternalsVisibleTo[@Include='$grantee']")) {
             continue
         }
-        Add-ToAnUnconditionalItemGroupHolding -Xml $targetXml -ElementName "InternalsVisibleTo" -Element $targetXml.ImportNode($grant, $true)
+        Add-UnconditionalProjectItem -Xml $targetXml -ElementName "InternalsVisibleTo" -Element $targetXml.ImportNode($grant, $true)
         $targetChanged = $true
     }
 
@@ -330,7 +330,7 @@ function Copy-ReferencesToTheProjectItIsMergedInto {
     }
 }
 
-function Add-ToAnUnconditionalItemGroupHolding {
+function Add-UnconditionalProjectItem {
     param([xml]$Xml, [string]$ElementName, [System.Xml.XmlNode]$Element)
 
     $itemGroup = $Xml.SelectSingleNode("//ItemGroup[not(@Condition) and $ElementName]")

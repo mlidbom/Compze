@@ -93,7 +93,7 @@ function C-Compare-PublicApi {
 
     $ErrorActionPreference = 'Stop'
 
-    function TypeChangeLines($changes) {
+    function Format-TypeChanges($changes) {
         if ($changes.Declaration) {
             "- changed: ``$($changes.Declaration.Before.Declaration)``"
             "  to: ``$($changes.Declaration.Now.Declaration)``"
@@ -107,7 +107,7 @@ function C-Compare-PublicApi {
         }
     }
 
-    function Report($comparison) {
+    function Format-PublicApiComparison($comparison) {
         $report = [System.Collections.Generic.List[string]]::new()
         $report.Add("# Public API changes: $($comparison.Description)")
         $report.Add('')
@@ -148,7 +148,7 @@ function C-Compare-PublicApi {
             if ($project.Moves.Count -gt 0) {
                 $report.Add(''); $report.Add('### Moved and renamed types')
                 foreach ($move in $project.Moves) {
-                    $lines = @(TypeChangeLines $move.Changes)
+                    $lines = @(Format-TypeChanges $move.Changes)
                     $fromProject = if ($move.Base.Assembly -ne $project.Project) { "From the project $($move.Base.Assembly). " } else { '' }
                     $nothingElse = if ($lines.Count -eq 0) { ' Nothing else changed.' } else { '' }
                     $report.Add('')
@@ -164,7 +164,7 @@ function C-Compare-PublicApi {
                     $report.Add('')
                     $report.Add("#### ``$($changed.Type.FullName)``")
                     $report.Add('')
-                    $report.AddRange([string[]]@(TypeChangeLines $changed.Changes))
+                    $report.AddRange([string[]]@(Format-TypeChanges $changed.Changes))
                 }
             }
         }
@@ -187,6 +187,6 @@ function C-Compare-PublicApi {
         return
     }
 
-    $report = Report $comparison
+    $report = Format-PublicApiComparison $comparison
     if ($OutFile) { $report | Set-Content -Encoding utf8 $OutFile } else { $report }
 }

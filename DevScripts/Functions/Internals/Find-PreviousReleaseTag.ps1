@@ -1,5 +1,5 @@
 # NOTE: Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.
-function Get-LastReleaseTagBefore {
+function Find-PreviousReleaseTag {
     <#
     .SYNOPSIS
     A package's last release before a commit: the release tag, <PackageId>/v<Version>, of the release that the commit comes after

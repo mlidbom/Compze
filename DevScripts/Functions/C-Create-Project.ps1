@@ -86,7 +86,7 @@ function C-Create-Project {
     Set-Content -Path $csprojPath -Value $csprojContent -NoNewline -Encoding UTF8
     
     # Step 4: Add the project beside its neighbour in every solution that holds it
-    Add-ProjectBesideItsNeighbour -ProjectName $ProjectName -ProjectPath ([System.IO.Path]::GetRelativePath($script:CompzeRoot, $csprojPath))
+    Add-ProjectBesideNeighbor -ProjectName $ProjectName -ProjectPath ([System.IO.Path]::GetRelativePath($script:CompzeRoot, $csprojPath))
 
     # Step 5: Have the code policies scan a test project's assembly
     $codePoliciesProject = Join-Path $script:CompzeRoot "test" "Compze.Tests.CodePolicies" "Compze.Tests.CodePolicies.csproj"

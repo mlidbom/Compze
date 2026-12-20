@@ -1,5 +1,5 @@
 # NOTE: Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.
-function Ensure-ProjectIsInSolution {
+function Ensure-SolutionProject {
     <#
     .SYNOPSIS
     Ensures a project exists in the solution file

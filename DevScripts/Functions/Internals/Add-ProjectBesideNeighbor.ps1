@@ -1,6 +1,6 @@
 # NOTE: Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.
 
-function Add-ProjectBesideItsNeighbour {
+function Add-ProjectBesideNeighbor {
     <#
     .SYNOPSIS
     Adds a project to every solution that holds its neighbour, in the neighbour's solution folder
@@ -33,20 +33,20 @@ function Add-ProjectBesideItsNeighbour {
     )
 
     $ProjectPath = $ProjectPath -replace '\\', '/'
-    $neighbour = Find-NeighbourProject -ProjectName $ProjectName -ProjectPath $ProjectPath
+    $neighbour = Find-NeighborProject -ProjectName $ProjectName -ProjectPath $ProjectPath
 
     if (-not $neighbour) {
-        Ensure-ProjectIsInSolution -ProjectName $ProjectName -SolutionPath $script:CompzeSolutionPath
+        Ensure-SolutionProject -ProjectName $ProjectName -SolutionPath $script:CompzeSolutionPath
         Write-Warning "No project shares more than the first part of $ProjectName's name, so it was added at the root of Compze.AllProjects.slnx. Move it into its solution folder, and into the other solutions it belongs in."
         return
     }
 
     foreach ($solution in Get-ChildItem -Path $script:CompzeRoot -Filter "*.slnx" -File) {
-        Add-ProjectAfterNeighbourInSolution -SolutionPath $solution.FullName -ProjectPath $ProjectPath -NeighbourPath $neighbour
+        Add-ProjectAfterSolutionNeighbor -SolutionPath $solution.FullName -ProjectPath $ProjectPath -NeighbourPath $neighbour
     }
 }
 
-function Find-NeighbourProject {
+function Find-NeighborProject {
     <#
     .SYNOPSIS
     The path, as Compze.AllProjects.slnx writes it, of the project that shares the most leading name segments with ProjectName
@@ -88,7 +88,7 @@ function Test-IsTestProjectName {
     return ($ProjectName -match '\.Tests\.' -or $ProjectName -match '\.Tests$' -or $ProjectName -match 'Specifications$')
 }
 
-function Add-ProjectAfterNeighbourInSolution {
+function Add-ProjectAfterSolutionNeighbor {
     <#
     .SYNOPSIS
     Writes the project's line after the neighbour's in one solution, if the solution holds the neighbour and not yet the project

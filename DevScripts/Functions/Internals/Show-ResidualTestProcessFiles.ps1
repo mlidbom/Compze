@@ -1,4 +1,4 @@
-function Show-FilesTestProcessesLeftBehind {
+function Show-ResidualTestProcessFiles {
     <#
     .SYNOPSIS
     Shows, for each test assembly whose test process exited leaving files of Compze's testing code behind, what it left

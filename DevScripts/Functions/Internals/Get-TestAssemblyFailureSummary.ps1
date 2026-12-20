@@ -1,4 +1,4 @@
-function Get-FailuresWithNoFailedTestDescription {
+function Get-TestAssemblyFailureSummary {
     <#
     .SYNOPSIS
     Describes how test assembly runs failed without a failed test, for the end of C-Test's failure message

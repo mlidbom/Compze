@@ -1,11 +1,11 @@
 # NOTE: Scripts that make changes should NOT log everything they do. They should only write output if something goes wrong.
-function Update-TestAssembliesThatPassedRecord {
+function Update-PassedTestAssemblyRecord {
     <#
     .SYNOPSIS
     Records each test assembly that passed with the hashes of its inputs as they are now, and forgets each that failed
 
     .DESCRIPTION
-    C-Test skips a test assembly whose inputs hash the same as when it passed (Compare-TestAssembliesWithTheirLastPass). A
+    C-Test skips a test assembly whose inputs hash the same as when it passed (Compare-TestAssemblyInputsSinceLastPass). A
     failure with the same inputs disproves the pass, so a test assembly that failed is forgotten until it passes again.
     The record is $script:TestAssembliesThatPassedRecordPath, stored by Internals/PassedTestAssemblyRecord.cs.
 

@@ -1,4 +1,4 @@
-function Get-EveryProjectsWarningsReport {
+function Get-SolutionWarningsReport {
     <#
     .SYNOPSIS
     What C-Build says after a build of how many projects it compiled, and of the warnings in every project, compiled or not
@@ -6,7 +6,7 @@ function Get-EveryProjectsWarningsReport {
     .DESCRIPTION
     MSBuild reports a project's warnings only in a build that compiles it: after an up-to-date build it says "0 Warning(s)"
     whatever the code holds. So the report adds, for each project the build didn't compile, the warnings its last compile
-    reported, from the error log the compiler wrote beside its assembly (Get-LastCompileOfEachProject), and counts them with
+    reported, from the error log the compiler wrote beside its assembly (Get-LatestProjectCompilations), and counts them with
     those the build reported. A project whose last compile's warnings are unknown is named, with why, and the count says
     which projects it covers.
 
@@ -30,14 +30,14 @@ function Get-EveryProjectsWarningsReport {
     )
 
     function Format-Count([int]$Count, [string]$Noun) { if ($Count -eq 1) { "1 $Noun" } else { "$Count $($Noun)s" } }
-    function Test-CompiledByTheBuild($LastCompile) { $null -ne $LastCompile.CompiledAtUtc -and $LastCompile.CompiledAtUtc -ge $BuildStartedAtUtc }
+    function Test-CurrentBuildCompilation($LastCompile) { $null -ne $LastCompile.CompiledAtUtc -and $LastCompile.CompiledAtUtc -ge $BuildStartedAtUtc }
     # Once each: MSBuild may report a warning more than once, such as a NuGet warning in the restore and again in the build
-    function Read-WarningsTheBuildReported { Get-Content -LiteralPath $WarningsTheBuildReportedLog | Where-Object { $_ -match ': warning ' } | Select-Object -Unique }
+    function Read-BuildWarnings { Get-Content -LiteralPath $WarningsTheBuildReportedLog | Where-Object { $_ -match ': warning ' } | Select-Object -Unique }
 
-    $warningsTheBuildReported = @(Read-WarningsTheBuildReported)
-    $lastCompiles = @(Get-LastCompileOfEachProject -SolutionPath $SolutionPath)
-    $compiledByTheBuild = @($lastCompiles | Where-Object { Test-CompiledByTheBuild $_ })
-    $compiledEarlier = @($lastCompiles | Where-Object { -not (Test-CompiledByTheBuild $_) })
+    $warningsTheBuildReported = @(Read-BuildWarnings)
+    $lastCompiles = @(Get-LatestProjectCompilations -SolutionPath $SolutionPath)
+    $compiledByTheBuild = @($lastCompiles | Where-Object { Test-CurrentBuildCompilation $_ })
+    $compiledEarlier = @($lastCompiles | Where-Object { -not (Test-CurrentBuildCompilation $_) })
     $compiledEarlierWithKnownWarnings = @($compiledEarlier | Where-Object { $null -ne $_.Warnings })
     $compiledEarlierWithUnknownWarnings = @($compiledEarlier | Where-Object { $null -eq $_.Warnings })
     $warningsOfEarlierCompiles = @($compiledEarlierWithKnownWarnings | ForEach-Object { $_.Warnings })

@@ -138,7 +138,7 @@ function C-Build {
             return
         }
 
-        Get-EveryProjectsWarningsReport -SolutionPath $script:CompzeSolutionPath -BuildStartedAtUtc $buildStartedAtUtc -WarningsTheBuildReportedLog $warningsTheBuildReportedLog
+        Get-SolutionWarningsReport -SolutionPath $script:CompzeSolutionPath -BuildStartedAtUtc $buildStartedAtUtc -WarningsTheBuildReportedLog $warningsTheBuildReportedLog
 
         # Set success exit code
         $global:LASTEXITCODE = 0

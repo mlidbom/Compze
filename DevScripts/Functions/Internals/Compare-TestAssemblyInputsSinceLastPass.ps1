@@ -1,4 +1,4 @@
-function Compare-TestAssembliesWithTheirLastPass {
+function Compare-TestAssemblyInputsSinceLastPass {
     <#
     .SYNOPSIS
     Compares each test assembly that C-Test has recorded as passed with what it was when it passed: unchanged, C-Test skips it

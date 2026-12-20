@@ -1,4 +1,4 @@
-function Get-TestProjectsAFilterCanMatch {
+function Get-TestProjectSelection {
     <#
     .SYNOPSIS
     The projects of the solution that can hold a test a dotnet test filter matches: under -Filter, C-Test runs those alone

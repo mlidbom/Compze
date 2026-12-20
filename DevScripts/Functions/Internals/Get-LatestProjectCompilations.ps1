@@ -1,4 +1,4 @@
-function Get-LastCompileOfEachProject {
+function Get-LatestProjectCompilations {
     <#
     .SYNOPSIS
     The last compile of each project a solution builds: when it wrote the project's assembly, and the warnings it reported
@@ -29,7 +29,7 @@ function Get-LastCompileOfEachProject {
     [CmdletBinding()]
     param([Parameter(Mandatory)][string]$SolutionPath)
 
-    function Get-ProjectFilesTheSolutionBuilds {
+    function Get-BuildEnabledProjectFiles {
         $solutionFolder = Split-Path -Parent $SolutionPath
         ([xml](Get-Content -Raw -LiteralPath $SolutionPath)).SelectNodes('//Project') |
             Where-Object { $null -eq $_.SelectSingleNode("Build[@Project='false']") } |
@@ -52,10 +52,10 @@ function Get-LastCompileOfEachProject {
         $results = (Get-Content -Raw -LiteralPath $ErrorLog | ConvertFrom-Json).runs[0].results
         $results |
             Where-Object { $_.level -eq 'warning' -and -not $_.suppressionStates } |
-            ForEach-Object { Format-AsMSBuildWritesAWarning -Result $_ -ProjectFile $ProjectFile }
+            ForEach-Object { Format-MSBuildWarning -Result $_ -ProjectFile $ProjectFile }
     }
 
-    function Format-AsMSBuildWritesAWarning($Result, [string]$ProjectFile) {
+    function Format-MSBuildWarning($Result, [string]$ProjectFile) {
         $where = 'CSC '
         if ($Result.locations) {
             $resultFile = $Result.locations[0].resultFile
@@ -73,7 +73,7 @@ function Get-LastCompileOfEachProject {
         }
     }
 
-    foreach ($projectFile in (Get-ProjectFilesTheSolutionBuilds)) {
+    foreach ($projectFile in (Get-BuildEnabledProjectFiles)) {
         $assembly = Get-LatestCompiledAssembly -ProjectFile $projectFile
         if ($null -eq $assembly) {
             New-LastCompile $projectFile -CompiledAtUtc $null -Warnings $null -WhyTheWarningsAreUnknown 'no compiled assembly of it in a Debug folder under its obj folder'

@@ -248,7 +248,7 @@ function C-Test {
         # After the combinations are written into the copies, which are among the inputs. Decided once, for every iteration.
         $testAssembliesToSkip = @()
         if (-not $All -and -not $Filter) {
-            $comparisons = Compare-TestAssembliesWithTheirLastPass -TestProcessEnvironmentVariables $testProcessEnvironmentVariables
+            $comparisons = Compare-TestAssemblyInputsSinceLastPass -TestProcessEnvironmentVariables $testProcessEnvironmentVariables
             $testAssembliesToSkip = @($comparisons | Where-Object Unchanged | Sort-Object Name)
             $comparisons | Where-Object { -not $_.Unchanged } | ForEach-Object { Write-Verbose "$($_.Name) runs: $($_.WhyItRuns)" }
             if ($testAssembliesToSkip) {
@@ -259,7 +259,7 @@ function C-Test {
         # After the build, since it reads the built assemblies.
         $aboutTheProjectsNotBuilt = ''
         if ($Filter) {
-            $projectsTheFilterCanMatch = Get-TestProjectsAFilterCanMatch -Filter $Filter
+            $projectsTheFilterCanMatch = Get-TestProjectSelection -Filter $Filter
             $testProjectsNotBuilt = @($projectsTheFilterCanMatch.NamesOfTheTestProjectsNotBuilt)
             if ($testProjectsNotBuilt) {
                 Write-Host "Test projects not built, so not run: $($testProjectsNotBuilt -join ', ')" -ForegroundColor Yellow
@@ -309,7 +309,7 @@ function C-Test {
                 Show-FailedTestsSummary -FailedTests $result.FailedTests
             }
             Show-OutputOfCrashedTestProcesses -TestAssemblyRuns $result.TestAssemblyRuns
-            Show-FilesTestProcessesLeftBehind -TestAssemblyRuns $result.TestAssemblyRuns
+            Show-ResidualTestProcessFiles -TestAssemblyRuns $result.TestAssemblyRuns
 
             $iterationResults += $result
         }
@@ -319,7 +319,7 @@ function C-Test {
         $failedTestAssemblies = @($runsByTestAssembly | Where-Object { $_.Group | Where-Object { -not $_.Passed } } | ForEach-Object Name)
         $passedTestAssemblies = if ($Filter) { @() } else { @($runsByTestAssembly | Where-Object { @($_.Group | Where-Object Passed).Count -eq $Iterations } | ForEach-Object Name) }
         if ($passedTestAssemblies -or $failedTestAssemblies) {
-            Update-TestAssembliesThatPassedRecord -Passed $passedTestAssemblies -Failed $failedTestAssemblies -TestProcessEnvironmentVariables $testProcessEnvironmentVariables
+            Update-PassedTestAssemblyRecord -Passed $passedTestAssemblies -Failed $failedTestAssemblies -TestProcessEnvironmentVariables $testProcessEnvironmentVariables
         }
 
         # Display summary if multiple iterations
@@ -365,7 +365,7 @@ function C-Test {
         if ($Filter -and -not $aTestProcessCrashed -and ($iterationResults | Measure-Object -Property Executed -Sum).Sum -eq 0) {
             Write-CommandFailure -Command $PSCmdlet -Message "The filter $Filter matched no test$(if ($aboutTheProjectsNotBuilt) { ' in the built test projects' })$aboutTheProjectsNotBuilt."
         } elseif ($failedRuns.Count -gt 0) {
-            Write-CommandFailure -Command $PSCmdlet -Message "$($failedRuns.Count) of $Iterations test run(s) failed, with $totalFailedTests failed test(s)$(Get-FailuresWithNoFailedTestDescription -TestRunResults $iterationResults)."
+            Write-CommandFailure -Command $PSCmdlet -Message "$($failedRuns.Count) of $Iterations test run(s) failed, with $totalFailedTests failed test(s)$(Get-TestAssemblyFailureSummary -TestRunResults $iterationResults)."
         } else {
             $global:LASTEXITCODE = 0
         }

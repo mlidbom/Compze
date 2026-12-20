@@ -61,7 +61,7 @@ function C-Get-AssemblyUses {
 
     $ErrorActionPreference = 'Stop'
 
-    function SelectProjectsByName($ProjectFiles, [string[]]$Patterns, [string]$ParameterName) {
+    function Select-ProjectsByName($ProjectFiles, [string[]]$Patterns, [string]$ParameterName) {
         foreach ($pattern in $Patterns) {
             $matching = @($ProjectFiles | Where-Object { $_.BaseName -like $pattern })
             if ($matching.Count -eq 0) { throw "No sproj matches $ParameterName '$pattern'." }
@@ -69,7 +69,7 @@ function C-Get-AssemblyUses {
         }
     }
 
-    function BuiltAssemblyOf($ProjectFile, [switch]$Required) {
+    function Get-BuiltAssemblyPath($ProjectFile, [switch]$Required) {
         # The assembly of the project's latest Debug build. A provider not built, such as one the solution leaves out, is
         # passed over; a consumer not built is an error.
         $outputFolder = Get-BuiltOutputFolder -ProjectFile $ProjectFile.FullName
@@ -78,9 +78,9 @@ function C-Get-AssemblyUses {
     }
 
     $projectFiles = @(Get-AllProjectFiles -SolutionPath $script:CompzeSolutionPath)
-    $consumerProjects = @(SelectProjectsByName $projectFiles $Consumer 'Consumer')
+    $consumerProjects = @(Select-ProjectsByName $projectFiles $Consumer 'Consumer')
     $providerProjects = if ($Provider) {
-        @(SelectProjectsByName $projectFiles $Provider 'Provider')
+        @(Select-ProjectsByName $projectFiles $Provider 'Provider')
     } else {
         $sourceFolder = [IO.Path]::GetFullPath($script:CompzeSrcRoot) + [IO.Path]::DirectorySeparatorChar
         @($projectFiles | Where-Object { $_.FullName.StartsWith($sourceFolder, [StringComparison]::OrdinalIgnoreCase) -and $consumerProjects.FullName -notcontains $_.FullName })
@@ -92,9 +92,9 @@ function C-Get-AssemblyUses {
     }
 
     $arguments = @()
-    foreach ($project in $consumerProjects) { $arguments += @('--consumer', (BuiltAssemblyOf $project -Required)) }
+    foreach ($project in $consumerProjects) { $arguments += @('--consumer', (Get-BuiltAssemblyPath $project -Required)) }
     foreach ($project in $providerProjects) {
-        $assembly = BuiltAssemblyOf $project
+        $assembly = Get-BuiltAssemblyPath $project
         if ($assembly) { $arguments += @('--provider', $assembly) }
     }
 

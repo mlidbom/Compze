@@ -17,7 +17,7 @@ $ErrorActionPreference = 'Stop'
 # database's id ("FindFreeDatabaseID"), its files were made by the first start-up, and the second start-up, once
 # read-committed snapshot was on, made it ready for the service to set up. A test that reserves a database waits for that
 # while no database is ready, up to the service's deadline.
-function Show-HowLongEachDatabaseOfTheServiceTookToCreate([string[]]$lines) {
+function Show-DbPoolDatabaseCreationTimes([string[]]$lines) {
     $whenEachSessionTookADatabaseId = @{}
     $creations = [ordered]@{}
     foreach ($line in $lines) {
@@ -60,7 +60,7 @@ $planCacheFlushes = @($lines | Where-Object { $_ -match 'cachestore flush' }).Co
 Write-Host "Opened the DbPool service's $($ofTheService.Count) databases again $reopenings times after creating them; flushed the plan cache $planCacheFlushes times."
 Write-Host 'The databases started up most often:'
 $startUpsOfEachDatabase | Sort-Object Count -Descending | Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.Count) start-ups: $($_.Name)" }
-Show-HowLongEachDatabaseOfTheServiceTookToCreate $lines
+Show-DbPoolDatabaseCreationTimes $lines
 Write-Host '----- Its errors, each with the line after it -----'
 for ($index = 0; $index -lt $lines.Count; $index++) {
     if ($lines[$index] -match '\bError: \d+') { Write-Host $lines[$index]; if ($index + 1 -lt $lines.Count) { Write-Host $lines[$index + 1] } }

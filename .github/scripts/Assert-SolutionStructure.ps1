@@ -15,7 +15,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 
 . "$PSScriptRoot/lib/SolutionStructure.ps1"
 
-$violations = @(GetSolutionStructureViolations)
+$violations = @(Get-SolutionStructureViolations)
 if ($violations.Count -eq 0) { exit 0 }
 
 $violations | ForEach-Object { Write-Host $_ }
