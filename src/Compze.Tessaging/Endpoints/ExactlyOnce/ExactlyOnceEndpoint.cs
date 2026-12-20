@@ -242,11 +242,11 @@ public class ExactlyOnceEndpoint : Endpoint
 
    ///<summary>The inbox opens, handling nothing yet, and the outbox's durable storage initializes, in the listening phase — before any<br/>
    /// endpoint in the host starts sending, so the sending phase's connection delivery streams can load their recovery backlogs from it.</summary>
-   private protected override async Task StartTheDurableVerticalAsync(CancellationToken cancellationToken) => await Task.WhenAll(_inbox.OpenAsync(cancellationToken), _outbox.StartAsync()).caf();
+   private protected override async Task OpenInboxAndStartOutboxAsync(CancellationToken cancellationToken) => await Task.WhenAll(_inbox.OpenAsync(cancellationToken), _outbox.StartAsync()).caf();
 
    private protected override void StartHandling() => _inbox.StartHandling();
 
-   private protected override async Task StopTheDurableVerticalAsync() => await _outbox.StopAsync().caf();
+   private protected override Task StopOutboxAsync() => _outbox.StopAsync();
 
    ///<summary>Waits for the inbox to finish handling every received tessage it can, and stops its handling, before the process<br/>
    /// lock is released and the container is torn down — see <see cref="IInbox.DrainAndStopHandlingAsync"/>.</summary>

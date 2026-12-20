@@ -4,17 +4,13 @@ using Compze.DependencyInjection;
 using Compze.DependencyInjection.Abstractions;
 using Compze.Internals.Logging;
 using Compze.Threading.Tasks;
-using Compze.Internals.TransactionsBX;
 using Compze.Tessaging._private.HandlerAvailability;
 using Compze.Tessaging.Peers._internal;
 using Compze.Tessaging._private.Routing;
 using Compze.Tessaging.TessageTypes;
 using Compze.Tessaging.Peers._private;
-using Compze.Tessaging._private.Transport;
-using Compze.Tessaging.Endpoints;
 using Compze.Tessaging._internal.TessagesInFlight;
 using Compze.Tessaging._private.SystemBX.ThreadingBX;
-using Compze.Tessaging.TessageBus._internal;
 using Compze.Threading.ResourceAccess;
 
 namespace Compze.Tessaging.TessageBus._private.Outbox;
@@ -122,33 +118,38 @@ partial class Outbox : IOutbox
       return saves;
    }
 
-   bool _running = false;
+   enum Phase
+   {
+      NotStarted,
+      Started,
+      Stopped
+   }
 
-   //The router's delivery lifecycle is not the outbox's to drive: it belongs to the distributed Tessaging core's component
-   //(DistributedTessagingEndpointComponent), which starts delivery only after every endpoint's listening phase — by which time
-   //this storage is initialized, so each connection's exactly-once stream can load its recovery backlog.
+   Phase _phase;
+
+   ///<summary>Starts the outbox while the endpoint opens its inbox. Once storage is ready, <see cref="StopAsync"/> owns<br/>
+   /// the shutdown of both workers, even if only one starts.</summary>
    public async Task StartAsync()
    {
-      State.Assert(!_running);
+      State.Assert(_phase == Phase.NotStarted);
       this.Log().Info("Starting");
 
       await _storage.StartAsync().caf();
+      _phase = Phase.Started;
       _numbering.Start();
       _forgetting.Start();
-
-      _running = true;
       this.Log().Info("Started");
    }
 
    public async Task StopAsync()
    {
-      State.Assert(_running);
+      if(_phase == Phase.NotStarted) return;
+      State.Assert(_phase == Phase.Started);
       //A unit of work may still save and commit rows after this: the endpoint's stop closes the engine's admission of units of
       //work, which refuses every send or publish that would begin, and joins those admitted, before it gives up its process
       //lock. So every row is written before the endpoint's next process loads its backlog.
-      _running = false;
-      await _numbering.StopAsync().caf();
-      await _forgetting.StopAsync().caf();
+      _phase = Phase.Stopped;
+      await Task.WhenAll(_numbering.StopAsync(), _forgetting.StopAsync()).caf();
       this.Log().Info("Stopped");
    }
 }

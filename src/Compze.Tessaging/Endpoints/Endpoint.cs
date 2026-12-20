@@ -233,7 +233,7 @@ public abstract partial class Endpoint : IEndpoint
 
       cancellationToken.ThrowIfCancellationRequested();
       await _peerRegistry.StartAsync(cancellationToken).caf();
-      await StartTheDurableVerticalAsync(cancellationToken).caf();
+      await OpenInboxAndStartOutboxAsync(cancellationToken).caf();
       //Once the endpoint knows the peers it has met and its storage is ready, what the work publishes or sends is delivered as from any
       //unit of work. Before the endpoint handles anything, its handlers find what that work readied, such as a store's first load.
       await RunTheWorkWhenClaimedAsync(cancellationToken).caf();
@@ -272,8 +272,6 @@ public abstract partial class Endpoint : IEndpoint
       this.Log().Info($"Endpoint '{_configuration.Name}' ({Id}) stopping sending");
       _isSending = false;
       await _router.StopDeliveryAsync(reportStopPhase).caf();
-      reportStopPhase("stopping its outbox");
-      await StopTheDurableVerticalAsync().caf();
    }
 
    Task RetractAddressAsync(Action<string> reportStopPhase)
@@ -366,11 +364,11 @@ public abstract partial class Endpoint : IEndpoint
    async Task StopToHandOverAsync() =>
       await _engine.StartOrJoinTheStopAsync(LocalTessagingEngine.StopStarter.AHandOver, CancellationToken.None).caf(ConfigureAwaitOptions.SuppressThrowing);
 
-   ///<summary>Starts the exactly-once tier's durable vertical in the listening phase — the best-effort endpoint has none, so the base does nothing.</summary>
-   private protected virtual Task StartTheDurableVerticalAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+   ///<summary>An exactly-once endpoint opens its inbox and starts its outbox during <see cref="StartListeningAsync"/>.</summary>
+   private protected virtual Task OpenInboxAndStartOutboxAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-   ///<summary>Stops the exactly-once tier's durable vertical when sending stops — the best-effort endpoint has none, so the base does nothing.</summary>
-   private protected virtual Task StopTheDurableVerticalAsync() => Task.CompletedTask;
+   ///<summary>Joins the outbox's workers even if opening the inbox failed or the start ended before <see cref="StartSendingAsync"/>.</summary>
+   private protected virtual Task StopOutboxAsync() => Task.CompletedTask;
 
    ///<summary>Drains the exactly-once inbox before teardown: waits for every already-received tessage to finish handling so the<br/>
    /// endpoint tears down with empty queues, then stops its handling. A tessage waiting to be tried again, and those behind it,<br/>
