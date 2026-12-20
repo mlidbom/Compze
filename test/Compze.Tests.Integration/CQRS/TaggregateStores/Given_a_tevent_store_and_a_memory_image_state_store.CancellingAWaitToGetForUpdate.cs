@@ -22,25 +22,25 @@ namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 /// the units of work wait: in the tevent store, once the database server shows them waiting for the taggregates' locks.</summary>
 public partial class Given_a_tevent_store_and_a_memory_image_state_store
 {
-   ///<summary>The domain database of the container, on the test database pool, which the tevent store keeps its tevents in.</summary>
-   const string TheDatabase = "taggregate-stores";
+   ///<summary>The domain database of the container, on the test database pool, which the tevent store persists its tevents in.</summary>
+   const string DatabaseName = "taggregate-stores";
 
    ///<summary>How long the specification waits for the units of work to wait, and for each to end.</summary>
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan CompletionTimeout = TimeSpan.FromSeconds(30);
 
    const string Cancelled = "cancelled, with an OperationCanceledException carrying the cancelled token";
 
-   IReservedDatabase ReservedDatabase => _container.RootResolver.Resolve<IDbPool>().DatabaseFor(TheDatabase);
+   IReservedDatabase ReservedDatabase => _container.RootResolver.Resolve<IDbPool>().DatabaseFor(DatabaseName);
 
-   ///<summary>How <paramref name="unitOfWork"/> ended, in words, once it has, or that it hadn't within <see cref="Patience"/>: <see cref="Cancelled"/><br/>
+   ///<summary>How <paramref name="unitOfWork"/> ended, in words, once it has, or that it hadn't within <see cref="CompletionTimeout"/>: <see cref="Cancelled"/><br/>
    /// when its wait ended with an <see cref="OperationCanceledException"/> carrying <paramref name="cancelledToken"/>. Any other exception<br/>
    /// it ended with, this throws.</summary>
-   static async Task<string> HowItEnded(Task unitOfWork, CancellationToken cancelledToken)
+   static async Task<string> GetCompletionOutcomeAsync(Task unitOfWork, CancellationToken cancelledToken)
    {
       try
       {
          //Not the cancelled token: what is awaited is how the unit of work ends, cancelled or not.
-         await unitOfWork.WaitAsync(Patience, CancellationToken.None);
+         await unitOfWork.WaitAsync(CompletionTimeout, CancellationToken.None);
          return "completed";
       }
       catch(OperationCanceledException cancelled)
@@ -49,7 +49,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
       }
       catch(TimeoutException)
       {
-         return $"still waiting after {Patience}";
+         return $"still waiting after {CompletionTimeout}";
       }
    }
 
@@ -60,51 +60,51 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
       {
          readonly EntityId _idOfNoUser = EntityId.New();
          readonly EntityId _idOfNoVocab = new(Guid.NewGuid());
-         readonly IThreadGate _theSecondUnitOfWorkCompletes = IThreadGate.NewClosed(WaitTimeout.Seconds(60), "the second unit of work completes");
-         Task _theSecondUnitOfWork = Task.CompletedTask;
+         readonly IThreadGate _secondUnitOfWorkCompletionGate = IThreadGate.NewClosed(WaitTimeout.Seconds(60), "the second unit of work completes");
+         Task _secondUnitOfWork = Task.CompletedTask;
 
          protected override async Task InitializeAsyncInternal()
          {
             await base.InitializeAsyncInternal();
-            _theSecondUnitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
+            _secondUnitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
             {
                taggregates.GetForUpdate<User>(_userId);
                taggregates.GetForUpdate<StoredVocab>(_vocabId);
                taggregates.TryGetForUpdate(_idOfNoUser, out User? _);
                taggregates.TryGetForUpdate(_idOfNoVocab, out StoredVocab? _);
-               _theSecondUnitOfWorkCompletes.AwaitPassThrough();
+               _secondUnitOfWorkCompletionGate.AwaitPassThrough();
             }));
-            await _theSecondUnitOfWorkCompletes.AwaitQueueLengthEqualToAsync(1);
+            await _secondUnitOfWorkCompletionGate.AwaitQueueLengthEqualToAsync(1);
          }
 
-         async Task LetTheSecondUnitOfWorkCompleteAsync()
+         async Task ReleaseSecondUnitOfWorkAsync()
          {
-            _theSecondUnitOfWorkCompletes.Open();
-            await _theSecondUnitOfWork;
+            _secondUnitOfWorkCompletionGate.Open();
+            await _secondUnitOfWork;
          }
 
          protected override async Task DisposeAsyncInternal()
          {
-            await LetTheSecondUnitOfWorkCompleteAsync();
+            await ReleaseSecondUnitOfWorkAsync();
             await base.DisposeAsyncInternal();
          }
 
          ///<summary>A unit of work, on a thread of its own, that waits to <paramref name="getForUpdate"/> a taggregate.</summary>
-         Task WaitingToGetForUpdate(Action<ITaggregateStoreUpdater> getForUpdate) =>
+         Task StartSynchronousUpdateWait(Action<ITaggregateStoreUpdater> getForUpdate) =>
             Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(getForUpdate));
 
-         ///<summary>A unit of work, started on a thread-pool thread, that waits holding no thread to <paramref name="getForUpdate"/> a<br/>
-         /// taggregate.</summary>
-         Task WaitingToGetForUpdateAsynchronously(Func<ITaggregateStoreUpdater, Task> getForUpdate) =>
+         ///<summary>Starts a unit of work on the thread pool. <paramref name="getForUpdate"/> waits for the lock on the<br/>
+         /// taggregate without blocking a thread.</summary>
+         Task StartAsynchronousUpdateWait(Func<ITaggregateStoreUpdater, Task> getForUpdate) =>
             Task.Run(() => InUnitOfWorkAsync(getForUpdate));
 
          ///<summary>A unit of work waits for each taggregate that the second holds, through each way to get it for update: the four for the<br/>
          /// user and the vocab, and the two that try for the ids that neither store holds. Then the specification cancels them all.</summary>
          public class and_a_unit_of_work_waiting_for_each_of_them_through_each_get_for_update_is_cancelled : and_a_second_unit_of_work_holds_for_update_the_user_the_vocab_and_an_id_of_each_store_that_neither_holds
          {
-            const int UnitsOfWorkWaitingInTheTeventStore = 6;
-            IReadOnlyList<string> _waitsThatEndedBeforeTheCancellation = [];
-            IReadOnlyDictionary<string, string> _howEachWaitEnded = new Dictionary<string, string>();
+            const int TeventStoreWaiterCount = 6;
+            IReadOnlyList<string> _completedWaitsBeforeCancellation = [];
+            IReadOnlyDictionary<string, string> _waitOutcomes = new Dictionary<string, string>();
 
             protected override async Task InitializeAsyncInternal()
             {
@@ -113,30 +113,30 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
                var token = cancellation.Token;
                var waits = new Dictionary<string, Task>
                {
-                  ["GetForUpdate of the user"] = WaitingToGetForUpdate(taggregates => taggregates.GetForUpdate<User>(_userId, token)),
-                  ["TryGetForUpdate of the user"] = WaitingToGetForUpdate(taggregates => taggregates.TryGetForUpdate(_userId, out User? _, token)),
-                  ["GetForUpdateAsync of the user"] = WaitingToGetForUpdateAsynchronously(taggregates => taggregates.GetForUpdateAsync<User>(_userId, token)),
-                  ["TryGetForUpdateAsync of the user"] = WaitingToGetForUpdateAsynchronously(taggregates => taggregates.TryGetForUpdateAsync<User>(_userId, token)),
-                  ["TryGetForUpdate of the id of no user"] = WaitingToGetForUpdate(taggregates => taggregates.TryGetForUpdate(_idOfNoUser, out User? _, token)),
-                  ["TryGetForUpdateAsync of the id of no user"] = WaitingToGetForUpdateAsynchronously(taggregates => taggregates.TryGetForUpdateAsync<User>(_idOfNoUser, token)),
-                  ["GetForUpdate of the vocab"] = WaitingToGetForUpdate(taggregates => taggregates.GetForUpdate<StoredVocab>(_vocabId, token)),
-                  ["TryGetForUpdate of the vocab"] = WaitingToGetForUpdate(taggregates => taggregates.TryGetForUpdate(_vocabId, out StoredVocab? _, token)),
-                  ["GetForUpdateAsync of the vocab"] = WaitingToGetForUpdateAsynchronously(taggregates => taggregates.GetForUpdateAsync<StoredVocab>(_vocabId, token)),
-                  ["TryGetForUpdateAsync of the vocab"] = WaitingToGetForUpdateAsynchronously(taggregates => taggregates.TryGetForUpdateAsync<StoredVocab>(_vocabId, token)),
-                  ["TryGetForUpdate of the id of no vocab"] = WaitingToGetForUpdate(taggregates => taggregates.TryGetForUpdate(_idOfNoVocab, out StoredVocab? _, token)),
-                  ["TryGetForUpdateAsync of the id of no vocab"] = WaitingToGetForUpdateAsynchronously(taggregates => taggregates.TryGetForUpdateAsync<StoredVocab>(_idOfNoVocab, token))
+                  ["GetForUpdate of the user"] = StartSynchronousUpdateWait(taggregates => taggregates.GetForUpdate<User>(_userId, token)),
+                  ["TryGetForUpdate of the user"] = StartSynchronousUpdateWait(taggregates => taggregates.TryGetForUpdate(_userId, out User? _, token)),
+                  ["GetForUpdateAsync of the user"] = StartAsynchronousUpdateWait(taggregates => taggregates.GetForUpdateAsync<User>(_userId, token)),
+                  ["TryGetForUpdateAsync of the user"] = StartAsynchronousUpdateWait(taggregates => taggregates.TryGetForUpdateAsync<User>(_userId, token)),
+                  ["TryGetForUpdate of the id of no user"] = StartSynchronousUpdateWait(taggregates => taggregates.TryGetForUpdate(_idOfNoUser, out User? _, token)),
+                  ["TryGetForUpdateAsync of the id of no user"] = StartAsynchronousUpdateWait(taggregates => taggregates.TryGetForUpdateAsync<User>(_idOfNoUser, token)),
+                  ["GetForUpdate of the vocab"] = StartSynchronousUpdateWait(taggregates => taggregates.GetForUpdate<StoredVocab>(_vocabId, token)),
+                  ["TryGetForUpdate of the vocab"] = StartSynchronousUpdateWait(taggregates => taggregates.TryGetForUpdate(_vocabId, out StoredVocab? _, token)),
+                  ["GetForUpdateAsync of the vocab"] = StartAsynchronousUpdateWait(taggregates => taggregates.GetForUpdateAsync<StoredVocab>(_vocabId, token)),
+                  ["TryGetForUpdateAsync of the vocab"] = StartAsynchronousUpdateWait(taggregates => taggregates.TryGetForUpdateAsync<StoredVocab>(_vocabId, token)),
+                  ["TryGetForUpdate of the id of no vocab"] = StartSynchronousUpdateWait(taggregates => taggregates.TryGetForUpdate(_idOfNoVocab, out StoredVocab? _, token)),
+                  ["TryGetForUpdateAsync of the id of no vocab"] = StartAsynchronousUpdateWait(taggregates => taggregates.TryGetForUpdateAsync<StoredVocab>(_idOfNoVocab, token))
                };
-               await ReservedDatabase.AwaitSessionsWaitingForALockAsync(UnitsOfWorkWaitingInTheTeventStore, Patience);
-               _waitsThatEndedBeforeTheCancellation = [..waits.Where(it => it.Value.IsCompleted).Select(it => it.Key)];
+               await ReservedDatabase.AwaitSessionsWaitingForALockAsync(TeventStoreWaiterCount, CompletionTimeout);
+               _completedWaitsBeforeCancellation = [..waits.Where(it => it.Value.IsCompleted).Select(it => it.Key)];
                await cancellation.CancelAsync();
-               _howEachWaitEnded = (await Task.WhenAll(waits.Select(async it => (Wait: it.Key, HowItEnded: await HowItEnded(it.Value, token)))))
+               _waitOutcomes = (await Task.WhenAll(waits.Select(async it => (Wait: it.Key, HowItEnded: await GetCompletionOutcomeAsync(it.Value, token)))))
                  .ToDictionary(it => it.Wait, it => it.HowItEnded);
             }
 
-            [PCT] public void no_wait_ended_before_the_cancellation() => _waitsThatEndedBeforeTheCancellation.Must().BeEmpty();
+            [PCT] public void no_wait_ended_before_the_cancellation() => _completedWaitsBeforeCancellation.Must().BeEmpty();
 
             [PCT] public void each_wait_ended_with_an_OperationCanceledException_carrying_the_cancelled_token() =>
-               _howEachWaitEnded.Must().Satisfy(it => it.Count == 12 && it.Values.All(howItEnded => howItEnded == Cancelled));
+               _waitOutcomes.Must().Satisfy(it => it.Count == 12 && it.Values.All(outcome => outcome == Cancelled));
 
             public class and_once_the_second_unit_of_work_completes_a_fourth_gets_each_of_them_for_update_changes_the_user_and_the_vocab_and_adds_a_user_and_a_vocab_with_the_ids_neither_store_held
                : and_a_unit_of_work_waiting_for_each_of_them_through_each_get_for_update_is_cancelled
@@ -144,7 +144,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
                protected override async Task InitializeAsyncInternal()
                {
                   await base.InitializeAsyncInternal();
-                  await LetTheSecondUnitOfWorkCompleteAsync();
+                  await ReleaseSecondUnitOfWorkAsync();
                   InUnitOfWork(taggregates =>
                   {
                      taggregates.GetForUpdate<User>(_userId).ChangeEmail("changed@example.com");
@@ -165,13 +165,13 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
          public class and_a_unit_of_work_that_adds_a_deck_catches_the_cancellation_of_its_wait_to_get_the_user_for_update_and_completes : and_a_second_unit_of_work_holds_for_update_the_user_the_vocab_and_an_id_of_each_store_that_neither_holds
          {
             readonly EntityId _deckId = new(Guid.NewGuid());
-            Task _theUnitOfWork = Task.CompletedTask;
+            Task _unitOfWork = Task.CompletedTask;
 
             protected override async Task InitializeAsyncInternal()
             {
                await base.InitializeAsyncInternal();
                using var cancellation = new CancellationTokenSource();
-               _theUnitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
+               _unitOfWork = Task.RunOnDedicatedThreadAsync(() => InUnitOfWork(taggregates =>
                {
                   StoredDeck.Create(taggregates, _deckId);
                   try
@@ -180,14 +180,14 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
                   }
                   catch(OperationCanceledException) {} //What this specifies: a unit of work that goes on after its get for update was cancelled.
                }));
-               await ReservedDatabase.AwaitSessionsWaitingForALockAsync(1, Patience);
+               await ReservedDatabase.AwaitSessionsWaitingForALockAsync(1, CompletionTimeout);
                await cancellation.CancelAsync();
                //The specifications read how it ended.
-               await _theUnitOfWork.WaitAsync(Patience).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+               await _unitOfWork.WaitAsync(CompletionTimeout).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
 
             [PCT] public async Task completing_the_unit_of_work_throws_a_TransactionAbortedException() =>
-               await InvokingAsync(() => _theUnitOfWork.WaitAsync(TimeSpan.Zero)).Must().ThrowAsync<TransactionAbortedException>();
+               await InvokingAsync(() => _unitOfWork.WaitAsync(TimeSpan.Zero)).Must().ThrowAsync<TransactionAbortedException>();
 
             [PCT] public void the_reader_finds_no_deck() => Reader.TryGet(_deckId, out StoredDeck? _).Must().BeFalse();
          }

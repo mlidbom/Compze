@@ -17,20 +17,20 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.CQRS.TeventStore;
 
-///<summary>A tevent store keeping <see cref="UserWithNoTypeMapping"/>, a class whose tevents are mapped and which is not: the store keeps a<br/>
-/// taggregate by its tevents alone, so it asks a mapping of them only.</summary>
-public class Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mapping : UniversalTestBase
+///<summary>A tevent store persisting <see cref="UserWithNoTypeMapping"/>, a class whose tevents are mapped and which is not: the store persists a<br/>
+/// taggregate by its tevents alone, so it requires mappings only for those tevents.</summary>
+public class Given_a_tevent_store_persisting_a_taggregate_class_with_no_type_mapping : UniversalTestBase
 {
    readonly IDependencyInjectionContainer _container;
    readonly EntityId _userId = EntityId.New();
 
-   protected Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mapping() =>
+   protected Given_a_tevent_store_persisting_a_taggregate_class_with_no_type_mapping() =>
       _container = TestEnv.DIContainer.SetupTestingContainer(registrar => registrar.RequireIntegrationTestTypeMappings(),
                                                              declareTeventStoreTaggregates: store => store.Taggregate(dependencies => new UserWithNoTypeMapping(dependencies)));
 
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
-   public class after_a_unit_of_work_creates_one : Given_a_tevent_store_keeping_a_taggregate_class_with_no_type_mapping
+   public class after_a_unit_of_work_creates_one : Given_a_tevent_store_persisting_a_taggregate_class_with_no_type_mapping
    {
       public after_a_unit_of_work_creates_one() =>
          _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().Create<UserWithNoTypeMapping>().Register("registered@example.com", "password", _userId));

@@ -22,15 +22,15 @@ using Compze.UnitOfWork;
 
 namespace Compze.Tests.Integration.CQRS.TaggregateStores;
 
-///<summary>A tevent store keeping users and a memory image state store keeping vocab in files, in one container. A unit of work that writes the files<br/>
+///<summary>A tevent store persisting users and a memory image state store persisting vocab in files, in one container. A unit of work that writes the files<br/>
 /// can't also hold the tevent store's database connection, unless the files allow it: a crash between the two commits would lose one of<br/>
 /// them.</summary>
-public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files : UniversalTestBase
+public class Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files : UniversalTestBase
 {
    readonly DirectoryInfo _folder = TestProcessDirectory.NotYetCreatedDirectoryIn("compze-tevent-store-and-state-store-in-files");
    readonly EntityId _userId = EntityId.New();
    readonly EntityId _vocabId = new(Guid.NewGuid());
-   bool _filesAreAcceptingNonAtomicCommitsWithADatabase;
+   bool _allowNonAtomicDatabaseCommits;
    IDependencyInjectionContainer? _container;
 
    IDependencyInjectionContainer Container => _container ??= TestEnv.DIContainer.SetupTestingContainer(
@@ -42,7 +42,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
    void DeclareFiles(TaggregateFilesBuilder files)
    {
       files.UseInMemoryFileSystem();
-      if(_filesAreAcceptingNonAtomicCommitsWithADatabase) files.AllowNonAtomicCommitsWithDatabase();
+      if(_allowNonAtomicDatabaseCommits) files.AllowNonAtomicCommitsWithDatabase();
       files.UseFolder<StoredVocab>("vocab");
    }
 
@@ -58,14 +58,14 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
    ///<summary>The vocab's file in the default layout: &lt;first two hex digits of the id&gt;/&lt;id&gt;.json under the vocab folder.</summary>
    string VocabFile => Path.Combine(_folder.FullName, "vocab", _vocabId.Value.ToString("N")[..2], $"{_vocabId.Value}.json");
 
-   string StoresOwnFolder => Path.Combine(_folder.FullName, ".state-store");
+   string MetadataFolder => Path.Combine(_folder.FullName, ".state-store");
 
-   ///<summary>Every file in the store's own folder but its lock's and its open marker's.</summary>
-   IReadOnlyList<string> FilesInTheStoresOwnFolder => [..Files.Paths.Where(it => it.StartsWith(StoresOwnFolder, StringComparison.OrdinalIgnoreCase) && !TheStoresLockAndOpenMarker.Include(it))];
+   ///<summary>Files in the metadata folder, excluding the store lock and open marker.</summary>
+   IReadOnlyList<string> MetadataFilesExcludingLockAndMarker => [..Files.Paths.Where(it => it.StartsWith(MetadataFolder, StringComparison.OrdinalIgnoreCase) && !TheStoresLockAndOpenMarker.Include(it))];
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => Container.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
 
-   void AddAUserAndAVocabInUnitsOfWorkOfTheirOwn()
+   void AddUserAndVocabInSeparateUnitsOfWork()
    {
       InUnitOfWork(taggregates => User.Register(taggregates, "registered@example.com", "password", _userId));
       InUnitOfWork(taggregates => StoredVocab.Create(taggregates, _vocabId, "taberu"));
@@ -73,9 +73,9 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
 
    static string SerializedVocab(EntityId id, string question, string meaning) => SnapshotTexts.AsCompzesSerializerWritesIt(new StoredVocabSnapshot(id, question, meaning));
 
-   public class after_a_user_and_a_vocab_are_added_in_units_of_work_of_their_own : Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files
+   public class after_a_user_and_a_vocab_are_added_in_units_of_work_of_their_own : Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files
    {
-      public after_a_user_and_a_vocab_are_added_in_units_of_work_of_their_own() => AddAUserAndAVocabInUnitsOfWorkOfTheirOwn();
+      public after_a_user_and_a_vocab_are_added_in_units_of_work_of_their_own() => AddUserAndVocabInSeparateUnitsOfWork();
 
       [PCT] public void the_reader_gets_the_user() => Reader.Get<User>(_userId).Email.Must().Be("registered@example.com");
 
@@ -93,17 +93,17 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
                          }))
                         .Must().Throw<TransactionAbortedException>().Which;
 
-         [PCT] public void the_unit_of_work_is_refused_naming_the_memory_image_state_stores_folder_and_another_durable_resource() =>
+         [PCT] public void the_unit_of_work_is_rejected_naming_the_memory_image_state_stores_folder_and_another_durable_resource() =>
             _exception.Message.Must().Satisfy(it => it.Contains(_folder.FullName, StringComparison.Ordinal) && it.Contains("another durable resource", StringComparison.Ordinal));
 
-         [PCT] public void the_refusal_names_the_declaration_that_allows_it() =>
+         [PCT] public void the_rejection_names_the_declaration_that_allows_it() =>
             _exception.Message.Must().Contain(nameof(TaggregateFilesBuilder.AllowNonAtomicCommitsWithDatabase));
 
          [PCT] public void the_reader_gets_the_vocabs_meaning_committed_before() => Reader.Get<StoredVocab>(_vocabId).Meaning.Must().Be("");
 
          [PCT] public void the_vocabs_file_still_holds_the_meaning_committed_before() => Files.ReadAllText(VocabFile).Must().Be(SerializedVocab(_vocabId, "taberu", ""));
 
-         [PCT] public void the_stores_own_folder_holds_no_temporary_file() => FilesInTheStoresOwnFolder.Must().BeEmpty();
+         [PCT] public void the_stores_own_folder_holds_no_temporary_file() => MetadataFilesExcludingLockAndMarker.Must().BeEmpty();
       }
 
       ///<summary>The tevent store writes each tevent as it is published, so its connection is in a unit of work's transaction before the<br/>
@@ -117,12 +117,12 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
                          {
                             taggregates.GetForUpdate<StoredVocab>(_vocabId).ChangeMeaning("to eat");
                             var transaction = Transaction.Current!;
-                            transaction.EnlistVolatile(new ParticipantThatReadsAHistoryAtItsPrepare(transaction, () => Container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_userId)),
+                            transaction.EnlistVolatile(new HistoryReadingPrepareParticipant(transaction, () => Container.RootResolver.Resolve<ITeventStoreReader>().GetHistory(_userId)),
                                                        EnlistmentOptions.EnlistDuringPrepareRequired);
                          }))
                         .Must().Throw<TransactionAbortedException>().Which;
 
-         [PCT] public void the_unit_of_work_is_refused_saying_the_transaction_holds_a_durable_resource_already() =>
+         [PCT] public void the_unit_of_work_is_rejected_saying_the_transaction_holds_a_durable_resource_already() =>
             _exception.Message.Must().Contain("holds a durable resource already");
 
          [PCT] public void the_reader_gets_the_vocabs_meaning_committed_before() => Reader.Get<StoredVocab>(_vocabId).Meaning.Must().Be("");
@@ -141,9 +141,9 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
       }
    }
 
-   public class whose_files_accept_non_atomic_commits_with_a_database : Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files
+   public class whose_files_accept_non_atomic_commits_with_a_database : Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files
    {
-      protected whose_files_accept_non_atomic_commits_with_a_database() => _filesAreAcceptingNonAtomicCommitsWithADatabase = true;
+      protected whose_files_accept_non_atomic_commits_with_a_database() => _allowNonAtomicDatabaseCommits = true;
 
       public class after_a_unit_of_work_adds_a_user_and_a_vocab_and_another_changes_both : whose_files_accept_non_atomic_commits_with_a_database
       {
@@ -167,13 +167,13 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
 
          [PCT] public void the_vocabs_file_holds_the_new_meaning() => Files.ReadAllText(VocabFile).Must().Be(SerializedVocab(_vocabId, "taberu", "to eat"));
 
-         [PCT] public void the_stores_own_folder_holds_no_temporary_file_or_journal() => FilesInTheStoresOwnFolder.Must().BeEmpty();
+         [PCT] public void the_stores_own_folder_holds_no_temporary_file_or_journal() => MetadataFilesExcludingLockAndMarker.Must().BeEmpty();
       }
    }
 
    ///<summary>A participant that, when the transaction prepares, reads with <paramref name="read"/> inside the transaction, as code<br/>
    /// writing to a database at the prepare does, and rolls the transaction back with whatever that throws.</summary>
-   sealed class ParticipantThatReadsAHistoryAtItsPrepare(Transaction transaction, Action read) : IEnlistmentNotification
+   sealed class HistoryReadingPrepareParticipant(Transaction transaction, Action read) : IEnlistmentNotification
    {
       readonly Transaction _transaction = transaction;
       readonly Action _read = read;

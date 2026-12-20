@@ -36,41 +36,41 @@ public class When_a_users_email_change_is_read_back_from_the_tevent_stores_datab
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    ///<summary>The user's email as read back from the database, after a unit of work changes it with <paramref name="emailChange"/>.</summary>
-   string TheEmailReadBackAfter(UserTevent emailChange)
+   string ReadEmailAfterChange(UserTevent emailChange)
    {
       _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<UserChangingItsEmailWithAnyTevent>(_userId).ChangeEmailWith(emailChange));
       _container.RootResolver.Resolve<ITeventCache>().Clear();
       return _container.RootResolver.Resolve<ITaggregateStoreReader>().Get<UserChangingItsEmailWithAnyTevent>(_userId).Email;
    }
 
-   public class kept_in_a_property_with_a_private_setter : When_a_users_email_change_is_read_back_from_the_tevent_stores_database
+   public class stored_in_a_property_with_a_private_setter : When_a_users_email_change_is_read_back_from_the_tevent_stores_database
    {
       readonly string _emailReadBack;
-      public kept_in_a_property_with_a_private_setter() => _emailReadBack = TheEmailReadBackAfter(new UserChangedEmail("changed@example.com"));
+      public stored_in_a_property_with_a_private_setter() => _emailReadBack = ReadEmailAfterChange(new UserChangedEmail("changed@example.com"));
 
       [PCT] public void the_user_has_the_changed_email() => _emailReadBack.Must().Be("changed@example.com");
    }
 
-   public class kept_in_a_get_only_property_set_by_a_constructor_parameter_of_its_name : When_a_users_email_change_is_read_back_from_the_tevent_stores_database
+   public class stored_in_a_get_only_property_set_by_a_constructor_parameter_of_its_name : When_a_users_email_change_is_read_back_from_the_tevent_stores_database
    {
       readonly string _emailReadBack;
-      public kept_in_a_get_only_property_set_by_a_constructor_parameter_of_its_name() => _emailReadBack = TheEmailReadBackAfter(new EmailChangeSetByAConstructorParameterOfItsName("changed@example.com"));
+      public stored_in_a_get_only_property_set_by_a_constructor_parameter_of_its_name() => _emailReadBack = ReadEmailAfterChange(new EmailChangeSetByAConstructorParameterOfItsName("changed@example.com"));
 
       [PCT] public void the_user_has_the_changed_email() => _emailReadBack.Must().Be("changed@example.com");
    }
 
-   public class kept_in_a_get_only_property_set_by_a_constructor_parameter_of_another_name : When_a_users_email_change_is_read_back_from_the_tevent_stores_database
+   public class stored_in_a_get_only_property_set_by_a_constructor_parameter_of_another_name : When_a_users_email_change_is_read_back_from_the_tevent_stores_database
    {
       readonly string _emailReadBack;
-      public kept_in_a_get_only_property_set_by_a_constructor_parameter_of_another_name() => _emailReadBack = TheEmailReadBackAfter(new EmailChangeSetByAConstructorParameterOfAnotherName("changed@example.com"));
+      public stored_in_a_get_only_property_set_by_a_constructor_parameter_of_another_name() => _emailReadBack = ReadEmailAfterChange(new EmailChangeSetByAConstructorParameterOfAnotherName("changed@example.com"));
 
       [PCT] public void the_user_has_the_changed_email() => _emailReadBack.Must().Be("changed@example.com");
    }
 
-   public class kept_in_a_get_only_property_of_a_class_with_a_private_parameterless_constructor : When_a_users_email_change_is_read_back_from_the_tevent_stores_database
+   public class stored_in_a_get_only_property_of_a_class_with_a_private_parameterless_constructor : When_a_users_email_change_is_read_back_from_the_tevent_stores_database
    {
       readonly string _emailReadBack;
-      public kept_in_a_get_only_property_of_a_class_with_a_private_parameterless_constructor() => _emailReadBack = TheEmailReadBackAfter(new EmailChangeWithAPrivateParameterlessConstructor("changed@example.com"));
+      public stored_in_a_get_only_property_of_a_class_with_a_private_parameterless_constructor() => _emailReadBack = ReadEmailAfterChange(new EmailChangeWithAPrivateParameterlessConstructor("changed@example.com"));
 
       [PCT] public void the_user_has_the_changed_email() => _emailReadBack.Must().Be("changed@example.com");
    }
