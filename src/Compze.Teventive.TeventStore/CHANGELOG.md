@@ -4,6 +4,14 @@ All notable changes to Compze.Teventive.TeventStore will be documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.93.0-alpha
+
+- **Renamed for standard terms, with no change in behavior.** Replace each sname on the left with the one on the right:
+  - `TeventStoreRegistrar.TeventStoreForFlexibleTesting(migrations, declare)` →
+    `TeventStoreWithMigrations(getMigrations, declare)`. It is the registration for a tevent store with tevent
+    migrations, in an application as in a specification.
+  - `SelfGeneratingQueryModel.HandlesTevent(tevent)` → `CanApplyTevent(tevent)`
+
 ## 0.92.0-alpha
 
 - **Breaking change. Compze now requires Compze.DependencyInjection 0.72.0-alpha.** Rebuild consumers against the new
