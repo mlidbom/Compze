@@ -93,7 +93,8 @@ Before it rewrites anything, a migration refuses, with a message that says what 
 4. **It records the build's versions** in place of the mark.
 
 It changes rows only, never the shape of a table. A memory image state store that stores its taggregates in JSON files
-has nothing in the domain database, and no migration rewrites its files.
+has nothing in the domain database, and no migration rewrites its files: see
+[Types stored in JSON files](serialized-data-versions.md#types-stored-in-json-files).
 
 ### The tevents a tevent migration replaced
 

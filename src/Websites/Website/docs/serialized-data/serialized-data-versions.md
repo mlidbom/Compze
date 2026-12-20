@@ -54,6 +54,17 @@ migration reads by them. So an application uses a domain database only once ever
 versions. [Migrating a domain database](migrating-a-domain-database.md) says how a database records its versions, and
 when a container refuses it.
 
+## Types stored in JSON files
+
+The declarations are for what a domain database stores: only a migration of a domain database reads them. A memory image
+state store that stores its taggregates in JSON files has nothing in a domain database, and no migration rewrites its
+files. So the types of the snapshots it stores keep a renamed member's stored name with System.Text.Json's
+`[JsonPropertyName("WhyRefused")]` on its property, and name a member removed on purpose on its type with Compze's
+`[RemovedMembers("Discount")]`. Both hold at every version.
+
+A `[RenamedFrom]` or a `[RemovedMember]` on such a type loses nothing without a word: the store's strict read refuses the
+first file that holds the member as it was stored, saying which member the type doesn't have.
+
 ## Deleting the declarations
 
 Once every database the application uses has been migrated to a version, nothing stored is at an earlier one, and the

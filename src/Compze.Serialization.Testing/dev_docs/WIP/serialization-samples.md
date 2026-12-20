@@ -143,7 +143,10 @@ in the pow [data-migrations-samples-and-page](pow:5f099d8e1aa1d25cf10c5892a3b3e7
   their old rows and nothing to run (serialized-data-migration-tooling, 2026-12-20). Step 6,
   [Data migrations step 6: the published page and the changelogs](cloyt:topic?id=730d5d15ff8c43478d3d4fdca86baa70),
   released after them, has both recommend `[RenamedFrom("…", version: n)]` and `[RemovedMember("…", version: n)]`,
-  raising the assembly's `SerializedDataVersion`, and running the migration.
+  raising the assembly's `SerializedDataVersion`, and running the migration, for what a domain database stores. A memory
+  image state store in JSON files is outside the migrations, so a snapshot whose sample doesn't read back gets
+  `[JsonPropertyName]` and `[RemovedMembers]` recommended too: the samples can't tell where a snapshot is stored, while
+  tevents, tessages and documents are only ever in a domain database (compze-head's review, 2026-12-20).
 - **The specifications' domain** declares version 2, with `MinimumSupportedVersion = 1`: renames on a tessage and on a
   tevent interface's property, and a member removed from a document. The cat's snapshot keeps `[JsonPropertyName]` and
   `[RemovedMembers]`: `When_the_stored_classes_are_named_by_their_assembly` lists it with no type map of the domain's
