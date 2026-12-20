@@ -67,12 +67,12 @@ partial class TessagingConnection : ITessagingInboxConnection, IAsyncDisposable
    internal void BeginInstalling()
    {
       State.Assert(!Interlocked.Exchange(ref _beingInstalled, true), () => "A connection is installed once.");
-      _tessagesInFlightTracker.BeganInstallingAConnectionTo(EndpointInformation.Id);
+      _tessagesInFlightTracker.ConnectionInstallationStarted(EndpointInformation.Id);
    }
 
    void EndInstalling()
    {
-      if(Interlocked.Exchange(ref _beingInstalled, false)) _tessagesInFlightTracker.FinishedInstallingAConnectionTo(EndpointInformation.Id);
+      if(Interlocked.Exchange(ref _beingInstalled, false)) _tessagesInFlightTracker.ConnectionInstallationFinished(EndpointInformation.Id);
    }
 
    ///<summary>Starts the delivery streams, and so ends the install: the exactly-once stream counts what it owes the peer from its<br/>

@@ -93,7 +93,7 @@ public class Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_i
       readonly Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_its_connection_to_it _specification;
       internal HoldOfThePublishersRouterUntilTheInstall(Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_its_connection_to_it specification) => _specification = specification;
 
-      public async Task PeerMetForTheFirstTimeAsync(KnownPeer peer, CancellationToken cancellationToken)
+      public async Task PeerDiscoveredAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
          if(peer.Id != Subscriber.Id) return;
          var router = _specification._publisher.ServiceLocator.Resolve<ITessagingRouter>();

@@ -32,7 +32,7 @@ interface ITessagingRouter
     ///<summary>The live connection to the endpoint whose current advertisement handles the tommand type<br/>
     /// <paramref name="tommandType"/> — null when no connected endpoint does. Deliberately liveness-only: a tommand binds to<br/>
     /// its one specific receiver at send time, preferring the live handler and falling back to the sole remembered one<br/>
-    /// (see <see cref="IPeerRegistry.HandlerIdsFor"/>), so a handler being down never makes the send explode.</summary>
+    /// (see <see cref="IPeerRegistry.GetHandlerIds"/>), so a handler being down never makes the send explode.</summary>
     ITessagingInboxConnection? LiveConnectionToHandlerFor(Type tommandType);
     ///<summary>Whether a live connection to the endpoint currently exists — the router's definition of the peer being up,<br/>
     /// which the internal specifications observe to script downtime and return deterministically.</summary>

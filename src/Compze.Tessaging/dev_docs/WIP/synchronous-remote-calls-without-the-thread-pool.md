@@ -52,7 +52,7 @@ the result and classifying a failure, is factored out, so that the two members d
 | `RemotableTypermediaNavigator` | `PostAsync`, `GetAsync` | `Post`, `Get`: their own `Navigate`, with `NavigateAsync`'s validation, and one classification of how a call ended that both share (`RemoteCallLifetime.EndedWith`, `CallerAbandoned`) |
 | `NavigationSpecification`, `NavigationSpecification<TResult>` | `NavigateOnAsync` steps | a synchronous `Navigate` in each step, calling the navigator's `Get` and `Post` |
 | `ITypermediaRouting`: `TypermediaRouting`, `TypermediaClientRouter` | `PostAsync`, `GetAsync` | `Post`, `Get` |
-| `IHandlerAvailability` | `AwaitAddressOfTypermediaHandlerForAsync` | `AddressOfTypermediaHandlerFor`, a blocking wait within the same patience |
+| `IHandlerAvailability` | `IHandlerAvailability.AwaitTypermediaHandlerAddressAsync` | `IHandlerAvailability.AwaitTypermediaHandlerAddress`, a blocking wait with the same timeout |
 | `ITessagingRouter` | `TryAwaitConnectionsOrPeerMemorySatisfyingAsync` | `TryAwaitConnectionsOrPeerMemorySatisfying`, `IAwaitableMonitor.TryAwait` on the same monitor |
 | `ITypermediaTransport` | `PostAsync`, `GetAsync` | `Post`, `Get` |
 | `IEndpointTransportClient` | `SendAsync` | `Send`: `FramedConnectionEndpointTransportClient` and `HttpEndpointTransportClient` |

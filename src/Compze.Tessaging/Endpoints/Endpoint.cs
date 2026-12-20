@@ -305,7 +305,7 @@ public abstract partial class Endpoint : IEndpoint
       //started cannot see that world - its router discovers nothing before the sending phase - so awaiting readiness on it
       //would time out with a message blaming the deployment for what is a startup-ordering mistake here.
       State.Assert(IsRunning, () => "Readiness is awaited on a started endpoint: start the endpoint (or the host that owns it) first.");
-      await _handlerAvailability.AwaitHandlersForAsync(readinessTypes, timeout, cancellationToken).caf();
+      await _handlerAvailability.AwaitHandlersAsync(readinessTypes, timeout, cancellationToken).caf();
    }
 
    ///<summary>The exactly-once tier registers the endpoint in the domain database's endpoint catalog and claims its process<br/>

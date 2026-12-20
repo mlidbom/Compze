@@ -35,7 +35,7 @@ partial class Outbox
          _teventTypeClosures = teventTypeClosures;
       }
 
-      public async Task PeerMetForTheFirstTimeAsync(KnownPeer peer, CancellationToken cancellationToken)
+      public async Task PeerDiscoveredAsync(KnownPeer peer, CancellationToken cancellationToken)
       {
          //The registry notifies observers outside any transaction. Only a known peer can have stranded rows,
          //so the recovery backlog covers every possible binding at first discovery.

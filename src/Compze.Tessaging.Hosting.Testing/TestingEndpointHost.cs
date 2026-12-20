@@ -224,7 +224,7 @@ public class TestingEndpointHost : EndpointHost
    internal override async Task ReleaseHostResourcesAsync()
    {
       //After the endpoints have stopped: a stopping endpoint's inbox drains, and a handling attempt still running then may mark its tessage failed.
-      List<Exception> unobservedExceptions = [.._tessagesInFlightTracker.ExceptionsOfTheHandlingFailuresNotAwaited(), ..FailuresOfTheFatalStopsNoTestAwaited()];
+      List<Exception> unobservedExceptions = [.._tessagesInFlightTracker.GetUnobservedHandlingExceptions(), ..FailuresOfTheFatalStopsNoTestAwaited()];
 
       if(_ownsRootContainer)
       {

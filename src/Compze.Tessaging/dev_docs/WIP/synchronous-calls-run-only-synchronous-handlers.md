@@ -97,7 +97,7 @@ What `Publish` does, in the caller's unit of work, whose transaction is T. The o
    which the caller rolls back, and the observation queued at its commit with it.
 5. Run the participation handlers, in registration order, in T, on the calling thread.
 6. For an `IExactlyOnceTevent`, the outbox's synchronous `PublishTransactionally`:
-   1. the subscribers: the peer registry's remembered peers subscribing to the tevent (`IPeerRegistry.SubscriberIdsFor`),
+   1. the subscribers: the peer registry's known peers subscribing to the tevent (`IPeerRegistry.GetSubscriberIds`),
       in memory, under its monitor, synchronous already;
    2. `ITessageStorage.SaveTessage`: serialize the tevent, then a `TransactionScope` on the calling thread, which joins T,
       around the SQL layer's new synchronous `IOutboxSqlLayer.SaveTessage`:
