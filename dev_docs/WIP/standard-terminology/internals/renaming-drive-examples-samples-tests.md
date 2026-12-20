@@ -52,3 +52,24 @@ The validation tommands are local inputs to attribute validation.
 An endpoint **rejects** an unknown input member. A tuery **result** can **preserve** extension data.
 A **document database container** reads the stored value. A **delete commit gate** separates reads
 before and after a deletion commits. The database pool overrides the **unreachable server connection string**.
+
+## Single connection, schema creation and clock
+
+The **writer** reports the stored dog's id to the sender. A **handling attempt** writes to all three
+stores. A **connection release gate** controls the competing unit of work. The **expiration timeout**
+bounds the wait for the subscription to expire. Each schema fixture identifies tommands by destination.
+
+| Previous type | Current type |
+|---|---|
+| `An_exactly_once_handler_holding_its_claim.whose_tommand_the_other_endpoint_sends_and_whose_first_try_fails_after_keeping_them` | `An_exactly_once_handler_holding_its_claim.whose_tommand_the_other_endpoint_sends_and_whose_first_handling_attempt_fails_after_storing_them` |
+| `An_exactly_once_handler_holding_its_claim.Keep` | `An_exactly_once_handler_holding_its_claim.StoreDogUserAndVocabTommand` |
+| `An_exactly_once_handler_holding_its_claim.IKeeperTevent` | `An_exactly_once_handler_holding_its_claim.IWriterTevent` |
+| `IKeeperTevent.Kept` | `IWriterTevent.Stored` |
+| `An_exactly_once_handler_holding_its_claim.KeptTevent` | `An_exactly_once_handler_holding_its_claim.StoredTevent` |
+| `An_exactly_once_handler_holding_its_claim.Keeper` | `An_exactly_once_handler_holding_its_claim.Writer` |
+| `An_exactly_once_handler_holding_its_claim.JoiningTheDomainDatabaseWithTheMemoryImagesTables` | `An_exactly_once_handler_holding_its_claim.MemoryImageDomainDatabaseEnvironment` |
+| `The_interner.RollBackTheUnitOfWorkException` | `The_interner.UnitOfWorkRollbackException` |
+| `Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.TommandToTheSecond` | `Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.SecondEndpointTommand` |
+| `Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.ReplyToTheFirst` | `Given_two_exactly_once_endpoints_restarted_on_their_domain_databases.FirstEndpointReplyTommand` |
+| `Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.TommandToTheSecond` | `Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.SecondEndpointTommand` |
+| `Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.ReplyToTheFirst` | `Given_two_exactly_once_endpoints_whose_names_are_at_the_28_character_cap.FirstEndpointReplyTommand` |

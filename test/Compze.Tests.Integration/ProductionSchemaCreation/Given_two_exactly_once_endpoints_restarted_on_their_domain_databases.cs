@@ -47,7 +47,7 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
 
    protected override async Task InitializeAsyncInternal()
    {
-      await StartAHostAsync();
+      await StartHostAsync();
       _first.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
       {
          CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "restarted@example.com", "password", _userId);
@@ -55,10 +55,10 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
       });
       await _host.DisposeAsync();
 
-      await StartAHostAsync();
+      await StartHostAsync();
    }
 
-   async Task StartAHostAsync()
+   async Task StartHostAsync()
    {
       _host = CurrentTestsEndpointHost.Create(_rootContainer);
       _first = _host.RegisterEndpoint(new FirstEndpointDeclaration(_firstReplyHandlerGate));
@@ -84,14 +84,14 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
 
    [PCT] public async Task a_tommand_the_first_sends_the_second_is_handled_there_and_the_reply_comes_back()
    {
-      await _first.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new TommandToTheSecond());
+      await _first.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new SecondEndpointTommand());
       await _secondHandlerGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
 
-      await _second.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new ReplyToTheFirst());
+      await _second.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FirstEndpointReplyTommand());
       await _firstReplyHandlerGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
-   ///<summary>Keeps users in its tevent store and dogs in its document db, and handles <see cref="ReplyToTheFirst"/>.</summary>
+   ///<summary>Stores users in its tevent store and dogs in its document db, and handles <see cref="FirstEndpointReplyTommand"/>.</summary>
    class FirstEndpointDeclaration : ExactlyOnceEndpointDeclaration<FirstEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "First";
@@ -103,12 +103,12 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings().DocumentDb();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((ReplyToTheFirst _) => _replyHandlerGate.AwaitPassThroughAsync());
+         .ForTommand((FirstEndpointReplyTommand _) => _replyHandlerGate.AwaitPassThroughAsync());
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.TeventStore(store => store.Taggregate(dependencies => new CQRS.User(dependencies)));
    }
 
-   ///<summary>Handles <see cref="TommandToTheSecond"/>.</summary>
+   ///<summary>Handles <see cref="SecondEndpointTommand"/>.</summary>
    class SecondEndpointDeclaration : ExactlyOnceEndpointDeclaration<SecondEndpointDeclaration>, IEndpointIdentity
    {
       public static string Name => "Second";
@@ -120,10 +120,10 @@ public class Given_two_exactly_once_endpoints_restarted_on_their_domain_database
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((TommandToTheSecond _) => _handlerGate.AwaitPassThroughAsync());
+         .ForTommand((SecondEndpointTommand _) => _handlerGate.AwaitPassThroughAsync());
    }
 
-   public class TommandToTheSecond : Remotable.ExactlyOnce.Tommand;
+   public class SecondEndpointTommand : Remotable.ExactlyOnce.Tommand;
 
-   public class ReplyToTheFirst : Remotable.ExactlyOnce.Tommand;
+   public class FirstEndpointReplyTommand : Remotable.ExactlyOnce.Tommand;
 }
