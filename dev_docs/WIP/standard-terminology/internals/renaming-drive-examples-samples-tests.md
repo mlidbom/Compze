@@ -46,3 +46,9 @@ The validation tommands are local inputs to attribute validation.
 |---|---|
 | `EmailAttributeTests.ATommand` | `EmailAttributeTests.EmailValidationTommand` |
 | `EntityIdAttributeTests.ATommand` | `EntityIdAttributeTests.EntityIdValidationTommand` |
+
+## Serialization, SQL and transaction isolation
+
+An endpoint **rejects** an unknown input member. A tuery **result** can **preserve** extension data.
+A **document database container** reads the stored value. A **delete commit gate** separates reads
+before and after a deletion commits. The database pool overrides the **unreachable server connection string**.

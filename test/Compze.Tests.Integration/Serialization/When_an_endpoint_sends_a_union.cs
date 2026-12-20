@@ -30,8 +30,8 @@ public class When_an_endpoint_sends_a_union : UniversalTestBase
    [PCT] public async Task the_inbox_handles_a_tommand_only_after_its_destination_can_be_stored()
    {
       var sender = _endpoint.ServiceLocator.Resolve<IIndependentTommandSender>();
-      var refused = await InvokingAsync(() => sender.SendAsync(new RouteDelivery(default))).Must().ThrowAsync<Exception>();
-      refused.Which.Message.Must().Contain("ShipTo");
+      var rejection = await InvokingAsync(() => sender.SendAsync(new RouteDelivery(default))).Must().ThrowAsync<Exception>();
+      rejection.Which.Message.Must().Contain("ShipTo");
       await sender.SendAsync(new RouteDelivery(new StreetAddress("High Street")));
       var handled = await _received.Task.WaitAsync(TimeSpan.FromSeconds(30));
       ((StreetAddress)handled.Value).Street.Must().Be("High Street");

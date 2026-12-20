@@ -35,15 +35,15 @@ public class When_named_domain_databases_use_a_test_pool
 
    ///<summary>A connection string of the current test's sql layer, well formed, that names a server no name resolves to: a connection<br/>
    /// through it fails.</summary>
-   static string AConnectionStringThatReachesNoServer() =>
+   static string GetUnreachableServerConnectionString() =>
       TestEnv.SqlLayer.ValueFor(msSql: "Server=no-server.invalid;Database=nowhere;User ID=nobody;Password=none;TrustServerCertificate=True",
                                 mySql: "Server=no-server.invalid;Database=nowhere;User ID=nobody;Password=none",
                                 pgSql: "Host=no-server.invalid;Database=nowhere;Username=nobody;Password=none");
 
-   static IDependencyInjectionContainer OpenDatabaseDeclaredWithAConnectionStringThatReachesNoServer(IDependencyInjectionContainer root, string databaseName)
+   static IDependencyInjectionContainer OpenDatabaseWithUnreachableServer(IDependencyInjectionContainer root, string databaseName)
    {
       var builder = root.CreateCloneContainerBuilder();
-      builder.Registrar.CurrentTestsStandaloneStorage(databaseName, AConnectionStringThatReachesNoServer()).DocumentDb();
+      builder.Registrar.CurrentTestsStandaloneStorage(databaseName, GetUnreachableServerConnectionString()).DocumentDb();
       return builder.Build();
    }
 
@@ -51,7 +51,7 @@ public class When_named_domain_databases_use_a_test_pool
    {
       var user = new User { Email = "pooled@example.test" };
       using var root = CreateRoot();
-      using(var writer = OpenDatabaseDeclaredWithAConnectionStringThatReachesNoServer(root, "first"))
+      using(var writer = OpenDatabaseWithUnreachableServer(root, "first"))
          writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(user));
 
       using var reader = OpenDatabase(root, "first");
@@ -83,7 +83,7 @@ public class When_named_domain_databases_use_a_test_pool
    [PCT] public void selecting_a_test_pool_after_a_database_declaration_with_a_connection_string_fails_during_registration()
    {
       var builder = TestEnv.DIContainer.CreateTestingContainerBuilder();
-      TestEnv.SqlLayer.DeclareDatabase(builder.Registrar, "Hub", AConnectionStringThatReachesNoServer());
+      TestEnv.SqlLayer.DeclareDatabase(builder.Registrar, "Hub", GetUnreachableServerConnectionString());
 
       Action selectPool = () => TestEnv.SqlLayer.RegisterDbPool(builder.Registrar);
       selectPool.Must().Throw<StateAssertionFailedException>().Which.Message.Must().Contain("before declaring any named domain database");

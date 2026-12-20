@@ -47,7 +47,7 @@ public class When_a_document_holds_System_Text_Json
       StoreAndRead(new Document { ScalarData = JsonValue.Create(new When_a_document_holds_a_type_converted_to_and_from_text.RowId("row/42")) },
                    read => read.ScalarData!.GetValue<string>().Must().Be("row/42"));
 
-   [PCT] public void a_JsonValue_member_that_would_store_an_array_is_refused_when_writing_naming_the_member() =>
+   [PCT] public void a_JsonValue_member_that_would_store_an_array_is_rejected_when_writing_naming_the_member() =>
       Invoking(() => Store(new Document { ScalarData = JsonValue.Create(TwoNumbers) })).Must().Throw<Exception>().Which.Message
          .Must().Contain("JsonNode").Contain("ScalarData");
 

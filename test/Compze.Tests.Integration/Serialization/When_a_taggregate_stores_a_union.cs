@@ -33,7 +33,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
    IDependencyInjectionContainer? _teventDatabaseReservation;
    const string TeventDatabase = "tevents";
 
-   [PCT] public async Task replay_refuses_a_creation_tevent_missing_the_union_its_constructor_restores()
+   [PCT] public async Task replay_rejects_a_creation_tevent_missing_the_union_its_constructor_restores()
    {
       await TeventStore().UseThenStopEngineAndDisposeAsync(writer =>
          writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, new CollectAtDepot())));
@@ -44,7 +44,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
            .Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo"));
    }
 
-   [PCT] public async Task replay_refuses_an_unknown_member_of_the_stored_creation_tevent()
+   [PCT] public async Task replay_rejects_an_unknown_member_of_the_stored_creation_tevent()
    {
       await TeventStore().UseThenStopEngineAndDisposeAsync(writer =>
          writer.ScopeFactory.ExecuteUnitOfWork(scope => Delivery.Book(scope.Resolve<ITaggregateStoreUpdater>(), _address, new CollectAtDepot())));
