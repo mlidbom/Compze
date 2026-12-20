@@ -27,7 +27,7 @@ partial class DocumentDbSession : IDocumentDbSession
          _guarded = new UsageGuard<DocumentDbSession>(wrapped,
                                                       new CombinationUsageGuard(
                                                          new SingleTransactionUsageGuard(wrapped),
-                                                         new EnlistInAmbientTransactionUsageGuard(() => _guarded!.Wrapped.FlushChanges())));
+                                                         new AmbientTransactionEnlistmentGuard(() => _guarded!.Wrapped.FlushChanges())));
       }
 
       DocumentDbSession Guarded => _guarded.Wrapped;

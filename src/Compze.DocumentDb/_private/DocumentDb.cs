@@ -29,7 +29,7 @@ sealed class DocumentDb : IDocumentDb
    readonly ConcurrentDictionary<string, IReadOnlyCollection<int>> _observedIdsByKey = new(StringComparer.Ordinal);
    readonly IDocumentDbSqlLayer _sqlLayer;
 
-   ///<summary>The consumer's clock, which tells the time a document is written at.</summary>
+   ///<summary>The consumer's clock, which supplies the document write time.</summary>
    readonly TimeProvider _clock;
 
    DocumentDb(DocumentDbSerializer serializer, ITypeMap typeMap, ITypeIdInterner interner, IDocumentDbSqlLayer sqlLayer, TimeProvider clock)
@@ -69,7 +69,7 @@ sealed class DocumentDb : IDocumentDb
       {
          var rows = _sqlLayer.GetValues(key, new DocumentTypeFilter(type, payloadIds), useUpdateLock);
          _observedIdsByKey[key] = rows.Select(it => it.TypeId).ToArray();
-         var matching = rows.Where(it => ResolvesTo(it.TypeId, type)).ToArray();
+         var matching = rows.Where(it => IsMappedTo(it.TypeId, type)).ToArray();
          if(matching.Length == 0) return null;
          if(matching.Length > 1) throw DocumentTypeFilter.CollidingKeys(type.Type, [key]);
          var match = matching[0];
@@ -119,8 +119,8 @@ sealed class DocumentDb : IDocumentDb
       if(originals.TryGetValue(key, out var original) && original == serialized) return;
 
       // A low-level update can arrive without a prior GetForUpdate. Establish that this key has a
-      // matching document before asking for a write id, which could mint the survivor's first id.
-      if(!_observedIdsByKey.TryGetValue(key, out var seen) || !seen.Any(id => ResolvesTo(id, type)))
+      // matching document before requesting a write id, which could mint the survivor's first id.
+      if(!_observedIdsByKey.TryGetValue(key, out var seen) || !seen.Any(id => IsMappedTo(id, type)))
       {
          _observedIdsByKey[key] = seen = _sqlLayer.GetStoredIds(key);
          if(CountMatching(key, type, seen) == 0) return;
@@ -150,12 +150,12 @@ sealed class DocumentDb : IDocumentDb
 
    int CountMatching(string key, TypeId type, IReadOnlyCollection<int> ids)
    {
-      var count = ids.Count(id => ResolvesTo(id, type));
+      var count = ids.Count(id => IsMappedTo(id, type));
       if(count > 1) throw DocumentTypeFilter.CollidingKeys(type.Type, [key]);
       return count;
    }
 
-   bool ResolvesTo(int id, TypeId type) => _interner.TryGetTypeId(id, out var resolved) && resolved == type;
+   bool IsMappedTo(int id, TypeId type) => _interner.TryGetTypeId(id, out var resolved) && resolved == type;
 
    IEnumerable<TDocument> IDocumentDb.GetAll<TDocument>() => ReadAll<TDocument>(filter => _sqlLayer.GetAll(filter));
 
@@ -164,7 +164,7 @@ sealed class DocumentDb : IDocumentDb
 
    IEnumerable<TDocument> ReadAll<TDocument>(Func<DocumentTypeFilter, IReadOnlyList<IDocumentDbSqlLayer.ReadRow>> read)
    {
-      var filter = FilterFor(typeof(TDocument));
+      var filter = CreateTypeFilter(typeof(TDocument));
       if(filter.IsEmpty) return [];
       var rows = read(filter);
       filter.AssertKeysAreUnique(rows.Select(it => it.Key));
@@ -173,14 +173,14 @@ sealed class DocumentDb : IDocumentDb
 
    public IEnumerable<Guid> GetAllIds<T>() where T : IEntity
    {
-      var filter = FilterFor(typeof(T));
+      var filter = CreateTypeFilter(typeof(T));
       if(filter.IsEmpty) return [];
       var keys = _sqlLayer.GetAllKeys(filter);
       filter.AssertKeysAreUnique(keys);
       return keys.Select(it => Guid.Parse(it.Key)).ToArray();
    }
 
-   DocumentTypeFilter FilterFor(Type type)
+   DocumentTypeFilter CreateTypeFilter(Type type)
    {
       var typeId = _typeMap.GetId(type);
       return new(typeId, _interner.InternedIdsOf(typeId));

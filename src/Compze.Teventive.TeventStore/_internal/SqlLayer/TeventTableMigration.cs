@@ -88,7 +88,7 @@ sealed class TeventTableMigration
       {
          _migration = migration;
          _asStored = TeventStoreSerializer.At(from, migration._typeMap);
-         _asRead = IStoredJson.At(from, migration._typeMap, Option.IsAnAbsenceOfAValue);
+         _asRead = IStoredJson.At(from, migration._typeMap, Option.IsNoneType);
          _verify = verify;
       }
 

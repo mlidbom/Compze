@@ -17,7 +17,7 @@ partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSql
    public DocumentKeyMutation.Result Update(IDocumentDbSqlLayer.WriteRow row, DocumentKeyMutation mutation)
    {
       EnsureInitialized();
-      return ResultOf(row.Id, changedRows: _connectionPool.UseCommand(
+      return CreateMutationResult(row.Id, changedRows: _connectionPool.UseCommand(
                          command => command.SetCommandText($"UPDATE {Schema.TableName} SET {Schema.ValueTypeId} = @{Schema.ValueTypeId}, {Schema.Value} = @{Schema.Value}, {Schema.Updated} = @{Schema.Updated} WHERE {mutation.UniqueKeyPredicate}")
                                            .AddVarcharParameter(Schema.Id, 500, row.Id)
                                            .AddTimestampWithTimeZone(Schema.Updated, row.UpdateTime)
@@ -31,7 +31,7 @@ partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSql
    ///<remarks>Two commands where the other databases' layers send the mutation and the read as one: Npgsql sends every statement of a<br/>
    /// command after the first from the thread pool, so a synchronous command of two statements waits for a free pool thread, and<br/>
    /// stalls while the pool is busy.</remarks>
-   DocumentKeyMutation.Result ResultOf(string key, int changedRows) => new(changed: changedRows > 0, GetStoredIds(key));
+   DocumentKeyMutation.Result CreateMutationResult(string key, int changedRows) => new(changed: changedRows > 0, GetStoredIds(key));
 
    public IReadOnlyList<(int TypeId, string? Value)> GetValues(string key, DocumentTypeFilter filter, bool useUpdateLock)
    {
@@ -58,7 +58,7 @@ partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSql
       try
       {
          var values = mutation.InsertValues($"@{Schema.Id}, @{Schema.ValueTypeId}, @{Schema.Value}, @{Schema.Created}, @{Schema.Updated}");
-         return ResultOf(row.Id, changedRows: _connectionPool.UseCommand(command =>
+         return CreateMutationResult(row.Id, changedRows: _connectionPool.UseCommand(command =>
             command.SetCommandText($"INSERT INTO {Schema.TableName}({Schema.Id}, {Schema.ValueTypeId}, {Schema.Value}, {Schema.Created}, {Schema.Updated}) {values}")
                    .AddVarcharParameter(Schema.Id, 500, row.Id)
                    .AddParameter(Schema.ValueTypeId, row.TypeId)
@@ -76,7 +76,7 @@ partial class PgSqlDocumentDbSqlLayer(IPgSqlConnectionPool connectionPool, PgSql
    public DocumentKeyMutation.Result Remove(string key, DocumentKeyMutation mutation)
    {
       EnsureInitialized();
-      return ResultOf(key, changedRows: _connectionPool.UseCommand(
+      return CreateMutationResult(key, changedRows: _connectionPool.UseCommand(
                          command => command.SetCommandText($"DELETE FROM {Schema.TableName} WHERE {mutation.UniqueKeyPredicate}")
                                            .AddVarcharParameter(Schema.Id, 500, key)
                                            .ExecuteNonQuery()));

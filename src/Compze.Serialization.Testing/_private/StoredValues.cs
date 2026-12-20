@@ -87,7 +87,7 @@ sealed class StoredValues
       internal ReadingAtVersions(SerializedDataVersions versions, ITypeMap typeMap)
       {
          TheStores = TheStoresSerializers.At(versions, typeMap);
-         StoredJson = IStoredJson.At(versions, typeMap, Option.IsAnAbsenceOfAValue);
+         StoredJson = IStoredJson.At(versions, typeMap, Option.IsNoneType);
       }
 
       internal TheStoresSerializers TheStores { get; }

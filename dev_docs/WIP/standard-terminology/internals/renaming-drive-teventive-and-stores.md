@@ -129,3 +129,15 @@ state lost in a snapshot. A **consumer build** reports SDK warnings and tevent s
 | `When_a_users_email_change_is_read_back_from_the_tevent_stores_database.kept_in_a_get_only_property_set_by_a_constructor_parameter_of_its_name` | `When_a_users_email_change_is_read_back_from_the_tevent_stores_database.stored_in_a_get_only_property_set_by_a_constructor_parameter_of_its_name` |
 | `When_a_users_email_change_is_read_back_from_the_tevent_stores_database.kept_in_a_get_only_property_set_by_a_constructor_parameter_of_another_name` | `When_a_users_email_change_is_read_back_from_the_tevent_stores_database.stored_in_a_get_only_property_set_by_a_constructor_parameter_of_another_name` |
 | `When_a_users_email_change_is_read_back_from_the_tevent_stores_database.kept_in_a_get_only_property_of_a_class_with_a_private_parameterless_constructor` | `When_a_users_email_change_is_read_back_from_the_tevent_stores_database.stored_in_a_get_only_property_of_a_class_with_a_private_parameterless_constructor` |
+
+## DocumentDb and absence of a value
+
+**Prepare the next batch** for migration and **rewrite documents** using the stored type id.
+A **document key mutation** appends result queries and reads the affected row count and stored ids.
+`Option.IsNoneType` identifies the absence of a value when comparing stored JSON.
+
+| Previous type | Current type |
+|---|---|
+| `DocumentTableMigration.DocumentRewriting` | `DocumentTableMigration.DocumentRewriter` |
+| `DocumentTableMigration.NothingHeld` | `DocumentTableMigration.NoOpStoreLock` |
+| `_private.EnlistInAmbientTransactionUsageGuard` | `_private.AmbientTransactionEnlistmentGuard` |

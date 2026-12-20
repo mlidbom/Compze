@@ -80,7 +80,7 @@ sealed class TaggregateTablesMigration
       {
          _tables = tables;
          _asStored = TaggregateSnapshotSerializer.At(from, tables._typeMap);
-         _asRead = IStoredJson.At(from, tables._typeMap, Option.IsAnAbsenceOfAValue);
+         _asRead = IStoredJson.At(from, tables._typeMap, Option.IsNoneType);
          _verify = verify;
       }
 
