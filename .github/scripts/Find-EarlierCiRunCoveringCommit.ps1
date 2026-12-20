@@ -39,19 +39,19 @@ $PSNativeCommandUseErrorActionPreference = $true
 
 . "$PSScriptRoot/lib/CiCoverage.ps1"
 
-$equivalentCommits = @(GetCommitsTheSameToCiAs $CommitSha)
+$equivalentCommits = @(Get-CiEquivalentCommits $CommitSha)
 $targetCommit = $equivalentCommits[0]
 
-function Test-CiRunPassed($Run) { $null -eq (WhyTheRunHasNotPassed $Run @(GetJobsOf $Repository $Run)) }
+function Test-CiRunPassed($Run) { $null -eq (Find-CiVerificationFailure $Run @(Get-CiRunJobs $Repository $Run)) }
 
 # The earliest covering run that has passed, of the nearest commit that has one. Otherwise the earliest still running, of the
 # nearest commit that has one. Otherwise $null.
 function Find-EarlierCoveringRun {
     $earliestPendingRun = $null
     foreach ($commit in $equivalentCommits) {
-        $earlierRuns = @(GetCiRunsOf $Repository $commit | Where-Object { $_.Id -lt $RunId -and -not (WasStartedAsAPartialRun $_) } | Sort-Object Id)
+        $earlierRuns = @(Get-CommitCiRuns $Repository $commit | Where-Object { $_.Id -lt $RunId -and -not (Test-PartialCiRun $_) } | Sort-Object Id)
         foreach ($run in $earlierRuns) {
-            if (-not (IsStillRunning $run)) {
+            if (-not (Test-PendingCiRun $run)) {
                 if (Test-CiRunPassed $run) { return $run }
             } elseif ($null -eq $earliestPendingRun) {
                 $earliestPendingRun = $run
@@ -64,7 +64,7 @@ function Find-EarlierCoveringRun {
 function Format-CoveringRun($Run) {
     $coverageDescription = if ($Run.Commit -eq $targetCommit) { "An earlier CI run of commit $targetCommit" }
                     else { "Commit $targetCommit is the same to CI as commit $($Run.Commit), and an earlier CI run of that commit" }
-    if (IsStillRunning $Run) {
+    if (Test-PendingCiRun $Run) {
         return "$coverageDescription is still running: $($Run.Url). The commit is not tested again: this run waits for that run, and takes its conclusion."
     }
     return "$coverageDescription passed: $($Run.Url). The commit is not tested again."
@@ -77,7 +77,7 @@ function Write-CiSummary([string]$Message) {
 
 $earlierRun = Find-EarlierCoveringRun
 $found = $null -ne $earlierRun
-$pendingRunId = if ($found -and (IsStillRunning $earlierRun)) { $earlierRun.Id } else { '' }
+$pendingRunId = if ($found -and (Test-PendingCiRun $earlierRun)) { $earlierRun.Id } else { '' }
 
 if ($found) { Write-CiSummary (Format-CoveringRun $earlierRun) }
 else { Write-CiSummary "No earlier CI run that passed or is still running covers commit ${targetCommit}: it is tested now." }

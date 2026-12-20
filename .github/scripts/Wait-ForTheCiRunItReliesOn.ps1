@@ -58,17 +58,17 @@ function Stop-CiWait([string]$Reason, [string]$RecoveryInstructions) {
 }
 
 $waited = [Diagnostics.Stopwatch]::StartNew()
-$run = GetCiRun $Repository $RunId -Attempts $maxReadAttempts
+$run = Get-CiRun $Repository $RunId -Attempts $maxReadAttempts
 $runDescription = "CI run $($run.Url), of commit $($run.Commit) on $($run.Branch), which this run relies on,"
-if (IsStillRunning $run) {
+if (Test-PendingCiRun $run) {
     Write-CiSummary "$runDescription is still running: this run waits for it, reading it every $(Format-Duration $TimeBetweenReads), for at most $(Format-Duration $LongestWait)."
 }
-while ((IsStillRunning $run) -and $waited.Elapsed -lt $LongestWait) {
+while ((Test-PendingCiRun $run) -and $waited.Elapsed -lt $LongestWait) {
     Start-Sleep -Milliseconds $TimeBetweenReads.TotalMilliseconds
-    $run = GetCiRun $Repository $RunId -Attempts $maxReadAttempts
+    $run = Get-CiRun $Repository $RunId -Attempts $maxReadAttempts
 }
 
-if (IsStillRunning $run) {
+if (Test-PendingCiRun $run) {
     Stop-CiWait "$runDescription is still running after $(Format-Duration $LongestWait), the longest this run waits for it: this run fails." `
          "Rerun this job to wait for it again, or start a run of the commit by hand to test it: gh workflow run ci.yml --repo $Repository --ref <branch>"
 }

@@ -13,7 +13,7 @@ public class When_an_earlier_CI_run_of_the_commit_has_passed : CiCoverageSpecifi
 
    [XF] public void the_run_skips_its_test_jobs() => Outcome.SkipsTestJobs.Must().BeTrue();
 
-   [XF] public void the_run_waits_for_no_run() => new { RunItWaitsFor = Outcome.PendingRunId, WaitRan = Outcome.Wait is not null }.Must().Be(new { RunItWaitsFor = (long?)null, WaitRan = false });
+   [XF] public void the_run_waits_for_no_run() => new { PendingRunId = Outcome.PendingRunId, WaitRan = Outcome.Wait is not null }.Must().Be(new { PendingRunId = (long?)null, WaitRan = false });
 
    [XF] public void the_coverage_search_names_the_run_that_passed() =>
       CoverageSearchOutput.Must().Contain($"An earlier CI run of commit {Outcome.Commit} passed: {GetRunUrl(1)}. The commit is not tested again.");
@@ -31,7 +31,7 @@ public class When_an_earlier_CI_run_of_the_commit_has_passed : CiCoverageSpecifi
       [XF] public void the_run_still_skips_its_test_jobs() => Outcome.SkipsTestJobs.Must().BeTrue();
 
       [XF] public void the_run_relies_on_the_run_that_passed_and_waits_for_no_run() =>
-         new { RunItWaitsFor = Outcome.PendingRunId, WaitRan = Outcome.Wait is not null }.Must().Be(new { RunItWaitsFor = (long?)null, WaitRan = false });
+         new { PendingRunId = Outcome.PendingRunId, WaitRan = Outcome.Wait is not null }.Must().Be(new { PendingRunId = (long?)null, WaitRan = false });
 
       [XF] public void the_coverage_search_names_the_run_that_passed_rather_than_the_one_still_running() =>
          CoverageSearchOutput.Must().Contain($"and an earlier CI run of that commit passed: {GetRunUrl(1)}. The commit is not tested again.");

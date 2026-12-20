@@ -304,3 +304,58 @@ ReleaseChangelogChecks.ps1 groups two private checks, as Assert-ChangelogsAgreeW
 | `SetReleaseNotesElement` | `Set-ReleaseNotesElement` |
 | `GetManifestEntry` | `Get-NuspecEntry` |
 | `ReleasedEntriesAtItsOwnTag` | `Get-ChangelogEntriesAtVersionTag` |
+
+### CI verification
+
+Two commits are **CI-equivalent** when their differences do not affect CI inputs. A **matrix mismatch**
+lists missing or unexpected test jobs. The **verification failure** explains why a run does not qualify.
+
+| Before | After |
+|---|---|
+| `IsTestedByCi` | `Test-CiInput` |
+| `FilesThatDifferBetween` | `Get-ChangedFiles` |
+| `AreTheSameToCi` | `Test-CiEquivalence` |
+| `GetCommitsTheSameToCiAs` | `Get-CiEquivalentCommits` |
+| `GetCiRunsOf` | `Get-CommitCiRuns` |
+| `GetCiRun` | `Get-CiRun` |
+| `CiRunFromLine` | `ConvertFrom-CiRunTsv` |
+| `GetJobsOf` | `Get-CiRunJobs` |
+| `IsTestJob` | `Test-CiTestJob` |
+| `IsStillRunning` | `Test-PendingCiRun` |
+| `WasStartedAsAPartialRun` | `Test-PartialCiRun` |
+| `WhyTheTestJobsAreNotTheFullMatrix` | `Find-CiMatrixMismatch` |
+| `WhyTheRunHasNotPassed` | `Find-CiVerificationFailure` |
+| `GetCiVerification` | `Get-CiVerification` |
+| `StartFullCi` | `Start-FullCiRun` |
+| `WaitForDispatchedCiRun` | `Wait-DispatchedCiRunCommit` |
+| `WaitForCiRunToComplete` | `Wait-CiRunCompletion` |
+| `ReportTheWarningsCiBuildsReported` | `Write-CiBuildWarnings` |
+| `WithoutTheCheckoutsPath` | `Remove-CheckoutPath` |
+
+### CI matrix selection in a separate merge
+
+Only Select-CiTestJobs.ps1 uses the **pair coverage** check and **job selection** functions below.
+The four release entry points reach seven functions of CiTestJobs.ps1, all through
+Assert-CiPassedForCommit.ps1 and CiCoverage.ps1. These retain their original spellings and implementations.
+
+- `GetTheFullCiMatrix`
+- `GetTheNamesOfTheFullCiMatrix`
+- `NameOfCiTestJob`
+- `NewCiCombination`
+- `NewCiScriptSpecificationsJob`
+- `NewCiTestJob`
+- `TextOfCiCombination`
+
+The matrix selection changes are confined to CiTestJobs.ps1 and Select-CiTestJobs.ps1.
+
+| Before | After |
+|---|---|
+| `TheJobsThatTestCombinations` | `Select-CiCombinationJobs` |
+| `AssertEveryPairIsTested` | `Assert-CiPairCoverage` |
+| `TestProjectsOfCiTestJob` | `Get-CiTestProjectSelection` |
+| `BuildOfCiTestJob` | `Get-CiBuildScope` |
+| `DumpsArtifactLabelOfCiTestJob` | `Get-CiDumpArtifactLabel` |
+| `ParseCiChoice` | `ConvertFrom-CiChoice` |
+| `SelectCiTestJobs` | `Select-CiMatrixJobs` |
+| `ValuesOf` | `Get-MatrixValues` |
+| `IsChosen` | `Test-SelectedJob` |
