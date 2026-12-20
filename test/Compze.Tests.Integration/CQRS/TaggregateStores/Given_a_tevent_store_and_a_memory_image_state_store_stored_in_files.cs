@@ -63,7 +63,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_stored_in_files
    ///<summary>Files in the metadata folder, excluding the store lock and open marker.</summary>
    IReadOnlyList<string> MetadataFilesExcludingLockAndMarker => [..Files.Paths.Where(it => it.StartsWith(MetadataFolder, StringComparison.OrdinalIgnoreCase) && !TheStoresLockAndOpenMarker.Include(it))];
 
-   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => Container.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
+   void InUnitOfWork(Action<ITaggregateStoreUpdater> work) => Container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.TaggregateStoreUpdater()));
 
    void AddUserAndVocabInSeparateUnitsOfWork()
    {

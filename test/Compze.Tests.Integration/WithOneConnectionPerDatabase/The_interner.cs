@@ -60,7 +60,7 @@ public class The_interner : UniversalTestBase
 
    [PCT] public void inside_a_unit_of_work_that_holds_the_databases_only_connection_it_interns_a_type_new_to_the_database()
    {
-      var internedId = _container.ExecuteUnitOfWork(unitOfWork =>
+      var internedId = _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          HoldTheDatabasesOnlyConnection(unitOfWork);
          return TheInterner.GetOrInternId(TheTypeNewToTheDatabase);
@@ -71,7 +71,7 @@ public class The_interner : UniversalTestBase
    [PCT] public void a_type_it_interned_inside_a_unit_of_work_that_then_rolled_back_stays_interned()
    {
       int? internedId = null;
-      Invoking(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      Invoking(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          HoldTheDatabasesOnlyConnection(unitOfWork);
          internedId = TheInterner.GetOrInternId(TheTypeNewToTheDatabase);
@@ -83,7 +83,7 @@ public class The_interner : UniversalTestBase
    [PCT] public async Task while_a_unit_of_work_on_another_thread_holds_the_databases_only_connection_it_interns_a_type_new_to_the_database()
    {
       var completionOfTheHoldingUnitOfWork = IThreadGate.NewClosed(WaitTimeout.Seconds(30));
-      var holdingUnitOfWork = Task.RunOnDedicatedThreadAsync(() => _container.ExecuteUnitOfWork(unitOfWork =>
+      var holdingUnitOfWork = Task.RunOnDedicatedThreadAsync(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          HoldTheDatabasesOnlyConnection(unitOfWork);
          completionOfTheHoldingUnitOfWork.AwaitPassThrough();

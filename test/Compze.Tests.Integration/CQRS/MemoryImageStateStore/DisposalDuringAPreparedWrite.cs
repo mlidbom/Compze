@@ -69,7 +69,7 @@ static class DisposalDuringAPreparedWrite
    }
 
    static Task ChangeMeaningAsync(IDependencyInjectionContainer first, EntityId vocabId, IThreadGate prepared, Action? onCompleted = null) =>
-      Task.RunOnDedicatedThreadAsync(() => first.ExecuteUnitOfWork(unitOfWork =>
+      Task.RunOnDedicatedThreadAsync(() => first.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          unitOfWork.Resolve<ITaggregateStoreUpdater>().GetForUpdate<StoredVocab>(vocabId).ChangeMeaning("to eat");
          new VolatileLambdaTransactionParticipant(onPrepare: () => prepared.AwaitPassThrough()).EnsureEnlistedInAnyAmbientTransaction();

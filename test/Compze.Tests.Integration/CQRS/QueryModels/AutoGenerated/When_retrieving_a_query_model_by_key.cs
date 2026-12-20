@@ -45,7 +45,7 @@ public class When_retrieving_a_query_model_by_key : UniversalTestBase
    [PCT] public void TryGet_returns_true_and_the_generated_model_once_the_account_taggregate_is_registered()
    {
       using var scope = _container.ScopeFactory.BeginScope();
-      var registered = _container.ExecuteUnitOfWork(unitOfWork => MyAccount.Register(unitOfWork.TaggregateStoreUpdater(), EntityId.New(), "email", "password"));
+      var registered = _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => MyAccount.Register(unitOfWork.TaggregateStoreUpdater(), EntityId.New(), "email", "password"));
 
       scope.Resolver.Resolve<IQueryModelReader>().TryGet<MyAccountQueryModel>(registered.Id, out var model).Must().BeTrue();
       model!.Email.Must().Be("email");
@@ -62,11 +62,11 @@ public class When_retrieving_a_query_model_by_key : UniversalTestBase
       MyAccount registered;
       {
          using var registerScope = _container.ScopeFactory.BeginScope();
-         registered = _container.ExecuteUnitOfWork(unitOfWork => MyAccount.Register(unitOfWork.TaggregateStoreUpdater(), EntityId.New(), "originalEmail", "password"));
+         registered = _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => MyAccount.Register(unitOfWork.TaggregateStoreUpdater(), EntityId.New(), "originalEmail", "password"));
       }
 
       {
-         _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<MyAccount>(registered.Id).ChangeEmail("newEmail"));
+         _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater().GetForUpdate<MyAccount>(registered.Id).ChangeEmail("newEmail"));
       }
 
       using var readScope = _container.ScopeFactory.BeginScope();
