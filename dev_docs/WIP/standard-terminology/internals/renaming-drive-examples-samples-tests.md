@@ -112,3 +112,15 @@ the actual iterations and report **processor and JIT costs per container**.
 | `Benchmarks.ContainersComposingAnEngine` | `Benchmarks.EngineContainerShutdown` |
 | `Serialization.KeptInPrivateMembers` | `Serialization.PrivateMemberNotes` |
 | `Serialization.SnapshotSerializationThroughTheStoreBenchmarks` | `Serialization.MemoryImageStateStoreSnapshotSerializationBenchmarks` |
+
+## Serialized data migration fixtures
+
+Each **application build** uses its own clock and endpoints. The **build mapping context**
+selects the version and excluded types. A **JSON read count** tracks deserialization of a
+book's snapshot. All receipt members, tevent types and version mappings retain their spellings.
+
+| Previous type | Current type |
+|---|---|
+| `TestInfrastructure.CurrentTestsSqlLayers` | `TestInfrastructure.MatrixSqlLayers` |
+| `TheBuilds.BuildBeingMapped` | `ApplicationBuilds.BuildMappingContext` |
+| `TheStoredTypes.TheBuilds` | `TheStoredTypes.ApplicationBuilds` |

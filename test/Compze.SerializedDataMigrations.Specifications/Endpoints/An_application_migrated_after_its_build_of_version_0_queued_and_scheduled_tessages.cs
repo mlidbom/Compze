@@ -37,44 +37,44 @@ public class An_application_migrated_after_its_build_of_version_0_queued_and_sch
    {
       using var registry = new EndpointRegistryInATemporaryDirectory();
       var environment = new ApplicationEnvironment(registry.Registry);
-      using var clockOfVersion0 = new RunningFakeTimeProvider();
+      using var version0Clock = new RunningFakeTimeProvider();
 
-      var archiveOfVersion0 = new Archive(version: 0);
-      var archiving = archiveOfVersion0.Build(CreateContainerBuilder(0), environment);
-      await archiving.StartAsync();
-      var clerking = new Clerk(version: 0, clockOfVersion0).Build(CreateContainerBuilder(0), environment);
-      await clerking.StartAsync();
-      await clerking.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork =>
+      var version0Archive = new Archive(version: 0);
+      var version0ArchiveEndpoint = version0Archive.Build(CreateContainerBuilder(0), environment);
+      await version0ArchiveEndpoint.StartAsync();
+      var version0ClerkEndpoint = new Clerk(version: 0, version0Clock).Build(CreateContainerBuilder(0), environment);
+      await version0ClerkEndpoint.StartAsync();
+      await version0ClerkEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork =>
       {
          ReceiptBookAsOfVersion0.Create(unitOfWork.Resolve<ITaggregateStoreUpdater>(), BookId, Receipts);
          return Task.CompletedTask;
       });
-      await clerking.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FileReceiptAsOfVersion0(ArchiveInboxTommandReceipt.AsOfVersion0()));
-      await clerking.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new ReceiptFiledAsOfVersion0(ArchiveInboxTeventReceipt.AsOfVersion0()));
-      await archiveOfVersion0.AwaitFailedHandlingAttemptsAsync(typeof(FileReceiptAsOfVersion0), typeof(ReceiptFiledAsOfVersion0));
-      await archiving.DisposeAsync();
+      await version0ClerkEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FileReceiptAsOfVersion0(ArchiveInboxTommandReceipt.AsOfVersion0()));
+      await version0ClerkEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(new ReceiptFiledAsOfVersion0(ArchiveInboxTeventReceipt.AsOfVersion0()));
+      await version0Archive.AwaitFailedHandlingAttemptsAsync(typeof(FileReceiptAsOfVersion0), typeof(ReceiptFiledAsOfVersion0));
+      await version0ArchiveEndpoint.DisposeAsync();
 
-      await clerking.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FileReceiptAsOfVersion0(ClerkOutboxReceipt.AsOfVersion0()));
-      await clerking.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>()
-                                                                                   .PublishAtAsync(new ReceiptFiledAsOfVersion0(ScheduledReceipt.AsOfVersion0()), clockOfVersion0.GetUtcNow().AddDays(1)));
-      await clerking.DisposeAsync();
+      await version0ClerkEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new FileReceiptAsOfVersion0(ClerkOutboxReceipt.AsOfVersion0()));
+      await version0ClerkEndpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>()
+                                                                                   .PublishAtAsync(new ReceiptFiledAsOfVersion0(ScheduledReceipt.AsOfVersion0()), version0Clock.GetUtcNow().AddDays(1)));
+      await version0ClerkEndpoint.DisposeAsync();
 
       _migration = await CreateMigrator().MigrateAsync();
 
-      using var clockOfVersion1 = new RunningFakeTimeProvider();
-      clockOfVersion1.Advance(TimeSpan.FromDays(2));
-      var archiveOfVersion1 = new Archive(version: 1);
-      await using var archivingAgain = archiveOfVersion1.Build(CreateContainerBuilder(1), environment);
-      await archivingAgain.StartAsync();
-      await using var clerkingAgain = new Clerk(version: 1, clockOfVersion1).Build(CreateContainerBuilder(1), environment);
-      await clerkingAgain.StartAsync();
-      _archivedReceipts = [await archiveOfVersion1.NextFiledAsync(), await archiveOfVersion1.NextFiledAsync(), await archiveOfVersion1.NextFiledAsync(), await archiveOfVersion1.NextFiledAsync()];
-      _clerkReceipts = clerkingAgain.ServiceLocator.Resolve<ITaggregateStoreReader>().Get<ReceiptBook>(BookId).Receipts;
+      using var version1Clock = new RunningFakeTimeProvider();
+      version1Clock.Advance(TimeSpan.FromDays(2));
+      var version1Archive = new Archive(version: 1);
+      await using var version1ArchiveEndpoint = version1Archive.Build(CreateContainerBuilder(1), environment);
+      await version1ArchiveEndpoint.StartAsync();
+      await using var version1ClerkEndpoint = new Clerk(version: 1, version1Clock).Build(CreateContainerBuilder(1), environment);
+      await version1ClerkEndpoint.StartAsync();
+      _archivedReceipts = [await version1Archive.ReadNextFiledReceiptAsync(), await version1Archive.ReadNextFiledReceiptAsync(), await version1Archive.ReadNextFiledReceiptAsync(), await version1Archive.ReadNextFiledReceiptAsync()];
+      _clerkReceipts = version1ClerkEndpoint.ServiceLocator.Resolve<ITaggregateStoreReader>().Get<ReceiptBook>(BookId).Receipts;
    }
 
    [PCT] public void the_migration_was_from_version_0() => _migration.From.VersionOf(typeof(Receipt).Assembly).Must().Be(0);
 
-   [PCT] public void the_migration_was_to_version_1() => _migration.To.VersionOf(typeof(Receipt).Assembly).Must().Be(TheBuilds.Version1);
+   [PCT] public void the_migration_was_to_version_1() => _migration.To.VersionOf(typeof(Receipt).Assembly).Must().Be(ApplicationBuilds.Version1);
 
    [PCT] public void the_clerks_memory_image_has_the_receipts_its_book_stored() => _clerkReceipts.Must().SequenceEqual(Receipts);
 

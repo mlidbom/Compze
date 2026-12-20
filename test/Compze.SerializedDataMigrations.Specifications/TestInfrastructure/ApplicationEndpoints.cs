@@ -15,7 +15,7 @@ using Compze.UnitOfWork;
 
 namespace Compze.SerializedDataMigrations.Specifications.TestInfrastructure;
 
-///<summary>The application's clerk: an exactly-once endpoint whose memory image state store stores the build's receipt book in the domain<br/>
+///<summary>The application's clerk: an exactly-once endpoint whose memory image state store persists the build's receipt book in the domain<br/>
 /// database, and which sends the archive the receipts to file. Its container's clock is the one it is given.</summary>
 sealed class Clerk(int version, TimeProvider clock) : ExactlyOnceEndpointDeclaration<Clerk>, IEndpointIdentity
 {
@@ -48,7 +48,7 @@ sealed class Archive(int version) : ExactlyOnceEndpointDeclaration<Archive>, IEn
    protected override RetryPolicy RetryPolicy => RetryPolicy.RetryForever;
 
    ///<summary>The next receipt the build of version 1 files.</summary>
-   internal Task<Receipt> NextFiledAsync() => _filed.Reader.ReadAsync().AsTask().WaitAsync(MigrationTestApplication.HandlingTimeout);
+   internal Task<Receipt> ReadNextFiledReceiptAsync() => _filed.Reader.ReadAsync().AsTask().WaitAsync(MigrationTestApplication.HandlingTimeout);
 
    ///<summary>Waits until the build of version 0 has recorded a failed handling attempt for each type in <paramref name="tessageTypes"/>: once it has, each of<br/>
    /// them waits in the archive's inbox.</summary>
