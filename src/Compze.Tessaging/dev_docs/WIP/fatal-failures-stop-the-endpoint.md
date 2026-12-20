@@ -73,7 +73,7 @@ A fatal stop is never worse than a crash of the process, which exactly-once in-o
   work and its success together. It, and what was queued behind it, are loaded again on the next start, in their order:
   the inbox's own cancellable stop, which a stop with a cancelled token already used before this effort.
 - **The process lock** is released only once the inbox handles nothing more (`IInbox.DrainAndStopHandlingAsync` returns
-  then) and no longer admits the tommands the endpoint sends itself (`StopAdmittingTessagesSentToItselfAsync`), as in
+  then) and no longer admits the tommands the endpoint sends itself (`CloseSelfSendAdmissionAsync`), as in
   every stop.
 - **The best-effort tier** loses what its in-memory queues held, as in a crash, which is already that tier's loss surface.
 - **Peer memory:** recording an advertisement is its own act, so a stop in the middle of one is a crash in the middle of one.
@@ -95,7 +95,7 @@ A fatal stop is never worse than a crash of the process, which exactly-once in-o
 
 ## The receiving side: a failure to register an arriving tessage is fatal
 
-`Inbox.RegistrationOfArrivingTessages` saves an arriving exactly-once tessage, then queues it for the observers and takes
+`Inbox.IncomingTessageRegistration` saves an arriving exactly-once tessage, then queues it for the observers and takes
 it into the handling order. Whatever fails there is a `TessageRegistrationFailedException`, reported to `FatalFailures`:
 
 - **Saving fails,** as when the database fails. The save is one transaction: the admission high-water mark advances
@@ -106,7 +106,7 @@ it into the handling order. Whatever fails there is a `TessageRegistrationFailed
   first, the saved one only at the next start.
 
 Once a registration has failed, the inbox refuses every arriving tessage
-(`TessageRefusedAfterAFailedRegistrationException`, answered as a refusal before execution). That holds the order by
+(`TessageRejectedAfterFailedRegistrationException`, reported as a rejection before execution). That holds the order by
 construction, not by how fast the stop is: the sender's retry of the failed tessage can't be told "already have it" and
 move on. The next start's recovery scan takes a saved tessage into its place before the transport serves anything new,
 and the sender, which kept the tessage at the head of its stream, delivers it again and is told the inbox has it.
@@ -129,7 +129,7 @@ retried only once a fatal stop shows it on this path, identified by error code. 
 ## Why a failure the peer answers with is retried, not fatal
 
 The swallowed-exceptions review (`dev_docs/swallowed-exceptions-review.md` on its branch) would retry, of what a peer
-answers, only the designed refusal `TessageRefusedAwaitingItsPredecessorException`. The sender here retries every
+answers, only the expected rejection `TessageRejectedAwaitingPredecessorException`. The sender here retries every
 failure the peer answers with (`TessageDispatchingFailedException`): it is the peer's failure, not the sender's, and a
 sender that stopped on it would let one receiver's bug stop every endpoint that sends to it. What the receiver can't
 receive is the receiver's to handle, and fatal there: see the receiving side, above.

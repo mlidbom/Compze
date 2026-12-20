@@ -564,8 +564,8 @@ its peers. The endpoint's process lock already makes "one process per endpoint" 
 - **The mark-failure window, closed by construction.** The inbox marks a tessage failed in the database, then releases it
   from its handling line. A retry between the two would enqueue the tessage while the line still holds it. So the changes
   of a failed mark take turns, each with the change of the line that goes with it: marking a tessage failed and releasing
-  it, or making a retried one unhandled again and enqueueing it (`Coordinator.MarkFailedInTurnAsync` and
-  `RetryInTurnAsync`). Within its turn, a retry finds the line holding the tessage only when it isn't marked failed, as
+  it, or making a retried one unhandled again and enqueueing it (`Coordinator.MarkFailedExclusivelyAsync` and
+  `RetryExclusivelyAsync`). Within its turn, a retry finds the ready queue holding the tessage only when it isn't marked failed, as
   while a try of it runs, and then does nothing, without touching the row: so it never waits on the row lock of a running
   try. As built, this replaces the design's first answer, refusing the retry while the line holds the tessage and having
   the caller try again: posting a retry twice now does nothing more, whenever the second arrives.
@@ -749,12 +749,12 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
      `HandlingFailure` (`HandlingFailure.Of`, which the inbox's storage records a failed try with too), and the typed form
      closed over the runtime type of the tessage, or, for a tevent, of the tevent its `IPublisherTevent` wraps. Typed
      only when a try deserialized the tessage (`TransportTessage.InComing.DeserializedTessage`); untyped otherwise.
-   - **Published from `HandlerExecutionTask`** (`Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs`):
-     `ITessageHandlingAttemptFailed` once `TryRecordFailedTryAsync` has recorded the try, `ITessageMarkedFailed` after
+   - **Published from `HandlerExecutionTask`** (`Inbox.HandlerExecutionEngine.Coordinator.HandlerExecutionTask.cs`):
+     `ITessageHandlingAttemptFailed` once `TryRecordFailedHandlingAttemptAsync` has recorded the failed handling attempt, `ITessageMarkedFailed` after
      `_coordinator.Failed`, inside the mark's turn.
    - **The count of failed tries crosses processes and retries,** as `FailedTessage.FailedHandlingAttempts` does: `UnHandledTessage`
      gained `SenderEndpointId` and `FailedHandlingAttempts`, read by the recovery scan and by `TryMarkForRetryAsync`, and
-     `Inbox.HandlingFailuresSoFar`, a value object of the count and the failing time, replaced the failing time
+     `Inbox.HandlingFailureHistory`, a value object of the count and the failing time, replaced the failing time
      `HandlerExecutionTask` was handed. Its sender comes from the delivery stream position for a tessage received, from the
      row for one recovered or retried, and is the endpoint itself for what it sends itself.
    - **The mark's time is taken by the storage, which answers it:** `ITessageStorage.MarkAsFailedAsync` truncates it to
@@ -765,7 +765,7 @@ suites on MsSql, PgSql and MySql run against threadripper's servers, which compz
      so a specification waits for its observer itself.
    - **Not specified: a drop.** Filling a queue of 1000 through the public API takes over 500 failing tessages, too slow
      for the suite. `DroppingDispatchQueue` keeps its rule in one place, under one lock.
-4. **Telling again at each start.** Built, as `Inbox.RepublishingOfTheTessagesMarkedFailed`: after the inbox's recovery
+4. **Telling again at each start.** Built, as `Inbox.FailureNotificationRepublisher`: after the inbox's recovery
    scan (`Inbox.StartAsync`), on a task of its own, the rows marked failed are paged through, 100 at a time, and
    `ITessageMarkedFailed` published again for each, as the record holds it, with
    `AdministrationTeventDispatcher.RepublishTessageMarkedFailedAsync`, which waits for room in the publishing queue

@@ -26,7 +26,7 @@ sealed class TommandHandlingAttemptLifetime : IAsyncDisposable
       _clock = clock;
       _timeout = timeout;
       _stopping = stopping;
-      _timeoutAlarm = clock.NewAlarm(OnTimeoutAlarm);
+      _timeoutAlarm = clock.CreateAlarm(OnTimeoutAlarm);
       _stopRegistration = stopping.Register(() => _monitor.Locked(() => Finish(End.Stopped)));
    }
 
@@ -40,7 +40,7 @@ sealed class TommandHandlingAttemptLifetime : IAsyncDisposable
    {
       _stopping.ThrowIfCancellationRequested();
       _invocationStartedAt = _clock.Timestamp();
-      _timeoutAlarm.SetToRingIn(_timeout, MaxAlarmDelay);
+      _timeoutAlarm.Schedule(_timeout, MaxAlarmDelay);
    });
 
    ///<summary>Called as the bound method returns or throws, or when preparing to call it failed.</summary>
@@ -63,7 +63,7 @@ sealed class TommandHandlingAttemptLifetime : IAsyncDisposable
       if(_stopping.IsCancellationRequested) { Finish(End.Stopped); return; }
       var remaining = _timeout - InvocationDuration;
       if(remaining <= TimeSpan.Zero) Finish(End.TimedOut);
-      else _timeoutAlarm.SetToRingIn(remaining, MaxAlarmDelay);
+      else _timeoutAlarm.Schedule(remaining, MaxAlarmDelay);
    });
 
    void Finish(End end)

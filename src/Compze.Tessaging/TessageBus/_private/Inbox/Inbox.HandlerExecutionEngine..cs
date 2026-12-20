@@ -19,7 +19,7 @@ partial class Inbox
    internal partial class HandlerExecutionEngine(
       ITessagesInFlightTracker globalStateTracker,
       TessageHandlerExecutor executor,
-      TessageHandlerRoster roster,
+      TessageHandlerRoster handlerMap,
       OrderingPartitioner orderingPartitioner,
       IScopeFactory scopeFactory,
       ITessageStorage storage,
@@ -28,48 +28,47 @@ partial class Inbox
       AdministrationTeventDispatcher administrationTevents,
       EndpointId endpointId, InboxClock clock) : IAsyncDisposable
    {
-      Task? _awaitDispatchableTessageLoop;
+      Task? _dispatchLoop;
       bool _disposed;
 
-      readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, roster, orderingPartitioner, retryPolicy, administrationTevents, endpointId, clock);
+      readonly Coordinator _coordinator = new(globalStateTracker, taskRunner, storage, scopeFactory, executor, handlerMap, orderingPartitioner, retryPolicy, administrationTevents, endpointId, clock);
       readonly ITaskRunner _taskRunner = taskRunner;
 
       ///<summary>Enqueues a tessage <paramref name="sender"/> sent, for handling, behind every tessage enqueued before it.<br/>
-      /// <paramref name="failuresSoFar"/> is how its handling has already failed: <see cref="HandlingFailuresSoFar.None"/> for a<br/>
+      /// <paramref name="failureHistory"/> is how its handling has already failed: <see cref="HandlingFailureHistory.None"/> for a<br/>
       /// tessage just received, what the endpoint's previous process recorded for one the recovery scan enqueues again.</summary>
-      internal void Enqueue(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar)
+      internal void Enqueue(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailureHistory failureHistory)
       {
          this.Log().Debug($"Enqueueing {transportTessage.TessageTypeEnum} tessage {transportTessage.TessageId}");
-         _coordinator.EnqueueTessageTask(transportTessage, sender, failuresSoFar);
+         _coordinator.EnqueueTessageTask(transportTessage, sender, failureHistory);
       }
 
-      ///<summary>Runs <paramref name="retry"/> in its turn among the changes of failed marks, unless the line holds the tessage<br/>
-      /// <paramref name="tessageId"/> — see <see cref="Coordinator.RetryInTurnAsync"/>.</summary>
-      internal Task RetryInTurnAsync(TessageId tessageId, Func<CancellationToken, Task> retry, CancellationToken cancellationToken) => _coordinator.RetryInTurnAsync(tessageId, retry, cancellationToken);
+      ///<summary>Serializes <paramref name="retry"/> with failure status changes unless the inbox already holds the tessage.</summary>
+      internal Task RetryExclusivelyAsync(TessageId tessageId, Func<CancellationToken, Task> retry, CancellationToken cancellationToken) => _coordinator.RetryExclusivelyAsync(tessageId, retry, cancellationToken);
 
-      ///<summary>Enqueues a retried tessage, its failing time zero — see <see cref="Coordinator.EnqueueRetriedTessageTask"/>.</summary>
-      internal void EnqueueRetried(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailuresSoFar failuresSoFar) => _coordinator.EnqueueRetriedTessageTask(transportTessage, sender, failuresSoFar);
+      ///<summary>Enqueues a retried tessage, with zero failing duration — see <see cref="Coordinator.EnqueueRetriedTessageTask"/>.</summary>
+      internal void EnqueueRetried(TransportTessage.InComing transportTessage, EndpointId sender, HandlingFailureHistory failureHistory) => _coordinator.EnqueueRetriedTessageTask(transportTessage, sender, failureHistory);
 
       ///<summary>Opens the admission of the tessages the endpoint sends itself — see<br/>
-      /// <see cref="Coordinator.StartAdmittingTessagesSentToItself"/>.</summary>
-      internal void StartAdmittingTessagesSentToItself() => _coordinator.StartAdmittingTessagesSentToItself();
+      /// <see cref="Coordinator.OpenSelfSendAdmission"/>.</summary>
+      internal void OpenSelfSendAdmission() => _coordinator.OpenSelfSendAdmission();
 
-      ///<summary>Starts dispatching what the line holds — see <see cref="Coordinator.StartHandling"/>.</summary>
+      ///<summary>Starts dispatching from the ready queue — see <see cref="Coordinator.StartHandling"/>.</summary>
       internal void StartHandling() => _coordinator.StartHandling();
 
-      ///<summary>From now on, tries none of <paramref name="partition"/>'s tessages — see <see cref="Coordinator.TakeOffline"/>.</summary>
+      ///<summary>Suspends handling of <paramref name="partition"/>'s tessages — see <see cref="Coordinator.TakeOffline"/>.</summary>
       internal void TakeOffline(OrderingPartitionId partition) => _coordinator.TakeOffline(partition);
 
       ///<summary>Handles <paramref name="partition"/>'s tessages again — see <see cref="Coordinator.BringOnline"/>.</summary>
       internal void BringOnline(OrderingPartitionId partition) => _coordinator.BringOnline(partition);
 
-      ///<summary>Begins admitting a tessage the endpoint sends itself — see <see cref="Coordinator.BeginAdmittingATessageSentToItself"/>.</summary>
-      internal Coordinator.AdmissionOfATessageSentToItself BeginAdmittingATessageSentToItself(string whatItAdmits, Transaction sendersTransaction) =>
-         _coordinator.BeginAdmittingATessageSentToItself(whatItAdmits, sendersTransaction);
+      ///<summary>Begins admitting a tessage the endpoint sends itself — see <see cref="Coordinator.StartSelfSendAdmission"/>.</summary>
+      internal Coordinator.SelfSendAdmission StartSelfSendAdmission(string tessageDescription, Transaction senderTransaction) =>
+         _coordinator.StartSelfSendAdmission(tessageDescription, senderTransaction);
 
-      ///<summary>Refuses the tessages the endpoint sends itself from now on, and waits for those being admitted — see<br/>
-      /// <see cref="Coordinator.StopAdmittingTessagesSentToItselfAsync"/>.</summary>
-      internal Task StopAdmittingTessagesSentToItselfAsync(Action<IReadOnlyList<string>> reportTheUnitsOfWorkItWaitsFor) => _coordinator.StopAdmittingTessagesSentToItselfAsync(reportTheUnitsOfWorkItWaitsFor);
+      ///<summary>Rejects the tessages the endpoint sends itself from now on, and waits for those being admitted — see<br/>
+      /// <see cref="Coordinator.CloseSelfSendAdmissionAsync"/>.</summary>
+      internal Task CloseSelfSendAdmissionAsync(Action<IReadOnlyList<string>> reportPendingUnitsOfWork) => _coordinator.CloseSelfSendAdmissionAsync(reportPendingUnitsOfWork);
 
       ///<summary>Drains the inbox for shutdown and stops handling — see <see cref="Coordinator.DrainAndStopAsync"/>.</summary>
       internal Task DrainAndStopHandlingAsync(CancellationToken cancellationToken) => _coordinator.DrainAndStopAsync(cancellationToken);
@@ -78,13 +77,13 @@ partial class Inbox
       /// <see cref="Coordinator.StopHandlingWhenCancelled"/>.</summary>
       internal CancellationTokenRegistration StopHandlingWhenCancelled(CancellationToken cancellationToken) => _coordinator.StopHandlingWhenCancelled(cancellationToken);
 
-      void AwaitDispatchableTessageThreadLoop()
+      void RunDispatchLoop()
       {
          try
          {
             while(true)
             {
-               var task = _coordinator.AwaitExecutableHandlerExecutionTask();
+               var task = _coordinator.AwaitNextDispatch();
                task.Execute();
             }
          }
@@ -99,28 +98,27 @@ partial class Inbox
       {
          this.Log().Info("Starting");
          _coordinator.StartClock();
-         _awaitDispatchableTessageLoop = _taskRunner.RunOnNamedThreadAsync(
-            nameof(AwaitDispatchableTessageThreadLoop),
-            AwaitDispatchableTessageThreadLoop,
+         _dispatchLoop = _taskRunner.RunOnNamedThreadAsync(
+            nameof(RunDispatchLoop),
+            RunDispatchLoop,
             ThreadPriority.AboveNormal);
       }
 
-      ///<summary>Stops handling and awaits the dispatch loop thread's end, holding no thread while it does; throws a<br/>
-      /// <see cref="TimeoutException"/> if the thread takes longer than 5 seconds to end. The inbox and the container both<br/>
-      /// dispose the engine: only the first disposal does anything.</summary>
+      ///<summary>Stops handling and awaits dispatch loop termination without blocking a thread. Throws<br/>
+      /// <see cref="TimeoutException"/> if the thread takes longer than five seconds. Only the first disposal takes effect.</summary>
       public async ValueTask DisposeAsync()
       {
          if(_disposed) return;
          _disposed = true;
 
          await _coordinator.StopAsync().caf();
-         //The endpoint's stop refused them already, unless it failed before it could.
-         await _coordinator.StopAdmittingTessagesSentToItselfAsync(static _ => {}).caf();
-         if(_awaitDispatchableTessageLoop != null)
+         //The endpoint's stop already rejected new admissions, unless it failed before it could.
+         await _coordinator.CloseSelfSendAdmissionAsync(static _ => {}).caf();
+         if(_dispatchLoop != null)
          {
             this.Log().Info("Stopping");
-            await _awaitDispatchableTessageLoop.WaitAsync(5.Seconds()).caf();
-            _awaitDispatchableTessageLoop = null;
+            await _dispatchLoop.WaitAsync(5.Seconds()).caf();
+            _dispatchLoop = null;
             this.Log().Info("Stopped");
          }
          _coordinator.Dispose();

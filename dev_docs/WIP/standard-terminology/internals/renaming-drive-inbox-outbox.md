@@ -52,3 +52,36 @@ follow the [term sheet](../term-sheet.md).
 - A **permanent failure** cannot be resolved by retrying the same input on the same deployment.
 - The stored spellings in `AtLeastOnce.AttemptState`, `TommandRunnerOwnership.Ownership` and the lock files are unchanged.
   The serialized specification property `OutsideStep.NoEndpointCanDeserializeIt` also retains its spelling.
+
+## Inbox and handling order
+
+| Before | After | Meaning |
+|---|---|---|
+| `Inbox.PlaceInTheHandlingOrder` | `Inbox.HandlingOrderScope` | Unordered, endpoint-wide or partitioned handling. |
+| `Inbox.PlacesInTheHandlingOrder` | `Inbox.HandlingOrderBlockers` | Counts ordering dependencies that block dispatch. |
+| `Coordinator.Line` | `Coordinator.ReadyQueue` | Selects the earliest entry eligible for dispatch. |
+| `Line.Waiting` | `ReadyQueue.QueueEntry` | A tessage and its queue position. |
+| `Line.KeptTessages` | `ReadyQueue.OfflinePartitionQueue` | Holds unhandled tessages until the partition comes online. |
+| `Line.HeadsOfTheOrderingPartitionsAtRest` | `ReadyQueue.UnblockedPartitionHeads` | The first waiting entry in each partition free of an executing blocker. |
+| `Coordinator.WorkAwaitingItsTime` | `Coordinator.DelayedWorkQueue` | Schedules work by earliest handling time. |
+| `Coordinator.TriesOfAKind` | `Coordinator.HandlingAttemptCapacity` | Limits concurrent handling attempts, with priority for due retries. |
+| `Coordinator.NonThreadsafeImplementation` | `Coordinator.CoordinatorState` | State protected by the coordinator lock. |
+| `NonThreadsafeImplementation.WhatItDoes` | `CoordinatorState.ExecutionState` | Handling, waiting for retry or retry due. |
+| `NonThreadsafeImplementation.AdmissionOfTessagesSentToItself` | `CoordinatorState.SelfSendAdmissionState` | Whether the inbox accepts self-sends. |
+| `Coordinator.AdmissionOfATessageSentToItself` | `Coordinator.SelfSendAdmission` | A self-sent tessage pending completion of the sender transaction. |
+| `Inbox.AdmissionsOfAUnitOfWork` | `Inbox.UnitOfWorkBatch` | A transaction's self-sends in send order. |
+| `Inbox.HandlingFailuresSoFar` | `Inbox.HandlingFailureHistory` | Failed handling attempt count and failing duration. |
+| `Inbox.RegistrationOfArrivingTessages` | `Inbox.IncomingTessageRegistration` | Registers consecutive deliveries from one sender. |
+| `RegistrationOfArrivingTessages.RegistrationTogether` | `IncomingTessageRegistration.BatchRegistration` | Newly admitted tessages or the sequence number at rejection. |
+| `RegistrationOfArrivingTessages.TurnsOfTheSenders` | `IncomingTessageRegistration.SenderRegistrations` | Serializes registration per sender. |
+| `Inbox.RepublishingOfTheTessagesMarkedFailed` | `Inbox.FailureNotificationRepublisher` | Republishes failure notifications at startup. |
+| `RepublishingOfTheTessagesMarkedFailed.NonThreadsafeState` | `FailureNotificationRepublisher.RepublisherState` | Tracks whether republishing is running. |
+| `Inbox.TessageRefusedByTheInboxException` | `Inbox.TessageRejectedByInboxException` | Rejection before registration. |
+| `Inbox.TessageRefusedAwaitingItsPredecessorException` | `Inbox.TessageRejectedAwaitingPredecessorException` | Rejection due to the sequence of admissions. |
+| `Inbox.TessageRefusedAfterAFailedRegistrationException` | `Inbox.TessageRejectedAfterFailedRegistrationException` | Rejection while stopping after registration failed. |
+
+- A **queue position** identifies when a tessage entered the ready queue. **Handling order** determines which
+  earlier tessages block it. A partitioner can return null, leaving the default ordering scope in effect.
+- **Admission** stores a first delivery. **Registration** includes admission and enqueueing for observation and handling.
+- An **offline partition** holds unhandled tessages outside the ready queue. Its interrupted execution resumes first.
+- The transport reports exception types as diagnostics. Rejection outcomes and sequence numbers are unchanged.

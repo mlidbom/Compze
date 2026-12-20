@@ -75,7 +75,7 @@ public partial class When_forced_stop_races_an_inbox_failure
          var read = Task.Run(() =>
          {
             reading.SetResult();
-            return storage.GetUnHandledTessagesAsync(CancellationToken.None);
+            return storage.GetUnhandledTessagesAsync(CancellationToken.None);
          });
          try
          {
@@ -161,7 +161,7 @@ public partial class When_forced_stop_races_an_inbox_failure
             //An administrative retry owns the turn. Use the real engine here to keep it throughout the
             //failed try, without depending on which database or observer thread gets scheduled first.
             var enteredRetry = NewSignal();
-            retry = endpoint.ServiceLocator.Resolve<Inbox.HandlerExecutionEngine>().RetryInTurnAsync(TessageId.New(), _ =>
+            retry = endpoint.ServiceLocator.Resolve<Inbox.HandlerExecutionEngine>().RetryExclusivelyAsync(TessageId.New(), _ =>
             {
                enteredRetry.SetResult();
                return endRetry.Task;

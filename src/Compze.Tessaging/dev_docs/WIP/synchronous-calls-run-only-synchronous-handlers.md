@@ -154,7 +154,7 @@ Each step below is today's step of `SendAsync`, in the same order, run on the ca
 work, whose transaction is T. Its token works as `SendAsync`'s does: before the rows are written it gives the send up,
 which throws `OperationCanceledException` and rolls T back.
 
-**Deferred: the endpoint's own inbox handles it after T commits** (`IInbox.AdmitTommandSentToItself`, new):
+**Deferred: the endpoint's own inbox handles it after T commits** (`IInbox.AdmitSelfSentTommand`, new):
 
 1. Assert the tommand is valid to execute here.
 2. Begin the admission: in memory, under the inbox coordinator's monitor, asserting the endpoint has started and hasn't

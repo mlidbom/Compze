@@ -204,7 +204,7 @@ sealed class EndpointTessagesMigration
       {
          var teventType = _migration._typeMap.GetId(publication.TeventTypeId).Type;
          var tevent = _asStored.DeserializeTessage(teventType, publication.SerializedTevent);
-         publication.CarryTheTeventAs(Rewritten($"the tevent that {description} publishes", teventType, publication.SerializedTevent, tevent, _asRead));
+         publication.SetSerializedTevent(Rewritten($"the tevent that {description} publishes", teventType, publication.SerializedTevent, tevent, _asRead));
          return _migration._serializer.SerializeTessage(publication);
       }
 
