@@ -16,7 +16,7 @@ using Compze.Tests.Infrastructure.FileSystem;
 namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>A <see cref="NetworkEndpointRegistry"/> opened while every thread-pool thread of this process is held<br/>
-/// (<see cref="BlockedThreadPool"/>), as the DbPool service's client opens one within a test's first, synchronous,<br/>
+/// (<see cref="EveryThreadPoolThreadHeld"/>), as the DbPool service's client opens one within a test's first, synchronous,<br/>
 /// reservation: it connects to its registry server and comes to list what is announced there on threads of its own. The<br/>
 /// registry server runs in a process of its own, which serves it on its own pool.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
@@ -55,11 +55,11 @@ public class The_network_endpoint_registry : UniversalTestBase
    }
 
    [XF] public void one_opened_while_the_pool_is_held_lists_an_address_another_announced() =>
-      BlockedThreadPool.Run(() => OpenTheRegistry().AwaitListedAddresses(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
+      EveryThreadPoolThreadHeld.Run(() => OpenTheRegistry().AwaitListedAddresses(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
 
    [XF] public void one_opened_by_host_name_while_the_pool_is_held_lists_an_address_another_announced()
    {
       var byName = new DnsEndPoint("localhost", _registryServerProcess.AwaitRegistryServerAddress().Port);
-      BlockedThreadPool.Run(() => OpenTheRegistry(byName).AwaitListedAddresses(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
+      EveryThreadPoolThreadHeld.Run(() => OpenTheRegistry(byName).AwaitListedAddresses(_announcedAddress)).Must().SequenceEqual([_announcedAddress]);
    }
 }

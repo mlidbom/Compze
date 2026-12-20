@@ -27,7 +27,7 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 ///<summary>An exactly-once endpoint whose tevent store keeps orders, each of whose tevents is an exactly-once tevent: a taggregate<br/>
 /// publishes its tevents synchronously, and publishing an exactly-once tevent writes it to the outbox, inside the unit of work's<br/>
 /// transaction. A synchronous unit of work that places an order runs while every thread-pool thread is held<br/>
-/// (<see cref="BlockedThreadPool"/>): a call that finishes needs no pool thread.</summary>
+/// (<see cref="EveryThreadPoolThreadHeld"/>): a call that finishes needs no pool thread.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class The_publishing_of_a_taggregates_exactly_once_tevents : UniversalTestBase
 {
@@ -41,7 +41,7 @@ public class The_publishing_of_a_taggregates_exactly_once_tevents : UniversalTes
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
    [PCT] public void a_synchronous_unit_of_work_places_an_order_publishing_its_exactly_once_tevent() =>
-      BlockedThreadPool.Run(() => _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWork(unitOfWork =>
       {
          var order = Order.Place(unitOfWork.TaggregateStoreUpdater(), EntityId.New());
          return order.Version;

@@ -18,7 +18,7 @@ namespace Compze.Tests.Infrastructure.Threading;
 /// meanwhile on a thread of its own.</remarks>
 ///<remarks>Holding the pool stalls everything else in the process that needs it, other tests included: a test class that uses<br/>
 /// it belongs to a collection whose parallelization is disabled.</remarks>
-public static class BlockedThreadPool
+public static class EveryThreadPoolThreadHeld
 {
    ///<summary>How long <see cref="Run{TResult}(Func{TResult})"/> gives its call: far longer than a call that needs no thread-pool<br/>
    /// thread takes, which is milliseconds.</summary>
@@ -160,7 +160,7 @@ public static class BlockedThreadPool
 
       internal DedicatedThreadCall(Func<TResult> call)
       {
-         _thread = new Thread(() => Run(call)) { IsBackground = true, Name = $"{nameof(BlockedThreadPool)} call" };
+         _thread = new Thread(() => Run(call)) { IsBackground = true, Name = $"{nameof(EveryThreadPoolThreadHeld)} call" };
          _thread.Start();
       }
 

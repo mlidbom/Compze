@@ -37,7 +37,7 @@ public class The_tevent_store_with_a_migration_that_replaces_a_stored_tevent : T
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    [PCT] public void a_synchronous_persisting_of_the_migrations_stores_the_E5_in_place_of_the_E1() =>
-      BlockedThreadPool.Run(() =>
+      EveryThreadPoolThreadHeld.Run(() =>
       {
          _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().PersistMigrations());
          return _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.TeventStore().ListAllTeventsForTestingPurposesAbsolutelyNotUsableForARealTeventStoreOfAnySize()

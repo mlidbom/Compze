@@ -18,7 +18,7 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>An endpoint that this process hosts over TCP, whose clients reset connections to it while the connections wait to be<br/>
 /// accepted (<see cref="ConnectionsResetWhileWaitingToBeAccepted"/>): every thread-pool thread of this process is held meanwhile<br/>
-/// (<see cref="BlockedThreadPool"/>), so the endpoint accepts none of them, like an endpoint too busy to accept. On<br/>
+/// (<see cref="EveryThreadPoolThreadHeld"/>), so the endpoint accepts none of them, like an endpoint too busy to accept. On<br/>
 /// Windows, accepting such a connection fails, for that connection alone: the endpoint goes on accepting the connections after it.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class An_endpoint_listening_over_TCP_whose_clients_reset_connections_waiting_to_be_accepted : UniversalTestBase
@@ -44,7 +44,7 @@ public class An_endpoint_listening_over_TCP_whose_clients_reset_connections_wait
    {
       Assert.SkipUnless(TestEnv.Transport == Transport.Tcp, "This specification resets TCP connections.");
       var listensAt = new IPEndPoint(IPAddress.Parse(_endpoint.Address!.Uri.Host), _endpoint.Address.Uri.Port);
-      BlockedThreadPool.Run(() => ConnectionsResetWhileWaitingToBeAccepted.MakeTo(listensAt));
+      EveryThreadPoolThreadHeld.Run(() => ConnectionsResetWhileWaitingToBeAccepted.MakeTo(listensAt));
 
       await using var client = await MatrixTypermediaClient.ConnectToAsync(_endpoint.Address, registrar => registrar.RequireIntegrationTestTypeMappings());
       (await client.Navigator.GetAsync(new ResponderIdentityTuery())).AnsweredBy.Must().Be(RespondingEndpointDeclaration.Name);

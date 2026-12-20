@@ -18,7 +18,7 @@ using Compze.UnitOfWork;
 namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>A document db holding a dog, in a domain database that a tevent store holding a user shares: the document db's synchronous<br/>
-/// reads and writes, each run while every thread-pool thread is held (<see cref="BlockedThreadPool"/>). A call that finishes<br/>
+/// reads and writes, each run while every thread-pool thread is held (<see cref="EveryThreadPoolThreadHeld"/>). A call that finishes<br/>
 /// needs no pool thread. One that waits for one stalls whenever the pool is busy, as it is under load.</summary>
 ///<remarks>On Linux, .NET emulates a synchronous call on a socket that anything has used asynchronously. The document db has no<br/>
 /// asynchronous calls, but the stores beside it in its domain database do, such as the tevent store's: an asynchronous unit of work<br/>
@@ -43,16 +43,16 @@ public class The_document_db : UniversalTestBase
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    string NameOfTheDogASynchronousReadGets() =>
-      BlockedThreadPool.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Dog>(_dog.Id).Name));
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<Dog>(_dog.Id).Name));
 
    IReadOnlyList<string> NamesOfTheDogsASynchronousBulkReadGets() =>
-      BlockedThreadPool.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAll<Dog>().Select(it => it.Name).ToList()));
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAll<Dog>().Select(it => it.Name).ToList()));
 
    IReadOnlyList<string> NamesOfTheDogsASynchronousReadOfTheirIdsGets() =>
-      BlockedThreadPool.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().GetAll<Dog>([_dog.Id]).Select(it => it.Name).ToList()));
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().GetAll<Dog>([_dog.Id]).Select(it => it.Name).ToList()));
 
    string NameOfTheNewDogASynchronousUnitOfWorkSavesAndGets() =>
-      BlockedThreadPool.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var newDog = new Dog { Name = NameOfANewDog };
          unitOfWork.DocumentDbUpdater().Save(newDog);
@@ -60,7 +60,7 @@ public class The_document_db : UniversalTestBase
       }));
 
    string NameOfTheDogASynchronousUnitOfWorkGetsForUpdateAndChanges() =>
-      BlockedThreadPool.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
       {
          var dog = unitOfWork.DocumentDbUpdater().GetForUpdate<Dog>(_dog.Id);
          dog.Name = NewNameOfTheDog;
@@ -68,7 +68,7 @@ public class The_document_db : UniversalTestBase
       }));
 
    IReadOnlyList<Guid> IdsOfTheDogsAfterASynchronousUnitOfWorkDeletesTheDog() =>
-      BlockedThreadPool.Run(() =>
+      EveryThreadPoolThreadHeld.Run(() =>
       {
          _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.DocumentDbUpdater().Delete<Dog>(_dog.Id));
          return _container.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbBulkReader().GetAllIds<Dog>().ToList());

@@ -1,10 +1,9 @@
-using Compze.Tests.Infrastructure.Threading;
 using Xunit;
 
 namespace Compze.Tests.Integration;
 
 ///<summary>The collection of the specifications that hold every thread-pool thread of this process<br/>
-/// (<see cref="BlockedThreadPool"/>). A hold stalls everything else in the<br/>
+/// (<see cref="Compze.Tests.Infrastructure.Threading.EveryThreadPoolThreadHeld"/>). A hold stalls everything else in the<br/>
 /// process that needs the pool, so nothing else runs beside them.</summary>
 [CollectionDefinition(nameof(SpecificationsHoldingEveryThreadPoolThread), DisableParallelization = true)]
 #pragma warning disable CA1711 // Identifiers should not have incorrect suffix

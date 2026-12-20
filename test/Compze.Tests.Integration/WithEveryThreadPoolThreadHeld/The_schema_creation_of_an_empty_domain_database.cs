@@ -24,14 +24,14 @@ namespace Compze.Tests.Integration.WithEveryThreadPoolThreadHeld;
 
 ///<summary>A domain database the DbPool has reserved and emptied, which a document db and a tevent store are declared on, and none has<br/>
 /// used: the first call to either creates the database's schema, each of its sql layers contributing its tables. Each first call runs<br/>
-/// while every thread-pool thread is held (<see cref="BlockedThreadPool"/>): a call that finishes needs no pool thread. The pool<br/>
+/// while every thread-pool thread is held (<see cref="EveryThreadPoolThreadHeld"/>): a call that finishes needs no pool thread. The pool<br/>
 /// leaves the schema to its users, as production does, whose creation of it this specifies.</summary>
 [Collection(nameof(SpecificationsHoldingEveryThreadPoolThread))]
 public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
 {
    const string DomainDatabase = "empty-domain-database";
 
-   ///<summary>Longer than <see cref="BlockedThreadPool.CallCompletionTimeout"/>: creating the schema takes seconds<br/>
+   ///<summary>Longer than <see cref="EveryThreadPoolThreadHeld.CallCompletionTimeout"/>: creating the schema takes seconds<br/>
    /// on a busy database server.</summary>
    static readonly TimeSpan PatienceForCreatingTheSchema = TimeSpan.FromSeconds(30);
 
@@ -53,12 +53,12 @@ public class The_schema_creation_of_an_empty_domain_database : UniversalTestBase
    protected override async Task DisposeAsyncInternal() => await _container.StopTheEngineAndDisposeAsync();
 
    [PCT] public void a_synchronous_first_unit_of_work_creates_the_schema_and_adds_a_user_to_the_tevent_store() =>
-      BlockedThreadPool.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "first@example.com", "password", EntityId.New()).Email),
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => CQRS.User.Register(unitOfWork.TaggregateStoreUpdater(), "first@example.com", "password", EntityId.New()).Email),
                                     PatienceForCreatingTheSchema)
                                .Must().Be("first@example.com");
 
    [PCT] public void a_synchronous_first_unit_of_work_creates_the_schema_and_saves_a_dog_in_the_document_db() =>
-      BlockedThreadPool.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
+      EveryThreadPoolThreadHeld.Run(() => _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
                                     {
                                        var dog = new Dog { Name = "Fido" };
                                        unitOfWork.DocumentDbUpdater().Save(dog);

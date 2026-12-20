@@ -184,7 +184,7 @@ proves the socket claims there.
 
 ## How the specifications prove it
 
-- **`Threading.BlockedThreadPool`, in Compze.Tests.Infrastructure,** holds every worker thread: it lowers the pool's
+- **`Threading.EveryThreadPoolThreadHeld`, in Compze.Tests.Infrastructure,** holds every worker thread: it lowers the pool's
   maximum to the threads it has, blocks each, runs the call under test on a thread of its own, and restores the pool.
   Nothing can then run on the pool, not even a thread the pool adds, so a call that finishes needs no pool thread at all.
   A call that doesn't finish in time fails with the pool's state, and with whether it finished once the pool was
@@ -227,7 +227,7 @@ author, who chose the first (2026-12-03):
 
 Each built with 0 warnings and passed, and each is a commit of its own:
 
-1. `Threading.BlockedThreadPool`, and the endpoint host process speaking the test's transport.
+1. `Threading.EveryThreadPoolThreadHeld`, and the endpoint host process speaking the test's transport.
 2. `PoolFreeTimer`, with `RemoteCallLifetime` on it.
 3. `ClientConnection` on its two threads with blocking I/O, one queue for both kinds of caller, the transports' blocking
    open, and `OverlappedPipeStream`: the existing suite green, asynchronous callers unchanged.

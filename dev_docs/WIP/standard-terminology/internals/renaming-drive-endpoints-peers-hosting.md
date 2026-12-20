@@ -88,7 +88,7 @@
 
 ## Specification infrastructure
 
-A **completion timeout** bounds a call under a blocked thread pool. On timeout, the diagnostics record the blocked thread stack.
+A **completion timeout** bounds a call with every thread-pool thread held. On timeout, the diagnostics record the blocked thread stack.
 A **test process directory** has an inherited path and a shared cleanup flag. A **temporary endpoint registry** owns its files.
 The **published tevent recorder** observes the taggregate's tevent stream in publication order.
 
@@ -99,8 +99,7 @@ The **published tevent recorder** observes the taggregate's tevent stream in pub
 | `Hosting.EndpointRegistryInATemporaryDirectory` | `Hosting.TemporaryEndpointRegistry` |
 | `Net.TcpListenerOnAFreePort` | `Net.EphemeralPortTcpListener` |
 | `Teventive.TeventsPublishedBy` | `Teventive.PublishedTeventRecorder` |
-| `EveryThreadPoolThreadHeld.CallOnAThreadOfItsOwn` | `BlockedThreadPool.DedicatedThreadCall` |
-| `Threading.EveryThreadPoolThreadHeld` | `Threading.BlockedThreadPool` |
+| `EveryThreadPoolThreadHeld.CallOnAThreadOfItsOwn` | `EveryThreadPoolThreadHeld.DedicatedThreadCall` |
 | `XUnit.ExplicitTestInAChildProcess` | `XUnit.ExplicitTestProcess` |
 
 ## Database and transport fixtures
