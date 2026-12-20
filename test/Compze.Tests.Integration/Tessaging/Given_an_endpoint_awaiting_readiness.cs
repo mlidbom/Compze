@@ -57,23 +57,23 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireIntegrationTestTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((MyExactlyOnceTommandHandledOnlyByTheLateEndpoint _) => Task.CompletedTask);
+         .ForTommand((LateEndpointExactlyOnceTommand _) => Task.CompletedTask);
 
       protected override void RegisterTueryHandlers(ITueryHandlerRegistrar handle) => handle
-         .ForTuery((MyTueryHandledOnlyByTheLateEndpoint _) => new MyTueryResult());
+         .ForTuery((LateEndpointTuery _) => new MyTueryResult());
    }
 
    protected override async Task InitializeAsyncInternal() => await _host.StartAsync();
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   [PCT] public async Task readiness_awaited_before_the_serving_endpoint_exists_completes_when_it_is_met()
+   [PCT] public async Task readiness_awaited_before_the_serving_endpoint_exists_completes_when_it_is_discovered()
    {
-      //The await begins now: nothing this endpoint has ever met serves either type - the serving endpoint does not even exist yet.
+      //The await begins now: no discovered endpoint serves either type - the serving endpoint does not even exist yet.
       var readinessTask = _awaitingEndpoint.AwaitReadinessAsync(
-         ReadinessTypes.From(typeof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint), typeof(MyTueryHandledOnlyByTheLateEndpoint)));
+         ReadinessTypes.From(typeof(LateEndpointExactlyOnceTommand), typeof(LateEndpointTuery)));
 
-      await StartTheLateHandlerEndpointAsync();
+      await StartLateHandlerEndpointAsync();
 
       await readinessTask;
    }
@@ -85,23 +85,23 @@ public class Given_an_endpoint_awaiting_readiness : UniversalTestBase
    [PCT] public async Task readiness_timeout_throws_naming_every_type_still_unavailable()
    {
       var message = (await InvokingAsync(() => _awaitingEndpoint.AwaitReadinessAsync(
-                        ReadinessTypes.From(typeof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint), typeof(MyTueryHandledOnlyByTheLateEndpoint)),
+                        ReadinessTypes.From(typeof(LateEndpointExactlyOnceTommand), typeof(LateEndpointTuery)),
                         timeout: TimeSpan.FromMilliseconds(100)))
                     .Must().ThrowAsync<EndpointNotReadyException>()).Which.Message;
 
-      message.Must().Contain(nameof(MyExactlyOnceTommandHandledOnlyByTheLateEndpoint));
-      message.Must().Contain(nameof(MyTueryHandledOnlyByTheLateEndpoint));
+      message.Must().Contain(nameof(LateEndpointExactlyOnceTommand));
+      message.Must().Contain(nameof(LateEndpointTuery));
       message.Must().Contain("nothing this endpoint has ever discovered serves it");
    }
 
    ///<summary>Composes and starts the endpoint serving the late-handled types — after the host's phase barrier already ran,<br/>
    /// so the specification drives the late endpoint's own lifecycle phases: the same phases, in the same order. Its<br/>
    /// announcement is what the readiness await is spent waiting for.</summary>
-   async Task StartTheLateHandlerEndpointAsync()
+   async Task StartLateHandlerEndpointAsync()
    {
       var lateHandlerEndpoint = _host.RegisterEndpoint(new LateHandlerEndpointDeclaration());
       await lateHandlerEndpoint.StartAsync();
    }
 }
 
-public class MyTueryHandledOnlyByTheLateEndpoint : Remotable.NonTransactional.Tueries.Tuery<MyTueryResult>;
+public class LateEndpointTuery : Remotable.NonTransactional.Tueries.Tuery<MyTueryResult>;

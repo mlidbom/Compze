@@ -20,7 +20,7 @@ public class Retry_policies_AtMostOnceTommand_when_tommand_handler_throws_an_exc
                                     .Must().Throw<TessageHandlerFailedException>();
    }
 
-   [PCT] public void Tommand_handler_is_tried_once() => MyCreateTaggregateTommandHandlerThreadGate.Passed.Must().Be(expected: 1);
+   [PCT] public void Tommand_handler_runs_once() => MyCreateTaggregateTommandHandlerThreadGate.Passed.Must().Be(expected: 1);
 }
 
 public class Retry_policies_AtMostOnceTommand_when_tommand_transaction_fails_to_commit_after_its_handler_returned : EndpointHostTestBase
@@ -34,7 +34,7 @@ public class Retry_policies_AtMostOnceTommand_when_tommand_transaction_fails_to_
                                     .Must().Throw<TessageOutcomeUnknownException>();
    }
 
-   [PCT] public void Tommand_handler_is_tried_once_since_a_failed_commit_may_have_committed() => MyCreateTaggregateTommandHandlerThreadGate.Passed.Must().Be(expected: 1);
+   [PCT] public void Tommand_handler_runs_once_since_a_failed_commit_may_have_committed() => MyCreateTaggregateTommandHandlerThreadGate.Passed.Must().Be(expected: 1);
 
    [PCT] public void ExactlyOnce_Tevent_raised_in_handler_reaches_local_handler_once() => MyLocalTaggregateTeventHandlerThreadGate.Passed.Must().Be(expected: 1);
 

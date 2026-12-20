@@ -196,3 +196,32 @@ order in which the observer sees committed publications.
 | `Given_a_container_composing_a_LocalTessagingEngine.with_a_composed_observer_of_each_unit_of_works_numbered_tevents` | `Given_a_container_composing_a_LocalTessagingEngine.with_a_composed_observer_of_numbered_tevents_per_unit_of_work` |
 | `Given_a_container_composing_a_LocalTessagingEngine.with_a_dynamic_observer_of_each_unit_of_works_numbered_tevents` | `Given_a_container_composing_a_LocalTessagingEngine.with_a_dynamic_observer_of_numbered_tevents_per_unit_of_work` |
 | `Given_a_container_composing_a_LocalTessagingEngine.with_dynamic_observers_of_each_unit_of_works_tevents_and_of_each_tevent_and_nothing_subscribed_for_them` | `Given_a_container_composing_a_LocalTessagingEngine.with_dynamic_observers_per_unit_of_work_and_per_tevent_and_no_composed_subscriptions` |
+
+## Tessaging integration specifications
+
+A **known peer** retains its registered identity across host restarts. An advertisement determines which
+handlers and subscriptions the endpoint retains. **Discovery** can resolve a wait for a handler until the
+handler availability timeout. The external reload start is an at-least-once tommand.
+
+| Before | After |
+|---|---|
+| `Tessaging.MyTueryHandledOnlyByTheLateEndpoint` | `Tessaging.LateEndpointTuery` |
+| `Tessaging.MyExactlyOnceTommandHandledOnlyByTheLateEndpoint` | `Tessaging.LateEndpointExactlyOnceTommand` |
+| `Given_an_exactly_once_endpoint_with_a_dynamic_observer.EndpointSubscribingToGreetingsForDynamicObservers` | `Given_an_exactly_once_endpoint_with_a_dynamic_observer.DynamicGreetingObserverEndpoint` |
+| `Given_an_exactly_once_endpoint_declaration.EndpointDeclarationWhoseNameContainsADot` | `Given_an_exactly_once_endpoint_declaration.DottedNameEndpointDeclaration` |
+| `Given_an_exactly_once_endpoint_declaration.EndpointDeclarationWhoseNameStartsWithADigit` | `Given_an_exactly_once_endpoint_declaration.DigitPrefixedNameEndpointDeclaration` |
+| `Given_an_exactly_once_endpoint_declaration.EndpointDeclarationWhoseNameExceedsTheCap` | `Given_an_exactly_once_endpoint_declaration.OverlengthNameEndpointDeclaration` |
+| `Given_an_exactly_once_endpoint_declaration.EndpointDeclarationWhoseNameIsExactlyAtTheCap` | `Given_an_exactly_once_endpoint_declaration.MaximumLengthNameEndpointDeclaration` |
+| `Given_two_exactly_once_endpoints_joined_to_one_domain_database.EndpointDeclarationClaimingTheFirstNeighborsName` | `Given_two_exactly_once_endpoints_joined_to_one_domain_database.DuplicateNeighborNameDeclaration` |
+| `Given_two_exactly_once_endpoints_joined_to_one_domain_database.EndpointDeclarationReclaimingTheFirstNeighborsIdUnderANewName` | `Given_two_exactly_once_endpoints_joined_to_one_domain_database.RenamedNeighborDeclaration` |
+| `Tessaging.MyTommandHandledByTheSecondNeighbor` | `Tessaging.SecondNeighborTommand` |
+| `Tessaging.MyReplyTommandHandledByTheFirstNeighbor` | `Tessaging.FirstNeighborReplyTommand` |
+| `Given_a_client_connected_to_an_endpoint_advertising_types_the_client_does_not_map.EndpointServingATueryTheClientDoesNotMap` | `Given_a_client_connected_to_an_endpoint_advertising_types_the_client_does_not_map.ClientUnmappedTueryEndpoint` |
+| `Given_a_peer_advertising_types_the_endpoint_does_not_map.EndpointMappingOnlyTheCommonTestTypes` | `Given_a_peer_advertising_types_the_endpoint_does_not_map.CommonMappingsEndpoint` |
+| `Given_a_peer_advertising_types_the_endpoint_does_not_map.PeerSubscribingAlsoToATeventOfTheIntegrationTests` | `Given_a_peer_advertising_types_the_endpoint_does_not_map.IntegrationTeventSubscriber` |
+| `TypeMappings.IBestEffortTeventOfTheIntegrationTests` | `TypeMappings.IIntegrationBestEffortTevent` |
+| `TypeMappings.BestEffortTeventOfTheIntegrationTests` | `TypeMappings.IntegrationBestEffortTevent` |
+| `TypeMappings.TueryOfTheIntegrationTests` | `TypeMappings.IntegrationTuery` |
+| `TypeMappings.ITeventInterfaceNoTypeMapperMaps` | `TypeMappings.IUnmappedTevent` |
+| `TypeMappings.TeventWithASupertypeNoTypeMapperMaps` | `TypeMappings.TeventWithUnmappedSupertype` |
+| `LongOperations.StartForReload` | `LongOperations.StartReloadTommand` |
