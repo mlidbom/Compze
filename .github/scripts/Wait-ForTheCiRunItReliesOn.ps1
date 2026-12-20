@@ -36,7 +36,7 @@ $PSNativeCommandUseErrorActionPreference = $true
 
 . "$PSScriptRoot/lib/CiCoverage.ps1"
 
-# A wait that lasts as long as a CI run tries each read again more often than the default, to outlast more of a disruption
+# A wait that lasts as long as a CI run retries each read more often than the default, to outlast more of a disruption
 # of GitHub's API (GitHubReads.ps1).
 $attemptsOfEachRead = 20
 

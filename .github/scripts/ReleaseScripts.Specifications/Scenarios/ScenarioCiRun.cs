@@ -5,7 +5,7 @@ namespace ReleaseScripts.Specifications.Scenarios;
 
 /// <summary>
 /// A run of Compze's CI workflow, <c>ci.yml</c>, of the full matrix, that a scenario adds to its <see cref="GitHubStandIn"/>, which<br/>
-/// answers reads of it as GitHub's API answers them: its commit, its status, its conclusion once it has completed, and its jobs. It<br/>
+/// returns the same data as GitHub's API, including its commit, its status, its conclusion once it has completed, and its jobs. It<br/>
 /// is still running until the scenario completes it, with <see cref="Complete"/> or <see cref="CompleteAfterItsFirstReadWhileRunning"/>.
 /// </summary>
 public sealed class ScenarioCiRun
@@ -50,7 +50,7 @@ public sealed class ScenarioCiRun
    /// <summary>The run as GitHub's API lists it among a workflow's runs.</summary>
    internal object AsListed() => _progress.Locked(AsGitHubStatesIt);
 
-   /// <summary>The run as GitHub's API answers a read of it alone, after which it completes when the scenario said it would.</summary>
+   /// <summary>The run as GitHub's API returns it for an individual request, after which it completes when the scenario said it would.</summary>
    internal object ReadAlone() => _progress.Locked(progress =>
    {
       var answer = AsGitHubStatesIt(progress);

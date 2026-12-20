@@ -53,7 +53,7 @@ runs:
         echo "The combinations this job tests:"
         cat src/TestUsingPluggableComponentCombinations
         # A test whose own timeout runs out writes a dump of its process here (TestProcessDump), inside the results folder the
-        # upload step below collects, so the dump is read in the log by the analysis step and kept with the job's artifacts.
+        # upload step below collects, so the dump is read in the log by the analysis step and stored with the job's artifacts.
         echo "COMPZE_TEST_DIAGNOSTICS_DIRECTORY=$GITHUB_WORKSPACE/TestResults/diagnostics" >> "$GITHUB_ENV"
 
     # The tools .config/dotnet-tools.json names: the DbPool service, which start-dbpool-service.sh starts, and FlexRef and
@@ -165,7 +165,7 @@ runs:
         # --blame-hang turns a hung test run from a silent multi-hour burn into a fast, diagnosable failure. When a test
         # produces no result within the timeout, vstest dumps every thread of the test host and kills it, so this step FAILS
         # with the stacks on disk - rather than hanging until the job's timeout-minutes backstop kills the runner and takes
-        # the evidence with it. Without it a hang tells us only which assembly stopped reporting, which is where the
+        # the evidence with it. Without it a hang report identifies only the assembly stopped reporting, which is where the
         # 2026-07-24 Sqlite:LightInject:Newtonsoft:NamedPipes hang left us: 107 minutes, one named assembly, no stacks.
         # The timeout is deliberately far above anything real - the whole solution runs in about three minutes and its
         # slowest single assembly executes in under a second - so it can only fire on a genuine hang, never a slow runner.
@@ -213,7 +213,7 @@ runs:
         fi
 
         # A test filter that matches no test passes every project, so a misspelled one would look like a green job. Only a
-        # job that runs every test project can tell: the filter may match only tests that the others don't run.
+        # job that runs every test project can detect this because the filter may match only tests that the others don't run.
         if [ -n "$TEST_FILTER" ] && runs_every_test_project; then
           tests_run=$(find TestResults -name '*.trx' -exec grep -ho ' executed="[0-9]*"' {} + | grep -o '[0-9]\+' | awk '{ sum += $1 } END { print sum + 0 }')
           echo "The test filter matched $tests_run tests."
@@ -273,7 +273,7 @@ runs:
         directory: TestResults
 
     # A dump is written to the runner's disk and dies with the runner, so without this the diagnostics above buy nothing.
-    # Uploaded only on failure, and a plain test failure writes no dump - hence if-no-files-found: ignore, which keeps a normal
+    # Uploaded only on failure, and a plain test failure writes no dump - hence if-no-files-found: ignore, which prevents a normal
     # red build from reporting a missing-artifact warning on top of its real failure.
     - name: Upload dumps
       if: failure()

@@ -10,12 +10,12 @@
 # the hunt starts no database server or DbPool service. di may be one DI container or "every".
 #
 # One hunt at a time, on at most 8 runners: a hunt that starts while another is queued or under way fails at once, naming it,
-# and max-parallel keeps the rest of the account's runners for CI: several hunts at once are a logjam that keeps anything
+# and max-parallel reserves the rest of the account's runners for CI: several hunts at once are a bottleneck that prevents anything
 # else from running (Magnus, 2026-12-05, topic 2584f97bd5a84eb18a9f133d6dcb08b9). The skill diagnosing-ci-flakiness says
 # how to size a hunt.
 #
 # A flake too rare to show in a few dozen runs of the whole project: set HUNTED_TEST_FILTER to the flaky tests and RUNS_PER_RUNNER
-# high, so that each runner tries them hundreds of times, and LOAD_WHILE_HUNTING to "true" when the flake may need the rest of the
+# high, so that each runner runs them hundreds of times, and LOAD_WHILE_HUNTING to "true" when the flake may need the rest of the
 # project's load to show.
 #
 # os in the matrix is the runner's operating system: ubuntu-latest, or windows-latest for a flake that CI shows only on Windows.
@@ -101,7 +101,7 @@ jobs:
       RUNS_PER_RUNNER: "20"
       # No run starts after this many minutes, so that a hunt of many short runs leaves time to analyze its dumps before the job's timeout.
       HUNT_MINUTES: "40"
-      # "true": the whole project runs over and over in a second test process while the hunt lasts, so that the hunted tests meet
+      # "true": the whole project runs over and over in a second test process while the hunt lasts, so that the hunted tests experience
       # the load the rest of the project puts on the runner in CI. Each run then starts from the state the last one left.
       LOAD_WHILE_HUNTING: "false"
       # "true", on Windows: C: is kept busy with writes while the hunt lasts (.github/scripts/Write-ToADriveUntilStopped.ps1), as a
@@ -189,7 +189,7 @@ jobs:
               break
             fi
             runs=$run
-            # The state of a fresh CI runner: no machine-wide DbPool state or test endpoint registries (Compze keeps them under the
+            # The state of a fresh CI runner: no machine-wide DbPool state or test endpoint registries (Compze stores them under the
             # local application data folder, the temp folder and the runner's temp folder), and - on PostgreSQL - no pool databases
             # and a freshly started server, with a DbPool service started after it, as CI starts one.
             # Not under load: the loading process uses that state, and the service started once before it. Nor with no database server.

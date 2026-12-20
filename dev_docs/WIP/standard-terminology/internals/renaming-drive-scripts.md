@@ -11,3 +11,9 @@
 - The lab uses a **static address**. A client **discovers** an endpoint through the registry.
 
 Command spellings, parameters, generated csproj text, stored records and parsed output stay unchanged.
+
+## CI
+
+- A **coverage search** finds an earlier full CI run covering the commit. A **partial run** cannot verify a commit.
+- GitHub returns a **response**. The wait **polls** the run and **retries** failed reads.
+- The runner **stores** dumps as artifacts and **preserves** load samples when recording stops.

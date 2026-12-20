@@ -13,7 +13,7 @@ param([string]$Log = (Join-Path $env:LOCALAPPDATA 'Microsoft/Microsoft SQL Serve
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# How long CREATE DATABASE took for each database of the DbPool service, as the log tells it: it began when its session took the
+# How long CREATE DATABASE took for each database of the DbPool service, according to the log. It started when its session took the
 # database's id ("FindFreeDatabaseID"), its files were made by the first start-up, and the second start-up, once
 # read-committed snapshot was on, made it ready for the service to set up. A test that reserves a database waits for that
 # while no database is ready, up to the service's deadline.
@@ -38,12 +38,12 @@ function Show-HowLongEachDatabaseOfTheServiceTookToCreate([string[]]$lines) {
     Write-Host "----- How long CREATE DATABASE took for the DbPool service's $($creations.Count) databases -----"
     if ($timed.Count -eq 0) { return }
     $took = @($timed | ForEach-Object { ($_.Ready - $_.Began).TotalSeconds } | Sort-Object)
-    Write-Host ('Ready {0:N1} s after it began at the median, {1:N1} s at most.' -f $took[[int][Math]::Floor($took.Count / 2)], $took[-1])
+    Write-Host ('Ready {0:N1} s after startup at the median, {1:N1} s at most.' -f $took[[int][Math]::Floor($took.Count / 2)], $took[-1])
     foreach ($creation in $creations.Values) {
         $began = if ($creation.Began) { $creation.Began.ToString('HH:mm:ss.ff') } else { '(not in the log)' }
         $filesAfter = if ($creation.Began) { '{0,5:N1} s' -f ($creation.FilesMade - $creation.Began).TotalSeconds } else { '' }
         $readyAfter = if ($creation.Began -and $creation.Ready) { '{0,5:N1} s' -f ($creation.Ready - $creation.Began).TotalSeconds } else { '' }
-        Write-Host "  $($creation.Name): began $began, its files made after $filesAfter, ready after $readyAfter"
+        Write-Host "  $($creation.Name): started $began, its files made after $filesAfter, ready after $readyAfter"
     }
 }
 

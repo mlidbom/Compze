@@ -5,7 +5,7 @@ reads and writes of the drives C: and D: took, with the seconds whose writes too
 
 .DESCRIPTION
 Judge the processors as the Linux jobs' vmstat summary is judged, against the logical CPUs (the diagnosing-ci-flakiness skill).
-A disk whose writes take a second or more while the processors idle is what a test or a SQL server keeping its files there
+A disk whose writes take a second or more while the processors idle is what a test or a SQL server storing its files there
 waits for: a transaction's commit waits for its log's write.
 
 .PARAMETER Csv

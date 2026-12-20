@@ -1,4 +1,4 @@
-# Tells the CI workflow (ci.yml) whether to test the commit it was started for: it does unless an earlier CI run covers the
+# Reports to the CI workflow (ci.yml) whether to test the commit it was started for: it does unless an earlier CI run covers the
 # commit, and has passed or is still running. When the run it then relies on is still running, it names that run, which
 # the workflow waits for, taking its conclusion (Wait-ForTheCiRunItReliesOn.ps1).
 #
@@ -13,9 +13,9 @@
 # wait.
 #
 # A partial run, started by hand to test part of the full matrix, covers nothing, passed or still running. A running one
-# is told by its title, a finished one also by its test jobs: lib/CiCoverage.ps1 says how.
+# is identified by its title. For a completed run, lib/CiCoverage.ps1 also checks its test jobs.
 #
-# Only earlier runs are looked at, those with a lower id than this run's. Of all the runs that cover one another, the
+# Only earlier runs are considered, those with a lower id than this run's. Of all the runs that cover one another, the
 # earliest then finds none and tests, so some run always does, and no two runs wait for each other. The one race is an
 # earlier run that the API doesn't list yet, in its first seconds: that costs a run too many, never one too few.
 #

@@ -27,7 +27,7 @@ public sealed class ScenarioRepository : ReleaseRepository, IDisposable
    /// <summary>The folder holding this repository, <see cref="ScenarioGitRepository.Root"/>, and the scenario's other files.</summary>
    readonly string _scenarioFolder;
 
-   /// <summary>The temporary folder of the scripts the scenario runs, which holds what they keep there.</summary>
+   /// <summary>The temporary folder of the scripts the scenario runs, which contains what they store there.</summary>
    readonly string _temporaryFolder;
 
    readonly GitHubStandIn _gitHub;
