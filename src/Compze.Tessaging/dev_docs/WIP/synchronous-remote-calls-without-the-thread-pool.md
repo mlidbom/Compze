@@ -53,7 +53,7 @@ the result and classifying a failure, is factored out, so that the two members d
 | `NavigationSpecification`, `NavigationSpecification<TResult>` | `NavigateOnAsync` steps | a synchronous `Navigate` in each step, calling the navigator's `Get` and `Post` |
 | `ITypermediaRouting`: `TypermediaRouting`, `TypermediaClientRouter` | `PostAsync`, `GetAsync` | `Post`, `Get` |
 | `IHandlerAvailability` | `IHandlerAvailability.AwaitTypermediaHandlerAddressAsync` | `IHandlerAvailability.AwaitTypermediaHandlerAddress`, a blocking wait with the same timeout |
-| `ITessagingRouter` | `TryAwaitConnectionsOrPeerMemorySatisfyingAsync` | `TryAwaitConnectionsOrPeerMemorySatisfying`, `IAwaitableMonitor.TryAwait` on the same monitor |
+| `ITessagingRouter` | `ITessagingRouter.TryAwaitRoutingConditionAsync` | `ITessagingRouter.TryAwaitRoutingCondition`, `IAwaitableMonitor.TryAwait` on the same monitor |
 | `ITypermediaTransport` | `PostAsync`, `GetAsync` | `Post`, `Get` |
 | `IEndpointTransportClient` | `SendAsync` | `Send`: `FramedConnectionEndpointTransportClient` and `HttpEndpointTransportClient` |
 | `ClientConnection` | `ExchangeAsync` | `ExchangeOnThisThread` |

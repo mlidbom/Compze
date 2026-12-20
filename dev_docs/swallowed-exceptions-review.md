@@ -132,8 +132,8 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
   - **Exactly-once tessages pile up:** the outbox's commit hooks find the connection, and enqueue onto a stream nobody
     drains. They stay undelivered in the outbox until a restart.
   - **Best-effort tevents for the peer are never drained:** its peer queue was never attached.
-  - **Stopping the endpoint later throws a `NullReferenceException`:** `BeginStoppingDelivery` sees
-    `_deliveryRunning == true` and calls `DetachFromThePeersQueue`, whose `_peerQueue` was never set.
+  - **Stopping the endpoint later throws a `NullReferenceException`:** `TessagingConnection.RequestDeliveryStop` sees
+    `_deliveryRunning == true` and calls `BestEffortDeliveryStream.DetachFromPeerQueue`, whose `_peerQueue` was never set.
 - **Kind:** improper. The swallowing catch is T3's. What makes this one critical is that the state left behind defeats
   that catch's own retry.
 - **What should happen:**

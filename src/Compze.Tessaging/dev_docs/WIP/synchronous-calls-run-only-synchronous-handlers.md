@@ -187,7 +187,7 @@ changes. The handler needs the new synchronous form of `IExactlyOnceTommandHandl
 1. Assert the tommand is valid to send to another endpoint.
 2. Bind the receiver: the live handler if there is one, or the sole remembered one, the preference order the bind has now.
    With neither, wait, at most the endpoint's handler-availability patience, as `SendAsync` does. `Send` waits on the
-   router's monitor (`TessagingRouter.TryAwaitConnectionsOrPeerMemorySatisfying`, which the synchronous remote calls
+   router's monitor (`TessagingRouter.TryAwaitRoutingCondition`, which the synchronous remote calls
    added), a blocking wait that a recorded advertisement or connection wakes, with no pool thread. When the patience runs
    out it throws what `SendAsync` throws: `NoHandlerForTessageTypeException`, or `MultipleHandlersForTessageTypeException`.
 3. `ITessageStorage.SaveTessage`, shared with the synchronous publish: the receiver's counter row upserted, assigning its

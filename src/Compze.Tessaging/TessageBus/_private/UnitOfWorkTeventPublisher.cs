@@ -136,7 +136,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    void AssertValidToPublishToOtherEndpoints(IPublisherTevent<IRemotableTevent> wrappedTevent)
    {
       TessageInspector.AssertValidToSendRemote(wrappedTevent.Tevent);
-      _teventTypeClosures.AssertThisEndpointMapsTheTypeClosureOf(wrappedTevent.GetType());
+      _teventTypeClosures.AssertTypeClosureMapped(wrappedTevent.GetType());
    }
 
    ///<summary>Zero wired legs is the deliberately in-process composition — no subscriber outside this process can exist, so<br/>

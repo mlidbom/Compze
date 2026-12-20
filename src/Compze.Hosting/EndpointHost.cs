@@ -135,7 +135,7 @@ public class EndpointHost : IEndpointHost
          pending.Remove(stopped);
          if(!stopped.IsFaulted) continue;
 
-         if(endpoint.HasReportedFatalFailureWithPendingWork) _stopped.TrySetException(stopped.Exception!.InnerExceptions);
+         if(endpoint.HasReportedFatalFailureBeforeStopCompletion) _stopped.TrySetException(stopped.Exception!.InnerExceptions);
          if(stoppingOthers != null) continue;
          //todo:review: whether a host should stop its other endpoints when one stops on a failure is to be considered. They may
          //   well go on alone, as endpoints in processes of their own would. Accepted for now (Magnus, 2026-11-29).

@@ -51,7 +51,7 @@ public partial class When_delivery_is_interrupted
       try
       {
          await sending.Task.WaitAsync(Patience);
-         connection.BeginStoppingDelivery();
+         connection.RequestDeliveryStop();
          retiring = connection.RetireAsync(fatal);
          await fatal.FirstReported.WaitAsync(Patience);
          (fatal.Reported.Single() is TimeoutException).Must().BeTrue();

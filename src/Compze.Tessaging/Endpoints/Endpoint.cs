@@ -65,7 +65,7 @@ public abstract partial class Endpoint : IEndpoint
    ///<summary>Completes after the stopping phases have ended, including when <see cref="Stopped"/> already reported<br/>
    /// a fatal failure. Its final exception also carries any failure from subsequent cleanup.</summary>
    internal Task StoppingFinished => _engine.StoppingFinished;
-   internal bool HasReportedFatalFailureWithPendingWork => _engine.ReportedFatalFailureWithWorkStillRunning;
+   internal bool HasReportedFatalFailureBeforeStopCompletion => _engine.ReportedFatalFailureWithWorkStillRunning;
    TaskCompletionSource? _disposal;
    readonly TaskCompletionSource _containerDisposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
    int _containerDisposalStarted;
@@ -399,7 +399,7 @@ public abstract partial class Endpoint : IEndpoint
 
    ///<summary>True once the endpoint has stopped on a fatal failure of its own machinery, which started its stop: no call reports<br/>
    /// what it stopped on, only <see cref="Stopped"/> does.</summary>
-   internal bool HasStoppedOnLocalFatalFailure => _engine.StoppedOnItsOwnFatalFailure;
+   internal bool HasStoppedOnInternalFatalFailure => _engine.StoppedOnItsOwnFatalFailure;
 
    private protected virtual string DescribeProcessLock(IReadOnlyList<Exception> reportedFailures) => "This endpoint has no process lock.";
 
@@ -498,7 +498,7 @@ public abstract partial class Endpoint : IEndpoint
       }
    }
 
-   internal bool WaitingAfterStopTimeout => _engine.WaitingAfterStopTimeout;
+   internal bool IsWaitingAfterStopTimeout => _engine.WaitingAfterStopTimeout;
 
    void ThrowIfDisposed()
    {

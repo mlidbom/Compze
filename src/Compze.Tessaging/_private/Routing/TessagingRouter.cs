@@ -47,7 +47,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    /// process's addresses disappearing (a crash signals nothing) and retrying connections that failed.</summary>
    static readonly TimeSpan ReconcileLivenessInterval = TimeSpan.FromSeconds(1);
 
-   //Awaitable: releasing an update lock wakes every condition wait (TryAwaitConnectionsOrPeerMemorySatisfyingAsync), so state
+   //Awaitable: releasing an update lock wakes every condition wait (ITessagingRouter.TryAwaitRoutingConditionAsync), so state
    //mutations take Update and lookups take Read - on this monitor both are exclusive, only the wake-on-release differs.
    readonly IAwaitableMonitor _monitor;
    readonly ITessagesInFlightTracker _tessagesInFlightTracker;
@@ -66,10 +66,10 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    readonly CancellationTokenSource _reconcileLoopCancellation = new();
    ///<summary>Reports to the log the registered endpoint addresses the reconciliation passes fail to connect to, once per run of failures<br/>
    /// of each, rather than at every pass.</summary>
-   readonly IFailuresReportedOncePerRunForEach<EndpointAddress> _failuresToConnect;
+   readonly IFailuresReportedOncePerRunForEach<EndpointAddress> _connectionFailures;
    ///<summary>The registry's membership at the last reconciliation pass, this endpoint's own address left out: so that the next<br/>
-   /// pass forgets the failures to connect to those that left it.</summary>
-   HashSet<EndpointAddress> _registeredAddressesAtTheLastPass = [];
+   /// pass clears connection failures for removed addresses.</summary>
+   HashSet<EndpointAddress> _previousRegisteredAddresses = [];
    Task? _reconcileLoop;
    IEndpointRegistry? _endpointRegistry;
    EndpointAddress? _ownAddress;
@@ -80,7 +80,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    bool _disposed;
 
    readonly Dictionary<EndpointId, TessagingConnection> _connections = new();
-   readonly Dictionary<EndpointAddress, RegisteredEndpointOfAnotherProtocolVersion> _registeredEndpointsOfAnotherProtocolVersion = new();
+   readonly Dictionary<EndpointAddress, ProtocolIncompatibleEndpoint> _protocolIncompatibleEndpoints = new();
    readonly Dictionary<Type, TessagingConnection> _tommandHandlerRoutes = new();
    //Multi-entry, deliberately: several live endpoints advertising one typermedia type is a diagnosable send-time condition
    //(MultipleHandlersForTypermediaTypeException), never a rebuild failure and never a silent pick.
@@ -105,7 +105,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       _instance = instance;
       _taskRunner = taskRunner;
       _fatalFailures = fatalFailures;
-      _failuresToConnect = IFailuresReportedOncePerRunForEach.New<EndpointAddress>(
+      _connectionFailures = IFailuresReportedOncePerRunForEach.New<EndpointAddress>(
          reportAFailure: (address, failure) => this.Log().Warning(failure, $"Connecting to registered endpoint address {address.Uri} failed; will retry on each reconciliation pass, and the log reports again only a failure that differs, and the connection that succeeds."),
          reportTheRecovery: address => this.Log().Info($"Connecting to registered endpoint address {address.Uri} succeeds again."));
    }
@@ -158,7 +158,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
 
    ///<summary>One reconciliation pass: connections converge on the registry's current membership — minus our own announced<br/>
    /// address, which the registry lists like any other. Routes lead only to <em>other</em> endpoints: nothing self-addressed ever<br/>
-   /// crosses the wire, because the roster serves in-roster tommands inline, the endpoint's own tevent subscriptions by<br/>
+   /// crosses the wire, because the handler map serves local tommands inline, the endpoint's own tevent subscriptions by<br/>
    /// in-boundary participation (the consistency law), and the typermedia it serves itself through the typermedia loopback, so<br/>
    /// the router maintains no connection to self.</summary>
    async Task ReconcileConnectionsAsync(CancellationToken cancellationToken)
@@ -169,18 +169,18 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
                           : _endpointRegistry?.ServerEndpointAddresses ?? [];
       var desiredAddresses = membership.ToHashSet();
       desiredAddresses.Remove(_ownAddress!);
-      ForgetEndpointsOfAnotherProtocolVersionThatLeftTheRegistry(desiredAddresses);
-      ForgetTheFailuresToConnectToTheAddressesThatLeftTheRegistry(desiredAddresses);
+      RemoveUnregisteredProtocolMismatches(desiredAddresses);
+      ClearConnectionFailuresForRemovedAddresses(desiredAddresses);
 
       var (addressesToConnect, connectionsToDrop) = _monitor.Read<(List<(EndpointAddress, TessagingConnection?)>, List<TessagingConnection>)>(() =>
       {
          if(_stopped) return ([], []);
          var byAddress = _connections.Values.ToDictionary(it => it.RemoteAddress);
-         List<(EndpointAddress, TessagingConnection?)> toDiscover = [];
+         List<(EndpointAddress, TessagingConnection?)> discoveryCandidates = [];
          foreach(var address in desiredAddresses)
-            if(!byAddress.TryGetValue(address, out var current) || current.TakeRediscoveryRequest())
-               toDiscover.Add((address, current));
-         return (toDiscover, [.._connections.Values.Where(it => !desiredAddresses.Contains(it.RemoteAddress))]);
+            if(!byAddress.TryGetValue(address, out var current) || current.ConsumeRediscoveryRequest())
+               discoveryCandidates.Add((address, current));
+         return (discoveryCandidates, [.._connections.Values.Where(it => !desiredAddresses.Contains(it.RemoteAddress))]);
       });
 
       //An endpoint whose address left the registry is gone (stopped, or crashed and pruned by liveness). Its undelivered
@@ -194,45 +194,45 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
          try
          {
             await ConnectAsync(address, current, cancellationToken).caf();
-            _failuresToConnect.ARoundSucceeded(address);
+            _connectionFailures.ARoundSucceeded(address);
          }
          //Topology churn, not a bug: a listed address may have just crashed (the liveness filter has not pruned it yet) or not
-         //be listening yet, or the endpoint there failed answering, which is that endpoint's to handle. The next pass retries;
+         //be listening yet, or the endpoint there failed to respond, which is that endpoint's to handle. The next pass retries;
          //a persistent failure is logged once per run of failures. Any other failure is this endpoint's own, and fatal.
          catch(PeerExchangeFailedException exception)
          {
-            if(exception.CallerException.InnerException is ProtocolVersionMismatchException whatTheTransportFound)
-               RememberEndpointOfAnotherProtocolVersion(address, whatTheTransportFound);
-            _failuresToConnect.Report(address, exception);
+            if(exception.CallerException.InnerException is ProtocolVersionMismatchException versionMismatch)
+               RecordProtocolMismatch(address, versionMismatch);
+            _connectionFailures.Report(address, exception);
          }
       }
    }
 
-   public IReadOnlyList<RegisteredEndpointOfAnotherProtocolVersion> RegisteredEndpointsOfAnotherProtocolVersion =>
-      _monitor.Read<IReadOnlyList<RegisteredEndpointOfAnotherProtocolVersion>>(() => [.._registeredEndpointsOfAnotherProtocolVersion.Values]);
+   public IReadOnlyList<ProtocolIncompatibleEndpoint> ProtocolIncompatibleEndpoints =>
+      _monitor.Read<IReadOnlyList<ProtocolIncompatibleEndpoint>>(() => [.._protocolIncompatibleEndpoints.Values]);
 
    //Both take the update lock only when there is something to change: releasing it wakes every waiting send, and each
    //reconciliation pass gets here.
-   void RememberEndpointOfAnotherProtocolVersion(EndpointAddress address, ProtocolVersionMismatchException whatTheTransportFound)
+   void RecordProtocolMismatch(EndpointAddress address, ProtocolVersionMismatchException versionMismatch)
    {
-      if(_monitor.Read(() => _registeredEndpointsOfAnotherProtocolVersion.ContainsKey(address))) return;
-      _monitor.Update(() => _registeredEndpointsOfAnotherProtocolVersion[address] = new RegisteredEndpointOfAnotherProtocolVersion(address, whatTheTransportFound));
+      if(_monitor.Read(() => _protocolIncompatibleEndpoints.ContainsKey(address))) return;
+      _monitor.Update(() => _protocolIncompatibleEndpoints[address] = new ProtocolIncompatibleEndpoint(address, versionMismatch));
    }
 
-   void ForgetEndpointsOfAnotherProtocolVersionThatLeftTheRegistry(HashSet<EndpointAddress> registeredAddresses)
+   void RemoveUnregisteredProtocolMismatches(HashSet<EndpointAddress> registeredAddresses)
    {
-      var addressesThatLeft = _monitor.Read(() => _registeredEndpointsOfAnotherProtocolVersion.Keys.Where(address => !registeredAddresses.Contains(address)).ToList());
-      if(addressesThatLeft.Count == 0) return;
-      _monitor.Update(() => addressesThatLeft.ForEach(address => _registeredEndpointsOfAnotherProtocolVersion.Remove(address)));
+      var removedAddresses = _monitor.Read(() => _protocolIncompatibleEndpoints.Keys.Where(address => !registeredAddresses.Contains(address)).ToList());
+      if(removedAddresses.Count == 0) return;
+      _monitor.Update(() => removedAddresses.ForEach(address => _protocolIncompatibleEndpoints.Remove(address)));
    }
 
-   ///<summary>Forgets the failures to connect to each address that has left the registry since the last pass: a run of failures to<br/>
+   ///<summary>Clears connection failures for each address that has left the registry since the last pass: a run of failures to<br/>
    /// connect to an address that comes back begins anew, and one that never does takes no room.</summary>
-   void ForgetTheFailuresToConnectToTheAddressesThatLeftTheRegistry(HashSet<EndpointAddress> registeredAddresses)
+   void ClearConnectionFailuresForRemovedAddresses(HashSet<EndpointAddress> registeredAddresses)
    {
-      foreach(var address in _registeredAddressesAtTheLastPass.Where(address => !registeredAddresses.Contains(address)))
-         _failuresToConnect.Forget(address);
-      _registeredAddressesAtTheLastPass = registeredAddresses;
+      foreach(var address in _previousRegisteredAddresses.Where(address => !registeredAddresses.Contains(address)))
+         _connectionFailures.Forget(address);
+      _previousRegisteredAddresses = registeredAddresses;
    }
 
    async Task DropConnectionAsync(TessagingConnection connection)
@@ -241,7 +241,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       {
          //An earlier discovery in this pass may already have replaced the connection selected for rediscovery.
          if(_connections.GetValueOrDefault(connection.EndpointInformation.Id) != connection) return false;
-         connection.BeginStoppingDelivery();
+         connection.RequestDeliveryStop();
          _connections.Remove(connection.EndpointInformation.Id);
          RebuildRoutes();
          return true;
@@ -260,7 +260,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       var connection = new TessagingConnection(_tessagesInFlightTracker, remoteEndpointAddress, _transportMessagePoster, _endpointDiscoveryQueryTransport, _bestEffortStreamFactory, _exactlyOnceStreamFactory, _taskRunner);
 #pragma warning restore CA2000
 
-      //Peer memory is recorded on every advertisement fetch: first contact creates the peer, a re-fetch replaces its stored
+      //Each advertisement fetch updates the known peers: first contact creates the peer, a re-fetch replaces its stored
       //advertisement (see src/Compze.Tessaging/dev_docs/peers.md).
       try
       {
@@ -272,15 +272,15 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
             return;
          }
 
-         //Another instance of this endpoint is never a peer: it is never connected to, nor remembered.
+         //Another instance of this endpoint is never a peer: it is never connected to, nor recorded in the peer registry.
          if(connection.EndpointInformation.Id == _instance.Endpoint)
          {
-            MeetAnotherInstanceOfThisEndpoint(connection.EndpointInformation.Instance, remoteEndpointAddress);
+            HandleInstanceConflict(connection.EndpointInformation.Instance, remoteEndpointAddress);
             await connection.DisposeAsync().caf();
             return;
          }
 
-         connection.BeginInstalling(); //Before the recording, from which what this endpoint publishes fans out to the peer.
+         connection.StartInstallation(); //Before the recording, from which what this endpoint publishes fans out to the peer.
          await _peerRegistry.RecordAdvertisementAsync(connection.EndpointInformation, cancellationToken).caf();
          if(previouslyInstalledAtAddress != null)
             await DropConnectionAsync(previouslyInstalledAtAddress).caf();
@@ -305,7 +305,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    {
       if(_stopped) return false;
 
-      //Publish the route and start delivery in one update. Numbering hands the new stream every row numbered
+      //Publish the route and start delivery in one update. Numbering enqueues on the new stream every row numbered
       //after registration. Its backlog includes rows numbered while there was no stream for this receiver.
       _connections.Add(connection.EndpointInformation.Id, connection);
       RegisterRoutes(connection);
@@ -313,27 +313,27 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       return true;
    }
 
-   ///<summary>Decides what this endpoint does on meeting <paramref name="other"/>, another instance of itself, at<br/>
+   ///<summary>Decides what this endpoint does on discovering <paramref name="other"/>, another instance of itself, at<br/>
    /// <paramref name="address"/>: the registry lists it, so they overlap, as in a handover to a new process. The older of a<br/>
    /// best-effort endpoint's two instances stops, and the newer runs on, announcing its address again so that a registry that<br/>
-   /// lists one address for an endpoint lists the newer one, where the older one then meets it. Both instances decide by the<br/>
+   /// lists one address for an endpoint lists the newer one, where the older one then discovers it. Both instances decide by the<br/>
    /// same order (<see cref="EndpointInstance.IsNewerThan"/>), so never both stop, nor both run on.</summary>
    ///<remarks>The order is that of when each instance started, by the clock of its own machine. When the two clocks differ by<br/>
    /// more than the time between the two starts, or one machine's clock was set back by more than that between them, the<br/>
    /// instance that actually started last is the one that stops. It says so, naming the other, and subscribers order the two<br/>
    /// instances' tevents by the same order, so none are handled out of order: see<br/>
    /// <c>src/Compze.Tessaging/dev_docs/when-two-instances-of-an-endpoint-meet.md</c>.</remarks>
-   ///<remarks>An exactly-once endpoint runs in exactly one process at a time: its process lock refuses a second instance at<br/>
-   /// its start. Meeting another instance means the two keep their state in different domain databases, a misconfiguration,<br/>
-   /// and whichever instance meets the other stops.</remarks>
-   void MeetAnotherInstanceOfThisEndpoint(EndpointInstance other, EndpointAddress address)
+   ///<remarks>An exactly-once endpoint runs in exactly one process at a time: its process lock rejects a second instance at<br/>
+   /// its start. Discovering another instance means the two store their state in different domain databases, a misconfiguration,<br/>
+   /// and whichever instance discovers the other stops.</remarks>
+   void HandleInstanceConflict(EndpointInstance other, EndpointAddress address)
    {
       State.Assert(other != _instance, $"Endpoint '{_configuration.Name}' ({_configuration.Id}) connected to itself at {address.Uri}: the address it announced is not the address its transport server listens at.");
       State.Assert(!HasExactlyOnceDelivery,
                    $"The endpoint at {address.Uri} responded to discovery with this endpoint's own identity ({_configuration.Id}): another process is running under this endpoint's EndpointId, and an endpoint runs in exactly one process at a time.");
-      if(other.IsNewerThan(_instance)) throw new EndpointSupersededByANewerInstanceException(_configuration, _instance, other, address);
+      if(other.IsNewerThan(_instance)) throw new EndpointInstanceSupersededException(_configuration, _instance, other, address);
 
-      this.Log().Info($"Endpoint '{_configuration.Name}' ({_configuration.Id}) discovered an older instance of itself, {other.Id}, at {address.Uri}, and announces its own address again, so that the older instance meets this one and stops.");
+      this.Log().Info($"Endpoint '{_configuration.Name}' ({_configuration.Id}) discovered an older instance of itself, {other.Id}, at {address.Uri}, and announces its own address again, so that the older instance discovers this one and stops.");
       _ownAnnouncement!.ReannounceIfActive();
    }
 
@@ -363,7 +363,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       {
          _deliveryStarted = false;
          foreach(var connection in _connections.Values)
-            connection.BeginStoppingDelivery();
+            connection.RequestDeliveryStop();
          return _connections.Values.ToList();
       });
       //Awaited outside the monitor, so the router's lookups don't wait for the send loops to wind down, and no thread is held
@@ -401,11 +401,11 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
 
    public bool HasLiveConnectionTo(EndpointId endpointId) => _monitor.Read(() => _connections.ContainsKey(endpointId));
 
-   public ITessagingInboxConnection? LiveConnectionToHandlerFor(Type tommandType) =>
+   public ITessagingInboxConnection? FindLiveHandlerConnection(Type tommandType) =>
       _monitor.Read(() =>
          AssertNotStopped().__(() => _tommandHandlerRoutes.GetValueOrDefault(tommandType)));
 
-   public IReadOnlyList<TypermediaRoute> TypermediaRoutesFor(Type tessageType) =>
+   public IReadOnlyList<TypermediaRoute> GetTypermediaRoutes(Type tessageType) =>
       _monitor.Read(() =>
       {
          AssertNotStopped();
@@ -419,11 +419,11 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
    //The condition may call this router's own lookups: the monitor is reentrant, and the condition always runs on the thread
    //holding the monitor's lock - whichever thread the wait resumes on - so the nested lock acquisitions are balanced re-entries,
    //never contention.
-   public async Task<bool> TryAwaitConnectionsOrPeerMemorySatisfyingAsync(Func<bool> condition, WaitTimeout patience, CancellationToken cancellationToken = default) =>
-      await _monitor.TryAwaitAsync(condition, cancellationToken, waitTimeout: patience).caf();
+   public async Task<bool> TryAwaitRoutingConditionAsync(Func<bool> condition, WaitTimeout timeout, CancellationToken cancellationToken = default) =>
+      await _monitor.TryAwaitAsync(condition, cancellationToken, waitTimeout: timeout).caf();
 
-   public bool TryAwaitConnectionsOrPeerMemorySatisfying(Func<bool> condition, WaitTimeout patience, CancellationToken cancellationToken = default) =>
-      _monitor.TryAwait(condition, cancellationToken, waitTimeout: patience);
+   public bool TryAwaitRoutingCondition(Func<bool> condition, WaitTimeout timeout, CancellationToken cancellationToken = default) =>
+      _monitor.TryAwait(condition, cancellationToken, waitTimeout: timeout);
 
    public async ValueTask DisposeAsync()
    {
@@ -442,7 +442,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
 
       var connections = _monitor.Update(() =>
       {
-         foreach(var connection in _connections.Values) connection.BeginStoppingDelivery();
+         foreach(var connection in _connections.Values) connection.RequestDeliveryStop();
          return _connections.Values.ToList();
       });
       var failures = new FailureGatherer();

@@ -185,11 +185,11 @@ public class Given_a_met_distributed_tessaging_subscriber_that_goes_down : Unive
    ///<summary>Queueing begins when the connection drops and draining when it returns, so each step waits for the connection to
    /// be in the state that step is about.</summary>
    async Task AwaitThePublisherConnectedToTheSubscriberAsync() =>
-      (await PublishersRouter.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublishersRouterPatience))
+      (await PublishersRouter.TryAwaitRoutingConditionAsync(() => PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublishersRouterPatience))
         .Must().Be(true, "the publisher's router connects to the subscriber");
 
    async Task AwaitThePublisherDisconnectedFromTheSubscriberAsync() =>
-      (await PublishersRouter.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => !PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublishersRouterPatience))
+      (await PublishersRouter.TryAwaitRoutingConditionAsync(() => !PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublishersRouterPatience))
         .Must().Be(true, "the publisher's router drops its connection to the subscriber");
 
    static readonly WaitTimeout PublishersRouterPatience = WaitTimeout.Seconds(30);

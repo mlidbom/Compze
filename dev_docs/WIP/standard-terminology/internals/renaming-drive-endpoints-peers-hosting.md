@@ -53,3 +53,17 @@
 - The builder validates the **handler map**, registers **tier components** and initializes **endpoint tables**.
   The testing host supplies a default **test tommand runner lock folder**.
 - A retry policy compares the **failing duration** with its **maximum retry duration** and may give up on **permanent failure**.
+
+## Routing
+
+| Before | After | Meaning |
+|---|---|---|
+| `Routing.EndpointSupersededByANewerInstanceException` | `Routing.EndpointInstanceSupersededException` | The older best-effort instance stops. |
+| `Routing.RegisteredEndpointOfAnotherProtocolVersion` | `Routing.ProtocolIncompatibleEndpoint` | A registered endpoint with a different transport protocol version. |
+| `ExactlyOnceDeliveryStream.DeliveryAttempt` | `ExactlyOnceDeliveryStream.DeliveryAttemptResult` | Delivered, retry immediately or retry with backoff. |
+
+- A **routing condition** is evaluated against live connections and known peers.
+- A **delivery attempt** sends a batch of consecutive sequence numbers. Each tessage declares its predecessor.
+  **Outbox cleanup** follows acknowledgement. A rejected batch may need an immediate retry after recording
+  a previously admitted stranded tessage.
+- An **unqueued peer** has offline queueing disabled. A failed delivery drops the backlog for that peer.

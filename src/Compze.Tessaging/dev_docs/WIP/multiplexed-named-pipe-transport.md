@@ -371,7 +371,7 @@ included.
 - It logs the failure as a warning at each reconciliation pass, as it does for any peer it cannot reach, now with the
   versions in it. Nothing stops the retrying: left as it is.
 - The router remembers each such address for as long as the registry lists it
-  (`TessagingRouter.RegisteredEndpointsOfAnotherProtocolVersion`). A call that waited its handler-availability
+  (`TessagingRouter.ProtocolIncompatibleEndpoints`). A call that waited its handler-availability
   patience for a typermedia handler and found none names them in its `NoHandlerForTypermediaTypeException`, with
   both versions and which process to upgrade: the handler may be one of theirs. The call still waits its patience,
   since the handler may as well be on an endpoint that has not come up yet.

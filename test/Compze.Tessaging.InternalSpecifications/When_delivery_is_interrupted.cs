@@ -78,7 +78,7 @@ public partial class When_delivery_is_interrupted
          try
          {
             await reached.Task.WaitAsync(Patience);
-            firstConnection.BeginStoppingDelivery();
+            firstConnection.RequestDeliveryStop();
             var joined = firstConnection.AwaitDeliveryStoppedAsync();
             if(boundary is At.BeforeSenderMark or At.AfterSenderMark) joined.IsCompleted.Must().BeFalse();
             var owed = await storage.GetUndeliveredTessagesForEndpointAsync(Receiver.Id, CancellationToken.None);

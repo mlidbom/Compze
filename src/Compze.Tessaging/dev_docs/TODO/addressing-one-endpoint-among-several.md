@@ -18,7 +18,7 @@ them. Cloyt would be the first long-running, everyday use with several instances
 
 - **A request/response type needs exactly one live route.** `HandlerAvailability.AwaitTypermediaHandlerAddressAsync`
   waits, for up to the endpoint's patience (`HandlerAvailabilityTimeout`, 30 seconds by default), until
-  `ITessagingRouter.TypermediaRoutesFor(tessageType)` lists exactly one route. With two or more it throws
+  `ITessagingRouter.GetTypermediaRoutes(tessageType)` lists exactly one route. With two or more it throws
   `MultipleHandlersForTypermediaTypeException` once the patience runs out. Routing is by the exact type
   (`TessagingRouter._typermediaHandlerRoutes`).
 - **An exactly-once tommand binds to one receiver,** the live handler or the sole remembered one

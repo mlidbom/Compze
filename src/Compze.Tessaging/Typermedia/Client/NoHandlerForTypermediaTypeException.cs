@@ -16,7 +16,7 @@ public class NoHandlerForTypermediaTypeException : TessageNotExecutedException
 {
    NoHandlerForTypermediaTypeException(string message) : base(message) {}
 
-   internal static NoHandlerForTypermediaTypeException BecausePatienceIsExhausted(Type tessageType, TimeSpan patience, IReadOnlyList<EndpointId> rememberedHandlerIds, IReadOnlyList<RegisteredEndpointOfAnotherProtocolVersion> endpointsPassedOver) => new(
+   internal static NoHandlerForTypermediaTypeException BecausePatienceIsExhausted(Type tessageType, TimeSpan patience, IReadOnlyList<EndpointId> rememberedHandlerIds, IReadOnlyList<ProtocolIncompatibleEndpoint> endpointsPassedOver) => new(
       $"No connected endpoint advertises a handler for the typermedia type {tessageType.GetFullNameCompilable()}, and none appeared within the endpoint's handler-availability timeout (waited {patience.TotalSeconds:0.###}s). "
       + (rememberedHandlerIds.Count == 0
             ? "Nothing this endpoint has ever discovered serves the type: almost certainly a deployment or configuration error — the endpoint serving it is not deployed, does not announce to this endpoint's registry, or does not advertise the type."

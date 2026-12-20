@@ -201,7 +201,7 @@ public class TestingEndpointHost : EndpointHost
       var patience = timeout ?? FatalStopTimeout;
       await endpoint.Stopped.WaitAsync(patience).caf(ConfigureAwaitOptions.SuppressThrowing);
       if(!endpoint.Stopped.IsCompleted) throw new TimeoutException($"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) has not stopped within {patience}.");
-      Contract.State.Assert(hostedEndpoint.HasStoppedOnLocalFatalFailure,
+      Contract.State.Assert(hostedEndpoint.HasStoppedOnInternalFatalFailure,
                             $"Endpoint '{hostedEndpoint.Name}' ({hostedEndpoint.Id}) stopped, but not on a fatal failure of its own. Its Stopped task ended {endpoint.Stopped.Status}: {endpoint.Stopped.Exception}");
       _endpointsWhoseFatalStopsWereAwaited.Locked(it => it.Add(hostedEndpoint));
       return (AggregateException)endpoint.Stopped.Exception!.InnerExceptions.Single();
@@ -211,14 +211,14 @@ public class TestingEndpointHost : EndpointHost
    /// <see cref="AwaitFatalStopAsync"/> awaited, stopped on.</summary>
    IReadOnlyList<Exception> FailuresOfTheFatalStopsNoTestAwaited() =>
       _endpointsWhoseFatalStopsWereAwaited.Locked(awaited => Endpoints.OfType<Endpoint>()
-                                                                     .Where(it => it.HasStoppedOnLocalFatalFailure && !awaited.Contains(it))
+                                                                     .Where(it => it.HasStoppedOnInternalFatalFailure && !awaited.Contains(it))
                                                                      .Select(it => it.Stopped.Exception!.InnerExceptions.Single())
                                                                      .ToList());
 
    protected override ValueTask DisposeAsync(bool disposing) => new(DisposeEndpointsAndHostAsync(WaitForEndpointsUnlessAStopTimedOutAsync));
 
    Task WaitForEndpointsUnlessAStopTimedOutAsync() =>
-      Endpoints.OfType<Endpoint>().Any(it => it.WaitingAfterStopTimeout) ? Task.CompletedTask : AwaitNoTessagesInFlightAsync();
+      Endpoints.OfType<Endpoint>().Any(it => it.IsWaitingAfterStopTimeout) ? Task.CompletedTask : AwaitNoTessagesInFlightAsync();
 
 #pragma warning disable CA1031 // We want to catch all exceptions and throw an aggregate if there are multiple
    internal override async Task ReleaseHostResourcesAsync()

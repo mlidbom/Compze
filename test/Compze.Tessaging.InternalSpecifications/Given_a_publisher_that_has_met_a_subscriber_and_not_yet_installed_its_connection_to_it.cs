@@ -97,7 +97,7 @@ public class Given_a_publisher_that_has_met_a_subscriber_and_not_yet_installed_i
       {
          if(peer.Id != Subscriber.Id) return;
          var router = _specification._publisher.ServiceLocator.Resolve<ITessagingRouter>();
-         _specification._holdOfThePublishersRouter = Task.RunOnDedicatedThreadAsync(() => router.TryAwaitConnectionsOrPeerMemorySatisfying(() =>
+         _specification._holdOfThePublishersRouter = Task.RunOnDedicatedThreadAsync(() => router.TryAwaitRoutingCondition(() =>
          {
             _specification._theInstall.AwaitPassThrough();
             return true;

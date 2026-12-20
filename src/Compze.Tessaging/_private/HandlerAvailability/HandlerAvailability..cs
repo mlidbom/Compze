@@ -44,7 +44,7 @@ partial class HandlerAvailability : IHandlerAvailability
    public async Task<EndpointAddress> AwaitTypermediaHandlerAddressAsync(Type tessageType, CancellationToken cancellationToken)
    {
       var wait = new SingleLiveRouteWait(this, tessageType);
-      return await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(wait.IsSatisfied, new WaitTimeout(_timeout.Duration), cancellationToken).caf()
+      return await _router.TryAwaitRoutingConditionAsync(wait.IsSatisfied, new WaitTimeout(_timeout.Duration), cancellationToken).caf()
                 ? wait.Address
                 : throw wait.CreateTimeoutException();
    }
@@ -52,7 +52,7 @@ partial class HandlerAvailability : IHandlerAvailability
    public EndpointAddress AwaitTypermediaHandlerAddress(Type tessageType, CancellationToken cancellationToken)
    {
       var wait = new SingleLiveRouteWait(this, tessageType);
-      return _router.TryAwaitConnectionsOrPeerMemorySatisfying(wait.IsSatisfied, new WaitTimeout(_timeout.Duration), cancellationToken)
+      return _router.TryAwaitRoutingCondition(wait.IsSatisfied, new WaitTimeout(_timeout.Duration), cancellationToken)
                 ? wait.Address
                 : throw wait.CreateTimeoutException();
    }
@@ -64,7 +64,7 @@ partial class HandlerAvailability : IHandlerAvailability
       readonly HandlerAvailability _availability;
       readonly Type _tessageType;
       IReadOnlyList<TypermediaRoute> _liveRoutes = [];
-      IReadOnlyList<RegisteredEndpointOfAnotherProtocolVersion> _incompatibleEndpoints = [];
+      IReadOnlyList<ProtocolIncompatibleEndpoint> _incompatibleEndpoints = [];
 
       internal SingleLiveRouteWait(HandlerAvailability availability, Type tessageType)
       {
@@ -74,8 +74,8 @@ partial class HandlerAvailability : IHandlerAvailability
 
       internal bool IsSatisfied()
       {
-         _incompatibleEndpoints = _availability._router.RegisteredEndpointsOfAnotherProtocolVersion;
-         return (_liveRoutes = _availability._router.TypermediaRoutesFor(_tessageType)).Count == 1;
+         _incompatibleEndpoints = _availability._router.ProtocolIncompatibleEndpoints;
+         return (_liveRoutes = _availability._router.GetTypermediaRoutes(_tessageType)).Count == 1;
       }
 
       internal EndpointAddress Address => _liveRoutes[0].Address;
@@ -89,20 +89,20 @@ partial class HandlerAvailability : IHandlerAvailability
    public EndpointId AwaitBindableReceiver(Type tommandType, CancellationToken cancellationToken)
    {
       var bind = new ReceiverBinding(this, tommandType);
-      return bind.GetBoundReceiverId(_router.TryAwaitConnectionsOrPeerMemorySatisfying(bind.TryBind, new WaitTimeout(_timeout.Duration), cancellationToken));
+      return bind.GetBoundReceiverId(_router.TryAwaitRoutingCondition(bind.TryBind, new WaitTimeout(_timeout.Duration), cancellationToken));
    }
 
    public async Task<EndpointId> AwaitBindableReceiverAsync(Type tommandType, CancellationToken cancellationToken)
    {
       var bind = new ReceiverBinding(this, tommandType);
-      return bind.GetBoundReceiverId(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(bind.TryBind, new WaitTimeout(_timeout.Duration), cancellationToken).caf());
+      return bind.GetBoundReceiverId(await _router.TryAwaitRoutingConditionAsync(bind.TryBind, new WaitTimeout(_timeout.Duration), cancellationToken).caf());
    }
 
    public async Task AwaitHandlersAsync(ReadinessTypes readinessTypes, TimeSpan? timeout, CancellationToken cancellationToken)
    {
       var effectiveTimeout = timeout ?? _timeout.Duration;
       List<Type> stillUnavailable = [];
-      if(await _router.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(
+      if(await _router.TryAwaitRoutingConditionAsync(
             () => (stillUnavailable = [..readinessTypes.Types.Where(tessageType => !IsHandlerAvailable(tessageType))]).Count == 0,
             new WaitTimeout(effectiveTimeout),
             cancellationToken).caf())
@@ -118,12 +118,12 @@ partial class HandlerAvailability : IHandlerAvailability
    bool IsHandlerAvailable(Type tessageType) =>
       _handlerMap.HandlesTheSingleHandlerType(tessageType)
       || (tessageType.Is<IAtLeastOnceTommand>()
-             ? _router.LiveConnectionToHandlerFor(tessageType) != null || _peerRegistry.GetHandlerIds(tessageType).Count == 1
-             : _router.TypermediaRoutesFor(tessageType).Count == 1);
+             ? _router.FindLiveHandlerConnection(tessageType) != null || _peerRegistry.GetHandlerIds(tessageType).Count == 1
+             : _router.GetTypermediaRoutes(tessageType).Count == 1);
 
    string DescribeHandlerUnavailability(Type tessageType)
    {
-      if(!tessageType.Is<IAtLeastOnceTommand>() && _router.TypermediaRoutesFor(tessageType) is { Count: > 1 } ambiguousRoutes)
+      if(!tessageType.Is<IAtLeastOnceTommand>() && _router.GetTypermediaRoutes(tessageType) is { Count: > 1 } ambiguousRoutes)
          return $"{tessageType.GetFullNameCompilable()} (more than one connected endpoint advertises it: {string.Join(", ", ambiguousRoutes.Select(route => route.HandlerEndpointId))})";
 
       var knownHandlerIds = _peerRegistry.GetHandlerIds(tessageType);

@@ -140,11 +140,11 @@ public class Given_a_met_distributed_tessaging_subscriber_the_publisher_does_not
    ///<summary>A tevent for a not-queued-for peer is delivered only while the connection is up, so every step of this specification
    /// begins by waiting for the connection to be in the state the step is about.</summary>
    async Task AwaitThePublisherConnectedToTheSubscriberAsync() =>
-      (await PublishersRouter.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublishersRouterPatience))
+      (await PublishersRouter.TryAwaitRoutingConditionAsync(() => PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublishersRouterPatience))
         .Must().Be(true, "the publisher's router connects to the subscriber");
 
    async Task AwaitThePublisherDisconnectedFromTheSubscriberAsync() =>
-      (await PublishersRouter.TryAwaitConnectionsOrPeerMemorySatisfyingAsync(() => !PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublishersRouterPatience))
+      (await PublishersRouter.TryAwaitRoutingConditionAsync(() => !PublishersRouter.HasLiveConnectionTo(SubscriberEndpointDeclaration.Id), PublishersRouterPatience))
         .Must().Be(true, "the publisher's router drops its connection to the subscriber");
 
    static readonly WaitTimeout PublishersRouterPatience = WaitTimeout.Seconds(30);

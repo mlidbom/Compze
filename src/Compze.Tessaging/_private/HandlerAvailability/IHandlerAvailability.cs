@@ -1,3 +1,4 @@
+using Compze.Tessaging._private.Routing;
 using Compze.Tessaging.TessageBus.Exceptions;
 using Compze.Tessaging.Endpoints;
 using Compze.Tessaging.Endpoints.Discovery;
@@ -10,7 +11,7 @@ namespace Compze.Tessaging._private.HandlerAvailability;
 ///<summary>Waits for a send to have a single handler, up to the endpoint's <see cref="HandlerAvailabilityTimeout"/>.<br/>
 /// This lets a send overlap initial discovery, a restart or a handler replacement.</summary>
 /// <remarks>The router rechecks availability under its state lock when routes or known peers change<br/>
-/// (<see cref="Routing.ITessagingRouter.TryAwaitConnectionsOrPeerMemorySatisfyingAsync"/>).</remarks>
+/// (<see cref="ITessagingRouter.TryAwaitRoutingConditionAsync"/>).</remarks>
 interface IHandlerAvailability
 {
    ///<summary>Waits for exactly one connected endpoint handling <paramref name="tessageType"/>.<br/>

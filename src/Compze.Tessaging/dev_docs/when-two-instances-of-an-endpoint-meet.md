@@ -7,9 +7,9 @@ starts race.
 | Concept | In the code |
 |---|---|
 | An endpoint instance, and which of two is newer | [EndpointInstance](../Endpoints/_private/EndpointInstance.cs) |
-| What an endpoint does on meeting another instance of itself | `TessagingRouter.MeetAnotherInstanceOfThisEndpoint` in [TessagingRouter](../_private/Routing/TessagingRouter.cs) |
+| What an endpoint does on discovering another instance of itself | `TessagingRouter.HandleInstanceConflict` in [TessagingRouter](../_private/Routing/TessagingRouter.cs) |
 | Announcing again, never after the retraction | [EndpointAddressAnnouncement](../Endpoints/Discovery/_private/EndpointAddressAnnouncement.cs) |
-| What the older instance stops on | [EndpointSupersededByANewerInstanceException](../_private/Routing/EndpointSupersededByANewerInstanceException.cs) |
+| What the older instance stops on | [EndpointInstanceSupersededException](../_private/Routing/EndpointInstanceSupersededException.cs) |
 | The specifications | `test/Compze.Tests.Integration/Tessaging/EndpointLifecycle/TwoInstancesOfABestEffortEndpoint`, and the multi-process `When_a_newer_instance_of_a_best_effort_endpoint_starts_in_another_process_while_the_older_instance_runs` |
 
 **A best-effort endpoint has no process lock, so a new instance of it can start while the old one runs, as in a
@@ -24,7 +24,7 @@ this endpoint's `EndpointId`. Another instance is never a peer: it is never conn
 - **The same instance:** the endpoint connected to itself, because the address it announced isn't the one its
   transport server listens at. That is a bug, asserted.
 - **An exactly-once endpoint** asserts, as before this change: see below.
-- **The other instance is newer:** this one stops, on `EndpointSupersededByANewerInstanceException`. During its start, the
+- **The other instance is newer:** this one stops, on `EndpointInstanceSupersededException`. During its start, the
   start fails with it; later, it is a fatal failure, which faults `IEndpoint.Stopped`.
 - **The other instance is older:** this one announces its own address again, and goes on.
 

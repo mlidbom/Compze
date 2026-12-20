@@ -25,7 +25,7 @@ partial class HandlerAvailability
       ///<summary>Prefers the connected handler, otherwise binds to the sole known handler.</summary>
       internal bool TryBind()
       {
-         var liveConnection = _availability._router.LiveConnectionToHandlerFor(_tommandType);
+         var liveConnection = _availability._router.FindLiveHandlerConnection(_tommandType);
          if(liveConnection != null)
          {
             _bindableReceiverId = liveConnection.EndpointInformation.Id;

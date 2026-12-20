@@ -7,6 +7,7 @@ using Compze.Tessaging.Peers;
 using Compze.Tessaging.TessageTypes;
 using Compze.Threading;
 using Compze.Tessaging._private.CommitOrder;
+using Compze.Tessaging._private.Routing;
 using Compze.Tessaging._private.Transport;
 
 namespace Compze.Tessaging.TessageBus._private.BestEffortDelivery;
@@ -40,7 +41,7 @@ partial class BestEffortTeventQueues
 
       ///<summary>Attaches the peer's delivery stream so it can drain this queue. Paired with <see cref="DetachDrainingStream"/>.</summary>
       ///<remarks>Attached by <see cref="Compze.Tessaging._private.Routing.TessagingConnection.BestEffortDeliveryStream.Start"/><br/>
-      /// and detached by <see cref="Compze.Tessaging._private.Routing.TessagingConnection.BestEffortDeliveryStream.DetachFromThePeersQueue"/> — both synchronous with the router<br/>
+      /// and detached by <see cref="TessagingConnection.BestEffortDeliveryStream.DetachFromPeerQueue"/> — both synchronous with the router<br/>
       /// adding and dropping the peer's connection, neither running on the send loop's own thread. That is what gives<br/>
       /// "this peer's connection is live" a single moment of truth: a router that routes a publish to the peer has a queue that<br/>
       /// accepts it. Attaching from inside the send loop instead left a window — the whole scheduling delay of a freshly spawned<br/>
