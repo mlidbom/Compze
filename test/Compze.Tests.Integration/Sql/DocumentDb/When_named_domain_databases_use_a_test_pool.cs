@@ -52,7 +52,7 @@ public class When_named_domain_databases_use_a_test_pool
       var user = new User { Email = "pooled@example.test" };
       using var root = CreateRoot();
       using(var writer = OpenDatabaseDeclaredWithAConnectionStringThatReachesNoServer(root, "first"))
-         writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(user));
+         writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(user));
 
       using var reader = OpenDatabase(root, "first");
       reader.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<User>(user.Id)).Email.Must().Be(user.Email);
@@ -63,7 +63,7 @@ public class When_named_domain_databases_use_a_test_pool
       var user = new User { Email = "pooled@example.test" };
       using var root = CreateRoot();
       using(var writer = OpenDatabase(root, "first"))
-         writer.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(user));
+         writer.ScopeFactory.ExecuteUnitOfWork(scope => scope.DocumentDbUpdater().Save(user));
 
       using var reader = OpenDatabase(root, "first");
       reader.ScopeFactory.ExecuteInIsolatedScope(scope => scope.DocumentDbReader().Get<User>(user.Id)).Email.Must().Be(user.Email);

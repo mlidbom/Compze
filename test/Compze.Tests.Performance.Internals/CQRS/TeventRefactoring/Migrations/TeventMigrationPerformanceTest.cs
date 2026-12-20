@@ -46,7 +46,7 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
       var published = new TeventsPublishedBy(_taggregate);
       _taggregate.PublishTeventsOfTypes(EntityId.New(), historyTypes);
 
-      _container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().SaveSingleTaggregateTevents(published.All.Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>().ToList()));
+      _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TeventStore().SaveSingleTaggregateTevents(published.All.Cast<ITaggregateTevent<ITaggregateTeventWithIdentity>>().ToList()));
    }
 
    protected override async Task DisposeAsyncInternal()
@@ -84,7 +84,7 @@ public class TeventMigrationPerformanceTest : TeventMigrationTestBase
 
       return;
 
-      void LoadWithClonedContainer(IDependencyInjectionContainer container) => container.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
+      void LoadWithClonedContainer(IDependencyInjectionContainer container) => container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.TaggregateStoreUpdater()
                                                                                                                    .GetForUpdate<TestTaggregate>(_taggregate.Id));
    }
 

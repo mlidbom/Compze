@@ -107,7 +107,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
          readonly ClassMismatchLookupResults _found;
 
          public and_a_second_unit_of_work_looks_both_up_as_another_class_their_stores_persist() =>
-            _found = _container.ExecuteUnitOfWork(unitOfWork => new ClassMismatchLookupResults(this, unitOfWork.TaggregateStoreUpdater()));
+            _found = _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork => new ClassMismatchLookupResults(this, unitOfWork.TaggregateStoreUpdater()));
 
          [PCT] public void trying_to_get_the_user_found_none() => _found.IsUserFound.Must().BeFalse();
          [PCT] public void getting_the_user_threw_an_ArgumentOutOfRangeException_naming_the_user_and_both_classes() => _found.UserLookupException.Must().Satisfy(IsUserNotFoundWithIdAndBothClasses);
@@ -128,7 +128,7 @@ public partial class Given_a_tevent_store_and_a_memory_image_state_store
          readonly ClassMismatchLookupResults _found;
 
          public and_a_second_unit_of_work_gets_both_for_update_and_then_looks_them_up_as_another_class_their_stores_persist() =>
-            _found = _container.ExecuteUnitOfWork(unitOfWork =>
+            _found = _container.ScopeFactory.ExecuteUnitOfWork(unitOfWork =>
             {
                var taggregates = unitOfWork.TaggregateStoreUpdater();
                taggregates.GetForUpdate<User>(_userId);
