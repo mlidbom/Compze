@@ -4,6 +4,12 @@ All notable changes to Compze.Tessaging will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
+## 0.87.1-alpha
+
+- **An exactly-once endpoint now stops both outbox workers when startup fails or is cancelled before sending begins.**
+  Previously, disposing the endpoint could report a background `System.ObjectDisposedException` after the original
+  startup failure, for example when another process held the tommand runner lock.
+
 ## 0.87.0-alpha
 
 - **Upgrade pinned dependencies with Compze.** Earlier Compze builds can fail at run time with the
