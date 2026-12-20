@@ -78,8 +78,8 @@ bounds the wait for the subscription to expire. Each schema fixture identifies t
 
 A **source member** is the member in which a call appears, even when the compiler emits it in
 a generated method. The checks find **direct reader execution**, **synchronous waits** at risk
-of missing cancellation, and calls replaced by `caf()`. The **blocked thread pool** policy
-checks the existing `WithEveryThreadPoolThreadHeld` namespace.
+of missing cancellation, and calls replaced by `caf()`. The **thread pool** policy checks which specifications
+hold every thread-pool thread in the `WithEveryThreadPoolThreadHeld` namespace.
 
 | Previous type | Current type |
 |---|---|
@@ -89,7 +89,6 @@ checks the existing `WithEveryThreadPoolThreadHeld` namespace.
 | `CodePolicies.ReadersExecuteOnlyInTheReadingOperationPolicy` | `CodePolicies.DirectReaderExecutionPolicy` |
 | `SynchronousWaitsThatMissCancellationsPolicy.CodeThatCallsEachWaitThatCanMissItsCancellation` | `SynchronousWaitCancellationPolicy.SynchronousWaitSamples` |
 | `CodePolicies.SynchronousWaitsThatMissCancellationsPolicy` | `CodePolicies.SynchronousWaitCancellationPolicy` |
-| `CodePolicies.EveryThreadPoolThreadHeldNamespacePolicy` | `CodePolicies.BlockedThreadPoolNamespacePolicy` |
 
 ## Consumer builds
 
