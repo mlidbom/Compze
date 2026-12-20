@@ -25,26 +25,26 @@ namespace Compze.Tessaging.Specifications.TessageBus;
 /// work's task completes, and the handler resumes on the work's thread. The work's thread is started as code outside Compze may start<br/>
 /// one, through the BCL, whose task runs its continuations on that thread: <see cref="Task.RunOnDedicatedThreadAsync(Action)"/>'s<br/>
 /// task runs them on the thread pool, and the handler would complete its task there.</remarks>
-public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_threads_of_their_own : UniversalTestBase
+public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_dedicated_threads : UniversalTestBase
 {
    static readonly WaitTimeout HandlingTimeout = WaitTimeout.Seconds(30);
-   static readonly TimeSpan HowLongTheBlockingWorkTakes = TimeSpan.FromMilliseconds(100);
+   static readonly TimeSpan BlockingWorkDuration = TimeSpan.FromMilliseconds(100);
 
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
    readonly ExactlyOnceEndpoint _endpoint;
    readonly ExactlyOnceEndpoint _otherEndpoint;
 
-   protected Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_threads_of_their_own()
+   protected Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_dedicated_threads()
    {
-      _endpoint = _host.RegisterEndpoint(new TheEndpoint(this));
-      _otherEndpoint = _host.RegisterEndpoint(new TheOtherEndpoint());
+      _endpoint = _host.RegisterEndpoint(new TestEndpoint(this));
+      _otherEndpoint = _host.RegisterEndpoint(new OtherEndpoint());
    }
 
    ///<summary>Passed through once by each tessage handled, as its handling's unit of work commits.</summary>
    IThreadGate HandledGate { get; } = IThreadGate.NewOpen(HandlingTimeout, nameof(HandledGate));
 
-   protected bool? TheHandlingCommittedOnAThreadPoolThread { get; private set; }
-   protected bool? TheSecondHandlerRanOnAThreadPoolThread { get; private set; }
+   protected bool? HandlingCommittedOnThreadPoolThread { get; private set; }
+   protected bool? SecondHandlerRanOnThreadPoolThread { get; private set; }
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -54,59 +54,59 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
-   protected async Task SendInAUnitOfWorkAsync(IExactlyOnceTommand tommand) =>
+   protected async Task SendInUnitOfWorkAsync(IExactlyOnceTommand tommand) =>
       await _endpoint.ServiceLocator.Resolve<IScopeFactory>().ExecuteUnitOfWorkAsync(async unitOfWork =>
          await unitOfWork.Resolve<IUnitOfWorkTommandSender>().SendAsync(tommand, CancellationToken.None));
 
-   protected async Task PublishFromTheOtherEndpointAsync(IExactlyOnceTevent tevent) =>
+   protected async Task PublishFromOtherEndpointAsync(IExactlyOnceTevent tevent) =>
       await _otherEndpoint.ServiceLocator.Resolve<IIndependentTeventPublisher>().PublishAsync(tevent);
 
    protected async Task AwaitHandledAsync() => await HandledGate.AwaitPassedThroughCountEqualToAsync(1, timeout: HandlingTimeout);
 
-   async Task CompleteOnAThreadOfItsOwnAsync(IUnitOfWorkResolver unitOfWork)
+   async Task CompleteOnDedicatedThreadAsync(IUnitOfWorkResolver unitOfWork)
    {
       unitOfWork.OnCommittedSuccessfully(() =>
       {
-         TheHandlingCommittedOnAThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
+         HandlingCommittedOnThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
          HandledGate.AwaitPassThrough();
       });
-      await Task.Factory.StartNew(() => Thread.Sleep(HowLongTheBlockingWorkTakes), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+      await Task.Factory.StartNew(() => Thread.Sleep(BlockingWorkDuration), CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
    }
 
-   Task RecordTheThreadOfTheSecondHandler()
+   Task RecordSecondHandlerThread()
    {
-      TheSecondHandlerRanOnAThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
+      SecondHandlerRanOnThreadPoolThread = Thread.CurrentThread.IsThreadPoolThread;
       return Task.CompletedTask;
    }
 
    public class when_a_unit_of_work_sends_it_a_step_whose_deferred_handler_completes_on_a_thread_of_its_own
-      : Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_threads_of_their_own
+      : Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_dedicated_threads
    {
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await SendInAUnitOfWorkAsync(new StepWhoseHandlerCompletesOnAThreadOfItsOwn());
+         await SendInUnitOfWorkAsync(new DedicatedThreadCompletionStep());
          await AwaitHandledAsync();
       }
 
-      [PCT] public void the_handling_commits_on_a_thread_pool_thread() => TheHandlingCommittedOnAThreadPoolThread.Must().Be(true);
+      [PCT] public void the_handling_commits_on_a_thread_pool_thread() => HandlingCommittedOnThreadPoolThread.Must().Be(true);
    }
 
    public class when_the_other_endpoint_publishes_a_tevent_whose_first_handler_completes_on_a_thread_of_its_own
-      : Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_threads_of_their_own
+      : Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_dedicated_threads
    {
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await PublishFromTheOtherEndpointAsync(new TeventWhoseFirstHandlerCompletesOnAThreadOfItsOwn());
+         await PublishFromOtherEndpointAsync(new DedicatedThreadFirstHandlerCompletionTevent());
          await AwaitHandledAsync();
       }
 
-      [PCT] public void the_second_handler_runs_on_a_thread_pool_thread() => TheSecondHandlerRanOnAThreadPoolThread.Must().Be(true);
-      [PCT] public void the_handling_commits_on_a_thread_pool_thread() => TheHandlingCommittedOnAThreadPoolThread.Must().Be(true);
+      [PCT] public void the_second_handler_runs_on_a_thread_pool_thread() => SecondHandlerRanOnThreadPoolThread.Must().Be(true);
+      [PCT] public void the_handling_commits_on_a_thread_pool_thread() => HandlingCommittedOnThreadPoolThread.Must().Be(true);
    }
 
-   class TheOtherEndpoint : ExactlyOnceEndpointDeclaration<TheOtherEndpoint>, IEndpointIdentity
+   class OtherEndpoint : ExactlyOnceEndpointDeclaration<OtherEndpoint>, IEndpointIdentity
    {
       public static string Name => "OwnThreadHandlersPublisher";
       public static EndpointId Id => new(Guid.Parse("1A4D2313-FE38-4DC9-BB5C-4B481F5DF09F"));
@@ -114,21 +114,21 @@ public abstract class Given_an_exactly_once_endpoint_whose_handlers_complete_the
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
    }
 
-   class TheEndpoint : ExactlyOnceEndpointDeclaration<TheEndpoint>, IEndpointIdentity
+   class TestEndpoint : ExactlyOnceEndpointDeclaration<TestEndpoint>, IEndpointIdentity
    {
       public static string Name => "OwnThreadHandlers";
       public static EndpointId Id => new(Guid.Parse("FE4DF9FD-0C49-4B88-B91D-173037817A56"));
 
-      readonly Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_threads_of_their_own _specification;
-      internal TheEndpoint(Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_threads_of_their_own specification) => _specification = specification;
+      readonly Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_dedicated_threads _specification;
+      internal TestEndpoint(Given_an_exactly_once_endpoint_whose_handlers_complete_their_tasks_on_dedicated_threads specification) => _specification = specification;
 
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
-         .ForTommand((StepWhoseHandlerCompletesOnAThreadOfItsOwn _, IUnitOfWorkResolver unitOfWork) => _specification.CompleteOnAThreadOfItsOwnAsync(unitOfWork));
+         .ForTommand((DedicatedThreadCompletionStep _, IUnitOfWorkResolver unitOfWork) => _specification.CompleteOnDedicatedThreadAsync(unitOfWork));
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((ITaskCompletionTevent.WhoseFirstHandlerCompletesOnAThreadOfItsOwn _, IUnitOfWorkResolver unitOfWork) => _specification.CompleteOnAThreadOfItsOwnAsync(unitOfWork))
-         .ForTevent((ITaskCompletionTevent.WhoseFirstHandlerCompletesOnAThreadOfItsOwn _, IUnitOfWorkResolver _) => _specification.RecordTheThreadOfTheSecondHandler());
+         .ForTevent((ITaskCompletionTevent.WithFirstHandlerCompletingOnDedicatedThread _, IUnitOfWorkResolver unitOfWork) => _specification.CompleteOnDedicatedThreadAsync(unitOfWork))
+         .ForTevent((ITaskCompletionTevent.WithFirstHandlerCompletingOnDedicatedThread _, IUnitOfWorkResolver _) => _specification.RecordSecondHandlerThread());
    }
 }

@@ -88,7 +88,7 @@ calls the asynchronous form, so by the time the roster has it, the difference is
 What `Publish` does, in the caller's unit of work, whose transaction is T. The order is today's order, step for step:
 
 1. Assert that there is a T and that the engine hasn't stopped.
-2. Choose the remote delivery the tevent's type demands, and validate it (`RemoteDeliveryFor`): in memory, and synchronous
+2. Choose the remote delivery the tevent's type demands, and validate it (`UnitOfWorkTeventPublisher.FindRemoteDelivery`): in memory, and synchronous
    already.
 3. Queue the tevent for the observers at T's commit (`TeventObservationDispatcher.QueueAtTheCommitOf`): synchronous
    already.

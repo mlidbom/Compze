@@ -34,20 +34,20 @@ namespace Compze.Tessaging.InternalSpecifications;
 /// into its handling order. The sender delivers the tessage again on a new connection, which the receiver serves while the first<br/>
 /// delivery is still being registered, and once that redelivery is acknowledged, the sender delivers the next tessage of its<br/>
 /// stream. The receiver handles, and observes, the tessage before its successor all the same.</summary>
-///<remarks>The inbox can't tell the redelivery on a new connection from any delivery that arrives while another is registered, so<br/>
+///<remarks>The inbox cannot distinguish redelivery on a new connection from any delivery that arrives while another is registered, so<br/>
 /// the specification delivers to the inbox directly, as the transport does, holding the first delivery where its admission has<br/>
 /// committed.</remarks>
 public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_registers_its_first_delivery : UniversalTestBase
 {
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+   static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(15);
 
    ///<summary>How long the specification gives the inbox to acknowledge the redelivery while the first delivery is held. It<br/>
    /// mustn't acknowledge it, however long it is given.</summary>
-   static readonly TimeSpan TimeGivenTheRedeliveryToBeAcknowledged = TimeSpan.FromMilliseconds(100);
+   static readonly TimeSpan RedeliveryAcknowledgementTimeout = TimeSpan.FromMilliseconds(100);
 
-   readonly IThreadGate _whereTheFirstDeliverysAdmissionHasCommitted = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "WhereTheFirstDeliverysAdmissionHasCommitted");
+   readonly IThreadGate _firstAdmissionCommitGate = IThreadGate.NewClosed(WaitTimeout.Seconds(30), "FirstAdmissionCommit");
    readonly EndpointId _sender = new(Guid.NewGuid());
-   private protected readonly Receiver TheReceiver = new();
+   private protected readonly Receiver ReceivingEndpoint = new();
    TestingEndpointHost? _host;
    AdministrationTeventDispatcher? _administration;
    Inbox? _inbox;
@@ -55,41 +55,41 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
    ITypeMap _typeMap = null!;
    TessagingSerializer _serializer = null!;
 
-   protected bool TheRedeliveryWasAcknowledgedWhileTheFirstDeliveryWasHeld { get; private set; }
+   protected bool WasRedeliveryAcknowledgedDuringFirstDelivery { get; private set; }
    protected TessageId FirstId { get; private set; } = null!;
    protected TessageId SuccessorId { get; private set; } = null!;
 
    ///<summary>A new tessage of the sender's stream to the receiver: what travels, which for a tevent is its publisher wrapper,<br/>
    /// and its identity.</summary>
-   private protected abstract (ITessage Travelling, TessageId Id) NewTessageOfTheStream();
+   private protected abstract (ITessage Travelling, TessageId Id) CreateStreamTessage();
 
    protected override async Task InitializeAsyncInternal()
    {
-      var (first, firstId) = NewTessageOfTheStream();
-      var (successor, successorId) = NewTessageOfTheStream();
+      var (first, firstId) = CreateStreamTessage();
+      var (successor, successorId) = CreateStreamTessage();
       (FirstId, SuccessorId) = (firstId, successorId);
-      await OpenTheReceiversInboxAsync();
+      await OpenReceiverInboxAsync();
 
       //Off this thread: the first delivery may run synchronously all the way into its commit, where the hold of an observed
       //tevent blocks the thread it runs on, and this thread must go on to wait for it there.
       var firstDelivery = Task.Run(() => DeliverAsync(first, firstId, sequenceNumber: 1));
-      await _whereTheFirstDeliverysAdmissionHasCommitted.AwaitQueueLengthEqualToAsync(1);
-      //Told the inbox has the tessage already, the sender goes on to the next.
-      var redeliveryThenTheSuccessor = Task.Run(async () =>
+      await _firstAdmissionCommitGate.AwaitQueueLengthEqualToAsync(1);
+      //After confirmation that the inbox already has the tessage, the sender goes on to the next.
+      var redeliveryAndSuccessor = Task.Run(async () =>
       {
          await DeliverAsync(first, firstId, sequenceNumber: 1);
          await DeliverAsync(successor, successorId, sequenceNumber: 2);
       });
-      try { TheRedeliveryWasAcknowledgedWhileTheFirstDeliveryWasHeld = await redeliveryThenTheSuccessor.CompletesWithinAsync(TimeGivenTheRedeliveryToBeAcknowledged); }
-      finally { _whereTheFirstDeliverysAdmissionHasCommitted.Open(); }
+      try { WasRedeliveryAcknowledgedDuringFirstDelivery = await redeliveryAndSuccessor.CompletesWithinAsync(RedeliveryAcknowledgementTimeout); }
+      finally { _firstAdmissionCommitGate.Open(); }
 
-      await Task.WhenAll(firstDelivery, redeliveryThenTheSuccessor).WaitAsync(Patience);
-      await TheReceiver.BothHandled.Task.WaitAsync(Patience);
+      await Task.WhenAll(firstDelivery, redeliveryAndSuccessor).WaitAsync(TestTimeout);
+      await ReceivingEndpoint.BothHandled.Task.WaitAsync(TestTimeout);
    }
 
    protected override async Task DisposeAsyncInternal()
    {
-      _whereTheFirstDeliverysAdmissionHasCommitted.Open();
+      _firstAdmissionCommitGate.Open();
       if(_administration != null) await _administration.StopAsync();
       if(_inbox != null) await _inbox.DisposeAsync();
       if(_engine != null) await _engine.DisposeAsync();
@@ -97,16 +97,16 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
    }
 
    ///<summary>The receiver's inbox, built as the endpoint builds it, over the endpoint's storage seen through<br/>
-   /// <see cref="StorageHoldingTheFirstDeliveryWhereItsAdmissionHasCommitted"/>.</summary>
-   async Task OpenTheReceiversInboxAsync()
+   /// <see cref="FirstDeliveryCommitGateStorage"/>.</summary>
+   async Task OpenReceiverInboxAsync()
    {
       _host = CurrentTestsEndpointHost.Create();
-      var resolver = _host.RegisterEndpoint(TheReceiver).ServiceLocator;
+      var resolver = _host.RegisterEndpoint(ReceivingEndpoint).ServiceLocator;
       _typeMap = resolver.Resolve<ITypeMap>();
       _serializer = resolver.Resolve<TessagingSerializer>();
       _administration = resolver.Resolve<AdministrationTeventDispatcher>();
       var runner = resolver.Resolve<ITaskRunner>();
-      var storage = new StorageHoldingTheFirstDeliveryWhereItsAdmissionHasCommitted(resolver.Resolve<Inbox.ITessageStorage>(), FirstId, _whereTheFirstDeliverysAdmissionHasCommitted);
+      var storage = new FirstDeliveryCommitGateStorage(resolver.Resolve<Inbox.ITessageStorage>(), FirstId, _firstAdmissionCommitGate);
       _engine = new Inbox.HandlerExecutionEngine(new NullOpTessagesInFlightTracker(), resolver.Resolve<TessageHandlerExecutor>(),
          resolver.Resolve<TessageHandlerMap>(), resolver.Resolve<OrderingPartitioner>(), resolver.Resolve<IScopeFactory>(), storage, runner,
          resolver.Resolve<RetryPolicy>(), _administration, Receiver.Id, resolver.Resolve<InboxClock>());
@@ -116,7 +116,7 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       _inbox.StartHandling();
    }
 
-   ///<summary>Delivers <paramref name="tessage"/> to the inbox as the transport does: answered once the inbox has it.</summary>
+   ///<summary>Delivers <paramref name="tessage"/> to the inbox as the transport does: acknowledged on admission.</summary>
    Task DeliverAsync(ITessage tessage, TessageId id, long sequenceNumber)
    {
       var travelling = TransportTessage.OutGoing.Create(tessage, id, _typeMap, _serializer);
@@ -126,45 +126,45 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
 
    public class of_an_exactly_once_tommand : When_a_sender_delivers_a_tessage_again_while_the_inbox_registers_its_first_delivery
    {
-      private protected override (ITessage Travelling, TessageId Id) NewTessageOfTheStream()
+      private protected override (ITessage Travelling, TessageId Id) CreateStreamTessage()
       {
-         var tommand = new MyExactlyOnceTommandSentInOrder();
+         var tommand = new OrderedTommand();
          return (tommand, tommand.Id);
       }
 
-      [PCT] public void the_redelivery_is_not_acknowledged_while_the_first_delivery_is_held() => TheRedeliveryWasAcknowledgedWhileTheFirstDeliveryWasHeld.Must().BeFalse();
-      [PCT] public void the_receiver_handles_the_tommand_once_and_before_its_successor() => TheReceiver.Handled.Must().SequenceEqual([FirstId, SuccessorId]);
+      [PCT] public void the_redelivery_is_not_acknowledged_while_the_first_delivery_is_held() => WasRedeliveryAcknowledgedDuringFirstDelivery.Must().BeFalse();
+      [PCT] public void the_receiver_handles_the_tommand_once_and_before_its_successor() => ReceivingEndpoint.Handled.Must().SequenceEqual([FirstId, SuccessorId]);
    }
 
    public class of_an_exactly_once_tevent_the_receiver_observes : When_a_sender_delivers_a_tessage_again_while_the_inbox_registers_its_first_delivery
    {
-      private protected override (ITessage Travelling, TessageId Id) NewTessageOfTheStream()
+      private protected override (ITessage Travelling, TessageId Id) CreateStreamTessage()
       {
-         var tevent = new MyExactlyOnceTeventPublishedInOrder();
+         var tevent = new OrderedTevent();
          return (PublisherTevent.WrapTevent(tevent), tevent.Id);
       }
 
       protected override async Task InitializeAsyncInternal()
       {
          await base.InitializeAsyncInternal();
-         await TheReceiver.BothObserved.Task.WaitAsync(Patience);
+         await ReceivingEndpoint.BothObserved.Task.WaitAsync(TestTimeout);
       }
 
-      [PCT] public void the_redelivery_is_not_acknowledged_while_the_first_delivery_is_held() => TheRedeliveryWasAcknowledgedWhileTheFirstDeliveryWasHeld.Must().BeFalse();
-      [PCT] public void the_receiver_handles_the_tevent_once_and_before_its_successor() => TheReceiver.Handled.Must().SequenceEqual([FirstId, SuccessorId]);
-      [PCT] public void the_receiver_observes_the_tevent_once_and_before_its_successor() => TheReceiver.Observed.Must().SequenceEqual([FirstId, SuccessorId]);
+      [PCT] public void the_redelivery_is_not_acknowledged_while_the_first_delivery_is_held() => WasRedeliveryAcknowledgedDuringFirstDelivery.Must().BeFalse();
+      [PCT] public void the_receiver_handles_the_tevent_once_and_before_its_successor() => ReceivingEndpoint.Handled.Must().SequenceEqual([FirstId, SuccessorId]);
+      [PCT] public void the_receiver_observes_the_tevent_once_and_before_its_successor() => ReceivingEndpoint.Observed.Must().SequenceEqual([FirstId, SuccessorId]);
    }
 
    ///<summary>The endpoint's storage, except that it holds the first delivery of one tessage at a gate where its admission has<br/>
    /// committed: where the inbox has saved it, and not yet queued it for the observers nor taken it into the handling order.</summary>
-   sealed class StorageHoldingTheFirstDeliveryWhereItsAdmissionHasCommitted : Inbox.ITessageStorage
+   sealed class FirstDeliveryCommitGateStorage : Inbox.ITessageStorage
    {
       readonly Inbox.ITessageStorage _inner;
       readonly TessageId _held;
       readonly IThreadGate _gate;
-      int _deliveriesOfTheHeldTessage;
+      int _heldTessageDeliveryCount;
 
-      internal StorageHoldingTheFirstDeliveryWhereItsAdmissionHasCommitted(Inbox.ITessageStorage inner, TessageId held, IThreadGate gate)
+      internal FirstDeliveryCommitGateStorage(Inbox.ITessageStorage inner, TessageId held, IThreadGate gate)
       {
          _inner = inner;
          _held = held;
@@ -173,13 +173,13 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
 
       public async Task<InboxBatch.Admission> SaveIncomingTessagesAsync(IReadOnlyList<TransportTessage.InComing> tessages)
       {
-         if(tessages[0].TessageId != _held || Interlocked.Increment(ref _deliveriesOfTheHeldTessage) != 1) return await _inner.SaveIncomingTessagesAsync(tessages);
+         if(tessages[0].TessageId != _held || Interlocked.Increment(ref _heldTessageDeliveryCount) != 1) return await _inner.SaveIncomingTessagesAsync(tessages);
 
          //The inbox admits a tevent it observes in a transaction of its own, which commits after this returns, and on whose
-         //thread its completion is told.
-         if(Transaction.Current is {} theInboxesTransaction)
+         //thread the completion callback runs.
+         if(Transaction.Current is {} inboxTransaction)
          {
-            theInboxesTransaction.TransactionCompleted += (_, _) => _gate.AwaitPassThrough();
+            inboxTransaction.TransactionCompleted += (_, _) => _gate.AwaitPassThrough();
             return await _inner.SaveIncomingTessagesAsync(tessages);
          }
 
@@ -213,13 +213,13 @@ public abstract class When_a_sender_delivers_a_tessage_again_while_the_inbox_reg
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingInternalSpecificationTypeMappings();
 
       protected override void RegisterExactlyOnceTommandHandlers(IExactlyOnceTommandHandlerRegistrar handle) => handle
-         .ForTommand((MyExactlyOnceTommandSentInOrder tommand, IUnitOfWorkResolver work) => HandleAsync(tommand.Id, work));
+         .ForTommand((OrderedTommand tommand, IUnitOfWorkResolver work) => HandleAsync(tommand.Id, work));
 
       protected override void RegisterExactlyOnceTeventHandlers(IExactlyOnceTeventHandlerRegistrar handle) => handle
-         .ForTevent((IMyExactlyOnceTeventPublishedInOrder.Published tevent, IUnitOfWorkResolver work) => HandleAsync(tevent.Id, work));
+         .ForTevent((IOrderedTevent.Published tevent, IUnitOfWorkResolver work) => HandleAsync(tevent.Id, work));
 
       protected override void ObserveTevents(ITeventObservationRegistrar observe) => observe
-         .ForTevent((IMyExactlyOnceTeventPublishedInOrder.Published tevent, IScopeResolver _) => Record(tevent.Id, Observed, BothObserved));
+         .ForTevent((IOrderedTevent.Published tevent, IScopeResolver _) => Record(tevent.Id, Observed, BothObserved));
 
       Task HandleAsync(TessageId id, IUnitOfWorkResolver work)
       {

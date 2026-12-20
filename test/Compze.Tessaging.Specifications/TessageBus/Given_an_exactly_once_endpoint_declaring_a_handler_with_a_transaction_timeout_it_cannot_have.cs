@@ -22,28 +22,28 @@ public abstract class Given_an_exactly_once_endpoint_declaring_a_handler_with_a_
 {
    readonly TestingEndpointHost _host = CurrentTestsEndpointHost.Create();
 
-   protected abstract TimeSpan TheTransactionTimeout { get; }
+   protected abstract TimeSpan TransactionTimeout { get; }
 
-   protected string WhyRegisteringTheEndpointExploded() =>
-      Invoking(() => _host.RegisterEndpoint(new TheEndpoint(TheTransactionTimeout))).Must().Throw<ArgumentException>().Which.Message;
+   protected string GetRegistrationFailureMessage() =>
+      Invoking(() => _host.RegisterEndpoint(new TestEndpoint(TransactionTimeout))).Must().Throw<ArgumentException>().Which.Message;
 
    protected override async Task DisposeAsyncInternal() => await _host.DisposeAsync();
 
    public class that_is_longer_than_the_transaction_managers_maximum : Given_an_exactly_once_endpoint_declaring_a_handler_with_a_transaction_timeout_it_cannot_have
    {
-      protected override TimeSpan TheTransactionTimeout => TransactionManager.MaximumTimeout + TimeSpan.FromSeconds(1);
+      protected override TimeSpan TransactionTimeout => TransactionManager.MaximumTimeout + TimeSpan.FromSeconds(1);
 
-      [PCT] public void registering_the_endpoint_explodes_naming_the_maximum() => WhyRegisteringTheEndpointExploded().Must().Contain("TransactionManager.MaximumTimeout");
+      [PCT] public void registering_the_endpoint_explodes_naming_the_maximum() => GetRegistrationFailureMessage().Must().Contain("TransactionManager.MaximumTimeout");
    }
 
    public class of_zero : Given_an_exactly_once_endpoint_declaring_a_handler_with_a_transaction_timeout_it_cannot_have
    {
-      protected override TimeSpan TheTransactionTimeout => TimeSpan.Zero;
+      protected override TimeSpan TransactionTimeout => TimeSpan.Zero;
 
-      [PCT] public void registering_the_endpoint_explodes_saying_it_must_be_longer_than_zero() => WhyRegisteringTheEndpointExploded().Must().Contain("longer than zero");
+      [PCT] public void registering_the_endpoint_explodes_saying_it_must_be_longer_than_zero() => GetRegistrationFailureMessage().Must().Contain("longer than zero");
    }
 
-   class TheEndpoint(TimeSpan transactionTimeout) : ExactlyOnceEndpointDeclaration<TheEndpoint>, IEndpointIdentity
+   class TestEndpoint(TimeSpan transactionTimeout) : ExactlyOnceEndpointDeclaration<TestEndpoint>, IEndpointIdentity
    {
       readonly TimeSpan _transactionTimeout = transactionTimeout;
 
@@ -53,6 +53,6 @@ public abstract class Given_an_exactly_once_endpoint_declaring_a_handler_with_a_
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings();
 
       protected override void RegisterDeferredTommandHandlers(IDeferredTommandHandlerRegistrar handle) => handle
-         .ForTommand((StepWithATransactionTimeoutOfASecond _, IUnitOfWorkResolver _) => Task.CompletedTask, transactionTimeout: _transactionTimeout);
+         .ForTommand((OneSecondTransactionTimeoutStep _, IUnitOfWorkResolver _) => Task.CompletedTask, transactionTimeout: _transactionTimeout);
    }
 }

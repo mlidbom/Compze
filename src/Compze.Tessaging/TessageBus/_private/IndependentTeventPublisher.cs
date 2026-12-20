@@ -30,19 +30,19 @@ static class IndependentTeventPublisherRegistrar
 
    public void Publish(ITevent tevent)
    {
-      PublishingFromOutsideATaggregate.AssertIsNotATaggregatesTevent(tevent);
-      AssertStandsOutsideAnyAmbientTransaction();
+      TaggregateTeventPublicationGuard.AssertNotTaggregateTevent(tevent);
+      AssertNoAmbientTransaction();
       _scopeFactory.ExecuteUnitOfWork(unitOfWork => unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().Publish(tevent));
    }
 
    public async Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default)
    {
-      PublishingFromOutsideATaggregate.AssertIsNotATaggregatesTevent(tevent);
-      AssertStandsOutsideAnyAmbientTransaction();
+      TaggregateTeventPublicationGuard.AssertNotTaggregateTevent(tevent);
+      AssertNoAmbientTransaction();
       await _scopeFactory.ExecuteUnitOfWorkAsync(async unitOfWork => await unitOfWork.Resolve<IUnitOfWorkTeventPublisher>().PublishAsync(tevent, cancellationToken).caf()).caf();
    }
 
-   static void AssertStandsOutsideAnyAmbientTransaction() =>
+   static void AssertNoAmbientTransaction() =>
       State.Assert(Transaction.Current == null,
                    () => $"{nameof(IIndependentTeventPublisher)} was called from within an ambient transaction — inside a unit of work. An independent publish runs as its own unit of work; called here it would silently join the caller's transaction instead of standing alone. Publish through {nameof(IUnitOfWorkTeventPublisher)}, which deliberately joins the caller's unit of work.");
 }

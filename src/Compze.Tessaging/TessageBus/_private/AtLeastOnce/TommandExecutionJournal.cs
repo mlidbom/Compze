@@ -36,11 +36,11 @@ sealed class TommandExecutionJournal(ITessagingSqlLayer.IInboxSqlLayer sql, Tomm
             if(previous is { Phase: Phase.AwaitingPolicy } || previous is { Phase: Phase.Retry, RetryDueUtc: {} due } && due > now)
                return new Claim(previous, null);
 
-            State.Assert(previous is not { Phase: Phase.Began } || previous.Generation != _ownership.Generation,
+            State.Assert(previous is not { Phase: Phase.Started } || previous.Generation != _ownership.Generation,
                          $"This generation already granted attempt {previous!.Number} of tommand {id}. Another attempt cannot start while it might be running.");
-            var begun = AttemptState.Begin(_ownership.Generation, previous);
+            var begun = AttemptState.Start(_ownership.Generation, previous);
             await _sql.WriteAttemptAsync(id, begun, stopping).caf();
-            return granted = new Claim(begun, previous?.Phase == Phase.Began ? previous.Number : null);
+            return granted = new Claim(begun, previous?.Phase == Phase.Started ? previous.Number : null);
          }).caf();
       }
       catch(Exception) when(granted != null)

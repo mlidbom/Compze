@@ -46,8 +46,8 @@ partial class HandlerAvailability
          if(aReceiverIsBindable) return _bindableReceiverId._assert().NotNull();
 
          throw _rememberedHandlerIds.Count == 0
-                  ? NoHandlerForTessageTypeException.BecausePatienceIsExhausted(_tommandType, _availability._patience.Duration)
-                  : MultipleHandlersForTessageTypeException.BecausePatienceIsExhausted(_tommandType, _availability._patience.Duration, _rememberedHandlerIds);
+                  ? NoHandlerForTessageTypeException.CreateForHandlerAvailabilityTimeout(_tommandType, _availability._patience.Duration)
+                  : MultipleHandlersForTessageTypeException.CreateForHandlerAvailabilityTimeout(_tommandType, _availability._patience.Duration, _rememberedHandlerIds);
       }
    }
 }

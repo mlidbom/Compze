@@ -63,7 +63,7 @@ partial class PgSqlInboxSqlLayer
                 .AddParameter(TessageTable.AttemptGeneration, attempt.Generation)
                 .AddParameter(TessageTable.AttemptPhase, NpgsqlDbType.Smallint, (short)attempt.Phase)
                 .AddParameter(TessageTable.ExceptionCount, attempt.FailedHandlingAttempts)
-                .AddParameter(TessageTable.FailingDurationMilliseconds, (long)attempt.FailingTime.TotalMilliseconds)
+                .AddParameter(TessageTable.FailingDurationMilliseconds, (long)attempt.FailingDuration.TotalMilliseconds)
                 .AddNullableParameter(TessageTable.RetryDueUtc, NpgsqlDbType.TimestampTz, attempt.RetryDueUtc?.ToUniversalTimeRequiringKind())
                 .AddNullableParameter(TessageTable.LastFailureUtc, NpgsqlDbType.TimestampTz, attempt.LastFailureUtc?.ToUniversalTimeRequiringKind())
                 .AddParameter(TessageTable.LastFailureWasTimeout, NpgsqlDbType.Boolean, attempt.LastFailureWasTimeout)

@@ -30,8 +30,8 @@ static class UnitOfWorkTeventPublisherRegistrar
 /// <see cref="IBestEffortTeventDeliveryLeg"/>, when the composition wires them. Zero wired legs is the deliberately in-process<br/>
 /// composition, where participation already serves every subscriber that can exist; a remote-capable endpoint missing the leg a<br/>
 /// tevent's contract demands is a loud publish error — never a silent downgrade.</summary>
-///<remarks>As <see cref="IUnitOfWorkTeventPublisher"/> it refuses a taggregate's tevent (<see cref="PublishingFromOutsideATaggregate"/>), and as<br/>
-/// <see cref="ITaggregateTeventPublisher"/> it publishes one for the taggregate store that keeps its taggregate: the same publication.</remarks>
+///<remarks>As <see cref="IUnitOfWorkTeventPublisher"/> it rejects a taggregate's tevent (<see cref="TaggregateTeventPublicationGuard"/>), and as<br/>
+/// <see cref="ITaggregateTeventPublisher"/> it publishes one for the taggregate store that persists its taggregate: the same publication.</remarks>
 [UsedImplicitly] partial class UnitOfWorkTeventPublisher : IUnitOfWorkTeventPublisher, ITaggregateTeventPublisher
 {
    public static void RegisterWith(IComponentRegistrar registrar)
@@ -61,36 +61,36 @@ static class UnitOfWorkTeventPublisherRegistrar
 
    public void Publish(ITevent tevent)
    {
-      PublishingFromOutsideATaggregate.AssertIsNotATaggregatesTevent(tevent);
-      PublishOnTheCallingThread(tevent);
+      TaggregateTeventPublicationGuard.AssertNotTaggregateTevent(tevent);
+      PublishOnCallingThread(tevent);
    }
 
-   void ITaggregateTeventPublisher.Publish(ITevent taggregateTevent) => PublishOnTheCallingThread(taggregateTevent);
+   void ITaggregateTeventPublisher.Publish(ITevent taggregateTevent) => PublishOnCallingThread(taggregateTevent);
 
-   void PublishOnTheCallingThread(ITevent tevent)
+   void PublishOnCallingThread(ITevent tevent)
    {
       var wrappedTevent = PublisherTevent.Wrapped(tevent); //Routing operates on the publisher-identifying wrapper's type.
-      var unitOfWork = UnitOfWorkToPublishWithin(wrappedTevent);
-      var remoteDelivery = RemoteDeliveryFor(wrappedTevent);
-      QueueForTheObserversAtTheCommitOf(unitOfWork, wrappedTevent);
+      var unitOfWork = AdmitPublishingUnitOfWork(wrappedTevent);
+      var remoteDelivery = FindRemoteDelivery(wrappedTevent);
+      EnqueueForObservationOnCommit(unitOfWork, wrappedTevent);
       _executor.ExecuteTeventHandlers(wrappedTevent, unitOfWork, SynchronousCall.Publish);
       remoteDelivery?.Deliver();
    }
 
    public async Task PublishAsync(ITevent tevent, CancellationToken cancellationToken = default)
    {
-      PublishingFromOutsideATaggregate.AssertIsNotATaggregatesTevent(tevent);
+      TaggregateTeventPublicationGuard.AssertNotTaggregateTevent(tevent);
       var wrappedTevent = PublisherTevent.Wrapped(tevent); //Routing operates on the publisher-identifying wrapper's type.
-      var unitOfWork = UnitOfWorkToPublishWithin(wrappedTevent);
-      var remoteDelivery = RemoteDeliveryFor(wrappedTevent);
-      QueueForTheObserversAtTheCommitOf(unitOfWork, wrappedTevent);
+      var unitOfWork = AdmitPublishingUnitOfWork(wrappedTevent);
+      var remoteDelivery = FindRemoteDelivery(wrappedTevent);
+      EnqueueForObservationOnCommit(unitOfWork, wrappedTevent);
       await _executor.ExecuteTeventHandlersAsync(wrappedTevent, unitOfWork, cancellationToken).caf();
       if(remoteDelivery != null) await remoteDelivery.DeliverAsync(cancellationToken).caf();
    }
 
    ///<summary>The caller's unit of work, which <paramref name="wrappedTevent"/> is published within: asserted to exist, and admitted by<br/>
-   /// the engine's <see cref="AdmissionOfUnitsOfWork"/>, which refuses it once the engine's stop has begun.</summary>
-   IUnitOfWorkResolver UnitOfWorkToPublishWithin(IPublisherTevent<ITevent> wrappedTevent)
+   /// the engine's <see cref="AdmissionOfUnitsOfWork"/>, which rejects it once the engine's stop has begun.</summary>
+   IUnitOfWorkResolver AdmitPublishingUnitOfWork(IPublisherTevent<ITevent> wrappedTevent)
    {
       State.Assert(Transaction.Current != null,
                    () => $"{nameof(IUnitOfWorkTeventPublisher)} publishes within the caller's unit of work, and there is no ambient transaction — no unit of work to publish within. Run the caller through ExecuteUnitOfWork, or publish through {nameof(IIndependentTeventPublisher)}, which runs each publish as its own unit of work.");
@@ -103,7 +103,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    /// tevents, when it commits — a rolled-back publish is never observed — and dispatched off-thread. It is collected before<br/>
    /// participation runs, so a tevent a participation handler publishes in response comes after this one: observers see cause<br/>
    /// before consequence.</summary>
-   void QueueForTheObserversAtTheCommitOf(IUnitOfWorkResolver unitOfWork, IPublisherTevent<ITevent> wrappedTevent)
+   void EnqueueForObservationOnCommit(IUnitOfWorkResolver unitOfWork, IPublisherTevent<ITevent> wrappedTevent)
    {
       TessageInspector.AssertValidToExecuteLocally(wrappedTevent);
       _observationDispatcher.QueueAtTheCommitOf(unitOfWork, wrappedTevent);
@@ -112,19 +112,19 @@ static class UnitOfWorkTeventPublisherRegistrar
    ///<summary>The remote delivery the tevent's declared contract selects — resolved and validated before participation dispatches,<br/>
    /// so an invalid or unroutable publish fails before any handler runs. Null when the tevent travels by participation alone:<br/>
    /// its type declares no remotability, or the endpoint wires no remote delivery at all.</summary>
-   RemoteDelivery? RemoteDeliveryFor(IPublisherTevent<ITevent> wrappedTevent)
+   RemoteDelivery? FindRemoteDelivery(IPublisherTevent<ITevent> wrappedTevent)
    {
       switch(wrappedTevent)
       {
          case IPublisherTevent<IExactlyOnceTevent> exactlyOnceTevent:
             if(_exactlyOnceDeliveryLeg is not {} exactlyOnceDeliveryLeg)
-               return NoRemoteDeliveryOnThisDeliberatelyInProcessEndpoint(exactlyOnceTevent.Tevent, unwiredLeg: "the exactly-once delivery leg (the outbox, wired by exactly-once Tessaging on a database-backed foundation)");
-            AssertValidToPublishToOtherEndpoints(exactlyOnceTevent);
+               return AssertInProcessOnlyAndSkipRemoteDelivery(exactlyOnceTevent.Tevent, unwiredLeg: "the exactly-once delivery leg (the outbox, wired by exactly-once Tessaging on a database-backed foundation)");
+            AssertValidForRemotePublication(exactlyOnceTevent);
             return new RemoteDelivery.ExactlyOnce(exactlyOnceDeliveryLeg, exactlyOnceTevent);
          case IPublisherTevent<IRemotableTevent> bestEffortTevent:
             if(_bestEffortDeliveryLeg is not {} bestEffortDeliveryLeg)
-               return NoRemoteDeliveryOnThisDeliberatelyInProcessEndpoint(bestEffortTevent.Tevent, unwiredLeg: "the best-effort delivery leg (wired by distributed and exactly-once Tessaging alike)");
-            AssertValidToPublishToOtherEndpoints(bestEffortTevent);
+               return AssertInProcessOnlyAndSkipRemoteDelivery(bestEffortTevent.Tevent, unwiredLeg: "the best-effort delivery leg (wired by distributed and exactly-once Tessaging alike)");
+            AssertValidForRemotePublication(bestEffortTevent);
             return new RemoteDelivery.BestEffort(bestEffortDeliveryLeg, bestEffortTevent);
          default:
             return null; //The tevent's type declares no remotability: participation is all the delivery there is.
@@ -133,7 +133,7 @@ static class UnitOfWorkTeventPublisherRegistrar
 
    ///<summary>Asserts that the tevent may travel to other endpoints: that it is valid to send remote, and that this endpoint<br/>
    /// maps its whole type-closure, so that it resolves every subscription the tevent matches (<see cref="TeventTypeClosures"/>).</summary>
-   void AssertValidToPublishToOtherEndpoints(IPublisherTevent<IRemotableTevent> wrappedTevent)
+   void AssertValidForRemotePublication(IPublisherTevent<IRemotableTevent> wrappedTevent)
    {
       TessageInspector.AssertValidToSendRemote(wrappedTevent.Tevent);
       _teventTypeClosures.AssertThisEndpointMapsTheTypeClosureOf(wrappedTevent.GetType());
@@ -143,7 +143,7 @@ static class UnitOfWorkTeventPublisherRegistrar
    /// participation already delivers the tevent's full guarantee and the missing leg is vacuous. On an endpoint that wires ANY<br/>
    /// remote delivery, subscribers may be remote, so a tevent whose contract demands a leg the endpoint did not wire is a loud<br/>
    /// publish error: silently degrading a delivery guarantee is data loss dressed as success.</summary>
-   RemoteDelivery? NoRemoteDeliveryOnThisDeliberatelyInProcessEndpoint(ITevent tevent, string unwiredLeg)
+   RemoteDelivery? AssertInProcessOnlyAndSkipRemoteDelivery(ITevent tevent, string unwiredLeg)
    {
       State.Assert(_exactlyOnceDeliveryLeg == null && _bestEffortDeliveryLeg == null,
                    $"Publishing {tevent.GetType().FullName} demands {unwiredLeg}, which this endpoint does not wire — even though it wires other remote tevent delivery, so its subscribers may be remote. A tevent whose contract needs a delivery leg the endpoint did not wire is a publish error, never a silent downgrade: wire the missing leg, or publish a tevent whose type does not demand it.");
