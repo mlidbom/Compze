@@ -115,14 +115,14 @@ public class When_best_effort_delivery_is_interrupted
       await listening.StartAsync();
       await using var relay = await DeliveryRelay.StartAsync(topology.Receiving.Address!);
       await topology.PublisherDiscovery.DiscoverAsync(topology.Sending, new(topology.Receiving, typeof(AddTuery), relay.Address), new(listening, typeof(TueryOnlyTheSecondEndpointHandles)));
-      await healthy.FirstBaseline.Task.WaitAsync(BaselineTopology.Patience);
+      await healthy.FirstBaseline.Task.WaitAsync(BaselineTopology.WaitTimeout);
       (await topology.NextReadAsync()).Must().Be(0);
       var interrupted = relay.Interrupt(Exchange.BestEffortTevent, At.Request);
       await topology.PublishAsync(1);
       await interrupted.Arrived;
       interrupted.Drop();
       (await topology.NextReadAsync()).Must().Be(1);
-      await healthy.Received.Task.WaitAsync(BaselineTopology.Patience);
+      await healthy.Received.Task.WaitAsync(BaselineTopology.WaitTimeout);
       healthy.Baselines.Must().Be(1);
    }
 
@@ -210,9 +210,9 @@ public class When_best_effort_delivery_is_interrupted
          finally { if(stopping.IsCancellationRequested) cancelled.SetResult(); }
       };
       await topology.StartAsync();
-      topology.FailTheNextBaselineTuery();
+      topology.FailNextBaselineTuery();
       await topology.ConnectPublisherAsync();
-      await topology.FailedBaselineTuery.Task.WaitAsync(BaselineTopology.Patience);
+      await topology.FailedBaselineTuery.Task.WaitAsync(BaselineTopology.WaitTimeout);
       (await topology.NextReadAsync()).Must().Be(0);
       await topology.Receiving.StopAsync();
       cancelled.Task.IsCompletedSuccessfully.Must().BeTrue();

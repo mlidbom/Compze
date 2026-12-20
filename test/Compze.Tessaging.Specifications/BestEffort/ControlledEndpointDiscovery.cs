@@ -29,21 +29,21 @@ sealed class ControlledEndpointDiscovery : IDisposable
       foreach(var peer in peers) Registry.AnnounceEndpointAddress(peer.Id, peer.Address);
       _advertised = peers;
 
-      using var patience = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+      using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
       foreach(var peer in removed)
          if(peers.All(it => it.Tuery != peer.Tuery))
-            await AwaitRetiredRouteAsync(observer, peer.Tuery, patience.Token);
+            await AwaitRetiredRouteAsync(observer, peer.Tuery, timeout.Token);
       foreach(var peer in peers)
-         await observer.AwaitReadinessAsync(ReadinessTypes.From(peer.Tuery), patience.Token);
+         await observer.AwaitReadinessAsync(ReadinessTypes.From(peer.Tuery), timeout.Token);
    }
 
-   static async Task AwaitRetiredRouteAsync(IEndpoint observer, Type tuery, CancellationToken patience)
+   static async Task AwaitRetiredRouteAsync(IEndpoint observer, Type tuery, CancellationToken cancellationToken)
    {
       var witness = ReadinessTypes.From(tuery);
       while(true)
       {
-         patience.ThrowIfCancellationRequested();
-         try { await observer.AwaitReadinessAsync(witness, patience, TimeSpan.FromMilliseconds(1)); }
+         cancellationToken.ThrowIfCancellationRequested();
+         try { await observer.AwaitReadinessAsync(witness, cancellationToken, TimeSpan.FromMilliseconds(1)); }
          catch(EndpointNotReadyException) { return; }
          await Task.Yield();
       }

@@ -10,49 +10,48 @@ namespace Compze.Tessaging.TessageBus._private.AtLeastOnce;
 ///<summary>The method and execution policy registered for one concrete at-least-once tommand type.</summary>
 abstract class NonTransactionalTommandRegistration
 {
-   internal abstract int MaximumConcurrentTries { get; }
-   internal abstract TimeSpan CancelTryAfter { get; }
-   internal abstract Task<TommandHandlerResult> InvokeAsync(IAtLeastOnceTommand tommand, IScopeResolver scope, TommandTryLifetime lifetime);
+   internal abstract int MaximumConcurrentHandlingAttempts { get; }
+   internal abstract TimeSpan HandlingAttemptTimeout { get; }
+   internal abstract Task<TommandHandlerResult> InvokeAsync(IAtLeastOnceTommand tommand, IScopeResolver scope, TommandHandlingAttemptLifetime lifetime);
    internal abstract ITommandRetryDecision Decide(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failure);
    internal abstract TommandHandlerResult OnGivingUp(IAtLeastOnceTommand tommand, IGivingUpContext context);
 
-   ///<summary>Whether a tommand whose failure no try can mend, such as one the endpoint can't deserialize, is marked failed at its<br/>
-   /// first try: unless the policy is <see cref="RetryPolicy.RetryForever"/>. A policy of the consumer's own can't be asked, since<br/>
-   /// it takes the tommand: it gives up.</summary>
-   internal abstract bool GivesUpOnAFailureNoTryCanMend { get; }
+   ///<summary>Whether to mark a permanent failure, such as an unreadable tommand, on the first handling attempt.<br/>
+   /// Only <see cref="RetryPolicy.RetryForever"/> retries. A custom policy requires the deserialized tommand.</summary>
+   internal abstract bool GivesUpOnPermanentFailure { get; }
 
-   internal static NonTransactionalTommandRegistration For<TTommand>(Func<TTommand, IScopeResolver, Func<TommandHandlerResult>> bind, TommandExecutionPolicy<TTommand> policy)
+   internal static NonTransactionalTommandRegistration Create<TTommand>(Func<TTommand, IScopeResolver, Func<TommandHandlerResult>> bind, TommandExecutionPolicy<TTommand> policy)
       where TTommand : IAtLeastOnceTommand =>
       new Registration<TTommand>(policy, (tommand, scope, lifetime) => Task.RunOnDedicatedThreadAsync(() =>
       {
          try
          {
             var handler = bind(tommand, scope);
-            lifetime.BeginInvocation();
+            lifetime.StartInvocation();
             return handler();
          }
-         finally { lifetime.Returned(); }
+         finally { lifetime.OnInvocationEnded(); }
       }));
 
-   internal static NonTransactionalTommandRegistration For<TTommand>(Func<TTommand, IScopeResolver, Func<Task<TommandHandlerResult>>> bind, TommandExecutionPolicy<TTommand> policy)
+   internal static NonTransactionalTommandRegistration Create<TTommand>(Func<TTommand, IScopeResolver, Func<Task<TommandHandlerResult>>> bind, TommandExecutionPolicy<TTommand> policy)
       where TTommand : IAtLeastOnceTommand =>
       new Registration<TTommand>(policy, (tommand, scope, lifetime) => Task.Run(async () =>
       {
          try
          {
             var handler = bind(tommand, scope);
-            lifetime.BeginInvocation();
+            lifetime.StartInvocation();
             return await handler().caf();
          }
-         finally { lifetime.Returned(); }
+         finally { lifetime.OnInvocationEnded(); }
       }));
 
    sealed class Registration<TTommand> : NonTransactionalTommandRegistration where TTommand : IAtLeastOnceTommand
    {
-      readonly Func<TTommand, IScopeResolver, TommandTryLifetime, Task<TommandHandlerResult>> _invoke;
+      readonly Func<TTommand, IScopeResolver, TommandHandlingAttemptLifetime, Task<TommandHandlerResult>> _invoke;
       readonly TommandExecutionPolicy<TTommand> _policy;
 
-      internal Registration(TommandExecutionPolicy<TTommand> policy, Func<TTommand, IScopeResolver, TommandTryLifetime, Task<TommandHandlerResult>> invoke)
+      internal Registration(TommandExecutionPolicy<TTommand> policy, Func<TTommand, IScopeResolver, TommandHandlingAttemptLifetime, Task<TommandHandlerResult>> invoke)
       {
          Argument.NotNull(policy);
          Argument.NotNull(policy.RetryPolicy);
@@ -63,13 +62,13 @@ abstract class NonTransactionalTommandRegistration
          _policy = policy;
       }
 
-      internal override int MaximumConcurrentTries => _policy.MaximumConcurrentHandlingAttempts;
-      internal override TimeSpan CancelTryAfter => _policy.HandlingAttemptTimeout;
-      internal override Task<TommandHandlerResult> InvokeAsync(IAtLeastOnceTommand tommand, IScopeResolver scope, TommandTryLifetime lifetime) => _invoke((TTommand)tommand, scope, lifetime);
+      internal override int MaximumConcurrentHandlingAttempts => _policy.MaximumConcurrentHandlingAttempts;
+      internal override TimeSpan HandlingAttemptTimeout => _policy.HandlingAttemptTimeout;
+      internal override Task<TommandHandlerResult> InvokeAsync(IAtLeastOnceTommand tommand, IScopeResolver scope, TommandHandlingAttemptLifetime lifetime) => _invoke((TTommand)tommand, scope, lifetime);
       internal override ITommandRetryDecision Decide(IAtLeastOnceTommand tommand, IFailedTommandHandlingAttempt failure) => _policy.RetryPolicy.Decide((TTommand)tommand, failure);
       internal override TommandHandlerResult OnGivingUp(IAtLeastOnceTommand tommand, IGivingUpContext context)
          => _policy.OnGivingUp is {} produce ? produce((TTommand)tommand, context) : new TommandHandlerResult();
 
-      internal override bool GivesUpOnAFailureNoTryCanMend => _policy.RetryPolicy is not RetryPolicy { GivesUpOnAFailureNoTryCanMend: false };
+      internal override bool GivesUpOnPermanentFailure => _policy.RetryPolicy is not RetryPolicy { GivesUpOnAFailureNoTryCanMend: false };
    }
 }

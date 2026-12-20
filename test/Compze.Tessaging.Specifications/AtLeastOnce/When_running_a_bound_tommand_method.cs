@@ -25,8 +25,8 @@ namespace Compze.Tessaging.Specifications.AtLeastOnce;
 
 public class When_running_a_bound_tommand_method : UniversalTestBase
 {
-   static readonly TimeSpan Limit = TimeSpan.FromMinutes(2);
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   static readonly TimeSpan HandlingAttemptTimeout = TimeSpan.FromMinutes(2);
+   static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
    readonly FakeTimeProvider _clock = new(new DateTime(2045, 1, 1, 0, 0, 0, DateTimeKind.Utc));
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
       ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
@@ -57,7 +57,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       _advanceTimeDuringBinding = true;
       _bodyGate.Open();
       await _sender.SendAsync(new OutsideStep(1));
-      (await _committed.Task.WaitAsync(Patience)).Must().Be(1);
+      (await _committed.Task.WaitAsync(TestTimeout)).Must().Be(1);
       _failed.Task.IsCompleted.Must().BeFalse();
    }
 
@@ -66,7 +66,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       _bindingFails = true;
       _bodyGate.Open();
       await _sender.SendAsync(new OutsideStep(5));
-      var stopped = await _host!.AwaitFatalStopAsync(_worker, Patience);
+      var stopped = await _host!.AwaitFatalStopAsync(_worker, TestTimeout);
       stopped.ToString().Must().Contain("Cannot construct the outside method's dependency.");
       var host = _host!;
       _host = null;
@@ -79,21 +79,21 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
    [PCT] public async Task timing_out_a_method_that_blocks_before_returning_its_task_records_the_failure_while_it_is_still_running()
    {
       await _sender.SendAsync(new OutsideStep(2));
-      await _entered.Task.WaitAsync(Patience);
-      _clock.Advance(Limit);
-      await _failed.Task.WaitAsync(Patience);
+      await _entered.Task.WaitAsync(TestTimeout);
+      _clock.Advance(HandlingAttemptTimeout);
+      await _failed.Task.WaitAsync(TestTimeout);
       _committed.Task.IsCompleted.Must().BeFalse();
       _bodyGate.Open();
-      (await _committed.Task.WaitAsync(Patience)).Must().Be(-2);
+      (await _committed.Task.WaitAsync(TestTimeout)).Must().Be(-2);
       await _host!.AwaitHandlingFailureAsync<OutsideStep>();
    }
 
-   [PCT] public async Task a_rolled_back_completion_tries_its_original_result_again_without_repeating_the_outside_method()
+   [PCT] public async Task a_rolled_back_completion_retries_its_original_result_without_repeating_the_outside_method()
    {
       _bodyGate.Open();
       _failCompletionOnce = true;
       await _sender.SendAsync(new OutsideStep(3));
-      (await _committed.Task.WaitAsync(Patience)).Must().Be(3);
+      (await _committed.Task.WaitAsync(TestTimeout)).Must().Be(3);
       _domainCalls.ToArray().Must().SequenceEqual([3]);
       _participation.Count.Must().Be(2);
       _participation.Distinct().Count().Must().Be(1);
@@ -105,7 +105,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       _bodyGate.Open();
       _loseCommitReply = true;
       await _sender.SendAsync(new OutsideStep(4));
-      (await _committed.Task.WaitAsync(Patience)).Must().Be(4);
+      (await _committed.Task.WaitAsync(TestTimeout)).Must().Be(4);
       await _host!.DisposeAsync();
       _host = null;
       _domainCalls.ToArray().Must().SequenceEqual([4]);
@@ -130,7 +130,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
       }
    }
 
-   sealed class LoseCommitReply : IDisposable
+   sealed class CommitReplyLoss : IDisposable
    {
       public void Dispose() => throw new IOException("The scope ended after commit.");
    }
@@ -138,7 +138,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
    BoundDependency Bind()
    {
       if(_bindingFails) throw new InvalidOperationException("Cannot construct the outside method's dependency.");
-      if(_advanceTimeDuringBinding) _clock.Advance(Limit + Limit);
+      if(_advanceTimeDuringBinding) _clock.Advance(HandlingAttemptTimeout + HandlingAttemptTimeout);
       return new BoundDependency(_bodyGate);
    }
 
@@ -157,7 +157,7 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
          ((NumberedExactlyOnceTevent)tevent).Number = -1;
          throw new InvalidOperationException("Roll back the completion transaction after changing this instance.");
       }
-      if(_loseCommitReply) scope.Resolve<LoseCommitReply>();
+      if(_loseCommitReply) scope.Resolve<CommitReplyLoss>();
       scope.OnCommittedSuccessfully(() => _committed.TrySetResult(tevent.Number));
    }
 
@@ -169,12 +169,12 @@ public class When_running_a_bound_tommand_method : UniversalTestBase
 
       protected override void Declare(ExactlyOnceEndpointBuilder endpoint) => endpoint.Registrar.Register(Singleton.For<TimeProvider>().Instance(_specification._clock));
       protected override void RegisterComponents(IComponentRegistrar registrar) => registrar.RequireTessagingSpecificationTypeMappings()
-         .Register(Scoped.For<BoundDependency>().CreatedBy(_specification.Bind), Scoped.For<LoseCommitReply>().CreatedBy(() => new LoseCommitReply()));
+         .Register(Scoped.For<BoundDependency>().CreatedBy(_specification.Bind), Scoped.For<CommitReplyLoss>().CreatedBy(() => new CommitReplyLoss()));
 
       protected override void RegisterNonTransactionalAtLeastOnceTommandHandlers(INonTransactionalAtLeastOnceTommandHandlerRegistrar registrar) =>
          registrar.ForTommand<OutsideStep, BoundDependency>(_specification.DomainMethod, new TommandExecutionPolicy<OutsideStep>
          {
-            HandlingAttemptTimeout = Limit, MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
+            HandlingAttemptTimeout = HandlingAttemptTimeout, MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
             OnGivingUp = (step, _) => new TommandHandlerResult(new NumberedExactlyOnceTevent(-step.Number))
          });
 

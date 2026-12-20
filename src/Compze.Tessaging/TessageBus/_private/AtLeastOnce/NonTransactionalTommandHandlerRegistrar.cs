@@ -11,11 +11,11 @@ sealed class NonTransactionalTommandHandlerRegistrar(TessageHandlerRegistrations
 
    INonTransactionalAtLeastOnceTommandHandlerRegistrar INonTransactionalAtLeastOnceTommandHandlerRegistrar.Register<TTommand>(
       Func<TTommand, IScopeResolver, Func<TommandHandlerResult>> bind, TommandExecutionPolicy<TTommand> policy) =>
-      Register<TTommand>(NonTransactionalTommandRegistration.For(bind, policy));
+      Register<TTommand>(NonTransactionalTommandRegistration.Create(bind, policy));
 
    INonTransactionalAtLeastOnceTommandHandlerRegistrar INonTransactionalAtLeastOnceTommandHandlerRegistrar.Register<TTommand>(
       Func<TTommand, IScopeResolver, Func<Task<TommandHandlerResult>>> bind, TommandExecutionPolicy<TTommand> policy) =>
-      Register<TTommand>(NonTransactionalTommandRegistration.For(bind, policy));
+      Register<TTommand>(NonTransactionalTommandRegistration.Create(bind, policy));
 
    INonTransactionalAtLeastOnceTommandHandlerRegistrar Register<TTommand>(NonTransactionalTommandRegistration registration) where TTommand : IAtLeastOnceTommand
    {

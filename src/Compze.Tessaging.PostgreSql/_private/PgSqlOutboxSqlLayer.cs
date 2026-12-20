@@ -29,9 +29,9 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      _connectionFactory.UseCommand(command => TheInsertOfTheTessage(command, tessageWithReceivers, internedTypeId).PrepareStatement().ExecuteNonQuery());
+      _connectionFactory.UseCommand(command => ConfigureTessageInsertCommand(command, tessageWithReceivers, internedTypeId).PrepareStatement().ExecuteNonQuery());
       if(tessageWithReceivers.ReceiverEndpointIds.Count > 0)
-         _connectionFactory.UseCommand(command => TheInsertOfTheDispatchingRows(command, tessageWithReceivers).PrepareStatement().ExecuteNonQuery());
+         _connectionFactory.UseCommand(command => ConfigureDispatchInsertCommand(command, tessageWithReceivers).PrepareStatement().ExecuteNonQuery());
    }
 
    public async Task SaveTessageAsync(ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, CancellationToken cancellationToken)
@@ -40,12 +40,12 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
       // inside a held one deadlocks the pool.
       cancellationToken.ThrowIfCancellationRequested();
       var internedTypeId = _typeIdInterner.GetOrInternId(tessageWithReceivers.TypeId);
-      await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessage(command, tessageWithReceivers, internedTypeId).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+      await _connectionFactory.UseCommandAsync(async command => await ConfigureTessageInsertCommand(command, tessageWithReceivers, internedTypeId).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
       if(tessageWithReceivers.ReceiverEndpointIds.Count > 0)
-         await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheDispatchingRows(command, tessageWithReceivers).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+         await _connectionFactory.UseCommandAsync(async command => await ConfigureDispatchInsertCommand(command, tessageWithReceivers).ExecutePreparedNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
-   NpgsqlCommand TheInsertOfTheTessage(NpgsqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId) =>
+   NpgsqlCommand ConfigureTessageInsertCommand(NpgsqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers, int internedTypeId) =>
       command.SetCommandText(
                  $"""
 
@@ -60,7 +60,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
 
    ///<summary>One insert of a dispatching row for each receiver, with no sequence number: the receiver's delivery stream numbers it<br/>
    /// once it is committed. The number of rows varies with the receivers, but seldom enough for preparing the statement to pay.</summary>
-   NpgsqlCommand TheInsertOfTheDispatchingRows(NpgsqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
+   NpgsqlCommand ConfigureDispatchInsertCommand(NpgsqlCommand command, ITessagingSqlLayer.OutboxTessageWithReceivers tessageWithReceivers)
    {
       var rows = tessageWithReceivers.ReceiverEndpointIds.Select((_, index) => $"(@{DispatchingTable.TessageId}, @{DispatchingTable.EndpointId}_{index}, @{DispatchingTable.IsReceived})");
       command.SetCommandText(
@@ -112,7 +112,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
             return await command.ExecutePreparedNonQueryAsync().caf();
          }).caf();
 
-   public async Task<IReadOnlyList<TessageId>> GetTheReceivedTessagesNoPredecessorNeedsAsync(EndpointId receiverId, int most, CancellationToken cancellationToken) =>
+   public async Task<IReadOnlyList<TessageId>> GetDeletableReceivedTessageIdsAsync(EndpointId receiverId, int maxCount, CancellationToken cancellationToken) =>
       await _connectionFactory.ReadRowsAsync(
          command =>
          {
@@ -124,20 +124,20 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                         WHERE d.{DispatchingTable.EndpointId} = @{DispatchingTable.EndpointId}
                           AND d.{DispatchingTable.IsReceived} = true
                           AND d.{DispatchingTable.IsStranded} = false
-                          AND d.{DispatchingTable.DeliveryStreamSequenceNumber} < ({TheFloorOfTheStream})
+                          AND d.{DispatchingTable.DeliveryStreamSequenceNumber} < ({StreamFloorQuery})
                         ORDER BY d.{DispatchingTable.DeliveryStreamSequenceNumber}
                         LIMIT @Most;
 
                         """)
                    .AddParameter(DispatchingTable.EndpointId, receiverId.Value)
-                   .AddParameter("Most", most);
+                   .AddParameter("Most", maxCount);
          },
          reader => new TessageId(reader.GetGuid(0)),
          cancellationToken).caf();
 
-   ///<summary>The pair's floor, as <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetTheReceivedTessagesNoPredecessorNeedsAsync"/> says:<br/>
+   ///<summary>The pair's floor, as <see cref="ITessagingSqlLayer.IOutboxSqlLayer.GetDeletableReceivedTessageIdsAsync"/> says:<br/>
    /// its last received sequence number below its first unreceived one. Null when nothing below the first unreceived one is received.</summary>
-   string TheFloorOfTheStream =>
+   string StreamFloorQuery =>
       $"""
        SELECT MAX(received.{DispatchingTable.DeliveryStreamSequenceNumber})
        FROM {_tables.OutboxTessageDispatching} received
@@ -151,7 +151,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
                                                                              9223372036854775807)
        """;
 
-   public async Task ForgetAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
+   public async Task DeleteReceivedTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken)
    {
       if(tessageIds.Count == 0) return;
       await _connectionFactory.UseCommandAsync(
@@ -182,7 +182,7 @@ partial class PgSqlOutboxSqlLayer(IPgSqlConnectionPool connectionFactory, PgSqlS
          }, cancellationToken).caf();
    }
 
-   public async Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
+   public async Task<bool> MarkStrandedTessageAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken)
    {
       await _connectionFactory.UseCommandAsync(
          async command => await command

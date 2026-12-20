@@ -17,18 +17,18 @@ using Compze.Underscore;
 
 namespace Compze.Tessaging.Specifications.AtLeastOnce;
 
-///<summary>A nontransactional handler's only try fails, and the retry policy gives up at once, so the endpoint hands the tommand to<br/>
-/// <see cref="TommandExecutionPolicy{TTommand}.OnGivingUp"/>, which keeps the <see cref="IGivingUpContext"/> it is handed.</summary>
+///<summary>The first handling attempt fails and the retry policy gives up immediately.<br/>
+/// <see cref="TommandExecutionPolicy{TTommand}.OnGivingUp"/> captures the <see cref="IGivingUpContext"/> it receives.</summary>
 public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives_up_on_a_tommand : UniversalTestBase
 {
-   const string TheTrysFailure = "The outside step failed.";
-   static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+   const string HandlingFailureMessage = "The outside step failed.";
+   static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
    readonly FakeTimeProvider _clock = new(new DateTimeOffset(2041, 1, 1, 0, 0, 0, TimeSpan.Zero));
    readonly IDependencyInjectionContainer _root = TestEnv.DIContainer.CreateTestingContainerBuilder()
       ._mutate(it => it.Registrar.CurrentTestsDbPoolWithOneConnectionPerDatabase()).Build();
    readonly TaskCompletionSource<IGivingUpContext> _givingUp = new(TaskCreationOptions.RunContinuationsAsynchronously);
    TestingEndpointHost? _host;
-   IGivingUpContext _theContextOnGivingUpWasHanded = null!;
+   IGivingUpContext _givingUpContext = null!;
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -36,7 +36,7 @@ public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives
       var worker = _host.RegisterEndpoint(new Worker(this));
       await _host.StartAsync();
       await worker.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new OutsideStep(1));
-      _theContextOnGivingUpWasHanded = await _givingUp.Task.WaitAsync(Patience);
+      _givingUpContext = await _givingUp.Task.WaitAsync(TestTimeout);
       await _host.AwaitHandlingFailureAsync<OutsideStep>();
    }
 
@@ -46,15 +46,15 @@ public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives
       finally { await _root.DisposeAsync(); }
    }
 
-   [PCT] public void OnGivingUp_is_handed_that_FakeTimeProvider_as_the_endpoints_clock() =>
-      _theContextOnGivingUpWasHanded.TimeProvider.Must().ReferenceEqual(_clock);
+   [PCT] public void OnGivingUp_receives_that_FakeTimeProvider_as_the_endpoints_clock() =>
+      _givingUpContext.TimeProvider.Must().ReferenceEqual(_clock);
 
-   [PCT] public void OnGivingUp_is_handed_the_failure_of_the_tommands_last_try() =>
-      _theContextOnGivingUpWasHanded.Failure.Message.Must().Be(TheTrysFailure);
+   [PCT] public void OnGivingUp_receives_the_failure_of_the_tommands_last_handling_attempt() =>
+      _givingUpContext.Failure.Message.Must().Be(HandlingFailureMessage);
 
-   static TommandHandlerResult Fail(OutsideStep _) => throw new InvalidOperationException(TheTrysFailure);
+   static TommandHandlerResult Fail(OutsideStep _) => throw new InvalidOperationException(HandlingFailureMessage);
 
-   TommandHandlerResult KeepTheContext(OutsideStep _, IGivingUpContext givingUp)
+   TommandHandlerResult CaptureContext(OutsideStep _, IGivingUpContext givingUp)
    {
       _givingUp.TrySetResult(givingUp);
       return new TommandHandlerResult();
@@ -73,7 +73,7 @@ public class When_an_endpoint_whose_container_registers_a_FakeTimeProvider_gives
          registrar.ForTommand(Fail, new TommandExecutionPolicy<OutsideStep>
          {
             HandlingAttemptTimeout = TimeSpan.FromMinutes(2), MaximumConcurrentHandlingAttempts = 1, RetryPolicy = RetryPolicy.GiveUpAfter(TimeSpan.Zero),
-            OnGivingUp = _specification.KeepTheContext
+            OnGivingUp = _specification.CaptureContext
          });
    }
 }

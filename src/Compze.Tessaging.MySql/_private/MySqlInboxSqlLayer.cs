@@ -24,7 +24,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
    readonly EndpointTableSet _tables = tables;
    readonly InboxTessageTypes _tessageTypes = new(typeIdInterner.GetTypeId, typeIdInterner.TryGetTypeId);
 
-   public async Task OpenTheStreamToItselfAsync(EndpointId endpointId) =>
+   public async Task OpenSelfSendStreamAsync(EndpointId endpointId) =>
       await _connectionFactory.UseCommandAsync(
          async command => await command
                    .SetCommandText(
@@ -40,7 +40,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                    .AddParameter(Admissions.SenderEndpointId, endpointId.Value)
                    .ExecuteNonQueryAsync().caf()).caf();
 
-   public async Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken)
+   public async Task SaveSelfSentTessageAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
@@ -49,13 +49,13 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
       //transaction, so the sends to the endpoint itself commit one after another, in the order of their sequence numbers.
       await TransactionScopeBX.ExecuteAsync(async () =>
       {
-         AssertTheStreamToItselfAdvanced(await _connectionFactory.UseCommandAsync(async command => await TheAdvanceOfTheStreamToItself(command, endpointId).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf());
+         AssertSelfSendStreamAdvanced(await _connectionFactory.UseCommandAsync(async command => await ConfigureSelfSendStreamAdvanceCommand(command, endpointId).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf());
          var sequenceNumber = await GetLastAdmittedSequenceNumberAsync(endpointId, cancellationToken).caf();
-         await InsertTheTessagesRowAsync(tessageId, internedTypeId, endpointId, sequenceNumber, serializedTessage, cancellationToken).caf();
+         await InsertTessageAsync(tessageId, internedTypeId, endpointId, sequenceNumber, serializedTessage, cancellationToken).caf();
       }).caf();
    }
 
-   public void SaveTessageSentToItself(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId)
+   public void SaveSelfSentTessage(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId)
    {
       // Intern before opening a connection: interning may hit the database, and nesting a second connection
       // inside a held one deadlocks the pool.
@@ -64,14 +64,14 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
       //transaction, so the sends to the endpoint itself commit one after another, in the order of their sequence numbers.
       TransactionScopeBX.Execute(() =>
       {
-         AssertTheStreamToItselfAdvanced(_connectionFactory.UseCommand(command => TheAdvanceOfTheStreamToItself(command, endpointId).ExecuteNonQuery()));
-         InsertTheTessagesRow(tessageId, internedTypeId, endpointId, GetLastAdmittedSequenceNumber(endpointId), serializedTessage);
+         AssertSelfSendStreamAdvanced(_connectionFactory.UseCommand(command => ConfigureSelfSendStreamAdvanceCommand(command, endpointId).ExecuteNonQuery()));
+         InsertTessage(tessageId, internedTypeId, endpointId, GetLastAdmittedSequenceNumber(endpointId), serializedTessage);
       });
    }
 
    ///<summary>The update that advances the endpoint's stream to itself by one, taking its admission row's lock to the end of the<br/>
    /// sender's transaction.</summary>
-   MySqlCommand TheAdvanceOfTheStreamToItself(MySqlCommand command, EndpointId endpointId) =>
+   MySqlCommand ConfigureSelfSendStreamAdvanceCommand(MySqlCommand command, EndpointId endpointId) =>
       command.SetCommandText(
                  $"""
 
@@ -82,16 +82,16 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                   """)
              .AddParameter(Admissions.SenderEndpointId, endpointId.Value);
 
-   void AssertTheStreamToItselfAdvanced(int advanced) =>
+   void AssertSelfSendStreamAdvanced(int advanced) =>
       Contract.State.Assert(advanced == 1, $"The endpoint's stream to itself has no row in {_tables.InboxDeliveryStreamAdmissions}: the inbox opens it at its start, before it admits anything the endpoint sends itself.");
 
-   void InsertTheTessagesRow(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage) =>
-      _connectionFactory.UseCommand(command => TheInsertOfTheTessagesRow(command, tessageId, internedTypeId, senderEndpointId, sequenceNumber, serializedTessage).ExecuteNonQuery());
+   void InsertTessage(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage) =>
+      _connectionFactory.UseCommand(command => ConfigureTessageInsertCommand(command, tessageId, internedTypeId, senderEndpointId, sequenceNumber, serializedTessage).ExecuteNonQuery());
 
-   async Task InsertTheTessagesRowAsync(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage, CancellationToken cancellationToken = default) =>
-      await _connectionFactory.UseCommandAsync(async command => await TheInsertOfTheTessagesRow(command, tessageId, internedTypeId, senderEndpointId, sequenceNumber, serializedTessage).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
+   async Task InsertTessageAsync(TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage, CancellationToken cancellationToken = default) =>
+      await _connectionFactory.UseCommandAsync(async command => await ConfigureTessageInsertCommand(command, tessageId, internedTypeId, senderEndpointId, sequenceNumber, serializedTessage).ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
 
-   MySqlCommand TheInsertOfTheTessagesRow(MySqlCommand command, TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage) =>
+   MySqlCommand ConfigureTessageInsertCommand(MySqlCommand command, TessageId tessageId, int internedTypeId, EndpointId senderEndpointId, long sequenceNumber, string serializedTessage) =>
       command.SetCommandText(
                  $"""
 
@@ -107,12 +107,12 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
              .AddMediumTextParameter(TessageTable.Body, serializedTessage);
 
    long GetLastAdmittedSequenceNumber(EndpointId senderEndpointId) =>
-      _connectionFactory.UseCommand(command => (long)TheReadOfTheLastAdmittedSequenceNumber(command, senderEndpointId).ExecuteScalar()!);
+      _connectionFactory.UseCommand(command => (long)ConfigureLastAdmittedSequenceNumberQuery(command, senderEndpointId).ExecuteScalar()!);
 
    async Task<long> GetLastAdmittedSequenceNumberAsync(EndpointId senderEndpointId, CancellationToken cancellationToken = default) =>
-      await _connectionFactory.UseCommandAsync(async command => (long)(await TheReadOfTheLastAdmittedSequenceNumber(command, senderEndpointId).ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
+      await _connectionFactory.UseCommandAsync(async command => (long)(await ConfigureLastAdmittedSequenceNumberQuery(command, senderEndpointId).ExecuteScalarAsync(cancellationToken).caf())!, cancellationToken).caf();
 
-   MySqlCommand TheReadOfTheLastAdmittedSequenceNumber(MySqlCommand command, EndpointId senderEndpointId) =>
+   MySqlCommand ConfigureLastAdmittedSequenceNumberQuery(MySqlCommand command, EndpointId senderEndpointId) =>
       command.SetCommandText(
                  $"""
 
@@ -140,7 +140,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                    .AddParameter(TessageTable.TessageId, tessageId.Value)
                    .ExecuteScalarAsync(cancellationToken).caf(), cancellationToken).caf();
 
-   public async Task<IReadOnlyList<ITessagingSqlLayer.UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken)
+   public async Task<IReadOnlyList<ITessagingSqlLayer.UnhandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken)
    {
       // The TypeId column holds an interned int. Resolve it to the canonical type string AFTER the reader has
       // closed — resolving during the read could open a second connection on a cache miss while the reader is held.
@@ -150,26 +150,26 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
             command.SetCommandText(
                $"""
 
-                SELECT {TessageTable.TessageId}, {TessageTable.SenderEndpointId}, {TessageTable.TypeId}, {TessageTable.Body}, {TessageTable.ExceptionCount}, {TessageTable.FailingTimeMilliseconds}
+                SELECT {TessageTable.TessageId}, {TessageTable.SenderEndpointId}, {TessageTable.TypeId}, {TessageTable.Body}, {TessageTable.ExceptionCount}, {TessageTable.FailingDurationMilliseconds}
                 FROM {_tables.InboxTessages}
                 WHERE {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
                 ORDER BY {TessageTable.GeneratedId} FOR UPDATE
 
                 """);
          },
-         reader => (TessageId: new TessageId(reader.GetGuid(0)), SenderEndpointId: new EndpointId(reader.GetGuid(1)), TypeId: reader.GetInt32(2), Body: reader.GetString(3), ExceptionCount: reader.GetInt32(4), FailingTimeMilliseconds: reader.GetInt64(5)),
+         reader => (TessageId: new TessageId(reader.GetGuid(0)), SenderEndpointId: new EndpointId(reader.GetGuid(1)), TypeId: reader.GetInt32(2), Body: reader.GetString(3), ExceptionCount: reader.GetInt32(4), FailingDurationMilliseconds: reader.GetInt64(5)),
          cancellationToken)).caf();
 
-      return [..raw.Select(row => new ITessagingSqlLayer.UnHandledTessage(
+      return [..raw.Select(row => new ITessagingSqlLayer.UnhandledTessage(
                               tessageId: row.TessageId,
                               senderEndpointId: row.SenderEndpointId,
                               typeId: _typeIdInterner.GetTypeId(row.TypeId),
                               serializedTessage: row.Body,
-                              failedTries: row.ExceptionCount,
-                              failingTime: TimeSpan.FromMilliseconds(row.FailingTimeMilliseconds)))];
+                              failedHandlingAttempts: row.ExceptionCount,
+                              failingDuration: TimeSpan.FromMilliseconds(row.FailingDurationMilliseconds)))];
    }
 
-   public async Task<int> ForgetHandledAsync(TessageId tessageId, CancellationToken cancellationToken)
+   public async Task<int> DeleteHandledAsync(TessageId tessageId, CancellationToken cancellationToken)
    {
       return await _connectionFactory.UseCommandAsync(
          async command =>
@@ -186,7 +186,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
               .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
-   public async Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionMessage, string exceptionType, TimeSpan failingTime, CancellationToken cancellationToken)
+   public async Task<int> RecordFailedHandlingAttemptAsync(TessageId tessageId, string exceptionStackTrace, string exceptionMessage, string exceptionType, TimeSpan failingDuration, CancellationToken cancellationToken)
    {
       return await _connectionFactory.UseCommandAsync(
          async command => await command
@@ -198,7 +198,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                                 {TessageTable.ExceptionType} = @{TessageTable.ExceptionType},
                                 {TessageTable.ExceptionStackTrace} = @{TessageTable.ExceptionStackTrace},
                                 {TessageTable.ExceptionMessage} = @{TessageTable.ExceptionMessage},
-                                {TessageTable.FailingTimeMilliseconds} = @{TessageTable.FailingTimeMilliseconds}
+                                {TessageTable.FailingDurationMilliseconds} = @{TessageTable.FailingDurationMilliseconds}
                                 
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId} AND {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled}
 
@@ -207,7 +207,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                    .AddMediumTextParameter(TessageTable.ExceptionStackTrace, exceptionStackTrace)
                    .AddMediumTextParameter(TessageTable.ExceptionMessage, exceptionMessage)
                    .AddVarcharParameter(TessageTable.ExceptionType, 500, exceptionType)
-                   .AddParameter(TessageTable.FailingTimeMilliseconds, (long)failingTime.TotalMilliseconds)
+                   .AddParameter(TessageTable.FailingDurationMilliseconds, (long)failingDuration.TotalMilliseconds)
                    .ExecuteNonQueryAsync(cancellationToken).caf(), cancellationToken).caf();
    }
 
@@ -243,7 +243,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                       $"""
 
                        SELECT {TessageTable.GeneratedId}, {TessageTable.TessageId}, {TessageTable.SenderEndpointId}, {TessageTable.TypeId}, {TessageTable.Body},
-                              {TessageTable.ExceptionCount}, {TessageTable.FailingTimeMilliseconds}, {TessageTable.MarkedFailedUtc},
+                              {TessageTable.ExceptionCount}, {TessageTable.FailingDurationMilliseconds}, {TessageTable.MarkedFailedUtc},
                               {TessageTable.ExceptionType}, {TessageTable.ExceptionMessage}, {TessageTable.ExceptionStackTrace}, {TessageTable.FailedWrappedTeventTypeId}
                        FROM {_tables.InboxTessages}
                        WHERE {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
@@ -266,8 +266,8 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                                                         storedTypeId: reader.GetInt32(3),
                                                         wrappedTypeId: reader.IsDBNull(11) ? null : reader.GetInt32(11),
                                                         serializedTessage: reader.GetString(4),
-                                                        failedTries: reader.GetInt32(5),
-                                                        failingTime: TimeSpan.FromMilliseconds(reader.GetInt64(6)),
+                                                        failedHandlingAttempts: reader.GetInt32(5),
+                                                        failingDuration: TimeSpan.FromMilliseconds(reader.GetInt64(6)),
                                                         markedFailedUtc: DateTime.SpecifyKind(reader.GetDateTime(7), DateTimeKind.Utc),
                                                         exceptionType: reader.GetString(8),
                                                         exceptionMessage: reader.GetString(9),
@@ -275,9 +275,9 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
          cancellationToken).caf();
    }
 
-   public async Task<ITessagingSqlLayer.UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken)
+   public async Task<ITessagingSqlLayer.UnhandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken)
    {
-      if(!await TryMarkTheRowForRetryAsync(tessageId, cancellationToken).caf()) return null;
+      if(!await TryMarkRowForRetryAsync(tessageId, cancellationToken).caf()) return null;
 
       //Read the row within the retry's transaction, so cancellation before the read completes also withdraws the update.
       var (senderEndpointId, typeId, body, exceptionCount) = await _connectionFactory.UseReaderAsync(
@@ -301,10 +301,10 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
 
       // The TypeId column holds an interned int, resolved once the reader has closed: resolving could open a second
       // connection on a cache miss.
-      return new ITessagingSqlLayer.UnHandledTessage(tessageId, senderEndpointId, _typeIdInterner.GetTypeId(typeId), body, failedTries: exceptionCount, failingTime: TimeSpan.Zero);
+      return new ITessagingSqlLayer.UnhandledTessage(tessageId, senderEndpointId, _typeIdInterner.GetTypeId(typeId), body, failedHandlingAttempts: exceptionCount, failingDuration: TimeSpan.Zero);
    }
 
-   async Task<bool> TryMarkTheRowForRetryAsync(TessageId tessageId, CancellationToken cancellationToken) =>
+   async Task<bool> TryMarkRowForRetryAsync(TessageId tessageId, CancellationToken cancellationToken) =>
       1 == await _connectionFactory.UseCommandAsync(
          async command => await command
                    .SetCommandText(
@@ -314,7 +314,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
                             SET {TessageTable.Status} = {(int)InboxTessageStatus.UnHandled},
                                 {TessageTable.FailedWrappedTeventTypeId} = NULL,
                                 {TessageTable.MarkedFailedUtc} = NULL,
-                                {TessageTable.FailingTimeMilliseconds} = 0
+                                {TessageTable.FailingDurationMilliseconds} = 0
                         WHERE {TessageTable.TessageId} = @{TessageTable.TessageId}
                             AND {TessageTable.Status} = {(int)InboxTessageStatus.Failed}
                             AND {TessageTable.AttemptPhase} IS NULL
@@ -325,7 +325,7 @@ partial class MySqlInboxSqlLayer(IMySqlConnectionPool connectionFactory, MySqlSq
    public async Task InitAsync(bool includeUnhandledTypes = true)
    {
       _schemaManager.EnsureSchemaInitialized();
-      var ids = await _connectionFactory.ReadRowsAsync(command => InboxTessageTypes.SetUpTheQueryOfInternedIds(command, _tables, includeUnhandledTypes), InboxTessageTypes.InternedIdsOf).caf();
+      var ids = await _connectionFactory.ReadRowsAsync(command => InboxTessageTypes.ConfigureInternedTypeIdQuery(command, _tables, includeUnhandledTypes), InboxTessageTypes.ReadInternedTypeIds).caf();
       _tessageTypes.IncludeExisting(ids);
    }
 }

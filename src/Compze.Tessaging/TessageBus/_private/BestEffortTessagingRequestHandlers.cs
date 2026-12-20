@@ -62,7 +62,7 @@ class BestEffortTessagingRequestHandlers : ITransportRequestHandlerContribution
          tracker.EnqueuedForHandling(tevent, endpointId, handlingsStep: null);
          try
          {
-            await deliveringPublisherInstances.HandleInTurnAsync(publisher, sender, () => dispatcher.DispatchAsync(tevent, endpointForcedStop)).caf();
+            await deliveringPublisherInstances.HandleInPublisherOrderAsync(publisher, sender, () => dispatcher.DispatchAsync(tevent, endpointForcedStop)).caf();
          }
          finally
          {

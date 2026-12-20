@@ -27,7 +27,7 @@ interface ITessagingSqlLayer
 
    public interface IOutboxSqlLayer
    {
-      ///<summary>Persists the tessage with one dispatching row per receiver, bound at save: a tevent's remembered subscribers,<br/>
+      ///<summary>Persists the tessage with one dispatching row per receiver, bound at save: a tevent's known subscribers,<br/>
       /// a tommand's one resolved receiver. Every tessage between a sender and a receiver thereby rides that pair's single<br/>
       /// ordered, receiver-deduped delivery stream — what makes exactly-once in-order hold by construction.<br/>
       /// The rows have no <see cref="DeliveryStreamPosition"/> sequence number: the outbox's numbering gives them theirs once the<br/>
@@ -51,29 +51,24 @@ interface ITessagingSqlLayer
       /// Returns how many were newly marked. A replacement connection may already have marked some of them.</summary>
       Task<int> MarkAsReceivedAsync(IReadOnlyList<TessageId> tessageIds, EndpointId endpointId);
 
-      ///<summary>At most <paramref name="most"/> of the tessages received by <paramref name="receiverId"/> that no delivery's declared<br/>
-      /// predecessor (<see cref="GetDeliveryStreamPredecessorSequenceNumberAsync"/>) can need any more, for the outbox to forget<br/>
-      /// (<see cref="ForgetAsync"/>): the pair's unstranded received rows below its floor. The floor is the pair's last received sequence<br/>
-      /// number below its first unreceived one, stranded or not, or its last received one when none is unreceived. A plain read, which<br/>
-      /// takes no lock.</summary>
-      ///<remarks>A forgotten row is never a declared predecessor, so forgetting changes no delivery. Every unreceived row is above the<br/>
-      /// floor, and so is every row the outbox's numbering numbers later, so the floor's row, received and kept, is below each of them:<br/>
-      /// their declared predecessor is the floor or above it. A received row's delivery may still be under way, and its declared<br/>
-      /// predecessor be lower than it was, but the receiver has admitted it already, and tells a replay by its high-water mark alone.<br/>
-      /// Rows only move from unreceived to received, never back, so what this read finds stays forgettable until it is forgotten.</remarks>
-      Task<IReadOnlyList<TessageId>> GetTheReceivedTessagesNoPredecessorNeedsAsync(EndpointId receiverId, int most, CancellationToken cancellationToken);
+      ///<summary>Returns up to <paramref name="maxCount"/> received, unstranded tessage IDs for outbox cleanup without taking a lock.<br/>
+      /// Only rows below the stream floor qualify. The floor is the last received sequence number before the first<br/>
+      /// unreceived row, including stranded rows in that calculation. If all rows are received, the last one sets the floor.<br/>
+      /// Every unreceived or subsequently numbered delivery has a possible predecessor at or above the floor.<br/>
+      /// A replay of an already received tessage is identified by its admission high-water mark alone, even if its<br/>
+      /// declared predecessor changes. Receipt is irreversible, so selected rows remain eligible until deletion.</summary>
+      Task<IReadOnlyList<TessageId>> GetDeletableReceivedTessageIdsAsync(EndpointId receiverId, int maxCount, CancellationToken cancellationToken);
 
-      ///<summary>In the caller's transaction, deletes the received, unstranded dispatching rows of <paramref name="tessageIds"/> bound to<br/>
-      /// <paramref name="receiverId"/>, and the tessage rows no receiver's dispatching row is left for. It locks those tessage rows<br/>
-      /// first, so that of two receivers' rows of one tessage forgotten at once, the second to be deleted finds the first gone, and<br/>
-      /// deletes the tessage row too.</summary>
-      Task ForgetAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
+      ///<summary>Deletes received, unstranded dispatching rows for <paramref name="receiverId"/> in the caller's transaction.<br/>
+      /// Locks each tessage row first so concurrent cleanup for different receivers serializes on that row.<br/>
+      /// The last receiver to delete a dispatching row also deletes the tessage.</summary>
+      Task DeleteReceivedTessagesAsync(EndpointId receiverId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
       ///<summary>Records the stranded tessage at <paramref name="sequenceNumber"/> in the delivery stream to <paramref name="receiverId"/> as<br/>
       /// received, as the receiver said it is: the receiver admitted it before this endpoint recorded its delivery, and the stranding<br/>
-      /// followed. Answers whether a stranded tessage there is recorded as received now, by this call or an earlier one: false when<br/>
+      /// followed. Returns whether a stranded tessage there is recorded as received now, by this call or an earlier one: false when<br/>
       /// no stranded tessage is there.</summary>
-      Task<bool> RecordTheStrandedTessageAtAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
+      Task<bool> MarkStrandedTessageAsReceivedAsync(EndpointId receiverId, long sequenceNumber, CancellationToken cancellationToken);
 
       Task RecordDeliveryFailureAsync(TessageId tessageId, EndpointId endpointId, string failureReason, DateTime lastAttemptUtc, CancellationToken cancellationToken);
 
@@ -83,26 +78,26 @@ interface ITessagingSqlLayer
       /// waits for explicit resolution (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>), never for delivery.</summary>
       Task<IReadOnlyList<UndeliveredTessage>> GetUndeliveredTessagesForEndpointAsync(EndpointId endpointId, CancellationToken cancellationToken);
 
-      ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded: kept and visible, but<br/>
+      ///<summary>Marks these undelivered tessages bound to <paramref name="endpointId"/> stranded, stored and visible, but<br/>
       /// excluded from the recovery backlog — the fate of every undelivered tessage whose bound receiver's shrunk advertisement<br/>
       /// no longer serves its type. A stranded tessage awaits explicit resolution<br/>
       /// (see <c>src/Compze.Tessaging/dev_docs/WIP/peer-administration.md</c>). Runs in the caller's ambient transaction.</summary>
       Task StrandUndeliveredTessagesAsync(EndpointId endpointId, IReadOnlyList<TessageId> tessageIds, CancellationToken cancellationToken);
 
       ///<summary>Locks the counter row of the stream to <paramref name="receiverId"/>, creating it if it has none, to the end of the<br/>
-      /// caller's transaction, and answers the last sequence number it assigned. A round of the outbox's numbering locks the counters<br/>
+      /// caller's transaction, and returns the last sequence number it assigned. A round of the outbox's numbering locks the counters<br/>
       /// it advances; saves never do.</summary>
-      Task<long> LockTheCounterOfAsync(EndpointId receiverId, CancellationToken cancellationToken);
+      Task<long> LockDeliveryStreamCounterAsync(EndpointId receiverId, CancellationToken cancellationToken);
 
       ///<summary>The highest write order, the tessage row's generated id, among the committed, unstranded dispatching rows that have no<br/>
       /// sequence number, whatever their receiver: 0 when there are none. A round reads it in a statement of its own, before it reads<br/>
       /// the rows up to it, so that a unit of work that committed before another wrote its rows is numbered no later than that one:<br/>
       /// it had committed before the bound's row was written, so the read of the rows sees it.</summary>
-      Task<long> GetTheBoundOfTheUnnumberedAsync(CancellationToken cancellationToken);
+      Task<long> GetUnnumberedUpperBoundAsync(CancellationToken cancellationToken);
 
       ///<summary>The committed, unstranded dispatching rows that have no sequence number, and whose write order is at most<br/>
-      /// <paramref name="bound"/>, in write order, and a tessage's rows in the order of their receivers' ids, at most <paramref name="most"/>.</summary>
-      Task<IReadOnlyList<UnnumberedTessage>> GetTheUnnumberedUpToAsync(long bound, int most, CancellationToken cancellationToken);
+      /// <paramref name="bound"/>, in write order, and a tessage's rows in the order of their receivers' ids, at most <paramref name="maxCount"/>.</summary>
+      Task<IReadOnlyList<UnnumberedTessage>> GetUnnumberedTessagesUpToAsync(long bound, int maxCount, CancellationToken cancellationToken);
 
       ///<summary>Gives each of <paramref name="numbers"/>' tessages its sequence number in the stream to <paramref name="receiverId"/>, and<br/>
       /// sets the counter row's last assigned sequence number to <paramref name="lastAssigned"/>.</summary>
@@ -111,14 +106,13 @@ interface ITessagingSqlLayer
       Task InitAsync();
    }
 
-   ///<summary>The inbox's persistence: one row for each admitted tessage, from its admission until the unit of work that handles it<br/>
-   /// deletes it (<see cref="ForgetHandledAsync"/>), or, for one its retry policy gave up on, until administration retries it.<br/>
-   /// So the inbox table holds only what the endpoint still owes handling, and what is marked failed. Admission tells a<br/>
-   /// redelivery by its pair's high-water mark (<see cref="InboxDeliveryStreamAdmissionsSchemaStrings"/>), never by a row.</summary>
+   ///<summary>Stores admitted tessages until the handling transaction deletes them (<see cref="DeleteHandledAsync"/>).<br/>
+   /// Failed tessages remain available for administrative retry. Admission identifies replays by the sender's<br/>
+   /// high-water mark (<see cref="InboxDeliveryStreamAdmissionsSchemaStrings"/>).</summary>
    public interface IInboxSqlLayer : ITommandExecutionSqlLayer
    {
       ///<summary>In one command, lock the sender's high-water mark, admit the new suffix of <paramref name="batch"/> and<br/>
-      /// advance to its last position. First contact starts at zero. A replay or a refusal leaves the mark unchanged.<br/>
+      /// advance to its last position. First contact starts at zero. A replay or a rejection leaves the mark unchanged.<br/>
       /// Insert in stream order so recovery by generated id preserves that order. Check the result with<br/>
       /// <see cref="InboxBatch.VerifyAdmission"/> before committing.</summary>
       Task<InboxBatch.Admission> AdmitAsync(InboxBatch batch);
@@ -126,20 +120,20 @@ interface ITessagingSqlLayer
       ///<summary>Opens the endpoint's stream to itself, unless it is open already: the endpoint's own row of the admissions table<br/>
       /// (<see cref="InboxDeliveryStreamAdmissionsSchemaStrings"/>), with nothing admitted yet. Run at the inbox's start, while<br/>
       /// the endpoint's process lock is held, so that no two sends to the endpoint itself race to create the row.</summary>
-      Task OpenTheStreamToItselfAsync(EndpointId endpointId);
+      Task OpenSelfSendStreamAsync(EndpointId endpointId);
 
       ///<summary>Admits a tessage the endpoint <paramref name="endpointId"/> sends itself, in the sender's ambient transaction, by<br/>
       /// synchronous commands on the calling thread, each one statement: advances the endpoint's stream to itself<br/>
-      /// (<see cref="OpenTheStreamToItselfAsync"/>) by one and registers the tessage at that sequence number, awaiting handling, in the<br/>
+      /// (<see cref="OpenSelfSendStreamAsync"/>) by one and registers the tessage at that sequence number, awaiting handling, in the<br/>
       /// same act. The advance takes the row lock of the stream's admission row, held to the end of the sender's transaction, so the<br/>
       /// transactions that send to the endpoint itself commit one after another: sequence order, and the order of the inbox table's<br/>
       /// <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/> that the recovery scan reads, are commit order. Called as the sender's<br/>
       /// transaction prepares to commit, so that the lock is held for its commit alone.</summary>
-      void SaveTessageSentToItself(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId);
+      void SaveSelfSentTessage(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId);
 
-      ///<summary>The asynchronous form of <see cref="SaveTessageSentToItself"/>: the same advance and the same row, in the sender's<br/>
+      ///<summary>The asynchronous form of <see cref="SaveSelfSentTessage"/>: the same advance and the same row, in the sender's<br/>
       /// transaction, called just before an asynchronous sender commits, so that the lock is held for its commit alone.</summary>
-      Task SaveTessageSentToItselfAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken);
+      Task SaveSelfSentTessageAsync(TessageId tessageId, TypeId typeId, string serializedTessage, EndpointId endpointId, CancellationToken cancellationToken);
 
       ///<summary>Claims the tessage's row for the caller's handling execution, exclusively: rides the caller's ambient<br/>
       /// handling transaction, taking a row-level claim held to its end, so the claim and the handler's work commit or roll<br/>
@@ -148,24 +142,19 @@ interface ITessagingSqlLayer
       /// available to claim.</summary>
       Task<bool> TryClaimForHandlingAsync(TessageId tessageId, CancellationToken cancellationToken);
 
-      ///<summary>The inbox's recovery backlog: every admitted tessage whose handling has not finished — status still<br/>
-      /// UnHandled — in admission order (the inbox table's monotonic <see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/>;<br/>
-      /// per pair that is stream order, since the admission gate serializes a pair's admissions). A hard crash between a<br/>
-      /// tessage's admission and its handler-commit leaves exactly these rows, with no redelivery coming — the sender was<br/>
-      /// acknowledged at admission — so the recovery scan at endpoint start re-enqueues them for handling.<br/>
-      /// It waits for writers on those rows before reading their status and failed tries. An earlier process may have lost the reply to its commit.</summary>
-      Task<IReadOnlyList<UnHandledTessage>> GetUnHandledTessagesAsync(CancellationToken cancellationToken);
+      ///<summary>Returns admitted but unhandled tessages in admission order for recovery. The generated ID preserves stream<br/>
+      /// order because admission is serialized per sender. The sender may already have received an acknowledgement.<br/>
+      /// Waits for writers before reading status and failed handling attempts because a previous process might<br/>
+      /// have lost the reply to its commit.</summary>
+      Task<IReadOnlyList<UnhandledTessage>> GetUnhandledTessagesAsync(CancellationToken cancellationToken);
 
-      ///<summary>Deletes the row of the tessage, handled, in the ambient transaction of the unit of work that handled it, so that the<br/>
-      /// row is gone exactly when the handler's work commits. Nothing reads a handled tessage's row again: a redelivery is told by<br/>
-      /// its pair's high-water mark. Returns the number of rows deleted: zero when the row isn't unhandled any more.</summary>
-      Task<int> ForgetHandledAsync(TessageId tessageId, CancellationToken cancellationToken);
+      ///<summary>Deletes the row in the handling transaction. Returns zero if it is no longer unhandled.<br/>
+      /// The high-water mark identifies redeliveries after deletion.</summary>
+      Task<int> DeleteHandledAsync(TessageId tessageId, CancellationToken cancellationToken);
 
-      ///<summary>Records a failed try of the tessage's handling: one more failure counted, the exception it failed with, and<br/>
-      /// <paramref name="failingTime"/>, how long its handling has now been failing, which the recovery scan hands back after a<br/>
-      /// restart (<see cref="UnHandledTessage.FailingTime"/>). Runs in its own transaction: the handling transaction it records<br/>
-      /// the failure of has ended. Returns zero if handling already committed and its acknowledgement was lost.</summary>
-      Task<int> RecordFailedTryAsync(TessageId tessageId, string exceptionStackTrace, string exceptionMessage, string exceptionType, TimeSpan failingTime, CancellationToken cancellationToken);
+      ///<summary>Records a failed handling attempt, its exception and <paramref name="failingDuration"/> in a separate transaction<br/>
+      /// for recovery. Returns zero if handling already committed and its acknowledgement was lost.</summary>
+      Task<int> RecordFailedHandlingAttemptAsync(TessageId tessageId, string exceptionStackTrace, string exceptionMessage, string exceptionType, TimeSpan failingDuration, CancellationToken cancellationToken);
 
       ///<summary>Marks the tessage failed: its retry policy gave up on it, and it isn't handled again until it is retried<br/>
       /// (<see cref="TryMarkForRetryAsync"/>). Records <paramref name="markedFailedUtc"/>, when it was marked, for administration<br/>
@@ -175,12 +164,9 @@ interface ITessagingSqlLayer
       ///<summary>The failed rows selected by <paramref name="query"/>, oldest mark first and ties in admission order.</summary>
       Task<IReadOnlyList<FailedTessage>> GetFailedTessagesAsync(FailedTessagesQuery query, CancellationToken cancellationToken);
 
-      ///<summary>Makes a tessage marked failed unhandled again, for a retry: its status UnHandled, its mark time cleared, and its<br/>
-      /// failing time back to zero, so that its retry policy starts over. Its count of failed tries and its last exception<br/>
-      /// stay, for administration to show, until its next failed try replaces them. Answers the tessage, for the inbox to<br/>
-      /// enqueue, only to the call that changed the row: null for a tessage that isn't marked failed, such as one retried<br/>
-      /// already.</summary>
-      Task<UnHandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken);
+      ///<summary>Resets the failure timestamp and failing duration for administrative retry. Preserves the failed handling<br/>
+      /// attempt count and the last exception. Only the call that updates the row receives the tessage for enqueueing.</summary>
+      Task<UnhandledTessage?> TryMarkForRetryAsync(TessageId tessageId, CancellationToken cancellationToken);
 
       Task InitAsync(bool includeUnhandledTypes = true);
    }
@@ -193,13 +179,13 @@ interface ITessagingSqlLayer
       /// The caller runs it inside its own transaction, so a reader never sees a half-replaced advertisement.</summary>
       Task SaveAdvertisementAsync(EndpointId peerId, IReadOnlySet<string> handledTessageTypes, CancellationToken cancellationToken);
 
-      ///<summary>Every remembered peer, with its stored advertisement.</summary>
+      ///<summary>Every known peer, with its stored advertisement.</summary>
       Task<IReadOnlyList<PersistedPeer>> GetPeersAsync(CancellationToken cancellationToken);
 
       Task InitAsync();
    }
 
-   ///<summary>One remembered peer as persisted: its identity and its last-known advertisement.</summary>
+   ///<summary>One known peer as persisted: its identity and its last-known advertisement.</summary>
    public class PersistedPeer(EndpointId id, IReadOnlySet<string> handledTessageTypes)
    {
       public EndpointId Id { get; } = id;
@@ -242,10 +228,10 @@ interface ITessagingSqlLayer
    }
 
    ///<summary>One tessage the inbox admitted but whose handling has not finished, as loaded by the recovery scan at endpoint<br/>
-   /// start (see <see cref="IInboxSqlLayer.GetUnHandledTessagesAsync"/>), or made unhandled again by a retry (see<br/>
+   /// start (see <see cref="IInboxSqlLayer.GetUnhandledTessagesAsync"/>), or made unhandled again by a retry (see<br/>
    /// <see cref="IInboxSqlLayer.TryMarkForRetryAsync"/>): exactly what enqueueing for handling needs — identity, sender, type<br/>
    /// for deserialization, the serialized body, and how its handling has failed so far.</summary>
-   public class UnHandledTessage(TessageId tessageId, EndpointId senderEndpointId, TypeId typeId, string serializedTessage, int failedTries, TimeSpan failingTime)
+   public class UnhandledTessage(TessageId tessageId, EndpointId senderEndpointId, TypeId typeId, string serializedTessage, int failedHandlingAttempts, TimeSpan failingDuration)
    {
       internal TessageId TessageId { get; } = tessageId;
 
@@ -255,19 +241,18 @@ interface ITessagingSqlLayer
       internal TypeId TypeId { get; } = typeId;
       internal string SerializedTessage { get; } = serializedTessage;
 
-      ///<summary>How many tries of the tessage's handling the endpoint's earlier processes recorded as failed, those before a<br/>
-      /// retry included (<see cref="InboxTessageDatabaseSchemaStrings.ExceptionCount"/>).</summary>
-      internal int FailedTries { get; } = failedTries;
+      ///<summary>Failed handling attempts recorded across processes and administrative retries<br/>
+      /// (<see cref="InboxTessageDatabaseSchemaStrings.ExceptionCount"/>).</summary>
+      internal int FailedHandlingAttempts { get; } = failedHandlingAttempts;
 
-      ///<summary>How long the tessage's handling had been failing when the endpoint's previous process last recorded a failed<br/>
-      /// try: zero for a tessage no try of which has failed, and for a retried one. Its retries go on from there.</summary>
-      internal TimeSpan FailingTime { get; } = failingTime;
+      ///<summary>Failing duration at the last recorded failure. Zero for new tessages and after administrative retry.</summary>
+      internal TimeSpan FailingDuration { get; } = failingDuration;
    }
 
    ///<summary>One tessage the inbox marked failed, as administration lists it (see<br/>
    /// <see cref="IInboxSqlLayer.GetFailedTessagesAsync"/>): what it is, who sent it, how its handling failed, and when it was<br/>
    /// marked.</summary>
-   public class FailedTessage(long generatedId, TessageId tessageId, EndpointId senderEndpointId, InboxTessageTypes types, int storedTypeId, int? wrappedTypeId, string serializedTessage, int failedTries, TimeSpan failingTime, DateTime markedFailedUtc, string exceptionType, string exceptionMessage, string exceptionStackTrace)
+   public class FailedTessage(long generatedId, TessageId tessageId, EndpointId senderEndpointId, InboxTessageTypes types, int storedTypeId, int? wrappedTypeId, string serializedTessage, int failedHandlingAttempts, TimeSpan failingDuration, DateTime markedFailedUtc, string exceptionType, string exceptionMessage, string exceptionStackTrace)
    {
       ///<summary>The tessage's place in the inbox table (<see cref="InboxTessageDatabaseSchemaStrings.GeneratedId"/>): where the<br/>
       /// next page of tessages marked failed starts after.</summary>
@@ -296,30 +281,25 @@ interface ITessagingSqlLayer
 
       internal string SerializedTessage { get; } = serializedTessage;
 
-      ///<summary>How many tries of the tessage's handling failed, those of the endpoint's earlier processes included.</summary>
-      internal int FailedTries { get; } = failedTries;
+      ///<summary>Failed handling attempts across all processes.</summary>
+      internal int FailedHandlingAttempts { get; } = failedHandlingAttempts;
 
       ///<summary>How long the tessage's handling had been failing when its retry policy gave up on it.</summary>
-      internal TimeSpan FailingTime { get; } = failingTime;
+      internal TimeSpan FailingDuration { get; } = failingDuration;
 
       internal DateTime MarkedFailedUtc { get; } = markedFailedUtc;
 
-      ///<summary>The full name of the type of the exception the last failed try failed with.</summary>
+      ///<summary>Full type name of the exception from the last failed handling attempt.</summary>
       internal string ExceptionType { get; } = exceptionType;
 
       internal string ExceptionMessage { get; } = exceptionMessage;
       internal string ExceptionStackTrace { get; } = exceptionStackTrace;
    }
 
-   ///<summary>The endpoint catalog's persistence: the one shared, unprefixed table every domain database carries — each<br/>
-   /// endpoint's name, <see cref="EndpointId"/> and creation time — and the endpoint's process lock. It is what enforces name uniqueness<br/>
-   /// and, through <see cref="TryTakeProcessLockAsync"/>, the one-process-per-endpoint rule, and what tells administration which endpoints<br/>
-   /// inhabit the database.</summary>
-   ///<remarks>The process lock is one of the domain database's process locks, which the database package of each engine provides:<br/>
-   /// exclusivity a live holder holds — a database session of its own — never a time-bounded<br/>
-   /// lease, so no pause, however long, can lose it, and a dead process's lock is released by the infrastructure, so a restart after a<br/>
-   /// crash claims the endpoint immediately. Taking it records its holder in the database, which<br/>
-   /// <see cref="ProcessLockHolderAsync"/> reads for the loud startup refusal; the lock itself is the enforcement.</remarks>
+   ///<summary>The shared endpoint catalog records each endpoint's identity and creation time and enforces unique endpoint names.<br/>
+   /// <see cref="TryTakeProcessLockAsync"/> allows one process to run each endpoint. Each lock uses a dedicated database<br/>
+   /// session and survives process pauses. A crash releases the lock, allowing a new process to start.<br/>
+   /// <see cref="FindProcessLockHolderAsync"/> identifies the holder when another process attempts to claim the endpoint.</summary>
    public interface IEndpointCatalogSqlLayer
    {
       ///<summary>Every endpoint in the catalog: each endpoint that has ever joined the domain database.</summary>
@@ -334,53 +314,46 @@ interface ITessagingSqlLayer
 
       ///<summary>Takes the domain database's process lock named <paramref name="lockName"/> for <paramref name="purpose"/> iff no other<br/>
       /// live process holds it, recording this process as its holder in the same act. Null when another live process holds it — the<br/>
-      /// claim is refused immediately: the holder holding proves it alive, so there is nothing to wait for. Disposing the<br/>
+      /// claim is rejected immediately: the holder holding proves it alive, so there is nothing to wait for. Disposing the<br/>
       /// returned hold releases the lock for the endpoint's next process; the holding process dying releases it too, through<br/>
       /// the infrastructure. <paramref name="onLockLostWhileHeld"/> reports the one way the lock can be lost without being<br/>
       /// released: the holding database session dying under a live holder — the domain database unreachable from this process.</summary>
       Task<IAsyncDisposable?> TryTakeProcessLockAsync(string lockName, string purpose, Action<Exception> onLockLostWhileHeld);
 
-      ///<summary>As <see cref="TryTakeProcessLockAsync"/>, but when another live process holds the lock, asks it to hand the lock over,<br/>
-      /// and waits at most <paramref name="waitingAtMost"/> for it: refused when it still holds the lock by then. The ask is the lock's<br/>
-      /// asking lock, a process lock of its own beside it, which this process holds while it waits, and which<br/>
-      /// <see cref="WhoAsksForTheProcessLockAsync"/> finds. While another process asks, this one waits for that ask to end before it<br/>
-      /// asks, within the same wait. <paramref name="cancellationToken"/> cancels the wait.</summary>
-      Task<ProcessLockAskingTake> TryTakeProcessLockAskingItsHolderAsync(string lockName, string purpose, WaitTimeout waitingAtMost, Action<Exception> onLockLostWhileHeld, CancellationToken cancellationToken);
+      ///<summary>Requests handover when another process holds the lock. A separate request lock serializes requesters and<br/>
+      /// allows <see cref="FindProcessLockRequesterAsync"/> to identify the current requester. Both waits share<br/>
+      /// <paramref name="timeout"/>. <paramref name="cancellationToken"/> cancels the wait.</summary>
+      Task<ProcessLockHandoverResult> TryTakeProcessLockWithHandoverAsync(string lockName, string purpose, WaitTimeout timeout, Action<Exception> onLockLostWhileHeld, CancellationToken cancellationToken);
 
-      ///<summary>Who asks for the process lock named <paramref name="lockName"/>, with <see cref="TryTakeProcessLockAskingItsHolderAsync"/>:<br/>
-      /// what for, which process, on which machine, and since when. Null when none asks. Takes nothing. <paramref name="cancellationToken"/><br/>
-      /// cuts the look short, its connection's opening and its statements included.</summary>
-      Task<string?> WhoAsksForTheProcessLockAsync(string lockName, CancellationToken cancellationToken);
+      ///<summary>Returns the requester, its purpose, machine and request time, or null if no process is requesting the lock.<br/>
+      /// <paramref name="cancellationToken"/> cancels connection setup and the query.</summary>
+      Task<string?> FindProcessLockRequesterAsync(string lockName, CancellationToken cancellationToken);
 
       ///<summary>Who last recorded itself as the holder of the process lock named <paramref name="lockName"/>, as it took it: what for, which<br/>
-      /// process, on which machine, and since when. Read when a claim is refused, which means the lock is held, so it names the live<br/>
+      /// process, on which machine, and since when. Read when a claim is rejected, which means the lock is held, so it names the live<br/>
       /// holder; null when that holder took the lock this instant and hasn't recorded itself yet, or when its record is gone, as with a<br/>
       /// database emptied while it held the lock.</summary>
-      Task<string?> ProcessLockHolderAsync(string lockName);
+      Task<string?> FindProcessLockHolderAsync(string lockName);
 
-      ///<summary>The domain database the process locks are in, and its server, as a connection to it names them, such as<br/>
-      /// <c>Orders on server DBSERVER1</c>: for a refused claim to name, so that whoever reads the refusal can go straight to that server's<br/>
-      /// live locks. Read when a claim is refused.</summary>
-      Task<string> TheDatabaseAsync();
+      ///<summary>Identifies the domain database and server so an operator can inspect their locks after a rejected endpoint claim.</summary>
+      Task<string> GetDatabaseDescriptionAsync();
 
       Task InitAsync();
 
-      //todo: Removing an endpoint's storage = dropping its prefixed table-set and deleting its catalog entry (refused while
+      //todo: Removing an endpoint's storage = dropping its prefixed table-set and deleting its catalog entry (rejected while
       //its process lock is held). Part of the future administration design - see
       //src/Compze.Tessaging/dev_docs/WIP/peer-administration.md - and awaits its first consumer.
    }
 
-   ///<summary>How a take of a process lock that asks its holder to hand it over ended<br/>
-   /// (<see cref="IEndpointCatalogSqlLayer.TryTakeProcessLockAskingItsHolderAsync"/>): with the lock held (<see cref="Hold"/>), or refused,<br/>
-   /// either once it had asked the holder for <see cref="TimeItAsked"/>, or without ever asking, as another process asked for the lock all<br/>
-   /// the time it waited.</summary>
-   public class ProcessLockAskingTake(IAsyncDisposable? hold, TimeSpan? timeItAsked)
+   ///<summary>The result of <see cref="IEndpointCatalogSqlLayer.TryTakeProcessLockWithHandoverAsync"/>. A timeout can expire<br/>
+   /// before this process requests handover if another process holds the request lock.</summary>
+   public class ProcessLockHandoverResult(IAsyncDisposable? hold, TimeSpan? requestDuration)
    {
-      ///<summary>The hold of the lock: null when the take was refused. Disposing it releases the lock.</summary>
+      ///<summary>Disposing the returned handle releases the lock. Null if the request was unsuccessful.</summary>
       internal IAsyncDisposable? Hold { get; } = hold;
 
-      ///<summary>How long the take asked the lock's holder to hand it over before it was refused: null when it took the lock, or never asked.</summary>
-      internal TimeSpan? TimeItAsked { get; } = timeItAsked;
+      ///<summary>Time spent requesting handover before rejection. Null on success or if no request was made.</summary>
+      internal TimeSpan? RequestDuration { get; } = requestDuration;
    }
 
    ///<summary>One endpoint's row in the domain database's endpoint catalog: its name and identity (see <see cref="IEndpointCatalogSqlLayer"/>).</summary>
@@ -414,7 +387,7 @@ interface ITessagingSqlLayer
       public const string ExceptionMessage = "ExceptionMessage"; //Not nameof so that code refactoring does not break storage
       public const string ExceptionType = "ExceptionType"; //Not nameof so that code refactoring does not break storage
       public const string ExceptionStackTrace = "ExceptionStackTrace"; //Not nameof so that code refactoring does not break storage
-      public const string FailingTimeMilliseconds = "FailingTimeMilliseconds"; //Not nameof so that code refactoring does not break storage
+      public const string FailingDurationMilliseconds = "FailingTimeMilliseconds"; //Not nameof so that code refactoring does not break storage
       public const string MarkedFailedUtc = "MarkedFailedUtc"; //Not nameof so that code refactoring does not break storage
       public const string FailedWrappedTeventTypeId = "FailedWrappedTeventTypeId"; //Not nameof so that code refactoring does not break storage
 

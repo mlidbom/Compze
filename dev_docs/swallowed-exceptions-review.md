@@ -15,7 +15,7 @@ I1 are still as this report describes them.
   Only `PeerUnreachableException` and failures the peer answers with are retried. `BackgroundExceptionReporter` keeps
   only handler and observer failures, and everything else goes to `FatalFailures`, which stops the endpoint.
 - **One deliberate difference from T5:** the sender retries every failure the peer answers with, not only
-  `TessageRefusedAwaitingItsPredecessorException`. Otherwise one receiver's bug would stop every endpoint that sends to
+  `TessageRejectedAwaitingPredecessorException`. Otherwise one receiver's bug would stop every endpoint that sends to
   it. I agree: the bug is the receiver's, so the receiver is what should stop. Since 2026-12-01 a receiver stops on a
   tevent of a type it doesn't map (`ReceivedTessageTypes`).
 - **T5's receiving side fixed on `receiver-that-cannot-store-stops`, 2026-12-03.** Every failure to register an
@@ -167,11 +167,11 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 ### T4. One unexpected exception in a tessage's handling stops the inbox's in-order line for good (Critical, new)
 
-- **Where:** `TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs:89-103`.
+- **Where:** `TessageBus/_private/Inbox/Inbox.HandlerExecutionEngine.Coordinator.HandlerExecutionTask.cs:89-103`.
   `ExecuteCoreAsync` runs through `ITaskRunner.Run`, and catches only `OperationCanceledException` when stopping.
   Anything else escapes to `TaskRunner.cs:53`, which logs it and reports it to `BackgroundExceptionReporter`.
 - **What it swallows:** any exception the retry loop doesn't expect, such as:
-  - a `State.Assert` in the coordinator (`Succeeded`, `RecordedFailedTry`, `MarkFailedInTurnAsync`);
+  - a `State.Assert` in the coordinator (`Succeeded`, `OnHandlingAttemptFailed`, `MarkFailedExclusivelyAsync`);
   - a failure in `_administrationTevents.PublishTessageTryFailed`, which runs after the failed try was recorded,
     outside the try.
 - **What it hides:** the task never reaches `DoneWith`, so it stays in the coordinator's `_executing` set
@@ -179,13 +179,13 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
   the default ordering), `_aTessageKeepingItsPlaceExecutes` stays true, and `TryGetDispatchableTessage` never
   dispatches another in-order tessage. The endpoint keeps receiving and storing tessages, and handles none of them in
   order, ever. At stop, the drain times out and logs "a handler is likely hung".
-- **Same shape:** `AwaitDispatchableTessageThreadLoop` (`Inbox.HandlerExecutionEngine..cs:76-87`). An exception other
+- **Same shape:** `RunDispatchLoop` (`Inbox.HandlerExecutionEngine..cs:76-87`). An exception other
   than `OperationCanceledException` ends the dispatch thread, `RunOnNamedThreadAsync` reports it, and the inbox
   dispatches nothing more.
 - **Kind:** improper. A `TaskRunner` that reports and moves on is not a boundary for machinery whose state the failure
   has left inconsistent.
 - **What should happen:** once the fatal path exists, any exception escaping a handling execution, or the dispatch
-  loop, is fatal. Handler failures are already caught where they belong, in `TryHandleAsync` (see the list of justified
+  loop, is fatal. Handler failures are already caught where they belong, in `RunTransactionalHandlingAttemptAsync` (see the list of justified
   catches); what escapes beyond that is Compze's own bug.
 
 ### T5. `ExactlyOnceDeliveryStream.TrySend` retries every exception forever (High, already known)
@@ -198,7 +198,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 - **Kind:** improper.
 - **What should happen:**
   - Retry only what is observed to be a non-bug:
-    - the receiver's designed refusal, `TessageRefusedAwaitingItsPredecessorException` (`Inbox.cs:129`), which the
+    - the receiver's expected rejection, `TessageRejectedAwaitingPredecessorException` (`Inbox.cs:129`), which the
       next attempt heals by redeclaring the predecessor;
     - the transport failing to reach the peer.
   - Everything else is fatal, once the fatal path exists.
@@ -252,7 +252,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
   - **Compze's own machinery failing:**
     - the lost process lock (T1);
     - the reconciliation pass (T3);
-    - whatever escapes `ITaskRunner.Run` (T4, `RepublishingOfTheTessagesMarkedFailed`, the observation pumps' own
+    - whatever escapes `ITaskRunner.Run` (T4, `FailureNotificationRepublisher`, the observation pumps' own
       failures);
     - the death of any `RunOnNamedThreadAsync` thread: the two delivery send loops and the inbox's dispatch thread
       (T4). When one of them dies, the endpoint keeps running with no delivery to that peer, or no handling;
@@ -284,9 +284,9 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 ### T10. The inbox retries a failing record or mark forever, as "the endpoint failing" (Medium, new)
 
-- **Where:** `Inbox.HandlerExecutionEngine.Coordinator.QueuedTessage.cs:183` (`TryRecordFailedTryAsync`) and `:259`
+- **Where:** `Inbox.HandlerExecutionEngine.Coordinator.HandlerExecutionTask.cs:183` (`TryRecordFailedHandlingAttemptAsync`) and `:259`
   (`TryMarkFailedAsync`).
-- **What it swallows:** every exception from `RecordFailedTryAsync` and `MarkAsFailedAsync`, read as "the endpoint is
+- **What it swallows:** every exception from `RecordFailedHandlingAttemptAsync` and `MarkAsFailedAsync`, read as "the endpoint is
   failing". The tessage is tried again after the endpoint's backoff, forever, with an Error each time. A database
   outage is a fair reading. A bug in that SQL is not: the tessage then loops forever, and so does the in-order line
   behind it.
@@ -328,7 +328,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
   check the stopping token. In both send loops (`ExactlyOnceDeliveryStream.cs:132-133`,
   `BestEffortDeliveryStream.cs:119-120`), the dispatch thread (`Inbox.HandlerExecutionEngine..cs:86`) and the named-pipe
   server (`:165-166`). They would end a loop quietly on an exception that isn't the stop's. Each should filter on its
-  token, as `Inbox.RepublishingOfTheTessagesMarkedFailed.cs:69` does.
+  token, as `Inbox.FailureNotificationRepublisher.cs:69` does.
 
 ## Compze.Hosting and Compze.Threading.Interprocess
 
@@ -444,7 +444,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
      the same type for its own saturation and connect timeout.
    - **Who needs it:** a sender that is to retry only churn (T3, T5, T6) needs one type for "couldn't reach", and one
      for "reached, and refused", carrying the remote exception's type, so that
-     `TessageRefusedAwaitingItsPredecessorException` can be recognized.
+     `TessageRejectedAwaitingPredecessorException` can be recognized.
 2. **`ITypeMap.GetId(string)` throws for "no mapping".** Callers that must handle a missing mapping, the interner (I1)
    and the router's advertised types (T3), catch wide. A `TryGetId(string, …)` lets them ask instead.
 3. **`BackgroundExceptionReporter` holds two different things** (T8):
@@ -465,10 +465,10 @@ So Magnus can see these were checked. Each either surfaces the failure or is fil
 - **Boundaries for application code, one unit of a batch:**
   - `TeventObservationDispatcher.ObserverDispatchQueue.DispatchToTheObserverAsync` and the `DroppingDispatchQueue` pump.
     Right in shape; where they report is T8.
-  - `Inbox`'s `TryHandleAsync`: handler failures are retried by the retry policy, then marked failed and told through
+  - `Inbox`'s `RunTransactionalHandlingAttemptAsync`: handler failures are retried by the retry policy, then marked failed and told through
     administration tevents. It also counts a failure of Compze's own claim or mark SQL as the tessage failing, which
     then shows as tessages marked failed: visible, so not hidden.
-  - `Inbox.RepublishingOfTheTessagesMarkedFailed.DeserializedOrNull`: one tessage of a walk, republished untyped, the
+  - `Inbox.FailureNotificationRepublisher.TryDeserialize`: one tessage of a walk, republished untyped, the
     failure logged.
   - `TeventStore.PersistMigrations`' per-taggregate catch, which aggregates and throws at the end.
   - `TessageTypeDesignRules.TryFindViolationIn`, `MatrixTheoryDiscoverer`, and `TestingEndpointHost.DisposeAsync`, which
@@ -508,5 +508,5 @@ So Magnus can see these were checked. Each either surfaces the failure or is fil
   `DatabaseProcessLockSession`, `MonitorCE`'s async waits, `InterprocessSignal` and `ProcessLockWait`.
 - **Moving an exception into a task, or unwrapping one:** `TaskCE.RunAsync`, `TaskCE.SyncShim` and
   `TaskCEExceptionHandling.WithAggregateExceptionsAsync`.
-- **Stop catches filtered on the stopping token:** `Inbox.RepublishingOfTheTessagesMarkedFailed.cs:69`, `QueuedTessage`
+- **Stop catches filtered on the stopping token:** `Inbox.FailureNotificationRepublisher.cs:69`, `HandlerExecutionTask`
   `:98`, and `Coordinator.TryDrainAsync`.

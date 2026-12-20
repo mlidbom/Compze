@@ -43,8 +43,8 @@ sealed class InboxTessageTypes(Func<int, TypeId> resolve, InboxTessageTypes.TryR
       _known.Locked(it => it.Include(storedId, wrappedId, wrappedType ?? DeclaredApplicationType(storedType)));
 
    ///<summary>Sets <paramref name="command"/> up to query the distinct interned type IDs of the inbox's rows that are marked failed, and, with<br/>
-   /// <paramref name="includeUnhandledTypes"/>, of those still unhandled: each row of its result is read by <see cref="InternedIdsOf"/>.</summary>
-   internal static void SetUpTheQueryOfInternedIds(DbCommand command, EndpointTableSet tables, bool includeUnhandledTypes)
+   /// <paramref name="includeUnhandledTypes"/>, of those still unhandled: each row of its result is read by <see cref="ReadInternedTypeIds"/>.</summary>
+   internal static void ConfigureInternedTypeIdQuery(DbCommand command, EndpointTableSet tables, bool includeUnhandledTypes)
    {
       //A recovered unhandled row may still hold an older interned ID for its type when it is marked failed.
       var statuses = includeUnhandledTypes ? $"{(int)InboxTessageStatus.Failed}, {(int)InboxTessageStatus.UnHandled}" : $"{(int)InboxTessageStatus.Failed}";
@@ -53,8 +53,8 @@ sealed class InboxTessageTypes(Func<int, TypeId> resolve, InboxTessageTypes.TryR
 #pragma warning restore CA2100
    }
 
-   ///<summary>The interned type IDs of the row <paramref name="reader"/> is at, of the query <see cref="SetUpTheQueryOfInternedIds"/> sets up.</summary>
-   internal static (int Stored, int? Wrapped) InternedIdsOf(DbDataReader reader) => (reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetInt32(1));
+   ///<summary>The interned type IDs of the row <paramref name="reader"/> is at, of the query <see cref="ConfigureInternedTypeIdQuery"/> sets up.</summary>
+   internal static (int Stored, int? Wrapped) ReadInternedTypeIds(DbDataReader reader) => (reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetInt32(1));
 
    ///<summary>Resolves the inbox's distinct type IDs after its reader and connection have closed. The interner may need a<br/>
    /// connection of its own. An identity that does not resolve in this deployment matches no typed tuery.</summary>
