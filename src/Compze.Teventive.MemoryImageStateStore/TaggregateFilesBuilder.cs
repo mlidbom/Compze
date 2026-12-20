@@ -44,13 +44,13 @@ public sealed class TaggregateFilesBuilder
    }
 
    ///<summary>Puts the files on <paramref name="anotherContainers"/>, the file system in memory of a store composed in another container: what<br/>
-   /// <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder,IFileSystemInMemory)"/> declares.</summary>
-   internal TaggregateFilesBuilder PutOnAFileSystemInMemory(IFileSystemInMemory anotherContainers)
+   /// <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder,IInMemoryFileSystem)"/> declares.</summary>
+   internal TaggregateFilesBuilder PutOnAFileSystemInMemory(IInMemoryFileSystem anotherContainers)
    {
-      Argument.Assert(anotherContainers is FileSystemInMemory,
-                      $"A {anotherContainers.GetType().FullName} is no file system in memory of a memory image state store: pass the {nameof(IFileSystemInMemory)} that another container, whose store's files are on a file system in memory, resolves.");
+      Argument.Assert(anotherContainers is InMemoryFileSystem,
+                      $"A {anotherContainers.GetType().FullName} is no file system in memory of a memory image state store: pass the {nameof(IInMemoryFileSystem)} that another container, whose store's files are on a file system in memory, resolves.");
       PutOnAFileSystemInMemory();
-      FileSystemInMemoryOfAnotherContainer = (FileSystemInMemory)anotherContainers;
+      FileSystemInMemoryOfAnotherContainer = (InMemoryFileSystem)anotherContainers;
       return this;
    }
 
@@ -58,8 +58,8 @@ public sealed class TaggregateFilesBuilder
    internal bool IsOnAFileSystemInMemory { get; private set; }
 
    ///<summary>The file system in memory of another container that the files are put on, if<br/>
-   /// <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder,IFileSystemInMemory)"/> is declared.</summary>
-   internal FileSystemInMemory? FileSystemInMemoryOfAnotherContainer { get; private set; }
+   /// <see cref="TaggregateFilesBuilderTestingCE.UseInMemoryFileSystem(TaggregateFilesBuilder,IInMemoryFileSystem)"/> is declared.</summary>
+   internal InMemoryFileSystem? FileSystemInMemoryOfAnotherContainer { get; private set; }
 
    ///<summary>Accepts that a unit of work that writes the files and a database doesn't commit the two atomically: a crash between<br/>
    /// their commits loses the files' change, or, in an endpoint with exactly-once delivery, delivers a tevent about a change that was<br/>

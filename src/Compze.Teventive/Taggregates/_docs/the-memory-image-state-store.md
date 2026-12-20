@@ -75,7 +75,7 @@ store holds its taggregates in memory only.
 ### Holding the tables for a batch
 
 A change to the rows themselves, such as deleting the rows of a class the store no longer persists, must run while no
-memory image holds them. `ITaggregateTables.RunHoldingTheTablesAsync` holds the tables with the lock a memory image's first load
+memory image holds them. `ITaggregateTables.RunWithTablesLockedAsync` holds the tables with the lock a memory image's first load
 takes, and runs the batch on the database session that holds the lock. The container needs only the domain database and
 the store's SQL layer, which registers `ITaggregateTables`: no store, and none of the application's taggregates.
 

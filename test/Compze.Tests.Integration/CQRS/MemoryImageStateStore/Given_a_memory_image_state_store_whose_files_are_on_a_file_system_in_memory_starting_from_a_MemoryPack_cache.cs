@@ -29,14 +29,14 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 {
    readonly DirectoryInfo _folder = new(Path.Combine(Path.GetTempPath(), "compze-state-store-files-in-memory-cached", Guid.NewGuid().ToString("N")));
    readonly List<IDependencyInjectionContainer> _containers = [];
-   readonly IFileSystemInMemory _files;
+   readonly IInMemoryFileSystem _files;
    readonly FakeTimeProvider _clock = new();
    IDependencyInjectionContainer _store;
 
    protected Given_a_memory_image_state_store_whose_files_are_on_a_file_system_in_memory_starting_from_a_MemoryPack_cache()
    {
       _store = StartAStore(files => files.UseInMemoryFileSystem());
-      _files = _store.RootResolver.Resolve<IFileSystemInMemory>();
+      _files = _store.RootResolver.Resolve<IInMemoryFileSystem>();
    }
 
    IDependencyInjectionContainer StartAStore(Func<TaggregateFilesBuilder, TaggregateFilesBuilder> onAFileSystemInMemory)
@@ -64,7 +64,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
          StartTheNextStore();
          _clock.Advance(TimeSpan.FromDays(1));
          _path = Path.Combine(_folder.FullName, "note");
-         _store.RootResolver.Resolve<IFileSystemInMemory>().WriteAllText(_path, "first");
+         _store.RootResolver.Resolve<IInMemoryFileSystem>().WriteAllText(_path, "first");
       }
 
       [PCT] public void the_first_write_has_the_time_on_the_clock() =>
@@ -92,7 +92,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
    string CacheFile => Path.Combine(_folder.FullName, ".state-store", "vocab.load-cache");
 
-   IFileSystemInMemory Files => _files;
+   IInMemoryFileSystem Files => _files;
 
    ITaggregateStoreReader Reader => _store.RootResolver.Resolve<ITaggregateStoreReader>();
 

@@ -39,7 +39,7 @@ public class SnapshotSerializationThroughTheStoreBenchmarks
          var taggregates = unitOfWork.Resolve<ITaggregateStoreUpdater>();
          for(var index = 0; index < Notes; index++) Note.Create(taggregates, NoteContents.ShapedLikeJAStudios(index, ConditionsPerNote));
       });
-      var files = _storeHoldingTheNotes.RootResolver.Resolve<IFileSystemInMemory>();
+      var files = _storeHoldingTheNotes.RootResolver.Resolve<IInMemoryFileSystem>();
       _theNotesFiles = [..files.Paths.Select(path => new KeyValuePair<string, string>(path, files.ReadAllText(path)))];
    }
 
@@ -49,13 +49,13 @@ public class SnapshotSerializationThroughTheStoreBenchmarks
    public void ComposeAFreshStoreOverTheNotesFiles()
    {
       _freshStore = AStore();
-      var files = _freshStore.RootResolver.Resolve<IFileSystemInMemory>();
+      var files = _freshStore.RootResolver.Resolve<IInMemoryFileSystem>();
       foreach(var (path, text) in _theNotesFiles) files.WriteAllText(path, text);
    }
 
    [IterationCleanup(Target = nameof(LoadEveryNoteCold))] public Task DisposeTheFreshStoreAsync() => _freshStore.StopTheEngineAndDisposeAsync();
 
-   [Benchmark] public ChangesFoundInStorage LoadEveryNoteCold() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+   [Benchmark] public StorageChanges LoadEveryNoteCold() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
    [Benchmark] public void WriteEveryNoteAnew() => _storeHoldingTheNotes.RootResolver.Resolve<IMemoryImageStateStore>().WriteAllToStorage();
 

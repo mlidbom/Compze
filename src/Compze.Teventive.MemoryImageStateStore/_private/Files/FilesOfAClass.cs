@@ -34,11 +34,11 @@ sealed class FilesOfAClass
    ///<summary>The taggregate whose file <paramref name="fullPath"/> is, or null when it is no taggregate's file of the class: the id its<br/>
    /// name gives, if <see cref="FileOf"/> gives that id's file as <paramref name="fullPath"/>, ignoring case, so that the layout is<br/>
    /// written once, in <see cref="FileOf"/>. A name that is the empty id is no taggregate's: no taggregate has that id.</summary>
-   internal TaggregateOfAFile? FindTaggregate(string fullPath) =>
+   internal TaggregateFileIdentity? FindTaggregate(string fullPath) =>
       Guid.TryParse(Path.GetFileNameWithoutExtension(fullPath), out var id)
    && id != Guid.Empty
    && FileOf(new EntityId(id)).EqualsOrdinalIgnoreCase(fullPath)
-         ? new TaggregateOfAFile(TaggregateClass, new EntityId(id))
+         ? new TaggregateFileIdentity(TaggregateClass, new EntityId(id))
          : null;
 
    ///<summary>Every file of the class: each .json file under its folder, at any depth, as <paramref name="files"/> hold them now, with<br/>

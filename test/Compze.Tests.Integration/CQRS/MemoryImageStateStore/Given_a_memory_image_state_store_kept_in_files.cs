@@ -130,7 +130,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
       ///<summary>The store started on an empty folder, so the vocab folder didn't exist when it first loaded.</summary>
       public class and_the_store_reloads_from_its_files : after_a_unit_of_work_adds_a_vocab
       {
-         readonly ChangesFoundInStorage _reloaded;
+         readonly StorageChanges _reloaded;
 
          public and_the_store_reloads_from_its_files() => _reloaded = Store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
@@ -147,7 +147,7 @@ public class Given_a_memory_image_state_store_kept_in_files : UniversalTestBase
 
          public class and_the_store_then_reloads_from_its_files : and_a_unit_of_work_changes_its_meaning
          {
-            readonly ChangesFoundInStorage _reloaded;
+            readonly StorageChanges _reloaded;
 
             public and_the_store_then_reloads_from_its_files() => _reloaded = Store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 

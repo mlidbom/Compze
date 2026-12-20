@@ -48,14 +48,14 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
    ///<summary>The vocab's file in the default layout: &lt;first two hex digits of the id&gt;/&lt;id&gt;.json under the vocab folder.</summary>
    string VocabFile => Path.Combine(_folder.FullName, "vocab", VocabId.Value.ToString("N")[..2], $"{VocabId.Value}.json");
 
-   IFileSystemInMemory Files => _store.RootResolver.Resolve<IFileSystemInMemory>();
+   IInMemoryFileSystem Files => _store.RootResolver.Resolve<IInMemoryFileSystem>();
 
    ///<summary>Every file but the store's open marker.</summary>
    IReadOnlyList<string> PathsOfWhatTheStoreWrote => [..Files.Paths.Where(it => !TheStoresLockAndOpenMarker.Include(it))];
 
    ITaggregateStoreReader Reader => _store.RootResolver.Resolve<ITaggregateStoreReader>();
 
-   ChangesFoundInStorage Reload() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+   StorageChanges Reload() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
@@ -121,7 +121,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
       public class and_the_store_reloads : after_a_unit_of_work_adds_a_vocab
       {
-         readonly ChangesFoundInStorage _reloaded;
+         readonly StorageChanges _reloaded;
 
          public and_the_store_reloads() => _reloaded = Reload();
 
@@ -134,7 +134,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
       public class and_its_file_is_changed_behind_the_store_and_the_store_reloads : after_a_unit_of_work_adds_a_vocab
       {
-         readonly ChangesFoundInStorage _reloaded;
+         readonly StorageChanges _reloaded;
 
          public and_its_file_is_changed_behind_the_store_and_the_store_reloads()
          {
@@ -149,7 +149,7 @@ public class Given_a_memory_image_state_store_whose_files_are_on_a_file_system_i
 
       public class and_its_file_is_deleted_behind_the_store_and_the_store_reloads : after_a_unit_of_work_adds_a_vocab
       {
-         readonly ChangesFoundInStorage _reloaded;
+         readonly StorageChanges _reloaded;
 
          public and_its_file_is_deleted_behind_the_store_and_the_store_reloads()
          {

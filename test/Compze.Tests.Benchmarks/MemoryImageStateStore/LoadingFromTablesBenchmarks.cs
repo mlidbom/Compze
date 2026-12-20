@@ -104,15 +104,15 @@ public class LoadingFromTablesBenchmarks
 
    [IterationCleanup] public Task DisposeTheFreshStoreAsync() => _freshStore.StopTheEngineAndDisposeAsync();
 
-   [Benchmark(Baseline = true)] public ChangesFoundInStorage EveryRowRead() => Load();
+   [Benchmark(Baseline = true)] public StorageChanges EveryRowRead() => Load();
 
-   [Benchmark] public ChangesFoundInStorage ThroughACacheHoldingNothing() => Load();
+   [Benchmark] public StorageChanges ThroughACacheHoldingNothing() => Load();
 
-   [Benchmark] public ChangesFoundInStorage ThroughACacheHoldingEveryRow() => Load();
+   [Benchmark] public StorageChanges ThroughACacheHoldingEveryRow() => Load();
 
-   [Benchmark] public ChangesFoundInStorage ThroughACacheMissingTheRowsChangedSinceItWasWritten() => Load();
+   [Benchmark] public StorageChanges ThroughACacheMissingTheRowsChangedSinceItWasWritten() => Load();
 
-   ChangesFoundInStorage Load() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+   StorageChanges Load() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
    static IDependencyInjectionContainer AStore(bool startingFromACache)
    {

@@ -124,7 +124,7 @@ public abstract class Given_a_memory_image_of_a_store_kept_in_files_holding_its_
       public class and_a_unit_of_work_of_the_first_changing_the_vocab_commits_after_the_first_is_disposed_and_the_second_has_changed_it : and_the_second_is_declared_to_wait_for_nothing
       {
          TransactionAbortedException _theFirstsCommitFailure = null!;
-         ChangesFoundInStorage _aReloadOfTheSecond = null!;
+         StorageChanges _aReloadOfTheSecond = null!;
 
          protected override async Task InitializeAsyncInternal()
          {

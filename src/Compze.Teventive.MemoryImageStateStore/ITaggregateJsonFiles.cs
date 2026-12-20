@@ -28,14 +28,14 @@ public interface ITaggregateJsonFiles
 
    ///<summary>The text the store would write for the current state of <paramref name="taggregate"/>, using its registered serializer.<br/>
    /// Encoding the result as UTF-8 gives the exact file bytes. The file need not exist.</summary>
-   string FileTextOf(ITaggregate taggregate);
+   string GetFileText(ITaggregate taggregate);
 
    ///<summary>Restores a new instance of <paramref name="taggregateClass"/> from <paramref name="text"/> using the store's serializer<br/>
-   /// and its factory for that class. The class can come from <see cref="TaggregateOfAFile.Class"/> when reading a version from source control.<br/>
+   /// and its factory for that class. The class can come from <see cref="TaggregateFileIdentity.Class"/> when reading a version from source control.<br/>
    /// Reading the text leaves the store and its files untouched.</summary>
    ///<remarks>The same snapshot rules apply as when loading a file, including <see cref="RemovedMembersAttribute"/> for members<br/>
-   /// removed since the text was written. Both this and <see cref="FileTextOf"/> require a class the store is declared to persist.</remarks>
-   ITaggregate TaggregateFromFileText(Type taggregateClass, string text);
+   /// removed since the text was written. Both this and <see cref="GetFileText"/> require a class the store is declared to persist.</remarks>
+   ITaggregate DeserializeTaggregate(Type taggregateClass, string text);
 
    ///<summary>The taggregate whose file <paramref name="path"/> is, or null when it is no taggregate's file: a path outside the folders<br/>
    /// of the store's classes, the store's own files under <c>.state-store</c>, or anything but a taggregate's .json file.</summary>
@@ -44,5 +44,5 @@ public interface ITaggregateJsonFiles
    /// <paramref name="path"/> must be a full path: a relative one throws, rather than being read against the process's current folder.<br/>
    /// Combine a path that version control gives relative to a checkout with the checkout's folder first. Forward slashes are read as<br/>
    /// <see cref="Path.GetFullPath(string)"/> reads them.</remarks>
-   TaggregateOfAFile? FindTaggregate(string path);
+   TaggregateFileIdentity? FindTaggregate(string path);
 }

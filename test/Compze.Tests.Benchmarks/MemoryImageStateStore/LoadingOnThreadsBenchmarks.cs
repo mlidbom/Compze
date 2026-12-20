@@ -64,7 +64,7 @@ public class LoadingOnThreadsBenchmarks
 
    [IterationCleanup] public Task DisposeTheFreshStoreAsync() => _freshStore.StopTheEngineAndDisposeAsync();
 
-   [Benchmark] public ChangesFoundInStorage LoadEveryNote() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+   [Benchmark] public StorageChanges LoadEveryNote() => _freshStore.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
    static IDependencyInjectionContainer AStore(int loadingOnThreads, bool withIndexesLikeJAStudios)
    {

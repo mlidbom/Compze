@@ -80,7 +80,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
       var json = $$$"""{"Id":"{{{_address.Value}}}","ShipTo":{"$value":{"Street":"Old Road"},"$type":"{{{AddressId}}}"}}""";
       await Snapshots().UseThenStopTheEngineAndDisposeAsync(reader =>
       {
-         var read = (Delivery)reader.RootResolver.Resolve<ITaggregateJsonFiles>().TaggregateFromFileText(typeof(Delivery), json);
+         var read = (Delivery)reader.RootResolver.Resolve<ITaggregateJsonFiles>().DeserializeTaggregate(typeof(Delivery), json);
          ((StreetAddress)read.ShipTo.Value).Street.Must().Be("Old Road");
       });
    }
@@ -109,7 +109,7 @@ public class When_a_taggregate_stores_a_union : UniversalTestBase
          return;
 
          void Refuses(string json) =>
-            Invoking(() => files.TaggregateFromFileText(typeof(Delivery), json)).Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
+            Invoking(() => files.DeserializeTaggregate(typeof(Delivery), json)).Must().Throw<Exception>().Which.Message.Must().Contain("ShipTo");
       });
    }
 

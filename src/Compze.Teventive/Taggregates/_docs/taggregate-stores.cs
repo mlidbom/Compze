@@ -193,7 +193,7 @@ static class TaggregateStoresExample
       await using var container = containerBuilder.Build();
 
       var deletedRows = await container.RootResolver.Resolve<ITaggregateTables>()
-                                       .RunHoldingTheTablesAsync("deleting the rows of the retired class Member", WaitTimeout.Seconds(75), async (session, cancellation) =>
+                                       .RunWithTablesLockedAsync("deleting the rows of the retired class Member", WaitTimeout.Seconds(75), async (session, cancellation) =>
                                         {
                                            await using var transaction = await session.BeginTransactionAsync(cancellation);
                                            await using var command = session.CreateCommand();

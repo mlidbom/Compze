@@ -62,7 +62,7 @@ public class Given_a_memory_image_state_store_kept_in_files_holding_2500_vocabs 
 
    RecordedThreads RestoringThreads => _store.RootResolver.Resolve<RecordedThreads>();
 
-   IFileSystemInMemory Files => _store.RootResolver.Resolve<IFileSystemInMemory>();
+   IInMemoryFileSystem Files => _store.RootResolver.Resolve<IInMemoryFileSystem>();
 
    string CacheFile => Path.Combine(_folder.FullName, ".state-store", "vocab.load-cache");
 

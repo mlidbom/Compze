@@ -7,4 +7,12 @@
   - `TaggregateFilesBuilder.FolderOf` → `UseFolder`
   - `Testing.TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory` → `UseInMemoryFileSystem`, and the parameter `files`
     of its overload → `fileSystem`
+  - `ITaggregateJsonFiles.FileTextOf` → `GetFileText`
+  - `ITaggregateJsonFiles.TaggregateFromFileText` → `DeserializeTaggregate`
+  - `TaggregateOfAFile` → `TaggregateFileIdentity`
+  - `ITaggregateTables.RunHoldingTheTablesAsync` → `RunWithTablesLockedAsync`, both overloads, and their parameter
+    `waitingAtMost` → `timeout`
+  - `ChangesFoundInStorage` → `StorageChanges`
+  - The parameter `changeTheStorageFirst` of `IMemoryImageStateStore.LoadFromStorage` → `beforeLoad`
+  - `Testing.IFileSystemInMemory` → `Testing.IInMemoryFileSystem`
 - **The message that says how to name a class's folder says `UseFolder`.**

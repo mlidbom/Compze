@@ -4,7 +4,7 @@ namespace Compze.Teventive.MemoryImageStateStore._private.Storage;
 
 ///<summary>What a memory image state store says when another holds its storage, such as its folder or its tables: one memory image at a time<br/>
 /// uses a store's storage, which the first to load it takes, and holds until its container is disposed. A store's tables may also be held<br/>
-/// for a batch (<see cref="ITaggregateTables.RunHoldingTheTablesAsync"/>), while it runs.</summary>
+/// for a batch (<see cref="ITaggregateTables.RunWithTablesLockedAsync"/>), while it runs.</summary>
 static class StorageHeldByAnother
 {
    ///<summary>What the lock of a store's storage is held for, by the memory image that holds it, for the store kept in <paramref name="whereItIsKept"/>.</summary>

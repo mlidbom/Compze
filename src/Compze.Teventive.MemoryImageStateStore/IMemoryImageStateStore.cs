@@ -48,7 +48,7 @@ public interface IMemoryImageStateStore
    ///<summary>Loads every taggregate from the storage, and replaces the committed taggregates with what it loaded: the store's first<br/>
    /// load, when nothing has used the store yet, and otherwise a load again, as when a program other than this one has changed what the<br/>
    /// storage holds. Dispatches no tevent.<br/>
-   /// With <paramref name="changeTheStorageFirst"/>, runs it first, once the open units of work have completed, while new ones wait:<br/>
+   /// With <paramref name="beforeLoad"/>, runs it first, once the open units of work have completed, while new ones wait:<br/>
    /// such as a fast-forward of the checkout that holds the consumer's files, which no unit of work may write a taggregate over.</summary>
    ///<remarks>Waits for the units of work open in the store to complete, and blocks new ones from starting until it is done. Every<br/>
    /// <see cref="ITaggregateReference{TTaggregate}"/> stays valid, and gives the reloaded state; the indexes file the reloaded state.<br/>
@@ -73,9 +73,9 @@ public interface IMemoryImageStateStore
    /// same length and gives it back its last write time isn't seen. And it compares what the serializer writes: where equal states can<br/>
    /// serialize differently, such as a <see cref="HashSet{T}"/> whose order depends on the order its items were added in, a taggregate<br/>
    /// may be reported changed whose state is the same, never the other way round.</remarks>
-   ///<remarks>If <paramref name="changeTheStorageFirst"/> throws, nothing is reloaded, and the exception comes out of this call.</remarks>
+   ///<remarks>If <paramref name="beforeLoad"/> throws, nothing is reloaded, and the exception comes out of this call.</remarks>
    ///<returns>Which taggregates the storage held that the store didn't, which it held with another state, and which it no longer holds.</returns>
-   ChangesFoundInStorage LoadFromStorage(Action? changeTheStorageFirst = null);
+   StorageChanges LoadFromStorage(Action? beforeLoad = null);
 
    ///<summary>Writes every taggregate's file anew, as the store's serializer writes its snapshot now, whether it changed or not: after a<br/>
    /// change to the snapshot types or to the serializer, so that the files don't stay a mix of the old form and the new until each<br/>
@@ -95,9 +95,9 @@ public interface IMemoryImageStateStore
 }
 
 ///<summary>How what the store's storage, such as its files, held differed from what the memory image state store held, as <see cref="IMemoryImageStateStore.LoadFromStorage"/> found it.</summary>
-public sealed class ChangesFoundInStorage
+public sealed class StorageChanges
 {
-   internal ChangesFoundInStorage(IReadOnlyCollection<EntityId> added, IReadOnlyCollection<EntityId> changed, IReadOnlyCollection<EntityId> removed)
+   internal StorageChanges(IReadOnlyCollection<EntityId> added, IReadOnlyCollection<EntityId> changed, IReadOnlyCollection<EntityId> removed)
    {
       Added = added;
       Changed = changed;

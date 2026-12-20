@@ -56,7 +56,7 @@ public class LoadingAFewTaggregatesBenchmarks
       TheNotesFolder.Delete(recursive: true);
    }
 
-   [Benchmark] public ChangesFoundInStorage LoadEveryNote() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
+   [Benchmark] public StorageChanges LoadEveryNote() => _store.RootResolver.Resolve<IMemoryImageStateStore>().LoadFromStorage();
 
    static IDependencyInjectionContainer AStore(int loadingOnThreads)
    {

@@ -198,7 +198,7 @@ public sealed class MemoryImageStateStoreBuilder
       _files = files;
       DeclareStorage((resolver, _) => new TaggregateFileStorage(resolver.Resolve<TaggregateJsonFiles>(),
                                                                 files.LoadCache,
-                                                                files.IsOnAFileSystemInMemory ? resolver.Resolve<FileSystemInMemory>() : FilesOnDisk.Instance,
+                                                                files.IsOnAFileSystemInMemory ? resolver.Resolve<InMemoryFileSystem>() : FilesOnDisk.Instance,
                                                                 files.IsAcceptingNonAtomicCommitsWithADatabase,
                                                                 WaitForAnotherMemoryImageToReleaseTheStorage,
                                                                 LoadingThreads));
@@ -207,8 +207,8 @@ public sealed class MemoryImageStateStoreBuilder
                                                  new TaggregateJsonFiles(folderWith(resolver), files.Declarations, typeMap, new SnapshotJson(serializer, DeclaredClasses(instantiator)))));
       if(files.IsOnAFileSystemInMemory)
          _registrar.Register(files.FileSystemInMemoryOfAnotherContainer is {} anotherContainers
-                                ? Singleton.For<IFileSystemInMemory, FileSystemInMemory>().Instance(anotherContainers)
-                                : Singleton.For<IFileSystemInMemory, FileSystemInMemory>().CreatedBy((TimeProvider clock) => new FileSystemInMemory(clock)));
+                                ? Singleton.For<IInMemoryFileSystem, InMemoryFileSystem>().Instance(anotherContainers)
+                                : Singleton.For<IInMemoryFileSystem, InMemoryFileSystem>().CreatedBy((TimeProvider clock) => new InMemoryFileSystem(clock)));
       return this;
    }
 

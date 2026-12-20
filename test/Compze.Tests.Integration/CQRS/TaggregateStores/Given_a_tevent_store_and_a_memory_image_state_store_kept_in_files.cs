@@ -53,7 +53,7 @@ public class Given_a_tevent_store_and_a_memory_image_state_store_kept_in_files :
 
    ITaggregateStoreReader Reader => Container.RootResolver.Resolve<ITaggregateStoreReader>();
 
-   IFileSystemInMemory Files => Container.RootResolver.Resolve<IFileSystemInMemory>();
+   IInMemoryFileSystem Files => Container.RootResolver.Resolve<IInMemoryFileSystem>();
 
    ///<summary>The vocab's file in the default layout: &lt;first two hex digits of the id&gt;/&lt;id&gt;.json under the vocab folder.</summary>
    string VocabFile => Path.Combine(_folder.FullName, "vocab", _vocabId.Value.ToString("N")[..2], $"{_vocabId.Value}.json");

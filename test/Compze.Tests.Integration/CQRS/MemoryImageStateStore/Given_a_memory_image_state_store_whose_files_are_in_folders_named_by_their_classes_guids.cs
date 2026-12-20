@@ -51,7 +51,7 @@ public abstract class Given_a_memory_image_state_store_whose_files_are_in_folder
 
    ITaggregateJsonFiles JsonFiles => _store.RootResolver.Resolve<ITaggregateJsonFiles>();
 
-   IFileSystemInMemory Files => _store.RootResolver.Resolve<IFileSystemInMemory>();
+   IInMemoryFileSystem Files => _store.RootResolver.Resolve<IInMemoryFileSystem>();
 
    void InUnitOfWork(Action<ITaggregateStoreUpdater> work) =>
       _store.ScopeFactory.ExecuteUnitOfWork(unitOfWork => work(unitOfWork.Resolve<ITaggregateStoreUpdater>()));
