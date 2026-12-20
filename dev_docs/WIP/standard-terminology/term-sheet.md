@@ -120,8 +120,8 @@ main is read the same way: the lines it added to pages, READMEs, public doc comm
 | patience | timeout, handler-availability timeout | |
 | lets go of | releases | |
 | keeps to, of a structure or a naming | follows | |
-| keeps or gives up its place in the handling order | is ordered, is unordered, since group 7 | "An unordered tessage is handled as soon as it is admitted" |
-| declines, of a partitioner | returns null for, since group 7 | "The partitioner returns null for a tessage it has no partition for" |
+| keeps or gives up its place in the handling order | is ordered, is unordered, since group 7 | "A tevent is unordered only when every handler it runs is" |
+| declines, of a partitioner | returns null for, since group 7 | "A tessage the partitioner returns null for is ordered among all the others" |
 | the roster, of handlers | the handler map, since group 4 | |
 | a file system in memory | an in-memory file system, since group 11 | |
 
