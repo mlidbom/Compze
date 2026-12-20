@@ -21,57 +21,57 @@ public class Tommand_receiver_binding_tests : EndpointHostTestBase
    {
       //The Backend met the Remote endpoint - the handler of the tommand's type - when the host started; rebuild the host without it: the handler is now down.
       await Host.DisposeAsync();
-      await StartHostWithOnlyTheBackendEndpointAsync();
+      await StartBackendOnlyHostAsync();
 
       //The send succeeds inside the caller's unit of work, bound to the remembered Remote endpoint.
-      await BackendEndPoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommandHandledByTheRemoteEndpoint());
+      await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RemoteExactlyOnceTommand());
 
       await Host.DisposeWithoutAwaitingTessagesInFlightAsync(); //The tommand is undelivered: awaiting rest would wait for the handler's return.
       await StartHostAsync();
 
-      await MyExactlyOnceTommandHandledByTheRemoteEndpointHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
+      await RemoteExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
    [PCT] public async Task A_tommand_bound_to_its_known_receiver_waits_for_that_endpoint_and_never_delivers_to_a_successor_while_new_sends_follow_the_live_successor()
    {
       await Host.DisposeAsync();
-      await StartHostWithOnlyTheBackendEndpointAsync();
+      await StartBackendOnlyHostAsync();
 
       //Bound to the remembered Remote endpoint - the pair's stream is where its exactly-once in-order guarantee lives.
-      await BackendEndPoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommandHandledByTheRemoteEndpoint());
+      await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RemoteExactlyOnceTommand());
 
       //A successor - a NEW endpoint identity advertising the same tommand type - arrives while the Remote endpoint is still down.
       await Host.DisposeWithoutAwaitingTessagesInFlightAsync();
-      await StartHostWithTheBackendEndpointAndASuccessorToTheRemoteEndpointAsync();
+      await StartHostWithBackendAndRemoteSuccessorAsync();
 
       //The bound tommand must not enter another endpoint's stream: the successor never receives it...
       (await RemoteSuccessorTommandHandlerThreadGate.TryAwaitPassedThroughCountEqualToAsync(1, WaitTimeout.Seconds(2))).Must().BeFalse();
 
       //...while a NEW tommand binds to the live handler - the successor - and is delivered to it...
-      await BackendEndPoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommandHandledByTheRemoteEndpoint());
+      await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RemoteExactlyOnceTommand());
       await RemoteSuccessorTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
 
       //...and the waiting tommand still reaches its own endpoint when it returns.
       await Host.DisposeWithoutAwaitingTessagesInFlightAsync();
       await StartHostAsync();
-      await MyExactlyOnceTommandHandledByTheRemoteEndpointHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
+      await RemoteExactlyOnceTommandHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
    [PCT] public async Task Sending_a_tommand_while_multiple_remembered_peers_advertise_its_type_and_none_is_live_fails_after_patience_naming_the_type()
    {
       //The Backend met the Remote endpoint at the initial start; meeting a successor too leaves TWO remembered peers advertising the type.
       await Host.DisposeAsync();
-      await StartHostWithTheBackendEndpointAndASuccessorToTheRemoteEndpointAsync();
+      await StartHostWithBackendAndRemoteSuccessorAsync();
 
       //With neither of them live there is no way to know which is current: binding to the wrong one would strand the tommand.
       //The send waits out the Backend's handler-availability patience for one of them to connect, then fails loud.
       await Host.DisposeAsync();
-      await StartHostWithOnlyTheBackendEndpointAsync();
+      await StartBackendOnlyHostAsync();
 
-      var message = (await InvokingAsync(async () => await BackendEndPoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommandHandledByTheRemoteEndpoint()))
+      var message = (await InvokingAsync(async () => await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RemoteExactlyOnceTommand()))
                    .Must().ThrowAsync<Exception>()).Which.Message;
 
-      message.Must().Contain(nameof(MyExactlyOnceTommandHandledByTheRemoteEndpoint));
+      message.Must().Contain(nameof(RemoteExactlyOnceTommand));
       message.Must().Contain("More than one known peer");
       message.Must().Contain("handler-availability timeout");
    }
@@ -79,7 +79,7 @@ public class Tommand_receiver_binding_tests : EndpointHostTestBase
    [PCT] public async Task Sending_a_tommand_whose_type_neither_a_remembered_peer_nor_the_endpoint_itself_handles_fails_after_patience_naming_the_type()
    {
       //The send waits out the Backend's handler-availability patience for a first contact with an endpoint handling the type, then fails loud.
-      var message = (await InvokingAsync(async () => await BackendEndPoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyUnhandledExactlyOnceTommand()))
+      var message = (await InvokingAsync(async () => await BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyUnhandledExactlyOnceTommand()))
                    .Must().ThrowAsync<Exception>()).Which.Message;
 
       message.Must().Contain(nameof(MyUnhandledExactlyOnceTommand));

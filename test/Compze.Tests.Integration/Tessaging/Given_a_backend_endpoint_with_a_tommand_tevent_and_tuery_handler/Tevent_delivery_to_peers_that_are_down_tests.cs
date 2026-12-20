@@ -17,7 +17,7 @@ public class Tevent_delivery_to_peers_that_are_down_tests : EndpointHostTestBase
    {
       //The Backend met the Remote endpoint when the host started; rebuild the host without Remote: the subscriber is now down.
       await Host.DisposeAsync();
-      await StartHostWithOnlyTheBackendEndpointAsync();
+      await StartBackendOnlyHostAsync();
 
       //Down is not forgotten: the Backend's peer registry loaded Remote and its subscriptions from the Backend's database.
       BackendPeerMemory.Peers.Select(peer => peer.Id).Must().Contain(RemoteEndpointDeclaration.Id);
@@ -31,5 +31,5 @@ public class Tevent_delivery_to_peers_that_are_down_tests : EndpointHostTestBase
       await MyRemoteTaggregateTeventHandlerThreadGate.AwaitPassedThroughCountEqualToAsync(1, timeout: WaitTimeout.Seconds(15));
    }
 
-   IKnownPeers BackendPeerMemory => BackendEndPoint.ServiceLocator.Resolve<IKnownPeers>();
+   IKnownPeers BackendPeerMemory => BackendEndpoint.ServiceLocator.Resolve<IKnownPeers>();
 }

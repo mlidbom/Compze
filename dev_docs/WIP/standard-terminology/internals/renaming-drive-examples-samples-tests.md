@@ -1,0 +1,13 @@
+# Examples, samples and specifications
+
+[renaming-drive-examples-samples-tests](pow:04dba2159f67a6487099a8c0787cef41) follows the [term sheet](../term-sheet.md).
+
+## Shared endpoint fixture
+
+The **backend-only host** has no remote endpoint. A returning remote endpoint can have its
+**tommand handler** or **tevent subscriptions** removed. A **remote successor** has its own identity.
+The **handler thread gate** identifies the endpoint and the delivery guarantee.
+
+| Previous type | Current type |
+|---|---|
+| `Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler.MyExactlyOnceTommandHandledByTheRemoteEndpoint` | `Given_a_backend_endpoint_with_a_tommand_tevent_and_tuery_handler.RemoteExactlyOnceTommand` |

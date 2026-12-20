@@ -18,7 +18,7 @@ public class When_a_unit_of_work_publishes_while_another_that_published_to_the_s
 
    [PCT] public async Task it_commits_while_the_first_is_held_and_both_reach_the_remote_handler()
    {
-      var scopes = BackendEndPoint.ServiceLocator.Resolve<IScopeFactory>();
+      var scopes = BackendEndpoint.ServiceLocator.Resolve<IScopeFactory>();
       var theFirstsCommit = new ParticipantThatHoldsTheCommitAsItPrepares();
       var first = Task.Run(() => scopes.ExecuteUnitOfWorkAsync(async unitOfWork =>
       {

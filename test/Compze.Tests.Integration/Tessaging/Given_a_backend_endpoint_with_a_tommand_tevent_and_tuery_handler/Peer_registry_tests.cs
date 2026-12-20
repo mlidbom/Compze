@@ -16,11 +16,11 @@ public class Peer_registry_tests : EndpointHostTestBase
 {
    [PCT] public void After_start_the_backend_remembers_the_remote_endpoint_with_the_tommand_type_it_handles_in_its_advertisement()
    {
-      var rememberedPeer = BackendEndPoint.ServiceLocator.Resolve<IKnownPeers>().Peers
+      var rememberedPeer = BackendEndpoint.ServiceLocator.Resolve<IKnownPeers>().Peers
                                           .Single(peer => peer.Id.Equals(RemoteEndpointDeclaration.Id));
 
-      var typeMap = BackendEndPoint.ServiceLocator.Resolve<ITypeMap>();
-      rememberedPeer.HandledTessageTypes.Contains(typeMap.GetId(typeof(MyExactlyOnceTommandHandledByTheRemoteEndpoint)).CanonicalString).Must().BeTrue();
+      var typeMap = BackendEndpoint.ServiceLocator.Resolve<ITypeMap>();
+      rememberedPeer.HandledTessageTypes.Contains(typeMap.GetId(typeof(RemoteExactlyOnceTommand)).CanonicalString).Must().BeTrue();
    }
 
    ///<summary>The acceptance pin that the substrate harmonization is real: one advertisement, remembered once, covers every<br/>
@@ -30,7 +30,7 @@ public class Peer_registry_tests : EndpointHostTestBase
       var rememberedBackend = RemoteEndpoint.ServiceLocator.Resolve<IKnownPeers>().Peers
                                             .Single(peer => peer.Id.Equals(BackendEndpointDeclaration.Id));
 
-      var typeMap = BackendEndPoint.ServiceLocator.Resolve<ITypeMap>();
+      var typeMap = BackendEndpoint.ServiceLocator.Resolve<ITypeMap>();
       IReadOnlyList<Type> backendTypermediaTypes = [typeof(MyCreateTaggregateTommand), typeof(MyTuery), typeof(MyAtMostOnceTypermediaTommandWithResult)];
 
       backendTypermediaTypes.All(typermediaType => rememberedBackend.HandledTessageTypes.Contains(typeMap.GetId(typermediaType).CanonicalString)).Must().BeTrue();

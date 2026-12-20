@@ -10,7 +10,7 @@ namespace Compze.Tests.Integration.Hosting;
 
 public abstract class Given_a_testing_host_with_a_tommand_held_in_its_receiving_endpoint : EndpointHostTestBase
 {
-   IThreadGate Handler => MyExactlyOnceTommandHandledByTheRemoteEndpointHandlerThreadGate;
+   IThreadGate Handler => RemoteExactlyOnceTommandHandlerThreadGate;
 
    protected override async Task InitializeAsyncInternal()
    {
@@ -20,7 +20,7 @@ public abstract class Given_a_testing_host_with_a_tommand_held_in_its_receiving_
       await Handler.AwaitQueueLengthEqualToAsync(1);
    }
 
-   Task SendATommandAsync() => BackendEndPoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new MyExactlyOnceTommandHandledByTheRemoteEndpoint());
+   Task SendATommandAsync() => BackendEndpoint.ServiceLocator.Resolve<IIndependentTommandSender>().SendAsync(new RemoteExactlyOnceTommand());
 
    public class when_the_specification_awaits_the_endpoints_at_rest : Given_a_testing_host_with_a_tommand_held_in_its_receiving_endpoint
    {
