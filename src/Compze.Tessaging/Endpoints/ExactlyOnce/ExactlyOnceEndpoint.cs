@@ -74,7 +74,7 @@ public class ExactlyOnceEndpoint : Endpoint
    private protected override async Task ClaimTheProcessLockAsync(CancellationToken cancellationToken)
    {
       await _processLock.AcquireAsync(cancellationToken).caf();
-      if(_processLock.HandsOverBetweenProcesses) StartWatchingForAnAsk();
+      if(_processLock.IsProcessHandoverEnabled) StartWatchingForAnAsk();
    }
 
    ///<summary>Watches, on the thread pool, for another process requesting the endpoint, and starts the stop that hands the endpoint over to<br/>
@@ -94,7 +94,7 @@ public class ExactlyOnceEndpoint : Endpoint
       string asker;
       try
       {
-         asker = await _processLock.AskerOnceAskedAsync(stopWatching).caf();
+         asker = await _processLock.AwaitHandoverRequestAsync(stopWatching).caf();
       }
       catch(OperationCanceledException) when(stopWatching.IsCancellationRequested)
       {
@@ -102,7 +102,7 @@ public class ExactlyOnceEndpoint : Endpoint
       }
 
       this.Log().Info($"Endpoint '{Name}' ({Id}) handing itself over to the process that requests it: {asker}");
-      ExpectASuccessorWithin(_processLock.HowLongTheSuccessorWaits);
+      ExpectASuccessorWithin(_processLock.HandoverTimeout);
       if(HandOverAtOnceIfStillStarting()) return;
       try
       {
@@ -161,7 +161,7 @@ public class ExactlyOnceEndpoint : Endpoint
    {
       try
       {
-         await _processLock.OnceNoProcessAsksAsync(stopLooking).caf();
+         await _processLock.AwaitHandoverRequestEndAsync(stopLooking).caf();
       }
       catch(OperationCanceledException) when(stopLooking.IsCancellationRequested)
       {

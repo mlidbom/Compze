@@ -139,7 +139,7 @@ public abstract partial class Endpoint : IEndpoint
       }
       catch(OperationCanceledException interruption) when(_engine.HasAHandOverBegun)
       {
-         throw new EndpointHandedOverDuringItsStartException(_configuration, interruption);
+         throw new EndpointHandoverDuringStartupException(_configuration, interruption);
       }
       catch(OperationCanceledException) when(_engine.HasAFatalStopBegun)
       {
@@ -396,7 +396,7 @@ public abstract partial class Endpoint : IEndpoint
 
    ///<summary>Has the stop's retraction of the endpoint's address tell the registries that can tell of it that a successor announces the<br/>
    /// endpoint within <paramref name="successorAnnouncesWithin"/>, unless the address is already retracted.</summary>
-   private protected void ExpectASuccessorWithin(TimeSpan successorAnnouncesWithin) => _addressAnnouncement.ExpectASuccessorWithin(successorAnnouncesWithin);
+   private protected void ExpectASuccessorWithin(TimeSpan successorAnnouncesWithin) => _addressAnnouncement.ExpectSuccessor(successorAnnouncesWithin);
 
    ///<summary>True once the endpoint has stopped on a fatal failure of its own machinery, which started its stop: no call reports<br/>
    /// what it stopped on, only <see cref="Stopped"/> does.</summary>

@@ -63,7 +63,7 @@ sealed class EndpointTessagesMigration
       {
          foreach(var endpoint in await GetEndpointsAsync().caf())
          {
-            var lockName = EndpointProcessLock.LockNameOf(endpoint.Name);
+            var lockName = EndpointProcessLock.GetLockName(endpoint.Name);
             holds.Add(await _catalog.TryTakeProcessLockAsync(lockName, Purpose, onLockLostWhileHeld: _ => {}).caf()
                    ?? throw new InvalidOperationException(
                          $"The endpoint {endpoint.Name} runs, so the migration of the serialized data of the domain database {await _catalog.GetDatabaseDescriptionAsync().caf()} rewrote nothing: "

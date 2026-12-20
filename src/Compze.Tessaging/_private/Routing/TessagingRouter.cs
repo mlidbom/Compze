@@ -334,7 +334,7 @@ class TessagingRouter : ITessagingRouter, IAsyncDisposable
       if(other.StartedAfter(_instance)) throw new EndpointSupersededByANewerInstanceException(_configuration, _instance, other, address);
 
       this.Log().Info($"Endpoint '{_configuration.Name}' ({_configuration.Id}) discovered an older instance of itself, {other.Id}, at {address.Uri}, and announces its own address again, so that the older instance meets this one and stops.");
-      _ownAnnouncement!.AnnounceAgainUnlessRetracted();
+      _ownAnnouncement!.ReannounceIfActive();
    }
 
    ///<summary>Whether this endpoint delivers exactly-once: it has an outbox, and so the exactly-once delivery streams.</summary>

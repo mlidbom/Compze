@@ -46,7 +46,7 @@ public class Given_a_domain_database_remembering_a_crashed_processes_catalog_ent
       await catalog.InitAsync();
       (await catalog.TryInsertEntryAsync(RebornEndpointDeclaration.Name, RebornEndpointDeclaration.Id, utcNow: DateTime.UtcNow - TimeSpan.FromHours(1))).Must().BeTrue();
 
-      var crashedPredecessorHold = await catalog.TryTakeProcessLockAsync(EndpointProcessLock.LockNameOf(RebornEndpointDeclaration.Name), "running the endpoint as the crashed predecessor", _ => {});
+      var crashedPredecessorHold = await catalog.TryTakeProcessLockAsync(EndpointProcessLock.GetLockName(RebornEndpointDeclaration.Name), "running the endpoint as the crashed predecessor", _ => {});
       crashedPredecessorHold.Must().NotBeNull();
       await crashedPredecessorHold!.DisposeAsync();
    }

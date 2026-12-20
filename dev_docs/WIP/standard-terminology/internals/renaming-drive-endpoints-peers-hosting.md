@@ -29,3 +29,14 @@
 
 - A failed **handling attempt** increments the failed handling attempt count. The **failing duration** measures elapsed time.
 - A full publishing or observer queue reports **dropped tevents**. The earliest drop determines where to resume reading.
+
+## Discovery and process locks
+
+| Before | After | Meaning |
+|---|---|---|
+| `_internal.IEndpointAddressAnnouncerTellingOfASuccessor` | `_internal.IHandoverAwareEndpointAddressAnnouncer` | Announces an expected successor during address retraction. |
+| `EndpointCatalog.EndpointHandedOverDuringItsStartException` | `EndpointCatalog.EndpointHandoverDuringStartupException` | A request interrupted startup after the endpoint was claimed. |
+| `EndpointProcessLock.ALookForAnAsk` | `EndpointProcessLock.HandoverRequestPollResult` | Distinguishes poll failure, no request and an active requester. |
+
+- A **handover timeout** limits the requester's wait for the lock holder. A **successor announcement timeout**
+  limits the registry lookup's wait for the successor. Each **poll** reads the current handover request.

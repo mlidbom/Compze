@@ -100,7 +100,7 @@ The branch catches-and-retries-that-hide-bugs took the six findings still open o
 
 ### T1. The lost endpoint process lock is only logged: two processes can run one endpoint (Critical, already known)
 
-- **Where:** `_private/EndpointCatalog/EndpointProcessLock.cs:114` (`ReportTheLockLostWhileHeld`) into
+- **Where:** `_private/EndpointCatalog/EndpointProcessLock.cs:114` (`EndpointProcessLock.ReportLockLoss`) into
   `_private/SystemCE/ThreadingCE/BackgroundExceptionReporter.cs:20`.
 - **What it swallows:** `EndpointProcessLockSessionLostException`. `DatabaseProcessLockSession` converts any keepalive
   failure into "lock lost", which is right. `BackgroundExceptionReporter` then only logs the exception and collects it
